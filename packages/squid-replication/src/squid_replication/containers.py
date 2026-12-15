@@ -13,6 +13,9 @@ class _Container:
     document: document_model.ReplicatedDocument
     path: str
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "path", str.__str__(self.path))
+
     def _stage(self, kind: str, **data: object) -> None:
         # Negative offsets would invoke Python slicing in lists, but native
         # unsigned offsets in text and movable lists.
@@ -23,9 +26,6 @@ class _Container:
             if not isinstance(value, int) or isinstance(value, bool) or value < 0:
                 message = f"{name} must be a nonnegative integer"
                 raise ValueError(message)
-        if kind in {"add", "discard"} and not isinstance(data["value"], str):
-            message = "replicated set values must be strings"
-            raise TypeError(message)
         self.document._branch().stage(kind, self.path, **data)
 
 
@@ -49,10 +49,10 @@ class ReplicatedSet(_Container):
         return self.document.snapshot().tagged_set(self.path)
 
     def add(self, value: str) -> None:
-        self._stage("add", value=value)
+        self._stage("add", value=str.__str__(value))
 
     def discard(self, value: str) -> None:
-        self._stage("discard", value=value)
+        self._stage("discard", value=str.__str__(value))
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,10 +117,10 @@ class ReplicatedMap(_Container):
         return self.document.snapshot().mapping(self.path)
 
     def set(self, key: str, value: object) -> None:
-        self._stage("map_set", key=key, value=freeze_value(value))
+        self._stage("map_set", key=str.__str__(key), value=freeze_value(value))
 
     def delete(self, key: str) -> None:
-        self._stage("map_delete", key=key)
+        self._stage("map_delete", key=str.__str__(key))
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,7 +149,7 @@ class ReplicatedTree(_Container):
             node_id=str(logical_id),
             parent_id=None if parent_id is None else str(parent_id),
             index=index,
-            metadata=freeze_value(dict(metadata or {})),
+            metadata=freeze_value(metadata if metadata is not None else {}),
         )
         return logical_id
 
@@ -162,7 +162,7 @@ class ReplicatedTree(_Container):
         )
 
     def set_metadata(self, node_id: uuid.UUID, key: str, value: object) -> None:
-        self._stage("tree_metadata", node_id=str(node_id), key=key, value=freeze_value(value))
+        self._stage("tree_metadata", node_id=str(node_id), key=str.__str__(key), value=freeze_value(value))
 
     def delete(self, node_id: uuid.UUID) -> None:
         self._stage("tree_delete", node_id=str(node_id))

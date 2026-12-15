@@ -2,7 +2,7 @@
 
 import math
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Never, override
@@ -169,21 +169,29 @@ _EMPTY_TREE = ReplicatedTreeSnapshot((), {})
 _EMPTY_SET: frozenset[str] = frozenset()
 
 
-def _index[T](values: Mapping[str, T]) -> Mapping[str, T]:
-    # Preserve deterministic iteration across replicas, independent of delivery order.
-    return MappingProxyType({str.__str__(path): value for path, value in sorted(values.items())}) if values else _EMPTY
+def _index[T](items: Iterable[tuple[str, T]], *, ordered: bool = True) -> Mapping[str, T]:
+    # String subclasses can override ordering, equality and hashing. Convert
+    # before sorting or inserting so every replica sees the same keys.
+    result: dict[str, T] = {}
+    for key, value in items:
+        if not isinstance(key, str):
+            message = "replicated object keys must be strings"
+            raise TypeError(message)
+        key = str.__str__(key)
+        if key in result:
+            message = f"duplicate replicated key {key!r}"
+            raise ValueError(message)
+        result[key] = value
+    if not result:
+        return _EMPTY
+    if ordered and len(result) > 1:
+        result = dict(sorted(result.items()))
+    return MappingProxyType(result)
 
 
 def _freeze_entries(entries: Mapping[str, object], *, depth: int = 0) -> Mapping[str, ReplicatedValue]:
     # Index map and tree entries deterministically, retaining nested object order.
-    items = sorted(entries.items()) if depth == 0 else entries.items()
-    frozen: dict[str, ReplicatedValue] = {}
-    for key, item in items:
-        if not isinstance(key, str):
-            message = "replicated object keys must be strings"
-            raise TypeError(message)
-        frozen[str.__str__(key)] = freeze_value(item, depth=depth)
-    return MappingProxyType(frozen)
+    return _index(((key, freeze_value(item, depth=depth)) for key, item in entries.items()), ordered=depth == 0)
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -205,24 +213,24 @@ class ReplicatedSnapshot:
     def __init__(
         self,
         counters: Mapping[str, int] = _EMPTY,
-        sets: Mapping[str, frozenset[str]] = _EMPTY,
+        sets: Mapping[str, Iterable[str]] = _EMPTY,
         texts: Mapping[str, str] = _EMPTY,
-        lists: Mapping[str, tuple[object, ...]] = _EMPTY,
-        movable_lists: Mapping[str, tuple[ReplicatedItem, ...]] = _EMPTY,
+        lists: Mapping[str, Iterable[object]] = _EMPTY,
+        movable_lists: Mapping[str, Iterable[ReplicatedItem]] = _EMPTY,
         maps: Mapping[str, Mapping[str, object]] = _EMPTY,
         trees: Mapping[str, ReplicatedTreeSnapshot] = _EMPTY,
     ) -> None:
-        counts = {path: value if isinstance(value, bool) else int.__int__(value) for path, value in counters.items()}
-        tags = {path: frozenset(map(str.__str__, items)) for path, items in sets.items()}
-        sequences = {path: tuple(freeze_value(item) for item in items) for path, items in lists.items()}
-        registers = {path: _freeze_entries(items) for path, items in maps.items()}
+        counts = ((path, value if isinstance(value, bool) else int.__int__(value)) for path, value in counters.items())
+        tags = ((path, frozenset(map(str.__str__, items))) for path, items in sets.items())
+        sequences = ((path, tuple(freeze_value(item) for item in items)) for path, items in lists.items())
+        registers = ((path, _freeze_entries(items)) for path, items in maps.items())
         object.__setattr__(self, "counters", _index(counts))
         object.__setattr__(self, "sets", _index(tags))
-        object.__setattr__(self, "texts", _index({path: str.__str__(value) for path, value in texts.items()}))
+        object.__setattr__(self, "texts", _index((path, str.__str__(value)) for path, value in texts.items()))
         object.__setattr__(self, "lists", _index(sequences))
-        object.__setattr__(self, "movable_lists", _index({path: tuple(items) for path, items in movable_lists.items()}))
+        object.__setattr__(self, "movable_lists", _index((path, tuple(items)) for path, items in movable_lists.items()))
         object.__setattr__(self, "maps", _index(registers))
-        object.__setattr__(self, "trees", _index(trees))
+        object.__setattr__(self, "trees", _index(trees.items()))
         object.__setattr__(self, "_hash", None)
 
     @override
@@ -254,25 +262,25 @@ class ReplicatedSnapshot:
         return cached
 
     def counter(self, path: str) -> int:
-        return self.counters.get(path, 0)
+        return self.counters.get(str.__str__(path), 0)
 
     def tagged_set(self, path: str) -> frozenset[str]:
-        return self.sets.get(path, _EMPTY_SET)
+        return self.sets.get(str.__str__(path), _EMPTY_SET)
 
     def text(self, path: str) -> str:
-        return self.texts.get(path, "")
+        return self.texts.get(str.__str__(path), "")
 
     def sequence(self, path: str) -> tuple[ReplicatedValue, ...]:
-        return self.lists.get(path, ())
+        return self.lists.get(str.__str__(path), ())
 
     def movable(self, path: str) -> tuple[ReplicatedItem, ...]:
-        return self.movable_lists.get(path, ())
+        return self.movable_lists.get(str.__str__(path), ())
 
     def mapping(self, path: str) -> Mapping[str, ReplicatedValue]:
-        return self.maps.get(path, _EMPTY)
+        return self.maps.get(str.__str__(path), _EMPTY)
 
     def tree(self, path: str) -> ReplicatedTreeSnapshot:
-        return self.trees.get(path, _EMPTY_TREE)
+        return self.trees.get(str.__str__(path), _EMPTY_TREE)
 
 
 __all__ = [

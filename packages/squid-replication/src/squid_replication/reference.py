@@ -152,10 +152,7 @@ def _snapshot(operations: Collection[ReferenceOperation]) -> ReplicatedSnapshot:
     for addition in _live_additions(operations):
         assert isinstance(addition.value, str)
         sets.setdefault(addition.path, set()).add(addition.value)
-    return ReplicatedSnapshot(
-        counters=counters,
-        sets={path: frozenset(values) for path, values in sets.items()},
-    )
+    return ReplicatedSnapshot(counters=counters, sets=sets)
 
 
 class ReferenceBranch:

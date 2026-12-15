@@ -15,7 +15,7 @@ import json
 import re
 import secrets
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from importlib.metadata import version as distribution_version
 from types import MappingProxyType
@@ -961,7 +961,7 @@ def _snapshot(document: Any, root_types: Mapping[str, type]) -> ReplicatedSnapsh
         message = "Loro document exceeds the immutable snapshot size limit"
         raise ValueError(message)
     counters: dict[str, int] = {}
-    sets: dict[str, frozenset[str]] = {}
+    sets: dict[str, Iterable[str]] = {}
     texts: dict[str, str] = {}
     lists: dict[str, tuple[object, ...]] = {}
     movable: dict[str, tuple[ReplicatedItem, ...]] = {}
@@ -1005,7 +1005,7 @@ def _snapshot(document: Any, root_types: Mapping[str, type]) -> ReplicatedSnapsh
                 raise TypeError(message)
         elif kind == "set":
             visible = _visible_additions(document.get_map(root).get_value())
-            sets[path] = frozenset(visible.values())
+            sets[path] = visible.values()
         elif kind == "text":
             texts[path] = document.get_text(root).to_string()
         elif kind == "list":
@@ -1055,7 +1055,9 @@ def _snapshot(document: Any, root_types: Mapping[str, type]) -> ReplicatedSnapsh
             maps[path] = entries
         elif kind == "tree":
             trees[path] = _tree_snapshot(document.get_tree(root), path)
-    return ReplicatedSnapshot(counters, sets, texts, lists, movable, maps, trees)
+    return ReplicatedSnapshot(
+        counters=counters, sets=sets, texts=texts, lists=lists, movable_lists=movable, maps=maps, trees=trees
+    )
 
 
 def _tree_snapshot(tree: Any, path: str) -> ReplicatedTreeSnapshot:
