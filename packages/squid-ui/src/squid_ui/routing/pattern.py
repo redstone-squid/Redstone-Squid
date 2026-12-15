@@ -273,18 +273,39 @@ class RouteTable[Endpoint]:
     """
 
     def __init__(self) -> None:
-        self._entries: list[tuple[RoutePattern, Endpoint]] = []
+        self._separator: str | None = None
+        self._by_first: dict[str, list[tuple[RoutePattern, Endpoint]]] = {}
+        self._fallback: list[tuple[RoutePattern, Endpoint]] = []
 
     def add(self, pattern: RoutePattern, endpoint: Endpoint) -> None:
-        for existing, _ in self._entries:
-            if pattern.overlaps(existing):
-                message = f"route {pattern.format!r} overlaps the already-registered {existing.format!r}"
-                raise ValueError(message)
-        self._entries.append((pattern, endpoint))
+        if self._separator is not None and self._separator != pattern.separator:
+            message = "Cannot compare routes with different separators"
+            raise ValueError(message)
+
+        # Routes with aliases or a leading parameter can span several prefixes.
+        # Check them against every bucket and consult them on every lookup.
+        first = pattern.segments[0]
+        if isinstance(first, _Literal) and not pattern.aliases:
+            bucket = self._by_first.setdefault(first.text, [])
+            candidates = (bucket, self._fallback)
+        else:
+            bucket = self._fallback
+            candidates = (*self._by_first.values(), self._fallback)
+        for group in candidates:
+            for existing, _ in group:
+                if pattern.overlaps(existing):
+                    message = f"route {pattern.format!r} overlaps the already-registered {existing.format!r}"
+                    raise ValueError(message)
+        self._separator = pattern.separator
+        bucket.append((pattern, endpoint))
 
     def match(self, value: str) -> tuple[Endpoint, dict[str, Any]] | None:
-        for pattern, endpoint in self._entries:
-            arguments = pattern.match(value)
-            if arguments is not None:
-                return endpoint, arguments
+        if self._separator is None:
+            return None
+        first = value.partition(self._separator)[0]
+        for group in (self._by_first.get(first, ()), self._fallback):
+            for pattern, endpoint in group:
+                arguments = pattern.match(value)
+                if arguments is not None:
+                    return endpoint, arguments
         return None
