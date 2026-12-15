@@ -7,13 +7,13 @@
     media?: BuildMedia[];
     schematics?: SchematicSharingSummary[];
     sharing?: FormFieldResponse[];
-    testedReleases?: { edition: "Java" | "Bedrock"; label: string }[];
+    testedReleases?: TestedRelease[];
   };
 </script>
 
 <script lang="ts">
   import { draftRecoveryRoute, myBuildsRoute } from "@/navigation/builds";
-  import { isEqual, uniqBy } from "es-toolkit";
+  import { isEqual } from "es-toolkit";
   import { onMount, untrack, type Snippet } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import { ApiError } from "@/api-client/api-error";
@@ -54,15 +54,12 @@
   import Disclosure from "@/ui/data/Disclosure.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
-  import Progress from "@/ui/feedback/Progress.svelte";
   import SaveStatus from "@/ui/feedback/SaveStatus.svelte";
   import type { SaveState } from "@/ui/feedback/save-state";
   import type { ComboboxOption } from "@/ui/forms/field";
-  import ErrorSummary from "@/ui/forms/ErrorSummary.svelte";
   import TextareaField from "@/ui/forms/TextareaField.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
-  import FormActions from "@/ui/forms/FormActions.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import { swapRegion } from "@/ui/lib/page-swap";
   import ConfirmDialog from "@/ui/patterns/ConfirmDialog.svelte";
@@ -76,16 +73,15 @@
   import {
     DraftForm,
     FILES_ANCHOR,
-    SUBMIT_ANCHOR,
     fieldAnchor,
     readStrings,
-    readTags,
     sectionAnchor,
     type DraftField as Field,
     type FieldValue,
     type OptionSets,
   } from "./draft-form";
-  import { readCompatibility } from "./compatibility";
+  import DraftChecklist from "./DraftChecklist.svelte";
+  import { compatibilityConflicts, validateDraft, type TestedRelease } from "./draft-validation";
   import type { Opening } from "./expansion";
   import { finalizedPath } from "./finalization";
   import { DraftSync, draftTransport, type DraftSnapshot, type SyncStatus } from "./draft-sync";
@@ -166,22 +162,26 @@
       })
       .filter((section) => section.fields.length + section.details.length > 0),
   );
-  const issues = $derived(
-    uniqBy([...snapshot.issues, ...attemptIssues], (issue) => `${issue.field_id}:${issue.reason}`),
+  const unresolved = draft.unresolved_fields ?? [];
+  const { selectedEditions, compatibilityIssues, reportConflicts, corrections } = $derived(
+    compatibilityConflicts(form, values, sections, edit?.testedReleases),
   );
-  const missing = $derived(
-    (snapshot.progress?.missing ?? []).flatMap((id) => {
-      const field = form.field(id);
-      return field && visible(field) ? [field] : [];
+  const { blockers, fieldError } = $derived(
+    validateDraft({
+      form,
+      snapshot,
+      local,
+      attempted,
+      attemptIssues,
+      unresolved,
+      compatibilityIssues,
     }),
   );
-  const unresolved = draft.unresolved_fields ?? [];
-  const compatibility = form.field("compatibility");
-  const selectedEditions = $derived(
-    compatibility
-      ? readCompatibility(form.value(compatibility, values)).map((entry) => entry.edition)
-      : [],
-  );
+
+  function removeConflictingTags() {
+    for (const { field, value } of corrections) editField(field, value, "now");
+  }
+
   const measured = $derived(
     (["opening_width", "opening_height", "opening_depth"] as const).map((id) => {
       const size = values[id];
@@ -227,126 +227,6 @@
         ),
       ),
   };
-  const reportConflicts = $derived(
-    (edit?.testedReleases ?? []).filter(
-      (report) => selectedEditions.length > 0 && !selectedEditions.includes(report.edition),
-    ),
-  );
-  const tagConflicts = $derived(
-    sections.flatMap((section) =>
-      [...section.fields, ...section.details].flatMap((field) => {
-        const value = form.value(field, values);
-        const selected =
-          field.control === "showcase_tags"
-            ? readTags(value).map((tag) => tag.key)
-            : readStrings(value);
-        return form
-          .options(field)
-          .filter(
-            (option) =>
-              option.edition != null &&
-              selectedEditions.length > 0 &&
-              !selectedEditions.includes(option.edition) &&
-              selected.includes(option.value),
-          )
-          .map((option) => ({ field, option }));
-      }),
-    ),
-  );
-  const compatibilityIssues = $derived([
-    ...(reportConflicts.length > 0
-      ? [
-          m.draftCompatibilityReportConflict({
-            releases: formatList(reportConflicts.map((report) => report.label)),
-          }),
-        ]
-      : []),
-    ...(tagConflicts.length > 0
-      ? [
-          m.draftCompatibilityTagConflict({
-            tags: formatList(tagConflicts.map(({ option }) => option.label)),
-          }),
-        ]
-      : []),
-  ]);
-
-  function removeConflictingTags() {
-    for (const field of new Set(tagConflicts.map((conflict) => conflict.field))) {
-      const keys = new Set(
-        tagConflicts
-          .filter((conflict) => conflict.field === field)
-          .map(({ option }) => option.value),
-      );
-      const value = form.value(field, values);
-      const next =
-        field.control === "showcase_tags"
-          ? readTags(value).filter((tag) => !keys.has(tag.key))
-          : readStrings(value).filter((key) => !keys.has(key));
-      editField(field, next.length > 0 ? next : null, "now");
-    }
-  }
-
-  function fieldError(field: Field): string | undefined {
-    const issue = issues.find((item) => item.field_id === field.id);
-    if (issue) return form.issue(issue.reason, field);
-    if (attempted && missing.includes(field)) return m.draftIssueRequired();
-    const value = form.value(field, values);
-    if (unresolved.includes(field.id) && (value == null || value === ""))
-      return m.draftUnresolved();
-    return undefined;
-  }
-
-  // One line per problem, in form order: values that won't save, missing answers, then the
-  // server's issues. The same problem reported twice is listed once.
-  const blockers = $derived(
-    uniqBy(
-      [
-        ...[...local].map(([id, message]) => ({
-          fieldId: form.anchor(id),
-          field: form.field(id),
-          message,
-          missing: false,
-        })),
-        ...compatibilityIssues.map((message) => ({
-          fieldId: form.anchor("compatibility"),
-          field: compatibility,
-          message,
-          missing: false,
-        })),
-        ...missing.map((field) => ({
-          fieldId: form.anchor(field.id),
-          field,
-          message: m.draftIssueRequired(),
-          missing: true,
-        })),
-        ...issues.map((issue) => {
-          const field = form.field(issue.field_id);
-          return {
-            fieldId: form.target(issue),
-            field,
-            message: form.issue(issue.reason, field),
-            missing: false,
-          };
-        }),
-      ],
-      (blocker) => `${blocker.fieldId}:${blocker.message}`,
-    ).map(({ fieldId, field, message, missing }) => ({
-      fieldId,
-      message: field ? m.draftIssueSummary({ field: field.label, message }) : message,
-      // Before a submit attempt the panel lists a missing answer by its field alone.
-      checklist: field && missing ? field.label : undefined,
-    })),
-  );
-
-  const required = $derived(
-    (snapshot.progress?.sections ?? []).reduce(
-      (total, section) => ({
-        filled: total.filled + section.filled,
-        required: total.required + section.required,
-      }),
-      { filled: 0, required: 0 },
-    ),
-  );
   /**
    * Fields in a section, with runs of number fields grouped so a size reads as one row, and
    * timings paired so opening and closing sit side by side.
@@ -707,22 +587,6 @@
     }
     return rows;
   });
-  const primaryLabel = edit
-    ? {
-        direct: m.draftPublishChanges,
-        field_dependent: m.draftSaveChanges,
-        propose: m.draftProposeChanges,
-        unavailable: m.draftProposeChanges,
-      }[edit.mode]()
-    : m.draftSubmit();
-  const reviewNote = edit
-    ? {
-        direct: m.draftEditDirect,
-        field_dependent: m.draftEditFieldDependent,
-        propose: m.draftEditPropose,
-        unavailable: m.draftEditPropose,
-      }[edit.mode]()
-    : undefined;
 </script>
 
 <Layout pattern="stack" gap="xl">
@@ -793,65 +657,19 @@
   <SplitLayout sidebarLabel={m.draftSubmitTitle()} side="end" sticky collapse="stack-below">
     {#snippet sidebar()}
       <Layout pattern="stack" gap="xl">
-        <Section id={SUBMIT_ANCHOR} title={m.draftSubmitTitle()} surface>
-          <Layout pattern="stack">
-            {#if snapshot.progress && required.required > 0}
-              <Progress
-                kind="meter"
-                label={m.draftRequiredProgress({
-                  filled: required.filled,
-                  required: required.required,
-                })}
-                value={required.filled}
-                max={required.required}
-                tone={required.filled === required.required ? "success" : "accent"}
-              />
-            {/if}
-            {#if attempted}
-              {#key summaryKey}
-                <ErrorSummary title={m.draftBlockersTitle()} errors={blockers} />
-              {/key}
-            {/if}
-            {#if !attempted || blockers.length === 0}
-              {#if blockers.length > 0}
-                <Layout pattern="stack" gap="xs">
-                  <Text weight="semibold">{m.draftChecklistTitle()}</Text>
-                  <Layout as="ul" pattern="stack" gap="2xs" aria-label={m.draftChecklistTitle()}>
-                    {#each blockers as blocker (`${blocker.fieldId}:${blocker.message}`)}
-                      <li>
-                        <Link href={`#${blocker.fieldId}`}
-                          >{blocker.checklist ?? blocker.message}</Link
-                        >
-                      </li>
-                    {/each}
-                  </Layout>
-                </Layout>
-              {:else}
-                <Text tone="muted">{m.draftChecklistDone()}</Text>
-              {/if}
-            {/if}
-            {#if stale}
-              <Notice tone="warning" role="alert" title={m.draftStaleTitle()}>
-                {m.draftStaleBody()}
-                {#snippet actions()}
-                  <Button size="sm" onclick={() => void rebase()}>{m.draftStaleRebase()}</Button>
-                {/snippet}
-              </Notice>
-            {/if}
-            {#if failure}<Notice tone="danger" role="alert">{failure}</Notice>{/if}
-            {#if owner && draft.viewer.can_edit}
-              <FormActions note={reviewNote ?? m.draftSubmitNote()}>
-                {#snippet primary()}
-                  <Button variant="primary" pending={submitting} onclick={() => void submit()}>
-                    {primaryLabel}
-                  </Button>
-                {/snippet}
-              </FormActions>
-            {:else if draft.viewer.can_edit}
-              <Text tone="muted">{m.draftOwnerSubmits()}</Text>
-            {/if}
-          </Layout>
-        </Section>
+        <DraftChecklist
+          viewer={draft.viewer}
+          mode={edit?.mode}
+          progress={snapshot.progress}
+          {blockers}
+          {attempted}
+          {summaryKey}
+          {submitting}
+          {failure}
+          {stale}
+          {submit}
+          {rebase}
+        />
         <!-- Records sit beside the form so each answer's effect is visible while editing. -->
         {#if !edit}{@render records?.()}{/if}
       </Layout>
@@ -991,7 +809,7 @@
                       >{m.draftCompatibilityReviewReports()}</Link
                     >
                   {/if}
-                  {#if tagConflicts.length > 0}
+                  {#if corrections.length > 0}
                     <div>
                       <Button size="sm" disabled={readonly} onclick={removeConflictingTags}
                         >{m.draftCompatibilityRemoveTags()}</Button
