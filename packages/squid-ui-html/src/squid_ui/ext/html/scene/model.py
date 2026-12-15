@@ -233,6 +233,9 @@ class HtmlElement(SceneNode):
         if any(not isinstance(attribute.name, HtmlAttributeName) for attribute in self.attributes):
             message = "unsupported HTML scene attribute"
             raise TypeError(message)
+        if self.url is not None and self.asset is not None:
+            message = "an HTML element cannot reference both a URL and an asset"
+            raise ValueError(message)
         names = [attribute.name for attribute in self.attributes]
         if len(names) != len(set(names)):
             message = "HTML scene attributes must be unique on an element"

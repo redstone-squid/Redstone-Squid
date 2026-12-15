@@ -199,30 +199,8 @@ class Renderer:
         element: scene.HtmlElement,
         assets: AssetUrls,
     ) -> str:
-        attributes = self._element_attributes(element)
-
+        attributes = self._element_attributes(element, assets)
         tag = element.tag.value
-        if element.url is not None:
-            attribute_name = (
-                "href" if element.tag is scene.HtmlTag.A else "src" if element.tag is scene.HtmlTag.IMG else None
-            )
-            if attribute_name is None:
-                message = "HTML URL references require an anchor or image element"
-                raise DrawInvariantError(message)
-            if (safe := http_url(element.url.url)) is not None:
-                attributes.append(f'{attribute_name}="{_attribute(safe)}"')
-            elif element.tag is scene.HtmlTag.A:
-                attributes.append('aria-disabled="true"')
-        if element.asset is not None:
-            if element.tag not in (scene.HtmlTag.A, scene.HtmlTag.IMG):
-                message = "HTML asset references require an anchor or image element"
-                raise DrawInvariantError(message)
-            if (resolved := assets.by_key(element.asset.key, element.asset.name, element.asset.media_type)) is not None:
-                attribute_name = "href" if element.tag is scene.HtmlTag.A else "src"
-                attributes.append(f'{attribute_name}="{_attribute(resolved)}"')
-            else:
-                attributes.append('aria-disabled="true"')
-
         suffix = "" if not attributes else " " + " ".join(attributes)
         if element.tag in _VOID_TAGS:
             if element.children:
@@ -235,8 +213,26 @@ class Renderer:
             children = "\n" + children
         return f"<{tag}{suffix}>{children}</{tag}>"
 
-    def _element_attributes(self, element: scene.HtmlElement) -> list[str]:
-        attributes = list(self._attributes(element.attributes))
+    def _element_attributes(self, element: scene.HtmlElement, assets: AssetUrls) -> list[str]:
+        ordinary = element.attributes
+        link: str | None = None
+        if element.url is not None or element.asset is not None:
+            if element.tag not in (scene.HtmlTag.A, scene.HtmlTag.IMG):
+                message = "HTML URL and asset references require an anchor or image element"
+                raise DrawInvariantError(message)
+            if element.url is not None:
+                resolved = http_url(element.url.url)
+            else:
+                assert element.asset is not None
+                resolved = assets.by_key(element.asset.key, element.asset.name, element.asset.media_type)
+            if resolved is not None:
+                attribute_name = "href" if element.tag is scene.HtmlTag.A else "src"
+                link = f'{attribute_name}="{_attribute(resolved)}"'
+            elif element.tag is scene.HtmlTag.A or element.asset is not None:
+                ordinary = tuple(attr for attr in ordinary if attr.name is not scene.HtmlAttributeName.ARIA_DISABLED)
+                link = 'aria-disabled="true"'
+
+        attributes = list(self._attributes(ordinary))
         if element.action is not None:
             attributes.extend(
                 (
@@ -261,6 +257,8 @@ class Renderer:
                 attributes.append(f'data-squid-time-style="{_attribute(element.time.style)}"')
         if element.colour is not None:
             attributes.append(f'style="--squid-accent:#{element.colour.value:06x}"')
+        if link is not None:
+            attributes.append(link)
         return attributes
 
     def _attributes(self, attributes: Iterable[scene.HtmlAttribute]) -> Iterable[str]:

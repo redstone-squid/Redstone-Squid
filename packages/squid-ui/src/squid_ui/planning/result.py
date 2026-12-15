@@ -183,7 +183,7 @@ class PlanResult[BodyT = Body]:
     def asset(self, key: str) -> Asset | None:
         """Return the delivery source of the scene asset with this key."""
         resource = self.resources.get(ResourceIdentity("attachment", key))
-        return resource if isinstance(resource, Asset) else None
+        return resource if isinstance(resource, Asset) and resource.key == key else None
 
     @property
     def lossless(self) -> bool:
