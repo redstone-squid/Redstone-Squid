@@ -17,6 +17,7 @@ from anyio.abc import TaskStatus
 
 from squid_reactivity import Reactive, export_state, on_change, restore_state
 from squid_reactivity.subscriptions import ChangeListener
+from squid_reactivity.transactions import TransactionContext, current_origin, fresh_transaction
 from squid_storage.scoped import ScopedStore, Slot
 
 _logger = logging.getLogger(__name__)
@@ -82,11 +83,12 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
             self._running = False
 
     async def load(self, scope: ScopeT) -> SharedT:
-        """Return the canonical model for scope, hydrating it on the first load."""
+        """Return the canonical model, hydrating it before the first caller can edit it.
+
+        Load new scopes before staging other changes in a transaction. Hydration
+        commits independently so rolling back the caller preserves the saved state.
+        """
         async with self._load_lock:
-            # Checked before the cache: `close` is terminal for the pool, even for a scope it
-            # already holds. A caller still holding that namespace keeps an ordinary `Reactive`;
-            # what ended is the pool's willingness to hand out more and to persist them.
             if self._closing:
                 msg = "persisted pool is closed"
                 raise RuntimeError(msg)
@@ -96,26 +98,27 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
             if not self._running:
                 msg = "persisted pool is not running; start run() before loading a model"
                 raise RuntimeError(msg)
-            created = self._factory(scope)
-            if not isinstance(created, Reactive):
-                msg = "reactive factory must return a Reactive object"
-                raise TypeError(msg)
-            # Sharing an instance across scopes would restore and save different
-            # storage identities through the same mutable state.
-            if any(held is created for held in self._models.values()):
-                msg = "reactive factory reused one object for different keys"
-                raise ValueError(msg)
-            values = await self.store.get(self.slot, scope)
-            # Closing or cancellation can stop the worker while storage is awaited.
-            # Never publish a handle whose commits would have no persistence worker.
-            if self._closing or not self._running:
-                msg = "persisted pool stopped while loading a model"
-                raise RuntimeError(msg)
-            if values is not None:
-                restore_state(created, values)
-            # The load lock covers construction and hydration. Publish only a fully
-            # restored model, and leave failed loads absent so callers can retry.
-            # Listen only from here on, so restoring the saved fields does not write them back.
+
+            # A transaction publishes writes to objects born inside it immediately.
+            # Constructing the model in the caller's transaction would also exempt
+            # that caller's later edits from rollback.
+            context = TransactionContext.create("storage.load", origin=current_origin())
+            with fresh_transaction(transaction_context=context):
+                created = self._factory(scope)
+                if not isinstance(created, Reactive):
+                    msg = "reactive factory must return a Reactive object"
+                    raise TypeError(msg)
+                if any(held is created for held in self._models.values()):
+                    msg = "reactive factory reused one object for different keys"
+                    raise ValueError(msg)
+                values = await self.store.get(self.slot, scope)
+                if self._closing or not self._running:
+                    msg = "persisted pool stopped while loading a model"
+                    raise RuntimeError(msg)
+                if values is not None:
+                    restore_state(created, values)
+
+            # Listen only after hydration so restoring the saved fields queues no write.
             self._listeners[scope] = on_change(lambda: export_state(created), partial(self._stage, scope))
             self._models[scope] = created
             return created
