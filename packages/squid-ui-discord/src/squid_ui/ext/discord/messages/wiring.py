@@ -155,6 +155,28 @@ class _EntityValues:
 type _SelectionValues = list[str] | _EntityValues | None
 
 
+def _accepts_input(control: scene.Button | scene.Select | scene.EntitySelect | None, values: _SelectionValues) -> bool:
+    """Check a submission against the live control before it can consume a guard."""
+    if control is None or control.disabled:
+        return False
+    match control, values:
+        case scene.Button(), None:
+            return True
+        case scene.Select(), list() as selected:
+            if not control.min_values <= len(selected) <= control.max_values:
+                return False
+            unique = set(selected)
+            return len(unique) == len(selected) and unique.issubset(option.value for option in control.options)
+        case scene.EntitySelect(), _EntityValues(refs=refs):
+            return (
+                control.min_values <= len(refs) <= control.max_values
+                and len(set(refs)) == len(refs)
+                and all(isinstance(ref.id, int) and control.entity_type.supports(ref.kind) for ref in refs)
+            )
+        case _:
+            return False
+
+
 class _EntityDispatch:
     _root: AnyMessageRoot
     _key: str

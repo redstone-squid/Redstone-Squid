@@ -29,7 +29,6 @@ from squid_reactivity.transactions import (
 from squid_ui.content.text import TextLike
 from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
-from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.access import Allowed, Denied
 from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.ext.discord.actions import ActionResponder
@@ -38,7 +37,7 @@ from squid_ui.ext.discord.messages.candidates import _BusyPaint, _DispatchProfil
 from squid_ui.ext.discord.messages.contracts import ChallengeRequest
 from squid_ui.ext.discord.messages.publication import _ControlDisposition
 from squid_ui.ext.discord.messages.reconciliation import _acknowledge
-from squid_ui.ext.discord.messages.wiring import _EntityValues, _SelectionValues
+from squid_ui.ext.discord.messages.wiring import _accepts_input, _EntityValues, _SelectionValues
 from squid_ui.ext.discord.request import Request, _resolve_request
 from squid_ui.interactions import (
     ActionBinding,
@@ -689,28 +688,12 @@ class _PressDispatch(_Dispatch):
         publication = self.presenter.publication
         control = publication.control(self.control_key)
         current = publication.handlers.get(self.control_key)
-        if current is None or control is None or control.disabled:
+        if current is None or not _accepts_input(control, self.selection):
             return None
-        # The same key can now offer different options or a native entity picker.
-        # Check before admission so stale input cannot spend a guard.
-        match control, self.selection:
-            case scene.Select(), list() as values:
-                if not control.min_values <= len(values) <= control.max_values:
-                    return None
-                if not set(values).issubset(option.value for option in control.options):
-                    return None
-                if self.grouped_press != isinstance(current.handler, RouteSelection):
-                    return None
-                current = current.routed(tuple(values))
-            case scene.EntitySelect(), _EntityValues(refs=refs):
-                if not control.min_values <= len(refs) <= control.max_values:
-                    return None
-                if not all(control.entity_type.supports(ref.kind) for ref in refs):
-                    return None
-            case scene.Button(), None:
-                pass
-            case _:
+        if isinstance(self.selection, list):
+            if self.grouped_press != isinstance(current.handler, RouteSelection):
                 return None
+            current = current.routed(tuple(self.selection))
         return current if current is not None and current.key == self.key and current.mode is binding.mode else None
 
     @override
@@ -744,16 +727,22 @@ class _PressDispatch(_Dispatch):
         if isinstance(binding, _RenewalBinding):
             await self._restore_renewal(binding)
             return
-        if isinstance(self.selection, list):
+        if not _accepts_input(publication.control(self.control_key), self.selection):
+            if self.selection is None:
+                await self.reject(_ControlDisposition.STALE)
+                return
+            binding = None
+        elif isinstance(self.selection, list):
             self.grouped_press = isinstance(binding.handler, RouteSelection)
             with self.profile.operation.span("selection"):
                 binding = binding.routed(tuple(self.selection))
-            if binding is None:
-                await _acknowledge(interaction, profile=self.profile, source="invalid_selection")
-                self.profile.presentation = PresentationStatus.ACKNOWLEDGED
-                self.profile.finish(DispatchDisposition.INVALID_SELECTION)
-                return
-            self.key = binding.key
+            if binding is not None:
+                self.key = binding.key
+        if binding is None:
+            await _acknowledge(interaction, profile=self.profile, source="invalid_selection")
+            self.profile.presentation = PresentationStatus.ACKNOWLEDGED
+            self.profile.finish(DispatchDisposition.INVALID_SELECTION)
+            return
         await self.dispatch_binding(binding)
 
     @override

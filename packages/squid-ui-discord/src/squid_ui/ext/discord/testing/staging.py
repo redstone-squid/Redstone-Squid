@@ -7,12 +7,13 @@ from typing import Any, Literal, Unpack, cast, overload
 
 import discord
 from discord.ext import commands
+from squid_ui.content.entity import EntityRef
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutError
 from squid_ui.ext.discord.config import Config
 from squid_ui.ext.discord.delivery import DeliveryResult
 from squid_ui.ext.discord.facade import Scope
-from squid_ui.ext.discord.messages.wiring import control_id
+from squid_ui.ext.discord.messages.wiring import _accepts_input, _EntityValues, control_id
 from squid_ui.ext.discord.queries import index_tree, query
 from squid_ui.ext.discord.request import Request
 from squid_ui.ext.discord.response import Presented, ResponseOverrides
@@ -61,13 +62,19 @@ class StagedForm:
         if self._submitted:
             message = "this staged form was already submitted"
             raise RuntimeError(message)
-        remaining = dict(values)
+        fields: dict[str, discord.ui.Item[Any]] = {}
         for match in query(self.modal, select(discord.ui.Item).has_attr("custom_id")).all():
             item = match.node
             key = getattr(item, "custom_id", None)
-            if not isinstance(key, str) or key not in remaining:
-                continue
-            value = remaining.pop(key)
+            if isinstance(key, str):
+                fields.setdefault(key, item)
+        # Leave the modal untouched if a misspelled field will force a retry.
+        if unknown := values.keys() - fields.keys():
+            names = ", ".join(sorted(unknown))
+            message = f"staged form has no fields: {names}"
+            raise KeyError(message)
+        for key, value in values.items():
+            item = fields[key]
             if isinstance(item, discord.ui.TextInput):
                 item._value = str(value)  # pyrefly: ignore[missing-attribute]
             elif isinstance(item, discord.ui.RadioGroup):
@@ -79,10 +86,6 @@ class StagedForm:
                 item._values = [str(entry) for entry in _sequence(value)]  # pyrefly: ignore[missing-attribute]
             else:
                 item._values = list(_sequence(value))  # pyright: ignore[reportAttributeAccessIssue]  # pyrefly: ignore[missing-attribute]
-        if remaining:
-            names = ", ".join(sorted(remaining))
-            message = f"staged form has no fields: {names}"
-            raise KeyError(message)
         interaction = InteractionHarness(client=self._client, user_id=self._user_id)
         self._submitted = True
         await self.modal.on_submit(cast(discord.Interaction, interaction.source))
@@ -272,6 +275,9 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
         if not isinstance(button, discord.ui.Button):
             message = f"selector {selector!r} did not match a button"
             raise TypeError(message)
+        if button.disabled:
+            message = f"selected button {button.label!r} is disabled"
+            raise ValueError(message)
         for view, generation, message_id in self._views():
             if view is button.view:
                 for key in self.root.snapshot().handler_keys:
@@ -314,6 +320,9 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
             if control.payload.get("type") != 2:
                 message = f"control {control.key!r} is not a button"
                 raise TypeError(message)
+            if control.payload.get("disabled"):
+                message = f"control {control.key!r} is disabled"
+                raise ValueError(message)
             key = control.key
         elif selector is not None and key is None:
             key, generation, message_id = self._selected_button(selector)
@@ -339,21 +348,40 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
 
     async def select(
         self,
-        key: str,
-        values: Sequence[str],
+        key: str | StagedControl,
+        values: Sequence[str] | Sequence[EntityRef],
         *,
         user_id: int | None = None,
     ) -> InteractionHarness:
-        """Dispatch string choices through ``MessageRoot.dispatch``."""
+        """Submit option keys or native entity references through the delivered control.
+
+        Entity references use integer Discord IDs. Staging supplies no resolved guild objects.
+        """
         control, generation, message_id = self._located(key)
-        if control.payload.get("type") not in {3, 5, 6, 7, 8}:
-            message = f"control {key!r} is not a select"
-            raise TypeError(message)
+        selection: list[str] | _EntityValues
+        match control.payload.get("type"):
+            case 3:
+                if isinstance(values, str) or not all(isinstance(value, str) for value in values):
+                    message = f"control {control.key!r} requires a sequence of option keys"
+                    raise TypeError(message)
+                selection = list(cast(Sequence[str], values))
+            case 5 | 6 | 7 | 8:
+                if not all(isinstance(value, EntityRef) for value in values):
+                    message = f"control {control.key!r} requires EntityRef values"
+                    raise TypeError(message)
+                selection = _EntityValues(tuple(cast(Sequence[EntityRef], values)), ())
+            case _:
+                message = f"control {control.key!r} is not a select"
+                raise TypeError(message)
+        live = self.root._presenter.publication.control(control.key)
+        if control.payload.get("disabled") or not _accepts_input(live, selection):
+            message = f"control {control.key!r} does not accept this selection"
+            raise ValueError(message)
         interaction = self._press_source(message_id, user_id)
         await self.root.dispatch(
             control.key,
             cast(discord.Interaction, interaction.source),
-            list(values),
+            selection,
             generation=generation,
         )
         self.assert_within_limits()
