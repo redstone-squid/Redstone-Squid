@@ -210,7 +210,11 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             raise LayoutInvariantError(message)
         candidate.settled = True
         self._staged = None
-        self.subscriptions.commit()
+        try:
+            self.subscriptions.commit()
+        except ExceptionGroup as error:
+            # The delivered tree already owns its new subscriptions.
+            self._lifecycle.errors.append(error)
         self._commit_tree(tree, rendered_revision=candidate.revision, visible=paths, document=document)
         return self._lifecycle.take_errors()
 
@@ -228,11 +232,13 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         """Drop the staged candidate without adopting it; ``release`` also frees its claims."""
         candidate.settled = True
         self._staged = None
-        self.subscriptions.discard()
-        if release:
-            self.placements.retain(self.components)
-            self._release_unused_claims(set(self.components.values()))
-            self._cache.abandon()
+        try:
+            self.subscriptions.discard()
+        finally:
+            if release:
+                self.placements.retain(self.components)
+                self._release_unused_claims(set(self.components.values()))
+                self._cache.abandon()
 
     def invalidate(self, component: AnyComponent | None = None, *, check_dependencies: bool = False) -> None:
         """Declare the render inputs moved, so anything rendered before now is stale."""
@@ -523,10 +529,14 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             return
         self._lifecycle.close()
         if self._staged is not None:
-            self.discard(self._staged)
+            self._staged.settled = True
+            self._staged = None
         self.placements.retain({})
         self.presentation.apply_updates((RevealsConsumed(tuple(self.presentation.pending_reveals.values())),))
-        self.subscriptions.clear()
+        try:
+            self.subscriptions.close()
+        except ExceptionGroup as error:
+            self._lifecycle.errors.append(error)
         for component in self._claimed:
             component._detach(self)
         self._claimed.clear()

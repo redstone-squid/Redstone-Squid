@@ -33,7 +33,7 @@ class ComponentLifecycle:
         self._visible: dict[str, AnyComponent] = {}
         self.components = MappingProxyType(self._mounted)
         self.visible = MappingProxyType(self._visible)
-        self._errors: list[Exception] = []
+        self.errors: list[Exception] = []
 
     def hide_removed(self, desired: Mapping[str, AnyComponent]) -> None:
         removed = ((path, held) for path, held in self._visible.items() if desired.get(path) is not held)
@@ -44,7 +44,7 @@ class ComponentLifecycle:
             try:
                 component.on_hide(path)
             except Exception as error:
-                self._errors.append(error)
+                self.errors.append(error)
 
     def show_added(self, desired: Mapping[str, AnyComponent]) -> None:
         added = ((path, held) for path, held in desired.items() if self._visible.get(path) is not held)
@@ -57,7 +57,7 @@ class ComponentLifecycle:
             try:
                 component.on_show(path)
             except Exception as error:
-                self._errors.append(error)
+                self.errors.append(error)
 
     def reconcile(self, desired: Mapping[str, AnyComponent]) -> None:
         previous = _placements(self._mounted)
@@ -87,7 +87,7 @@ class ComponentLifecycle:
                 if owner is not None:
                     self._retire_services(component, paths)
                     self.services.cancel(owner)
-                self._errors.append(error)
+                self.errors.append(error)
 
     def _retire_services(self, component: AnyComponent, paths: list[str]) -> None:
         owner = component._owned_services
@@ -115,7 +115,7 @@ class ComponentLifecycle:
             try:
                 component.on_unmount()
             except Exception as error:
-                self._errors.append(error)
+                self.errors.append(error)
 
     def close(self) -> None:
         self.closed = True
@@ -123,7 +123,7 @@ class ComponentLifecycle:
         self._unmount(list(_placements(self._mounted).items()))
 
     def take_errors(self) -> ExceptionGroup[Exception] | None:
-        if self._errors:
-            errors, self._errors = self._errors, []
-            return ExceptionGroup("component lifecycle hooks failed", errors)
+        if self.errors:
+            errors, self.errors = self.errors, []
+            return ExceptionGroup("component lifecycle failed", errors)
         return None
