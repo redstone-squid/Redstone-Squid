@@ -1,13 +1,41 @@
 """Track dependencies between model fields and publish related changes together.
 
-Declare fields with state() and derived values with @computed on a Reactive model.
-Reads record dependencies; assignments advance versions and notify subscribers.
-A transaction stages related writes and publishes them when its block succeeds.
-Resources cache asynchronous loads; operations expose explicitly started work
-and its progress.
+Follow one effect through a change of inputs.
 
-Models and their consumers belong to one thread. Independent threads may use
-separate reactive objects when started with separate execution contexts.
+    class Cart(Reactive):
+        apples: int = state(0)
+        pears: int = state(0)
+        detailed: bool = state(False)
+
+        @computed
+        def selected(self) -> int:
+            return self.pears if self.detailed else self.apples
+
+    cart = Cart()
+    with effect(lambda: print(cart.selected)):  # Prints 0.
+        with transaction():
+            cart.detailed = True               # Switches to pears, still 0.
+        cart.apples = 1                        # Nobody is listening to apples now.
+        cart.pears = 2                         # Prints 2.
+
+Each reader records its direct inputs in Dependencies (_tracking).
+
+    Effect             -> selected             -> detailed, apples
+    subscriptions         _computed               _model, _cells
+
+The effect follows these dependencies to find the addresses to subscribe
+to. Both fields can notify the effect directly.
+
+The transaction stages the write to detailed. Commit publishes it and
+notifies subscribers. The thread's listener queue (_runtime) waits until
+the result callbacks finish before asking the effect to check its inputs.
+
+Validation recomputes selected. Its value is still 0, so the effect skips
+printing but refreshes its subscriptions to follow detailed and pears.
+
+Resources also track their loaders' inputs. Operations expose progress and
+outcomes through a Signal. Topics let external changes enter the same graph.
+Each thread owns its models and consumers and needs a fresh execution context.
 """
 
 from squid_reactivity._cells import Signal
