@@ -1,7 +1,6 @@
 """TopicName delivery between independent pools and buses over PostgreSQL LISTEN/NOTIFY."""
 
 import uuid
-from functools import partial
 from typing import Any, cast
 
 import anyio
@@ -12,10 +11,6 @@ from testcontainers.postgres import PostgresContainer
 from squid.core.posts.topics import resource_topic
 from squid_reactivity.topics import LocalTopicBus, TopicName
 from squid_storage import PostgresTopicBridge
-
-
-async def _announce(event: anyio.Event) -> None:
-    event.set()
 
 
 async def test_two_processes_exchange_topics_over_one_channel(postgres_container: PostgresContainer) -> None:
@@ -37,19 +32,14 @@ async def test_two_processes_exchange_topics_over_one_channel(postgres_container
 
     here.subscribe(resource_topic("build", "42"), record_here)
     there.subscribe(resource_topic("build", "42"), record_there)
-    listening_here, listening_there = anyio.Event(), anyio.Event()
-    bridge_here = PostgresTopicBridge(here_pool, here, channel=channel, on_resync=partial(_announce, listening_here))
-    bridge_there = PostgresTopicBridge(
-        there_pool, there, channel=channel, on_resync=partial(_announce, listening_there)
-    )
+    bridge_here = PostgresTopicBridge(here_pool, here, channel=channel)
+    bridge_there = PostgresTopicBridge(there_pool, there, channel=channel)
 
     try:
         async with anyio.create_task_group() as tasks:
-            tasks.start_soon(bridge_here.run)
-            tasks.start_soon(bridge_there.run)
             with anyio.fail_after(30):
-                await listening_here.wait()
-                await listening_there.wait()
+                await tasks.start(bridge_here.run)
+                await tasks.start(bridge_there.run)
 
                 bridge_here.publish(resource_topic("build", "42"))
                 while not seen_there:
@@ -98,19 +88,14 @@ async def test_transaction_publish_is_commit_ordered_and_self_delivered(
     here.subscribe(rolled_back, record_here)
     there.subscribe(committed, record_there)
     there.subscribe(rolled_back, record_there)
-    listening_here, listening_there = anyio.Event(), anyio.Event()
-    bridge_here = PostgresTopicBridge(here_pool, here, channel=channel, on_resync=partial(_announce, listening_here))
-    bridge_there = PostgresTopicBridge(
-        there_pool, there, channel=channel, on_resync=partial(_announce, listening_there)
-    )
+    bridge_here = PostgresTopicBridge(here_pool, here, channel=channel)
+    bridge_there = PostgresTopicBridge(there_pool, there, channel=channel)
 
     try:
         async with anyio.create_task_group() as tasks:
-            tasks.start_soon(bridge_here.run)
-            tasks.start_soon(bridge_there.run)
             with anyio.fail_after(30):
-                await listening_here.wait()
-                await listening_there.wait()
+                await tasks.start(bridge_here.run)
+                await tasks.start(bridge_there.run)
 
                 async with here_pool.acquire() as connection, connection.transaction():
                     await bridge_here.publish_in(cast(Any, connection), committed)

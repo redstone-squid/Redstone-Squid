@@ -156,13 +156,12 @@ class PostgresTopicBridge:
     async def publish_in(self, connection: _NotifyConnection, topic: TopicName) -> None:
         """Notify through the supplied connection, delivering locally through the listener too.
 
-        Wait for the running listener to be ready, then call pg_notify on the supplied
-        connection. With an active transaction, delivery waits for commit and rollback
-        suppresses it. Without one, the statement commits immediately. This method neither
-        starts nor commits the caller's transaction.
+        Await `tasks.start(bridge.run)` before acquiring a connection. With an active
+        transaction, delivery waits for commit and rollback suppresses it. Without one,
+        the statement commits immediately.
 
         Raises:
-            RuntimeError: If the bridge is not running.
+            RuntimeError: If the listener is not ready. Retry after releasing the connection.
             ValueError: If the topic cannot be encoded within the NOTIFY payload limit.
         """
         payload = self._wire_payload(topic, _TRANSACTION_DELIVERY)
@@ -170,14 +169,9 @@ class PostgresTopicBridge:
             message = f"topic {topic!r} cannot be carried over PostgreSQL NOTIFY"
             raise ValueError(message)
         ready = self._listener_ready
-        if ready is None:
-            message = "topic bridge must be running before publish_in()"
-            raise RuntimeError(message)
-        # A disconnect can clear readiness after a wakeup but before this task resumes.
-        while not ready.is_set():
-            await ready.wait()
-        if self._listener_ready is not ready:
-            message = "topic bridge stopped before publish_in() could notify"
+        # Waiting while holding a connection can exhaust the pool needed for reconnect.
+        if ready is None or not ready.is_set():
+            message = "publish_in() requires a ready listener. Release the connection before retrying."
             raise RuntimeError(message)
         await connection.execute("SELECT pg_notify($1, $2)", self.channel, payload)
         self._notified += 1
@@ -211,9 +205,7 @@ class PostgresTopicBridge:
                     await ready.wait()
                 task_status.started()
         finally:
-            # Wake publishers waiting on this run, even if a new run starts immediately.
             self._listener_ready = None
-            ready.set()
 
     def snapshot(self) -> TopicBridgeSnapshot:
         """Return outbound, inbound, and rejection counters for this process."""
