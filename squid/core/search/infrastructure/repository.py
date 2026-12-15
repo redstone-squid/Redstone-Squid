@@ -63,11 +63,11 @@ class PostgresSearchBackend(SearchBackend):
 
     Unquoted words also match indexed close spellings, looked up once per search.
     An explicit field sort orders all matches by that field. With no sort and no
-    positive text to rank, matches use title order. Otherwise, a heading match and
-    a weighted full-text rank each collect a bounded list of candidates, and record
-    searches add records whose heading contains every word; semantic mode adds a
-    vector-similarity list. Score the combined pool from the same field values
-    and occurrences used to explain the page.
+    positive text to rank, matches use title order. Otherwise, full-text rank
+    selects candidates with exact headings first. Record searches add records
+    whose heading contains every word. Semantic mode adds a vector-similarity
+    list. Score the combined pool from the same field values and occurrences
+    used to explain the page.
 
     Every branch applies the complete query and visibility filters. Ranked totals
     count the combined candidate pool, while sorted and filter-only totals count
@@ -235,15 +235,26 @@ class PostgresSearchBackend(SearchBackend):
             return ()
         session = self._active_session()
         titles = await title_matches(session, text)
-        statement = (
-            select(SearchDocument.title, SearchDocument.document_data["title_parts"].label("parts"))
+        # Many builds share a category. The text endpoint needs one suggestion
+        # per title even when the first page of builds all have the same name.
+        score = func.max(titles.c.score).label("score")
+        distinct_titles = (
+            select(func.min(SearchDocument.id).label("id"), score)
             .join(titles, titles.c.document_id == SearchDocument.id)
             .where(_visible_builds(_PUBLIC_BUILD_STATUSES))
-            .order_by(titles.c.score.desc(), SearchDocument.normalized_title, SearchDocument.id)
+            .group_by(SearchDocument.title)
+            .order_by(score.desc(), SearchDocument.title)
             .limit(limit)
+            .subquery()
+        )
+        statement = (
+            select(SearchDocument.title, SearchDocument.document_data["title_parts"].label("parts"))
+            .join(distinct_titles, distinct_titles.c.id == SearchDocument.id)
+            .order_by(distinct_titles.c.score.desc(), SearchDocument.title)
         )
         rows = await session.execute(statement)
-        return tuple(FormattedTitle.from_parts(row.parts).render().inline if row.parts else row.title for row in rows)
+        labels = (FormattedTitle.from_parts(row.parts).render().inline if row.parts else row.title for row in rows)
+        return tuple(dict.fromkeys(labels))
 
     async def _expansion(self, session: AsyncSession, query: SearchQuery) -> TermExpansion:
         """Share vocabulary lookups across a page, its histograms and its scope counts."""
