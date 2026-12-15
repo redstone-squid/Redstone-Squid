@@ -136,7 +136,7 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
         destination: SendDestination,
         content: FacadeContent[ClientT],
         *,
-        locale: str | None = None,
+        localization: Localization | None = None,
         files: Sequence[discord.File] = (),
         **overrides: Unpack[ResponseOverrides],
     ) -> ResponseResult:
@@ -152,14 +152,13 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
         if audience != "public":
             message = "out-of-band send requires a concrete destination and public audience policy"
             raise TypeError(message)
-        localization = self._runtime.defaults.localization if locale is None else Localization(locale=locale)
         async with _Opening(self, content) as opening:
             return await opening.deliver(
                 destination=send_to(
                     destination, files=files, allowed_mentions=policy.allowed_mentions or no_mentions()
                 ),
                 policy=policy,
-                localization=localization,
+                localization=self._runtime.defaults.localization if localization is None else localization,
             )
 
     async def edit(
@@ -167,6 +166,7 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
         target: discord.Message,
         content: FacadeContent[ClientT],
         *,
+        localization: Localization | None = None,
         files: Sequence[discord.File] = (),
         **overrides: Unpack[ResponseOverrides],
     ) -> ResponseResult:
@@ -185,7 +185,7 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
             return await opening.deliver(
                 destination=edit_to(target, files=files, allowed_mentions=policy.allowed_mentions or no_mentions()),
                 policy=policy,
-                localization=self._runtime.defaults.localization,
+                localization=self._runtime.defaults.localization if localization is None else localization,
             )
 
     async def _respond_resolved(

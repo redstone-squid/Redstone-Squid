@@ -11,18 +11,17 @@ from discord import app_commands
 import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot._types import GuildMessageable
-from squid.bot.i18n import localization_for, resolve_locale
+from squid.bot.i18n import resolve_locale
 from squid.bot.routes import AppRequest, AppRoutes
-from squid.bot.ui import render_payload, text_node, tr
+from squid.bot.ui import text_node, tr
 from squid.bot.utils.permissions import Grants, enforce, hide_unless, requires_grant
 from squid.core.community.application import RedstonerService
 from squid.core.community.domain import RedstonerDecisionKind, RedstonerPolicy
+from squid.core.i18n import localization_for
 from squid.core.permissions.domain.catalogue import REDSTONER_PANEL_MANAGE, REDSTONER_ROLE_RESYNC
 from squid_i18n import md_tr
-from squid_ui.content.text import localization_scope
 from squid_ui.ext.discord import Cog, CommandResult, Request, Response, ResponseSpec, ScopeKind, Screen, SessionSpec
 from squid_ui.ext.discord.commands import to_locale_str
-from squid_ui.ext.discord.delivery import send_to
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.routing import Proceed, RouteMatch
 
@@ -65,15 +64,17 @@ async def remove_own_redstoner_role(request: AppRequest) -> None:
     assert owner is not None
     redstoner_channel = interaction.client.get_channel(community.redstoner_corner_channel_id)
     assert isinstance(redstoner_channel, GuildMessageable)
-    await send_to(
+    await request.scope.send(
         redstoner_channel,
+        text_node(_removed_role_notice(owner.id, member.id)),
+        localization=request.localization,
         allowed_mentions=discord.AllowedMentions(
             everyone=False,
             users=(owner, member),
             roles=False,
             replied_user=False,
         ),
-    )(render_payload([text_node(_removed_role_notice(owner.id, member.id))]))
+    )
     await anyio.sleep(10)
 
     await member.add_roles(redstoner_role)
@@ -168,23 +169,22 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         async def publish_panel() -> None:
             channel = request.channel
             assert isinstance(channel, GuildMessageable)
-            await send_to(channel)(
-                render_payload(
-                    [
-                        ui.paragraph(tr(t"redstoner-panel-title = Redstoner role controls")),
-                        ui.actions(
-                            ui.routed_action(
-                                tr(t"redstoner-panel-remove = I'm not a redstoner"),
-                                remove_own_redstoner_role.custom_id(),
-                                key="remove-redstoner",
-                                tone=ui.Tone.DANGER,
-                            ),
-                            key="redstoner-actions",
-                            overflow="menu",
+            await self.ui.send(
+                channel,
+                [
+                    ui.paragraph(tr(t"redstoner-panel-title = Redstoner role controls")),
+                    ui.actions(
+                        ui.routed_action(
+                            tr(t"redstoner-panel-remove = I'm not a redstoner"),
+                            remove_own_redstoner_role.custom_id(),
+                            key="remove-redstoner",
+                            tone=ui.Tone.DANGER,
                         ),
-                    ],
-                    localization=request.localization,
-                )
+                        key="redstoner-actions",
+                        overflow="menu",
+                    ),
+                ],
+                localization=request.localization,
             )
 
         community = await self.bot.current_application().settings.get_runtime()
@@ -218,13 +218,13 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         if decision.kind is RedstonerDecisionKind.IGNORE:
             return
 
-        locale = await resolve_locale(message, self.bot)
+        localization = localization_for(await resolve_locale(message, self.bot))
         if decision.kind is RedstonerDecisionKind.MALFORMED:
             reason = ui.plain(decision.reason)
             url = ui.text_link(message.jump_url, message.jump_url)
-            with localization_scope(localization_for(locale)):
-                payload = render_payload([text_node(md_tr(t"give-redstoner-in = {reason} in {url}"))])
-            await send_to(message.channel)(payload)
+            await self.ui.send(
+                message.channel, text_node(md_tr(t"give-redstoner-in = {reason} in {url}")), localization=localization
+            )
             return
 
         assert decision.member_id is not None
@@ -233,27 +233,20 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         assert message.guild is not None
         redstoner_role = message.guild.get_role(community.redstoner_role_id)
         if redstoner_role is None:
-            with localization_scope(localization_for(locale)):
-                payload = render_payload(
-                    [text_node(tr(t"give-redstoner-could-not-find-the-redstoner = Could not find the redstoner role."))]
-                )
-            await send_to(message.channel)(payload)
+            await self.ui.send(
+                message.channel,
+                text_node(tr(t"give-redstoner-could-not-find-the-redstoner = Could not find the redstoner role.")),
+                localization=localization,
+            )
             return
         await member.add_roles(redstoner_role)
-        with localization_scope(localization_for(locale)):
-            payload = render_payload([text_node(_role_granted_notice(member.id))])
-        await send_to(message.channel)(payload)
-
-        with localization_scope(localization_for(locale)):
-            url = decision.source_message_url
-            presentation = render_payload(
-                [ui.paragraph(_role_award_notice(member.id, redstoner_role.id, url))],
-                locale=locale,
-            )
-        await send_to(
+        await self.ui.send(message.channel, text_node(_role_granted_notice(member.id)), localization=localization)
+        await self.ui.send(
             self.bot.get_channel(community.redstoner_announcement_channel_id),
+            ui.paragraph(_role_award_notice(member.id, redstoner_role.id, decision.source_message_url)),
+            localization=localization,
             allowed_mentions=discord.AllowedMentions(roles=False, users=(member,), everyone=False),
-        )(presentation)
+        )
 
 
 def _removed_role_notice(owner_id: int, member_id: int) -> ui.TextLike:
