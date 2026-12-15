@@ -234,30 +234,27 @@ class VersionSource(SubscriptionSource):
 
 
 class _Version(_ReactiveSource):
-    """A version without a value, for state stored outside reactive fields.
+    """Track immediate changes without adding a transaction precondition.
 
-    Readers record it with track(), and advance() makes what they computed stale. Nothing
-    is staged, so a transaction's rollback does not undo an advance. Notifying subscribers
-    is left to the owner, which knows where they listen.
+    Signals and topics supply their own addresses and notify subscribers
+    after advancing. A transaction's rollback cannot undo an advance.
     """
 
-    __slots__ = ("_address", "version")
+    __slots__ = ("_revision",)
 
-    def __init__(self, address: DependencyAddress) -> None:
-        self._address = address
-        self.version = 0
+    def __init__(self) -> None:
+        self._revision = 0
 
     @property
-    @override
-    def address(self) -> DependencyAddress:
-        return self._address
+    def version(self) -> int:
+        return self._revision
 
-    def track(self) -> None:
+    def _track(self) -> None:
         """Record this version as a dependency of the active computation."""
-        FRAME.get().record(self, self.version)
+        FRAME.get().record(self, self._revision)
 
-    def advance(self) -> None:
-        self.version += 1
+    def _advance(self) -> None:
+        self._revision += 1
         _runtime.bump_epoch()
 
     @override
@@ -266,7 +263,7 @@ class _Version(_ReactiveSource):
 
     @override
     def validated_version(self) -> int:
-        return self.version
+        return self._revision
 
 
 class Signal(_Version, SubscriptionSource):
@@ -283,8 +280,16 @@ class Signal(_Version, SubscriptionSource):
     __slots__ = ("_reactive_subscribers",)
 
     def __init__(self) -> None:
+        super().__init__()
         self._reactive_subscribers: SubscriberRegistry = {}
-        super().__init__(CellAddress(self, "revision"))
+
+    @property
+    @override
+    def address(self) -> CellAddress:
+        return CellAddress(self, "revision")
+
+    track = _Version._track
+    advance = _Version._advance
 
     def notify(self) -> None:
         """Tell readers that tracked this signal that the state behind it changed."""

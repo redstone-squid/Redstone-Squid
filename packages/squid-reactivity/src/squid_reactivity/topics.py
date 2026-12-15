@@ -4,7 +4,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol, override, runtime_checkable
-from weakref import WeakValueDictionary
+from weakref import ReferenceType, ref
 
 from squid_reactivity._cells import CellAddress, _Version
 from squid_reactivity._runtime import _runtime
@@ -24,19 +24,24 @@ class TopicName:
         return f"{self.kind}:{self.key}"
 
 
-class Topic:
+class Topic(_Version):
     """A named reactive dependency owned by one bus.
 
     Obtain topics through bus.topic(). Looking up a topic does not track a read;
     watch() does. Each topic retains its bus.
     """
 
-    __slots__ = ("__weakref__", "_bus", "_name", "_version")
+    __slots__ = ("__weakref__", "_bus", "_name")
 
     def __init__(self, bus: TopicBus, name: TopicName) -> None:
+        super().__init__()
         self._bus = bus
         self._name = name
-        self._version = _Version(self)
+
+    @property
+    @override
+    def address(self) -> Topic:
+        return self
 
     @property
     def name(self) -> TopicName:
@@ -49,7 +54,7 @@ class Topic:
 
     def watch(self) -> None:
         """Track invalidation without adding a transaction commit precondition."""
-        self._version.track()
+        self._track()
 
     def publish(self) -> None:
         """Invalidate this dependency and notify subscribers synchronously."""
@@ -150,7 +155,7 @@ class LocalTopicBus(TopicBus):
         self._on_subscriber_error = on_subscriber_error
         self._addresses: dict[TopicName, _AddressState] = {}
         self._snapshot_marker: object | None = None
-        self._topics: WeakValueDictionary[TopicName, Topic] = WeakValueDictionary()
+        self._topics: dict[TopicName, ReferenceType[Topic]] = {}
 
     @override
     def topic(self, kind: str, key: str) -> Topic:
@@ -160,10 +165,22 @@ class LocalTopicBus(TopicBus):
         retains them. Publishing an unwatched name does not allocate a handle.
         """
         name = TopicName(kind, key)
-        handle = self._topics.get(name)
-        if handle is None:
-            handle = Topic(self, name)
-            self._topics[name] = handle
+        handles = self._topics
+        if (reference := handles.get(name)) is not None and (current := reference()) is not None:
+            return current
+
+        def discard(expired: ReferenceType[Topic]) -> None:
+            if handles.get(name) is expired:
+                del handles[name]
+
+        # Allocation can run a finalizer that requests this very topic.
+        # Install the complete weak reference in one dictionary operation.
+        handle = Topic(self, name)
+        candidate = ref(handle, discard)
+        if (current := handles.setdefault(name, candidate)()) is not None:
+            return current
+        # A collected handle's cleanup may still be pending.
+        handles[name] = candidate
         return handle
 
     @override
@@ -212,9 +229,8 @@ class LocalTopicBus(TopicBus):
             if (state := self._addresses.get(address)) is not None:
                 deliveries.append((address, state, tuple(state.subscriptions)))
         for address in addresses:
-            handle = self._topics.get(address)
-            if handle is not None:
-                handle._version.advance()
+            if (reference := self._topics.get(address)) is not None and (handle := reference()) is not None:
+                handle._advance()
         for address, state, tokens in deliveries:
             for token in tokens:
                 if (callback := state.subscriptions.get(token)) is None:
