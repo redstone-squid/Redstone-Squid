@@ -138,7 +138,9 @@ def valid_link(destination: str) -> bool:
     return _MARKDOWN.validateLink(destination)
 
 
-def _destination_nodes(nodes: Sequence[Node], discord: bool, escape: Callable[[str], str] | None) -> tuple[Node, ...]:
+def _destination_nodes(
+    nodes: Sequence[Node], discord: bool, escape: Callable[[str], str] | None, *, in_link: bool = False
+) -> tuple[Node, ...]:
     result: list[Node] = []
     for node in nodes:
         if node.kind == "mention":
@@ -160,11 +162,19 @@ def _destination_nodes(nodes: Sequence[Node], discord: bool, escape: Callable[[s
             content = node.content.replace("\0", "\ufffd")
             if discord and node.kind == "text":
                 content = content.replace("@", "@\u200b").replace("<#", "<\u200b#")
-            children = _destination_nodes(node.children, discord, escape) if node.children else ()
+            children = (
+                _destination_nodes(node.children, discord, escape, in_link=in_link or node.kind == "link")
+                if node.children
+                else ()
+            )
             if content != node.content or children != node.children:
                 node = replace(node, content=content, children=children)
         if escape is not None and node.kind == "text":
             escaped = escape(node.content)
+            if in_link:
+                # A custom escaper bypasses mdformat's literal renderer. Keep
+                # existing escapes intact and quote bare label delimiters.
+                escaped = re.sub(r"\\.|[\[\]]", lambda m: m[0] if m[0].startswith("\\") else "\\" + m[0], escaped)
             if escaped != node.content:
                 node = replace(node, content=escaped)
         result.append(node)
