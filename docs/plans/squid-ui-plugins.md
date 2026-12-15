@@ -107,10 +107,9 @@ class Toolbar(ui.Component):
         return ui.stack(ui.paragraph(text), ui.action_row(ui.action("Copy", copy, key="copy")))
 ```
 
-**Bind the action during render.** The same toolbar instance can appear in
-two workspaces. Each placement captures its own clipboard and displayed text.
-Storing a clipboard on the toolbar would let the last render win. Calling
-`ui.use` inside the later press handler would have no current placement.
+**Bind the action during render.** A toolbar can appear in two workspaces.
+Each placement captures its clipboard and displayed text. Storing the
+clipboard on the toolbar would let the last render win.
 
 ## Rules for resolving a value
 
@@ -162,6 +161,34 @@ controls activation. Inspection and discarded renders start no work. First
 delivery activates services once. Removing the last placement cancels them.
 Remounting the same owner keeps model state and waits for prior cleanup before
 starting fresh runs.
+
+## Proposed handler lookup
+
+`event.use(Notices)` would let a named handler access a plugin without
+writing a closure. Keep `ui.use` limited to construction and render.
+Start with installed plugins. Continue capturing displayed values and
+ordinary context in render, where a component can read an inherited value
+before providing a different one to its children.
+
+Two cases rule out looking up plugins from the current placement at press time.
+
+- A root button named `left.other` beside a child keyed `left` resolves to
+  the child through [for_key](../../packages/squid-ui/src/squid_ui/_placements.py).
+  The [semantic graph](../../packages/squid-ui/src/squid_ui/planning/semantic_capture.py)
+  identifies the root correctly. Carry that owner through planning.
+- Replacing a workspace can preserve the toolbar instance and its path.
+  An action already waiting on I/O must keep the original workspace's
+  plugins across the await. The next accepted press uses the new binding.
+
+Capture the installation references with the control's binding during
+planning. Publish them together on delivery. A discarded redraw leaves
+both untouched. Keep existing stale-action checks and use the accepted
+binding after a rebase. Capturing a reference does not keep a service running.
+
+A temporary prototype verified these cases for planned Discord buttons.
+Before shipping, cover grouped controls, cached plans, event recasts, forms
+and test helpers that call handlers directly. End lookup when the handler
+returns, including in copied task contexts.
 
 ## Design choices
 
