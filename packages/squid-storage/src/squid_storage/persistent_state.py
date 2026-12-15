@@ -203,10 +203,11 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
             self._writing.pop(scope).set()
 
     async def close(self) -> None:
-        """Drain pending writes and stop accepting loads; `run` returns once drained."""
-        # Listeners stay attached deliberately. Detaching here would block the write but also
-        # silence it; `_stage`'s closed guard blocks it and reports it, which is what a host
-        # that outlived its pool needs to hear.
+        """Drain pending writes, reject new loads and let run return.
+
+        The pool retains loaded models and their listeners to report writes after
+        close. Await clear() to release them and stop reporting dropped writes.
+        """
         self._closing = True
         self._pending_event.set()
         await self.flush()
