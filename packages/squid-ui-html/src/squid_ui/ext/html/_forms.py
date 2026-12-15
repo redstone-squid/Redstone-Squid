@@ -24,6 +24,23 @@ def _attributes(
     return tuple(scene.HtmlAttribute(name, value) for name, value in values if value is not None)
 
 
+def _option(
+    value: str, label: str, *, selected: bool, description: str | None = None, disabled: bool = False
+) -> scene.HtmlElement:
+    """Native options use plain text, with any additional description in the title."""
+    attr = scene.HtmlAttributeName
+    return scene.HtmlElement(
+        scene.HtmlTag.OPTION,
+        (scene.HtmlText(label),),
+        attributes=_attributes(
+            (attr.VALUE, value),
+            (attr.TITLE, description),
+            (attr.DISABLED, disabled or None),
+            (attr.SELECTED, selected or None),
+        ),
+    )
+
+
 def _scalar(value: object) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
@@ -131,33 +148,7 @@ class HtmlFormRenderer:
         elif isinstance(field, form_types.ChoiceField | form_types.MultiChoiceField) or (
             isinstance(field, form_types.ScaleField) and field.maximum - field.minimum < _MAX_SCALE_OPTIONS
         ):
-            if isinstance(field, form_types.ScaleField):
-                options = tuple((str(point), field.label_for(point)) for point in field.points)
-                selected = {_scalar(prefill)}
-                multiple = False
-            else:
-                options = tuple((option.key, option.label) for option in field.options)
-                selected = set(prefill if isinstance(prefill, tuple) else (_scalar(prefill),))
-                multiple = isinstance(field, form_types.MultiChoiceField)
-            # A native single select otherwise picks its first real answer on its own.
-            if not multiple:
-                options = (("", field.chrome.unanswered), *options)
-            control = self.element(
-                scene.HtmlTag.SELECT,
-                *(
-                    self.element(
-                        scene.HtmlTag.OPTION,
-                        self.text(label),
-                        attributes=_attributes(
-                            (scene.HtmlAttributeName.VALUE, key),
-                            (scene.HtmlAttributeName.SELECTED, True if key in selected else None),
-                        ),
-                    )
-                    for key, label in options
-                ),
-                attributes=common + _attributes((scene.HtmlAttributeName.MULTIPLE, True if multiple else None)),
-                form=scene.HtmlFormRef(form_key, field.key),
-            )
+            control = self._select(field, prefill, form_key, common)
         else:
             input_type = "text"
             extra: tuple[scene.HtmlAttribute, ...] = ()
@@ -244,6 +235,44 @@ class HtmlFormRenderer:
             )
         return self.element(
             scene.HtmlTag.DIV, *children, attributes=_attributes((scene.HtmlAttributeName.CLASS, "squid-field"))
+        )
+
+    def _select(
+        self,
+        field: form_types.ChoiceField[Any, Any] | form_types.MultiChoiceField[Any, Any] | form_types.ScaleField[Any],
+        prefill: object,
+        form_key: str,
+        attributes: tuple[scene.HtmlAttribute, ...],
+    ) -> scene.HtmlElement:
+        attr = scene.HtmlAttributeName
+        selected = set(prefill) if isinstance(prefill, tuple) else {_scalar(prefill)}
+        options: list[scene.HtmlElement] = []
+        if isinstance(field, form_types.MultiChoiceField):
+            attributes += _attributes(
+                (attr.MULTIPLE, True),
+                (attr.SELECTION_MIN, max(int(field.requires_input), field.minimum)),
+                (attr.SELECTION_MAX, len(field.options) if field.maximum is None else field.maximum),
+            )
+        else:
+            # A native single select otherwise picks its first real answer on its own.
+            options.append(_option("", self._resolved(field.chrome.unanswered), selected="" in selected))
+        if isinstance(field, form_types.ScaleField):
+            options.extend(
+                _option(str(point), self._resolved(field.label_for(point)), selected=str(point) in selected)
+                for point in field.points
+            )
+        else:
+            options.extend(
+                _option(
+                    option.key,
+                    self._resolved(option.label),
+                    description=self._optional_text(option.description),
+                    selected=option.key in selected,
+                )
+                for option in field.options
+            )
+        return self.element(
+            scene.HtmlTag.SELECT, *options, attributes=attributes, form=scene.HtmlFormRef(form_key, field.key)
         )
 
     def _optional_text(self, value: TextLike | None) -> str | None:

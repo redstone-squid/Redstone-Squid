@@ -8,7 +8,7 @@ from squid_ui.content.assets import Asset
 from squid_ui.content.text import resolve_text
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.html import scene
-from squid_ui.ext.html._forms import HtmlFormRenderer, _attributes
+from squid_ui.ext.html._forms import HtmlFormRenderer, _attributes, _option
 from squid_ui.ext.html._text import html_text
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
@@ -519,25 +519,9 @@ def _picker(realization: EntityRealization | SelectRealization, context: Plannin
     if options and control.max_values == 1 and (not control.min_values or not selected):
         # Without a blank option the browser silently selects the first command.
         placeholder = control.placeholder or resolve_text(context.chrome.unanswered, context.localization).plain()
-        children.append(
-            scene.HtmlElement(
-                scene.HtmlTag.OPTION,
-                (scene.HtmlText(placeholder),),
-                attributes=_attributes(
-                    (attr.VALUE, ""), (attr.DISABLED, control.min_values > 0), (attr.SELECTED, not selected)
-                ),
-            )
-        )
+        children.append(_option("", placeholder, selected=not selected, disabled=control.min_values > 0))
     children.extend(
-        scene.HtmlElement(
-            scene.HtmlTag.OPTION,
-            (scene.HtmlText(option.label),),
-            attributes=_attributes(
-                (attr.VALUE, option.value),
-                (attr.TITLE, option.description),
-                (attr.SELECTED, option.default or None),
-            ),
-        )
+        _option(option.value, option.label, selected=option.default, description=option.description)
         for option in options
     )
     return scene.HtmlElement(
