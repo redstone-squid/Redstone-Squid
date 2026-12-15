@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 _logger = logging.getLogger(__name__)
 
 
-type SubscriberRegistry = dict[str, list[weakref.ReferenceType[_Subscription]]]
+type SubscriberRegistry = dict[str, dict[weakref.ReferenceType[_Subscription], None]]
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -65,43 +65,41 @@ class CellAddress:
         """
         subscribers = self.owner._reactive_subscribers
         name = self.name
-        entries = subscribers.setdefault(name, [])
         subscription = _Subscription(callback)
-        reference = weakref.ref(subscription)
-        entries.append(reference)
+
+        def remove(reference: weakref.ReferenceType[_Subscription]) -> None:
+            entries = subscribers.get(name)
+            if entries is None:
+                return
+            entries.pop(reference, None)
+            if not entries:
+                del subscribers[name]
+
+        # A dormant field may never publish again. Remove expired entries
+        # immediately while keeping live subscribers in registration order.
+        reference = weakref.ref(subscription, remove)
+        subscribers.setdefault(name, {})[reference] = None
 
         def unsubscribe() -> None:
-            if subscription.active:
-                subscription.active = False
-                entries.remove(reference)
-                if not entries and subscribers.get(name) is entries:
-                    subscribers.pop(name, None)
+            subscription.callback = None
+            remove(reference)
 
         return unsubscribe
 
     def publish(self) -> None:
-        """Notify current subscribers, isolating failures and pruning expired ones."""
-        subscribers = self.owner._reactive_subscribers
-        entries = subscribers.get(self.name, [])
-        for reference in tuple(entries):
+        """Notify current subscribers, skipping any removed before their turn."""
+        for reference in tuple(self.owner._reactive_subscribers.get(self.name, ())):
             subscription = reference()
-            if subscription is None:
-                if reference in entries:
-                    entries.remove(reference)
-            elif subscription.active:
+            if subscription is not None and subscription.callback is not None:
                 try:
                     subscription.callback(self)
                 except Exception:
                     _logger.exception("reactive subscriber failed for %s", self)
-        # The last subscriber may have unsubscribed and installed a new list.
-        if not entries and subscribers.get(self.name) is entries:
-            subscribers.pop(self.name, None)
 
 
 @dataclass(eq=False, slots=True, weakref_slot=True)
 class _Subscription:
-    callback: Callable[[CellAddress], None]
-    active: bool = True
+    callback: Callable[[CellAddress], None] | None
 
 
 class _Missing(Enum):

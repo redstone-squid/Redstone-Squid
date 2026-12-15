@@ -12,6 +12,7 @@ Consumers that choose their own delivery time can use Subscriptions directly.
 """
 
 import logging
+import weakref
 from collections.abc import Callable, Sequence
 from types import TracebackType
 from typing import Self, override
@@ -77,13 +78,30 @@ class Subscriptions:
             for address in wanted:
                 if address in self._subscriptions:
                     continue
-                self._subscriptions[address] = address.subscribe(self.callback)
+                self._subscriptions[address] = (
+                    self._subscribe_topic(address) if isinstance(address, Topic) else address.subscribe(self.callback)
+                )
                 acquired.append(address)
         except BaseException:
             for address in reversed(acquired):
                 self._subscriptions.pop(address)()
             raise
         self._staged = wanted
+
+    def _subscribe_topic(self, address: Topic) -> Callable[[], None]:
+        # A bus owns its callbacks strongly. Keep the same lifetime as a
+        # cell subscription even if the caller drops the whole consumer.
+        def expired(_reference: weakref.ReferenceType[Subscriptions]) -> None:
+            unsubscribe()
+
+        owner = weakref.ref(self, expired)
+
+        def notify(topic: Topic) -> None:
+            if (subscriptions := owner()) is not None:
+                subscriptions.callback(topic)
+
+        unsubscribe = address.subscribe(notify)
+        return unsubscribe
 
     def commit(self) -> None:
         self._retain(self._require_staged())
@@ -131,6 +149,7 @@ class _QueuedConsumer:
     def close(self) -> None:
         """Stop listening. Closing twice is harmless."""
         self._closed = True
+        self._dependencies = None
         self._subscriptions.close()
 
     def __enter__(self) -> Self:
