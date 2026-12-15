@@ -164,7 +164,10 @@ class ModalSurface(SlackSurface[scene.SlackModalView]):
 
     @override
     def adapt(self, offer: RealizationOffer[Any, Realization]) -> RealizationOffer[Any, Realization]:
-        # The modal's submission is the form's; there is no button press to bind.
+        # Lists and selectors can introduce implicit page regions. A modal has
+        # no host navigation, so require a complete offer or an authored fallback.
+        if offer.region is not None:
+            offer = replace(offer, region=None, fragments=None)
         return replace(offer, binding=None) if offer.form is not None else offer
 
     @override
