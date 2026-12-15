@@ -182,7 +182,14 @@ class _QueuedConsumer:
         self._description = description
         self._closed = False
         self._dependencies: Dependencies | None = None
-        self._subscriptions = Subscriptions(self._notified)
+        # A bound method would keep an abandoned consumer alive until cyclic GC.
+        owner = weakref.ref(self)
+
+        def notified(_address: DependencyAddress) -> None:
+            if (consumer := owner()) is not None:
+                _runtime.schedule(consumer)
+
+        self._subscriptions = Subscriptions(notified)
 
     def close(self) -> None:
         """Stop listening. Closing twice is harmless."""
@@ -211,9 +218,6 @@ class _QueuedConsumer:
                 _log.exception("%s failed to release obsolete subscriptions", self.describe())
         if not self._closed:
             self._dependencies = dependencies
-
-    def _notified(self, address: DependencyAddress) -> None:
-        _runtime.schedule(self)
 
     def _deliver(self) -> None:
         if self._closed:
