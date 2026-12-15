@@ -10,6 +10,8 @@ import discord
 from squid_ui.ext.discord.delivery import DeliveryResult, EditHandle, MessageDestination, handle_for
 from squid_ui.ext.discord.messages.payload import MessagePayload
 
+_CALL_ORDER = itertools.count()
+
 
 @dataclass(frozen=True, slots=True)
 class CallRecord:
@@ -17,6 +19,12 @@ class CallRecord:
 
     args: tuple[Any, ...]
     kwargs: dict[str, Any]
+    _order: int = field(default_factory=_CALL_ORDER.__next__, init=False, repr=False, compare=False)
+
+
+def _calls(*endpoints: AsyncCallRecorder) -> list[CallRecord]:
+    """Merge endpoints in invocation order, respecting each recorder's reset."""
+    return sorted((record for endpoint in endpoints for record in endpoint.records), key=lambda record: record._order)
 
 
 class AsyncCallRecorder:
@@ -290,19 +298,15 @@ class InteractionHarness:
 
     @property
     def edits(self) -> list[CallRecord]:
-        return [
-            *self.response.edit_message.records,
-            *self.followup.edit_message.records,
-            *self.edit_original_response.records,
-        ]
+        return _calls(self.response.edit_message, self.followup.edit_message, self.edit_original_response)
 
     @property
     def sends(self) -> list[CallRecord]:
-        return [*self.response.send_message.records, *self.followup.send.records]
+        return _calls(self.response.send_message, self.followup.send)
 
     @property
     def deletions(self) -> list[CallRecord]:
-        return [*self.followup.delete_message.records, *self.delete_original_response.records]
+        return _calls(self.followup.delete_message, self.delete_original_response)
 
     @property
     def modals(self) -> list[CallRecord]:
