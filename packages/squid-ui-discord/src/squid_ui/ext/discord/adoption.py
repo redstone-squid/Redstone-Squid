@@ -26,6 +26,7 @@ from squid_ui.errors import LayoutError
 from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.ext.discord.actions import ActionResponder, _responder
 from squid_ui.ext.discord.entities import CONVERSATION_TYPES, entity_ref
+from squid_ui.ext.discord.inspection import classic_rows
 from squid_ui.ext.discord.primitives.nodes import (
     Button,
     EntitySelect,
@@ -51,9 +52,6 @@ from squid_ui.runtime.definition import Component
 
 type Item = discord.ui.Item[Any]
 type KeyFactory = Callable[[Item], str]
-
-_ROWS = 5
-"""Discord's action-row budget for a classic message, and the width of one row."""
 
 _UNSET = object()
 
@@ -219,7 +217,7 @@ class _AdoptedView(Component[Any, Any]):
         children = list(self._view.children)
         keys = self._key_map(children)
         nodes: list[Node] = []
-        for row in _pack(children):
+        for row in classic_rows(self._view).values():
             pending: list[Button | LinkButton] = []
             for index in row:
                 node = self._node(children[index], keys[index])
@@ -652,33 +650,6 @@ def _index_assets(assets: Sequence[Asset]) -> tuple[dict[str, Asset], dict[str, 
                 raise AdoptionError(message)
             by_reference[asset.source.reference] = asset
     return by_name, by_reference
-
-
-def _pack(children: Sequence[Item]) -> list[list[int]]:
-    """Lay children out the way discord.py's `_ViewWeights` does, from public attributes.
-
-    Explicitly-rowed items are placed first, in row order, then the rest go into the first row
-    with space. Within a row the result is put back into `view.children` order, because that is
-    what `View.to_components` renders after grouping by row.
-    """
-    weights = [0] * _ROWS
-    rows: list[list[int]] = [[] for _ in range(_ROWS)]
-    ordered = sorted(enumerate(children), key=lambda pair: (_ROWS if pair[1].row is None else pair[1].row, pair[0]))
-    for index, item in ordered:
-        width = _ROWS if isinstance(item, _SELECTS) else 1
-        if item.row is not None:
-            row = item.row
-            if weights[row] + width > _ROWS:
-                message = f"item {index} does not fit at row {row}, which discord.py would refuse too"
-                raise AdoptionError(message)
-        else:
-            row = next((candidate for candidate, weight in enumerate(weights) if weight + width <= _ROWS), -1)
-            if row < 0:
-                message = f"item {index} has no open row left; a classic view holds five rows"
-                raise AdoptionError(message)
-        weights[row] += width
-        rows[row].append(index)
-    return [sorted(row) for row in rows if row]
 
 
 class _ProxyResponse:

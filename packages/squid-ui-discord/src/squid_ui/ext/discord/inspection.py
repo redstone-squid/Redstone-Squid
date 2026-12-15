@@ -194,9 +194,6 @@ def measure(
     attachments counts host files beyond any assets already in a MessagePayload.
     A bare View accounts for controls only; include its content and embeds in a
     MessagePayload when reserving space for a complete classic message.
-
-    Classic validation currently groups controls by their authored row values. Give
-    automatically placed controls explicit rows to avoid false row-limit violations.
     """
     if isinstance(host, MessagePayload):
         if host.mode is MessageMode.CLASSIC:
@@ -236,6 +233,14 @@ def effective_rows(view: discord.ui.View) -> tuple[int, ...]:
     return tuple(row for row in assigned if row is not None)
 
 
+def classic_rows(view: discord.ui.View) -> dict[int, list[int]]:
+    """Group child indices in the order discord.py will serialize them."""
+    rows: dict[int, list[int]] = {}
+    for index, row in enumerate(effective_rows(view)):
+        rows.setdefault(row, []).append(index)
+    return dict(sorted(rows.items()))
+
+
 def measure_classic(
     host: MessagePayload,
     *,
@@ -244,52 +249,48 @@ def measure_classic(
 ) -> MessageReservation:
     """Measure classic content, embeds, controls, and attachments without mutation.
 
-    attachments is additional to host.assets. The report uses audit_classic_payload;
-    set explicit control rows to avoid its automatic-placement limitation.
+    attachments is additional to host.assets. Reserve through the last occupied
+    row so contributions can follow a host that left gaps in its layout.
     """
     if host.mode is not MessageMode.CLASSIC:
         message = f"Expected a classic payload, got {host.mode.value}"
         raise TypeError(message)
     view = host.view if isinstance(host.view, discord.ui.View) else None
 
-    custom_ids: list[CustomIdSite] = []
-    controls = 0
-    rows: tuple[int, ...] = ()
-    if view is not None:
-        rows = effective_rows(view)
-        for index, item in enumerate(view.children):
-            controls += 1
-            custom_id = getattr(item, "custom_id", None)
-            if isinstance(custom_id, str):
-                custom_ids.append(CustomIdSite(custom_id, (index,)))
-
-    embed_text = sum(len(embed) for embed in host.embeds)
     files = attachments + len(host.assets)
+    content = host.content
+    problems, embed_text, rows = _inspect_classic(content, host.embeds, view, files, limits)
+    children = view.children if view is not None else ()
+    custom_ids = tuple(
+        CustomIdSite(custom_id, (index,))
+        for index, item in enumerate(children)
+        if isinstance(custom_id := getattr(item, "custom_id", None), str)
+    )
     common = {
         DiscordAxis.EMBED_TEXT: embed_text,
         DiscordAxis.EMBEDS: len(host.embeds),
-        Axis.ROWS: len({*rows}),
-        Axis.CONTROLS: controls,
+        Axis.ROWS: len(rows),
+        Axis.CONTROLS: len(children),
         Axis.ATTACHMENTS: files,
     }
-    content = host.content
     usage = ResourceCost({**common, DiscordAxis.CONTENT_TEXT: len(content or "")})
     # All or nothing: a host that set `content` at all owns the whole slot, because a
     # message has one content field and Squid cannot append to someone else's.
-    reserved = ResourceCost({**common, DiscordAxis.CONTENT_TEXT: limits.content if content is not None else 0})
+    reserved = ResourceCost(
+        {
+            **common,
+            Axis.ROWS: max(rows, default=-1) + 1,
+            DiscordAxis.CONTENT_TEXT: limits.content if content is not None else 0,
+        }
+    )
 
     return MessageReservation(
         usage=usage,
         reserved=reserved,
-        custom_ids=tuple(custom_ids),
+        custom_ids=custom_ids,
         components_v2=False,
         report=AuditReport(
-            tuple(
-                Violation(ViolationCode.CLASSIC_PAYLOAD, problem, repairable=False)
-                for problem in audit_classic_payload(
-                    content=content, embeds=host.embeds, view=view, attachments=files, limits=limits
-                )
-            )
+            tuple(Violation(ViolationCode.CLASSIC_PAYLOAD, issue, repairable=False) for issue in problems)
         ),
         mode=MessageMode.CLASSIC,
     )
@@ -556,17 +557,19 @@ def audit_classic_payload(
     attachments: int = 0,
     limits: ClassicLimits = CLASSIC_LIMITS,
 ) -> list[str]:
-    """Report covered classic message limits, embed fields, URLs, and control identities.
+    """Check classic message limits, embed fields, URLs and assigned control rows."""
+    problems, _, _ = _inspect_classic(content, embeds, view, attachments, limits)
+    return problems
 
-    Embed values are checked from to_dict, the shape that will be serialized. Aggregate
-    text length uses len(embed), keeping discord.py's definition of counted fields rather
-    than maintaining a second sum here.
-    This is a local audit, not a guarantee that Discord will accept the payload.
 
-    Control row checks use item.row rather than discord.py's assigned row. Set explicit
-    rows on automatically placed controls to avoid valid multirow views being reported
-    as one oversized row.
-    """
+def _inspect_classic(
+    content: str | None,
+    embeds: Sequence[discord.Embed],
+    view: discord.ui.View | None,
+    attachments: int,
+    limits: ClassicLimits,
+) -> tuple[list[str], int, dict[int, list[int]]]:
+    """Collect problems and the measurements needed to reserve space for a host."""
     problems: list[str] = []
 
     if content is not None and len(content) > limits.content:
@@ -590,11 +593,12 @@ def audit_classic_payload(
     if aggregate > limits.embed_text:
         problems.append(f"embed text totals {aggregate} characters; the limit is {limits.embed_text}")
 
+    rows = classic_rows(view) if view is not None else {}
     if view is not None:
-        problems.extend(_audit_view(view, limits))
+        problems.extend(_audit_view(view, rows, limits))
     if attachments > limits.attachments:
         problems.append(f"{attachments} attachments exceed {limits.attachments}")
-    return problems
+    return problems, aggregate, rows
 
 
 def _audit_embed(embed: discord.Embed, index: int, limits: ClassicLimits) -> list[str]:
@@ -642,19 +646,16 @@ def _audit_embed(embed: discord.Embed, index: int, limits: ClassicLimits) -> lis
     return problems
 
 
-def _audit_view(view: discord.ui.View, limits: ClassicLimits) -> list[str]:
+def _audit_view(view: discord.ui.View, rows: dict[int, list[int]], limits: ClassicLimits) -> list[str]:
     problems: list[str] = []
     children = list(view.children)
     if len(children) > limits.controls:
         problems.append(f"{len(children)} view children exceed {limits.controls}")
 
-    rows: dict[int, list[discord.ui.Item[Any]]] = {}
-    for item in children:
-        rows.setdefault(item.row if item.row is not None else -1, []).append(item)
     if len(rows) > limits.rows:
         problems.append(f"{len(rows)} action rows exceed {limits.rows}")
-    for index, items in sorted(rows.items()):
-        selects = sum(isinstance(item, BaseSelect) for item in items)
+    for index, items in rows.items():
+        selects = sum(isinstance(children[position], BaseSelect) for position in items)
         if selects and len(items) > 1:
             problems.append(f"row {index} mixes a select with {len(items) - 1} other controls")
         if selects > 1:
