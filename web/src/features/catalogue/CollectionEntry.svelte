@@ -61,7 +61,7 @@
       : record
         ? record.catalogue_name.inline
         : person
-          ? (person.display_name ?? m.creatorUnnamed())
+          ? (person.name ?? m.creatorUnnamed())
           : tag
             ? tag.name
             : m.collectionUnavailable(),

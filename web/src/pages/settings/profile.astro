@@ -81,7 +81,7 @@ const values: ProfileValues =
         links: profile.links,
         avatar: profile.avatar === null ? "" : String(profile.avatar.identity_id),
       };
-const name = Astro.locals.session?.user?.display_name ?? profile.display_name ?? "";
+const name = Astro.locals.session?.user?.name ?? "";
 ---
 
 <SettingsLayout

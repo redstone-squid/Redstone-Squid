@@ -958,7 +958,7 @@ export type CollectionMemberships = {
  */
 export type CollectionPerson = {
     id: string;
-    display_name: string | null;
+    name: string | null;
     avatar_url: string | null;
 };
 
@@ -2459,7 +2459,7 @@ export type GroupedReport = {
  * HistoryActor
  */
 export type HistoryActor = {
-    display_name: string | null;
+    name: string | null;
     account_id: string;
 };
 
@@ -3659,6 +3659,7 @@ export type PublicAccountDetail = {
     hidden: boolean;
     aliases?: Array<CreditedAlias>;
     canonical_id?: string | null;
+    name?: string | null;
     display_name?: string | null;
     bio?: string | null;
     pronouns?: string | null;
@@ -5240,7 +5241,7 @@ export type SessionSnapshot = {
  */
 export type SessionUser = {
     id: string;
-    display_name: string | null;
+    name: string | null;
     avatar_url: string | null;
 };
 
@@ -6229,7 +6230,7 @@ export type VoteVisibility = 'anonymous_live' | 'visible_live' | 'anonymous_hidd
  * VoteVoter
  */
 export type VoteVoter = {
-    display_name: string | null;
+    name: string | null;
     option_id: string;
 };
 

@@ -61,8 +61,7 @@ async function load(
         accountCreatorStats({ client, path: { account_id: value } }).then(unwrap),
       ]);
       if (profile.hidden) return null;
-      // Most creators never set a display name; their page goes by their first credited name.
-      const name = profile.display_name ?? profile.aliases?.[0]?.name;
+      const name = profile.name;
       if (name == null) return null;
       return {
         kind,

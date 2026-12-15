@@ -34,7 +34,7 @@ class SessionUser:
     id: UUID
     """The account's public ID."""
 
-    display_name: str | None
+    name: str | None
     avatar_url: str | None
 
 

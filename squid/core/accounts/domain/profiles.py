@@ -6,6 +6,7 @@ Profile text is separate from CreatorAlias build credit: editing it never moves 
 """
 
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final
 from urllib.parse import urlsplit
@@ -241,6 +242,27 @@ class CreditedAlias:
     build_count: int = 0
 
 
+# Minecraft names come before Discord ones because builds are credited by them.
+_NAMING_PROVIDERS: Final = (IdentityProvider.JAVA, IdentityProvider.BEDROCK, IdentityProvider.DISCORD)
+
+
+def account_name(
+    display_name: str | None, aliases: Iterable[CreditedAlias], identities: Iterable[IdentityDetails]
+) -> str | None:
+    """What to call an account: its display name, else the name most of its builds credit, else an identity's name.
+
+    Most people never choose a display name, so the catalogue's name for them comes first.
+    """
+    if display_name:
+        return display_name
+    alias = min(aliases, key=lambda alias: (-alias.build_count, alias.name), default=None)
+    if alias is not None:
+        return alias.name
+    named = (identity for identity in identities if identity.display_name)
+    identity = min(named, key=lambda identity: _NAMING_PROVIDERS.index(identity.provider), default=None)
+    return None if identity is None else identity.display_name
+
+
 @dataclass(frozen=True, slots=True)
 class CreatorProfileRecord:
     """A creator's profile, identities, and credits before visibility is applied.
@@ -271,6 +293,8 @@ class PublicCreatorProfile:
     hidden: bool
     aliases: tuple[CreditedAlias, ...] = ()
     canonical_public_id: UUID | None = None
+    name: str | None = None
+    """What to call the creator (`account_name`); null for a hidden profile."""
     display_name: str | None = None
     bio: str | None = None
     pronouns: str | None = None
@@ -285,11 +309,6 @@ class PublicCreatorProfile:
     def was_redirected(self) -> bool:
         """Whether the requested public identifier belonged to a merged account."""
         return self.canonical_public_id is not None and self.canonical_public_id != self.public_id
-
-    @property
-    def name(self) -> str | None:
-        """The display name, or the first credited name of a hidden or unnamed profile."""
-        return self.display_name or next((alias.name for alias in self.aliases), None)
 
     @classmethod
     def from_record(cls, record: CreatorProfileRecord) -> PublicCreatorProfile:
@@ -315,23 +334,23 @@ class PublicCreatorProfile:
         # A hidden identity must not leak through its own avatar: a Java head is the UUID, and a
         # Discord avatar URL is the snowflake.
         avatar_url = None if avatar_source is None else avatar_url_for(avatar_source)
+        identities = tuple(
+            IdentityDetails(provider=identity.provider, subject=identity.subject, display_name=identity.display_name)
+            for identity in visible
+        )
         return cls(
             public_id=record.public_id,
             hidden=False,
             aliases=aliases,
             canonical_public_id=record.canonical_public_id,
+            name=account_name(record.profile.display_name, aliases, identities),
             display_name=record.profile.display_name,
             bio=record.profile.bio,
             pronouns=record.profile.pronouns,
             links=record.profile.links,
             avatar_url=avatar_url,
             joined_at=record.joined_at,
-            identities=tuple(
-                IdentityDetails(
-                    provider=identity.provider, subject=identity.subject, display_name=identity.display_name
-                )
-                for identity in visible
-            ),
+            identities=identities,
         )
 
 

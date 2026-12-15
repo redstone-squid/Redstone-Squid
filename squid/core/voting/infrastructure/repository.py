@@ -16,7 +16,8 @@ from sqlalchemy.sql.selectable import ScalarSelect
 from whenever import Instant
 
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
+from squid.core.accounts.infrastructure.names import account_names
+from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.models import Build
 from squid.core.errors import DataIntegrityError
 from squid.core.messages.errors import MessageNotFoundError
@@ -974,23 +975,26 @@ class PostgresVoteRepository:
             for key, message_id, channel_id, guild_id in locations:
                 messages[ids_by_key[key]].append(VoteMessage(message_id, channel_id, guild_id or 0))
 
-            ballots = await session.execute(
-                select(Vote, VoteSessionOption.choice, AccountProfile.display_name)
-                .join(
-                    VoteSessionOption,
-                    (VoteSessionOption.vote_session_id == Vote.vote_session_id)
-                    & (VoteSessionOption.identifier == Vote.option_identifier),
+            ballots = (
+                await session.execute(
+                    select(Vote, VoteSessionOption.choice)
+                    .join(
+                        VoteSessionOption,
+                        (VoteSessionOption.vote_session_id == Vote.vote_session_id)
+                        & (VoteSessionOption.identifier == Vote.option_identifier),
+                    )
+                    .where(Vote.vote_session_id.in_(ids_by_key.values()))
+                    .order_by(Vote.id)
                 )
-                .outerjoin(
-                    AccountProfile, (AccountProfile.account_id == Vote.account_id) & AccountProfile.hidden.is_(False)
-                )
-                .where(Vote.vote_session_id.in_(ids_by_key.values()))
-                .order_by(Vote.id)
-            )
+            ).all()
             selections: defaultdict[int, list[VoteSelection]] = defaultdict(list)
             signed_votes: defaultdict[int, dict[Voter, float]] = defaultdict(dict)
-            for vote, choice, name in ballots:
+            names = await account_names(
+                session, {vote.account_id for vote, _ in ballots if vote.account_id is not None}
+            )
+            for vote, choice in ballots:
                 voter = _voter(vote)
+                name = None if vote.account_id is None else names.get(vote.account_id)
                 selections[vote.vote_session_id].append(
                     VoteSelection(voter, vote.guild_id, vote.option_identifier, vote.emoji, vote.weight, name)
                 )

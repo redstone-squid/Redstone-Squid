@@ -113,7 +113,12 @@ class BuildHistoryDetail(BuildHistorySummary):
 
 @dataclass(frozen=True, slots=True)
 class HistoryActor:
-    display_name: str | None
+    """A person who did something to a build, a claim or a tag.
+
+    `name` is null when there is nothing to call them, such as a hidden profile on a public screen.
+    """
+
+    name: str | None
     account_id: UUID
 
 

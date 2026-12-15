@@ -121,9 +121,7 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
                 tr(t"bot-verify-that-creator-page-could-not-be-found = That creator page could not be found.")
             )
         public_id = profile.canonical_public_id or profile.public_id
-        name = profile.display_name or (
-            profile.aliases[0].name if profile.aliases else tr(t"creator-page-fallback-name = Creator").resolve()
-        )
+        name = profile.name or tr(t"creator-page-fallback-name = Creator").resolve()
         return cls(
             name,
             await app.catalogue_stats.portfolio(BuildListFilters(public_account_ids=(public_id,))),

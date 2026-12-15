@@ -3,14 +3,13 @@
 from collections.abc import Callable, Sequence
 from typing import override
 
-from sqlalchemy import Nullable, Select, exists, func, or_, select, text
+from sqlalchemy import Select, exists, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload, with_expression
 from whenever import Instant
 
-from squid.core.accounts.models import Account, AccountProfile
+from squid.core.accounts.infrastructure.names import history_actors
 from squid.core.builds.domain.models import BuildStatus
-from squid.core.builds.history import HistoryActor
 from squid.core.builds.models import Build
 from squid.core.edits.domain import Revision
 from squid.core.edits.revisions import flush_revision
@@ -62,11 +61,9 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
     @override
     async def proposals(self, status: TagModerationStatus) -> Sequence[TagProposal]:
         session = self._active_session()
-        rows = (
-            await session.execute(
-                select(TagDefinition, Nullable(Account.public_account_id), AccountProfile.display_name)
-                .outerjoin(Account, Account.id == TagDefinition.created_by_account_id)
-                .outerjoin(AccountProfile, (AccountProfile.account_id == Account.id) & AccountProfile.hidden.is_(False))
+        definitions = (
+            await session.scalars(
+                select(TagDefinition)
                 .where(
                     TagDefinition.moderation_status == status,
                     TagDefinition.withdrawn.is_(False),
@@ -76,9 +73,18 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
                 .order_by(TagDefinition.created_at, TagDefinition.id)
             )
         ).all()
+        # Only moderators list proposals, so hidden profiles keep their names here.
+        proposers = await history_actors(
+            session,
+            {tag.created_by_account_id for tag in definitions if tag.created_by_account_id is not None},
+            private=True,
+        )
         return tuple(
-            TagProposal(definition, None if public_id is None else HistoryActor(name, public_id))
-            for definition, public_id, name in rows
+            TagProposal(
+                definition,
+                None if definition.created_by_account_id is None else proposers.get(definition.created_by_account_id),
+            )
+            for definition in definitions
         )
 
     @staticmethod

@@ -477,7 +477,7 @@ class AccountExports:
         account_id = self._actor.require_account_id()
         async with self.snapshots() as snapshot:
             session = snapshot.session
-            credits = attributed_credits(viewer_account_id=account_id)
+            credits = attributed_credits(viewers=(account_id,))
             credit_section = Section(
                 "credits",
                 {"build_id": "id", "display_name": "string?", "name": "string", "role": "string"},

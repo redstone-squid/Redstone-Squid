@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from squid.core.accounts.models import Account, AccountProfile
+from squid.core.accounts.infrastructure.names import history_actors
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history import (
     BuildEditContext,
@@ -40,13 +40,6 @@ class BuildHistoryQueries:
 
     async def publication(self, build: Build) -> BuildPublication:
         session = self._active_session()
-        subject = (
-            await session.execute(
-                select(Account.public_account_id, AccountProfile.display_name)
-                .outerjoin(AccountProfile, (AccountProfile.account_id == Account.id) & AccountProfile.hidden.is_(False))
-                .where(Account.id == build.submitter_account_id)
-            )
-        ).one_or_none()
         old = aliased(BuildHistorySnapshot)
         published = (
             BuildHistorySnapshot.snapshot["build"]["submission_status"].as_integer() == BuildStatus.APPROVED.value
@@ -65,13 +58,10 @@ class BuildHistoryQueries:
                     BuildHistoryEntry.operation,
                     approval,
                     func.count().over(),
-                    Account.public_account_id,
-                    AccountProfile.display_name,
+                    BuildHistoryEntry.actor_account_id,
                 )
                 .join(BuildHistorySnapshot, BuildHistorySnapshot.id == BuildHistoryEntry.after_state_id)
                 .outerjoin(old, old.id == BuildHistoryEntry.before_state_id)
-                .outerjoin(Account, Account.id == BuildHistoryEntry.actor_account_id)
-                .outerjoin(AccountProfile, (AccountProfile.account_id == Account.id) & AccountProfile.hidden.is_(False))
                 .where(BuildHistoryEntry.build_id == build.id, published)
                 .order_by(BuildHistoryEntry.id.desc())
                 .limit(1)
@@ -86,25 +76,27 @@ class BuildHistoryQueries:
                 .order_by(BuildVoteSession.vote_session_id.desc())
                 .limit(1)
             )
-        submitter = HistoryActor(subject[1], subject[0]) if subject else None
+        submitter_id = build.submitter_account_id
+        editor_id = None if row is None else row.actor_account_id
+        actors = await history_actors(session, {i for i in (submitter_id, editor_id) if i is not None})
+        submitter = None if submitter_id is None else actors.get(submitter_id)
         if row is None:
             return BuildPublication(submitted_by=submitter, vote_session_id=vote)
-        at, operation, approved, count, creator, name = row
+        at, operation, approved, count, _ = row
         edit = (
             None
             if operation in {"baseline", "create"}
-            else BuildLastEdit(at.to_stdlib(), HistoryActor(name, creator) if creator else None)
+            else BuildLastEdit(at.to_stdlib(), None if editor_id is None else actors.get(editor_id))
         )
         return BuildPublication(approved.to_stdlib() if approved else None, submitter, edit, count, vote)
 
     async def submitters(self, build_ids: Sequence[int]) -> dict[int, HistoryActor]:
-        rows = await self._active_session().execute(
-            select(Build.id, Account.public_account_id, AccountProfile.display_name)
-            .join(Account, Account.id == Build.submitter_account_id)
-            .outerjoin(AccountProfile, (AccountProfile.account_id == Account.id) & AccountProfile.hidden.is_(False))
-            .where(Build.id.in_(build_ids))
-        )
-        return {build_id: HistoryActor(name, public_id) for build_id, public_id, name in rows}
+        """Who submitted each build, named for moderators: hidden profiles keep their names."""
+        session = self._active_session()
+        rows = await session.execute(select(Build.id, Build.submitter_account_id).where(Build.id.in_(build_ids)))
+        submitters = {build_id: account_id for build_id, account_id in rows if account_id is not None}
+        actors = await history_actors(session, set(submitters.values()), private=True)
+        return {build_id: actors[account_id] for build_id, account_id in submitters.items() if account_id in actors}
 
     async def public_page(
         self, build_id: int, labels: Mapping[str, str], *, selector: PageSelector, page_size: int
@@ -112,12 +104,10 @@ class BuildHistoryQueries:
         before = aliased(BuildHistorySnapshot)
         after = aliased(BuildHistorySnapshot)
         statement = (
-            select(BuildHistoryEntry, before, after, Account.public_account_id, AccountProfile.display_name)
+            select(BuildHistoryEntry, before, after)
             .select_from(BuildHistoryEntry)
             .join(after, after.id == BuildHistoryEntry.after_state_id)
             .outerjoin(before, before.id == BuildHistoryEntry.before_state_id)
-            .outerjoin(Account, Account.id == BuildHistoryEntry.actor_account_id)
-            .outerjoin(AccountProfile, (AccountProfile.account_id == Account.id) & AccountProfile.hidden.is_(False))
             .where(
                 BuildHistoryEntry.build_id == build_id,
                 after.snapshot["build"]["submission_status"].as_integer() == BuildStatus.APPROVED.value,
@@ -128,8 +118,11 @@ class BuildHistoryQueries:
         page = await KeysetOrder("newest", BuildHistoryEntry.id, BuildHistoryEntry.id, descending=True).page(
             session, statement, selector, page_size=page_size, total=total or 0
         )
+        actors = await history_actors(
+            session, {entry.actor_account_id for entry, _, _ in page.items if entry.actor_account_id is not None}
+        )
         items: list[PublicBuildRevision] = []
-        for entry, old, new, public_account_id, name in page.items:
+        for entry, old, new in page.items:
             previous = self.public_fields(old)
             current = self.public_fields(new)
             changes = tuple(
@@ -141,7 +134,7 @@ class BuildHistoryQueries:
                 PublicBuildRevision(
                     new.build_revision,
                     entry.recorded_at.to_stdlib(),
-                    HistoryActor(name, public_account_id) if public_account_id is not None else None,
+                    None if entry.actor_account_id is None else actors.get(entry.actor_account_id),
                     cast(HistoryOperation, entry.operation),
                     changes,
                     entry.comment,

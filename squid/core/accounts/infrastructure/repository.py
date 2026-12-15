@@ -44,6 +44,7 @@ from squid.core.accounts.errors import (
 from squid.core.accounts.infrastructure.account_deletion import delete_account
 from squid.core.accounts.infrastructure.account_merge import merge_accounts
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
+from squid.core.accounts.infrastructure.names import account_names, history_actors
 from squid.core.accounts.models import (
     Account,
     AccountIdentity,
@@ -59,7 +60,6 @@ from squid.core.accounts.models import (
 from squid.core.accounts.models import VerificationAttempt as VerificationAttemptModel
 from squid.core.accounts.models import VerificationCode as VerificationCodeModel
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.history import HistoryActor
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.edits.domain import Revision
@@ -621,42 +621,32 @@ class PostgresAccountRepository:
         if not builds_by_owner:
             return ()
         public_ids = public_account_ids()
-        # Match PublicCreatorProfile.name's Python ordering when a display name is absent.
-        credits = attributed_credits()
-        first_alias = (
-            select(func.min(credits.c.name.collate("C")))
-            .join(Build, Build.id == credits.c.build_id)
-            .where(credits.c.account_id == Account.id, Build.submission_status == BuildStatus.APPROVED)
-            .correlate(Account)
-            .scalar_subquery()
-        )
-        rows = await self._active_session().execute(
-            select(
-                public_ids.c.public_id,
-                Nullable(func.coalesce(AccountProfile.display_name, first_alias)),
-                Nullable(AccountIdentity),
+        session = self._active_session()
+        rows = (
+            await session.execute(
+                select(public_ids.c.public_id, Account.id, Nullable(AccountIdentity))
+                .select_from(public_ids)
+                .join(Account, Account.id == public_ids.c.account_id)
+                .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
+                .outerjoin(
+                    AccountIdentity,
+                    (AccountIdentity.id == AccountProfile.avatar_identity_id)
+                    & (AccountIdentity.account_id == Account.id)
+                    & AccountIdentity.is_public,
+                )
+                .where(public_ids.c.public_id.in_(builds_by_owner.keys()))
             )
-            .select_from(public_ids)
-            .join(Account, Account.id == public_ids.c.account_id)
-            .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
-            .outerjoin(
-                AccountIdentity,
-                (AccountIdentity.id == AccountProfile.avatar_identity_id)
-                & (AccountIdentity.account_id == Account.id)
-                & AccountIdentity.is_public,
-            )
-            .where(
-                public_ids.c.public_id.in_(builds_by_owner.keys()),
-                Account.deleted_at.is_(None),
-                AccountProfile.hidden.is_not(True),
-            )
-        )
+        ).all()
+        names = await account_names(session, {account_id for _, account_id, _ in rows})
         owners = [
             CreditedNameOwner(
-                public_id, name, avatar_url_for(avatar) if avatar is not None else None, len(builds_by_owner[public_id])
+                public_id,
+                names[account_id],
+                avatar_url_for(avatar) if avatar is not None else None,
+                len(builds_by_owner[public_id]),
             )
-            for public_id, name, avatar in rows
-            if name is not None
+            for public_id, account_id, avatar in rows
+            if account_id in names
         ]
         return tuple(sorted(owners, key=lambda owner: (-owner.build_count, str(owner.account_id))))
 
@@ -852,14 +842,8 @@ class PostgresAccountRepository:
         build_ids = sorted({item["build_id"] for claim in claims for item in claim.selected_credits.values()})
         builds = {build.id: build for build in await PostgresBuildRepository(self._active_session).get_many(build_ids)}
         account_ids = {claim.account_id for claim in claims} | {owner for owner in owners.values() if owner is not None}
-        people = {
-            account_id: HistoryActor(name, public_id)
-            for account_id, public_id, name in await session.execute(
-                select(Account.id, Account.public_account_id, AccountProfile.display_name)
-                .outerjoin(AccountProfile, (AccountProfile.account_id == Account.id) & AccountProfile.hidden.is_(False))
-                .where(Account.id.in_(account_ids))
-            )
-        }
+        # Moderators decide claims, so hidden profiles keep their names here.
+        people = await history_actors(session, account_ids, private=True)
 
         def credit(key: str, build_id: int) -> ReviewedCredit:
             build = builds.get(build_id)

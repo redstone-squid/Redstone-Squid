@@ -19,7 +19,7 @@ import Popover from "@/ui/overlays/Popover.svelte";
 
 const { session, requestedPath } = Astro.locals;
 const user = session?.user ?? null;
-const name = user?.display_name ?? m.navAccount();
+const name = user?.name ?? m.navAccount();
 const links = [
   { label: m.accountBuilds(), route: myBuildsRoute, icon: Blocks },
   { label: m.collectionsTitle(), route: myCollectionsRoute, icon: Library },

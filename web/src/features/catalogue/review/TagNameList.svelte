@@ -35,7 +35,7 @@
         {#if item.proposal}
           <Text size="sm" tone="muted">
             {m.reviewProposedBy({
-              name: item.proposal.proposer?.display_name ?? m.reportsFormerMember(),
+              name: item.proposal.proposer?.name ?? m.reportsFormerMember(),
             })}
           </Text>
         {/if}

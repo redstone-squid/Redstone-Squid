@@ -88,9 +88,7 @@ export async function loadAccountPage(context: Context, id: string, builds: Buil
     );
   }
 
-  const title = profile.hidden
-    ? m.creatorHidden()
-    : (profile.display_name ?? profile.aliases?.[0]?.name ?? m.creatorUnnamed());
+  const title = profile.hidden ? m.creatorHidden() : (profile.name ?? m.creatorUnnamed());
   const page = {
     title,
     canonicalPath: creatorRoute({ id: profile.id }).path,

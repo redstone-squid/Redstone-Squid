@@ -15,7 +15,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.models import Build
+from squid.core.builds.models import Build, BuildCredit
 from squid.core.errors import DataIntegrityError
 from squid.core.messages.models import Message
 from squid.core.pagination import FIRST_PAGE
@@ -77,6 +77,8 @@ _TABLES: tuple[Table, ...] = with_foreign_key_targets(
         Message,
         DiscordPost,
         AccountProfile,
+        # Voters without a display name are named after their credits.
+        BuildCredit,
     )
 )
 

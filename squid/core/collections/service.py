@@ -91,7 +91,7 @@ class RemoveEntry:
 @dataclass(frozen=True)
 class CollectionPerson:
     id: UUID
-    display_name: str | None
+    name: str | None
     avatar_url: str | None
 
 

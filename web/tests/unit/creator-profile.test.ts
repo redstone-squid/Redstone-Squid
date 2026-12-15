@@ -30,6 +30,7 @@ it("shows public profile details and links other credited names to their pages",
     ...props,
     profile: {
       ...profile,
+      name: "Space Builder",
       display_name: "Space Builder",
       aliases: [{ name: "Space Builder" }, { name: "SB" }],
       bio: "Redstone builder",
@@ -56,11 +57,12 @@ it("shows public profile details and links other credited names to their pages",
   expect(screen.getByRole("link", { name: m.creatorFollow() })).toHaveAttribute("href", "/sign-in");
 });
 
-it("uses the credited name when an account has no display name and lets a visitor follow", () => {
+it("lets a visitor follow a creator", () => {
   render(CreatorProfile, {
     ...props,
     profile: {
       ...profile,
+      name: "SB",
       aliases: [{ name: "SB" }],
       viewer: { is_self: false, subscription_id: null },
     },

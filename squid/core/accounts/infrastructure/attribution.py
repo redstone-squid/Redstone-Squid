@@ -5,6 +5,8 @@ mismatch either shows different builds than a page counts or reveals an identity
 owner hid.
 """
 
+from collections.abc import Collection
+
 from sqlalchemy import Subquery, case, column, select, table, union, union_all
 
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile, PublicAccountRedirect
@@ -29,13 +31,13 @@ whole `Build` relationship graph into the accounts context.
 """
 
 
-def attributed_credits(*, viewer_account_id: int | None = None) -> Subquery:
+def attributed_credits(*, viewers: Collection[int] = ()) -> Subquery:
     """Build credits with the account each one publicly belongs to.
 
     An explicit build-credit owner takes precedence. A provider match is public
     only while its identity is public. Hidden profiles never identify a credit.
 
-    A signed-in viewer also sees their own private attributions.
+    `viewers` also keep their own private attributions.
     """
     provider = case(
         (BUILD_CREDITS.c.kind == "discord", "discord"),
@@ -52,8 +54,8 @@ def attributed_credits(*, viewer_account_id: int | None = None) -> Subquery:
             (AccountIdentity.subject == BUILD_CREDITS.c.subject) & (AccountIdentity.provider == provider),
         )
         .where(
-            AccountIdentity.is_public.is_(True) | (AccountIdentity.account_id == viewer_account_id)
-            if viewer_account_id is not None
+            AccountIdentity.is_public.is_(True) | AccountIdentity.account_id.in_(viewers)
+            if viewers
             else AccountIdentity.is_public.is_(True),
             BUILD_CREDITS.c.account_id.is_(None),
             BUILD_CREDITS.c.account_source == "automatic",
@@ -64,8 +66,8 @@ def attributed_credits(*, viewer_account_id: int | None = None) -> Subquery:
         select(owners)
         .outerjoin(AccountProfile, AccountProfile.account_id == owners.c.account_id)
         .where(
-            AccountProfile.hidden.is_not(True) | (owners.c.account_id == viewer_account_id)
-            if viewer_account_id is not None
+            AccountProfile.hidden.is_not(True) | owners.c.account_id.in_(viewers)
+            if viewers
             else AccountProfile.hidden.is_not(True)
         )
         .subquery("attributed_credits")

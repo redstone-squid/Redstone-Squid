@@ -31,7 +31,7 @@
         m.submissionBuildNumber({ id: vote.build_id ?? 0 })}
       href={href(vote)}
       description={m.reviewSubmittedBy({
-        name: vote.submitted_by?.display_name ?? m.reportsFormerMember(),
+        name: vote.submitted_by?.name ?? m.reportsFormerMember(),
       })}
     >
       {#snippet meta()}

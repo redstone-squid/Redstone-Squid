@@ -96,8 +96,8 @@ class VoteVoter(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    display_name: str | None
-    """Null if the voter has no public profile name or hides it."""
+    name: str | None
+    """Null if the voter's profile is hidden or they have no account."""
     option_id: str
 
 
@@ -170,10 +170,7 @@ class VoteSessionDetail(BaseModel):
             own_selection=OwnVoteSelection.from_domain(own_selection) if own_selection is not None else None,
             voters=None
             if session.is_anonymous
-            else [
-                VoteVoter(display_name=selection.display_name, option_id=selection.option_id)
-                for selection in session.selections
-            ],
+            else [VoteVoter(name=selection.name, option_id=selection.option_id) for selection in session.selections],
         )
 
 

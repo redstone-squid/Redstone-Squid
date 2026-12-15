@@ -346,8 +346,8 @@ class VoteSelection:
     option_id: str
     emoji: str | None
     weight: float
-    display_name: str | None = None
-    """The voter's public profile name, or None if they have none, hide it, or have no account."""
+    name: str | None = None
+    """What to call the voter, or None if their profile is hidden or they have no account."""
 
     def __post_init__(self) -> None:
         if not isfinite(self.weight) or self.weight <= 0:

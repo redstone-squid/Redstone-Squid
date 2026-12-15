@@ -177,9 +177,7 @@ class CreditClaimQueue(ReviewQueue):
     @override
     async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
         claims = await sources.accounts.claim_review_page(selector=selector, page_size=page_size)
-        items = (
-            ReviewItem(str(row.claim.id), "claim", str(row.claim.id), row.claimant.display_name) for row in claims.items
-        )
+        items = (ReviewItem(str(row.claim.id), "claim", str(row.claim.id), row.claimant.name) for row in claims.items)
         return Page(tuple(items), claims.total, claims.next, claims.prev)
 
 

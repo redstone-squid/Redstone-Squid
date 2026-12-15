@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.domain.profiles import avatar_url_for
 from squid.core.accounts.infrastructure.attribution import public_account_ids
+from squid.core.accounts.infrastructure.names import account_names
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.builds.application.queries import BuildQueries, PublicBuildSummary
 from squid.core.builds.domain.models import BuildStatus
@@ -48,8 +49,9 @@ from squid.core.tags.models import TagDefinition
 async def public_people(session: AsyncSession, account_ids: set[int]) -> dict[int, CollectionPerson]:
     if not account_ids:
         return {}
+    names = await account_names(session, account_ids)
     rows = await session.execute(
-        select(Account, AccountProfile.display_name, AccountIdentity)
+        select(Account, AccountIdentity)
         .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
         .outerjoin(
             AccountIdentity,
@@ -62,8 +64,10 @@ async def public_people(session: AsyncSession, account_ids: set[int]) -> dict[in
         .where(Account.id.in_(account_ids), Account.deleted_at.is_(None), AccountProfile.hidden.is_not(True))
     )
     return {
-        account.id: CollectionPerson(account.public_account_id, name, avatar_url_for(identity) if identity else None)
-        for account, name, identity in rows
+        account.id: CollectionPerson(
+            account.public_account_id, names.get(account.id), avatar_url_for(identity) if identity else None
+        )
+        for account, identity in rows
     }
 
 

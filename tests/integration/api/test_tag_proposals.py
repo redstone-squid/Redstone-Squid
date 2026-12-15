@@ -80,7 +80,7 @@ async def test_tag_review_and_restriction_alias(
         assert queue.json()["total"] == 2
         assert queue.json()["items"][0]["id"] == item["id"]
         assert queue.json()["items"][0]["proposer"] == {
-            "display_name": None,
+            "name": None,
             "account_id": str(account.public_account_id),
         }
         assert queue.json()["items"][0]["edition"] == "Bedrock"

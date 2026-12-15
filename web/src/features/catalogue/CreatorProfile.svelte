@@ -83,7 +83,7 @@
   }: Props = $props();
 
   const nav = $derived(creatorRoute({ id: profile.id }).at(url));
-  const name = $derived(profile.display_name ?? profile.aliases?.[0]?.name ?? m.creatorUnnamed());
+  const name = $derived(profile.name ?? m.creatorUnnamed());
   const viewer = $derived(profile.viewer ?? null);
   const aliases = $derived((profile.aliases ?? []).filter((alias) => alias.name !== name));
   const links = $derived(profile.links ?? []);

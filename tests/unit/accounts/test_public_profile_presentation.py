@@ -76,3 +76,13 @@ class TestRedirects:
         public = PublicCreatorProfile.from_record(replace(base, canonical_public_id=canonical))
         assert public.was_redirected
         assert public.canonical_public_id == canonical
+
+
+def test_name_prefers_display_name_then_most_credited_name_then_minecraft_identity() -> None:
+    named = AccountProfile(account_id=7, display_name="Space Builder")
+    unnamed = AccountProfile.empty(7)
+    aliases = (CreditedAlias("Zed", build_count=5), CreditedAlias("Ant", build_count=2))
+
+    assert PublicCreatorProfile.from_record(record(named)).name == "Space Builder"
+    assert PublicCreatorProfile.from_record(replace(record(unnamed), aliases=aliases)).name == "Zed"
+    assert PublicCreatorProfile.from_record(replace(record(unnamed), aliases=())).name == "Notch"

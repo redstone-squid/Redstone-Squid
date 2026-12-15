@@ -135,6 +135,7 @@ class PublicAccountDTO(DataclassDTO[PublicCreatorProfile]):
             "viewer",
             "canonical_public_id",
             "hidden",
+            "name",
             "display_name",
             "bio",
             "pronouns",

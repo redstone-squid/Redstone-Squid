@@ -4,7 +4,7 @@ import CollectionPage from "@/features/catalogue/CollectionPage.svelte";
 import type { CollectionDetail } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 
-const creator = { id: "red", display_name: "Red", avatar_url: null };
+const creator = { id: "red", name: "Red", avatar_url: null };
 const collection: CollectionDetail = {
   id: "doors",
   title: "Door ideas",

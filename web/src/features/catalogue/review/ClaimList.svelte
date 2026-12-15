@@ -43,7 +43,7 @@
 
 <List {label}>
   {#each claims as claim (claim.id)}
-    {@const claimant = claim.claimant.display_name ?? m.reportsFormerMember()}
+    {@const claimant = claim.claimant.name ?? m.reportsFormerMember()}
     <ListItem
       title={m.reviewClaimTitle({ claimant, name: claim.name })}
       description={m.reviewClaimCredits({ count: claim.credits.length })}
@@ -78,7 +78,7 @@
                         m.submissionBuildNumber({ id: credit.build_id })}
                       hint={credit.owner
                         ? m.reviewClaimOwner({
-                            owner: credit.owner.display_name ?? m.reportsFormerMember(),
+                            owner: credit.owner.name ?? m.reportsFormerMember(),
                           })
                         : m.reviewClaimUnowned()}
                     />

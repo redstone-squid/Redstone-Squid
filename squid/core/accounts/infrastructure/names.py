@@ -1,0 +1,74 @@
+"""Load what to call accounts, for every screen that names the people behind builds, votes and claims."""
+
+from collections import defaultdict
+from collections.abc import Collection
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from squid.core.accounts.domain.models import IdentityDetails
+from squid.core.accounts.domain.profiles import CreditedAlias, account_name
+from squid.core.accounts.infrastructure.attribution import attributed_credits
+from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.history import HistoryActor
+from squid.core.builds.models import Build
+
+
+async def account_names(
+    session: AsyncSession, account_ids: Collection[int], *, private: bool = False
+) -> dict[int, str]:
+    """Name each account by `account_name`, leaving out those with nothing to show.
+
+    Public names leave out hidden profiles and ignore private identities and the credits they
+    attribute. `private` uses everything, for the account itself and for moderators. Deleted
+    accounts never have a name.
+    """
+    if not account_ids:
+        return {}
+    accounts = (
+        select(Account.id, AccountProfile.display_name)
+        .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
+        .where(Account.id.in_(account_ids), Account.deleted_at.is_(None))
+    )
+    if not private:
+        accounts = accounts.where(AccountProfile.hidden.is_not(True))
+    display_names: dict[int, str | None] = {account_id: name for account_id, name in await session.execute(accounts)}
+    unnamed = [account_id for account_id, name in display_names.items() if not name]
+    aliases: defaultdict[int, list[CreditedAlias]] = defaultdict(list)
+    identities: defaultdict[int, list[IdentityDetails]] = defaultdict(list)
+    if unnamed:
+        credits = attributed_credits(viewers=unnamed if private else ())
+        rows = await session.execute(
+            select(credits.c.account_id, credits.c.name, func.count(func.distinct(credits.c.build_id)))
+            .join(Build, Build.id == credits.c.build_id)
+            .where(credits.c.account_id.in_(unnamed), Build.submission_status == BuildStatus.APPROVED)
+            .group_by(credits.c.account_id, credits.c.name)
+        )
+        for account_id, name, count in rows:
+            aliases[account_id].append(CreditedAlias(name, count))
+        named = select(AccountIdentity).where(
+            AccountIdentity.account_id.in_(unnamed), AccountIdentity.display_name.is_not(None)
+        )
+        if not private:
+            named = named.where(AccountIdentity.is_public)
+        for identity in await session.scalars(named.order_by(AccountIdentity.id)):
+            identities[identity.account_id].append(
+                IdentityDetails(identity.provider, identity.subject, identity.display_name)
+            )
+    return {
+        account_id: name
+        for account_id, display_name in display_names.items()
+        if (name := account_name(display_name, aliases[account_id], identities[account_id])) is not None
+    }
+
+
+async def history_actors(
+    session: AsyncSession, account_ids: Collection[int], *, private: bool = False
+) -> dict[int, HistoryActor]:
+    """Each account as an actor, named as `account_names` would."""
+    if not account_ids:
+        return {}
+    names = await account_names(session, account_ids, private=private)
+    rows = await session.execute(select(Account.id, Account.public_account_id).where(Account.id.in_(account_ids)))
+    return {account_id: HistoryActor(names.get(account_id), public_id) for account_id, public_id in rows}

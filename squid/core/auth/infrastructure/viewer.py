@@ -14,6 +14,7 @@ from squid.core.accounts.domain import avatar_url_for
 from squid.core.accounts.domain.profiles import CreatorViewer
 from squid.core.accounts.errors import AccountNotFoundError
 from squid.core.accounts.infrastructure.attribution import attributed_credits
+from squid.core.accounts.infrastructure.names import account_names
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.auth.application.viewer import SessionCounts, SessionUser, ViewerBallot
 from squid.core.builds.domain import BuildStatus
@@ -47,7 +48,7 @@ class PostgresViewerRepository:
         self._active_session = active_session
 
     async def portfolio(self, account_id: int, selector: PageSelector, page_size: int) -> Page[PortfolioBuild]:
-        credits = attributed_credits(viewer_account_id=account_id)
+        credits = attributed_credits(viewers=(account_id,))
         own_credits = (credits.c.build_id == Build.id) & (credits.c.account_id == account_id)
         # A build the account submitted without a credit has no roles.
         roles = func.array_remove(func.array_agg(credits.c.role), null())
@@ -209,7 +210,6 @@ class PostgresViewerRepository:
         query = (
             select(
                 Account.public_account_id,
-                AccountProfile.display_name,
                 AccountIdentity,
                 unread.scalar_subquery(),
                 draft_counts.c.active,
@@ -228,8 +228,9 @@ class PostgresViewerRepository:
         row = (await session.execute(query)).one_or_none()
         if row is None:
             raise AccountNotFoundError(account_id)
-        public_id, display_name, avatar, unread_count, active, attention = row
-        user = SessionUser(public_id, display_name, avatar_url_for(avatar) if avatar else None)
+        public_id, avatar, unread_count, active, attention = row
+        names = await account_names(session, (account_id,), private=True)
+        user = SessionUser(public_id, names.get(account_id), avatar_url_for(avatar) if avatar else None)
         return user, SessionCounts(unread_count, active, attention, None)
 
     async def build_state(self, account_id: int, build: Build) -> tuple[dict[UUID, int], ViewerBallot | None]:

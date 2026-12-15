@@ -63166,7 +63166,7 @@
             "type": "string",
             "format": "uuid"
           },
-          "display_name": {
+          "name": {
             "oneOf": [
               {
                 "type": "string"
@@ -63190,8 +63190,8 @@
         "type": "object",
         "required": [
           "avatar_url",
-          "display_name",
-          "id"
+          "id",
+          "name"
         ],
         "title": "CollectionPerson"
       },
@@ -68731,7 +68731,7 @@
       },
       "HistoryActor": {
         "properties": {
-          "display_name": {
+          "name": {
             "oneOf": [
               {
                 "type": "string"
@@ -68749,7 +68749,7 @@
         "type": "object",
         "required": [
           "account_id",
-          "display_name"
+          "name"
         ],
         "title": "HistoryActor"
       },
@@ -72947,6 +72947,16 @@
               {
                 "type": "string",
                 "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "oneOf": [
+              {
+                "type": "string"
               },
               {
                 "type": "null"
@@ -78854,7 +78864,7 @@
             "type": "string",
             "format": "uuid"
           },
-          "display_name": {
+          "name": {
             "oneOf": [
               {
                 "type": "string"
@@ -78878,8 +78888,8 @@
         "type": "object",
         "required": [
           "avatar_url",
-          "display_name",
-          "id"
+          "id",
+          "name"
         ],
         "title": "SessionUser"
       },
@@ -82142,7 +82152,7 @@
       },
       "VoteVoter": {
         "properties": {
-          "display_name": {
+          "name": {
             "oneOf": [
               {
                 "type": "string"
@@ -82158,7 +82168,7 @@
         },
         "type": "object",
         "required": [
-          "display_name",
+          "name",
           "option_id"
         ],
         "title": "VoteVoter"

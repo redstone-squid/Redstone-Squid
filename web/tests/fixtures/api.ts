@@ -700,7 +700,7 @@ function session(request: Request): SessionSnapshot {
     user:
       display === null
         ? null
-        : { id: "00000000-0000-4000-8000-000000000007", display_name: display, avatar_url: null },
+        : { id: "00000000-0000-4000-8000-000000000007", name: display, avatar_url: null },
     permissions:
       name === "moderator"
         ? [
@@ -881,6 +881,7 @@ async function routeRequest(request: Request): Promise<Response> {
     return json({
       id: profileId,
       hidden: false,
+      name: "Space Builder",
       display_name: "Space Builder",
       pronouns: "they/them",
       bio: "Flush doors and tiny extenders.",
@@ -1601,7 +1602,7 @@ function reviewPage(url: URL, items: unknown[]) {
 function reviewQueueItem(request: Request, url: URL): Response | undefined {
   if (!session(request).permissions.includes("catalogue.report.list")) return undefined;
   const page = (items: unknown[]) => reviewPage(url, items);
-  const actor = { display_name: "squidder", account_id: "00000000-0000-4000-8000-000000000011" };
+  const actor = { name: "squidder", account_id: "00000000-0000-4000-8000-000000000011" };
   const week = new Date(Date.now() - 7 * 86_400_000).toISOString();
   if (request.method === "POST" && url.pathname.startsWith("/v1/tags/review/"))
     return csrfMatches(request)
