@@ -28,7 +28,7 @@ from squid_reactivity.transactions import ConflictDetail
 if TYPE_CHECKING:
     # `loro` is an optional backend imported lazily inside the engines, so its types are
     # only available to the checker.
-    from loro import Frontiers, LoroDoc, LoroValue
+    from loro import Frontiers, LoroDoc, LoroValue, TreeID
 from squid_replication.document import (
     ReplicationBackendIntegrityError,
     ReplicationCorruptUpdateError,
@@ -357,13 +357,13 @@ def _token_operations_valid(operations: tuple[LoroOperation, ...]) -> bool:
             item_id = data.get("item_id")
             item_ids = data.get("item_ids")
             items = data.get("items")
-            if item_id is not None and not _valid_uuid(item_id):
+            if "item_id" in data and not _valid_uuid(item_id):
                 return False
-            if item_ids is not None and (
+            if "item_ids" in data and (
                 not isinstance(item_ids, tuple | list) or any(not _valid_uuid(value) for value in item_ids)
             ):
                 return False
-            if items is not None and not _valid_items(items):
+            if "items" in data and not _valid_items(items):
                 return False
         if operation.kind.startswith("map_") and (
             not isinstance(data["key"], str) or not isinstance(data["previous_present"], bool)
@@ -1161,6 +1161,67 @@ class LoroBackend:
         return LoroEngine(replica_id, self.peer_id)
 
 
+class _UndoIndex:
+    """Resolve ownership against one committed revision for a single inverse plan."""
+
+    def __init__(self, doc: LoroDoc) -> None:
+        self.doc = doc
+        self._maps: dict[str, dict[str, LoroValue]] = {}
+        self._lists: dict[str, dict[str, str]] = {}
+        self._trees: dict[str, dict[str, TreeID]] = {}
+
+    def entries(self, root: str) -> dict[str, LoroValue]:
+        if root not in self._maps:
+            self._maps[root] = _map_contents(self.doc.get_map(root).get_value())
+        return self._maps[root]
+
+    def tree_nodes(self, path: str) -> dict[str, TreeID]:
+        if path not in self._trees:
+            tree = self.doc.get_tree(_root_name("tree", path))
+            self._trees[path] = {
+                logical: node.id
+                for node in tree.get_nodes(with_deleted=False)
+                if (logical := _tree_logical_id(tree, node.id)) is not None
+            }
+        return self._trees[path]
+
+    def conflict(
+        self,
+        operation: LoroOperation,
+        item_ids: list[str] | tuple[str, ...],
+        *,
+        present: bool,
+    ) -> ConflictDetail | None:
+        path = operation.path
+        kind = operation.kind.partition("_")[0]
+        authority = self.entries(_authority_root(kind, path))
+        visible: Mapping[str, object]
+        if kind == "tree":
+            visible = self.tree_nodes(path)
+        else:
+            root = _root_name(kind, path)
+            if root not in self._lists:
+                container = self.doc.get_list(root) if kind == "list" else self.doc.get_movable_list(root)
+                values = container.get_deep_value()
+                assert isinstance(values, list)
+                # Concurrent list replacements can leave several physical entries.
+                # A movable item stays visible when its position changes ownership.
+                self._lists[root] = {
+                    item[0]: item[1]
+                    for value in values
+                    if (item := _decode_item(value)) is not None
+                    and (kind == "movable" or item[1] == authority.get(item[0]))
+                }
+            visible = self._lists[root]
+        check_value = present and kind == "movable" and operation.kind not in {"movable_move", "movable_move_between"}
+        for item_id in item_ids:
+            actual = _authority_of(authority, item_id)
+            exists = visible.get(item_id) == operation.identity if check_value else item_id in visible
+            if actual != operation.identity or exists != present:
+                return ConflictDetail(f"replicated:{path}:{item_id}", _lineage(operation.identity), _lineage(actual))
+        return None
+
+
 class LoroEngine:
     """Replicate all public container types while keeping native containers private.
 
@@ -1390,6 +1451,7 @@ class LoroEngine:
             return ConflictDetail("replicated:loro:backend-version", 0, 0)
         if self._token_is_expired(token):
             return ConflictDetail("replicated:loro:expired", _lineage_from_frontier(token.before), 0)
+        index = _UndoIndex(self.doc)
         inverse: list[LoroOperation] = []
         text_paths: set[str] = set()
         for operation in reversed(token.operations):
@@ -1420,13 +1482,13 @@ class LoroEngine:
             elif operation.kind.startswith("text_"):
                 text_paths.add(operation.path)
             elif operation.kind == "list_insert":
-                conflict = self._authority_conflict("list", operation, [data["item_id"]], present=True)
+                conflict = index.conflict(operation, [data["item_id"]], present=True)
                 if conflict is not None:
                     return conflict
                 inverse.append(LoroOperation.create("list_delete_ids", operation.path, item_ids=[data["item_id"]]))
             elif operation.kind in {"list_delete", "list_delete_ids"}:
                 item_ids = [item[0] for item in data["items"]]
-                conflict = self._authority_conflict("list", operation, item_ids, present=False)
+                conflict = index.conflict(operation, item_ids, present=False)
                 if conflict is not None:
                     return conflict
                 inverse.append(
@@ -1439,12 +1501,12 @@ class LoroEngine:
                     )
                 )
             elif operation.kind == "list_restore":
-                conflict = self._authority_conflict("list", operation, data["item_ids"], present=True)
+                conflict = index.conflict(operation, data["item_ids"], present=True)
                 if conflict is not None:
                     return conflict
                 inverse.append(LoroOperation.create("list_delete_ids", operation.path, item_ids=data["item_ids"]))
             elif operation.kind in {"list_replace", "list_replace_by_id"}:
-                conflict = self._authority_conflict("list", operation, [data["item_id"]], present=True)
+                conflict = index.conflict(operation, [data["item_id"]], present=True)
                 if conflict is not None:
                     return conflict
                 inverse.append(
@@ -1456,12 +1518,12 @@ class LoroEngine:
                     )
                 )
             elif operation.kind == "movable_insert":
-                conflict = self._authority_conflict("movable", operation, [data["item_id"]], present=True)
+                conflict = index.conflict(operation, [data["item_id"]], present=True)
                 if conflict is not None:
                     return conflict
                 inverse.append(LoroOperation.create("movable_delete_ids", operation.path, item_ids=[data["item_id"]]))
             elif operation.kind in {"movable_delete", "movable_delete_ids"}:
-                conflict = self._authority_conflict("movable", operation, data["item_ids"], present=False)
+                conflict = index.conflict(operation, data["item_ids"], present=False)
                 if conflict is not None:
                     return conflict
                 inverse.append(
@@ -1474,18 +1536,12 @@ class LoroEngine:
                     )
                 )
             elif operation.kind == "movable_restore":
-                conflict = self._authority_conflict("movable", operation, data["item_ids"], present=True)
+                conflict = index.conflict(operation, data["item_ids"], present=True)
                 if conflict is not None:
                     return conflict
                 inverse.append(LoroOperation.create("movable_delete_ids", operation.path, item_ids=data["item_ids"]))
             elif operation.kind in {"movable_move", "movable_move_between"}:
-                conflict = self._authority_conflict(
-                    "movable",
-                    operation,
-                    [data["item_id"]],
-                    present=True,
-                    match_value_authority=False,
-                )
+                conflict = index.conflict(operation, [data["item_id"]], present=True)
                 if conflict is not None:
                     return conflict
                 inverse.append(
@@ -1498,7 +1554,7 @@ class LoroEngine:
                     )
                 )
             elif operation.kind in {"movable_replace", "movable_replace_by_id"}:
-                conflict = self._authority_conflict("movable", operation, [data["item_id"]], present=True)
+                conflict = index.conflict(operation, [data["item_id"]], present=True)
                 if conflict is not None:
                     return conflict
                 inverse.append(
@@ -1510,8 +1566,7 @@ class LoroEngine:
                     )
                 )
             elif operation.kind in {"map_set", "map_delete", "map_restore"}:
-                container = self.doc.get_map(_root_name("map", operation.path))
-                current = _decode_register(_map_contents(container.get_value()).get(data["key"]))
+                current = _decode_register(index.entries(_root_name("map", operation.path)).get(data["key"]))
                 actual = None if current is None else current[0]
                 if actual != operation.identity:
                     return ConflictDetail(
@@ -1529,12 +1584,12 @@ class LoroEngine:
                     )
                 )
             elif operation.kind in {"tree_create", "tree_restore"}:
-                conflict = self._tree_authority_conflict(operation, present=True)
+                conflict = index.conflict(operation, [data["node_id"]], present=True)
                 if conflict is not None:
                     return conflict
                 inverse.append(LoroOperation.create("tree_delete", operation.path, node_id=data["node_id"]))
             elif operation.kind in {"tree_move", "tree_move_between"}:
-                conflict = self._tree_authority_conflict(operation, present=True)
+                conflict = index.conflict(operation, [data["node_id"]], present=True)
                 if conflict is not None:
                     return conflict
                 inverse.append(
@@ -1548,7 +1603,7 @@ class LoroEngine:
                 )
             elif operation.kind in {"tree_metadata", "tree_metadata_restore"}:
                 tree = self.doc.get_tree(_root_name("tree", operation.path))
-                target = _tree_lookup(tree, data["node_id"])
+                target = index.tree_nodes(operation.path).get(data["node_id"])
                 current = (
                     None
                     if target is None
@@ -1572,7 +1627,7 @@ class LoroEngine:
                     )
                 )
             elif operation.kind == "tree_delete":
-                conflict = self._tree_authority_conflict(operation, present=False)
+                conflict = index.conflict(operation, [data["node_id"]], present=False)
                 if conflict is not None:
                     return conflict
                 inverse.append(
@@ -1589,7 +1644,7 @@ class LoroEngine:
             after = self.module.Frontiers.decode(token.after)
             if token.after != self.version():
                 edits = [op for op in inverse if op.kind in {"tree_delete", "tree_restore", "tree_move_between"}]
-                if edits and (conflict := self._tree_inverse_conflict(edits, after)) is not None:
+                if edits and (conflict := self._tree_inverse_conflict(edits, after, index)) is not None:
                     return conflict
             text_update = None
             if text_paths:
@@ -1621,34 +1676,9 @@ class LoroEngine:
         branch.checkout(frontier)
         return branch
 
-    def _authority_conflict(
-        self,
-        kind: str,
-        operation: LoroOperation,
-        item_ids: list[str],
-        *,
-        present: bool,
-        match_value_authority: bool = True,
+    def _tree_inverse_conflict(
+        self, edits: list[LoroOperation], after: Frontiers, index: _UndoIndex
     ) -> ConflictDetail | None:
-        authority = _map_contents(self.doc.get_map(_authority_root(kind, operation.path)).get_value())
-        container = (
-            self.doc.get_list(_root_name(kind, operation.path))
-            if kind == "list"
-            else self.doc.get_movable_list(_root_name(kind, operation.path))
-        )
-        for item_id in item_ids:
-            actual = authority.get(item_id)
-            expected = actual if match_value_authority and isinstance(actual, str) else None
-            found = _find_item(container, item_id, expected)
-            if actual != operation.identity or (found is not None) != present:
-                return ConflictDetail(
-                    f"replicated:{operation.path}:{item_id}",
-                    _lineage(operation.identity),
-                    _lineage(actual if isinstance(actual, str) else None),
-                )
-        return None
-
-    def _tree_inverse_conflict(self, edits: list[LoroOperation], after: Frontiers) -> ConflictDetail | None:
         # A parent retains its move authority when a peer changes its metadata
         # or adds a child. Undoing its creation would silently delete those edits.
         original = None
@@ -1665,7 +1695,7 @@ class LoroEngine:
                     original = self._fork_at(after)
                 previous = original.get_tree(root)
                 current = self.doc.get_tree(root)
-                target = _tree_lookup(current, node_id)
+                target = index.tree_nodes(path).get(node_id)
                 if target is None or not previous.contains(target) or previous.is_node_deleted(target):
                     return conflict
                 # Siblings outside the subtree may have changed its position.
@@ -1681,23 +1711,6 @@ class LoroEngine:
             except ValueError:
                 return conflict
         return None
-
-    def _tree_authority_conflict(
-        self,
-        operation: LoroOperation,
-        *,
-        present: bool,
-    ) -> ConflictDetail | None:
-        node_id = operation.data["node_id"]
-        actual = _map_contents(self.doc.get_map(_authority_root("tree", operation.path)).get_value()).get(node_id)
-        exists = _tree_lookup(self.doc.get_tree(_root_name("tree", operation.path)), node_id) is not None
-        if actual == operation.identity and exists == present:
-            return None
-        return ConflictDetail(
-            f"replicated:{operation.path}:{node_id}",
-            _lineage(operation.identity),
-            _lineage(actual if isinstance(actual, str) else None),
-        )
 
     def encode_prepared(self, prepared: LoroDocumentPrepared) -> bytes:
         return prepared.update
