@@ -31,7 +31,7 @@
     DoorParameterization,
     BuildEditMode,
     BuildMedia,
-    SchematicSharingChange,
+    DraftSubmitRequest,
     SchematicSharingSummary,
     FormFieldResponse,
     PublicBuildSummary,
@@ -44,20 +44,17 @@
     StoredDraftResponse,
     SubmissionAttentionIssueResponse,
   } from "@/generated/types.gen";
-  import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import { submissionOriginLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
-  import Diff from "@/ui/data/Diff.svelte";
   import Disclosure from "@/ui/data/Disclosure.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import SaveStatus from "@/ui/feedback/SaveStatus.svelte";
   import type { SaveState } from "@/ui/feedback/save-state";
   import type { ComboboxOption } from "@/ui/forms/field";
-  import TextareaField from "@/ui/forms/TextareaField.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
@@ -68,7 +65,8 @@
   import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
   import DraftAttachments, { type AttachmentSelection } from "./DraftAttachments.svelte";
   import SchematicSharingField from "./SchematicSharingField.svelte";
-  import { KEEP, type SharingPlan } from "./schematic-sharing";
+  import DraftEditChanges from "./DraftEditChanges.svelte";
+  import { KEEP, editFileSelection, type SharingPlan } from "./schematic-sharing";
   import DraftField from "./DraftField.svelte";
   import {
     DraftForm,
@@ -338,13 +336,6 @@
   );
   const licenseField = $derived(edit?.sharing?.find((field) => field.id === "schematic_license"));
   const rightsField = $derived(edit?.sharing?.find((field) => field.id === "rights_attestation"));
-  const licenseLabel = (license: string | null) =>
-    license == null
-      ? m.draftSchematicReviewers()
-      : m.draftSchematicPublic({
-          license:
-            licenseField?.options.find((option) => option.value === license)?.label ?? license,
-        });
   const publishedMedia = $derived(
     (edit?.media ?? []).flatMap((item, index) =>
       item.upload_id == null
@@ -368,95 +359,49 @@
       return plan.action === "keep" ? [] : [{ item, plan }];
     }),
   );
-  const unlicensed = $derived(
-    planned.find(
-      ({ plan }) => plan.action === "publish" && (plan.license == null || !plan.attested),
-    ),
-  );
-  const publicDownload = $derived(newSchematics && sharing === "public_download");
-
   async function submit(): Promise<void> {
-    attempted = true;
-    failure = null;
-    await sync.flush();
-    if (snapshot.status !== "saved") {
-      failure = m.draftSubmitUnsaved();
-      return;
-    }
-    if (blockers.length > 0) {
-      summaryKey += 1;
-      return;
-    }
-    if (edit && additions?.unsettled === true) {
-      failure = m.draftFilesPending();
-      return;
-    }
-    if (unlicensed) {
-      failure = m.draftIssueSummary({
-        field: m.draftSchematicNumber({ id: unlicensed.item.id }),
-        message:
-          unlicensed.plan.license == null
-            ? m.draftSchematicLicenseMissing()
-            : m.draftIssueRequired(),
-      });
-      return;
-    }
-    if (edit && publicDownload && (license == null || !attested)) {
-      failure = m.draftIssueSummary({
-        field: (license != null ? rightsField : licenseField)?.label ?? m.draftSchematic(),
-        message: m.draftIssueRequired(),
-      });
-      return;
-    }
+    if (submitting) return;
     submitting = true;
+    let leaving = false;
     try {
+      attempted = true;
+      failure = null;
+      await sync.flush();
+      if (snapshot.status !== "saved") {
+        failure = m.draftSubmitUnsaved();
+        return;
+      }
+      if (blockers.length > 0) {
+        summaryKey += 1;
+        return;
+      }
+
+      const body: DraftSubmitRequest = { base_revision: sync.revision };
+      if (edit) {
+        if (additions?.unsettled) {
+          failure = m.draftFilesPending();
+          return;
+        }
+        const selection = editFileSelection({
+          removedMedia,
+          planned,
+          publish: newSchematics && sharing === "public_download",
+          license,
+          attested,
+          licenseLabel: licenseField?.label,
+          rightsLabel: rightsField?.label,
+        });
+        if (typeof selection === "string") {
+          failure = selection;
+          return;
+        }
+        body.files = selection;
+        body.comment = present(comment) ?? null;
+      }
       const { data } = await api.mutate(
         (headers) =>
           submissionFinalizationStart({
-            ...(edit
-              ? {
-                  body: {
-                    base_revision: sync.revision,
-                    comment: present(comment) ?? null,
-                    files: {
-                      remove_media: removedMedia,
-                      remove_schematics: planned.flatMap(({ item, plan }) =>
-                        plan.action === "remove" ? [item.id] : [],
-                      ),
-                      sharing: planned.flatMap<SchematicSharingChange>(({ item, plan }) =>
-                        plan.action === "withdraw"
-                          ? [
-                              {
-                                schematic_id: item.id,
-                                policy: {
-                                  visibility: "reviewer_only" as const,
-                                  license: null,
-                                  rights_attested: false,
-                                },
-                              },
-                            ]
-                          : plan.action === "publish"
-                            ? [
-                                {
-                                  schematic_id: item.id,
-                                  policy: {
-                                    visibility: "public_download" as const,
-                                    license: plan.license,
-                                    rights_attested: plan.attested,
-                                  },
-                                },
-                              ]
-                            : [],
-                      ),
-                      schematic_policy: {
-                        visibility: publicDownload ? "public_download" : "reviewer_only",
-                        license: publicDownload ? license : null,
-                        rights_attested: publicDownload && attested,
-                      },
-                    },
-                  },
-                }
-              : { body: { base_revision: sync.revision } }),
+            body,
             client: api.client,
             headers,
             path: { draft_id: draft.id },
@@ -466,6 +411,7 @@
       const path = finalizedPath(data);
       if (path !== null) {
         location.assign(path);
+        leaving = true;
         return;
       }
       if ("status" in data && (data.status === "needs_attention" || data.status === "dead")) {
@@ -474,14 +420,16 @@
       } else {
         // Still running: this page shows the progress.
         location.reload();
+        leaving = true;
         return;
       }
     } catch (caught) {
       const error = ApiError.from(caught);
       if (edit && error.conflict && error.problem?.resource !== "submission_draft") stale = true;
       else failure = errorMessage(error);
+    } finally {
+      if (!leaving) submitting = false;
     }
-    submitting = false;
   }
 
   async function rebase(): Promise<void> {
@@ -551,42 +499,6 @@
   const expiresSoon = $derived(
     expiresAt !== null && Date.parse(expiresAt) - Date.now() < 24 * 60 * 60 * 1000,
   );
-  const changes = $derived.by(() => {
-    if (!edit) return [];
-    const rows = form.changes(draft.source_answers ?? {}, values);
-    for (const [label, removed, added] of [
-      [
-        m.draftMedia(),
-        publishedMedia.filter((item) => removedMedia.includes(item.id)),
-        additions?.media ?? [],
-      ],
-      [
-        m.draftSchematic(),
-        planned.flatMap(({ item, plan }) =>
-          plan.action === "remove" ? [{ name: m.draftSchematicNumber({ id: item.id }) }] : [],
-        ),
-        additions?.schematics ?? [],
-      ],
-    ] as const) {
-      if (removed.length > 0 || added.length > 0)
-        rows.push({
-          label,
-          before: removed.length > 0 ? formatList(removed.map((item) => item.name)) : null,
-          after: added.length > 0 ? formatList([...added]) : null,
-          kind: removed.length === 0 ? "added" : added.length === 0 ? "removed" : "changed",
-        });
-    }
-    for (const { item, plan } of planned) {
-      if (plan.action === "remove") continue;
-      rows.push({
-        label: m.draftSchematicDownloads({ name: m.draftSchematicNumber({ id: item.id }) }),
-        before: licenseLabel(item.sharing === "public" ? item.license : null),
-        after: licenseLabel(plan.action === "publish" ? plan.license : null),
-        kind: "changed",
-      });
-    }
-    return rows;
-  });
 </script>
 
 <Layout pattern="stack" gap="xl">
@@ -746,34 +658,17 @@
       {/each}
 
       {#if edit}
-        <Section title={m.draftChangesTitle()} surface>
-          {#if changes.length > 0}
-            <Diff
-              rows={changes}
-              caption={m.draftChangesCaption({ build: edit.name })}
-              labels={{
-                field: m.submissionDiffField(),
-                before: m.draftDiffBefore(),
-                after: m.draftDiffAfter(),
-                empty: m.submissionDiffEmpty(),
-                added: m.submissionDiffAdded(),
-                removed: m.submissionDiffRemoved(),
-                changed: m.submissionDiffChanged(),
-                unchanged: m.submissionDiffUnchanged(),
-              }}
-            />
-          {:else}
-            <Text tone="muted">{m.draftNoChanges()}</Text>
-          {/if}
-          {#if owner && draft.viewer.can_edit}
-            <TextareaField
-              label={m.draftEditComment()}
-              bind:value={comment}
-              maxlength={1000}
-              disabled={readonly}
-            />
-          {/if}
-        </Section>
+        <DraftEditChanges
+          name={edit.name}
+          answers={form.changes(draft.source_answers ?? {}, values)}
+          removed={publishedMedia.filter((item) => removedMedia.includes(item.id))}
+          {additions}
+          {planned}
+          {licenseField}
+          bind:comment
+          canComment={owner && draft.viewer.can_edit}
+          {readonly}
+        />
       {/if}
     </Layout>
   </SplitLayout>
