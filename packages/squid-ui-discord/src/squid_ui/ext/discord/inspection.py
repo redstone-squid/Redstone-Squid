@@ -404,11 +404,11 @@ def _audit_custom_id(
     custom_id = getattr(item, "custom_id", None)
     if not isinstance(custom_id, str):
         return
-    if len(custom_id) > limits.custom_id:
+    if not 1 <= len(custom_id) <= limits.custom_id:
         violations.append(
             Violation(
                 ViolationCode.CUSTOM_ID_LENGTH,
-                f"custom id {len(custom_id)} > {limits.custom_id} (not clampable): {custom_id[:32]!r}...",
+                f"custom id length {len(custom_id)} outside 1-{limits.custom_id} (not clampable): {custom_id[:32]!r}",
                 repairable=False,
                 path=path,
                 item=item,

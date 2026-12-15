@@ -75,7 +75,7 @@ class StagedForm:
             item = match.node
             key = getattr(item, "custom_id", None)
             if isinstance(key, str):
-                fields.setdefault(key, item)
+                fields[key] = item
         # Leave the modal untouched if a misspelled field will force a retry.
         if unknown := values.keys() - fields.keys():
             names = ", ".join(sorted(unknown))

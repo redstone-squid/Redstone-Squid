@@ -95,7 +95,8 @@ def conform_modal(
     modal: discord.ui.Modal, *, strict: bool = False, limits: ComponentLimits = COMPONENT_LIMITS
 ) -> list[str]:
     """Clamp ``modal`` in place to Discord's limits; same contract as :func:`conform`."""
-    interventions: list[str] = []
+    interventions = list(limits.custom_id_problems((modal.custom_id,)))
+    interventions.extend(limits.custom_id_problems(getattr(item, "custom_id", None) for item in modal.walk_children()))
 
     if len(modal.title) > limits.modal_title:
         interventions.append(f"modal title {len(modal.title)} > {limits.modal_title}")
@@ -131,15 +132,7 @@ def conform_modal(
     return interventions
 
 
-def _report_custom_id(item: object, limits: ComponentLimits, notes: Notes) -> None:
-    """Report an over-budget custom ID without changing its routing identity."""
-    custom_id = getattr(item, "custom_id", None)
-    if isinstance(custom_id, str) and len(custom_id) > limits.custom_id:
-        _note(notes, f"custom id {len(custom_id)} > {limits.custom_id} (not clampable): {custom_id[:32]!r}...")
-
-
 def _conform_select(select: BaseSelect, limits: ComponentLimits, notes: Notes = None) -> None:
-    _report_custom_id(select, limits, notes)
     options = select.options if isinstance(select, discord.ui.Select) else []
     for name, used, maximum in limits.select_overflows(select.placeholder, len(options)):
         if name == "select.options":
@@ -179,7 +172,6 @@ def _conform_modal_options(
     limits: ComponentLimits,
     notes: Notes = None,
 ) -> None:
-    _report_custom_id(component, limits, notes)
     options = component.options
     bounds = (component.min_values, component.max_values) if isinstance(component, discord.ui.CheckboxGroup) else (1, 1)
     if problem := limits.selection_problem(

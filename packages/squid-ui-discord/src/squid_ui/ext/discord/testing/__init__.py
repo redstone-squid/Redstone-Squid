@@ -5,9 +5,8 @@ controls. Lower-level tests can send a MessageRoot to ``delivered_to(message_har
 and call dispatch with an ``interaction_harness``. The harnesses record sends and edits.
 
 The ``payload_*`` queries inspect serialized controls, while ``assert_within_limits``
-checks supported size limits. These helpers do not implement Discord's complete validation
-or network behavior. Import them from ``squid_ui.ext.discord.testing``; the package root does
-not re-export testing helpers.
+checks component bounds and control identifiers. The helpers cover only part of Discord's
+validation and network behavior. Import them from ``squid_ui.ext.discord.testing``.
 """
 
 from squid_ui.ext.discord.queries import index_tree, query

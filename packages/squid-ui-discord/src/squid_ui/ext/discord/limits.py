@@ -12,7 +12,7 @@ API references for checking the defaults:
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, fields, is_dataclass, replace
 from typing import Self, override
 
@@ -61,6 +61,18 @@ class ComponentLimits:
     """Cap on a TextInput's value, default, and max_length."""
 
     custom_id: int = 100
+
+    def custom_id_problems(self, ids: Iterable[object]) -> Iterator[str]:
+        """Check identifiers within a single message or a single modal's inputs."""
+        seen: set[str] = set()
+        for value in ids:
+            if not isinstance(value, str):
+                continue
+            if not 1 <= len(value) <= self.custom_id:
+                yield f"custom id is {len(value)} chars (expected 1-{self.custom_id})"
+            if value in seen:
+                yield f"duplicate custom id {value!r}"
+            seen.add(value)
 
     def button_overflows(self, label: str | None, url: str | None) -> Iterator[tuple[str, int, int]]:
         if label and len(label) > self.button_label:

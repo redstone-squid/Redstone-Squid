@@ -253,19 +253,16 @@ async def test_staged_form_populates_labelled_inputs_once(kind: str, value: obje
             await form.submit({"field": value})
 
 
-async def test_staged_form_rejects_modal_and_unknown_ids_and_keeps_first_duplicate() -> None:
+async def test_staged_form_rejects_modal_and_unknown_ids_before_submission() -> None:
     modal = SubmissionModal()
-    first = discord.ui.TextInput(custom_id="field")
-    second = discord.ui.TextInput(custom_id="field")
-    modal.add_item(discord.ui.Label(text="First", component=first))
-    modal.add_item(discord.ui.Label(text="Second", component=second))
+    field = discord.ui.TextInput(custom_id="field")
+    modal.add_item(discord.ui.Label(text="Field", component=field))
     async with discord.Client(intents=discord.Intents.none()) as client:
         form = sd.testing.StagedForm(modal, client=client, user_id=7)
         for unknown in ("modal-root", "missing"):
             with pytest.raises(KeyError, match="no fields"):
                 await form.submit({unknown: "ignored"})
         assert modal.submissions == 0
-        await form.submit({"field": "first only"})
-        assert first.value == "first only"
-        assert second.value == ""
+        await form.submit({"field": "retry"})
+        assert field.value == "retry"
         assert modal.submissions == 1

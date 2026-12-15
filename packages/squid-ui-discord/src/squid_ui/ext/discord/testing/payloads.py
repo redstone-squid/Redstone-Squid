@@ -43,9 +43,8 @@ def _check_string(problems: list[str], component: ComponentPayload, key: str, li
 
 
 def _control_problems(components: list[ComponentPayload], limits: ComponentLimits) -> list[str]:
-    problems: list[str] = []
+    problems = list(limits.custom_id_problems(component.get("custom_id") for component in components))
     for component in components:
-        _check_string(problems, component, "custom_id", limits.custom_id, "component")
         match component.get("type"):
             case 1:
                 items = component.get("components", [])
@@ -55,6 +54,9 @@ def _control_problems(components: list[ComponentPayload], limits: ComponentLimit
                 elif len(items) > limits.row_buttons:
                     problems.append(f"row holds {len(items)} buttons (limit {limits.row_buttons})")
             case 2:
+                # discord.py omits an empty button ID during serialization.
+                if component.get("style") in {1, 2, 3, 4} and not isinstance(component.get("custom_id"), str):
+                    problems.append("interactive button is missing its custom id")
                 for name, used, cap in limits.button_overflows(component.get("label"), component.get("url")):
                     problems.append(f"{name} is {used} chars (limit {cap})")
             case 3 | 5 | 6 | 7 | 8 | 21 | 22:
@@ -98,7 +100,7 @@ def _control_problems(components: list[ComponentPayload], limits: ComponentLimit
 
 
 def payload_problems(components: list[ComponentPayload], *, limits: V2Limits = LIMITS) -> list[str]:
-    """Report the component counts and string lengths checked by this helper."""
+    """Report component bounds and ambiguous control IDs in a serialized message."""
     flattened = list(iter_component_payloads(components))
     problems = _control_problems(flattened, limits.components)
 
@@ -127,7 +129,7 @@ def payload_problems(components: list[ComponentPayload], *, limits: V2Limits = L
 
 
 def modal_problems(payload: dict[str, Any], *, limits: ComponentLimits = COMPONENT_LIMITS) -> list[str]:
-    """Report supported modal size checks; this is not complete Discord schema validation."""
+    """Report component bounds and ambiguous input IDs in a serialized modal."""
     problems: list[str] = []
     title = payload.get("title", "")
     if len(title) > limits.modal_title:
@@ -135,7 +137,7 @@ def modal_problems(payload: dict[str, Any], *, limits: ComponentLimits = COMPONE
     components = payload.get("components", [])
     if len(components) > limits.modal_components:
         problems.append(f"modal holds {len(components)} components (limit {limits.modal_components})")
-    _check_string(problems, payload, "custom_id", limits.custom_id, "modal")
+    problems.extend(limits.custom_id_problems((payload.get("custom_id"),)))
     flattened = list(iter_component_payloads(components))
     problems.extend(_control_problems(flattened, limits))
     for component in flattened:
@@ -145,7 +147,7 @@ def modal_problems(payload: dict[str, Any], *, limits: ComponentLimits = COMPONE
 
 
 def assert_within_limits(built: discord.ui.LayoutView | discord.ui.Modal, *, limits: V2Limits = LIMITS) -> None:
-    """Assert that the serialized view or modal passes the supported size checks."""
+    """Check serialized component bounds and identifiers for a view or modal."""
     if isinstance(built, discord.ui.Modal):
         problems = modal_problems(built.to_dict(), limits=limits.components)
     else:
