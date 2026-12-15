@@ -464,8 +464,8 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             return self._commit_changes(changed, previous=slot if section.machine is not None else None)
         return changed
 
-    def form_for(self, state: EditorState, action: str) -> FormSpec[Any] | None:
-        """Resolve direct and nested routed form actions."""
+    def form_for(self, state: EditorState, action: str, *, chrome: Chrome = default_chrome) -> FormSpec[Any] | None:
+        """Resolve a routed form using the same chrome as its route driver."""
         state = self._resolve_workspace(state)
         if state.editing is None and (key := match_keyed_action(action, "submit")) is not None:
             section = self._sections.get(key)
@@ -481,6 +481,8 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         machine = section.machine
         if slot is None or not isinstance(machine, FormPresentingMachine):
             return None
+        if isinstance(machine, MultiChoice | Editor):
+            return machine.form_for(section.state_of(slot), nested_action, chrome=chrome)
         return machine.form_for(section.state_of(slot), nested_action)
 
     @staticmethod
