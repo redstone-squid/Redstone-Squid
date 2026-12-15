@@ -13,7 +13,8 @@ from squid_ui.authoring.presentations import (
     Omission,
     SemanticRef,
 )
-from squid_ui.content.text import resolve_text
+from squid_ui.chrome import Chrome
+from squid_ui.content.text import Localization, resolve_text
 from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.pages import Continuation
@@ -364,6 +365,10 @@ class _ChoiceMenu:
     menu: sem.Choices[Any]
     key: str
     select: SelectRealization
+    reference: SemanticRef
+    disabled_controls: bool
+    chrome: Chrome
+    localization: Localization
 
     def fragment(self, start: int, end: int) -> BoundFragment[Realization]:
         return self.fit(self.select.node.options[start:end])
@@ -376,9 +381,30 @@ class _ChoiceMenu:
         window = SelectionWindow(frozenset(option.value for option in options))
         low, high = window.bounds(selected, self.menu.minimum, self.menu.maximum)
         blocked = high < max(1, low)
+        placeholder = self.select.node.placeholder
+        if blocked and self.menu.available:
+            reason = (
+                self.chrome.multi_choice_limit if high == 0 else self.chrome.multi_choice_too_few(self.menu.minimum)
+            )
+            hint = resolve_text(reason, self.localization)
+            if not self.disabled_controls:
+                # A page with no legal action still has results to read and navigation.
+                if rows is None:
+                    labels: list[ReferencedText] = []
+                    for option in options:
+                        label = option.label
+                        if option.description:
+                            label += f" — {option.description}"
+                        if option.default:
+                            label += " · " + resolve_text(self.chrome.selected, self.localization).plain()
+                        labels.append(ReferencedText(self.reference, (tree.literal(label),)))
+                    rows = tuple(labels)
+                return BoundFragment(TextSequenceRealization(rows, notice=hint.nodes), None)
+            placeholder = hint.plain()
         node = replace(
             self.select.node,
             options=options,
+            placeholder=placeholder,
             min_values=0 if blocked else low,
             max_values=max(1, high),
             disabled=self.select.node.disabled or blocked,
@@ -417,7 +443,9 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
     refs = graph.children[occurrence.reference]
     key = control_key(replace(occurrence, reference=refs[-1]), consume=context.work.consume)
     payload, _ = choice_select(menu, key, context, reference=refs[-1])
-    fitted = _ChoiceMenu(menu, key, payload)
+    fitted = _ChoiceMenu(
+        menu, key, payload, refs[-1], scope.policy.disabled_controls, context.chrome, context.localization
+    )
     count = len(payload.node.options)
     pager = f"{key}.windows.{content_fingerprint(option.value for option in payload.node.options)}"
     region = RegionContract(
@@ -436,7 +464,12 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
     )
     full = fitted.fragment(0, count)
     complete = RealizationOffer[R, Realization](
-        occurrence, "choices.window", full.payload, interaction=True, binding=full.binding, region=region
+        occurrence,
+        "choices.window",
+        full.payload,
+        interaction=full.binding is not None,
+        binding=full.binding,
+        region=region,
     )
     if len(refs) == 1:
         if (owner := window.continuation) is not None:

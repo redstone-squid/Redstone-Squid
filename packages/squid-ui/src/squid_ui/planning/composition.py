@@ -67,7 +67,8 @@ class BoundFragment[PayloadT]:
     """A fitted control whose handler depends on the exact fragment displayed."""
 
     payload: PayloadT
-    binding: ActionBinding
+    binding: ActionBinding | None
+    """A read-only fragment clears the binding of the complete control."""
 
 
 @dataclass(frozen=True, slots=True)

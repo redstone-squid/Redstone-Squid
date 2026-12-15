@@ -124,11 +124,13 @@ def slice_fragment[RenderTargetT, PayloadT](
     selected: list[CandidateComposition[RenderTargetT, PayloadT]] = []
     payload = offer.payload
     binding = offer.binding
+    interaction = offer.interaction
     repeated: frozenset[SemanticRef] = frozenset()
     if offer.fragments is not None:
         fragment = offer.fragments.payload(start, end)
         if isinstance(fragment, BoundFragment):
             payload, binding = fragment.payload, fragment.binding
+            interaction = binding is not None
         else:
             payload = fragment
         repeated = offer.fragments.repeated
@@ -167,6 +169,7 @@ def slice_fragment[RenderTargetT, PayloadT](
             occurrence=placed,
             payload=payload,
             binding=binding,
+            interaction=interaction,
             children=tuple(child.offer.occurrence for child in selected),
             region=None,
         ),
