@@ -21,26 +21,68 @@ from squid_i18n.runtime import compile_catalog
 class LocatedDeclaration:
     declaration: Declaration
     location: str
+    markdown: bool = False
+
+
+_MODULES = {"squid_i18n", "squid_i18n.text", "squid_ui", "squid_ui.content.text"}
+_CONSTRUCTORS = {"tr", "md_tr"}
+
+
+class _Calls(python.NodeVisitor):
+    """Recognize direct declarations, imported aliases and qualified Squid calls."""
+
+    def __init__(self) -> None:
+        # Keep bare names available through application re-exports.
+        self.names = {name: name for name in _CONSTRUCTORS}
+        self.modules: set[str] = set()
+        self.calls: list[tuple[python.Call, bool]] = []
+
+    def visit_Import(self, node: python.Import | python.ImportFrom) -> None:
+        for alias in node.names:
+            name = alias.asname or alias.name
+            self.names.pop(name, None)
+            self.modules.discard(name)
+            if isinstance(node, python.Import):
+                module = alias.name
+            else:
+                if alias.name in _CONSTRUCTORS and (node.module in _MODULES or node.level or name == alias.name):
+                    self.names[name] = alias.name
+                module = f"{node.module}.{alias.name}"
+            if module in _MODULES:
+                self.modules.add(name)
+
+    visit_ImportFrom = visit_Import
+
+    def visit_Call(self, node: python.Call) -> None:
+        function = node.func
+        if isinstance(function, python.Name) and function.id in self.names:
+            self.calls.append((node, self.names[function.id] == "md_tr"))
+        elif (
+            isinstance(function, python.Attribute)
+            and function.attr in _CONSTRUCTORS
+            and python.unparse(function.value) in self.modules
+        ):
+            self.calls.append((node, function.attr == "md_tr"))
+        self.generic_visit(node)
+
+    def visit_FunctionDef(self, node: python.AST) -> None:
+        names, modules = self.names.copy(), self.modules.copy()
+        self.generic_visit(node)
+        self.names, self.modules = names, modules
+
+    visit_AsyncFunctionDef = visit_ClassDef = visit_FunctionDef
 
 
 def extract(source: str, filename: str = "<source>") -> list[LocatedDeclaration]:
-    """Read literal tr(...) calls, including imported aliases, without executing them."""
+    """Collect literal tr and md_tr calls without executing the source."""
     # Even aliases name the original function in the import. Python normalizes
     # identifiers before exposing them in the AST.
     if not re.search(r"\b(?:md_)?tr\b", unicodedata.normalize("NFKC", source)):
         return []
-    tree = python.parse(source, filename)
-    names = {"tr", "md_tr"}
-    calls: list[python.Call] = []
-    for node in python.walk(tree):
-        if isinstance(node, python.ImportFrom):
-            names.update(alias.asname or alias.name for alias in node.names if alias.name in {"tr", "md_tr"})
-        elif isinstance(node, python.Call):
-            calls.append(node)
+    visitor = _Calls()
+    visitor.visit(python.parse(source, filename))
     found: list[LocatedDeclaration] = []
-    for node in calls:
-        if not isinstance(node.func, python.Name) or node.func.id not in names:
-            continue
+    for node, markdown in visitor.calls:
         location = f"{filename}:{node.lineno}"
         if len(node.args) != 1 or len(node.keywords) > 1 or (node.keywords and node.keywords[0].arg != "key"):
             msg = f"{location}: use one literal declaration with optional key="
@@ -80,7 +122,7 @@ def extract(source: str, filename: str = "<source>") -> list[LocatedDeclaration]
         except (CatalogError, DeclarationError) as error:
             msg = f"{location}: {error}"
             raise DeclarationError(msg) from error
-        found.append(LocatedDeclaration(declaration, location))
+        found.append(LocatedDeclaration(declaration, location, markdown))
     return found
 
 
@@ -93,18 +135,24 @@ def collect(paths: Iterable[Path]) -> list[LocatedDeclaration]:
 
 def english_catalog(found: Iterable[LocatedDeclaration], supplemental: tuple[str, ...] = ()) -> str:
     """Validate declarations and return the English Fluent resource in ID order."""
-    entries: dict[str, Declaration] = {}
+    entries: dict[str, LocatedDeclaration] = {}
     for item in found:
         declaration = item.declaration
         key = declaration.identifier
-        previous = entries.get(key)
-        if previous and (previous.source != declaration.source or previous.bindings != declaration.bindings):
-            msg = f"Conflicting declaration for {key}: {item.location}"
-            raise CatalogError(msg)
-        entries[key] = declaration
-    source = "\n".join(entries[key].source for key in sorted(entries))
+        previous = entries.setdefault(key, item)
+        if previous.markdown != item.markdown:
+            reason = "mixed tr and md_tr formatting"
+        elif previous.declaration.source != declaration.source:
+            reason = "different English messages"
+        elif previous.declaration.bindings != declaration.bindings:
+            reason = "different Python bindings"
+        else:
+            continue
+        msg = f"Conflicting declaration for {key} at {previous.location} and {item.location} ({reason})"
+        raise CatalogError(msg)
+    source = "\n".join(entries[key].declaration.source for key in sorted(entries))
     source = "\n".join(line if line.strip() else "" for line in source.splitlines()) + "\n" if source else ""
-    validate("en", (source, *supplemental), entries.values())
+    validate("en", (source, *supplemental), (item.declaration for item in entries.values()))
     return source
 
 
