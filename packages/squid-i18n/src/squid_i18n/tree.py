@@ -11,6 +11,9 @@ from markdown_it.token import Token
 from mdformat.plugins import PARSER_EXTENSIONS
 from mdformat.renderer import MDRenderer, RenderContext, RenderTreeNode
 
+# Rule configuration is fixed. Each parse owns its tokens and environment.
+_MARKDOWN = MarkdownIt("commonmark", {"html": False}).enable(["strikethrough", "table"])
+
 
 @dataclass(frozen=True, slots=True)
 class Node:
@@ -104,7 +107,7 @@ def _parse(parts: tuple[str | Node, ...]) -> tuple[Node, ...]:
                 )
         return tuple(roots)
 
-    parsed = MarkdownIt("commonmark", {"html": False}).enable(["strikethrough", "table"]).parse("".join(source))
+    parsed = _MARKDOWN.parse("".join(source))
     nodes = freeze(parsed)
     if len(nodes) == 1 and nodes[0].kind == "paragraph":
         return nodes[0].children[0].children
@@ -123,7 +126,7 @@ def plain(node: Node) -> str:
 
 
 def valid_link(destination: str) -> bool:
-    return MarkdownIt().validateLink(destination)
+    return _MARKDOWN.validateLink(destination)
 
 
 def _destination_nodes(nodes: Sequence[Node], discord: bool) -> tuple[Node, ...]:
@@ -194,11 +197,11 @@ def tokens(nodes: Sequence[Node]) -> list[Token]:
 
 
 def markdown(nodes: Sequence[Node], *, discord: bool = False, escape: Callable[[str], str] | None = None) -> str:
-    return _markdown(_destination_nodes(nodes, discord), escape)
+    return _markdown(tuple(nodes), discord, escape)
 
 
 @lru_cache(maxsize=2048)
-def _markdown(nodes: tuple[Node, ...], escape: Callable[[str], str] | None = None) -> str:
+def _markdown(nodes: tuple[Node, ...], discord: bool, escape: Callable[[str], str] | None) -> str:
     """Serialize a composed tree without interpreting literal nodes as markup."""
 
     def flatten(items: Sequence[Node]) -> list[Node]:
@@ -214,6 +217,7 @@ def _markdown(nodes: tuple[Node, ...], escape: Callable[[str], str] | None = Non
             stream.extend([Token("paragraph_open", "p", 1), inline, Token("paragraph_close", "p", -1)])
             pending.clear()
 
+    nodes = _destination_nodes(nodes, discord)
     for node in flatten(nodes):
         if node.block:
             flush()
