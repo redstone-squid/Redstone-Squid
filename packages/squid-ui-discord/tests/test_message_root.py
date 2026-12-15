@@ -14,7 +14,7 @@ import anyio
 import discord
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord
 import squid_ui.ext.discord.messages.contracts
 from squid_i18n import tr
@@ -240,7 +240,7 @@ class TestRenderAndWire:
         labels = [item.label for item in view.walk_children() if isinstance(item, discord.ui.Button)]
         assert texts[:2] == ["Bonjour", "Eager: Bonjour"]
         assert labels == ["Précédent", "1 / 2", "Suivant"]
-        assert message_root.runtime.context[sl.chrome.localization] is localization
+        assert message_root.runtime.context[ui.chrome.localization] is localization
 
     async def test_stale_key_is_acknowledged_not_crashed(self):
         message_root = MessageRoot(Counter(), access=Everyone(), timeout=None)
@@ -1015,8 +1015,8 @@ class _GuardedPanel(Component[ComponentsV2Target]):
     def __init__(
         self,
         *,
-        guard: sl.guards.Guard | None = None,
-        busy: sl.interactions.BusySpec | None = None,
+        guard: ui.guards.Guard | None = None,
+        busy: ui.interactions.BusySpec | None = None,
         mode: ActionMode = ActionMode.EXCLUSIVE,
         run: Callable[[], Awaitable[Any]] | None = None,
     ) -> None:
@@ -1027,8 +1027,8 @@ class _GuardedPanel(Component[ComponentsV2Target]):
 
     @override
     def render(self):
-        return sl.actions(
-            sl.action(
+        return ui.actions(
+            ui.action(
                 "Go",
                 self.go,
                 key="go",
@@ -1053,7 +1053,7 @@ def _notice_text(interaction: Any) -> list[str]:
 
 class TestGuards:
     async def test_a_denial_runs_no_handler_and_costs_one_ephemeral_message(self):
-        panel = _GuardedPanel(guard=sl.guards.when(lambda event: False, reason="Not for you."))
+        panel = _GuardedPanel(guard=ui.guards.when(lambda event: False, reason="Not for you."))
         message_root = MessageRoot(panel, access=Everyone(), timeout=None)
         commit_render(message_root)
         generation = message_root.generation
@@ -1075,7 +1075,7 @@ class TestGuards:
 
             @override
             def render(self):
-                return sl_form("Rename", spec, key="rename", on_submit=submitted, guard=sl.guards.once())
+                return sl_form("Rename", spec, key="rename", on_submit=submitted, guard=ui.guards.once())
 
         message_root = MessageRoot(Panel(), access=Everyone(), timeout=None)
         commit_render(message_root)
@@ -1113,7 +1113,7 @@ class TestBusyFeedback:
 
     async def test_a_slow_handler_disables_the_panel_and_relabels_the_press(self):
         release = asyncio.Event()
-        panel = _GuardedPanel(busy=sl.interactions.BusySpec(pending="Rendering…"), run=release.wait)
+        panel = _GuardedPanel(busy=ui.interactions.BusySpec(pending="Rendering…"), run=release.wait)
         message_root = MessageRoot(panel, access=Everyone(), timeout=None, pending_after=0)
         commit_render(message_root)
         interaction = interaction_harness()

@@ -5,10 +5,10 @@ from typing import Any
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui.ext.slack
-import squid_ui_widgets as sp
+import squid_ui_widgets as widgets
 from squid_ui import testing
 from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack import scene as slack_scene
@@ -57,22 +57,22 @@ async def test_search_picker_keeps_picks_across_large_source_pages(
 ) -> None:
     changes: list[tuple[int, ...]] = []
 
-    async def picked(_event: sl.ActionEvent, entries: tuple[int, ...]) -> None:
+    async def picked(_event: ui.ActionEvent, entries: tuple[int, ...]) -> None:
         changes.append(entries)
 
-    picker = sp.SearchPicker(
-        lambda _query: sl.sources.list_source(range(120)),
+    picker = widgets.SearchPicker(
+        lambda _query: ui.sources.list_source(range(120)),
         identity=str,
         label=str,
         maximum=2,
-        pagination=sl.pages.auto(size=60),
+        pagination=ui.pages.auto(size=60),
         on_pick=picked,
     )
 
     presentation = PresentationState()
 
-    def render() -> sl.planning.PlanResult[html_scene.HtmlBody | slack_scene.SlackMessage]:
-        result = sl.planning.plan(testing.render_tree(picker), target=target, session=presentation)
+    def render() -> ui.planning.PlanResult[html_scene.HtmlBody | slack_scene.SlackMessage]:
+        result = ui.planning.plan(testing.render_tree(picker), target=target, session=presentation)
         presentation.apply_updates(result.session_updates)
         return result
 
@@ -104,10 +104,10 @@ async def test_search_picker_keeps_picks_across_large_source_pages(
 
 
 def test_minimum_selection_is_readable_on_slack() -> None:
-    async def picked(_event: sl.ActionEvent, _entries: tuple[str, ...]) -> None: ...
+    async def picked(_event: ui.ActionEvent, _entries: tuple[str, ...]) -> None: ...
 
-    picker = sp.SearchPicker(
-        lambda _query: sl.sources.list_source(("one", "two")),
+    picker = widgets.SearchPicker(
+        lambda _query: ui.sources.list_source(("one", "two")),
         identity=str,
         label=str,
         minimum=1,
@@ -115,7 +115,7 @@ def test_minimum_selection_is_readable_on_slack() -> None:
         picked=("one",),
         on_pick=picked,
     )
-    result = sl.planning.plan(testing.render_tree(picker), target=squid_ui.ext.slack.message())
+    result = ui.planning.plan(testing.render_tree(picker), target=squid_ui.ext.slack.message())
     assert "one" in result.scene.body.text
     assert "lookup.search" in result.bindings
     assert "lookup.remove.one" not in result.bindings

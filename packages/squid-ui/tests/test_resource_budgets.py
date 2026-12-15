@@ -5,7 +5,7 @@ from typing import Literal
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.authoring.presentations import ref
 from squid_ui.content.assets import Asset
 from squid_ui.content.text import NEUTRAL, Localization
@@ -71,16 +71,16 @@ def on_target(
 
 @pytest.mark.parametrize("strict", [True, False])
 def test_text_limit_rejects_without_authorizing_truncation(strict: bool) -> None:
-    result = on_target(sl.paragraph("four").budget(prefer=3), "v2", strict=strict)
+    result = on_target(ui.paragraph("four").budget(prefer=3), "v2", strict=strict)
     assert result.violations == (CapacityExceeded(OccurrenceId(("root",)), Axis.DISPLAY_TEXT, 4, 3),)
     assert result.effects == ()
     assert result.text == ("four",)
 
 
 def test_nested_budgets_check_each_scope_and_each_axis() -> None:
-    node = sl.stack(
-        sl.paragraph("abc", key="inner").budget(prefer=2),
-        sl.paragraph("tail", key="tail"),
+    node = ui.stack(
+        ui.paragraph("abc", key="inner").budget(prefer=2),
+        ui.paragraph("tail", key="tail"),
         key="layout",
     ).budget(prefer=6, limits={Axis.COMPONENTS: 1})
     result = on_target(node, "v2")
@@ -93,10 +93,10 @@ def test_nested_budgets_check_each_scope_and_each_axis() -> None:
 
 
 def test_shared_attachments_count_once_per_scope_even_after_a_sibling_uses_them() -> None:
-    asset = sl.file(b"data", filename="report.txt")
-    node = sl.stack(
-        sl.download(asset, key="outside"),
-        sl.stack(sl.download(asset, key="first"), sl.download(asset, key="second"), key="inside").budget(
+    asset = ui.file(b"data", filename="report.txt")
+    node = ui.stack(
+        ui.download(asset, key="outside"),
+        ui.stack(ui.download(asset, key="first"), ui.download(asset, key="second"), key="inside").budget(
             limits={Axis.ATTACHMENTS: 0}
         ),
         key="layout",
@@ -109,5 +109,5 @@ def test_shared_attachments_count_once_per_scope_even_after_a_sibling_uses_them(
 
 @pytest.mark.parametrize("target", ["html", "slack"])
 def test_unsupported_axis_is_rejected_even_with_zero_usage(target: Literal["html", "slack"]) -> None:
-    result = on_target(sl.paragraph("").budget(limits={Axis.COMPONENTS: 0}), target)
+    result = on_target(ui.paragraph("").budget(limits={Axis.COMPONENTS: 0}), target)
     assert result.violations == (UnsupportedCapability(OccurrenceId(("root",)), "resource budget: components"),)

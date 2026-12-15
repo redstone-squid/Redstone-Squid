@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui.content.entity import EntityKind, EntityRef, EntityType
@@ -38,14 +38,14 @@ GRACE = EntityRef(EntityKind.USER, 2)
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 async def test_native_entity_picker_keeps_controlled_defaults_and_dispatch(target: Target[Any, Any, Any, Any]) -> None:
-    changes: list[sl.EntityEvent] = []
+    changes: list[ui.EntityEvent] = []
 
-    async def changed(event: sl.EntityEvent) -> None:
+    async def changed(event: ui.EntityEvent) -> None:
         changes.append(event)
 
     session = PresentationState()
-    node = sl.paginated(
-        sl.entity_picker(key="people", entity_type=EntityType.USER, selection=(ADA,), on_change=changed),
+    node = ui.paginated(
+        ui.entity_picker(key="people", entity_type=EntityType.USER, selection=(ADA,), on_change=changed),
         key="r",
         title="R",
     )
@@ -81,14 +81,14 @@ async def test_native_entity_picker_keeps_controlled_defaults_and_dispatch(targe
 @pytest.mark.parametrize("target", TARGETS[3:], ids=lambda target: target.id)
 async def test_slack_role_fallback_dispatches_typed_entities(target: Target[Any, Any, Any, Any]) -> None:
     role = EntityRef(EntityKind.ROLE, "reviewer")
-    received: list[sl.EntityEvent] = []
+    received: list[ui.EntityEvent] = []
 
-    async def changed(event: sl.EntityEvent) -> None:
+    async def changed(event: ui.EntityEvent) -> None:
         received.append(event)
 
-    node = sl.paginated(
-        sl.entity_picker(
-            sl.entity_choice(role, "Reviewer"),
+    node = ui.paginated(
+        ui.entity_picker(
+            ui.entity_choice(role, "Reviewer"),
             key="roles",
             entity_type=EntityType.ROLE,
             on_change=changed,

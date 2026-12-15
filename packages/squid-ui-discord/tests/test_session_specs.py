@@ -5,7 +5,7 @@ from typing import Any, cast, override
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord
 from squid_ui.ext.discord import (
     Everyone,
@@ -95,16 +95,16 @@ async def test_session_policy_is_applied_through_the_scope_opening_path() -> Non
         )
 
         @override
-        def render(self) -> sl.LayoutNode:
-            return sl.heading("Lobby")
+        def render(self) -> ui.LayoutNode:
+            return ui.heading("Lobby")
 
-    async with squid_ui.ext.discord.testing.stage(Panel(), user_id=7, timeout=None) as ui:
-        session = ui.result.session
+    async with squid_ui.ext.discord.testing.stage(Panel(), user_id=7, timeout=None) as staged:
+        session = staged.result.session
         assert session is not None
         assert session.capacity == 4
         assert session.remaining_capacity == 3
         assert session.quota == 1
         assert session.domain == "games"
         assert session.key == squid_ui.ext.discord.SessionKey.user("lobby", 7)
-        assert ui.root.access == Everyone()
-        assert ui.root.timeout is None
+        assert staged.root.access == Everyone()
+        assert staged.root.timeout is None

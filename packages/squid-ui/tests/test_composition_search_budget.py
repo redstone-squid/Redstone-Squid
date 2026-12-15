@@ -2,7 +2,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import override
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.authoring.semantic import Paragraph
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
@@ -28,7 +28,7 @@ from squid_ui.planning.semantic_index import semantic_graph
 from squid_ui.target_types import Axis, RenderTarget
 
 
-def occurrence(node: sl.Renderable[RenderTarget, object]) -> SemanticOccurrence[RenderTarget]:
+def occurrence(node: ui.Renderable[RenderTarget, object]) -> SemanticOccurrence[RenderTarget]:
     graph = semantic_graph(node)
     root = next(reference for reference, unit in graph.units.items() if unit.parent is None)
     return SemanticOccurrence(OccurrenceId(("root",)), graph, root)
@@ -91,12 +91,12 @@ class FaultRules(V2CompositionRules[RenderTarget]):
         return finish(built, context)
 
 
-def alternatives() -> sl.Renderable[RenderTarget, object]:
-    source = sl.paragraph("original", key="text")
-    return sl.presentations.alternatives(
-        sl.presentations.alternative(source, key="a", fidelity=sl.presentations.equivalent()),
-        sl.presentations.alternative(
-            sl.paragraph("another", key="text"), key="b", fidelity=sl.presentations.equivalent()
+def alternatives() -> ui.Renderable[RenderTarget, object]:
+    source = ui.paragraph("original", key="text")
+    return ui.presentations.alternatives(
+        ui.presentations.alternative(source, key="a", fidelity=ui.presentations.equivalent()),
+        ui.presentations.alternative(
+            ui.paragraph("another", key="text"), key="b", fidelity=ui.presentations.equivalent()
         ),
         content=source,
         key="choice",
@@ -160,7 +160,7 @@ def test_partial_discovery_can_return_output_without_claiming_optimality() -> No
 
     rules = DiscoveryRules(partial_offers)
     result = search_composition(
-        occurrence(sl.paragraph("Body")), rules, PlanningContext(WorkBudget(1000)), finalize=finish
+        occurrence(ui.paragraph("Body")), rules, PlanningContext(WorkBudget(1000)), finalize=finish
     )
     assert result.allocation.select().evaluation.text == ("Body",)
     assert result.diagnostics.completion == SearchCompletion.EXHAUSTED

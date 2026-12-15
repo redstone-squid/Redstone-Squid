@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_i18n import tree
 from squid_ui import scene
 from squid_ui.content.text import NEUTRAL, resolve_text
@@ -31,7 +31,7 @@ def content_text(body: scene.Body) -> str:
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_count_pages_preserve_styled_links_and_inline_entities(target: Target[Any, Any, Any, Any]) -> None:
-    entries = (sl.strong("First"), sl.text_link("Docs", "https://example.com"), sl.mention(123456789))
+    entries = (ui.strong("First"), ui.text_link("Docs", "https://example.com"), ui.mention(123456789))
     node = native.Lines(entries).paged(key="rich", page_size=1)
     result = plan(node, target=target, strict=True)
     assert result.certificate is CertificateScope.FAMILY
@@ -46,7 +46,7 @@ def test_count_pages_preserve_styled_links_and_inline_entities(target: Target[An
 
 def test_rich_code_pages_repeat_fences_and_keep_literal_source() -> None:
     lines = [f"print({index})" for index in range(40)]
-    node = native.Code(sl.strong("\n".join(lines)), lang="py").paged(key="code")
+    node = native.Code(ui.strong("\n".join(lines)), lang="py").paged(key="code")
     result = plan(node, target=components_v2_target(ADAPTER, limits=V2Limits(total_text=200)))
     assert result.certificate is CertificateScope.FAMILY
     identity = next(iter(retained_allocation(result).regions))

@@ -1,7 +1,7 @@
 """Cross-page selection with explicit Apply and immediate commit modes."""
 
-import squid_ui as sl
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid_ui import testing as engine
 from squid_ui.authoring.semantic import Action, Choices
 from squid_ui.content.text import NEUTRAL, TextLike, resolve_text
@@ -9,14 +9,14 @@ from squid_ui.selectors import index_tree, query, select
 from squid_ui_widgets import testing as wt
 
 
-def _options(prefix: str, count: int) -> tuple[sl.semantic.Choice, ...]:
-    return tuple(sl.choice(f"{prefix} {index}", key=f"{prefix}-{index}") for index in range(count))
+def _options(prefix: str, count: int) -> tuple[ui.semantic.Choice, ...]:
+    return tuple(ui.choice(f"{prefix} {index}", key=f"{prefix}-{index}") for index in range(count))
 
 
 async def test_window_merge_preserves_staging_from_other_pages() -> None:
-    panel = sp.MultiChoice(
+    panel = widgets.MultiChoice(
         "Roles",
-        (sp.MultiChoiceGroup("members", "Members", _options("member", 30)),),
+        (widgets.MultiChoiceGroup("members", "Members", _options("member", 30)),),
         key="roles",
         maximum=10,
     ).build_component()
@@ -30,11 +30,11 @@ async def test_window_merge_preserves_staging_from_other_pages() -> None:
 
 
 def test_exclusive_group_pick_clears_its_rivals_symmetrically() -> None:
-    pattern = sp.MultiChoice(
+    pattern = widgets.MultiChoice(
         "Access",
         (
-            sp.MultiChoiceGroup("roles", "Roles", _options("role", 2), exclusive_with=("everyone",)),
-            sp.MultiChoiceGroup("everyone", "Everyone", _options("all", 1)),
+            widgets.MultiChoiceGroup("roles", "Roles", _options("role", 2), exclusive_with=("everyone",)),
+            widgets.MultiChoiceGroup("everyone", "Everyone", _options("all", 1)),
         ),
     )
     state = pattern.transition(pattern.initial_state, "select:roles", values=("role-0", "role-1"))
@@ -46,21 +46,21 @@ def test_exclusive_group_pick_clears_its_rivals_symmetrically() -> None:
 
 
 def test_cardinality_violation_blocks_apply_and_reduces_other_window_capacity() -> None:
-    pattern = sp.MultiChoice(
+    pattern = widgets.MultiChoice(
         "Roles",
         (
-            sp.MultiChoiceGroup("left", "Left", _options("left", 4)),
-            sp.MultiChoiceGroup("right", "Right", _options("right", 4)),
+            widgets.MultiChoiceGroup("left", "Left", _options("left", 4)),
+            widgets.MultiChoiceGroup("right", "Right", _options("right", 4)),
         ),
         maximum=3,
     )
-    invalid = sp.MultiChoiceState(("left-0", "left-1", "right-0", "right-1"))
+    invalid = widgets.MultiChoiceState(("left-0", "left-1", "right-0", "right-1"))
     component = pattern.build_component(initial=invalid)
     apply = query(engine.render_index(component), select(Action).key("choices.apply")).one().node
     assert not apply.available
     assert _english(pattern.errors(invalid)) == ("Select no more than 3 options.",)
 
-    staged_elsewhere = sp.MultiChoiceState(("right-0", "right-1"))
+    staged_elsewhere = widgets.MultiChoiceState(("right-0", "right-1"))
     tree = engine.render_index(pattern.build_component(initial=staged_elsewhere))
     left = query(tree, select(Choices).key("choices.left.select")).one().node
     assert left.maximum == 1
@@ -69,12 +69,12 @@ def test_cardinality_violation_blocks_apply_and_reduces_other_window_capacity() 
 async def test_apply_commits_and_dispatches_exactly_once() -> None:
     commits: list[tuple[str, ...]] = []
 
-    async def applied(_event: sp.TransitionEvent[sp.MultiChoiceState], values: tuple[str, ...]) -> None:
+    async def applied(_event: widgets.TransitionEvent[widgets.MultiChoiceState], values: tuple[str, ...]) -> None:
         commits.append(values)
 
-    panel = sp.MultiChoice(
+    panel = widgets.MultiChoice(
         "Roles",
-        (sp.MultiChoiceGroup("roles", "Roles", _options("role", 3)),),
+        (widgets.MultiChoiceGroup("roles", "Roles", _options("role", 3)),),
         minimum=1,
     ).build_component(on_commit=applied)
     harness = wt.driving(panel)
@@ -88,37 +88,37 @@ async def test_apply_commits_and_dispatches_exactly_once() -> None:
 
 
 def test_router_shell_encodes_page_and_apply_state_and_uses_input_for_selection() -> None:
-    pattern = sp.MultiChoice(
+    pattern = widgets.MultiChoice(
         "Roles",
-        (sp.MultiChoiceGroup("roles", "Roles", _options("role", 30)),),
+        (widgets.MultiChoiceGroup("roles", "Roles", _options("role", 30)),),
         maximum=5,
     )
-    routes: list[sp.TransitionRoute[sp.MultiChoiceState]] = []
+    routes: list[widgets.TransitionRoute[widgets.MultiChoiceState]] = []
 
-    def route(request: sp.TransitionRoute[sp.MultiChoiceState]) -> str:
+    def route(request: widgets.TransitionRoute[widgets.MultiChoiceState]) -> str:
         routes.append(request)
         return f"pick:{len(routes)}"
 
-    rendered = sp.RouteDriver(route).render(pattern, pattern.initial_state)
+    rendered = widgets.RouteDriver(route).render(pattern, pattern.initial_state)
     assert query(index_tree(rendered), "RoutedChoices").exists()
     selection = next(request for request in routes if request.action.startswith("select_window:roles:"))
     assert selection.phase == "input"
 
     next_page = next(request for request in routes if request.action == "page:roles:next")
     assert next_page.state.pages == (("roles", 1),)
-    staged = sp.MultiChoiceState(("role-0",), (), ())
+    staged = widgets.MultiChoiceState(("role-0",), (), ())
     routes.clear()
-    rendered = sp.RouteDriver(route).render(pattern, staged)
+    rendered = widgets.RouteDriver(route).render(pattern, staged)
     assert query(index_tree(rendered), 'RoutedAction[key="choices.apply"]').exists()
     apply = next(request for request in routes if request.action == "apply")
-    assert apply == sp.TransitionRoute("apply", sp.MultiChoiceState(("role-0",), ("role-0",), ()), "next")
+    assert apply == widgets.TransitionRoute("apply", widgets.MultiChoiceState(("role-0",), ("role-0",), ()), "next")
 
 
 def test_immediate_modal_submission_commits_in_one_transition() -> None:
-    pattern = sp.MultiChoice(
+    pattern = widgets.MultiChoice(
         "Roles",
-        (sp.MultiChoiceGroup("roles", "Roles", _options("role", 3)),),
-        commit=sp.CommitMode.IMMEDIATE,
+        (widgets.MultiChoiceGroup("roles", "Roles", _options("role", 3)),),
+        commit=widgets.CommitMode.IMMEDIATE,
     )
 
     state = pattern.transition(pattern.initial_state, "modal", submitted={"selection": ("role-2",)})
@@ -132,6 +132,8 @@ def _english(messages: tuple[TextLike, ...]) -> tuple[str, ...]:
 
 
 def test_out_of_window_values_cannot_clear_a_staged_selection() -> None:
-    pattern = sp.MultiChoice("Roles", (sp.MultiChoiceGroup("roles", "Roles", _options("role", 3)),), window_size=2)
-    state = sp.MultiChoiceState(("role-0",))
+    pattern = widgets.MultiChoice(
+        "Roles", (widgets.MultiChoiceGroup("roles", "Roles", _options("role", 3)),), window_size=2
+    )
+    state = widgets.MultiChoiceState(("role-0",))
     assert pattern.transition(state, "select:roles", values=("role-2",)) == state

@@ -5,7 +5,7 @@ from typing import override
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 from squid_ui import scene, testing
 from squid_ui.content.temporal import ZonedDateTime
@@ -52,71 +52,71 @@ def _elements(result: PlanResult[html_scene.HtmlBody]) -> tuple[html_scene.HtmlE
 
 def test_html_planner_preserves_semantic_structures_and_metadata() -> None:
     instant = datetime(2026, 8, 27, 12, 0, tzinfo=UTC)
-    document = sl.Document(
+    document = ui.Document(
         (
-            sl.stack(
-                sl.section(
-                    sl.paragraph("Summary"),
-                    sl.bullets("One", "Two", key="bullets"),
-                    sl.fields(sl.field("Author", "Ada"), sl.field("Version", "1")),
-                    sl.table(
-                        sl.columns(sl.column("Name"), sl.column("Value")),
-                        sl.table_row("Door", "Fast"),
+            ui.stack(
+                ui.section(
+                    ui.paragraph("Summary"),
+                    ui.bullets("One", "Two", key="bullets"),
+                    ui.fields(ui.field("Author", "Ada"), ui.field("Version", "1")),
+                    ui.table(
+                        ui.columns(ui.column("Name"), ui.column("Value")),
+                        ui.table_row("Door", "Fast"),
                         key="builds",
                     ),
-                    sl.quote("Signal", attribution="Observer"),
-                    sl.code("give @s stone", language="mcfunction"),
-                    sl.figure(
-                        sl.media_item("https://example.invalid/door.png", description="Door"),
+                    ui.quote("Signal", attribution="Observer"),
+                    ui.code("give @s stone", language="mcfunction"),
+                    ui.figure(
+                        ui.media_item("https://example.invalid/door.png", description="Door"),
                         caption="Preview",
                     ),
-                    sl.media(
-                        sl.media_item("https://example.invalid/one.png", description="One"),
-                        sl.media_item("https://example.invalid/two.png", description="Two"),
+                    ui.media(
+                        ui.media_item("https://example.invalid/one.png", description="One"),
+                        ui.media_item("https://example.invalid/two.png", description="Two"),
                         key="gallery",
                     ),
-                    sl.details("More", sl.paragraph("Details"), key="details"),
-                    sl.status("Healthy", tone=sl.Tone.SUCCESS),
-                    sl.progress(3, maximum=4, label="Complete"),
-                    sl.metric(4, "Ticks", unit="gt"),
-                    sl.timestamp(instant, label="Updated"),
-                    sl.zoned_timestamp(ZonedDateTime(instant, "Europe/Berlin"), label="Local"),
-                    title=sl.heading("Overview"),
+                    ui.details("More", ui.paragraph("Details"), key="details"),
+                    ui.status("Healthy", tone=ui.Tone.SUCCESS),
+                    ui.progress(3, maximum=4, label="Complete"),
+                    ui.metric(4, "Ticks", unit="gt"),
+                    ui.timestamp(instant, label="Updated"),
+                    ui.zoned_timestamp(ZonedDateTime(instant, "Europe/Berlin"), label="Local"),
+                    title=ui.heading("Overview"),
                     thumbnail="https://example.invalid/thumb.png",
                 ),
-                sl.aside(sl.note("Caveat"), tone=sl.Tone.WARNING),
-                sl.choices(
-                    sl.choice_row(sl.choice("A", key="a"), sl.choice("B", key="b", available=False)),
+                ui.aside(ui.note("Caveat"), tone=ui.Tone.WARNING),
+                ui.choices(
+                    ui.choice_row(ui.choice("A", key="a"), ui.choice("B", key="b", available=False)),
                     key="grid",
                     on_change=_ignore,
                 ),
-                sl.items(
-                    sl.item("First", sl.paragraph("First body"), key="first"),
-                    sl.item("Second", sl.paragraph("Second body"), key="second"),
+                ui.items(
+                    ui.item("First", ui.paragraph("First body"), key="first"),
+                    ui.item("Second", ui.paragraph("Second body"), key="second"),
                     key="items",
                 ),
-                sl.navigation(
-                    sl.nav_option("Overview", key="overview"),
-                    sl.nav_option("History", key="history"),
+                ui.navigation(
+                    ui.nav_option("Overview", key="overview"),
+                    ui.nav_option("History", key="history"),
                     key="nav",
                 ),
             ),
-            sl.actions(
-                sl.action("Save", _pressed, key="save"),
-                sl.link("Docs", "https://example.invalid/docs", key="docs"),
-                sl.routed_action("Durable", "build:1:open", key="open"),
+            ui.actions(
+                ui.action("Save", _pressed, key="save"),
+                ui.link("Docs", "https://example.invalid/docs", key="docs"),
+                ui.routed_action("Durable", "build:1:open", key="open"),
                 key="actions",
                 overflow="menu",
             ),
-            sl.choices(
-                *(sl.choice(f"Choice {index}", key=str(index)) for index in range(30)),
+            ui.choices(
+                *(ui.choice(f"Choice {index}", key=str(index)) for index in range(30)),
                 key="choice",
                 maximum=3,
                 on_change=_ignore,
             ),
-            sl.routed_choices(
-                sl.choice("One", key="one"),
-                sl.choice("Two", key="two"),
+            ui.routed_choices(
+                ui.choice("One", key="one"),
+                ui.choice("Two", key="two"),
                 key="route-choice",
                 route_id="build:1:choice",
             ),
@@ -124,7 +124,7 @@ def test_html_planner_preserves_semantic_structures_and_metadata() -> None:
         key="semantic",
     )
 
-    result = sl.planning.plan(document, target=squid_ui.ext.html.target(), localization=sl.text.Localization("en-GB"))
+    result = ui.planning.plan(document, target=squid_ui.ext.html.target(), localization=ui.text.Localization("en-GB"))
     elements = _elements(result)
     tags = {element.tag for element in elements}
 
@@ -198,10 +198,10 @@ def test_html_planner_renders_portable_forms_inline_with_prefill(shared: bool) -
         prefill={"name": '"><script>alert(1)</script>', "tags": ("door",), "published": True},
     )
 
-    result = sl.planning.plan(
-        sl.form_trigger("Save", spec, key="edit", on_submit=_submitted),
+    result = ui.planning.plan(
+        ui.form_trigger("Save", spec, key="edit", on_submit=_submitted),
         target=squid_ui.ext.html.target(),
-        composition=sl.planning.CompositionOptions(automatic=True) if shared else None,
+        composition=ui.planning.CompositionOptions(automatic=True) if shared else None,
     )
     elements = _elements(result)
     controls = [
@@ -232,17 +232,17 @@ def test_html_planner_renders_portable_forms_inline_with_prefill(shared: bool) -
 
 
 def test_html_plans_assets_and_rebuilds_ephemeral_bindings_on_cache_hits() -> None:
-    asset = sl.assets.Asset("report", "report.txt", "text/plain", sl.assets.InlineAsset(b"report"))
+    asset = ui.assets.Asset("report", "report.txt", "text/plain", ui.assets.InlineAsset(b"report"))
     cache = PartitionHintCache()
     snapshot = ExactPlanCache()
-    first = sl.planning.plan(
-        sl.download(asset, label="Report", key="report"),
+    first = ui.planning.plan(
+        ui.download(asset, label="Report", key="report"),
         target=squid_ui.ext.html.target(),
         cache=cache,
         snapshot=snapshot,
     )
-    exact = sl.planning.plan(
-        sl.download(asset, label="Report", key="report"),
+    exact = ui.planning.plan(
+        ui.download(asset, label="Report", key="report"),
         target=squid_ui.ext.html.target(),
         cache=cache,
     )
@@ -253,8 +253,8 @@ def test_html_plans_assets_and_rebuilds_ephemeral_bindings_on_cache_hits() -> No
 
 
 def test_html_character_pages_reconstruct_styled_prose_without_counting_chrome() -> None:
-    result = sl.planning.plan(
-        sl.paragraph(sl.strong("x" * 90)).paged(key="body", chars=30),
+    result = ui.planning.plan(
+        ui.paragraph(ui.strong("x" * 90)).paged(key="body", chars=30),
         target=squid_ui.ext.html.target(),
         strict=True,
     )
@@ -280,11 +280,11 @@ def test_html_character_pages_reconstruct_styled_prose_without_counting_chrome()
 def test_html_routed_paging_rebuilds_route_ids_with_a_shared_cache() -> None:
     cache = PartitionHintCache()
     for prefix in ("old", "new"):
-        result = sl.planning.plan(
-            sl.stack(sl.paragraph("aaaa"), sl.paragraph("bbbb")).paged(
+        result = ui.planning.plan(
+            ui.stack(ui.paragraph("aaaa"), ui.paragraph("bbbb")).paged(
                 key="region",
                 chars=4,
-                page=sl.RoutedPage(
+                page=ui.RoutedPage(
                     -1, lambda page, prefix=prefix: f"{prefix}:{page}", lambda prefix=prefix: f"{prefix}:seek"
                 ),
             ),

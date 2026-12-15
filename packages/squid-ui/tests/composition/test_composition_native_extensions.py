@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui import scene
 from squid_ui.content.assets import Asset
 from squid_ui.errors import DrawInvariantError
@@ -69,7 +69,7 @@ class BadgeAdapter:
 def test_registered_extension_participates_in_regions_and_delivers_its_resource() -> None:
     target = components_v2_target(replace(ADAPTER, extensions={KIND.name: BadgeAdapter()}))
     node = native.Extension(KIND, 1, "Ready", native.Text("Ready"))
-    result = plan(sl.paginated(node, key="r", title="R"), target=target)
+    result = plan(ui.paginated(node, key="r", title="R"), target=target)
     assert result.certificate is CertificateScope.FAMILY
     extension = result.scene.body.children[0]
     assert isinstance(extension, discord_scene.Extension)
@@ -82,7 +82,7 @@ def test_registered_extension_participates_in_regions_and_delivers_its_resource(
 
 def test_extension_uses_its_authored_fallback_without_a_native_adapter() -> None:
     node = native.Extension(KIND, 1, "Ready", native.Text("Portable"))
-    result = plan(sl.paginated(node, key="r", title="R"), target=classic_target(ADAPTER))
+    result = plan(ui.paginated(node, key="r", title="R"), target=classic_target(ADAPTER))
     assert result.certificate is CertificateScope.FAMILY
     assert "Portable" in scene.Codec.dumps(result.scene)
 
@@ -91,4 +91,4 @@ def test_opaque_cost_is_checked_against_independent_native_measurement() -> None
     node = badge("Ready")
     node = replace(node, factory=lambda: "longer than the declared text")
     with pytest.raises(DrawInvariantError, match="independent measurement"):
-        plan(sl.paginated(node, key="r", title="R"), target=components_v2_target(ADAPTER))
+        plan(ui.paginated(node, key="r", title="R"), target=components_v2_target(ADAPTER))

@@ -5,7 +5,7 @@ from typing import Any, Literal
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui import scene
@@ -43,7 +43,7 @@ TARGETS: list[Target[Any, Any, Any, Any]] = [
 def test_truncation_retains_the_requested_end_and_reports_loss(
     target: Target[Any, Any, Any, Any], keep: Literal["head", "tail"]
 ) -> None:
-    node = sl.paragraph("abcdefghijklmnopqrst", key="body").truncate(keep=keep)
+    node = ui.paragraph("abcdefghijklmnopqrst", key="body").truncate(keep=keep)
     constrained = node.budget(prefer=10) if target.id == "html.semantic" else node
     result = plan(constrained, target=target)
     assert result.certificate is CertificateScope.FAMILY
@@ -60,20 +60,20 @@ def test_truncation_retains_the_requested_end_and_reports_loss(
 
 
 def test_truncation_cannot_discard_or_shorten_a_control() -> None:
-    async def click(event: sl.PressEvent) -> None:
+    async def click(event: ui.PressEvent) -> None:
         pytest.fail("planning invoked a callback")
 
     target = replace(
         TARGETS[0], limits=replace(TARGETS[0].limits, components=replace(TARGETS[0].limits.components, button_label=2))
     )
-    node = sl.actions(sl.action("Long label", click, key="action"), key="actions", overflow="menu").truncate()
+    node = ui.actions(ui.action("Long label", click, key="action"), key="actions", overflow="menu").truncate()
     with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target)
 
 
 def test_lossless_pagination_precedes_shortening() -> None:
     target = components_v2_target(DISCORD, limits=V2Limits(total_text=30))
-    node = sl.paginated(sl.paragraph("x" * 40, key="body").truncate(), key="r", title="R")
+    node = ui.paginated(ui.paragraph("x" * 40, key="body").truncate(), key="r", title="R")
     result = plan(node, target=target)
     assert result.certificate is CertificateScope.FAMILY
     region = OccurrenceId(("root", "r"))

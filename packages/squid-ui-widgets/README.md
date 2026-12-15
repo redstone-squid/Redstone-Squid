@@ -6,15 +6,15 @@ browse collections, edit answers, run polls, and guide people through a task.
 This is an alpha release. The Python API may change before 1.0.
 
 ```python
-import squid_ui as sl
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 
 
-async def chosen(event: sp.TransitionEvent[sp.DecisionState]) -> None:
+async def chosen(event: widgets.TransitionEvent[widgets.DecisionState]) -> None:
     event.source.finish_on_success()
 
 
-panel = sp.confirm("Delete this build?", on_confirm=chosen)
+panel = widgets.confirm("Delete this build?", on_confirm=chosen)
 ```
 
 ## What is here
@@ -41,8 +41,8 @@ the default widget. For example, put the active tab's content first
 and always use a menu for navigation.
 
 ```python
-def layout(view: sp.TabsControls):
-    return sl.stack(*view.content, view.menu())
+def layout(view: widgets.TabsControls):
+    return ui.stack(*view.content, view.menu())
 ```
 
 Use `Browser(toolbar=...)` to place detail navigation alongside your
@@ -52,7 +52,7 @@ for shared selections, browsing sessions and editor footers.
 ## Keeping state between renders
 
 Construct `Tabs` or `Wizard` once per mount. Return the component directly or
-include it in a container such as `sl.stack(self.tabs)`. The component keeps its
+include it in a container such as `ui.stack(self.tabs)`. The component keeps its
 selection or answers in `machine_state`. Supply `initial_state` to restore them.
 
 - `Tabs(..., key="views", initial="builds", on_change=callback)` selects a default tab by
@@ -74,19 +74,19 @@ Keep the browser on the parent component so returning preserves its page.
 Local sequences and `list_source` show their rows on the first render.
 
 ```python
-self.browser = sp.Browser(
+self.browser = widgets.Browser(
     records,
     identity=lambda record: str(record.id),
     label=title,
     detail=detail,
-    pagination=sl.pages.numbered(size=15, adjustable=True, maximum=25),
+    pagination=ui.pages.numbered(size=15, adjustable=True, maximum=25),
 )
 ```
 
-`sl.pages.auto()` numbers complete slices from `sl.sources.OffsetSource` and
-follows tokens from `sl.sources.CursorSource`. Use `sl.pages.windows()` for
-sequential navigation. Override inherited controls with `sl.nav.steps`,
-`sl.nav.jump`, `sl.nav.select`, `sl.nav.auto`, or a function taking `sl.nav.Controls`.
+`ui.pages.auto()` numbers complete slices from `ui.sources.OffsetSource` and
+follows tokens from `ui.sources.CursorSource`. Use `ui.pages.windows()` for
+sequential navigation. Override inherited controls with `ui.nav.steps`,
+`ui.nav.jump`, `ui.nav.select`, `ui.nav.auto`, or a function taking `ui.nav.Controls`.
 
 Configure pagination on the session if you supply one. Pass an existing
 `Batch` as `initial` to skip fetching it. Use `await session.restore_focus(key)`
@@ -100,14 +100,14 @@ async def on_load(self) -> None:
 ```
 
 Set collection labels in `Chrome` for all screens. Use
-`copy=sp.LoadingCopy(failed="Could not load records.")` on a browser to
+`copy=widgets.LoadingCopy(failed="Could not load records.")` on a browser to
 override just that message.
 
 Next reads every rendered part before fetching another group. The position
 button edits the one-based page and optional size together. Use `footer=True`
 for an additional count. The detail factory must be safe to retry.
 
-Descendants can read `navigator = sl.use(sl.nav.current)`. Its `page_size`,
+Descendants can read `navigator = ui.use(ui.nav.current)`. Its `page_size`,
 `can_next`, and `can_previous` are reactive. Both `navigator.go_to_page(3)` and
 the `on_seek` callback on custom controls take one-based page numbers.
 

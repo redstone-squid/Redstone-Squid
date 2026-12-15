@@ -392,7 +392,7 @@ def seek_pages(page: int, extent: int) -> list[int]:
 def page_select_nav(context: NavigationContext) -> Sequence[NavNode]:
     """`default_nav` plus a jump menu wherever the cursor can address a page.
 
-    Opt in per mount (``controls=sl.nav.select``): on Discord a menu costs a whole
+    Opt in per mount (``controls=ui.nav.select``): on Discord a menu costs a whole
     component row, so spending one on every pager is the host's call. Long ranges
     offer `seek_pages`: an evenly spaced ladder that keeps both ends and the visible page.
     """

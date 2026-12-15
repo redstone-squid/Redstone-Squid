@@ -5,7 +5,7 @@ from typing import override
 import anyio
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_reactivity import transaction
 from squid_reactivity.transactions import readonly_transaction
 from squid_ui.ext.discord import Everyone, MessageRoot, testing
@@ -17,21 +17,21 @@ from squid_ui.runtime import ComponentRuntime
 from squid_ui.testing import RecordingResponder
 
 
-class Rows(sl.Component):
-    async def _noop(self, event: sl.PressEvent) -> None:
+class Rows(ui.Component):
+    async def _noop(self, event: ui.PressEvent) -> None:
         await event.acknowledge()
 
-    async def _reveal(self, event: sl.PressEvent) -> None:
-        event.reveal(sl.element_ref(sl.semantic.Action, "row-2"))
+    async def _reveal(self, event: ui.PressEvent) -> None:
+        event.reveal(ui.element_ref(ui.semantic.Action, "row-2"))
 
     @override
-    def render(self) -> sl.LayoutNode:
-        return sl.stack(
-            sl.actions(sl.action("Reveal last", self._reveal, key="reveal"), key="persistent", overflow="menu"),
-            sl.paginated(
+    def render(self) -> ui.LayoutNode:
+        return ui.stack(
+            ui.actions(ui.action("Reveal last", self._reveal, key="reveal"), key="persistent", overflow="menu"),
+            ui.paginated(
                 *(
-                    sl.actions(
-                        sl.action(str(i), self._noop, key=f"row-{i}"), key=f"actions-{i}", overflow="menu"
+                    ui.actions(
+                        ui.action(str(i), self._noop, key=f"row-{i}"), key=f"actions-{i}", overflow="menu"
                     ).unbreakable()
                     for i in range(3)
                 ),
@@ -43,23 +43,23 @@ class Rows(sl.Component):
 
 
 async def test_same_target_can_be_revealed_again_without_sticking_to_later_renders() -> None:
-    async with stage(Rows()) as ui:
-        assert ui.is_visible("row-0")
-        await ui.press("reveal")
-        assert ui.is_visible("row-2")
-        assert not ui.root.presentation.pending_reveals
-        await ui.press(selector='Button[label="Previous"]')
-        await ui.press(selector='Button[label="Previous"]')
-        assert ui.is_visible("row-0")
-        await ui.root.refresh()
-        assert ui.is_visible("row-0")
-        await ui.press("reveal")
-        assert ui.is_visible("row-2")
+    async with stage(Rows()) as staged:
+        assert staged.is_visible("row-0")
+        await staged.press("reveal")
+        assert staged.is_visible("row-2")
+        assert not staged.root.presentation.pending_reveals
+        await staged.press(selector='Button[label="Previous"]')
+        await staged.press(selector='Button[label="Previous"]')
+        assert staged.is_visible("row-0")
+        await staged.root.refresh()
+        assert staged.is_visible("row-0")
+        await staged.press("reveal")
+        assert staged.is_visible("row-2")
 
 
 async def test_failed_delivery_preserves_the_request_and_old_cursor(monkeypatch: pytest.MonkeyPatch) -> None:
-    async with stage(Rows()) as ui:
-        old = ui.root.presentation.cursor("$/rows")
+    async with stage(Rows()) as staged:
+        old = staged.root.presentation.cursor("$/rows")
         with monkeypatch.context() as patch:
 
             async def fail(*args: object, **kwargs: object) -> None:
@@ -67,13 +67,13 @@ async def test_failed_delivery_preserves_the_request_and_old_cursor(monkeypatch:
 
             patch.setattr(_MessageReconciliation, "update", fail)
             with pytest.raises(RuntimeError, match="delivery failed"):
-                await ui.press("reveal")
-        assert ui.root.presentation.cursor("$/rows") == old
-        assert ui.root.presentation.pending_reveals
-        assert ui.is_visible("row-0")
-        await ui.root.refresh()
-        assert ui.is_visible("row-2")
-        assert not ui.root.presentation.pending_reveals
+                await staged.press("reveal")
+        assert staged.root.presentation.cursor("$/rows") == old
+        assert staged.root.presentation.pending_reveals
+        assert staged.is_visible("row-0")
+        await staged.root.refresh()
+        assert staged.is_visible("row-2")
+        assert not staged.root.presentation.pending_reveals
 
 
 @pytest.mark.parametrize("cancel", [False, True])
@@ -82,8 +82,8 @@ async def test_rollback_discards_reveal_commands(cancel: bool) -> None:
     runtime.commit(runtime.prepare())
     scope = InteractionScope.at("$", runtime.placements.selected)
 
-    async def fail(event: sl.PressEvent) -> None:
-        event.reveal(sl.element_ref(sl.semantic.Action, "row-2"))
+    async def fail(event: ui.PressEvent) -> None:
+        event.reveal(ui.element_ref(ui.semantic.Action, "row-2"))
         if cancel:
             raise anyio.get_cancelled_exc_class()()
         raise ValueError("action failed")
@@ -96,33 +96,33 @@ async def test_rollback_discards_reveal_commands(cancel: bool) -> None:
 
 
 async def test_shared_instance_reveal_is_scoped_to_the_pressed_placement() -> None:
-    def target() -> sl.ElementRef[object]:
-        return sl.element_ref(sl.semantic.Action, "row-2")
+    def target() -> ui.ElementRef[object]:
+        return ui.element_ref(ui.semantic.Action, "row-2")
 
-    presses: list[sl.PressEvent] = []
+    presses: list[ui.PressEvent] = []
 
     class ScopedRows(Rows):
         @override
-        async def _reveal(self, event: sl.PressEvent) -> None:
+        async def _reveal(self, event: ui.PressEvent) -> None:
             presses.append(event)
             event.reveal(event.use(target))
 
-    class Screen(sl.Component):
+    class Screen(ui.Component):
         def __init__(self) -> None:
             self.install(target)
             self.rows = ScopedRows()
 
         @override
-        def render(self) -> sl.LayoutNode:
-            return sl.stack(self.rows.keyed("left"), self.rows.keyed("right"))
+        def render(self) -> ui.LayoutNode:
+            return ui.stack(self.rows.keyed("left"), self.rows.keyed("right"))
 
-    async with stage(Screen()) as ui:
-        await ui.press("left.reveal")
-        assert ui.is_visible("left.row-2")
-        assert ui.is_visible("right.row-0")
+    async with stage(Screen()) as staged:
+        await staged.press("left.reveal")
+        assert staged.is_visible("left.row-2")
+        assert staged.is_visible("right.row-0")
         with pytest.raises(RuntimeError, match="active presentation interaction"):
             presses[0].use(target)
-        assert not ui.root.presentation.pending_reveals
+        assert not staged.root.presentation.pending_reveals
 
 
 async def test_older_candidate_does_not_consume_a_newer_request_for_the_same_target() -> None:
@@ -131,7 +131,7 @@ async def test_older_candidate_does_not_consume_a_newer_request_for_the_same_tar
     await root.send(testing.delivered_to(message))
     scope = root.runtime.placements.selected.get("$")
     assert scope is not None
-    reference = sl.ElementRef[object](sl.semantic.Action, ("row-2",))
+    reference = ui.ElementRef[object](ui.semantic.Action, ("row-2",))
     root.presentation.request_reveal(scope, reference)
     candidate = root._presenter.stage()
     root.presentation.request_reveal(scope, reference)
@@ -145,20 +145,20 @@ async def test_older_candidate_does_not_consume_a_newer_request_for_the_same_tar
 async def test_latest_commands_win_per_region_and_independent_regions_move_together() -> None:
     class Pair(Rows):
         @override
-        async def _reveal(self, event: sl.PressEvent) -> None:
-            event.reveal(sl.element_ref(sl.semantic.Action, "left-2"))
-            event.reveal(sl.element_ref(sl.semantic.Action, "right-1"))
-            event.reveal(sl.element_ref(sl.semantic.Action, "left-0"))
+        async def _reveal(self, event: ui.PressEvent) -> None:
+            event.reveal(ui.element_ref(ui.semantic.Action, "left-2"))
+            event.reveal(ui.element_ref(ui.semantic.Action, "right-1"))
+            event.reveal(ui.element_ref(ui.semantic.Action, "left-0"))
 
         @override
-        def render(self) -> sl.LayoutNode:
-            return sl.stack(
-                sl.actions(sl.action("Reveal", self._reveal, key="reveal"), key="persistent", overflow="menu"),
+        def render(self) -> ui.LayoutNode:
+            return ui.stack(
+                ui.actions(ui.action("Reveal", self._reveal, key="reveal"), key="persistent", overflow="menu"),
                 *(
-                    sl.paginated(
+                    ui.paginated(
                         *(
-                            sl.actions(
-                                sl.action(str(i), self._noop, key=f"{name}-{i}"),
+                            ui.actions(
+                                ui.action(str(i), self._noop, key=f"{name}-{i}"),
                                 key=f"{name}-actions-{i}",
                                 overflow="menu",
                             ).unbreakable()
@@ -172,28 +172,28 @@ async def test_latest_commands_win_per_region_and_independent_regions_move_toget
                 ),
             )
 
-    async with stage(Pair()) as ui:
-        await ui.press("reveal")
-        assert ui.is_visible("left-0")
-        assert ui.is_visible("right-1")
-        assert not ui.root.presentation.pending_reveals
-        await ui.root.refresh()
-        assert ui.is_visible("left-0")
-        assert ui.is_visible("right-1")
+    async with stage(Pair()) as staged:
+        await staged.press("reveal")
+        assert staged.is_visible("left-0")
+        assert staged.is_visible("right-1")
+        assert not staged.root.presentation.pending_reveals
+        await staged.root.refresh()
+        assert staged.is_visible("left-0")
+        assert staged.is_visible("right-1")
 
 
 async def test_reveal_selects_both_nested_region_coordinates() -> None:
     class Nested(Rows):
         @override
-        def render(self) -> sl.LayoutNode:
-            return sl.stack(
-                sl.actions(sl.action("Reveal", self._reveal, key="reveal"), key="persistent", overflow="menu"),
-                sl.paginated(
-                    sl.paragraph("Introduction").unbreakable(),
-                    sl.paginated(
+        def render(self) -> ui.LayoutNode:
+            return ui.stack(
+                ui.actions(ui.action("Reveal", self._reveal, key="reveal"), key="persistent", overflow="menu"),
+                ui.paginated(
+                    ui.paragraph("Introduction").unbreakable(),
+                    ui.paginated(
                         *(
-                            sl.actions(
-                                sl.action(str(i), self._noop, key=f"row-{i}"), key=f"actions-{i}", overflow="menu"
+                            ui.actions(
+                                ui.action(str(i), self._noop, key=f"row-{i}"), key=f"actions-{i}", overflow="menu"
                             ).unbreakable()
                             for i in range(3)
                         ),
@@ -207,16 +207,16 @@ async def test_reveal_selects_both_nested_region_coordinates() -> None:
                 ),
             )
 
-    async with stage(Nested()) as ui:
-        assert "Introduction" in ui.texts()
-        await ui.press("reveal")
-        assert ui.is_visible("row-2")
-        assert "Introduction" not in ui.texts()
-        assert not ui.root.presentation.pending_reveals
+    async with stage(Nested()) as staged:
+        assert "Introduction" in staged.texts()
+        await staged.press("reveal")
+        assert staged.is_visible("row-2")
+        assert "Introduction" not in staged.texts()
+        assert not staged.root.presentation.pending_reveals
 
 
 async def test_later_page_turn_supersedes_a_failed_reveal(monkeypatch: pytest.MonkeyPatch) -> None:
-    async with stage(Rows()) as ui:
+    async with stage(Rows()) as staged:
         with monkeypatch.context() as patch:
 
             async def fail(*args: object, **kwargs: object) -> None:
@@ -224,52 +224,52 @@ async def test_later_page_turn_supersedes_a_failed_reveal(monkeypatch: pytest.Mo
 
             patch.setattr(_MessageReconciliation, "update", fail)
             with pytest.raises(RuntimeError, match="delivery failed"):
-                await ui.press("reveal")
-        await ui.press(selector='Button[label="Next"]')
-        assert ui.is_visible("row-1")
-        assert not ui.root.presentation.pending_reveals
-        await ui.root.refresh()
-        assert ui.is_visible("row-1")
+                await staged.press("reveal")
+        await staged.press(selector='Button[label="Next"]')
+        assert staged.is_visible("row-1")
+        assert not staged.root.presentation.pending_reveals
+        await staged.root.refresh()
+        assert staged.is_visible("row-1")
 
 
 async def test_absent_target_is_a_one_shot_noop() -> None:
     class Missing(Rows):
         @override
-        async def _reveal(self, event: sl.PressEvent) -> None:
-            event.reveal(sl.element_ref(sl.semantic.Action, "absent"))
+        async def _reveal(self, event: ui.PressEvent) -> None:
+            event.reveal(ui.element_ref(ui.semantic.Action, "absent"))
 
-    async with stage(Missing()) as ui:
-        await ui.press("reveal")
-        assert ui.is_visible("row-0")
-        assert not ui.root.presentation.pending_reveals
+    async with stage(Missing()) as staged:
+        await staged.press("reveal")
+        assert staged.is_visible("row-0")
+        assert not staged.root.presentation.pending_reveals
 
 
 async def test_reveal_can_certify_a_partial_destination() -> None:
     class Partial(Rows):
         @override
-        async def _reveal(self, event: sl.PressEvent) -> None:
-            event.reveal(sl.element_ref(sl.semantic.ListItem, "last"))
+        async def _reveal(self, event: ui.PressEvent) -> None:
+            event.reveal(ui.element_ref(ui.semantic.ListItem, "last"))
 
         @override
-        def render(self) -> sl.LayoutNode:
-            return sl.stack(
-                sl.actions(sl.action("Reveal", self._reveal, key="reveal"), key="persistent", overflow="menu"),
-                sl.bullets(
-                    sl.bullet("a" * 2100, key="first"),
-                    sl.bullet("b" * 5000, key="middle"),
-                    sl.bullet("c" * 2100, key="last"),
+        def render(self) -> ui.LayoutNode:
+            return ui.stack(
+                ui.actions(ui.action("Reveal", self._reveal, key="reveal"), key="persistent", overflow="menu"),
+                ui.bullets(
+                    ui.bullet("a" * 2100, key="first"),
+                    ui.bullet("b" * 5000, key="middle"),
+                    ui.bullet("c" * 2100, key="last"),
                     key="items",
                     group_size=1,
                 ),
             )
 
-    async with stage(Partial()) as ui:
-        assert ui.has_text("a" * 2100)
-        await ui.press("reveal")
-        assert ui.has_text("c" * 2100)
-        assert not ui.root.presentation.pending_reveals
-        assert ui.root.plan is not None
-        assert all(pager.pages is None for pager in ui.root.plan.scene.pagers)
+    async with stage(Partial()) as staged:
+        assert staged.has_text("a" * 2100)
+        await staged.press("reveal")
+        assert staged.has_text("c" * 2100)
+        assert not staged.root.presentation.pending_reveals
+        assert staged.root.plan is not None
+        assert all(pager.pages is None for pager in staged.root.plan.scene.pagers)
 
 
 async def test_readonly_action_cannot_queue_a_reveal() -> None:

@@ -6,7 +6,7 @@ from typing import Any, cast, override
 import discord
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid_ui import Component, PressEvent, TextLike
 from squid_ui.ext.discord import Everyone, MessageRoot
@@ -45,7 +45,7 @@ class Portable:
 
     def on_success[ValueT](
         self, callback: Callable[[], Awaitable[ValueT]], *, name: str | None = None
-    ) -> sl.runtime.PostCommitOperation[ValueT]:
+    ) -> ui.runtime.PostCommitOperation[ValueT]:
         raise AssertionError
 
     async def present_form(

@@ -4,8 +4,8 @@ from typing import TypedDict
 
 import pytest
 
-import squid_ui as sl
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid_ui import testing as engine
 from squid_ui.authoring.semantic import List
 from squid_ui.content.text import source_text
@@ -25,17 +25,17 @@ class _LimitKwargs(TypedDict, total=False):
     page_size: int
 
 
-def _listing(nodes: tuple[sl.semantic.AnyLayoutNode, ...]) -> list[str]:
+def _listing(nodes: tuple[ui.semantic.AnyLayoutNode, ...]) -> list[str]:
     return [source_text(item.content) for item in engine.find(nodes, List).items]
 
 
-def _leaderboard() -> sp.RankedList:
-    return sp.RankedList(
+def _leaderboard() -> widgets.RankedList:
+    return widgets.RankedList(
         [("Ada", 30), ("Grace", 20), ("Edsger", 10)],
         key="leaderboard",
         title="Leaderboard",
-        header=lambda total: sl.paragraph(f"Showing {total} entries"),
-        footer=lambda total: sl.note(f"Total: {total}"),
+        header=lambda total: ui.paragraph(f"Showing {total} entries"),
+        footer=lambda total: ui.note(f"Total: {total}"),
         page_size=2,
     )
 
@@ -61,26 +61,26 @@ async def test_a_mounted_page_turn_stores_the_page_the_pager_asked_for() -> None
 
     await page.on_change(engine.page_event(1))
 
-    assert harness.state == sp.RankedListState(1)
+    assert harness.state == widgets.RankedListState(1)
 
 
 def test_a_routed_ranking_plans_its_page_and_numbers_rows_globally() -> None:
     """Edsger is third overall, so he is `3.` on page two -- not `1.`."""
     first = wt.routed(_leaderboard(), target=ROUTED_TARGET)
-    second = wt.routed(_leaderboard(), sp.RankedListState(1), target=ROUTED_TARGET)
+    second = wt.routed(_leaderboard(), widgets.RankedListState(1), target=ROUTED_TARGET)
 
     assert "1\\. **Ada** — 30\n2\\. **Grace** — 20" in first.texts()
     assert any("Page 1 of 2" in text for text in first.texts())
     assert "3\\. **Edsger** — 10" in second.texts()
     assert any("Page 2 of 2" in text for text in second.texts())
-    assert [route.state for route in first.routes] == [sp.RankedListState(0), sp.RankedListState(1)]
+    assert [route.state for route in first.routes] == [widgets.RankedListState(0), widgets.RankedListState(1)]
 
 
 def test_a_page_turn_ignores_a_missing_or_malformed_page() -> None:
     ranking = _leaderboard()
-    state = sp.RankedListState(1)
+    state = widgets.RankedListState(1)
 
-    assert ranking.transition(state, "page", values=("0",)) == sp.RankedListState(0)
+    assert ranking.transition(state, "page", values=("0",)) == widgets.RankedListState(0)
     assert ranking.transition(state, "page") == state
     assert ranking.transition(state, "page", values=("-1",)) == state
     assert ranking.transition(state, "page", values=("²",)) == state
@@ -94,7 +94,7 @@ def test_a_label_and_value_may_be_read_off_an_arbitrary_entry() -> None:
             self.points = points
 
     harness = wt.driving(
-        sp.RankedList(
+        widgets.RankedList(
             [Score("Ada", 30), Score("Grace", 20)],
             key="leaderboard",
             label="name",
@@ -107,11 +107,11 @@ def test_a_label_and_value_may_be_read_off_an_arbitrary_entry() -> None:
 
 def test_top_n_caps_the_listing_and_explicit_entries_keep_their_keys() -> None:
     harness = wt.driving(
-        sp.RankedList(
+        widgets.RankedList(
             [
-                sp.RankedEntry("Ada", 30, key="ada"),
-                sp.RankedEntry("Grace", 20, key="grace"),
-                sp.RankedEntry("Edsger", 10, key="edsger"),
+                widgets.RankedEntry("Ada", 30, key="ada"),
+                widgets.RankedEntry("Grace", 20, key="grace"),
+                widgets.RankedEntry("Edsger", 10, key="edsger"),
             ],
             key="top",
             top_n=2,
@@ -125,7 +125,7 @@ def test_top_n_caps_the_listing_and_explicit_entries_keep_their_keys() -> None:
 @pytest.mark.parametrize("kwargs", [{"top_n": 0}, {"page_size": 0}])
 def test_it_rejects_a_non_positive_limit(kwargs: _LimitKwargs) -> None:
     with pytest.raises(ValueError):
-        sp.RankedList([], key="ranked", **kwargs)
+        widgets.RankedList([], key="ranked", **kwargs)
 
 
 @pytest.mark.parametrize("target_name", ["html", "slack"])

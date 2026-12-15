@@ -5,7 +5,7 @@ from typing import override
 import discord
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, Everyone, MessageRoot, Owner
 from squid_ui.ext.discord.primitives import Lines, Text
 from squid_ui.ext.discord.target_types import DiscordTarget
@@ -13,16 +13,16 @@ from squid_ui.ext.discord.testing import commit_classic_render, commit_render, i
 from squid_ui.planning.pagination.navigation import page_jump_nav
 
 
-class JumpPages(sl.Component[DiscordTarget]):
-    count: int = sl.state(12)
-    visible: bool = sl.state(True)
-    page: int = sl.state(0)
+class JumpPages(ui.Component[DiscordTarget]):
+    count: int = ui.state(12)
+    visible: bool = ui.state(True)
+    page: int = ui.state(0)
 
     def __init__(self, *, controlled: bool = False) -> None:
         self.controlled = controlled
         self.turns: list[int] = []
 
-    async def turn(self, event: sl.PageEvent) -> None:
+    async def turn(self, event: ui.PageEvent) -> None:
         self.turns.append(event.page)
         self.page = event.page
 

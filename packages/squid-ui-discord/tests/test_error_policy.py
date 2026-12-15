@@ -4,26 +4,27 @@ from typing import Any, override
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
+from squid_ui.ext.discord import Config, Deferral, ErrorPolicy, MessageRootDefaults, Request, Screen
 from squid_ui.ext.discord.delivery import DeliveryResult
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
-class FailingPanel(sd.Screen):
-    count: int = sl.state(0)
+class FailingPanel(Screen):
+    count: int = ui.state(0)
 
-    def __init__(self, defer: sd.Deferral | None = None) -> None:
-        self.defer: sd.Deferral | None = defer
+    def __init__(self, defer: Deferral | None = None) -> None:
+        self.defer: Deferral | None = defer
 
     @override
-    def render(self) -> sl.LayoutNode:
-        return sl.stack(
-            sl.paragraph(str(self.count)),
-            sl.actions(sl.action("Fail", self.fail, key="fail"), key="actions", overflow="menu"),
+    def render(self) -> ui.LayoutNode:
+        return ui.stack(
+            ui.paragraph(str(self.count)),
+            ui.actions(ui.action("Fail", self.fail, key="fail"), key="actions", overflow="menu"),
         )
 
-    async def fail(self, event: sl.PressEvent) -> None:
+    async def fail(self, event: ui.PressEvent) -> None:
         request = await sd.request(event)
         if self.defer is not None:
             await request.defer(self.defer)
@@ -32,32 +33,32 @@ class FailingPanel(sd.Screen):
 
 
 @pytest.mark.parametrize("defer", [None, "private", "public"])
-async def test_component_failure_rolls_back_then_renders_and_observes(defer: sd.Deferral | None) -> None:
-    seen: list[tuple[sd.Request[Any], Exception, DeliveryResult | None]] = []
+async def test_component_failure_rolls_back_then_renders_and_observes(defer: Deferral | None) -> None:
+    seen: list[tuple[Request[Any], Exception, DeliveryResult | None]] = []
     panel = FailingPanel(defer)
     owner = object()
 
-    def render(request: sd.Request[Any], error: Exception) -> sl.DocumentLike[ComponentsV2Target, sd.Request]:
+    def render(request: Request[Any], error: Exception) -> ui.DocumentLike[ComponentsV2Target, Request]:
         assert panel.count == 0
         assert request.owner is owner
         assert request.localization.locale == "fr"
-        return sl.paragraph(f"Could not save: {error}")
+        return ui.paragraph(f"Could not save: {error}")
 
-    async def observe(request: sd.Request[Any], error: Exception, delivery: DeliveryResult | None) -> None:
+    async def observe(request: Request[Any], error: Exception, delivery: DeliveryResult | None) -> None:
         seen.append((request, error, delivery))
 
-    config = sd.Config(
-        defaults=sd.MessageRootDefaults(localization=sl.text.Localization(locale="fr")),
-        errors=sd.ErrorPolicy(render=render, observe=observe),
+    config = Config(
+        defaults=MessageRootDefaults(localization=ui.text.Localization(locale="fr")),
+        errors=ErrorPolicy(render=render, observe=observe),
     )
-    async with sd.testing.stage(panel, owner=owner, config=config) as ui:
-        interaction = await ui.press("fail")
+    async with sd.testing.stage(panel, owner=owner, config=config) as staged:
+        interaction = await staged.press("fail")
         assert panel.count == 0
         assert len(seen) == 1
         request, error, delivery = seen[0]
         assert str(error) == "failed change"
         assert delivery is not None
-        assert request.root is ui.root
+        assert request.root is staged.root
         assert await sd.request(interaction.source) is request
         if defer is None:
             assert interaction.response.send_message.await_args.kwargs["ephemeral"] is True
@@ -70,15 +71,15 @@ async def test_component_failure_rolls_back_then_renders_and_observes(defer: sd.
 async def test_error_observer_runs_when_notice_delivery_fails() -> None:
     seen: list[tuple[Exception, DeliveryResult | None]] = []
 
-    async def observe(_request: sd.Request[Any], error: Exception, delivery: DeliveryResult | None) -> None:
+    async def observe(_request: Request[Any], error: Exception, delivery: DeliveryResult | None) -> None:
         seen.append((error, delivery))
 
-    config = sd.Config(errors=sd.ErrorPolicy(render=lambda _req, _error: sl.paragraph("Failed"), observe=observe))
-    async with sd.testing.stage(FailingPanel(), config=config) as ui:
-        interaction = sd.testing.InteractionHarness(client=ui.interaction.client)
+    config = Config(errors=ErrorPolicy(render=lambda _req, _error: ui.paragraph("Failed"), observe=observe))
+    async with sd.testing.stage(FailingPanel(), config=config) as staged:
+        interaction = sd.testing.InteractionHarness(client=staged.interaction.client)
         interaction.response.send_message.error = sd.testing.http_error(403)
         with pytest.raises(Exception, match="403"):
-            await ui.root.dispatch("fail", interaction.source)
+            await staged.root.dispatch("fail", interaction.source)
         assert len(seen) == 1
         assert str(seen[0][0]) == "failed change"
         assert seen[0][1] is None
@@ -88,14 +89,14 @@ async def test_expired_interaction_is_observed_without_a_second_response_attempt
     seen: list[Exception] = []
     error = sd.testing.http_error(404, code=10062, message="Unknown interaction")
 
-    async def observe(_request: sd.Request[Any], failure: Exception, delivery: DeliveryResult | None) -> None:
+    async def observe(_request: Request[Any], failure: Exception, delivery: DeliveryResult | None) -> None:
         assert delivery is None
         seen.append(failure)
 
-    config = sd.Config(errors=sd.ErrorPolicy(render=lambda _req, _error: sl.paragraph("Failed"), observe=observe))
-    async with sd.testing.stage(FailingPanel(), config=config) as ui:
-        interaction = sd.testing.InteractionHarness(client=ui.interaction.client)
-        await ui.root.handle_error(interaction.source, error, "button")
+    config = Config(errors=ErrorPolicy(render=lambda _req, _error: ui.paragraph("Failed"), observe=observe))
+    async with sd.testing.stage(FailingPanel(), config=config) as staged:
+        interaction = sd.testing.InteractionHarness(client=staged.interaction.client)
+        await staged.root.handle_error(interaction.source, error, "button")
         interaction.response.send_message.assert_not_awaited()
         assert seen == [error]
 
@@ -105,34 +106,34 @@ def test_installation_rejects_the_standalone_root_error_hook() -> None:
         pass
 
     with pytest.raises(TypeError, match=r"Config\.errors"):
-        sd.Config(defaults=sd.MessageRootDefaults(on_error=hook))
+        Config(defaults=MessageRootDefaults(on_error=hook))
 
 
 async def test_error_notice_stays_private_after_a_public_response() -> None:
     class AnswerThenFail(FailingPanel):
         @override
-        async def fail(self, event: sl.PressEvent) -> None:
+        async def fail(self, event: ui.PressEvent) -> None:
             await (await sd.request(event)).respond("Started", audience="public")
             await super().fail(event)
 
-    config = sd.Config(errors=sd.ErrorPolicy(render=lambda _req, _error: sl.paragraph("Failed")))
-    async with sd.testing.stage(AnswerThenFail(), config=config) as ui:
-        interaction = await ui.press("fail")
+    config = Config(errors=ErrorPolicy(render=lambda _req, _error: ui.paragraph("Failed")))
+    async with sd.testing.stage(AnswerThenFail(), config=config) as staged:
+        interaction = await staged.press("fail")
         assert interaction.response.send_message.await_args.kwargs["ephemeral"] is False
         assert interaction.followup.send.await_args.kwargs["ephemeral"] is True
 
 
 async def test_layout_error_keeps_the_dispatched_action_in_diagnostics() -> None:
-    error = sl.errors.LayoutSearchExhaustedError("search exhausted")
+    error = ui.errors.LayoutSearchExhaustedError("search exhausted")
     error.context["action"] = "builds.item-next"
     seen: list[Exception] = []
 
-    async def observe(_request: sd.Request[Any], error: Exception, _delivery: DeliveryResult | None) -> None:
+    async def observe(_request: Request[Any], error: Exception, _delivery: DeliveryResult | None) -> None:
         seen.append(error)
 
-    config = sd.Config(errors=sd.ErrorPolicy(render=lambda _req, _error: sl.paragraph("Failed"), observe=observe))
-    async with sd.testing.stage(FailingPanel(), config=config) as ui:
-        await ui.root.handle_error(ui.interaction.source, error, "item:_WiredButton")
+    config = Config(errors=ErrorPolicy(render=lambda _req, _error: ui.paragraph("Failed"), observe=observe))
+    async with sd.testing.stage(FailingPanel(), config=config) as staged:
+        await staged.root.handle_error(staged.interaction.source, error, "item:_WiredButton")
 
     assert seen == [error]
     assert error.context["action"] == "builds.item-next"

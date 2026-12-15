@@ -10,8 +10,8 @@ from typing import override
 import discord
 import pytest
 
-import squid_ui as sl
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid_ui.ext.discord import Everyone, MessageRoot, testing
 from squid_ui.ext.discord.primitives import Button, Row
 from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness
@@ -38,35 +38,35 @@ class ScoreSource:
         self,
         entries: tuple[tuple[str, int], ...],
         *,
-        capabilities: sl.sources.SourceCapabilities,
+        capabilities: ui.sources.SourceCapabilities,
     ) -> None:
         self.entries = entries
         self.capabilities = capabilities
         self.requests: list[Position] = []
 
-    async def fetch(self, position: Position, fetch_size: int) -> Batch[sp.RankedEntry | tuple[str, int]]:
+    async def fetch(self, position: Position, fetch_size: int) -> Batch[widgets.RankedEntry | tuple[str, int]]:
         self.requests.append(position)
         keys = tuple(label for label, _score in self.entries)
         if position.anchor in keys:
             anchor = keys.index(position.anchor)
-            if position.direction is sl.sources.Direction.FORWARD:
+            if position.direction is ui.sources.Direction.FORWARD:
                 offset = anchor + 1
-            elif position.direction is sl.sources.Direction.BACKWARD:
+            elif position.direction is ui.sources.Direction.BACKWARD:
                 offset = max(0, anchor - fetch_size)
             else:
                 offset = anchor
         else:
             offset = position.offset
         visible = self.entries[offset : offset + fetch_size]
-        total = len(self.entries) if self.capabilities.count is not sl.sources.CountPrecision.NONE else None
+        total = len(self.entries) if self.capabilities.count is not ui.sources.CountPrecision.NONE else None
         resolved_anchor = visible[0][0] if visible else None
         return Batch(
             Position(resolved_anchor, offset),
             visible,
-            previous=Position(resolved_anchor, max(0, offset - fetch_size), sl.sources.Direction.BACKWARD)
+            previous=Position(resolved_anchor, max(0, offset - fetch_size), ui.sources.Direction.BACKWARD)
             if offset > 0 and self.capabilities.backward
             else None,
-            next=Position(visible[-1][0], offset + len(visible), sl.sources.Direction.FORWARD)
+            next=Position(visible[-1][0], offset + len(visible), ui.sources.Direction.FORWARD)
             if offset + fetch_size < len(self.entries)
             else None,
             item_count=total,
@@ -74,12 +74,12 @@ class ScoreSource:
 
 
 class FlakyScoreSource(ScoreSource):
-    def __init__(self, entries: tuple[tuple[str, int], ...], *, capabilities: sl.sources.SourceCapabilities) -> None:
+    def __init__(self, entries: tuple[tuple[str, int], ...], *, capabilities: ui.sources.SourceCapabilities) -> None:
         super().__init__(entries, capabilities=capabilities)
         self.fail_next = False
 
     @override
-    async def fetch(self, position: Position, fetch_size: int) -> Batch[sp.RankedEntry | tuple[str, int]]:
+    async def fetch(self, position: Position, fetch_size: int) -> Batch[widgets.RankedEntry | tuple[str, int]]:
         if self.fail_next:
             self.fail_next = False
             raise RuntimeError("source unavailable")
@@ -90,33 +90,33 @@ class FlakyScoreSource(ScoreSource):
     ("capabilities", "expected"),
     [
         (
-            sl.sources.SourceCapabilities(
-                offsets=True, jumpable=True, count=sl.sources.CountPrecision.EXACT, fixed_groups=True
+            ui.sources.SourceCapabilities(
+                offsets=True, jumpable=True, count=ui.sources.CountPrecision.EXACT, fixed_groups=True
             ),
             "-# Page 1 of 2",
         ),
         (
-            sl.sources.SourceCapabilities(offsets=True, jumpable=True, count=sl.sources.CountPrecision.EXACT),
+            ui.sources.SourceCapabilities(offsets=True, jumpable=True, count=ui.sources.CountPrecision.EXACT),
             "-# 1\N{EN DASH}2 of 3",
         ),
-        (sl.sources.SourceCapabilities(offsets=True, count=sl.sources.CountPrecision.EXACT), "-# 1\N{EN DASH}2 of 3"),
+        (ui.sources.SourceCapabilities(offsets=True, count=ui.sources.CountPrecision.EXACT), "-# 1\N{EN DASH}2 of 3"),
         (
-            sl.sources.SourceCapabilities(offsets=True, count=sl.sources.CountPrecision.APPROXIMATE),
+            ui.sources.SourceCapabilities(offsets=True, count=ui.sources.CountPrecision.APPROXIMATE),
             "-# 1\N{EN DASH}2 of \\~3",
         ),
-        (sl.sources.SourceCapabilities(offsets=True), "-# 1\N{EN DASH}2"),
-        (sl.sources.SourceCapabilities(), None),
+        (ui.sources.SourceCapabilities(offsets=True), "-# 1\N{EN DASH}2"),
+        (ui.sources.SourceCapabilities(), None),
     ],
 )
 async def test_source_ranked_list_gates_numeric_chrome_by_capability(
-    capabilities: sl.sources.SourceCapabilities, expected: str | None
+    capabilities: ui.sources.SourceCapabilities, expected: str | None
 ) -> None:
     source = ScoreSource(
         (("Ada", 30), ("Grace", 20), ("Edsger", 10)),
         capabilities=capabilities,
     )
-    ranked = sp.SourceRankedList(
-        source, key="leaderboard", identity=lambda entry: entry[0], pagination=sl.pages.auto(size=2, footer=True)
+    ranked = widgets.SourceRankedList(
+        source, key="leaderboard", identity=lambda entry: entry[0], pagination=ui.pages.auto(size=2, footer=True)
     )
     message_root = MessageRoot(ranked, access=Everyone(), timeout=None)
 
@@ -130,16 +130,16 @@ async def test_source_ranked_list_gates_numeric_chrome_by_capability(
 async def test_source_ranked_list_shows_progress_and_follows_source_navigation() -> None:
     source = ScoreSource(
         (("Ada", 30), ("Grace", 20), ("Edsger", 10), ("Barbara", 5), ("Donald", 1)),
-        capabilities=sl.sources.SourceCapabilities(
+        capabilities=ui.sources.SourceCapabilities(
             backward=False,
             offsets=True,
             jumpable=True,
-            count=sl.sources.CountPrecision.EXACT,
+            count=ui.sources.CountPrecision.EXACT,
             fixed_groups=True,
         ),
     )
-    ranked = sp.SourceRankedList(
-        source, key="stream", identity=lambda entry: entry[0], pagination=sl.pages.auto(size=2)
+    ranked = widgets.SourceRankedList(
+        source, key="stream", identity=lambda entry: entry[0], pagination=ui.pages.auto(size=2)
     )
     message_root = MessageRoot(ranked, access=Everyone(), timeout=None)
     await message_root.send(delivered_to(message_harness()))
@@ -154,7 +154,7 @@ async def test_source_ranked_list_shows_progress_and_follows_source_navigation()
     assert "-# Loading…" in _texts(pending)
     edited = interaction.followup.edit_message.await_args.kwargs["view"]
     assert "-# Loading…" not in _texts(edited)
-    assert source.requests[-1] == Position("Grace", 2, sl.sources.Direction.FORWARD)
+    assert source.requests[-1] == Position("Grace", 2, ui.sources.Direction.FORWARD)
     assert "3. **Edsger** — 10\n4. **Barbara** — 5" in _texts(edited)
     assert "2 / 3" in _labels(edited)
 
@@ -162,15 +162,17 @@ async def test_source_ranked_list_shows_progress_and_follows_source_navigation()
 async def test_source_ranked_list_retains_stale_rows_and_retries_the_failed_request() -> None:
     source = FlakyScoreSource(
         (("Ada", 30), ("Grace", 20), ("Edsger", 10), ("Barbara", 5)),
-        capabilities=sl.sources.SourceCapabilities(
+        capabilities=ui.sources.SourceCapabilities(
             backward=True,
             offsets=True,
             jumpable=True,
-            count=sl.sources.CountPrecision.EXACT,
+            count=ui.sources.CountPrecision.EXACT,
         ),
     )
     message_root = MessageRoot(
-        sp.SourceRankedList(source, key="stream", identity=lambda entry: entry[0], pagination=sl.pages.auto(size=2)),
+        widgets.SourceRankedList(
+            source, key="stream", identity=lambda entry: entry[0], pagination=ui.pages.auto(size=2)
+        ),
         access=Everyone(),
         timeout=None,
     )
@@ -191,19 +193,21 @@ async def test_source_ranked_list_retains_stale_rows_and_retries_the_failed_requ
     pending = retry_interaction.response.edit_message.await_args.kwargs["view"]
     assert "-# Loading…" in _texts(pending)
     settled = retry_interaction.followup.edit_message.await_args.kwargs["view"]
-    assert source.requests[-1] == Position("Grace", 2, sl.sources.Direction.FORWARD)
+    assert source.requests[-1] == Position("Grace", 2, ui.sources.Direction.FORWARD)
     assert "3. **Edsger** — 10\n4. **Barbara** — 5" in _texts(settled)
 
 
 async def test_a_jumpable_source_seeks_by_page() -> None:
     source = ScoreSource(
         (("Ada", 30), ("Grace", 20), ("Edsger", 10), ("Barbara", 5), ("Donald", 1)),
-        capabilities=sl.sources.SourceCapabilities(
-            offsets=True, jumpable=True, count=sl.sources.CountPrecision.EXACT, fixed_groups=True
+        capabilities=ui.sources.SourceCapabilities(
+            offsets=True, jumpable=True, count=ui.sources.CountPrecision.EXACT, fixed_groups=True
         ),
     )
     message_root = MessageRoot(
-        sp.SourceRankedList(source, key="stream", identity=lambda entry: entry[0], pagination=sl.pages.auto(size=2)),
+        widgets.SourceRankedList(
+            source, key="stream", identity=lambda entry: entry[0], pagination=ui.pages.auto(size=2)
+        ),
         access=Everyone(),
         timeout=None,
         nav=page_select_nav,
@@ -225,7 +229,7 @@ async def test_a_jumpable_source_seeks_by_page() -> None:
 async def test_a_sequential_source_offers_no_jump_control() -> None:
     source = ScoreSource(
         (("Ada", 30), ("Grace", 20), ("Edsger", 10)),
-        capabilities=sl.sources.SourceCapabilities(offsets=True, count=sl.sources.CountPrecision.EXACT),
+        capabilities=ui.sources.SourceCapabilities(offsets=True, count=ui.sources.CountPrecision.EXACT),
     )
     seen: list[NavigationContext] = []
 
@@ -234,7 +238,9 @@ async def test_a_sequential_source_offers_no_jump_control() -> None:
         return page_select_nav(context)
 
     message_root = MessageRoot(
-        sp.SourceRankedList(source, key="stream", identity=lambda entry: entry[0], pagination=sl.pages.auto(size=2)),
+        widgets.SourceRankedList(
+            source, key="stream", identity=lambda entry: entry[0], pagination=ui.pages.auto(size=2)
+        ),
         access=Everyone(),
         timeout=None,
         nav=nav,
@@ -251,7 +257,7 @@ async def test_a_sequential_source_offers_no_jump_control() -> None:
 async def test_source_ranked_list_uses_the_message_root_navigation_factory() -> None:
     source = ScoreSource(
         (("Ada", 30), ("Grace", 20), ("Edsger", 10)),
-        capabilities=sl.sources.SourceCapabilities(offsets=True, count=sl.sources.CountPrecision.EXACT),
+        capabilities=ui.sources.SourceCapabilities(offsets=True, count=ui.sources.CountPrecision.EXACT),
     )
     seen = []
 
@@ -260,8 +266,8 @@ async def test_source_ranked_list_uses_the_message_root_navigation_factory() -> 
         return (Row((Button("More", context.on_next, "more"),)),)
 
     message_root = MessageRoot(
-        sp.SourceRankedList(
-            source, key="leaderboard", identity=lambda entry: entry[0], pagination=sl.pages.auto(size=2)
+        widgets.SourceRankedList(
+            source, key="leaderboard", identity=lambda entry: entry[0], pagination=ui.pages.auto(size=2)
         ),
         access=Everyone(),
         timeout=None,
@@ -280,12 +286,12 @@ async def test_source_ranked_list_uses_the_message_root_navigation_factory() -> 
 async def test_page_form_jumps_to_a_source_offset_beyond_25_pages() -> None:
     source = ScoreSource(
         tuple((f"Player {index}", index) for index in range(200)),
-        capabilities=sl.sources.SourceCapabilities(
-            offsets=True, jumpable=True, count=sl.sources.CountPrecision.EXACT, fixed_groups=True
+        capabilities=ui.sources.SourceCapabilities(
+            offsets=True, jumpable=True, count=ui.sources.CountPrecision.EXACT, fixed_groups=True
         ),
     )
-    ranked = sp.SourceRankedList(
-        source, key="ranked", identity=lambda entry: entry[0], pagination=sl.pages.auto(size=2)
+    ranked = widgets.SourceRankedList(
+        source, key="ranked", identity=lambda entry: entry[0], pagination=ui.pages.auto(size=2)
     )
     root = MessageRoot(ranked, access=Everyone(), timeout=None, nav=page_jump_nav)
     await root.send(delivered_to(message_harness()))
@@ -302,13 +308,13 @@ async def test_page_form_jumps_to_a_source_offset_beyond_25_pages() -> None:
 
 @pytest.mark.parametrize("show_fetch_size", [False, True])
 async def test_optional_fetch_size_form_can_shrink_a_single_page(show_fetch_size: bool) -> None:
-    ranked = sp.SourceRankedList(
-        sl.sources.list_source(("a", "b", "c")),
+    ranked = widgets.SourceRankedList(
+        ui.sources.list_source(("a", "b", "c")),
         key="ranked",
         identity=str,
         label=str,
         value=str,
-        pagination=sl.pages.auto(size=3, adjustable=show_fetch_size),
+        pagination=ui.pages.auto(size=3, adjustable=show_fetch_size),
     )
     root = MessageRoot(ranked, access=Everyone(), timeout=None)
     await root.send(delivered_to(message_harness()))

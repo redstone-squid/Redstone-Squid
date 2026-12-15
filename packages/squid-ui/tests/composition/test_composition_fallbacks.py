@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui import scene
@@ -39,7 +39,7 @@ SMALL_TARGETS = [
 
 @pytest.mark.parametrize("target", SMALL_TARGETS, ids=lambda target: target.id)
 def test_pressure_chooses_the_first_fitting_authored_replacement(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.fallback(sl.stack(sl.paragraph("Long"), sl.paragraph("Body")), sl.paragraph("Tiny"), sl.paragraph("X"))
+    node = ui.fallback(ui.stack(ui.paragraph("Long"), ui.paragraph("Body")), ui.paragraph("Tiny"), ui.paragraph("X"))
     result = plan(node, target=target)
     assert "Tiny" in scene.Codec.dumps(result.scene)
     assert any(event.message == "Replacement" for event in result.report.events)
@@ -49,15 +49,15 @@ def test_pressure_chooses_the_first_fitting_authored_replacement(target: Target[
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_unselected_fallback_never_publishes_callbacks(target: Target[Any, Any, Any, Any]) -> None:
-    async def primary(event: sl.PressEvent) -> None:
+    async def primary(event: ui.PressEvent) -> None:
         pass
 
-    async def replacement(event: sl.PressEvent) -> None:
+    async def replacement(event: ui.PressEvent) -> None:
         pass
 
-    node = sl.fallback(
-        sl.actions(sl.action("Primary", primary, key="action"), key="actions", overflow="menu"),
-        sl.actions(sl.action("Alternate", replacement, key="action"), key="actions", overflow="menu"),
+    node = ui.fallback(
+        ui.actions(ui.action("Primary", primary, key="action"), key="actions", overflow="menu"),
+        ui.actions(ui.action("Alternate", replacement, key="action"), key="actions", overflow="menu"),
     )
     options = CompositionOptions(automatic=True, selections={OccurrenceId(("root", "@0")): "fallback-1"})
     session = PresentationState()
@@ -71,8 +71,8 @@ def test_unselected_fallback_never_publishes_callbacks(target: Target[Any, Any, 
 
 
 def test_many_field_ladders_find_a_certificate_within_the_work_budget() -> None:
-    node = sl.fields(
-        *(sl.field(f"Field {index}", "x" * 400, key=str(index), fallbacks=("short",)) for index in range(20))
+    node = ui.fields(
+        *(ui.field(f"Field {index}", "x" * 400, key=str(index), fallbacks=("short",)) for index in range(20))
     )
     result = plan(node, target=TARGETS[0])
     assert result.report.search is not None

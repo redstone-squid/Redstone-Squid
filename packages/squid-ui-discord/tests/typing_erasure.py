@@ -9,7 +9,7 @@ from typing import assert_type, override
 
 import discord
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.ext.discord import Everyone, MessageRoot, Owner
 from squid_ui.ext.discord.emoji import discord_emoji
@@ -21,16 +21,16 @@ from squid_ui.planning.target import ResourceCost
 from squid_ui.runtime.definition import AnyComponent
 
 
-class ClassicPanel(sl.Component[ClassicTarget]):
+class ClassicPanel(ui.Component[ClassicTarget]):
     @override
     def render(self) -> DocumentLike[ClassicTarget]:
-        return sl.stack(sl.heading("title"))
+        return ui.stack(ui.heading("title"))
 
 
-class V2Panel(sl.Component[ComponentsV2Target]):
+class V2Panel(ui.Component[ComponentsV2Target]):
     @override
     def render(self) -> DocumentLike[ComponentsV2Target]:
-        return sl.stack(sl.heading("title"))
+        return ui.stack(ui.heading("title"))
 
 
 # --- the erased aliases hold a mount or component for any render target -----------------------------
@@ -62,7 +62,7 @@ takes_any_component(V2Panel())
 def takes_bare_mount(mount: MessageRoot) -> None: ...
 
 
-def takes_bare_component(component: sl.Component) -> None: ...
+def takes_bare_component(component: ui.Component) -> None: ...
 
 
 takes_bare_mount(classic_mount)  # pyright: ignore[reportArgumentType]  # pyrefly: ignore[bad-argument-type]

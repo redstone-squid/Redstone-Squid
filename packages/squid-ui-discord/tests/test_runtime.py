@@ -7,10 +7,10 @@ import anyio
 import discord
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid_reactivity.topics import LocalTopicBus, TopicName
-from squid_ui.ext.discord import DiscordUIRuntime, install
+from squid_ui.ext.discord import Config, DiscordUIRuntime, Everyone, MessageRoot, install
 from squid_ui.ext.discord.lifetime import Lifetime
 from squid_ui.ext.discord.primitives import Heading
 from squid_ui.ext.discord.runtime import DiscordUIRuntimeMissing
@@ -24,7 +24,7 @@ from squid_ui.ext.discord.testing import (
 )
 
 
-class Panel(sl.Component[ComponentsV2Target]):
+class Panel(ui.Component[ComponentsV2Target]):
     @override
     def render(self):
         return [Heading("Panel")]
@@ -74,7 +74,7 @@ def test_of_survives_a_source_that_cannot_be_a_weak_key() -> None:
 async def test_close_finishes_every_session_and_stops_answering_of() -> None:
     client = fake_client()
     runtime = install(cast(discord.Client, client))
-    message_root = runtime.mount(Panel(), access=sd.Everyone(), timeout=None)
+    message_root = runtime.mount(Panel(), access=Everyone(), timeout=None)
     opened = await runtime.sessions.open(message_root, delivered_to(message_harness()))
     assert isinstance(opened, sd.sessions.Opened)
 
@@ -89,7 +89,7 @@ async def test_close_finishes_every_session_and_stops_answering_of() -> None:
 async def test_close_drops_the_installation_even_when_a_teardown_fails() -> None:
     client = fake_client()
     runtime = install(cast(discord.Client, client))
-    root = runtime.mount(Panel(), access=sd.Everyone(), timeout=None)
+    root = runtime.mount(Panel(), access=Everyone(), timeout=None)
     await runtime.sessions.open(root, delivered_to(message_harness()))
     root.on_finish(AsyncCallRecorder(error=RuntimeError("gateway is gone")))
 
@@ -100,7 +100,7 @@ async def test_close_drops_the_installation_even_when_a_teardown_fails() -> None
 
 
 async def test_run_serves_the_reactor_and_the_challenge_runner_together() -> None:
-    runtime = install(cast(discord.Client, fake_client()), sd.Config(bus=LocalTopicBus()))
+    runtime = install(cast(discord.Client, fake_client()), Config(bus=LocalTopicBus()))
     assert runtime.scheduler is not None
 
     async with anyio.create_task_group() as tasks:
@@ -115,10 +115,10 @@ async def test_run_serves_the_reactor_and_the_challenge_runner_together() -> Non
 async def test_running_finishes_live_panels_when_the_caller_is_cancelled() -> None:
     client = fake_client()
     runtime = install(cast(discord.Client, client))
-    root = runtime.mount(Panel(), access=sd.Everyone(), timeout=None)
+    root = runtime.mount(Panel(), access=Everyone(), timeout=None)
     finished = anyio.Event()
 
-    async def on_finish(_: sd.MessageRoot) -> None:
+    async def on_finish(_: MessageRoot) -> None:
         await anyio.sleep(0)
         finished.set()
 
@@ -139,9 +139,9 @@ async def test_running_finishes_live_panels_when_the_caller_is_cancelled() -> No
 async def test_run_serves_a_refresh_the_host_reactor_queued() -> None:
     """The scheduler `install` built is the one `run` drains, not a spare."""
     bus = LocalTopicBus()
-    runtime = install(cast(discord.Client, fake_client()), sd.Config(bus=bus))
+    runtime = install(cast(discord.Client, fake_client()), Config(bus=bus))
     assert runtime.scheduler is not None
-    message_root = runtime.mount(Panel(), access=sd.Everyone(), timeout=None)
+    message_root = runtime.mount(Panel(), access=Everyone(), timeout=None)
     message_root.refresh = AsyncCallRecorder()  # pyrefly: ignore
     runtime.scheduler.follow(message_root, bus.topic("build", "42"))
 

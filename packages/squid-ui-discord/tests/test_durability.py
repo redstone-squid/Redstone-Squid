@@ -6,7 +6,7 @@ from typing import override
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui import Component, state
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.durability import (
@@ -136,7 +136,7 @@ class SharedDurableRoot(Component[ComponentsV2Target]):
         self.right = self.left if shared else DurableChild()
 
     @override
-    def render(self) -> sl.DocumentLike[ComponentsV2Target]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target]:
         return self.left.keyed("left"), self.right.keyed("right")
 
 

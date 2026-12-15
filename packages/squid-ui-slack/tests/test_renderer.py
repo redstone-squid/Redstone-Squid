@@ -25,8 +25,8 @@ from slack_sdk.models.blocks import (
 )
 from slack_sdk.models.views import View
 
-import squid_ui as sl
-import squid_ui.ext.slack as ss
+import squid_ui as ui
+import squid_ui.ext.slack as slack
 from squid_ui import scene
 from squid_ui.content.entity import ConversationType, EntityKind, EntityRef, EntityType
 from squid_ui.ext.slack import scene as slack_scene
@@ -43,25 +43,25 @@ async def _pressed(_event: ActionEvent) -> None: ...
 async def _submitted(_event: SubmitEvent) -> None: ...
 
 
-async def _entities_changed(_event: sl.EntityEvent) -> None: ...
+async def _entities_changed(_event: ui.EntityEvent) -> None: ...
 
 
 def test_message_renderer_draws_sdk_blocks_and_client_kwargs() -> None:
-    result = sl.planning.plan(
-        sl.stack(
-            sl.heading("Build review"),
-            sl.paragraph("Ready for *review*."),
-            sl.actions(
-                sl.action("Approve", _pressed, key="approve", tone=sl.Tone.SUCCESS),
-                sl.link("Source", "https://example.com/build", key="source"),
+    result = ui.planning.plan(
+        ui.stack(
+            ui.heading("Build review"),
+            ui.paragraph("Ready for *review*."),
+            ui.actions(
+                ui.action("Approve", _pressed, key="approve", tone=ui.Tone.SUCCESS),
+                ui.link("Source", "https://example.com/build", key="source"),
                 key="actions",
                 overflow="menu",
             ),
         ),
-        target=ss.SLACK_MESSAGE_SDK343,
+        target=slack.SLACK_MESSAGE_SDK343,
     )
 
-    payload = ss.MessageRenderer().draw(result.scene, plan=result)
+    payload = slack.MessageRenderer().draw(result.scene, plan=result)
 
     assert isinstance(payload.blocks[0], HeaderBlock)
     assert isinstance(payload.blocks[1], SectionBlock)
@@ -77,22 +77,22 @@ def test_message_renderer_draws_sdk_blocks_and_client_kwargs() -> None:
 
 
 def test_message_renderer_resolves_stored_and_injected_asset_urls() -> None:
-    stored = sl.assets.Asset(
+    stored = ui.assets.Asset(
         "report",
         "report.txt",
         "text/plain",
-        sl.assets.StoredAsset("https://example.com/report.txt"),
+        ui.assets.StoredAsset("https://example.com/report.txt"),
     )
-    result = sl.planning.plan(
-        sl.download(stored, label="Report", key="report-download"),
-        target=ss.SLACK_MESSAGE_SDK343,
+    result = ui.planning.plan(
+        ui.download(stored, label="Report", key="report-download"),
+        target=slack.SLACK_MESSAGE_SDK343,
     )
 
-    stored_payload = ss.MessageRenderer().draw(result.scene, plan=result)
+    stored_payload = slack.MessageRenderer().draw(result.scene, plan=result)
     stored_button = cast(ButtonElement, cast(ActionsBlock, stored_payload.blocks[0]).elements[0])
     assert stored_button.url == "https://example.com/report.txt"
 
-    resolved_payload = ss.MessageRenderer(asset_resolver=lambda asset: f"https://cdn.example.com/{asset.name}").draw(
+    resolved_payload = slack.MessageRenderer(asset_resolver=lambda asset: f"https://cdn.example.com/{asset.name}").draw(
         result.scene
     )
     resolved_button = cast(ButtonElement, cast(ActionsBlock, resolved_payload.blocks[0]).elements[0])
@@ -124,12 +124,12 @@ def test_modal_renderer_maps_every_portable_field_family() -> None:
             ),
         ),
     )
-    result = sl.planning.plan(
-        sl.form_trigger("Save", spec, key="edit-build", on_submit=_submitted),
-        target=ss.SLACK_MODAL_SDK343,
+    result = ui.planning.plan(
+        ui.form_trigger("Save", spec, key="edit-build", on_submit=_submitted),
+        target=slack.SLACK_MODAL_SDK343,
     )
 
-    view = ss.ModalRenderer().draw(result.scene, plan=result)
+    view = slack.ModalRenderer().draw(result.scene, plan=result)
 
     assert isinstance(view, View)
     assert view.type == "modal"
@@ -161,12 +161,12 @@ def test_modal_pickers_keep_precise_and_invalid_prefills_editable() -> None:
         ),
         prefill={"day": "tomorrow"},
     )
-    result = sl.planning.plan(
-        sl.form_trigger("Save", spec, key="schedule", on_submit=_submitted),
-        target=ss.SLACK_MODAL_SDK343,
+    result = ui.planning.plan(
+        ui.form_trigger("Save", spec, key="schedule", on_submit=_submitted),
+        target=slack.SLACK_MODAL_SDK343,
     )
 
-    blocks = ss.ModalRenderer().draw(result.scene, plan=result).to_dict()["blocks"]
+    blocks = slack.ModalRenderer().draw(result.scene, plan=result).to_dict()["blocks"]
 
     assert blocks[0]["element"]["initial_time"] == "08:05"
     assert blocks[1]["element"]["initial_value"] == "09:00:03"
@@ -174,21 +174,21 @@ def test_modal_pickers_keep_precise_and_invalid_prefills_editable() -> None:
 
 
 def test_native_entity_selectors_draw_to_sdk_models() -> None:
-    user = sl.entity_picker(
+    user = ui.entity_picker(
         key="reviewer",
         entity_type=EntityType.USER,
         selection=(EntityRef(EntityKind.USER, "U123"),),
         on_change=_entities_changed,
     )
-    conversation = sl.entity_picker(
+    conversation = ui.entity_picker(
         key="conversation",
         entity_type=EntityType.CONVERSATION,
         conversation_types=(ConversationType.WORKSPACE_PUBLIC, ConversationType.WORKSPACE_PRIVATE),
         on_change=_ignore,
     )
-    result = sl.planning.plan(sl.stack(user, conversation), target=ss.SLACK_HOME_SDK343)
+    result = ui.planning.plan(ui.stack(user, conversation), target=slack.SLACK_HOME_SDK343)
 
-    view = ss.HomeRenderer().draw(result.scene, plan=result)
+    view = slack.HomeRenderer().draw(result.scene, plan=result)
     elements = [cast(ActionsBlock, block).elements[0] for block in view.blocks]
 
     assert isinstance(elements[0], UserSelectElement)
@@ -213,7 +213,7 @@ def test_home_renderer_draws_current_table_card_and_carousel_models() -> None:
     )
     document = scene.Scene(scene.Codec.protocol, "slack.block-kit.home", 1, body)
 
-    view = ss.HomeRenderer().draw(document)
+    view = slack.HomeRenderer().draw(document)
 
     assert [type(block) for block in view.blocks] == [TableBlock, CardBlock, CarouselBlock]
     assert view.to_dict()["blocks"][0]["rows"][0][0] == {"type": "raw_text", "text": "Build"}
@@ -225,7 +225,7 @@ def test_card_images_serialize_as_image_elements(title: slack_scene.SlackText | 
     body = slack_scene.SlackHomeView((card, slack_scene.SlackCarousel((card,))))
     document = scene.Scene(scene.Codec.protocol, "slack.block-kit.home", 1, body)
 
-    blocks = ss.HomeRenderer().draw(document).to_dict()["blocks"]
+    blocks = slack.HomeRenderer().draw(document).to_dict()["blocks"]
 
     expected = {
         "type": "image",
@@ -247,12 +247,12 @@ def test_card_images_serialize_as_image_elements(title: slack_scene.SlackText | 
 def test_renderer_rejects_the_wrong_scene_contract(changed: dict[str, Any], match: str) -> None:
     document = scene.Scene(scene.Codec.protocol, "slack.block-kit.message", 1, slack_scene.SlackMessage("Hello"))
 
-    with pytest.raises(sl.DrawInvariantError, match=match):
-        ss.MessageRenderer().draw(replace(document, **changed))
+    with pytest.raises(ui.DrawInvariantError, match=match):
+        slack.MessageRenderer().draw(replace(document, **changed))
 
 
 def test_renderer_rejects_missing_capability_and_surface_violations() -> None:
-    profile = ss.slack_sdk_adapter_profile(
+    profile = slack.slack_sdk_adapter_profile(
         "limited-sdk",
         ">=3.43,<3.44",
         capabilities=frozenset({SlackAdapterCapability.RENDER_SLACK_HOME}),
@@ -267,10 +267,10 @@ def test_renderer_rejects_missing_capability_and_surface_violations() -> None:
         ),
     )
 
-    with pytest.raises(sl.DrawInvariantError, match="lacks"):
-        ss.MessageRenderer(adapter=profile).draw(message)
-    with pytest.raises(sl.DrawInvariantError, match="cannot contain input"):
-        ss.HomeRenderer().draw(invalid_home)
+    with pytest.raises(ui.DrawInvariantError, match="lacks"):
+        slack.MessageRenderer(adapter=profile).draw(message)
+    with pytest.raises(ui.DrawInvariantError, match="cannot contain input"):
+        slack.HomeRenderer().draw(invalid_home)
 
 
 def test_message_renderer_refuses_unresolved_or_insecure_assets() -> None:
@@ -287,10 +287,10 @@ def test_message_renderer_refuses_unresolved_or_insecure_assets() -> None:
         (metadata,),
     )
 
-    with pytest.raises(sl.DrawInvariantError, match="public HTTPS URL"):
-        ss.MessageRenderer().draw(document)
-    with pytest.raises(sl.DrawInvariantError, match="public HTTPS URL"):
-        ss.MessageRenderer(asset_resolver=lambda _asset: "http://example.com/report.txt").draw(document)
+    with pytest.raises(ui.DrawInvariantError, match="public HTTPS URL"):
+        slack.MessageRenderer().draw(document)
+    with pytest.raises(ui.DrawInvariantError, match="public HTTPS URL"):
+        slack.MessageRenderer(asset_resolver=lambda _asset: "http://example.com/report.txt").draw(document)
 
 
 def test_sdk_validation_is_reported_as_a_draw_invariant() -> None:
@@ -303,5 +303,5 @@ def test_sdk_validation_is_reported_as_a_draw_invariant() -> None:
         ),
     )
 
-    with pytest.raises(sl.DrawInvariantError, match="header text"):
-        ss.MessageRenderer().draw(document)
+    with pytest.raises(ui.DrawInvariantError, match="header text"):
+        slack.MessageRenderer().draw(document)

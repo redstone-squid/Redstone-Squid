@@ -7,7 +7,7 @@ from typing import override
 import discord
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord
 from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.ext.discord import DISCORD_V2_DPY27, Everyone, MessageRoot, delivery
@@ -19,19 +19,19 @@ from squid_ui.runtime.definition import Component
 from squid_ui.selectors import select as select_node
 
 
-def _inline() -> sl.assets.Asset:
-    return sl.assets.Asset("report", "report.txt", "text/plain", sl.assets.InlineAsset(b"full report"))
+def _inline() -> ui.assets.Asset:
+    return ui.assets.Asset("report", "report.txt", "text/plain", ui.assets.InlineAsset(b"full report"))
 
 
 def test_discord_renderer_draws_an_attachment_file_or_url_link() -> None:
-    inline = sl.planning.plan(sl.download(_inline(), label="Report", key="report-download"), target=DISCORD_V2_DPY27)
+    inline = ui.planning.plan(ui.download(_inline(), label="Report", key="report-download"), target=DISCORD_V2_DPY27)
     inline_view = V2Renderer().view(inline.scene, plan=inline)
     assert query(inline_view, "File").exists()
 
-    stored = sl.assets.Asset(
-        "report", "report.txt", "text/plain", sl.assets.StoredAsset("https://example.com/report.txt")
+    stored = ui.assets.Asset(
+        "report", "report.txt", "text/plain", ui.assets.StoredAsset("https://example.com/report.txt")
     )
-    linked = sl.planning.plan(sl.download(stored, label="Report", key="report-download"), target=DISCORD_V2_DPY27)
+    linked = ui.planning.plan(ui.download(stored, label="Report", key="report-download"), target=DISCORD_V2_DPY27)
     linked_view = V2Renderer().view(linked.scene, plan=linked)
     link = query(linked_view, select_node(discord.ui.Button)).all()[0].node
     assert link.url == "https://example.com/report.txt"
@@ -39,16 +39,16 @@ def test_discord_renderer_draws_an_attachment_file_or_url_link() -> None:
     assert linked.scene.expect_body(discord_scene.ComponentsV2).children[-1] == discord_scene.Row(
         (discord_scene.Link(stored.name, "https://example.com/report.txt"),)
     )
-    assert linked.cost.get(sl.Axis.COMPONENTS) == 3
+    assert linked.cost.get(ui.Axis.COMPONENTS) == 3
 
 
 class _DownloadComponent(Component[ComponentsV2Target]):
-    def __init__(self, asset: sl.assets.Asset) -> None:
+    def __init__(self, asset: ui.assets.Asset) -> None:
         self.asset = asset
 
     @override
     def render(self) -> DocumentLike[ComponentsV2Target]:
-        return sl.download(self.asset, label="Report", key="report-download")
+        return ui.download(self.asset, label="Report", key="report-download")
 
 
 async def _send(message_root: MessageRoot) -> tuple[discord.ui.LayoutView, list[discord.File]]:
@@ -70,8 +70,8 @@ async def test_message_root_attaches_inline_bytes_and_does_not_attach_url_assets
     assert files[0].filename == "report.txt"
     assert files[0].fp.read() == b"full report"
 
-    stored = sl.assets.Asset(
-        "report", "report.txt", "text/plain", sl.assets.StoredAsset("https://example.com/report.txt")
+    stored = ui.assets.Asset(
+        "report", "report.txt", "text/plain", ui.assets.StoredAsset("https://example.com/report.txt")
     )
     view, linked_files = await _send(MessageRoot(_DownloadComponent(stored), access=Everyone(), timeout=None))
     assert linked_files == []
@@ -90,9 +90,9 @@ async def test_stream_delivery_reads_off_loop_and_replays_after_close() -> None:
 
     stream = Stream(b"prefix-image")
     stream.seek(7)
-    asset = sl.file(stream, filename="image.png")
+    asset = ui.file(stream, filename="image.png")
     payload = squid_ui.ext.discord.rendering.render_static(
-        sl.stack(sl.media(asset, key="preview"), sl.download(asset, key="download"))
+        ui.stack(ui.media(asset, key="preview"), ui.download(asset, key="download"))
     )
     assert read_threads == []
     first = await payload.prepare_files()
@@ -116,10 +116,10 @@ async def test_stream_delivery_reads_off_loop_and_replays_after_close() -> None:
 
 
 def test_different_files_cannot_share_an_attachment_name() -> None:
-    document = sl.media(
-        sl.media_item(b"first", filename="image.png"),
-        sl.media_item(b"second", filename="image.png"),
+    document = ui.media(
+        ui.media_item(b"first", filename="image.png"),
+        ui.media_item(b"second", filename="image.png"),
         key="gallery",
     )
-    with pytest.raises(sl.errors.LayoutInvariantError, match="share filename"):
+    with pytest.raises(ui.errors.LayoutInvariantError, match="share filename"):
         squid_ui.ext.discord.rendering.render_static(document)

@@ -6,7 +6,7 @@ from unittest.mock import patch
 import discord
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.actions import ActionResponder
@@ -21,17 +21,17 @@ from squid_ui.planning.caches import PartitionHintCache
 from squid_ui.planning.planner import plan
 
 
-async def _submit(_event: sl.SubmitEvent) -> None:
+async def _submit(_event: ui.SubmitEvent) -> None:
     pass
 
 
-class _Panel(sl.Component[ComponentsV2Target]):
+class _Panel(ui.Component[ComponentsV2Target]):
     def __init__(self, spec: FormSpec) -> None:
         self.spec = spec
 
     @override
-    def render(self) -> sl.LayoutNode:
-        return sl.form_trigger("Open", self.spec, key="open", on_submit=_submit)
+    def render(self) -> ui.LayoutNode:
+        return ui.form_trigger("Open", self.spec, key="open", on_submit=_submit)
 
 
 async def test_declared_form_opens_the_prepared_plan_without_replanning() -> None:
@@ -55,9 +55,9 @@ async def test_declared_form_opens_the_prepared_plan_without_replanning() -> Non
 def test_cached_message_replans_forms_when_defaults_change() -> None:
     cache: PartitionHintCache = PartitionHintCache()
     spec = FormSpec("Name", (TextField(key="name", label="Name", default="Ada"),))
-    first = plan(sl.form_trigger("Open", spec, key="open", on_submit=_submit), target=DISCORD_V2_DPY27, cache=cache)
+    first = plan(ui.form_trigger("Open", spec, key="open", on_submit=_submit), target=DISCORD_V2_DPY27, cache=cache)
     second = plan(
-        sl.form_trigger("Open", spec.with_prefill({"name": "Grace"}), key="open", on_submit=_submit),
+        ui.form_trigger("Open", spec.with_prefill({"name": "Grace"}), key="open", on_submit=_submit),
         target=DISCORD_V2_DPY27,
         cache=cache,
     )
@@ -90,9 +90,9 @@ async def test_channel_field_filters_reach_the_native_modal() -> None:
             EntityField(
                 key="channel",
                 label="Channel",
-                entity_type=sl.entity.EntityType.CONVERSATION,
+                entity_type=ui.entity.EntityType.CONVERSATION,
                 channel_types=(discord.ChannelType.text,),
-                default=sl.entity.EntityRef(sl.entity.EntityKind.CONVERSATION, 123),
+                default=ui.entity.EntityRef(ui.entity.EntityKind.CONVERSATION, 123),
             ),
         ),
     )

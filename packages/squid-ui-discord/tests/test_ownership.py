@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui import TextLike
 from squid_ui.authoring.semantic import (
     Choice,
@@ -37,7 +37,7 @@ class _Responder:
 
     def on_success[ValueT](
         self, callback: Callable[[], Awaitable[ValueT]], *, name: str | None = None
-    ) -> sl.runtime.PostCommitOperation[ValueT]:
+    ) -> ui.runtime.PostCommitOperation[ValueT]:
         raise AssertionError
 
     async def present_form(
@@ -74,8 +74,8 @@ def _recorder[EventT]() -> tuple[list[EventT], Callable[[EventT], Awaitable[None
 
 
 ENTRIES = (
-    Item("one", sl.semantic.ItemLabel("One"), (Paragraph("first detail"),), "first"),
-    Item("two", sl.semantic.ItemLabel("Two"), (Paragraph("second detail"),), "second"),
+    Item("one", ui.semantic.ItemLabel("One"), (Paragraph("first detail"),), "first"),
+    Item("two", ui.semantic.ItemLabel("Two"), (Paragraph("second detail"),), "second"),
 )
 
 
@@ -139,7 +139,7 @@ def _disclosed(result) -> bool:
 async def test_a_managed_details_seed_applies_once_and_then_the_session_owns_it() -> None:
     session = PresentationState()
     document = Details(
-        "debug", sl.semantic.Summary("Debug details"), (Paragraph("hidden body"),), Uncontrolled(initial=True)
+        "debug", ui.semantic.Summary("Debug details"), (Paragraph("hidden body"),), Uncontrolled(initial=True)
     )
 
     assert _disclosed(plan(document, target=DISCORD_V2_DPY27, session=session))
@@ -155,7 +155,7 @@ async def test_a_controlled_details_reports_the_requested_state_and_ignores_the_
     seen, record = _recorder()
     document = Details(
         "debug",
-        sl.semantic.Summary("Debug details"),
+        ui.semantic.Summary("Debug details"),
         (Paragraph("hidden body"),),
         Controlled(value=False, on_change=record),
     )

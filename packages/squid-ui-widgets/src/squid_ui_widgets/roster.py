@@ -12,7 +12,7 @@ from datetime import datetime
 from enum import StrEnum
 from functools import partial
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.chrome import Chrome
 from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import TextLike
@@ -168,18 +168,18 @@ def roster[ContextT = object](
     placement: RosterPlacement,
     *,
     key: str,
-    on_join: Callable[[str, sl.PressEvent[ContextT]], Awaitable[None]] | None = None,
+    on_join: Callable[[str, ui.PressEvent[ContextT]], Awaitable[None]] | None = None,
     routes: Mapping[str, str] | None = None,
     locked: bool = False,
     show_waitlist: bool = True,
     chrome: Chrome = default_chrome,
-) -> sl.LayoutNode[RenderTarget, ContextT]:
+) -> ui.LayoutNode[RenderTarget, ContextT]:
     """Show one section per slot with its members and a join control, then the waitlist.
 
     ``on_join`` receives the slot key. For a card that must keep working after a restart,
     pass ``routes`` instead: one route id per slot key. Members of a long slot continue
     onto later pages under the repeated slot heading, with the join control repeated too.
-    Pass the active chrome, ``sl.use(sl.chrome.current, default=sl.chrome.default)`` in a component,
+    Pass the active chrome, ``ui.use(ui.chrome.current, default=ui.chrome.default)`` in a component,
     to localize the counts and labels.
     """
     if on_join is not None and routes is not None:
@@ -189,35 +189,35 @@ def roster[ContextT = object](
         message = "roster routes must contain exactly one route for every slot"
         raise ValueError(message)
 
-    def join(slot: RosterSlot, *, full: bool) -> sl.semantic.ActionRow[ContextT] | None:
+    def join(slot: RosterSlot, *, full: bool) -> ui.semantic.ActionRow[ContextT] | None:
         available = not locked and not full
         control_key = f"{key}.{slot.key}"
         if on_join is not None:
-            control = sl.action(
+            control = ui.action(
                 slot.label, partial(on_join, slot.key), key=control_key, available=available, tone=slot.tone
             )
         elif routes is not None:
-            control = sl.routed_action(
+            control = ui.routed_action(
                 slot.label, routes[slot.key], key=control_key, available=available, tone=slot.tone
             )
         else:
             return None
-        return sl.action_row(control)
+        return ui.action_row(control)
 
     def section(
         heading: TextLike,
         members: tuple[RosterEntry, ...],
-        footer: tuple[sl.LayoutNode[RenderTarget, ContextT], ...],
+        footer: tuple[ui.LayoutNode[RenderTarget, ContextT], ...],
         members_key: str,
-    ) -> sl.LayoutNode[RenderTarget, ContextT]:
+    ) -> ui.LayoutNode[RenderTarget, ContextT]:
         lines = (
-            sl.bullets(
-                *(sl.bullet(member.display, key=member.actor_id) for member in members), key=members_key, flows=True
+            ui.bullets(
+                *(ui.bullet(member.display, key=member.actor_id) for member in members), key=members_key, flows=True
             ).spill()
             if members
             else None
         )
-        node = sl.section(lines, title=heading, footer=footer)
+        node = ui.section(lines, title=heading, footer=footer)
         return node if members else node.unbreakable()
 
     sections = []
@@ -226,7 +226,7 @@ def roster[ContextT = object](
         count = len(group.members)
         full = slot.capacity is not None and count >= slot.capacity
         rejecting = full and placement.rejects_overflow
-        footer = (sl.paragraph(chrome.full) if rejecting else None, join(slot, full=rejecting))
+        footer = (ui.paragraph(chrome.full) if rejecting else None, join(slot, full=rejecting))
         sections.append(
             section(
                 t"{slot.label} — {chrome.slot_count(count, slot.capacity)}",
@@ -237,7 +237,7 @@ def roster[ContextT = object](
         )
     if show_waitlist and placement.waitlist:
         sections.append(section(chrome.waitlist, placement.waitlist, (), f"{key}.waitlist"))
-    return sl.stack(*sections, key=key)
+    return ui.stack(*sections, key=key)
 
 
 __all__ = [

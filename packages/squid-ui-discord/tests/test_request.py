@@ -8,6 +8,7 @@ import discord
 import pytest
 
 import squid_ui.ext.discord as sd
+from squid_ui.ext.discord import Scope, Sent
 from squid_ui.ext.discord.testing import ContextHarness, InteractionHarness
 from squid_ui.interactions.forms import Form, FormResult, IntField, TextField
 
@@ -20,7 +21,7 @@ class Owner:
     pass
 
 
-def installed() -> tuple[sd.Scope[Owner], InteractionHarness]:
+def installed() -> tuple[Scope[Owner], InteractionHarness]:
     client = FakeClient()
     runtime = sd.install(cast(discord.Client, client))
     interaction = InteractionHarness(user_id=7, client=client)
@@ -92,7 +93,7 @@ async def test_a_second_response_becomes_a_followup() -> None:
 
     outcome = await request.respond("facade")
 
-    assert isinstance(outcome, sd.Sent)
+    assert isinstance(outcome, Sent)
     interaction.followup.send.assert_awaited_once()
 
 

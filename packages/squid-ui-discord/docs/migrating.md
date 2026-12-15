@@ -23,7 +23,7 @@ timeout, error policy, sending, and editing. Declare controls the host will appe
 
 ```python
 import discord
-import squid_ui as sl
+import squid_ui as ui
 
 view = ExistingLayoutView(timeout=180)
 host_controls = discord.ui.ActionRow(
@@ -31,7 +31,7 @@ host_controls = discord.ui.ActionRow(
 )
 
 attached = sd.contribute(
-    [sl.heading("Build details"), sl.paragraph(description)],
+    [ui.heading("Build details"), ui.paragraph(description)],
     to=view,
     followed_by=(host_controls,),
 )
@@ -228,19 +228,19 @@ Forms keep schema, parsing, validation, and submission portable while the Discor
 the modal. A mounted form action automatically handles opening and submission.
 
 ```python
-class DurationPanel(sl.Component):
-    seconds: int = sl.state(0)
+class DurationPanel(ui.Component):
+    seconds: int = ui.state(0)
 
     def __init__(self) -> None:
-        self.spec = sl.forms.FormSpec(
+        self.spec = ui.forms.FormSpec(
             "Duration",
-            (sl.forms.DurationField(key="duration", label="Duration"),),
+            (ui.forms.DurationField(key="duration", label="Duration"),),
         )
 
-    def render(self) -> sl.LayoutNode:
-        return sl.form_trigger("Duration", self.spec, key="duration", on_submit=self.submitted)
+    def render(self) -> ui.LayoutNode:
+        return ui.form_trigger("Duration", self.spec, key="duration", on_submit=self.submitted)
 
-    async def submitted(self, event: sl.SubmitEvent) -> None:
+    async def submitted(self, event: ui.SubmitEvent) -> None:
         if not event.errors:
             duration = event.values["duration"]
             assert isinstance(duration, int)
@@ -248,7 +248,7 @@ class DurationPanel(sl.Component):
 ```
 
 This example is shortened from `tests/test_form_discord.py`. `FormSpec` is the explicit schema;
-subclass `sl.forms.Form` when descriptors are more convenient. Under the default
+subclass `ui.forms.Form` when descriptors are more convenient. Under the default
 `FormValidationMode.RETRY`, invalid input reopens a fresh modal with the submitted values and
 errors. `ACCEPT_AND_MARK` instead delivers a `SubmitEvent` carrying errors to the handler. A legacy
 `discord.ui.Modal` instance does not carry over: move its fields and validation into the schema and
@@ -262,8 +262,8 @@ its callback body into the submit handler.
 | `View.interaction_check` | `AccessPolicy`; action guards | `Owner`, `Users`, `Everyone`, or async `Check` gates the message root. Guards apply finer action policy. |
 | `View.on_error` | `MessageRoot(on_error=...)` / `MessageRootDefaults(on_error=...)` | One host hook receives the interaction, exception, and action source. Routers configure their own hook. |
 | `DynamicItem` | `Route`, `RouteGroup`, `Router` | Keep stable IDs and aliases; register the router at startup. |
-| Decorated button callback | `sl.action(..., on_click=...)` | Reuse the service call, not the live item. Annotate the callback with `sd.PressEvent` and use `event.context` for Discord facts. |
-| `Modal.on_submit` | `FormSpec` or `sl.forms.Form` plus `SubmitEvent` | Parsing and retry policy move out of the Discord modal class. |
+| Decorated button callback | `ui.action(..., on_click=...)` | Reuse the service call, not the live item. Annotate the callback with `sd.PressEvent` and use `event.context` for Discord facts. |
+| `Modal.on_submit` | `FormSpec` or `ui.forms.Form` plus `SubmitEvent` | Parsing and retry policy move out of the Discord modal class. |
 | Ephemeral edit token | `RenewEphemeral` with an expiry-supervising `MessageRootScheduler` | Interactive edits can renew credentials; unattended authority still expires. |
 
 `RenewEphemeral` presents a replacement control before known edit authority expires. It requires a
@@ -412,17 +412,17 @@ async def clicked(event: sd.PressEvent) -> None:
 ```
 
 The same applies to `sd.ChoiceEvent`, `sd.SubmitEvent`, and the other semantic event aliases.
-Keep `sl.PressEvent` for callbacks that only change state or use portable operations such
+Keep `ui.PressEvent` for callbacks that only change state or use portable operations such
 as `event.notice`. The old `event.context` metadata dictionary is now `event.metadata`.
 Constructing a portable event explicitly requires `context=`; pass `None` when there is
 no frontend invocation context.
 
 A screen containing Discord callbacks returns
-`sl.LayoutNode[sd.ComponentsV2Target, sd.Request]` (or a sequence/document of that type).
+`ui.LayoutNode[sd.ComponentsV2Target, sd.Request]` (or a sequence/document of that type).
 The second parameter also carries through child components and widget content slots.
 Bare layout annotations describe portable invocation capabilities.
 
-For multiple implementations, use `sl.handlers(sd.on_press(callback), fallback=portable)`.
+For multiple implementations, use `ui.handlers(sd.on_press(callback), fallback=portable)`.
 The `on_selection`, `on_choice`, `on_submit`, and other event registration functions provide
 the same selection for their respective shapes. Registrations are selected using the
 adapter profile's explicit `frontend`, with no callback annotation inspection.

@@ -7,7 +7,7 @@ from typing import override
 import pytest
 from anyio.abc import TaskStatus
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_reactivity import Reactive, transaction
 from squid_reactivity.topics import CellAddress
 from squid_ui.ext.discord.primitives import Text
@@ -17,15 +17,15 @@ from squid_ui.runtime.owner import ComponentRuntime
 from squid_ui.testing import find_all
 
 
-class Search(sl.Reactive):
-    query: str = sl.state("")
+class Search(ui.Reactive):
+    query: str = ui.state("")
 
-    @sl.computed
+    @ui.computed
     def label(self) -> str:
         return self.query.strip().upper()
 
 
-class Reader(sl.Component[ComponentsV2Target]):
+class Reader(ui.Component[ComponentsV2Target]):
     def __init__(self, search: Search) -> None:
         self.search = search
         self.renders = 0
@@ -37,9 +37,9 @@ class Reader(sl.Component[ComponentsV2Target]):
 
 
 def test_component_extends_the_public_reactive_base() -> None:
-    assert sl.Reactive is Reactive
-    assert issubclass(sl.Component, Reactive)
-    assert not hasattr(sl.runtime, "Reactive")
+    assert ui.Reactive is Reactive
+    assert issubclass(ui.Component, Reactive)
+    assert not hasattr(ui.runtime, "Reactive")
 
 
 def test_nested_model_invalidates_multiple_runtimes_without_a_bus() -> None:
@@ -63,8 +63,8 @@ def test_nested_model_invalidates_multiple_runtimes_without_a_bus() -> None:
 
 
 def test_a_sibling_reading_component_state_is_invalidated_with_its_owner() -> None:
-    class Source(sl.Component[ComponentsV2Target]):
-        count: int = sl.state(0)
+    class Source(ui.Component[ComponentsV2Target]):
+        count: int = ui.state(0)
 
         @override
         def render(self) -> Text:
@@ -72,12 +72,12 @@ def test_a_sibling_reading_component_state_is_invalidated_with_its_owner() -> No
 
     source = Source()
 
-    class Sibling(sl.Component[ComponentsV2Target]):
+    class Sibling(ui.Component[ComponentsV2Target]):
         @override
         def render(self) -> Text:
             return Text(f"also {source.count}")
 
-    class Parent(sl.Component[ComponentsV2Target]):
+    class Parent(ui.Component[ComponentsV2Target]):
         def __init__(self) -> None:
             self.sibling = Sibling()
 
@@ -95,8 +95,8 @@ def test_a_sibling_reading_component_state_is_invalidated_with_its_owner() -> No
 def test_discard_preserves_old_reads_and_releases_prospective_reads() -> None:
     first, second = Search(), Search()
 
-    class Switch(sl.Component[ComponentsV2Target]):
-        search: Search = sl.state(opaque=True)
+    class Switch(ui.Component[ComponentsV2Target]):
+        search: Search = ui.state(opaque=True)
 
         def __init__(self) -> None:
             self.search = first
@@ -132,8 +132,8 @@ def test_a_retained_model_does_not_keep_an_abandoned_runtime_alive() -> None:
 
 
 def test_models_created_in_an_action_need_no_super_initializer() -> None:
-    class Model(sl.Reactive):
-        value: int = sl.state()
+    class Model(ui.Reactive):
+        value: int = ui.state()
 
         def __init__(self, value: int) -> None:
             self.value = value

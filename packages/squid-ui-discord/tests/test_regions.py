@@ -6,10 +6,9 @@ from typing import override
 import discord
 import pytest
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid_ui.errors import UnsolvableLayoutError
-from squid_ui.ext.discord import DISCORD_V2_DPY27
+from squid_ui.ext.discord import DISCORD_V2_DPY27, Everyone, MessageRoot, Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, http_error, interaction_harness
 from squid_ui.pages import PagePosition
@@ -25,8 +24,8 @@ def target(components: int) -> Target:
     return DISCORD_V2_DPY27.reserve(ResourceCost({Axis.COMPONENTS: 40 - components}))
 
 
-def region(key: str, count: int) -> sl.semantic.Paginated:
-    return sl.paginated(*(sl.paragraph(f"{key}-{index}", key=str(index)) for index in range(count)), key=key, title=key)
+def region(key: str, count: int) -> ui.semantic.Paginated:
+    return ui.paginated(*(ui.paragraph(f"{key}-{index}", key=str(index)) for index in range(count)), key=key, title=key)
 
 
 def test_siblings_have_independent_stable_allocations() -> None:
@@ -67,14 +66,14 @@ def test_small_allocations_match_exhaustive_page_capacity_oracle(left: int, righ
         assert result.cost.within(target(capacity).capacities)
 
 
-class RegionScreen(sl.Component[ComponentsV2Target, sd.Request]):
+class RegionScreen(ui.Component[ComponentsV2Target, Request]):
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         return region("left", 6), region("right", 6)
 
 
 async def test_mounted_region_turns_keep_sibling_position_and_survive_failed_delivery() -> None:
-    root = sd.MessageRoot(RegionScreen(), access=sd.Everyone(), target=target(10), timeout=None)
+    root = MessageRoot(RegionScreen(), access=Everyone(), target=target(10), timeout=None)
     view = commit_render(root)
     assert_within_limits(view)
     generation = root.generation

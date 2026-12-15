@@ -8,7 +8,7 @@ import anyio
 import discord
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.modal import (
     FileField,
@@ -30,9 +30,9 @@ def _component(modal: discord.ui.Modal) -> discord.ui.Item:
 
 
 def test_form_items_preserve_static_text_order() -> None:
-    spec = sl.forms.FormSpec(
+    spec = ui.forms.FormSpec(
         "Ordered",
-        (FormText("Before"), sl.forms.TextField(key="name", label="Name"), FormText("After")),
+        (FormText("Before"), ui.forms.TextField(key="name", label="Name"), FormText("After")),
     )
 
     modal = build_form_modal(spec, on_submit=_ignore_raw)
@@ -43,25 +43,25 @@ def test_form_items_preserve_static_text_order() -> None:
 
 
 def test_modal_budget_rejects_implicit_chunking() -> None:
-    spec = sl.forms.FormSpec(
+    spec = ui.forms.FormSpec(
         "Too large",
-        tuple(sl.forms.TextField(key=f"field-{index}", label=f"Field {index}") for index in range(6)),
+        tuple(ui.forms.TextField(key=f"field-{index}", label=f"Field {index}") for index in range(6)),
     )
 
-    with pytest.raises(sl.errors.LayoutInvariantError, match="1-5"):
+    with pytest.raises(ui.errors.LayoutInvariantError, match="1-5"):
         build_form_modal(spec, on_submit=_ignore_raw)
 
 
 def test_multi_choice_builds_select_cardinality_and_defaults() -> None:
-    field = sl.forms.MultiChoiceField(
+    field = ui.forms.MultiChoiceField(
         key="values",
         label="Values",
         required=False,
-        options=tuple(sl.forms.ChoiceOption(str(index), f"Choice {index}", index) for index in range(4)),
+        options=tuple(ui.forms.ChoiceOption(str(index), f"Choice {index}", index) for index in range(4)),
         minimum=1,
         maximum=3,
     )
-    modal = build_form_modal(sl.forms.FormSpec("Many", (field,), prefill={"values": (1, "3")}), on_submit=_ignore_raw)
+    modal = build_form_modal(ui.forms.FormSpec("Many", (field,), prefill={"values": (1, "3")}), on_submit=_ignore_raw)
 
     component = _component(modal)
     assert isinstance(component, discord.ui.Select)
@@ -76,7 +76,7 @@ async def test_file_reader_wraps_discord_attachments_in_portable_values() -> Non
     async def capture(_interaction, values: dict[str, object]) -> None:
         submitted.update(values)
 
-    modal = build_form_modal(sl.forms.FormSpec("Upload", (FileField(key="file", label="File"),)), on_submit=capture)
+    modal = build_form_modal(ui.forms.FormSpec("Upload", (FileField(key="file", label="File"),)), on_submit=capture)
     component = _component(modal)
     assert isinstance(component, discord.ui.FileUpload)
     attachment = Mock(spec=discord.Attachment)
@@ -89,7 +89,7 @@ async def test_file_reader_wraps_discord_attachments_in_portable_values() -> Non
 
     await modal.on_submit(interaction_harness())
 
-    uploaded = cast(tuple[sl.forms.UploadedFile, ...], submitted["file"])[0]
+    uploaded = cast(tuple[ui.forms.UploadedFile, ...], submitted["file"])[0]
     assert (uploaded.name, uploaded.media_type, uploaded.size, uploaded.url) == (
         "build.litematic",
         "application/octet-stream",
@@ -99,24 +99,24 @@ async def test_file_reader_wraps_discord_attachments_in_portable_values() -> Non
     assert await uploaded.read() == b"schematic"
 
 
-class DurationPanel(sl.Component[ComponentsV2Target]):
-    seconds: int = sl.state(0)
-    edits = sl.history()
+class DurationPanel(ui.Component[ComponentsV2Target]):
+    seconds: int = ui.state(0)
+    edits = ui.history()
 
-    def __init__(self, *, validation: sl.forms.FormValidationMode = sl.forms.FormValidationMode.RETRY) -> None:
-        self.events: list[sl.SubmitEvent] = []
-        self.spec = sl.forms.FormSpec(
+    def __init__(self, *, validation: ui.forms.FormValidationMode = ui.forms.FormValidationMode.RETRY) -> None:
+        self.events: list[ui.SubmitEvent] = []
+        self.spec = ui.forms.FormSpec(
             "Duration",
-            (sl.forms.DurationField(key="duration", label="Duration"),),
+            (ui.forms.DurationField(key="duration", label="Duration"),),
             validation=validation,
         )
 
     @override
-    def render(self) -> sl.LayoutNode:
-        submit = sl.command(self.submitted, record=self.edits, label="Set duration")
-        return sl.form_trigger("Duration", self.spec, key="duration", on_submit=submit)
+    def render(self) -> ui.LayoutNode:
+        submit = ui.command(self.submitted, record=self.edits, label="Set duration")
+        return ui.form_trigger("Duration", self.spec, key="duration", on_submit=submit)
 
-    async def submitted(self, event: sl.SubmitEvent) -> None:
+    async def submitted(self, event: ui.SubmitEvent) -> None:
         self.events.append(event)
         if not event.errors:
             self.seconds = cast(int, event.values["duration"])
@@ -183,7 +183,7 @@ async def test_valid_submission_dispatches_typed_event_and_commits_the_runtime()
     assert panel.edits.undo_label == "Set duration"
     assert panel.seconds == 7200
     assert len(panel.events) == 1
-    assert isinstance(panel.events[0], sl.SubmitEvent)
+    assert isinstance(panel.events[0], ui.SubmitEvent)
     assert panel.events[0].values == {"duration": 7200}
     assert committed == [message_root], "the submission committed the application runtime"
     assert presented == [], "nothing visible moved, so no presentation was published"
@@ -213,7 +213,7 @@ async def test_slow_submission_is_acknowledged_and_settles_with_its_handler(canc
 
     class SlowDuration(DurationPanel):
         @override
-        async def submitted(self, event: sl.SubmitEvent) -> None:
+        async def submitted(self, event: ui.SubmitEvent) -> None:
             self.seconds = 120
             started.set()
             await release.wait()

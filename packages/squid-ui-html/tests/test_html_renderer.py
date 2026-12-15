@@ -6,7 +6,7 @@ from typing import Any, cast
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 from squid_ui import scene
 from squid_ui.content.text import Markup
@@ -40,19 +40,19 @@ def _html_scene(*children: html_scene.HtmlNode, locale: str | None = "en-GB") ->
 
 def test_renderer_draws_native_controls_and_host_dispatch_metadata() -> None:
     form = FormSpec("Edit", (TextField("Name", "name", required=True),), prefill={"name": 'A&B "door"'})
-    document = sl.stack(
-        sl.actions(
-            sl.action("Save", _pressed, key="save"),
-            sl.routed_action("Open", "build:1:open", key="open"),
+    document = ui.stack(
+        ui.actions(
+            ui.action("Save", _pressed, key="save"),
+            ui.routed_action("Open", "build:1:open", key="open"),
             key="actions",
             overflow="menu",
         ),
-        sl.choices(
-            *(sl.choice(str(index), key=str(index)) for index in range(30)), key="choice", maximum=3, on_change=_ignore
+        ui.choices(
+            *(ui.choice(str(index), key=str(index)) for index in range(30)), key="choice", maximum=3, on_change=_ignore
         ),
-        sl.form_trigger("Submit", form, key="edit", on_submit=_submitted),
+        ui.form_trigger("Submit", form, key="edit", on_submit=_submitted),
     )
-    result = sl.planning.plan(document, target=squid_ui.ext.html.target(), localization=sl.text.Localization("en-GB"))
+    result = ui.planning.plan(document, target=squid_ui.ext.html.target(), localization=ui.text.Localization("en-GB"))
 
     rendered = Renderer().draw(result.scene, plan=result)
 
@@ -70,8 +70,8 @@ def test_renderer_draws_native_controls_and_host_dispatch_metadata() -> None:
 
 def test_required_checkbox_allows_an_unchecked_answer() -> None:
     form = FormSpec("Edit", (BoolField("Public", "public", required=True),), prefill={"public": "false"})
-    trigger = sl.form_trigger("Save", form, key="edit", on_submit=_submitted)
-    result = sl.planning.plan(trigger, target=squid_ui.ext.html.target())
+    trigger = ui.form_trigger("Save", form, key="edit", on_submit=_submitted)
+    result = ui.planning.plan(trigger, target=squid_ui.ext.html.target())
 
     rendered = Renderer().draw(result.scene, plan=result)
 
@@ -87,8 +87,8 @@ def test_temporal_controls_keep_offsets_and_subminute_precision() -> None:
             TimeField("Exact", "exact", default=time(13, 30, 45, 123456)),
         ),
     )
-    trigger = sl.form_trigger("Save", form, key="schedule", on_submit=_submitted)
-    result = sl.planning.plan(trigger, target=squid_ui.ext.html.target())
+    trigger = ui.form_trigger("Save", form, key="schedule", on_submit=_submitted)
+    result = ui.planning.plan(trigger, target=squid_ui.ext.html.target())
 
     rendered = Renderer().draw(result.scene, plan=result)
 
@@ -150,13 +150,13 @@ def test_renderer_validates_scene_urls_and_escapes_attributes() -> None:
 
 
 def test_renderer_resolves_declared_inline_assets_without_exposing_callbacks() -> None:
-    asset = sl.assets.Asset(
+    asset = ui.assets.Asset(
         "report",
         'report"><script>.txt',
         "text/plain",
-        sl.assets.InlineAsset(b"hello"),
+        ui.assets.InlineAsset(b"hello"),
     )
-    result = sl.planning.plan(sl.download(asset, label="Report", key="report"), target=squid_ui.ext.html.target())
+    result = ui.planning.plan(ui.download(asset, label="Report", key="report"), target=squid_ui.ext.html.target())
 
     rendered = Renderer().draw(result.scene, plan=result)
 
@@ -211,39 +211,39 @@ def test_renderer_rejects_non_html_bodies_versions_and_invalid_reference_placeme
 
 @pytest.mark.parametrize("figure", [False, True])
 def test_renderer_resolves_media_assets(figure: bool) -> None:
-    asset = sl.assets.Asset("image", "image.png", "image/png", sl.assets.InlineAsset(b"image"))
-    document = sl.figure(asset) if figure else sl.media(asset, key="image")
-    result = sl.planning.plan(document, target=squid_ui.ext.html.target())
+    asset = ui.assets.Asset("image", "image.png", "image/png", ui.assets.InlineAsset(b"image"))
+    document = ui.figure(asset) if figure else ui.media(asset, key="image")
+    result = ui.planning.plan(document, target=squid_ui.ext.html.target())
     assert result.asset("image") == asset
     assert 'src="data:image/png;base64,aW1hZ2U="' in Renderer().draw(result.scene, plan=result)
 
 
 def test_translated_markdown_and_literal_bindings_share_a_structured_html_path() -> None:
     name = "**Ada** <script>"
-    value = sl.md_tr(t"Hello **{name}**", key="hello")
-    locale = sl.text.Localization("fr", ("hello = **Bonjour** { $name }",))
-    result = sl.planning.plan(sl.paragraph(value), target=squid_ui.ext.html.target(), localization=locale)
+    value = ui.md_tr(t"Hello **{name}**", key="hello")
+    locale = ui.text.Localization("fr", ("hello = **Bonjour** { $name }",))
+    result = ui.planning.plan(ui.paragraph(value), target=squid_ui.ext.html.target(), localization=locale)
     html = Renderer().draw(result.scene, plan=result)
     assert "<strong>Bonjour</strong> **Ada** &lt;script&gt;" in html
     assert "<strong>Ada</strong>" not in html
 
 
 def test_separately_authored_markdown_fragments_stay_separate_in_html() -> None:
-    value = sl.md("**") + "Ada" + sl.md("**")
-    result = sl.planning.plan(sl.paragraph(value), target=squid_ui.ext.html.target())
+    value = ui.md("**") + "Ada" + ui.md("**")
+    result = ui.planning.plan(ui.paragraph(value), target=squid_ui.ext.html.target())
     html = Renderer().draw(result.scene, plan=result)
     assert "**Ada**" in html
     assert "<strong>Ada</strong>" not in html
 
 
 def test_semantic_accents_use_scoped_palette_colours() -> None:
-    document = sl.stack(
-        sl.section("outer", accent=sl.Tone.SUCCESS),
-        sl.themed(sl.Palette(success=0x112233), sl.section(title=sl.heading("inner"), accent=sl.Tone.SUCCESS)),
-        sl.article(sl.heading("brand"), accent=sl.AccentRole.BRAND),
+    document = ui.stack(
+        ui.section("outer", accent=ui.Tone.SUCCESS),
+        ui.themed(ui.Palette(success=0x112233), ui.section(title=ui.heading("inner"), accent=ui.Tone.SUCCESS)),
+        ui.article(ui.heading("brand"), accent=ui.AccentRole.BRAND),
     )
-    result = sl.planning.plan(
-        document, target=squid_ui.ext.html.target(), palette=sl.Palette(success=0x445566, brand=0x778899)
+    result = ui.planning.plan(
+        document, target=squid_ui.ext.html.target(), palette=ui.Palette(success=0x445566, brand=0x778899)
     )
 
     rendered = Renderer().draw(result.scene)
@@ -253,11 +253,11 @@ def test_semantic_accents_use_scoped_palette_colours() -> None:
 
 
 def test_custom_role_marker_preserves_status_markup_and_escapes_html() -> None:
-    pending = sl.Role("build.pending", sl.Tone.WARNING, marker="<pending> ")
-    result = sl.planning.plan(
-        sl.status(sl.md("**Review**"), tone=pending),
+    pending = ui.Role("build.pending", ui.Tone.WARNING, marker="<pending> ")
+    result = ui.planning.plan(
+        ui.status(ui.md("**Review**"), tone=pending),
         target=squid_ui.ext.html.target(),
-        palette=sl.Palette(roles={pending.name: 0x123456}),
+        palette=ui.Palette(roles={pending.name: 0x123456}),
     )
     rendered = Renderer().draw(result.scene)
     assert "&lt;pending&gt; " in rendered

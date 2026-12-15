@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui import scene
 from squid_ui.chrome import Chrome
 from squid_ui.ext.discord import scene as discord_scene
@@ -40,7 +40,7 @@ def test_spill_reports_whole_omitted_entries_and_reserves_its_notice(target: Tar
 def test_region_pagination_precedes_static_spill_and_preserves_entry_order() -> None:
     entries = tuple(f"entry-{index}" for index in range(6))
     result = plan(
-        sl.paginated(native.Lines(entries), key="r", title="R"),
+        ui.paginated(native.Lines(entries), key="r", title="R"),
         target=components_v2_target(ADAPTER, limits=V2Limits(total_text=35)),
     )
     assert result.certificate is CertificateScope.FAMILY
@@ -60,14 +60,14 @@ def test_region_pagination_precedes_static_spill_and_preserves_entry_order() -> 
 
 
 def test_flowing_list_splits_its_section_and_repeats_heading_and_footer() -> None:
-    section = sl.section(
-        sl.bullets(*(f"entry-{index}" for index in range(4)), key="entries", flows=True),
+    section = ui.section(
+        ui.bullets(*(f"entry-{index}" for index in range(4)), key="entries", flows=True),
         title="Slot",
-        footer=(sl.paragraph("Closing"),),
+        footer=(ui.paragraph("Closing"),),
     )
     identity = OccurrenceId(("root", "r"))
     result = plan(
-        sl.paginated(section, key="r", title="R"),
+        ui.paginated(section, key="r", title="R"),
         target=components_v2_target(ADAPTER),
         strict=True,
         composition=CompositionOptions(automatic=True, partitions={identity: (2, 4)}),
@@ -77,4 +77,4 @@ def test_flowing_list_splits_its_section_and_repeats_heading_and_footer() -> Non
         assert "Slot" in wire and "Closing" in wire
         assert f"entry-{index * 2}" in wire and f"entry-{(1 - index) * 2}" not in wire
     with pytest.raises(ValueError, match="flowing list"):
-        sl.bullets("one", key="entries", flows=True, page_size=1)
+        ui.bullets("one", key="entries", flows=True, page_size=1)

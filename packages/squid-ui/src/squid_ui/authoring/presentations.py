@@ -4,7 +4,7 @@ Every presentation accounts for each unit of the shared content: it keeps it, ma
 with `corresponds`, or declares its loss in a `Fidelity`. Controls take their identity
 from the content they present, and layout scopes inside the content must survive.
 Validation checks these structural claims but cannot prove prose equivalent. For
-unrelated replacement content, use `sl.fallback`.
+unrelated replacement content, use `ui.fallback`.
 """
 
 from dataclasses import dataclass, field

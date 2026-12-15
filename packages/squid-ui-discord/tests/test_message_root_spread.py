@@ -11,7 +11,7 @@ from typing import Any, override
 import discord
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui import Component, PressEvent, state
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.delivery import (
@@ -40,10 +40,10 @@ class Panel(Component[ComponentsV2Target]):
     @override
     def render(self) -> list[Any]:
         return [
-            sl.paragraph(self.title, key="title"),
+            ui.paragraph(self.title, key="title"),
             Row((Button(label="Rename", on_click=self.rename, key="rename"),)),
-            *(sl.paragraph(f"Note {index}", key=f"note-{index}") for index in range(self.notes)),
-            sl.paragraph(f"count: {self.count}", key="count"),
+            *(ui.paragraph(f"Note {index}", key=f"note-{index}") for index in range(self.notes)),
+            ui.paragraph(f"count: {self.count}", key="count"),
             Row((Button(label="+1", on_click=self.increment, key="inc"),)),
         ]
 

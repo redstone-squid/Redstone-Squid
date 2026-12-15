@@ -2,20 +2,20 @@
 
 from collections.abc import Mapping
 
-import squid_ui as sl
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid_ui import testing as engine
 from squid_ui.authoring.semantic import Action, Choices, FormTrigger, RoutedAction
 from squid_ui.content.text import NEUTRAL, TextLike, resolve_text
 from squid_ui_widgets import testing as wt
 
 
-def _form() -> sl.forms.FormSpec:
-    return sl.forms.FormSpec("Entry", (sl.forms.TextField(key="name", label="Name"),))
+def _form() -> ui.forms.FormSpec:
+    return ui.forms.FormSpec("Entry", (ui.forms.TextField(key="name", label="Name"),))
 
 
-def _editor(*, minimum: int = 0, maximum: int | None = None, window_size: int = 25) -> sp.CollectionEditor:
-    return sp.CollectionEditor(
+def _editor(*, minimum: int = 0, maximum: int | None = None, window_size: int = 25) -> widgets.CollectionEditor:
+    return widgets.CollectionEditor(
         "Links",
         create=_form(),
         label=lambda values: str(values["name"]),
@@ -28,14 +28,16 @@ def _editor(*, minimum: int = 0, maximum: int | None = None, window_size: int = 
 async def test_add_appends_a_minted_entry_and_reports_the_full_ordered_collection() -> None:
     changes: list[tuple[Mapping[str, object], ...]] = []
 
-    async def changed(_event: sp.TransitionEvent[sp.CollectionState], values: tuple[Mapping[str, object], ...]) -> None:
+    async def changed(
+        _event: widgets.TransitionEvent[widgets.CollectionState], values: tuple[Mapping[str, object], ...]
+    ) -> None:
         changes.append(values)
 
     harness = wt.driving(_editor().build_component(on_change=changed))
 
     await harness.submit("collection.add", {"name": "OpenAI"})
 
-    assert harness.state == sp.CollectionState((sp.CollectionEntry("1", (("name", "OpenAI"),)),), "1")
+    assert harness.state == widgets.CollectionState((widgets.CollectionEntry("1", (("name", "OpenAI"),)),), "1")
     assert tuple(dict(value) for value in changes[-1]) == ({"name": "OpenAI"},)
 
 
@@ -50,7 +52,7 @@ async def test_edit_prefills_and_retains_the_entry_identity() -> None:
     await harness.submit("collection.edit", {"name": "New"})
 
     assert prefill == {"name": "Old"}, "the form opens on the selected entry's current values"
-    assert harness.state.entries == (sp.CollectionEntry("1", (("name", "New"),)),)
+    assert harness.state.entries == (widgets.CollectionEntry("1", (("name", "New"),)),)
 
 
 def test_remove_and_add_are_gated_by_minimum_and_maximum() -> None:
@@ -90,7 +92,7 @@ def test_window_pages_past_twenty_five_and_clamps_after_removal() -> None:
     harness = wt.driving(editor.build_component(initial=second))
     picker = engine.find_all(harness.nodes, Choices)[0]
 
-    assert [choice.label for choice in picker.choices] == [sl.plain("Entry 25")]
+    assert [choice.label for choice in picker.choices] == [ui.plain("Entry 25")]
 
 
 def test_errors_report_invalid_initial_cardinality() -> None:
@@ -102,7 +104,7 @@ def test_errors_report_invalid_initial_cardinality() -> None:
 
 
 def test_custom_identity_and_routed_form_parity() -> None:
-    editor = sp.CollectionEditor(
+    editor = widgets.CollectionEditor(
         "Links",
         create=_form(),
         label=lambda values: str(values["name"]),
@@ -114,7 +116,7 @@ def test_custom_identity_and_routed_form_parity() -> None:
 
     assert editor.form_for(state, "edit") is not None
     assert isinstance(engine.find(render.nodes, RoutedAction, key="collection.edit"), RoutedAction)
-    assert render.route_for("edit") == sp.TransitionRoute("edit", state, "input")
+    assert render.route_for("edit") == widgets.TransitionRoute("edit", state, "input")
 
 
 async def test_old_collection_picker_keeps_its_window_after_a_page_turn() -> None:

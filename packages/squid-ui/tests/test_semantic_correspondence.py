@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.authoring.presentations import (
     alternative,
     alternatives,
@@ -19,11 +19,11 @@ from squid_ui.planning.semantic_correspondence import check_alternative
 
 
 def test_reordered_choices_share_meaning_without_a_baseline() -> None:
-    width = sl.paragraph("Width: 3", key="width")
-    edition = sl.paragraph("Edition: Java", key="edition")
-    content = sl.stack(width, edition, key="source")
+    width = ui.paragraph("Width: 3", key="width")
+    edition = ui.paragraph("Edition: Java", key="edition")
+    content = ui.stack(width, edition, key="source")
     full = alternative(content, key="full", fidelity=equivalent(), preference=10)
-    compact = alternative(sl.stack(edition, width, key="compact"), key="compact", fidelity=equivalent())
+    compact = alternative(ui.stack(edition, width, key="compact"), key="compact", fidelity=equivalent())
     group = alternatives(compact, full, content=content, key="summary")
     for choice in group.choices:
         checked = check_alternative(group, choice)
@@ -33,8 +33,8 @@ def test_reordered_choices_share_meaning_without_a_baseline() -> None:
 
 
 def test_known_omission_cannot_claim_equivalence() -> None:
-    width = sl.paragraph("3", key="width")
-    content = sl.stack(width, sl.paragraph("Java", key="edition"))
+    width = ui.paragraph("3", key="width")
+    content = ui.stack(width, ui.paragraph("Java", key="edition"))
     compact = alternative(width, key="compact", fidelity=equivalent())
     group = alternatives(compact, content=content, key="summary")
     with pytest.raises(LayoutInvariantError, match="omissions"):
@@ -47,15 +47,15 @@ def test_known_omission_cannot_claim_equivalence() -> None:
 
 
 def test_callback_changes_require_specific_declarations_without_invocation() -> None:
-    async def original(event: sl.PressEvent[object]) -> None:
+    async def original(event: ui.PressEvent[object]) -> None:
         raise AssertionError("planning must not invoke handlers")
 
-    async def replacement(event: sl.PressEvent[object]) -> None:
+    async def replacement(event: ui.PressEvent[object]) -> None:
         raise AssertionError("planning must not invoke handlers")
 
-    button = sl.action("Open", original, key="open")
-    content = sl.actions(button, key="actions", overflow="menu")
-    changed = sl.actions(replace(button, on_trigger=replacement), key="actions", overflow="menu")
+    button = ui.action("Open", original, key="open")
+    content = ui.actions(button, key="actions", overflow="menu")
+    changed = ui.actions(replace(button, on_trigger=replacement), key="actions", overflow="menu")
     choice = alternative(changed, key="changed", fidelity=equivalent())
     group = alternatives(choice, content=content, key="toolbar")
     with pytest.raises(LayoutInvariantError, match="undeclared interaction"):
@@ -67,8 +67,8 @@ def test_callback_changes_require_specific_declarations_without_invocation() -> 
 
 
 def test_changed_link_destination_is_behavior() -> None:
-    content = sl.actions(sl.link("Docs", "https://example.com/old", key="docs"), key="links", overflow="menu")
-    changed = sl.actions(sl.link("Docs", "https://example.com/new", key="docs"), key="links", overflow="menu")
+    content = ui.actions(ui.link("Docs", "https://example.com/old", key="docs"), key="links", overflow="menu")
+    changed = ui.actions(ui.link("Docs", "https://example.com/new", key="docs"), key="links", overflow="menu")
     choice = alternative(changed, key="new", fidelity=equivalent())
     with pytest.raises(LayoutInvariantError, match="undeclared interaction"):
         check_alternative(alternatives(choice, content=content, key="toolbar"), choice)

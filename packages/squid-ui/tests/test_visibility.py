@@ -4,20 +4,20 @@ from typing import override
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html as html
 from squid_ui.planning import plan
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.runtime import ComponentRuntime
 
 
-class Editor(sl.Component):
+class Editor(ui.Component):
     def __init__(self, events: list[str]) -> None:
         self.events = events
 
     @override
-    def render(self) -> sl.LayoutNode:
-        return sl.paragraph("x" * 40)
+    def render(self) -> ui.LayoutNode:
+        return ui.paragraph("x" * 40)
 
     @override
     def on_mount(self) -> None:
@@ -36,17 +36,17 @@ class Editor(sl.Component):
         self.events.append("unmount")
 
 
-class Screen(sl.Component):
-    included = sl.state(True)
+class Screen(ui.Component):
+    included = ui.state(True)
 
     def __init__(self, events: list[str]) -> None:
         self.editor = Editor(events)
 
     @override
-    def render(self) -> sl.LayoutNode:
+    def render(self) -> ui.LayoutNode:
         if not self.included:
-            return sl.paragraph("closed")
-        return sl.stack(
+            return ui.paragraph("closed")
+        return ui.stack(
             self.editor.keyed("left").unbreakable(),
             self.editor.keyed("right").unbreakable(),
         ).paged(key="body", chars=50)
@@ -99,7 +99,7 @@ def test_finish_hides_each_shared_placement_before_unmounting_once() -> None:
 def test_an_unknown_visible_placement_does_not_settle_the_candidate() -> None:
     runtime = ComponentRuntime(Screen([]))
     candidate = runtime.prepare()
-    with pytest.raises(sl.errors.LayoutInvariantError, match="visible placements"):
+    with pytest.raises(ui.errors.LayoutInvariantError, match="visible placements"):
         runtime.commit(candidate, visible={"not-declared"})
     assert not candidate.settled
     runtime.discard(candidate)

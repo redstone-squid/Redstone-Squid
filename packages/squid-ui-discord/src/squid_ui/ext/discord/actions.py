@@ -58,7 +58,7 @@ class ActionResponder:
     async def send_modal(self, modal: discord.ui.Modal) -> None:
         """Present a form, stated in Discord's own types.
 
-        Not part of `sl.ActionResponder`: a form's payload is a frontend object, so no
+        Not part of `ui.ActionResponder`: a form's payload is a frontend object, so no
         portable protocol can type it. Application handlers use `await event.context.form(...)`.
         """
         if self.interaction.response.is_done():

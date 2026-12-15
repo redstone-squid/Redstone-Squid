@@ -9,7 +9,7 @@ from typing import Any, override
 import discord
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui import Component
 from squid_ui.authoring.semantic import Action, Actions, Article, Heading, Paragraph
 from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, Everyone, MessageRoot, Owner
@@ -26,7 +26,7 @@ TARGETS = [pytest.param(DISCORD_V2_DPY27, id="v2"), pytest.param(DISCORD_V1_DPY2
 
 
 class Screen(Component[ClassicTarget]):
-    presses: int = sl.state(0)
+    presses: int = ui.state(0)
 
     @override
     def render(self):
@@ -36,7 +36,7 @@ class Screen(Component[ClassicTarget]):
         return [
             Article(Heading("Piston door"), (Paragraph(f"pressed {self.presses}"),)),
             Actions(
-                (Action("press", "Press", press), sl.link("Docs", "https://example.org", key="docs")), key="controls"
+                (Action("press", "Press", press), ui.link("Docs", "https://example.org", key="docs")), key="controls"
             ),
         ]
 

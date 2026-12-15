@@ -11,15 +11,16 @@ So the classic target is a permanent capability, not a migration ramp. Pick a ta
 saying which one you mean:
 
 ```python
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
+from squid_ui.ext.discord import Everyone, MessagePayload, MessageRoot, Owner
 from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, classic
 
 document = [
-    sl.heading("Piston door"),
-    sl.paragraph("A 2x2 flush door, seamless from both sides."),
-    sl.fields(sl.field("Width", "2", key="width"), sl.field("Height", "2", key="height")),
-    sl.note("submitted by squid"),
+    ui.heading("Piston door"),
+    ui.paragraph("A 2x2 flush door, seamless from both sides."),
+    ui.fields(ui.field("Width", "2", key="width"), ui.field("Height", "2", key="height")),
+    ui.note("submitted by squid"),
 ]
 
 presentation = classic.render_static(document)
@@ -73,7 +74,7 @@ The host still owns the message, its lifecycle, and its controls. Squid contribu
 into what the host leaves unspent:
 
 ```python
-host = sd.MessagePayload.classic(view=DoorView())
+host = MessagePayload.classic(view=DoorView())
 contribution = classic.contribute(document, to=host)
 
 await ctx.send(
@@ -102,23 +103,23 @@ Finish the roots before closing the execution host; see the
 [quickstart](../../../docs/public/squid-ui-quickstart.md) for application runtime startup.
 
 ```python
-class Door(sl.Component):
-    approved: bool = sl.state(False)
+class Door(ui.Component):
+    approved: bool = ui.state(False)
 
     def render(self):
-        async def approve(event: sl.ActionEvent) -> None:
+        async def approve(event: ui.ActionEvent) -> None:
             await approve_build(self.build_id)  # unchanged
             self.approved = True
 
         return [
-            sl.heading("Piston door"),
-            sl.paragraph("A 2x2 flush door."),
-            sl.fields(sl.field("Width", "2", key="width")),
-            sl.action_row(sl.action("Approve", approve, key="approve"), key="controls"),
+            ui.heading("Piston door"),
+            ui.paragraph("A 2x2 flush door."),
+            ui.fields(ui.field("Width", "2", key="width")),
+            ui.action_row(ui.action("Approve", approve, key="approve"), key="controls"),
         ]
 
 
-message_root = sd.MessageRoot(Door(), target=DISCORD_V1_DPY27, access=sd.Owner(user_id), execution_host=execution)
+message_root = MessageRoot(Door(), target=DISCORD_V1_DPY27, access=Owner(user_id), execution_host=execution)
 await message_root.send(sd.delivery.reply_to(ctx))
 ```
 
@@ -135,7 +136,7 @@ rather than transferring the item that carried it.
 Change the target, and nothing else:
 
 ```python
-message_root = sd.MessageRoot(Door(), target=DISCORD_V2_DPY27, access=sd.Owner(user_id), execution_host=execution)
+message_root = MessageRoot(Door(), target=DISCORD_V2_DPY27, access=Owner(user_id), execution_host=execution)
 ```
 
 This has to be a *new* message. Discord cannot take the Components V2 flag back off a sent
@@ -200,7 +201,7 @@ from squid_ui.ext.discord.limits import ClassicLimits
 
 compact = target.classic(limits=ClassicLimits(embeds=2))
 targets = TargetRegistry(compact)
-message_root = components.restore(snapshot, targets=targets, access=sd.Everyone(), execution_host=execution)
+message_root = components.restore(snapshot, targets=targets, access=Everyone(), execution_host=execution)
 ```
 
 ## Limits and where they come from

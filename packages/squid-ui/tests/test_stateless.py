@@ -3,34 +3,34 @@
 from dataclasses import dataclass
 from typing import override
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.runtime import ComponentRuntime
 
 
 def test_inline_layout_shares_context_and_subscriptions() -> None:
-    prefix = sl.ContextKey[str]("prefix")
+    prefix = ui.ContextKey[str]("prefix")
 
     @dataclass(frozen=True, slots=True)
-    class Label(sl.StatelessComponent):
+    class Label(ui.StatelessComponent):
         name: str
 
         @override
-        def render(self) -> sl.LayoutNode:
-            text = f"{sl.use(prefix)} {self.name} {screen.count}"
-            return sl.paragraph(text)
+        def render(self) -> ui.LayoutNode:
+            text = f"{ui.use(prefix)} {self.name} {screen.count}"
+            return ui.paragraph(text)
 
-    class Row(sl.StatelessComponent):
+    class Row(ui.StatelessComponent):
         @override
-        def render(self) -> sl.LayoutNode:
-            return sl.stack(Label("Alex"))
+        def render(self) -> ui.LayoutNode:
+            return ui.stack(Label("Alex"))
 
-    class Screen(sl.Component):
-        count = sl.state(1)
-        greeting = sl.state("Hi")
+    class Screen(ui.Component):
+        count = ui.state(1)
+        greeting = ui.state("Hi")
 
         @override
-        def render(self) -> sl.LayoutNode:
-            sl.provide(prefix, self.greeting)
+        def render(self) -> ui.LayoutNode:
+            ui.provide(prefix, self.greeting)
             return Row()
 
     screen = Screen()
@@ -39,7 +39,7 @@ def test_inline_layout_shares_context_and_subscriptions() -> None:
     def display(expected: str) -> None:
         candidate = runtime.prepare(reuse_committed=True)
         assert candidate.tree.components == {"$": screen}
-        assert candidate.tree.nodes == (sl.stack(sl.paragraph(expected)),)
+        assert candidate.tree.nodes == (ui.stack(ui.paragraph(expected)),)
         runtime.commit(candidate)
 
     display("Hi Alex 1")

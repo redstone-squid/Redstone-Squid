@@ -5,7 +5,7 @@ from typing import Literal
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.authoring.presentations import (
     alternative,
     alternatives,
@@ -59,7 +59,7 @@ def compose[BodyT, PreparationT, ResourceT](
 
 @pytest.mark.parametrize("target", ["v2", "slack", "html"])
 def test_equivalent_combined_text_builds_on_each_target(target: Literal["v2", "slack", "html"]) -> None:
-    source = sl.stack(sl.paragraph("3", key="width"), sl.paragraph("Java", key="edition"), key="source")
+    source = ui.stack(ui.paragraph("3", key="width"), ui.paragraph("Java", key="edition"), key="source")
     group = alternatives(
         alternative(
             present_text(ref("width"), " / ", ref("edition"), key="summary"), key="compact", fidelity=equivalent()
@@ -85,16 +85,16 @@ def test_equivalent_combined_text_builds_on_each_target(target: Literal["v2", "s
 @pytest.mark.parametrize("change", ["merge", "remove", "relax"])
 def test_alternative_cannot_cross_remove_or_relax_an_inner_budget(change: str) -> None:
 
-    description = sl.paragraph("Description", key="description")
-    title = sl.paragraph("Title", key="title")
-    source = sl.stack(title, description.budget(prefer=100))
+    description = ui.paragraph("Description", key="description")
+    title = ui.paragraph("Title", key="title")
+    source = ui.stack(title, description.budget(prefer=100))
     match change:
         case "merge":
             presentation = present_text(ref("title"), ref("description"), key="combined").budget(prefer=100)
         case "remove":
-            presentation = sl.stack(title, description)
+            presentation = ui.stack(title, description)
         case _:
-            presentation = sl.stack(title, description.budget(prefer=101))
+            presentation = ui.stack(title, description.budget(prefer=101))
     group = alternatives(alternative(presentation, key="changed", fidelity=equivalent()), content=source, key="group")
     with pytest.raises(LayoutInvariantError, match="Budgeted boundary"):
         compose(group, V2CompositionRules[RenderTarget]())

@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.authoring.presentations import ref
 from squid_ui.content.assets import Asset
 from squid_ui.errors import DrawInvariantError, LayoutInvariantError, LayoutSearchExhaustedError
@@ -30,7 +30,7 @@ from squid_ui.target_types import Axis, RenderTarget
 
 
 def test_conflicting_resource_values_or_costs_are_invalid() -> None:
-    asset = sl.file(b"x", filename="x.schem")
+    asset = ui.file(b"x", filename="x.schem")
     use = SharedUse(ResourceIdentity("attachment", asset.key), asset, ResourceCost({Axis.ATTACHMENTS: 1}))
     for conflicting in (replace(use, value=replace(asset, name="other.schem")), replace(use, cost=ResourceCost())):
         with pytest.raises(LayoutInvariantError, match="conflicting declarations"):
@@ -79,7 +79,7 @@ class TextRules:
 def test_one_budget_spans_offers_evaluation_construction_and_validation() -> None:
     rules, context = TextRules(), PlanningContext(WorkBudget(7))
     occurrence = SemanticOccurrence(
-        OccurrenceId(("root",)), semantic_graph(sl.paragraph("hello", key="text")), ref("text")
+        OccurrenceId(("root",)), semantic_graph(ui.paragraph("hello", key="text")), ref("text")
     )
     (offer,) = rules.offers(occurrence, context).offers
     result = build_composition(CandidateComposition(offer), rules, context)
@@ -93,7 +93,7 @@ def test_one_budget_spans_offers_evaluation_construction_and_validation() -> Non
 def test_construction_mismatch_is_not_repaired_by_another_fitting_pass() -> None:
     rules, context = TextRules(construction_suffix="extra"), PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(
-        OccurrenceId(("root",)), semantic_graph(sl.paragraph("hello", key="text")), ref("text")
+        OccurrenceId(("root",)), semantic_graph(ui.paragraph("hello", key="text")), ref("text")
     )
     (offer,) = rules.offers(occurrence, context).offers
     with pytest.raises(DrawInvariantError, match="disagrees"):

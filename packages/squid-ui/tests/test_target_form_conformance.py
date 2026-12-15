@@ -6,14 +6,14 @@ import discord
 import pytest
 from bs4 import BeautifulSoup
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui.ext.discord.modal import build_form_modal
 from squid_ui.interactions import forms
 
 
-async def _submit(_event: sl.SubmitEvent) -> None: ...
+async def _submit(_event: ui.SubmitEvent) -> None: ...
 
 
 async def _discord_submit(_interaction: discord.Interaction, _values: dict[str, object]) -> None: ...
@@ -33,7 +33,7 @@ def _discord_answers(spec: forms.FormSpec) -> dict[str, object]:
 
 
 def _slack_answers(spec: forms.FormSpec) -> dict[str, object]:
-    result = sl.planning.plan(sl.form_trigger("Save", spec, key="edit"), target=squid_ui.ext.slack.modal())
+    result = ui.planning.plan(ui.form_trigger("Save", spec, key="edit"), target=squid_ui.ext.slack.modal())
     view = squid_ui.ext.slack.ModalRenderer().draw(result.scene, plan=result)
     name, public, group = view.to_dict()["blocks"]
     assert name["element"]["type"] == "plain_text_input" and not name.get("optional")
@@ -47,7 +47,7 @@ def _slack_answers(spec: forms.FormSpec) -> dict[str, object]:
 
 
 def _html_answers(spec: forms.FormSpec) -> dict[str, object]:
-    result = sl.planning.plan(sl.form_trigger("Save", spec, key="edit"), target=squid_ui.ext.html.target())
+    result = ui.planning.plan(ui.form_trigger("Save", spec, key="edit"), target=squid_ui.ext.html.target())
     page = BeautifulSoup(squid_ui.ext.html.Renderer().draw(result.scene, plan=result), "html.parser")
     name = page.select_one("input[name=name][required]")
     public = page.select_one("input[name=public][type=checkbox]")

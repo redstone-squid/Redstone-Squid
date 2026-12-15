@@ -5,7 +5,7 @@ from typing import Any
 import discord
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.ext.discord.delivery import handle_for, handle_for_original, handle_from
 from squid_ui.ext.discord.messages.payload import MessageMode, MessagePayload
 from squid_ui.ext.discord.messages.publication import _Message
@@ -58,7 +58,7 @@ async def test_other_write_errors_do_not_retry_through_standing_authority() -> N
 @pytest.mark.parametrize("remote", [False, True])
 async def test_edit_race_rewinds_uploaded_files_before_webhook_retry(remote: bool) -> None:
     interaction = interaction_harness(components_v2=False)
-    payload = MessagePayload.classic(assets=(sl.file(b"schematic", filename="build.schem"),))
+    payload = MessagePayload.classic(assets=(ui.file(b"schematic", filename="build.schem"),))
     uploads: list[bytes] = []
 
     async def lose_response(**fields: Any) -> None:

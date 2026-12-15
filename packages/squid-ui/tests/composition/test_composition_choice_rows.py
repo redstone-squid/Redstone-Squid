@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
@@ -28,14 +28,14 @@ TARGETS: list[Target[Any, Any, Any, Any]] = [
 IDENTITY = OccurrenceId(("root", "board"))
 
 
-async def untouched(event: sl.ChoiceEvent) -> None:
+async def untouched(event: ui.ChoiceEvent) -> None:
     pytest.fail("planning called a choice handler")
 
 
-def board(*rows: tuple[str, ...], available: bool = True) -> sl.semantic.Choices:
-    return sl.choices(
+def board(*rows: tuple[str, ...], available: bool = True) -> ui.semantic.Choices:
+    return ui.choices(
         *(
-            sl.choice_row(*(sl.choice(f"Seat {key}", key=key, available=available) for key in row), label=f"R{index}")
+            ui.choice_row(*(ui.choice(f"Seat {key}", key=key, available=available) for key in row), label=f"R{index}")
             for index, row in enumerate(rows)
         ),
         key="board",

@@ -8,8 +8,8 @@ from typing import Any, override
 
 import anyio
 
-import squid_ui as sl
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid_ui import ActionEvent, Component, state
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.challenges import ChallengeRunner
@@ -23,23 +23,23 @@ class _Panel(Component[ComponentsV2Target]):
     """One guarded action that counts the presses it was actually allowed to run."""
 
     count: int = state(0)
-    edits = sl.history()
+    edits = ui.history()
 
-    def __init__(self, *, guard: sl.guards.Guard, mode: ActionMode = ActionMode.EXCLUSIVE) -> None:
+    def __init__(self, *, guard: ui.guards.Guard, mode: ActionMode = ActionMode.EXCLUSIVE) -> None:
         self.guard = guard
         self.mode = mode
 
     @override
     def render(self):
-        go = sl.command(self.go, guard=self.guard, mode=self.mode, record=self.edits, label="Increment")
-        return sl.actions(
-            sl.action("Go", go, key="go"),
+        go = ui.command(self.go, guard=self.guard, mode=self.mode, record=self.edits, label="Increment")
+        return ui.actions(
+            ui.action("Go", go, key="go"),
             key="panel",
             overflow="menu_first" if self.mode is ActionMode.REBASE else "menu",
         )
 
     async def go(self, event: ActionEvent) -> None:
-        assert isinstance(event, sl.PressEvent)
+        assert isinstance(event, ui.PressEvent)
         self.count += 1
 
 
@@ -58,7 +58,7 @@ class _Recorder:
         return self.requests[0]
 
 
-def _panel(guard: sl.guards.Guard, **kwargs: Any) -> tuple[_Panel, MessageRoot, _Recorder]:
+def _panel(guard: ui.guards.Guard, **kwargs: Any) -> tuple[_Panel, MessageRoot, _Recorder]:
     presenter = _Recorder()
     panel = _Panel(guard=guard, **kwargs)
     message_root = MessageRoot(panel, access=Everyone(), timeout=None, challenge=presenter)
@@ -68,7 +68,7 @@ def _panel(guard: sl.guards.Guard, **kwargs: Any) -> tuple[_Panel, MessageRoot, 
 
 class TestIssuing:
     async def test_a_challenge_admits_nothing_and_leaves_the_panel_free(self):
-        panel, message_root, presenter = _panel(sp.guards.confirm("Delete everything?"))
+        panel, message_root, presenter = _panel(widgets.guards.confirm("Delete everything?"))
         generation = message_root.generation
 
         await message_root.dispatch("go", interaction_harness())
@@ -81,7 +81,7 @@ class TestIssuing:
 
 class TestResuming:
     async def test_approval_runs_the_press_the_actor_confirmed(self):
-        panel, message_root, presenter = _panel(sp.guards.confirm("Sure?"), mode=ActionMode.REBASE)
+        panel, message_root, presenter = _panel(widgets.guards.confirm("Sure?"), mode=ActionMode.REBASE)
         (menu,) = message_root._presenter.publication.handlers
         await message_root.dispatch(menu, interaction_harness(), ["go"])
         assert not panel.edits.can_undo
@@ -92,7 +92,7 @@ class TestResuming:
         assert panel.edits.undo_label == "Increment"
 
     async def test_approval_admits_exactly_one_press(self):
-        panel, message_root, presenter = _panel(sp.guards.confirm("Sure?"))
+        panel, message_root, presenter = _panel(widgets.guards.confirm("Sure?"))
         await message_root.dispatch("go", interaction_harness())
         request = presenter.only
 
@@ -106,7 +106,7 @@ class TestResuming:
         assert panel.count == 2
 
     async def test_a_challenge_answered_by_the_wrong_actor_admits_nothing(self):
-        panel, message_root, presenter = _panel(sp.guards.confirm("Sure?"))
+        panel, message_root, presenter = _panel(widgets.guards.confirm("Sure?"))
         await message_root.dispatch("go", interaction_harness(user_id=11))
 
         await presenter.only.approve()
@@ -118,7 +118,7 @@ class TestResuming:
 
 class TestDeclining:
     async def test_a_decline_runs_nothing_and_leaves_no_approval_behind(self):
-        panel, message_root, presenter = _panel(sp.guards.confirm("Sure?"))
+        panel, message_root, presenter = _panel(widgets.guards.confirm("Sure?"))
         await message_root.dispatch("go", interaction_harness())
 
         await presenter.only.decline()

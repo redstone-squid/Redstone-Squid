@@ -6,7 +6,7 @@ from types import ModuleType
 import pytest
 
 import squid_reactivity
-import squid_ui as sl
+import squid_ui as ui
 from squid_reactivity.resources import resource
 from squid_ui import testing
 
@@ -46,23 +46,23 @@ ROOT_NAMESPACES = (
 )
 def test_grouped_modules_preserve_root_shortcuts(package: str, names: tuple[str, ...]) -> None:
     for name in names:
-        assert getattr(sl, name) is import_module(f"squid_ui.{package}.{name}")
-    assert callable(sl.handlers)
+        assert getattr(ui, name) is import_module(f"squid_ui.{package}.{name}")
+    assert callable(ui.handlers)
 
 
 def test_namespaces_are_modules_not_shadowed_callables() -> None:
     """`import squid_ui.content.entity as e` must not hand back a factory."""
     for name in ROOT_NAMESPACES:
-        assert isinstance(getattr(sl, name), ModuleType), f"sl.{name} is shadowed"
+        assert isinstance(getattr(ui, name), ModuleType), f"ui.{name} is shadowed"
 
 
 def test_reactivity_shortcuts_are_for_component_authoring() -> None:
-    assert sl.state is squid_reactivity.state
-    assert sl.computed is squid_reactivity.computed
-    assert sl.resource is resource
-    assert not hasattr(sl.runtime, "transaction")
-    assert not hasattr(sl.runtime, "Topic")
-    assert not hasattr(sl.runtime, "ReactiveWriteError")
+    assert ui.state is squid_reactivity.state
+    assert ui.computed is squid_reactivity.computed
+    assert ui.resource is resource
+    assert not hasattr(ui.runtime, "transaction")
+    assert not hasattr(ui.runtime, "Topic")
+    assert not hasattr(ui.runtime, "ReactiveWriteError")
 
 
 def test_engine_imports_without_transport_or_store_dependencies() -> None:

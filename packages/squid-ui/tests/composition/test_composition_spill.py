@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui import scene
@@ -39,9 +39,9 @@ CHROME = Chrome(and_n_more=lambda count: f"+{count}")
 
 @pytest.mark.parametrize("target", SMALL_TARGETS, ids=lambda target: target.id)
 def test_spill_keeps_the_higher_priority_field_and_counts_its_notice(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.fields(
-        sl.field("H", "high", key="high", importance=Importance.HIGH),
-        sl.field("L", "low value too long", key="low", importance=Importance.LOW),
+    node = ui.fields(
+        ui.field("H", "high", key="high", importance=Importance.HIGH),
+        ui.field("L", "low value too long", key="low", importance=Importance.LOW),
     ).spill()
     constrained = node.budget(prefer=9) if target.id == "html.semantic" else node
     result = plan(constrained, target=target, chrome=CHROME)
@@ -53,9 +53,9 @@ def test_spill_keeps_the_higher_priority_field_and_counts_its_notice(target: Tar
 
 
 def test_best_effort_cannot_drop_controls_to_meet_a_component_limit() -> None:
-    async def click(event: sl.PressEvent) -> None:
+    async def click(event: ui.PressEvent) -> None:
         pytest.fail("planning invoked a callback")
 
-    node = sl.actions(sl.action("Keep", click, key="keep"), key="actions", overflow="menu").best_effort()
+    node = ui.actions(ui.action("Keep", click, key="keep"), key="actions", overflow="menu").best_effort()
     with pytest.raises(CompositionInfeasibleError):
         plan(node, target=components_v2_target(DISCORD, limits=V2Limits(total_components=0)))

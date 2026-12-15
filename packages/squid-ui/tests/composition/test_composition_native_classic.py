@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 from squid_ui.authoring.semantic import Document
 from squid_ui.ext.discord import scene as discord_scene
@@ -24,7 +24,7 @@ TARGET = classic_target(ADAPTER)
 
 
 def test_card_metadata_and_attachment_cost_survive_shared_composition() -> None:
-    asset = sl.file(b"image", filename="preview.png", media_type="image/png")
+    asset = ui.file(b"image", filename="preview.png", media_type="image/png")
     instant = datetime(2026, 1, 1, tzinfo=UTC)
     card = native.Card(
         (native.Text("First"), native.Text("Second")),
@@ -77,5 +77,5 @@ def test_a_truncated_card_shortens_each_slot_to_its_own_limit() -> None:
 def test_classic_native_structures_report_the_v2_capability_boundary() -> None:
     target: Target[Any, Any, Any, Any] = components_v2_target(ADAPTER)
     with pytest.raises(CompositionUnsupportedError) as error:
-        plan(sl.paginated(native.Card(title="Title"), key="r", title="R"), target=target)
+        plan(ui.paginated(native.Card(title="Title"), key="r", title="R"), target=target)
     assert "native classic embed on another target" in str(error.value.diagnostics)

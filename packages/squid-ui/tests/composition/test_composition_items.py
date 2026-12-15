@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui import scene
@@ -29,18 +29,18 @@ TARGETS: list[Target[Any, Any, Any, Any]] = [
 ]
 
 
-async def untouched(event: sl.PressEvent) -> None:
+async def untouched(event: ui.PressEvent) -> None:
     pytest.fail("planning invoked item content")
 
 
-def catalogue() -> sl.semantic.Items:
-    return sl.items(
+def catalogue() -> ui.semantic.Items:
+    return ui.items(
         *(
-            sl.item(
+            ui.item(
                 f"Item {key}",
-                sl.paragraph(f"Detail {key}"),
-                sl.actions(
-                    sl.action(f"Action {key}", untouched, key=f"action-{key}"), key=f"actions-{key}", overflow="menu"
+                ui.paragraph(f"Detail {key}"),
+                ui.actions(
+                    ui.action(f"Action {key}", untouched, key=f"action-{key}"), key=f"actions-{key}", overflow="menu"
                 ),
                 key=key,
                 summary=f"Summary {key}",

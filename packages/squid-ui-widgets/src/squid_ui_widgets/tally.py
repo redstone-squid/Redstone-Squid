@@ -53,14 +53,14 @@ def tally[ContextT = object](
     an empty ``selected``.
     """
     if not options:
-        message = "sp.tally() needs at least one option"
+        message = "widgets.tally() needs at least one option"
         raise ValueError(message)
     keys = {option.key for option in options}
     if len(keys) != len(options):
         message = "tally option keys must be unique"
         raise ValueError(message)
     if on_vote is not None and route_id is not None:
-        message = "sp.tally() takes on_vote or route_id, not both"
+        message = "widgets.tally() takes on_vote or route_id, not both"
         raise ValueError(message)
     resolved_total = sum(option.count for option in options) if total is None else total
     if resolved_total < 0 or any(option.count > resolved_total for option in options):

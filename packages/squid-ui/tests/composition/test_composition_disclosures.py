@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui import scene
@@ -31,16 +31,16 @@ TARGETS: list[Target[Any, Any, Any, Any]] = [
 ]
 
 
-async def untouched(event: sl.PressEvent) -> None:
+async def untouched(event: ui.PressEvent) -> None:
     pytest.fail("planning called hidden content")
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 async def test_disclosure_only_binds_visible_controls_and_rebuilds_on_open(target: Target[Any, Any, Any, Any]) -> None:
     session = PresentationState()
-    node = sl.details(
+    node = ui.details(
         "More",
-        sl.actions(sl.action("Hidden action", untouched, key="hidden"), key="actions", overflow="menu"),
+        ui.actions(ui.action("Hidden action", untouched, key="hidden"), key="actions", overflow="menu"),
         key="details",
     )
     closed = plan(node, target=target, session=session)

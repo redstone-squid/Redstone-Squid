@@ -8,7 +8,7 @@ from datetime import datetime
 from enum import Enum
 from typing import TYPE_CHECKING
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_reactivity.diagnostics import (
     CausalEventSnapshot,
     ContinuationFailureSnapshot,
@@ -48,49 +48,49 @@ def recovery_summary(report: RecoveryReport | None) -> str:
     return f"restored={len(report.restored)} failed={len(report.failed)}"
 
 
-def diagnostic_section(title: str, body: str, *, key: str) -> sl.semantic.Section:
+def diagnostic_section(title: str, body: str, *, key: str) -> ui.semantic.Section:
     """Page one log per tab and offer very large dumps as a file.
 
     The planner validates every page combination before publishing. Keep the
     inline report to a few messages even when inspecting unbounded state.
     """
     if len(body) <= 12_000:
-        return sl.section(sl.code(body).paged(key=key), title=sl.heading(title))
-    asset = sl.assets.Asset(
+        return ui.section(ui.code(body).paged(key=key), title=ui.heading(title))
+    asset = ui.assets.Asset(
         key=key,
         name=f"{key}.txt",
         media_type="text/plain",
-        source=sl.assets.InlineAsset(body.encode()),
+        source=ui.assets.InlineAsset(body.encode()),
     )
-    return sl.section(
-        sl.code(body[:1500] + "\n…"),
-        sl.download(asset, label="Download full report", key=key),
-        title=sl.heading(title),
+    return ui.section(
+        ui.code(body[:1500] + "\n…"),
+        ui.download(asset, label="Download full report", key=key),
+        title=ui.heading(title),
     )
 
 
-def scene_attachment(snapshot: MessageRootSnapshot) -> sl.assets.Asset | None:
+def scene_attachment(snapshot: MessageRootSnapshot) -> ui.assets.Asset | None:
     """The message root's committed scene as the protocol JSON, for reading outside Discord."""
     if snapshot.scene is None:
         return None
-    return sl.assets.Asset(
+    return ui.assets.Asset(
         key="scene",
         name=f"scene-{snapshot.id}-gen{snapshot.generation}.json",
         media_type="application/json",
-        source=sl.assets.InlineAsset(sl.scene.Codec.dumps(snapshot.scene).encode()),
+        source=ui.assets.InlineAsset(ui.scene.Codec.dumps(snapshot.scene).encode()),
     )
 
 
 def operational_attachment(
     snapshot: OperationalSnapshot,
-) -> sl.assets.Asset:
+) -> ui.assets.Asset:
     """The operational snapshot as an inline JSON download."""
     encoded = json.dumps(snapshot, default=_json_default, indent=2, sort_keys=True).encode()
-    return sl.assets.Asset(
+    return ui.assets.Asset(
         key="operational-snapshot",
         name="squid-operational-snapshot.json",
         media_type="application/json",
-        source=sl.assets.InlineAsset(encoded),
+        source=ui.assets.InlineAsset(encoded),
     )
 
 
@@ -177,34 +177,34 @@ def metrics_text(snapshot: MessageRootSnapshot) -> str:
     )
 
 
-def root_summary(snapshot: MessageRootSnapshot) -> list[sl.TextLike]:
-    entries: list[sl.TextLike] = [
-        sl.md(t"**Component**\n`{snapshot.component}`"),
-        sl.md(t"**Generation**\n{snapshot.generation} · {flags(snapshot)} · {snapshot.suppressed} suppressed"),
-        sl.md(
+def root_summary(snapshot: MessageRootSnapshot) -> list[ui.TextLike]:
+    entries: list[ui.TextLike] = [
+        ui.md(t"**Component**\n`{snapshot.component}`"),
+        ui.md(t"**Generation**\n{snapshot.generation} · {flags(snapshot)} · {snapshot.suppressed} suppressed"),
+        ui.md(
             t"**Timing**\nage {duration_text(snapshot.age)} · idle {duration_text(snapshot.idle)} · {expiry(snapshot)}"
         ),
-        sl.md(t"**Access**\n{_access_text(snapshot.access)}"),
+        ui.md(t"**Access**\n{_access_text(snapshot.access)}"),
     ]
     address = snapshot.address
     if address is None:
-        entries.append(sl.md("**Message**\nnot located yet — nobody has clicked it"))
+        entries.append(ui.md("**Message**\nnot located yet — nobody has clicked it"))
     else:
-        where = "ephemeral" if address.ephemeral else sl.mention(address.channel_id, kind="channel")
-        link = sl.text_link(str(address.message_id), address.jump_url)
-        entries.append(sl.md(t"**Message**\n{link} in {where}"))
+        where = "ephemeral" if address.ephemeral else ui.mention(address.channel_id, kind="channel")
+        link = ui.text_link(str(address.message_id), address.jump_url)
+        entries.append(ui.md(t"**Message**\n{link} in {where}"))
     return entries
 
 
-def _access_text(access: AccessPolicy) -> sl.TextLike:
+def _access_text(access: AccessPolicy) -> ui.TextLike:
     """Describe the message root's access policy without exposing callback internals."""
     if isinstance(access, Everyone):
         return "Everyone"
     if isinstance(access, Owner):
-        return sl.plain(t"Owner ({sl.mention(access.user_id)})")
+        return ui.plain(t"Owner ({ui.mention(access.user_id)})")
     if isinstance(access, Users):
-        users = sl.text.Text.join(", ", (sl.mention(user_id) for user_id in sorted(access.user_ids)))
-        return sl.plain(t"Users ({users})")
+        users = ui.text.Text.join(", ", (ui.mention(user_id) for user_id in sorted(access.user_ids)))
+        return ui.plain(t"Users ({users})")
     if isinstance(access, Check):
         return "Check"
     return type(access).__name__
@@ -296,7 +296,7 @@ def reactivity(message_root: MessageRoot) -> list[str]:
         id(address.owner): address.owner
         for address in message_root.observed
         if isinstance(address, CellAddress)
-        and isinstance(address.owner, sl.Reactive)
+        and isinstance(address.owner, ui.Reactive)
         and id(address.owner) not in component_ids
     }
     snapshots = [(path, inspect_model(component), False) for path, component in components.items()]
@@ -326,7 +326,7 @@ def dump_lines(lines: list[str]) -> str:
     return "\n".join(lines) or "(no components)"
 
 
-def presentation_state(session: sl.runtime.PresentationState) -> dict[str, object]:
+def presentation_state(session: ui.runtime.PresentationState) -> dict[str, object]:
     return {
         "cursors": dict(session.cursors),
         "node_values": dict(session.node_values),

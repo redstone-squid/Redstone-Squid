@@ -99,7 +99,7 @@ def timestamp(
     """Show a timezone-aware instant in the target's time format."""
     label = None if label is None else Text(label)
     if instant.tzinfo is None or instant.utcoffset() is None:
-        message = "sl.timestamp() requires an aware datetime"
+        message = "ui.timestamp() requires an aware datetime"
         raise ValueError(message)
     return Timestamp(instant, style, label)
 

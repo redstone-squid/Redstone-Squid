@@ -580,7 +580,7 @@ def context_menu(
     defer: Deferral | None = None,
     **native: Unpack[NativeContextMenuKwargs],
 ) -> AsyncHandlerTransform:
-    """Declare a cog method as a context menu; `sd.Cog` registers it on load.
+    """Declare a cog method as a context menu; `Cog` registers it on load.
 
     discord.py cannot hold a `ContextMenu` on a cog class, so the declaration waits for the
     bound instance.

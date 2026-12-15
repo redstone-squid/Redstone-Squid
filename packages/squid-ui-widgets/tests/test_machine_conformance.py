@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-import squid_ui as sl
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid_ui import testing as engine
 from squid_ui.authoring.semantic import (
     Action,
@@ -24,47 +24,51 @@ from squid_ui_widgets import testing as wt
 KEYED_CONTROLS = (Action, Choices, FormTrigger, RoutedAction, RoutedChoices)
 # The catalogue intentionally erases unrelated state and target parameters so every
 # advertised machine can share the same behavioral-law parametrization.
-type ConformanceMachine = sp.StateMachine[Any, Any]
+type ConformanceMachine = widgets.StateMachine[Any, Any]
 type MachineFactory = Callable[[], ConformanceMachine]
 
 
-def _form(title: str = "Value") -> sl.forms.FormSpec:
-    return sl.forms.FormSpec(title, (sl.forms.TextField(key="value", label="Value"),))
+def _form(title: str = "Value") -> ui.forms.FormSpec:
+    return ui.forms.FormSpec(title, (ui.forms.TextField(key="value", label="Value"),))
 
 
-def _decision() -> sp.Decision:
-    return sp.Decision("Choose", (sp.DecisionOption("one", "One"), sp.DecisionOption("two", "Two")))
+def _decision() -> widgets.Decision:
+    return widgets.Decision("Choose", (widgets.DecisionOption("one", "One"), widgets.DecisionOption("two", "Two")))
 
 
-def _collection() -> sp.CollectionEditor:
-    return sp.CollectionEditor("Items", create=_form(), label=lambda value: str(value["value"]))
+def _collection() -> widgets.CollectionEditor:
+    return widgets.CollectionEditor("Items", create=_form(), label=lambda value: str(value["value"]))
 
 
-def _editor() -> sp.Editor:
-    return sp.Editor("Edit", (sp.EditorSection.from_form("value", "Value", _form()),))
+def _editor() -> widgets.Editor:
+    return widgets.Editor("Edit", (widgets.EditorSection.from_form("value", "Value", _form()),))
 
 
-def _menu() -> sp.Menu:
-    return sp.Menu("Menu", (sp.MenuEntry("entry", "Entry", "Body"),))
+def _menu() -> widgets.Menu:
+    return widgets.Menu("Menu", (widgets.MenuEntry("entry", "Entry", "Body"),))
 
 
-def _tabs() -> sp.machines.Tabs:
-    return sp.machines.Tabs((sp.Tab("one", "One", "Body"), sp.Tab("two", "Two", "Other")), key="tabs")
+def _tabs() -> widgets.machines.Tabs:
+    return widgets.machines.Tabs((widgets.Tab("one", "One", "Body"), widgets.Tab("two", "Two", "Other")), key="tabs")
 
 
-def _multi_choice() -> sp.MultiChoice:
-    return sp.MultiChoice(
+def _multi_choice() -> widgets.MultiChoice:
+    return widgets.MultiChoice(
         "Choices",
-        (sp.MultiChoiceGroup("group", "Group", (sl.semantic.Choice("one", "One"), sl.semantic.Choice("two", "Two"))),),
+        (
+            widgets.MultiChoiceGroup(
+                "group", "Group", (ui.semantic.Choice("one", "One"), ui.semantic.Choice("two", "Two"))
+            ),
+        ),
     )
 
 
-def _ranked() -> sp.RankedList:
-    return sp.RankedList(("A", "B", "C"), key="ranked", label=str, value=len, page_size=2)
+def _ranked() -> widgets.RankedList:
+    return widgets.RankedList(("A", "B", "C"), key="ranked", label=str, value=len, page_size=2)
 
 
-def _wizard() -> sp.machines.Wizard:
-    return sp.machines.Wizard("Wizard", (sp.WizardStep("value", "Value", _form()),), review=True)
+def _wizard() -> widgets.machines.Wizard:
+    return widgets.machines.Wizard("Wizard", (widgets.WizardStep("value", "Value", _form()),), review=True)
 
 
 MACHINES: tuple[tuple[str, MachineFactory], ...] = (

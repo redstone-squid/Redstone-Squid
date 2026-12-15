@@ -9,7 +9,7 @@ from typing import override
 import anyio
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_reactivity import (
     transaction,
 )
@@ -20,7 +20,7 @@ from squid_ui.runtime import History, PostCommitOperation, UIExecutionHost, hist
 from squid_ui.runtime.owner import ComponentRuntime
 
 
-class Reader(sl.Component[ComponentsV2Target]):
+class Reader(ui.Component[ComponentsV2Target]):
     def __init__(self, read: Callable[[], str]) -> None:
         self.read = read
 
@@ -47,8 +47,8 @@ async def test_operation_progress_updates_every_reader_including_computed_values
 
     execution = OperationDefinition(work, name="work", initial="queued").start()
 
-    class Model(sl.Reactive):
-        @sl.computed
+    class Model(ui.Reactive):
+        @ui.computed
         def label(self) -> str:
             match execution.status:
                 case Pending(progress):
@@ -86,11 +86,11 @@ async def test_operation_progress_updates_every_reader_including_computed_values
 
 
 async def test_model_history_updates_readers_without_a_component_owner() -> None:
-    class Model(sl.Reactive):
-        count: int = sl.state(0)
+    class Model(ui.Reactive):
+        count: int = ui.state(0)
         edits = history()
 
-        @sl.computed
+        @ui.computed
         def label(self) -> str:
             return f"{self.edits.can_undo}/{self.edits.can_redo}"
 

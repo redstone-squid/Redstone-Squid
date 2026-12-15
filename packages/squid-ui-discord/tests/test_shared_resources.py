@@ -1,4 +1,4 @@
-"""Computed values and resources declared on an `sl.Reactive` namespace.
+"""Computed values and resources declared on an `ui.Reactive` namespace.
 
 Several message roots can read the same namespace. Computed values derive from its cells,
 so readers follow those cells. A resource can also change when its asynchronous loader
@@ -9,7 +9,7 @@ from typing import override
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_reactivity import transaction
 from squid_reactivity.topics import CellAddress, LocalTopicBus
 from squid_ui.ext.discord import Everyone, MessageRoot, testing
@@ -18,41 +18,41 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import delivered_to, message_harness
 
 
-class Prefs(sl.Reactive):
-    first: str = sl.state("Ada")
-    last: str = sl.state("Lovelace")
-    unread: str = sl.state("not looked at")
+class Prefs(ui.Reactive):
+    first: str = ui.state("Ada")
+    last: str = ui.state("Lovelace")
+    unread: str = ui.state("not looked at")
 
-    @sl.computed
+    @ui.computed
     def full(self) -> str:
         return f"{self.first} {self.last}"
 
 
-class Catalog(sl.Reactive):
-    key: str = sl.state("k1")
+class Catalog(ui.Reactive):
+    key: str = ui.state("k1")
 
     def __init__(
         self,
     ) -> None:
         self._loads = 0
 
-    @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
+    @ui.resource(pending=ui.resources.PendingMode.ATOMIC)
     async def entries(self) -> str:
         self._loads += 1
         return f"{self.key}#{self._loads}"
 
 
-class Reader(sl.Component[ComponentsV2Target]):
+class Reader(ui.Component[ComponentsV2Target]):
     def __init__(self, catalog: Catalog) -> None:
         self.catalog = catalog
 
     @override
     def render(self):
         match self.catalog.entries.status:
-            case sl.resources.Ready(value=value):
-                return sl.paragraph(value)
+            case ui.resources.Ready(value=value):
+                return ui.paragraph(value)
             case _:
-                return sl.paragraph("loading")
+                return ui.paragraph("loading")
 
 
 async def mounted(catalog: Catalog, scheduler: MessageRootScheduler, message: object) -> MessageRoot:
@@ -99,10 +99,10 @@ async def test_a_message_root_reading_a_namespace_computed_follows_the_cells_beh
     scheduler = MessageRootScheduler(bus)
     prefs = Prefs()
 
-    class Panel(sl.Component[ComponentsV2Target]):
+    class Panel(ui.Component[ComponentsV2Target]):
         @override
         def render(self):
-            return sl.paragraph(prefs.full)
+            return ui.paragraph(prefs.full)
 
     message = message_harness()
     message_root = MessageRoot(Panel(), access=Everyone(), scheduler=scheduler, timeout=None)
@@ -223,14 +223,14 @@ def test_two_namespaces_hold_separate_resources(bus: LocalTopicBus) -> None:
 
 def test_a_component_resource_has_an_identity_address() -> None:
 
-    class Panel(sl.Component[ComponentsV2Target]):
-        @sl.resource
+    class Panel(ui.Component[ComponentsV2Target]):
+        @ui.resource
         async def value(self) -> str:
             return "loaded"
 
         @override
         def render(self):
-            return sl.paragraph("x")
+            return ui.paragraph("x")
 
     panel = Panel()
     assert panel.value.address == CellAddress(panel, "value")
@@ -240,34 +240,34 @@ def test_a_component_resource_has_an_identity_address() -> None:
 
 
 async def test_models_can_use_scope_and_bus_as_domain_names() -> None:
-    class Model(sl.Reactive):
-        @sl.resource
+    class Model(ui.Reactive):
+        @ui.resource
         async def scope(self) -> str:
             return "x"
 
-        @sl.computed
+        @ui.computed
         def bus(self) -> str:
             return "y"
 
     model = Model()
-    assert await model.scope.reload() == sl.resources.Ready("x")
+    assert await model.scope.reload() == ui.resources.Ready("x")
     assert model.bus == "y"
 
 
 async def test_failed_discovery_releases_new_model_reads() -> None:
     old, new = Prefs(), Prefs()
 
-    class BrokenChild(sl.Component[ComponentsV2Target]):
+    class BrokenChild(ui.Component[ComponentsV2Target]):
         @override
         async def on_load(self) -> None:
             raise ValueError("load failed")
 
         @override
         def render(self):
-            return sl.paragraph("unreachable")
+            return ui.paragraph("unreachable")
 
-    class Switch(sl.Component[ComponentsV2Target]):
-        changed: bool = sl.state(False)
+    class Switch(ui.Component[ComponentsV2Target]):
+        changed: bool = ui.state(False)
 
         def __init__(self) -> None:
             self.child = BrokenChild()
@@ -275,8 +275,8 @@ async def test_failed_discovery_releases_new_model_reads() -> None:
         @override
         def render(self):
             if self.changed:
-                return [sl.paragraph(new.full), self.child.keyed("child")]
-            return sl.paragraph(old.full)
+                return [ui.paragraph(new.full), self.child.keyed("child")]
+            return ui.paragraph(old.full)
 
     panel = Switch()
     root = MessageRoot(panel, access=Everyone(), timeout=None)

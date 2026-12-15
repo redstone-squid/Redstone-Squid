@@ -1,6 +1,6 @@
 """Public planning traverses nested semantic containers."""
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui import scene
 from squid_ui.ext.discord.planning import components_v2_target
 from squid_ui.ext.discord.target_types import DiscordAdapter
@@ -9,13 +9,13 @@ from squid_ui.planning.target import AdapterProfile
 
 
 def test_container_interiors_are_planned() -> None:
-    document = sl.section(
-        sl.table(
-            sl.columns(sl.column("Name"), sl.column("Score")),
-            sl.table_row("Ada", "10"),
+    document = ui.section(
+        ui.table(
+            ui.columns(ui.column("Name"), ui.column("Score")),
+            ui.table_row("Ada", "10"),
             key="scores",
         ),
-        title=sl.heading("Report"),
+        title=ui.heading("Report"),
     )
     result = plan(document, target=components_v2_target(AdapterProfile(DiscordAdapter, "nested-tests", "1")))
     wire = scene.Codec.dumps(result.scene)

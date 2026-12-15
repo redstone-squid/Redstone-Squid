@@ -2,13 +2,13 @@
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui import testing
 from squid_ui.interactions import guards
 from squid_ui.interactions.guards import GuardDecision, GuardLedger, GuardScope
 
 
-def _event(actor: str = "7") -> sl.PressEvent:
+def _event(actor: str = "7") -> ui.PressEvent:
     """Guards answer verdicts, not interactions, so the responder must stay untouched."""
     return testing.press_event(actor=actor, responder=testing.UntouchedResponder())
 
@@ -17,7 +17,7 @@ def _ledger(clock: testing.ManualClock, action: str = "press") -> GuardLedger:
     return GuardLedger(now=clock).for_action(action)
 
 
-async def _decision(guard: guards.Guard, event: sl.PressEvent, ledger: GuardLedger) -> GuardDecision:
+async def _decision(guard: guards.Guard, event: ui.PressEvent, ledger: GuardLedger) -> GuardDecision:
     """Require a yes/no verdict from these fixtures; a challenge would need a frontend response."""
     decision = await guard.admit(event, ledger)
     assert isinstance(decision, GuardDecision), "this guard answers yes or no, never a question"
@@ -68,7 +68,7 @@ async def test_rate_limit_admits_a_burst_then_reports_the_oldest_press_expiring(
 async def test_permission_defaults_to_chromeless_denial() -> None:
     ledger = _ledger(testing.ManualClock())
 
-    async def never(event: sl.ActionEvent) -> bool:
+    async def never(event: ui.ActionEvent) -> bool:
         del event
         return False
 

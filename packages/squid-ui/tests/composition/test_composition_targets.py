@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.authoring.presentations import ref
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene as discord_scene
@@ -36,10 +36,10 @@ from squid_ui.target_types import Axis, RenderTarget
 
 
 def test_v2_shares_an_unread_attachment_across_sibling_regions(tmp_path: Path) -> None:
-    asset = sl.file(tmp_path / "not-fetched.schem")
-    node = sl.stack(
-        sl.paginated(sl.download(asset, key="file"), key="left", title="Left"),
-        sl.paginated(sl.download(asset, key="file"), key="right", title="Right"),
+    asset = ui.file(tmp_path / "not-fetched.schem")
+    node = ui.stack(
+        ui.paginated(ui.download(asset, key="file"), key="left", title="Left"),
+        ui.paginated(ui.download(asset, key="file"), key="right", title="Right"),
         key="root",
     )
     rules = V2CompositionRules[RenderTarget](V2Limits(attachments=1))
@@ -55,9 +55,9 @@ def test_v2_shares_an_unread_attachment_across_sibling_regions(tmp_path: Path) -
 
 
 def test_slack_native_overflow_is_a_candidate_failure_and_records_keep_every_cell() -> None:
-    node = sl.table(
-        sl.columns(*(sl.column(f"C{i}", key=f"c{i}") for i in range(3))),
-        *(sl.table_row(*(f"r{row}c{column}" for column in range(3)), key=f"r{row}") for row in range(3)),
+    node = ui.table(
+        ui.columns(*(ui.column(f"C{i}", key=f"c{i}") for i in range(3))),
+        *(ui.table_row(*(f"r{row}c{column}" for column in range(3)), key=f"r{row}") for row in range(3)),
         key="table",
     )
     limits = SlackMessageLimits(components=SlackComponentLimits(table_rows=3, table_columns=2))
@@ -87,7 +87,7 @@ def test_slack_native_overflow_is_a_candidate_failure_and_records_keep_every_cel
 
 
 def test_independent_validation_detects_changed_text_even_at_equal_cost() -> None:
-    node = sl.paragraph("original", key="text")
+    node = ui.paragraph("original", key="text")
     rules, context = V2CompositionRules[RenderTarget](), PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("text"))
     candidate = select_composition(occurrence, rules, context, selections={})
@@ -103,8 +103,8 @@ def test_independent_validation_detects_changed_text_even_at_equal_cost() -> Non
 
 
 def test_html_preserves_table_structure_and_source_references() -> None:
-    node = sl.table(
-        sl.columns(sl.column("A", key="a"), sl.column("B", key="b")), sl.table_row("1", "2", key="r"), key="table"
+    node = ui.table(
+        ui.columns(ui.column("A", key="a"), ui.column("B", key="b")), ui.table_row("1", "2", key="r"), key="table"
     )
     rules, context = HtmlCompositionRules[RenderTarget](), PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("table"))
@@ -124,7 +124,7 @@ def test_html_preserves_table_structure_and_source_references() -> None:
 
 
 def test_unbounded_html_enforces_authored_text_budgets() -> None:
-    node = sl.paragraph("Too much for an authored budget", key="text").budget(min=0, prefer=3)
+    node = ui.paragraph("Too much for an authored budget", key="text").budget(min=0, prefer=3)
     rules, context = HtmlCompositionRules[RenderTarget](), PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("@0"))
     candidate = select_composition(occurrence, rules, context, selections={})

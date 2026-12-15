@@ -24,7 +24,7 @@ def modal_form(rendered: DocumentLike[Any]) -> FormTrigger:
     document = Document.of(rendered)
     roots = tuple(child for child in document.children if isinstance(child, FormTrigger))
     if len(roots) != 1:
-        message = "Slack modal planning requires exactly one top-level sl.form_trigger()"
+        message = "Slack modal planning requires exactly one top-level ui.form_trigger()"
         raise LayoutInvariantError(message)
     if not roots[0].available:
         message = "Slack modal planning requires an available form trigger"

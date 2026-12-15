@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui import scene
@@ -26,10 +26,10 @@ SLACK = squid_ui.ext.slack.message_target(adapter=AdapterProfile(SlackAdapter, "
 
 @pytest.mark.parametrize("target", [V2, SLACK, squid_ui.ext.html.target()], ids=["v2", "slack", "html"])
 def test_public_automatic_planning_and_page_selection[BodyT: scene.Body](target: Target[Any, BodyT, Any, Any]) -> None:
-    node = sl.paginated(
-        sl.table(
-            sl.columns(sl.column("Name", key="name")),
-            *(sl.table_row(f"Row {i}", key=str(i)) for i in range(3)),
+    node = ui.paginated(
+        ui.table(
+            ui.columns(ui.column("Name", key="name")),
+            *(ui.table_row(f"Row {i}", key=str(i)) for i in range(3)),
             key="table",
         ),
         key="r",
@@ -37,7 +37,7 @@ def test_public_automatic_planning_and_page_selection[BodyT: scene.Body](target:
     )
     identity = OccurrenceId(("root", "r"))
     options = CompositionOptions(automatic=True, partitions={identity: (1, 3)}, pages={identity: 1})
-    result = sl.planning.plan(node, target=target, composition=options)
+    result = ui.planning.plan(node, target=target, composition=options)
     assert result.report.search is not None and result.report.search.optimal
     assert result.certificate is CertificateScope.FAMILY
     assert retained_allocation(result).regions[identity].cuts == (1, 3)
@@ -65,24 +65,24 @@ def test_exhaustion_before_discovery_is_structured(caplog: pytest.LogCaptureFixt
         caplog.at_level(logging.DEBUG, logger="squid_ui.planning.planner"),
         pytest.raises(CompositionSearchExhaustedError) as caught,
     ):
-        sl.planning.plan(sl.paragraph("Body"), target=V2, composition=CompositionOptions(automatic=True, work_limit=1))
+        ui.planning.plan(ui.paragraph("Body"), target=V2, composition=CompositionOptions(automatic=True, work_limit=1))
     assert caught.value.diagnostics.work_limit == 1
     assert len(caplog.records) == 1
 
 
 def test_bindings_remain_page_local_and_no_state_is_published() -> None:
-    async def first(event: sl.PressEvent[object]) -> None:
+    async def first(event: ui.PressEvent[object]) -> None:
         pytest.fail("planning invoked a handler")
 
-    async def second(event: sl.PressEvent[object]) -> None:
+    async def second(event: ui.PressEvent[object]) -> None:
         pytest.fail("planning invoked a handler")
 
-    node = sl.paginated(
-        sl.actions(
-            sl.action("First", handlers(FrontendHandler("joint.discord", first)), key="a"), key="first", overflow="menu"
+    node = ui.paginated(
+        ui.actions(
+            ui.action("First", handlers(FrontendHandler("joint.discord", first)), key="a"), key="first", overflow="menu"
         ),
-        sl.actions(
-            sl.action("Second", handlers(FrontendHandler("joint.discord", second)), key="b"),
+        ui.actions(
+            ui.action("Second", handlers(FrontendHandler("joint.discord", second)), key="b"),
             key="second",
             overflow="menu",
         ),
@@ -91,7 +91,7 @@ def test_bindings_remain_page_local_and_no_state_is_published() -> None:
     )
     identity = OccurrenceId(("root", "r"))
     session = PresentationState()
-    result = sl.planning.plan(
+    result = ui.planning.plan(
         node, target=V2, session=session, composition=CompositionOptions(automatic=True, partitions={identity: (1, 2)})
     )
     assert {binding.handler for binding in result.bindings.values()} == {FrontendHandler("joint.discord", first)}
@@ -105,9 +105,9 @@ def test_bindings_remain_page_local_and_no_state_is_published() -> None:
 
 @pytest.mark.parametrize("target", [classic_target(V2.adapter), SLACK])
 def test_shared_downloads_retain_the_delivery_asset(target: Any) -> None:
-    asset = sl.file(b"report contents", filename="report.txt")
-    result = sl.planning.plan(
-        sl.download(asset, label="Report", key="report"),
+    asset = ui.file(b"report contents", filename="report.txt")
+    result = ui.planning.plan(
+        ui.download(asset, label="Report", key="report"),
         target=target,
         composition=CompositionOptions(automatic=True),
     )

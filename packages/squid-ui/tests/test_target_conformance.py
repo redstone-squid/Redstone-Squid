@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
@@ -28,10 +28,10 @@ _TARGETS: dict[str, Callable[[], Any]] = {
 
 def test_stateful_nodes_bind_the_same_action_keys_on_every_target() -> None:
     document = (
-        sl.details("More", sl.paragraph("hidden"), key="details"),
-        sl.toggle("Notify", key="toggle", on_change=_ignore),
-        sl.navigation(sl.nav_option("Home", key="home"), sl.nav_option("Away", key="away"), key="nav"),
+        ui.details("More", ui.paragraph("hidden"), key="details"),
+        ui.toggle("Notify", key="toggle", on_change=_ignore),
+        ui.navigation(ui.nav_option("Home", key="home"), ui.nav_option("Away", key="away"), key="nav"),
     )
-    bindings = {name: set(sl.planning.plan(document, target=make()).bindings) for name, make in _TARGETS.items()}
+    bindings = {name: set(ui.planning.plan(document, target=make()).bindings) for name, make in _TARGETS.items()}
     first, *rest = bindings.values()
     assert first and all(current == first for current in rest), bindings

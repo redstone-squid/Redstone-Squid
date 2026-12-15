@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui.ext.discord.limits import V2Limits
@@ -23,19 +23,19 @@ REGION = OccurrenceId(("root", "r"))
 OPTIONS = CompositionOptions(automatic=True, partitions={REGION: (2, 4)})
 
 
-def content() -> sl.semantic.Paginated:
-    return sl.paginated(*(sl.paragraph(key, key=key) for key in "abcd"), key="r", title="R")
+def content() -> ui.semantic.Paginated:
+    return ui.paginated(*(ui.paragraph(key, key=key) for key in "abcd"), key="r", title="R")
 
 
 def test_v2_independent_pages_reject_a_combination_that_exceeds_the_shared_limit() -> None:
     left, right = (OccurrenceId(("root", key)) for key in ("left", "right"))
     document = tuple(
-        sl.paginated(sl.paragraph(key), sl.paragraph("x" * 125), key=key, title=key) for key in ("left", "right")
+        ui.paginated(ui.paragraph(key), ui.paragraph("x" * 125), key=key, title=key) for key in ("left", "right")
     )
     target = replace(V2, limits=V2Limits(total_text=235))
     options = CompositionOptions(automatic=True, partitions={left: (1, 2), right: (1, 2)})
     result = plan(document, target=target, nav=default_nav, composition=options)
-    assert result.certificate is sl.planning.CertificateScope.VIEW
+    assert result.certificate is ui.planning.CertificateScope.VIEW
 
 
 def test_deleted_anchor_recovers_after_repartition_and_stages_history() -> None:
@@ -49,7 +49,7 @@ def test_deleted_anchor_recovers_after_repartition_and_stages_history() -> None:
         composition=OPTIONS,
     )
     session.apply_updates(first.session_updates)
-    updated = sl.paginated(*(sl.paragraph(key, key=key) for key in "adb"), key="r", title="R")
+    updated = ui.paginated(*(ui.paragraph(key, key=key) for key in "adb"), key="r", title="R")
     second = plan(
         updated,
         target=V2,
@@ -68,7 +68,7 @@ def test_deleted_anchor_recovers_after_repartition_and_stages_history() -> None:
 async def test_controlled_negative_page_dispatches_without_cursor_writes() -> None:
     selected: list[int] = []
 
-    async def change(event: sl.PageEvent) -> None:
+    async def change(event: ui.PageEvent) -> None:
         selected.append(event.page)
 
     session = PresentationState()
@@ -81,18 +81,18 @@ async def test_controlled_negative_page_dispatches_without_cursor_writes() -> No
 
 
 def test_document_assets_share_attachment_capacity_with_downloads() -> None:
-    asset = sl.file(b"payload", filename="shared.txt")
-    node = sl.paginated(sl.download(asset, key="download"), key="r", title="Files")
-    result = plan(sl.Document((node,), assets=(asset,)), target=V2, nav=default_nav)
+    asset = ui.file(b"payload", filename="shared.txt")
+    node = ui.paginated(ui.download(asset, key="download"), key="r", title="Files")
+    result = plan(ui.Document((node,), assets=(asset,)), target=V2, nav=default_nav)
     assert len(result.scene.assets) == 1
     assert result.cost.get(Axis.ATTACHMENTS) == 1
 
 
 def test_changed_callback_rebuilds_bindings_in_a_retained_owner() -> None:
-    async def first(event: sl.PageEvent) -> None:
+    async def first(event: ui.PageEvent) -> None:
         pass
 
-    async def second(event: sl.PageEvent) -> None:
+    async def second(event: ui.PageEvent) -> None:
         pass
 
     session = PresentationState()

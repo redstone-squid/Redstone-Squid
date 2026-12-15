@@ -5,7 +5,7 @@ from unittest.mock import patch
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.planning import CompositionOptions, ExactPlanCache, OccurrenceId, plan
@@ -14,7 +14,7 @@ from squid_ui.presentation_state import PresentationState
 
 
 def test_exact_replay_skips_preparation_and_only_delivery_commits() -> None:
-    document = sl.Document((sl.paragraph("Hello"),))
+    document = ui.Document((ui.paragraph("Hello"),))
     session = PresentationState()
     snapshot = ExactPlanCache[discord_scene.ComponentsV2]()
     first = plan(document, target=DISCORD_V2_DPY27, session=session, snapshot=snapshot)
@@ -44,10 +44,10 @@ def test_generated_edits_match_cold_planning(edits: list[tuple[int, bool, int, b
         ExactPlanCache[discord_scene.ComponentsV2](reuse=False),
     )
     for version, reverse, page, delivered in edits:
-        children = tuple(sl.paragraph(f"Item {key}: {version}", key=str(key)) for key in range(2))
+        children = tuple(ui.paragraph(f"Item {key}: {version}", key=str(key)) for key in range(2))
         if reverse:
             children = children[::-1]
-        document = sl.Document((sl.paginated(*children, key="r", title="Region"),))
+        document = ui.Document((ui.paginated(*children, key="r", title="Region"),))
         options = CompositionOptions(
             automatic=True,
             partitions={OccurrenceId(("root", "r")): (1, 2)},

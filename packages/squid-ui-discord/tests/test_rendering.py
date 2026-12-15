@@ -11,8 +11,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid_ui import Component, ContextKey, PressEvent, state
 from squid_ui.authoring.semantic import (
     Document,
@@ -20,7 +19,7 @@ from squid_ui.authoring.semantic import (
 )
 from squid_ui.content.assets import Asset, InlineAsset
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.ext.discord import Everyone, MessageRoot
+from squid_ui.ext.discord import DISCORD_V2_DPY27, Everyone, MessageRoot
 from squid_ui.ext.discord.primitives import (
     Boundary,
     Button,
@@ -92,8 +91,8 @@ class TestBoundaries:
         assert set(message_root.snapshot().handler_keys) == {"left.inc", "left.help", "right.inc", "right.help"}
 
 
-def placed(key: str, *children: LayoutNode[ComponentsV2Target]) -> sl.semantic.ComponentPlacement[ComponentsV2Target]:
-    return sl.semantic.ComponentPlacement(tuple(children), key=key.rsplit(".", 1)[-1], placement=key)
+def placed(key: str, *children: LayoutNode[ComponentsV2Target]) -> ui.semantic.ComponentPlacement[ComponentsV2Target]:
+    return ui.semantic.ComponentPlacement(tuple(children), key=key.rsplit(".", 1)[-1], placement=key)
 
 
 class TestRenderCaching:
@@ -163,11 +162,11 @@ class TestRenderCaching:
             assert optimized == cold
             optimized_plan = plan(
                 Document(optimized.nodes, optimized.assets, optimized.document_key),
-                target=sd.DISCORD_V2_DPY27,
+                target=DISCORD_V2_DPY27,
             )
             cold_plan = plan(
                 Document(cold.nodes, cold.assets, cold.document_key),
-                target=sd.DISCORD_V2_DPY27,
+                target=DISCORD_V2_DPY27,
             )
             assert optimized_plan.scene == cold_plan.scene
             assert optimized_plan.report == cold_plan.report
@@ -221,11 +220,11 @@ class Nest(Component[ComponentsV2Target]):
         self.child = Nest(depth - 1) if depth else None
 
     @override
-    def render(self) -> sl.LayoutNode[ComponentsV2Target]:
-        nodes: list[sl.LayoutNode[ComponentsV2Target]] = [Row((Button(label="x", on_click=self._click, key="click"),))]
+    def render(self) -> ui.LayoutNode[ComponentsV2Target]:
+        nodes: list[ui.LayoutNode[ComponentsV2Target]] = [Row((Button(label="x", on_click=self._click, key="click"),))]
         if self.child is not None:
             nodes.append(self.child.keyed(f"level{self.depth}" + "_padding" * 4))
-        return sl.section(*nodes)
+        return ui.section(*nodes)
 
     async def _click(self, event: PressEvent) -> None: ...
 
@@ -294,7 +293,7 @@ def test_typed_context_flows_to_descendants_without_entering_component_state() -
     class Child(Component[ComponentsV2Target]):
         @override
         def render(self) -> Text:
-            return Text(sl.use(greeting))
+            return Text(ui.use(greeting))
 
     class Parent(Component[ComponentsV2Target]):
         def __init__(self) -> None:
@@ -302,7 +301,7 @@ def test_typed_context_flows_to_descendants_without_entering_component_state() -
 
         @override
         def render(self):
-            sl.provide(greeting, "hello from context")
+            ui.provide(greeting, "hello from context")
             return self.child.keyed("child")
 
     view = commit_render(MessageRoot(Parent(), access=Everyone(), timeout=None))

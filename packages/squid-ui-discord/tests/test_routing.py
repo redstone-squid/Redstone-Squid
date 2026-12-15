@@ -11,7 +11,7 @@ import anyio
 import discord
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord
 import squid_ui.ext.discord.preview
 from squid_ui.errors import LayoutInvariantError
@@ -20,8 +20,8 @@ from squid_ui.ext.discord.primitives import Panel, RoutedButton, Row
 from squid_ui.ext.discord.routing import Router
 from squid_ui.ext.discord.testing import interaction_harness
 
-EDIT_BUILD = sl.routing.Route("edit:build:{build_id:int}")
-POLL_CLOSE = sl.routing.Route("poll:close")
+EDIT_BUILD = ui.routing.Route("edit:build:{build_id:int}")
+POLL_CLOSE = ui.routing.Route("poll:close")
 
 
 class TestRouteFormats:
@@ -32,7 +32,7 @@ class TestRouteFormats:
         assert EDIT_BUILD.match("poll:close") is None
 
     def test_aliases_match_but_ids_remain_canonical(self) -> None:
-        route = sl.routing.Route("r:builds:{build_id:int}:edit", aliases=("edit:build:{build_id:int}",))
+        route = ui.routing.Route("r:builds:{build_id:int}:edit", aliases=("edit:build:{build_id:int}",))
 
         assert route.id(build_id=5) == "r:builds:5:edit"
         assert route.match("r:builds:5:edit") == {"build_id": 5}
@@ -52,8 +52,8 @@ class TestRouter:
 
         client = FakeClient()
 
-        async def localize(_source) -> sl.text.Localization:
-            return sl.text.Localization(locale="en-GB")
+        async def localize(_source) -> ui.text.Localization:
+            return ui.text.Localization(locale="en-GB")
 
         runtime = squid_ui.ext.discord.install(
             cast(discord.Client, client), squid_ui.ext.discord.Config(localization=localize)
@@ -66,7 +66,7 @@ class TestRouter:
         @router.route(POLL_CLOSE)
         async def close(source) -> None:
             del source
-            seen.append(sl.text.current_localization().locale)
+            seen.append(ui.text.current_localization().locale)
 
         await router.dispatch(interaction, POLL_CLOSE.id())
         await runtime.close()
@@ -105,7 +105,7 @@ class TestRouter:
     @pytest.mark.parametrize("route", ["ctl:fixed:route", "{prefix}:fixed:route"])
     def test_routes_cannot_enter_the_message_root_namespace(self, route: str) -> None:
         with pytest.raises(ValueError, match="mount namespace"):
-            Router().add(sl.routing.Route(route), _noop)
+            Router().add(ui.routing.Route(route), _noop)
 
     async def test_a_failing_handler_reaches_the_error_hook(self) -> None:
         seen: list[str] = []
@@ -127,7 +127,7 @@ class TestRouter:
         router.add(POLL_CLOSE, _noop)
 
         with pytest.raises(ValueError, match="overlaps"):
-            router.add(sl.routing.Route("poll:{action}"), _noop)
+            router.add(ui.routing.Route("poll:{action}"), _noop)
 
 
 class TestRouteGroups:
@@ -265,7 +265,7 @@ class TestClientRegistration:
     def test_a_second_router_with_an_overlapping_route_is_rejected(self) -> None:
         client = _FakeClient()
         first, second = Router(), Router()
-        first.add(sl.routing.Route("poll:{action}"), _noop)
+        first.add(ui.routing.Route("poll:{action}"), _noop)
         second.add(POLL_CLOSE, _noop)
         first.register(client)  # type: ignore[arg-type]
 

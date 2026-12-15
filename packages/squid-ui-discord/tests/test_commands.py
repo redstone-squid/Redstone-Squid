@@ -9,12 +9,13 @@ from discord.ext import commands
 
 import squid_ui.ext.discord as sd
 from squid_i18n import tr
+from squid_ui.ext.discord import Choice, Cog, Config, Group, Option, Request
 from squid_ui.ext.discord.commands import to_locale_str
 from squid_ui.ext.discord.testing import ContextHarness, InteractionHarness
 from squid_ui.interactions.forms import FormSpec, TextField
 
 
-def installed_bot(config: sd.Config | None = None) -> commands.Bot:
+def installed_bot(config: Config | None = None) -> commands.Bot:
     bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
     cast(Any, bot).ui = sd.install(bot, config)
     return bot
@@ -32,28 +33,28 @@ async def run(command: object, *args: object) -> None:
     await cast(Any, command).callback(*args)
 
 
-class Builds(sd.Cog[commands.Bot]):
+class Builds(Cog[commands.Bot]):
     def __init__(self, bot: commands.Bot) -> None:
         super().__init__(bot)
-        self.request: sd.Request[Self] | None = None
+        self.request: Request[Self] | None = None
 
     @sd.command(defer="private")
-    async def build(self, request: sd.Request[Self], build_id: int) -> str:
+    async def build(self, request: Request[Self], build_id: int) -> str:
         self.request = request
         return f"Build {build_id}"
 
     @sd.hybrid_command()
-    async def prefix(self, request: sd.Request[Self]) -> str:
+    async def prefix(self, request: Request[Self]) -> str:
         self.request = request
         return "Prefix"
 
     @sd.prefix_command(name="text-only", aliases=["t"], hidden=True)
-    async def text_only(self, request: sd.Request[Self]) -> str:
+    async def text_only(self, request: Request[Self]) -> str:
         self.request = request
         return "Text only"
 
     @sd.autocomplete()
-    async def choices(self, request: sd.Request[Self], current: str) -> list[tuple[str, str]]:
+    async def choices(self, request: Request[Self], current: str) -> list[tuple[str, str]]:
         assert request.owner is self
         return [(f"{current} {index}", str(index)) for index in range(30)]
 
@@ -61,7 +62,7 @@ class Builds(sd.Cog[commands.Bot]):
 def test_prefix_command_preserves_parameter_display_metadata() -> None:
     @sd.prefix_command()
     async def lookup(
-        request: sd.Request[Any],
+        request: Request[Any],
         build_id: int = commands.parameter(default=42, displayed_name="build", description="Build ID"),
     ) -> None:
         pass
@@ -94,9 +95,9 @@ async def test_autocomplete_normalizes_and_limits_choices() -> None:
     assert choices[0] == app_commands.Choice(name="redstone 0", value="0")
 
 
-class Forms(sd.Cog[commands.Bot]):
+class Forms(Cog[commands.Bot]):
     @sd.command()
-    async def open(self, request: sd.Request[Self]) -> None:
+    async def open(self, request: Request[Self]) -> None:
         async def submit(current: discord.Interaction, values: dict[str, object]) -> None:
             await current.response.send_message(str(values["name"]))
 
@@ -120,20 +121,20 @@ async def test_command_form_delivers_the_submission() -> None:
     submission.response.send_message.assert_awaited_once_with("Ada")
 
 
-class Grouped(sd.Cog[commands.Bot]):
-    admin = sd.Group(name="admin", description="Administration", defer="public")
+class Grouped(Cog[commands.Bot]):
+    admin = Group(name="admin", description="Administration", defer="public")
 
     def __init__(self, bot: commands.Bot) -> None:
         super().__init__(bot)
-        self.request: sd.Request[Self] | None = None
+        self.request: Request[Self] | None = None
 
     @admin.command(name="inherits")
-    async def inherits(self, request: sd.Request[Self]) -> str:
+    async def inherits(self, request: Request[Self]) -> str:
         self.request = request
         return "Inherited"
 
     @admin.command(name="overrides", defer="private")
-    async def overrides(self, request: sd.Request[Self]) -> str:
+    async def overrides(self, request: Request[Self]) -> str:
         self.request = request
         return "Overridden"
 
@@ -149,7 +150,7 @@ async def test_a_member_policy_overrides_its_group() -> None:
     assert interaction.response.defer.await_args.kwargs == {"ephemeral": True, "thinking": True}
 
 
-class Menus(sd.Cog[commands.Bot]):
+class Menus(Cog[commands.Bot]):
     def __init__(self, bot: commands.Bot) -> None:
         super().__init__(bot)
         self.target: object | None = None
@@ -159,7 +160,7 @@ class Menus(sd.Cog[commands.Bot]):
         defer="public",
         default_permissions=discord.Permissions(manage_messages=True),
     )
-    async def inspect(self, request: sd.Request[Self], target: discord.Message) -> str:
+    async def inspect(self, request: Request[Self], target: discord.Message) -> str:
         assert request.owner is self
         self.target = target
         return "Inspected"
@@ -229,18 +230,18 @@ async def test_option_declarations_preserve_native_translated_payloads() -> None
     @app_commands.describe(kind=to_locale_str(option_help), query="Search text")
     @app_commands.choices(kind=[app_commands.Choice(name=to_locale_str(choice_name), value="door")])
     @app_commands.autocomplete(query=complete)
-    async def legacy(request: sd.Request, kind: str = "door", query: str | None = None) -> None:
+    async def legacy(request: Request, kind: str = "door", query: str | None = None) -> None:
         pass
 
     @sd.command(
         name=name,
         description=description,
         options={
-            "kind": sd.Option(name=option_name, description=option_help, choices=[sd.Choice("door", choice_name)]),
-            "query": sd.Option(description="Search text", autocomplete=complete),
+            "kind": Option(name=option_name, description=option_help, choices=[Choice("door", choice_name)]),
+            "query": Option(description="Search text", autocomplete=complete),
         },
     )
-    async def declared(request: sd.Request, kind: str = "door", query: str | None = None) -> None:
+    async def declared(request: Request, kind: str = "door", query: str | None = None) -> None:
         pass
 
     bot = installed_bot()

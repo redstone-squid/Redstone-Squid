@@ -4,7 +4,7 @@ from typing import override
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html as html
 from squid_ui.pages import InitialPage
 from squid_ui.planning import plan
@@ -15,9 +15,9 @@ async def _ignore(_event: object) -> None: ...
 
 
 def test_region_can_page_atomic_control_windows() -> None:
-    document = sl.paginated(
+    document = ui.paginated(
         *(
-            sl.choices(sl.choice(f"Choice {i}", key=str(i)), key=f"window-{i}", on_change=_ignore).unbreakable()
+            ui.choices(ui.choice(f"Choice {i}", key=str(i)), key=f"window-{i}", on_change=_ignore).unbreakable()
             for i in range(3)
         ),
         key="windows",
@@ -26,8 +26,8 @@ def test_region_can_page_atomic_control_windows() -> None:
     )
     result = plan(document, target=html.target(), inspect_layout=True)
     assert result.layout is not None
-    region = result.layout.region(sl.region_ref("windows"))
-    assert region.page_count == sl.Known(3)
+    region = result.layout.region(ui.region_ref("windows"))
+    assert region.page_count == ui.Known(3)
     assert "Choice 0" in html.Renderer().draw(result.scene)
     assert "Choice 2" not in html.Renderer().draw(result.scene)
     later = result.for_page({region.identity: 2})
@@ -37,38 +37,38 @@ def test_region_can_page_atomic_control_windows() -> None:
 
 def test_region_window_size_is_positive() -> None:
     with pytest.raises(ValueError, match="page_size must be positive"):
-        sl.paginated(key="windows", title="", page_size=0)
+        ui.paginated(key="windows", title="", page_size=0)
 
 
-@pytest.mark.parametrize("kind,key", [(sl.semantic.Action, "row-2"), (sl.semantic.Actions, "actions-2")])
+@pytest.mark.parametrize("kind,key", [(ui.semantic.Action, "row-2"), (ui.semantic.Actions, "actions-2")])
 async def test_initial_anchor_uses_namespaced_content_and_is_consumed_after_delivery(
     kind: type[object], key: str
 ) -> None:
-    class Rows(sl.Component):
+    class Rows(ui.Component):
         @override
-        def render(self) -> sl.LayoutNode:
-            async def pressed(event: sl.PressEvent) -> None:
+        def render(self) -> ui.LayoutNode:
+            async def pressed(event: ui.PressEvent) -> None:
                 await event.acknowledge()
 
-            return sl.paginated(
+            return ui.paginated(
                 *(
-                    sl.actions(
-                        sl.action(str(i), pressed, key=f"row-{i}"), key=f"actions-{i}", overflow="menu"
+                    ui.actions(
+                        ui.action(str(i), pressed, key=f"row-{i}"), key=f"actions-{i}", overflow="menu"
                     ).unbreakable()
                     for i in range(3)
                 ),
                 key="rows",
                 title="",
                 page_size=1,
-                page=InitialPage(anchor=sl.element_ref(kind, key)),
+                page=InitialPage(anchor=ui.element_ref(kind, key)),
             )
 
-    class Screen(sl.Component):
+    class Screen(ui.Component):
         def __init__(self) -> None:
             self.rows = Rows()
 
         @override
-        def render(self) -> sl.LayoutNode:
+        def render(self) -> ui.LayoutNode:
             return self.rows.keyed("nested")
 
     runtime = ComponentRuntime(Screen())
@@ -79,7 +79,7 @@ async def test_initial_anchor_uses_namespaced_content_and_is_consumed_after_deli
     assert not session.cursors
     session.apply_updates(first.session_updates)
     assert first.layout is not None
-    region = first.layout.region(sl.region_ref("nested.rows"))
+    region = first.layout.region(ui.region_ref("nested.rows"))
     previous = first.for_page({region.identity: 0})
     session.apply_updates(previous.session_updates)
     assert plan(document, target=html.target(), session=session).scene.pagers[0].page == 0

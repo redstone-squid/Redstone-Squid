@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui import scene
@@ -33,10 +33,10 @@ TARGETS: list[Target[Any, Any, Any, Any]] = [
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_destination_pages_are_independent_of_content_pages(target: Target[Any, Any, Any, Any]) -> None:
     session = PresentationState()
-    node = sl.stack(
-        sl.paginated(sl.paragraph("first body", key="a"), sl.paragraph("second body", key="b"), key="r", title="R"),
-        sl.navigation(
-            *(sl.nav_option(f"Destination {index}", key=str(index)) for index in range(4)),
+    node = ui.stack(
+        ui.paginated(ui.paragraph("first body", key="a"), ui.paragraph("second body", key="b"), key="r", title="R"),
+        ui.navigation(
+            *(ui.nav_option(f"Destination {index}", key=str(index)) for index in range(4)),
             key="destinations",
             display=NavigationDisplay.GROUPED,
         ),
@@ -57,8 +57,8 @@ def test_destination_pages_are_independent_of_content_pages(target: Target[Any, 
 
 @pytest.mark.parametrize("target", [*TARGETS[:2], *TARGETS[3:]], ids=lambda target: target.id)
 def test_grouped_navigation_paginates_at_the_native_option_limit(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.navigation(
-        *(sl.nav_option(f"Destination {index}", key=str(index)) for index in range(5)),
+    node = ui.navigation(
+        *(ui.nav_option(f"Destination {index}", key=str(index)) for index in range(5)),
         key="destinations",
         display=NavigationDisplay.GROUPED,
     )

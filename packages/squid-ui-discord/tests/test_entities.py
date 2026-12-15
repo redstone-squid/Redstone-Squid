@@ -6,7 +6,7 @@ from typing import override
 import discord
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord
 from squid_ui import scene
 from squid_ui.ext.discord import Everyone, MessageRoot
@@ -23,13 +23,13 @@ from squid_ui.selectors import select as select_node
 async def _ignore(_event: object) -> None: ...
 
 
-async def _select(_event: sl.EntitySelectionEvent) -> None: ...
+async def _select(_event: ui.EntitySelectionEvent) -> None: ...
 
 
 class _Responder:
     async def acknowledge(self) -> None: ...
 
-    async def notice(self, text: sl.TextLike, *, visibility: Visibility = Visibility.PRIVATE) -> None: ...
+    async def notice(self, text: ui.TextLike, *, visibility: Visibility = Visibility.PRIVATE) -> None: ...
 
     async def redirect(self, url: str) -> None: ...
 
@@ -37,11 +37,11 @@ class _Responder:
 
     def on_success[ValueT](
         self, callback: Callable[[], Awaitable[ValueT]], *, name: str | None = None
-    ) -> sl.runtime.PostCommitOperation[ValueT]:
+    ) -> ui.runtime.PostCommitOperation[ValueT]:
         raise AssertionError
 
     async def present_form(
-        self, form, *, key: str = "form", on_submit=None, mode=None, label: sl.TextLike = "", record=None
+        self, form, *, key: str = "form", on_submit=None, mode=None, label: ui.TextLike = "", record=None
     ) -> None: ...
 
     def invalidate(self) -> None: ...
@@ -49,42 +49,42 @@ class _Responder:
 
 def test_entity_reference_rejects_non_positive_ids() -> None:
     with pytest.raises(ValueError, match="positive"):
-        sl.entity.EntityRef(sl.entity.EntityKind.USER, 0)
+        ui.entity.EntityRef(ui.entity.EntityKind.USER, 0)
 
 
 def test_entity_reference_round_trips_integer_and_string_ids_without_ambiguity() -> None:
-    integer = sl.entity.EntityRef(sl.entity.EntityKind.USER, 42)
-    string = sl.entity.EntityRef(sl.entity.EntityKind.USER, "42")
+    integer = ui.entity.EntityRef(ui.entity.EntityKind.USER, 42)
+    string = ui.entity.EntityRef(ui.entity.EntityKind.USER, "42")
 
-    assert sl.entity.EntityRef.decode(integer.encode()) == integer
-    assert sl.entity.EntityRef.decode(string.encode()) == string
+    assert ui.entity.EntityRef.decode(integer.encode()) == integer
+    assert ui.entity.EntityRef.decode(string.encode()) == string
 
 
 def test_entity_reference_rejects_legacy_presentation_state() -> None:
     with pytest.raises(ValueError, match="tag"):
-        sl.entity.EntityRef.decode("user:42")
+        ui.entity.EntityRef.decode("user:42")
 
 
 def test_picker_rejects_incompatible_defaults_and_channel_filters() -> None:
     with pytest.raises(ValueError, match="incompatible"):
         EntitySelect(
-            sl.entity.EntityType.USER,
+            ui.entity.EntityType.USER,
             _select,
             "users",
-            default_values=(sl.entity.EntityRef(sl.entity.EntityKind.ROLE, 1),),
+            default_values=(ui.entity.EntityRef(ui.entity.EntityKind.ROLE, 1),),
         )
     with pytest.raises(ValueError, match="conversation_types"):
         EntitySelect(
-            sl.entity.EntityType.ROLE,
+            ui.entity.EntityType.ROLE,
             _select,
             "roles",
-            conversation_types=(sl.entity.ConversationType.GUILD_TEXT,),
+            conversation_types=(ui.entity.ConversationType.GUILD_TEXT,),
         )
 
 
 def test_entity_select_costs_an_action_row_and_control() -> None:
-    solved = sl.planning.plan(
-        EntitySelect(sl.entity.EntityType.USER, _select, "users"), target=squid_ui.ext.discord.DISCORD_V2_DPY27
+    solved = ui.planning.plan(
+        EntitySelect(ui.entity.EntityType.USER, _select, "users"), target=squid_ui.ext.discord.DISCORD_V2_DPY27
     )
 
     assert solved.cost.get(Axis.COMPONENTS) == 2
@@ -93,8 +93,8 @@ def test_entity_select_costs_an_action_row_and_control() -> None:
 
 
 def test_native_semantic_picker_lowers_to_entity_scene() -> None:
-    plan = sl.planning.plan(
-        sl.entity_picker(key="users", entity_type=sl.entity.EntityType.USER, on_change=_ignore),
+    plan = ui.planning.plan(
+        ui.entity_picker(key="users", entity_type=ui.entity.EntityType.USER, on_change=_ignore),
         target=squid_ui.ext.discord.DISCORD_V2_DPY27,
     )
 
@@ -144,15 +144,15 @@ async def test_channel_select_dispatches_resolved_channels_and_threads(channel_t
                 "last_message_id": None,
             },
         )
-    seen: list[sl.EntitySelectionEvent] = []
+    seen: list[ui.EntitySelectionEvent] = []
 
-    async def pick(event: sl.EntitySelectionEvent) -> None:
+    async def pick(event: ui.EntitySelectionEvent) -> None:
         seen.append(event)
 
-    class Picker(sl.Component[ComponentsV2Target]):
+    class Picker(ui.Component[ComponentsV2Target]):
         @override
         def render(self) -> EntitySelect:
-            return EntitySelect(sl.entity.EntityType.CONVERSATION, pick, "channel")
+            return EntitySelect(ui.entity.EntityType.CONVERSATION, pick, "channel")
 
     root = MessageRoot(Picker(), access=Everyone(), timeout=None)
     view = commit_render(root)
@@ -163,16 +163,16 @@ async def test_channel_select_dispatches_resolved_channels_and_threads(channel_t
     await select.callback(interaction_harness())
 
     assert len(seen) == 1
-    assert seen[0].values == (sl.entity.EntityRef(sl.entity.EntityKind.CONVERSATION, 123456),)
+    assert seen[0].values == (ui.entity.EntityRef(ui.entity.EntityKind.CONVERSATION, 123456),)
 
 
 def test_semantic_picker_uses_enumerated_fallback_without_capability() -> None:
     target = without_capabilities(squid_ui.ext.discord.DISCORD_V2_DPY27, "actions.entity")
-    plan = sl.planning.plan(
-        sl.entity_picker(
-            sl.entity_choice(sl.entity.EntityRef(sl.entity.EntityKind.USER, 1), "Ada"),
+    plan = ui.planning.plan(
+        ui.entity_picker(
+            ui.entity_choice(ui.entity.EntityRef(ui.entity.EntityKind.USER, 1), "Ada"),
             key="users",
-            entity_type=sl.entity.EntityType.USER,
+            entity_type=ui.entity.EntityType.USER,
             on_change=_ignore,
         ),
         target=target,
@@ -183,15 +183,15 @@ def test_semantic_picker_uses_enumerated_fallback_without_capability() -> None:
 
 def test_fallback_entity_picker_drops_an_unenumerated_selection() -> None:
     target = without_capabilities(squid_ui.ext.discord.DISCORD_V2_DPY27, "actions.entity")
-    node = sl.entity_picker(
-        sl.entity_choice(sl.entity.EntityRef(sl.entity.EntityKind.USER, 1), "Ada"),
+    node = ui.entity_picker(
+        ui.entity_choice(ui.entity.EntityRef(ui.entity.EntityKind.USER, 1), "Ada"),
         key="users",
-        entity_type=sl.entity.EntityType.USER,
-        selection=(sl.entity.EntityRef(sl.entity.EntityKind.USER, 999),),
+        entity_type=ui.entity.EntityType.USER,
+        selection=(ui.entity.EntityRef(ui.entity.EntityKind.USER, 999),),
         on_change=_ignore,
     )
 
-    plan = sl.planning.plan(node, target=target)
+    plan = ui.planning.plan(node, target=target)
 
     picker = plan.scene.expect_body(discord_scene.ComponentsV2).children[0]
     assert isinstance(picker, discord_scene.Select)
@@ -202,21 +202,21 @@ def test_semantic_picker_refuses_without_native_capability_or_fallback() -> None
     target = without_capabilities(squid_ui.ext.discord.DISCORD_V2_DPY27, "actions.entity")
 
     with pytest.raises(CompositionUnsupportedError):
-        sl.planning.plan(
-            sl.entity_picker(key="users", entity_type=sl.entity.EntityType.USER, on_change=_ignore), target=target
+        ui.planning.plan(
+            ui.entity_picker(key="users", entity_type=ui.entity.EntityType.USER, on_change=_ignore), target=target
         )
 
 
 def test_entity_scene_round_trips_mixed_mentionable_defaults() -> None:
     node = discord_scene.EntitySelect(
-        sl.entity.EntityType.MENTIONABLE,
+        ui.entity.EntityType.MENTIONABLE,
         "mentions",
         default_values=(
-            sl.entity.EntityRef(sl.entity.EntityKind.USER, 1),
-            sl.entity.EntityRef(sl.entity.EntityKind.ROLE, 2),
+            ui.entity.EntityRef(ui.entity.EntityKind.USER, 1),
+            ui.entity.EntityRef(ui.entity.EntityKind.ROLE, 2),
         ),
     )
-    plan = sl.planning.plan(
+    plan = ui.planning.plan(
         EntitySelect(
             node.entity_type,
             _select,
@@ -238,10 +238,10 @@ def test_entity_scene_round_trips_string_ids_and_conversation_filters() -> None:
         discord_scene.ComponentsV2(
             (
                 discord_scene.EntitySelect(
-                    sl.entity.EntityType.CONVERSATION,
+                    ui.entity.EntityType.CONVERSATION,
                     "conversation",
-                    default_values=(sl.entity.EntityRef(sl.entity.EntityKind.CONVERSATION, "C012345"),),
-                    conversation_types=(sl.entity.ConversationType.WORKSPACE_PUBLIC,),
+                    default_values=(ui.entity.EntityRef(ui.entity.EntityKind.CONVERSATION, "C012345"),),
+                    conversation_types=(ui.entity.ConversationType.WORKSPACE_PUBLIC,),
                 ),
             )
         ),

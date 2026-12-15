@@ -2,7 +2,7 @@
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.ext.discord import DISCORD_V1_DPY27
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import CLASSIC_LIMITS
@@ -80,9 +80,9 @@ class TestIndependentTextPools:
 
 class TestPagedRegions:
     def test_a_paged_region_plans_against_the_classic_component_budget(self) -> None:
-        """`sl.paged` is not mode-gated, so the region breaker may not read a V2-only cap."""
-        document = sl.paginated(
-            *(sl.paragraph(f"{index}: " + "x" * 10) for index in range(6)),
+        """`ui.paged` is not mode-gated, so the region breaker may not read a V2-only cap."""
+        document = ui.paginated(
+            *(ui.paragraph(f"{index}: " + "x" * 10) for index in range(6)),
             key="report",
             title="Report",
         )

@@ -89,7 +89,7 @@ class Lines(DiscordNode[DiscordTarget]):
     """A list of entries joined by ``join``; ``.spill()`` lets it end with "…and N more".
 
     Entries may span multiple lines themselves; spilling drops whole entries from the end.
-    For shorter forms of an entry or a drop order, use ``sl.bullets`` with ``sl.bullet(...,
+    For shorter forms of an entry or a drop order, use ``ui.bullets`` with ``ui.bullet(...,
     fallbacks=..., importance=...)``.
     """
 

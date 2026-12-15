@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui import scene
@@ -35,9 +35,9 @@ TARGETS: list[Target[Any, Any, Any, Any]] = [
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_independent_pages_preserve_content_and_reuse_delivered_allocation(target: Target[Any, Any, Any, Any]) -> None:
-    document = sl.stack(
+    document = ui.stack(
         *(
-            sl.paginated(*(sl.paragraph(f"{key}{i}", key=str(i)) for i in range(2)), key=key, title=key)
+            ui.paginated(*(ui.paragraph(f"{key}{i}", key=str(i)) for i in range(2)), key=key, title=key)
             for key in ("left", "right")
         ),
         key="body",
@@ -63,9 +63,9 @@ def test_independent_pages_preserve_content_and_reuse_delivered_allocation(targe
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_images_and_choices_remain_bound_to_their_visible_page(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.paginated(
-        sl.figure("https://example.invalid/image.png", caption="Image caption"),
-        sl.choices(sl.choice("First", key="first"), sl.choice("Second", key="second"), key="choose", on_change=_ignore),
+    node = ui.paginated(
+        ui.figure("https://example.invalid/image.png", caption="Image caption"),
+        ui.choices(ui.choice("First", key="first"), ui.choice("Second", key="second"), key="choose", on_change=_ignore),
         key="r",
         title="R",
     )

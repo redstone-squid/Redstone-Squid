@@ -1,13 +1,13 @@
 """The public Slack convenience target composes with the planner and SDK renderer."""
 
-import squid_ui as sl
-import squid_ui.ext.slack as ss
+import squid_ui as ui
+import squid_ui.ext.slack as slack
 from squid_ui import testing
 
 
 def test_convenience_target_renders_a_message_for_the_sdk() -> None:
-    planned = sl.planning.plan(sl.paragraph("Ready for review."), target=ss.message())
-    payload = ss.MessageRenderer().draw(planned.scene, plan=planned)
+    planned = ui.planning.plan(ui.paragraph("Ready for review."), target=slack.message())
+    payload = slack.MessageRenderer().draw(planned.scene, plan=planned)
     assert payload.blocks[0].to_dict()["text"]["text"] == "Ready for review."
 
 

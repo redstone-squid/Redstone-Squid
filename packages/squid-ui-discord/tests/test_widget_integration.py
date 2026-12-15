@@ -8,8 +8,8 @@ from collections.abc import Callable
 
 import pytest
 
-import squid_ui as sl
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid_ui import testing as engine
 from squid_ui.authoring.adaptations import Paged
 from squid_ui.authoring.semantic import Action, Choices, FormTrigger, List
@@ -24,50 +24,56 @@ from squid_ui.profiling import ActionStatus, MemoryProfiler, OperationKind
 KEYED_CONTROLS = (Action, Choices, FormTrigger)
 
 
-def _form() -> sl.forms.FormSpec:
-    return sl.forms.FormSpec("Value", (sl.forms.TextField(key="value", label="Value"),))
+def _form() -> ui.forms.FormSpec:
+    return ui.forms.FormSpec("Value", (ui.forms.TextField(key="value", label="Value"),))
 
 
-def _decision() -> sl.Component[DiscordTarget]:
-    return sp.Decision("Choose", (sp.DecisionOption("one", "One"), sp.DecisionOption("two", "Two"))).build_component()
-
-
-def _collection() -> sl.Component[DiscordTarget]:
-    return sp.CollectionEditor("Items", create=_form(), label=lambda value: str(value["value"])).build_component()
-
-
-def _editor() -> sl.Component[DiscordTarget]:
-    return sp.Editor("Edit", (sp.EditorSection.from_form("value", "Value", _form()),)).build_component()
-
-
-def _menu() -> sl.Component[DiscordTarget]:
-    return sp.Menu("Menu", (sp.MenuEntry("entry", "Entry", "Body"),)).build_component()
-
-
-def _tabs() -> sl.Component[DiscordTarget]:
-    return sp.Tabs((sp.Tab("one", "One", "Body"), sp.Tab("two", "Two", "Other")), key="tabs")
-
-
-def _multi_choice() -> sl.Component[DiscordTarget]:
-    return sp.MultiChoice(
-        "Choices",
-        (sp.MultiChoiceGroup("group", "Group", (sl.semantic.Choice("one", "One"), sl.semantic.Choice("two", "Two"))),),
+def _decision() -> ui.Component[DiscordTarget]:
+    return widgets.Decision(
+        "Choose", (widgets.DecisionOption("one", "One"), widgets.DecisionOption("two", "Two"))
     ).build_component()
 
 
-def _ranked() -> sl.Component[DiscordTarget]:
-    return sp.RankedList(("A", "B", "C"), key="ranked", label=str, value=len, page_size=2).build_component()
+def _collection() -> ui.Component[DiscordTarget]:
+    return widgets.CollectionEditor("Items", create=_form(), label=lambda value: str(value["value"])).build_component()
 
 
-def _wizard() -> sl.Component[DiscordTarget]:
-    return sp.Wizard("Wizard", (sp.WizardStep("value", "Value", _form()),), review=True)
+def _editor() -> ui.Component[DiscordTarget]:
+    return widgets.Editor("Edit", (widgets.EditorSection.from_form("value", "Value", _form()),)).build_component()
 
 
-def _agreement() -> sl.Component[DiscordTarget]:
-    return sp.Agreement("Approve?", (sp.AgreementParticipant("1", "One"),))
+def _menu() -> ui.Component[DiscordTarget]:
+    return widgets.Menu("Menu", (widgets.MenuEntry("entry", "Entry", "Body"),)).build_component()
 
 
-WIDGETS: tuple[tuple[str, Callable[[], sl.Component[DiscordTarget]]], ...] = (
+def _tabs() -> ui.Component[DiscordTarget]:
+    return widgets.Tabs((widgets.Tab("one", "One", "Body"), widgets.Tab("two", "Two", "Other")), key="tabs")
+
+
+def _multi_choice() -> ui.Component[DiscordTarget]:
+    return widgets.MultiChoice(
+        "Choices",
+        (
+            widgets.MultiChoiceGroup(
+                "group", "Group", (ui.semantic.Choice("one", "One"), ui.semantic.Choice("two", "Two"))
+            ),
+        ),
+    ).build_component()
+
+
+def _ranked() -> ui.Component[DiscordTarget]:
+    return widgets.RankedList(("A", "B", "C"), key="ranked", label=str, value=len, page_size=2).build_component()
+
+
+def _wizard() -> ui.Component[DiscordTarget]:
+    return widgets.Wizard("Wizard", (widgets.WizardStep("value", "Value", _form()),), review=True)
+
+
+def _agreement() -> ui.Component[DiscordTarget]:
+    return widgets.Agreement("Approve?", (widgets.AgreementParticipant("1", "One"),))
+
+
+WIDGETS: tuple[tuple[str, Callable[[], ui.Component[DiscordTarget]]], ...] = (
     ("decision", _decision),
     ("collection", _collection),
     ("editor", _editor),
@@ -80,7 +86,7 @@ WIDGETS: tuple[tuple[str, Callable[[], sl.Component[DiscordTarget]]], ...] = (
 )
 
 
-def _pagers(tree: tuple[sl.semantic.AnyLayoutNode, ...]) -> list[Paged | List]:
+def _pagers(tree: tuple[ui.semantic.AnyLayoutNode, ...]) -> list[Paged | List]:
     return [node for node in engine.walk(tree) if isinstance(node, Paged | List)]
 
 
@@ -89,7 +95,7 @@ widget = pytest.mark.parametrize("build", [build for _name, build in WIDGETS], i
 
 @widget
 async def test_one_interaction_through_the_real_funnel_reaches_a_handler(
-    build: Callable[[], sl.Component[DiscordTarget]],
+    build: Callable[[], ui.Component[DiscordTarget]],
 ) -> None:
     """Dispatch a usable authored key and require successful handler execution.
 

@@ -4,8 +4,9 @@ from typing import Any, cast, override
 
 import discord
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
+from squid_ui.ext.discord import Config, Presented, Private, Scope, Sent
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import InteractionHarness
 
@@ -18,13 +19,13 @@ class Owner:
     pass
 
 
-class Panel(sl.Component[ComponentsV2Target]):
+class Panel(ui.Component[ComponentsV2Target]):
     @override
     def render(self):
-        return sl.heading("Panel")
+        return ui.heading("Panel")
 
 
-def installed() -> tuple[sd.Scope[Any], InteractionHarness]:
+def installed() -> tuple[Scope[Any], InteractionHarness]:
     client = FakeClient()
     runtime = sd.install(cast(discord.Client, client))
     interaction = InteractionHarness(user_id=7)
@@ -35,44 +36,44 @@ def installed() -> tuple[sd.Scope[Any], InteractionHarness]:
 async def test_static_response_returns_sent_and_resolves_localization_once() -> None:
     calls = 0
 
-    async def localize(source: sd.contracts.RequestSource) -> sl.text.Localization:
+    async def localize(source: sd.contracts.RequestSource) -> ui.text.Localization:
         nonlocal calls
         del source
         calls += 1
-        return sl.text.Localization(locale="en-GB")
+        return ui.text.Localization(locale="en-GB")
 
     client = FakeClient()
-    runtime = sd.install(cast(discord.Client, client), sd.Config(localization=localize))
-    ui = runtime.scope(Owner())
+    runtime = sd.install(cast(discord.Client, client), Config(localization=localize))
+    scope = runtime.scope(Owner())
     interaction = InteractionHarness(user_id=7)
     cast(Any, interaction).client = client
 
-    request = await ui.request(interaction.source)
+    request = await scope.request(interaction.source)
     outcome = await request.respond("Hello", audience="personal")
 
-    assert isinstance(outcome, sd.Sent)
+    assert isinstance(outcome, Sent)
     assert calls == 1
     assert interaction.response.send_message.await_args.kwargs["content"] == "Hello"
     assert interaction.response.send_message.await_args.kwargs["ephemeral"] is True
 
 
 async def test_live_response_returns_typed_presentation_and_tracks_owner() -> None:
-    ui, interaction = installed()
+    scope, interaction = installed()
     panel = Panel()
 
-    request = await ui.request(interaction.source)
+    request = await scope.request(interaction.source)
     outcome = await request.respond(panel)
 
-    assert isinstance(outcome, sd.Presented)
+    assert isinstance(outcome, Presented)
     assert outcome.component is panel
-    await ui.close()
+    await scope.close()
     assert outcome.root.finished
 
 
 async def test_private_interaction_is_ephemeral() -> None:
-    ui, interaction = installed()
+    scope, interaction = installed()
 
-    request = await ui.request(interaction.source)
-    await request.respond("Secret", audience=sd.Private("sensitive"))
+    request = await scope.request(interaction.source)
+    await request.respond("Secret", audience=Private("sensitive"))
 
     assert interaction.response.send_message.await_args.kwargs["ephemeral"] is True

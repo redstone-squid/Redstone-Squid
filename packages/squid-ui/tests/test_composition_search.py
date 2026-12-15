@@ -3,7 +3,7 @@ from itertools import product
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.content.assets import Asset
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
@@ -21,7 +21,7 @@ from squid_ui.planning.semantic_index import semantic_graph
 from squid_ui.target_types import RenderTarget
 
 
-def occurrence(node: sl.Renderable[RenderTarget, object]) -> SemanticOccurrence[RenderTarget]:
+def occurrence(node: ui.Renderable[RenderTarget, object]) -> SemanticOccurrence[RenderTarget]:
     graph = semantic_graph(node)
     root = next(reference for reference, unit in graph.units.items() if unit.parent is None)
     return SemanticOccurrence(OccurrenceId(("root",)), graph, root)
@@ -33,9 +33,9 @@ def finish[R, B, P, C](built: BuiltComposition[R, B, P], context: PlanningContex
 
 
 def test_joint_sibling_pages_are_certified_and_cursor_independent() -> None:
-    node = sl.stack(
+    node = ui.stack(
         *(
-            sl.paginated(*(sl.paragraph(text, key=str(i)) for i, text in enumerate(values)), key=key, title=key)
+            ui.paginated(*(ui.paragraph(text, key=str(i)) for i, text in enumerate(values)), key=key, title=key)
             for key, values in (("left", ("a" * 12, "b" * 12, "c")), ("right", ("d" * 12, "e" * 12, "f")))
         ),
         key="root",
@@ -59,9 +59,9 @@ def test_joint_sibling_pages_are_certified_and_cursor_independent() -> None:
 
 
 def test_nested_regions_only_certify_visible_combinations() -> None:
-    node = sl.paginated(
-        sl.paginated(sl.paragraph("a"), sl.paragraph("b"), key="inner", title="Inner"),
-        sl.paragraph("c"),
+    node = ui.paginated(
+        ui.paginated(ui.paragraph("a"), ui.paragraph("b"), key="inner", title="Inner"),
+        ui.paragraph("c"),
         key="outer",
         title="Outer",
     )
@@ -80,7 +80,7 @@ def test_nested_regions_only_certify_visible_combinations() -> None:
 
 def test_empty_region_is_valid_and_impossible_atom_is_infeasible() -> None:
     empty = search_composition(
-        occurrence(sl.paginated(key="empty", title="Empty")),
+        occurrence(ui.paginated(key="empty", title="Empty")),
         V2CompositionRules[RenderTarget](),
         PlanningContext(WorkBudget(1000)),
         finalize=finish,
@@ -88,7 +88,7 @@ def test_empty_region_is_valid_and_impossible_atom_is_infeasible() -> None:
     assert len(empty.allocation.pages) == 1
     with pytest.raises(CompositionInfeasibleError):
         search_composition(
-            occurrence(sl.paginated(sl.paragraph("x" * 100), key="r", title="R")),
+            occurrence(ui.paginated(ui.paragraph("x" * 100), key="r", title="R")),
             V2CompositionRules[RenderTarget](V2Limits(total_text=10)),
             PlanningContext(WorkBudget(10000)),
             finalize=finish,
@@ -97,20 +97,20 @@ def test_empty_region_is_valid_and_impossible_atom_is_infeasible() -> None:
 
 def preferred_region(
     key: str, preferences: tuple[int, ...] = (0, 1, 2), *, reverse: bool = False
-) -> sl.Renderable[RenderTarget, object]:
+) -> ui.Renderable[RenderTarget, object]:
     values = ("a" * 9, "b" * 6, "c" * 3)
     choices = tuple(
-        sl.presentations.alternative(
-            sl.paragraph(value, key="text"),
+        ui.presentations.alternative(
+            ui.paragraph(value, key="text"),
             key=str(i),
-            fidelity=sl.presentations.equivalent(),
+            fidelity=ui.presentations.equivalent(),
             preference=preferences[i],
         )
         for i, value in enumerate(values)
     )
-    return sl.paginated(
-        sl.presentations.alternatives(
-            *(reversed(choices) if reverse else choices), content=sl.paragraph(values[0], key="text"), key="choice"
+    return ui.paginated(
+        ui.presentations.alternatives(
+            *(reversed(choices) if reverse else choices), content=ui.paragraph(values[0], key="text"), key="choice"
         ),
         key=key,
         title=key,
@@ -120,7 +120,7 @@ def preferred_region(
 @pytest.mark.parametrize("preferences", [(0, 1, 2), (0, 10, 20)])
 @pytest.mark.parametrize("reverse", [False, True])
 def test_fair_compromise_matches_independent_ordinal_oracle(preferences: tuple[int, ...], reverse: bool) -> None:
-    node = sl.stack(
+    node = ui.stack(
         preferred_region("a", preferences, reverse=reverse),
         preferred_region("b", preferences, reverse=reverse),
         key="root",
@@ -151,10 +151,10 @@ def test_fair_compromise_matches_independent_ordinal_oracle(preferences: tuple[i
 
 def test_partitions_match_exhaustive_multiaxis_oracle() -> None:
     lengths = ((90, 30, 70), (40, 80))
-    node = sl.stack(
+    node = ui.stack(
         *(
-            sl.paginated(
-                *(sl.paragraph("x" * size, key=str(i)) for i, size in enumerate(sizes)),
+            ui.paginated(
+                *(ui.paragraph("x" * size, key=str(i)) for i, size in enumerate(sizes)),
                 key=str(region),
                 title=str(region),
             )
@@ -207,9 +207,9 @@ def test_partitions_match_exhaustive_multiaxis_oracle() -> None:
 
 
 def test_resource_conflicts_only_reject_pages_where_uses_coexist() -> None:
-    asset = sl.file(b"a", filename="first.schem")
+    asset = ui.file(b"a", filename="first.schem")
     changed = replace(asset, name="second.schem")
-    node = sl.paginated(sl.download(asset, key="a"), sl.download(changed, key="b"), key="r", title="R")
+    node = ui.paginated(ui.download(asset, key="a"), ui.download(changed, key="b"), key="r", title="R")
     result = search_composition(
         occurrence(node),
         V2CompositionRules[RenderTarget](),
@@ -225,28 +225,28 @@ def test_resource_conflicts_only_reject_pages_where_uses_coexist() -> None:
 
 @pytest.mark.parametrize(("char_limit", "component_limit", "priority"), [(12, 4, 0), (12, 4, 2), (15, 2, 0), (9, 3, 0)])
 def test_text_flow_matches_every_fixed_assignment(char_limit: int, component_limit: int, priority: int) -> None:
-    source = sl.stack(sl.paragraph("aaa", key="a"), sl.paragraph("bbb", key="b"), key="both")
+    source = ui.stack(ui.paragraph("aaa", key="a"), ui.paragraph("bbb", key="b"), key="both")
     # Equivalent and lossy options can have the same size, with different source identities.
     options = (
-        sl.presentations.alternative(
-            sl.stack(sl.paragraph("aaaa", key="a"), sl.paragraph("bbbbb", key="b"), key="both"),
+        ui.presentations.alternative(
+            ui.stack(ui.paragraph("aaaa", key="a"), ui.paragraph("bbbbb", key="b"), key="both"),
             key="full",
-            fidelity=sl.presentations.equivalent(),
+            fidelity=ui.presentations.equivalent(),
         ),
-        sl.presentations.alternative(source, key="medium", preference=10, fidelity=sl.presentations.equivalent()),
+        ui.presentations.alternative(source, key="medium", preference=10, fidelity=ui.presentations.equivalent()),
         *(
-            sl.presentations.alternative(
-                sl.paragraph("xxx", key=keep),
+            ui.presentations.alternative(
+                ui.paragraph("xxx", key=keep),
                 key=keep,
                 preference=20,
-                fidelity=sl.presentations.losses(sl.presentations.omit(drop)),
+                fidelity=ui.presentations.losses(ui.presentations.omit(drop)),
             )
             for keep, drop in (("a", "b"), ("b", "a"))
         ),
     )
-    left = replace(sl.presentations.alternatives(*options, content=source, key="left"), priority=priority)
-    right = sl.presentations.alternatives(*reversed(options), content=source, key="right")
-    root = occurrence(sl.stack(right, left, key="body"))
+    left = replace(ui.presentations.alternatives(*options, content=source, key="left"), priority=priority)
+    right = ui.presentations.alternatives(*reversed(options), content=source, key="right")
+    root = occurrence(ui.stack(right, left, key="body"))
     limits = V2Limits(total_text=char_limit, total_components=component_limit)
     rules = V2CompositionRules[RenderTarget](limits)
 

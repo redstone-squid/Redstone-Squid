@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.slack
 from squid_ui.ext.slack import scene as slack_scene
 from squid_ui.ext.slack.limits import SlackAxis
@@ -32,21 +32,21 @@ async def _submitted(_event: SubmitEvent) -> None: ...
 
 def test_message_compiles_text_actions_dates_and_accessible_fallback() -> None:
     instant = datetime(2026, 8, 29, 12, 30, tzinfo=UTC)
-    result = sl.planning.plan(
-        sl.stack(
-            sl.heading("Build **review**"),
-            sl.paragraph("See [docs](https://example.invalid/docs) & stay safe"),
-            sl.timestamp(instant),
-            sl.choices(
-                sl.choice("Approved", key="yes", description="Notify <reviewers> & publish"),
-                sl.choice("Rejected", key="no"),
+    result = ui.planning.plan(
+        ui.stack(
+            ui.heading("Build **review**"),
+            ui.paragraph("See [docs](https://example.invalid/docs) & stay safe"),
+            ui.timestamp(instant),
+            ui.choices(
+                ui.choice("Approved", key="yes", description="Notify <reviewers> & publish"),
+                ui.choice("Rejected", key="no"),
                 key="status",
                 placeholder="Set status",
                 on_change=_ignore,
             ),
-            sl.actions(
-                sl.action("Approve", _pressed, key="approve", tone=sl.Tone.SUCCESS),
-                sl.link("Source", "https://example.invalid/source", key="source"),
+            ui.actions(
+                ui.action("Approve", _pressed, key="approve", tone=ui.Tone.SUCCESS),
+                ui.link("Source", "https://example.invalid/source", key="source"),
                 key="actions",
                 overflow="menu",
             ),
@@ -74,11 +74,11 @@ def test_message_compiles_text_actions_dates_and_accessible_fallback() -> None:
 def test_slack_picker_pages_at_the_native_option_limit() -> None:
     limit = MESSAGE.limits.components.select_options
     keys = [str(i) for i in range(limit + 1)]
-    picker = sl.choices(*(sl.choice(key, key=key) for key in keys), key="pick", on_change=_ignore)
-    result = sl.planning.plan(picker, target=MESSAGE)
+    picker = ui.choices(*(ui.choice(key, key=key) for key in keys), key="pick", on_change=_ignore)
+    result = ui.planning.plan(picker, target=MESSAGE)
 
     assert result.scene.pagers[0].pages == 2
-    region = sl.planning.OccurrenceId(("root", "pick"))
+    region = ui.planning.OccurrenceId(("root", "pick"))
     seen = []
     for index in range(2):
         page = retained_allocation(result).select({region: index})
@@ -97,10 +97,10 @@ def test_slack_picker_pages_at_the_native_option_limit() -> None:
 @pytest.mark.parametrize("shared", [False, True])
 def test_message_form_is_a_modal_trigger_button_with_form_binding(shared: bool) -> None:
     spec = forms.FormSpec("Edit build", (forms.TextField("Name", "name"),))
-    result = sl.planning.plan(
-        sl.form_trigger("Edit", spec, key="edit", on_submit=_submitted),
+    result = ui.planning.plan(
+        ui.form_trigger("Edit", spec, key="edit", on_submit=_submitted),
         target=MESSAGE,
-        composition=sl.planning.CompositionOptions(automatic=True) if shared else None,
+        composition=ui.planning.CompositionOptions(automatic=True) if shared else None,
     )
 
     assert len(result.scene.body.blocks) == 1
@@ -110,13 +110,13 @@ def test_message_form_is_a_modal_trigger_button_with_form_binding(shared: bool) 
 
 
 def test_block_reservation_and_strict_degradation() -> None:
-    document = sl.stack(*(sl.paragraph(f"Block {index}").optional() for index in range(3)))
-    result = sl.planning.plan(document, target=MESSAGE, reservation=ResourceCost({SlackAxis.BLOCKS: 49}))
+    document = ui.stack(*(ui.paragraph(f"Block {index}").optional() for index in range(3)))
+    result = ui.planning.plan(document, target=MESSAGE, reservation=ResourceCost({SlackAxis.BLOCKS: 49}))
 
     assert len(result.scene.body.blocks) == 1
     assert any(event.severity is PlanSeverity.DEGRADATION for event in result.report.events)
     with pytest.raises(CompositionInfeasibleError):
-        sl.planning.plan(
+        ui.planning.plan(
             document,
             target=MESSAGE,
             reservation=ResourceCost({SlackAxis.BLOCKS: 49}),
@@ -126,8 +126,8 @@ def test_block_reservation_and_strict_degradation() -> None:
 
 def test_slack_keeps_literal_markdown_punctuation_literal() -> None:
     name = "*Ada*"
-    value = sl.md_tr(t"Hello **{name}**", key="hello")
-    result = sl.planning.plan(sl.fallback(sl.paragraph(value), sl.paragraph("Hello *Ada*")), target=MESSAGE)
+    value = ui.md_tr(t"Hello **{name}**", key="hello")
+    result = ui.planning.plan(ui.fallback(ui.paragraph(value), ui.paragraph("Hello *Ada*")), target=MESSAGE)
     section = result.scene.body.blocks[0]
     assert isinstance(section, slack_scene.SlackSection)
     assert section.text is not None

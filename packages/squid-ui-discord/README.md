@@ -21,32 +21,33 @@ Install one runtime on each Discord client, then enter application code through 
 a declarative screen:
 
 ```python
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
+from squid_ui.ext.discord import Request, Screen
 
 
 runtime = sd.install(bot)
 
 
-class Counter(sd.Screen):
-    count: int = sl.state(0)
+class Counter(Screen):
+    count: int = ui.state(0)
 
-    def render(self) -> sl.LayoutNode:
-        return sl.section(
-            sl.paragraph(str(self.count)),
-            sl.action_row(
-                sl.action("Add", self.add, key="add"),
+    def render(self) -> ui.LayoutNode:
+        return ui.section(
+            ui.paragraph(str(self.count)),
+            ui.action_row(
+                ui.action("Add", self.add, key="add"),
                 key="counter-actions",
             ),
             title="Counter",
         )
 
-    async def add(self, event: sl.PressEvent) -> None:
+    async def add(self, event: ui.PressEvent) -> None:
         self.count += 1
 
 
 @sd.command()
-async def counter(request: sd.Request) -> Counter:
+async def counter(request: Request) -> Counter:
     return Counter()
 
 
@@ -68,20 +69,21 @@ Python parameter name. Types and defaults stay in the handler signature:
 
 ```python
 from squid_i18n import tr
+from squid_ui.ext.discord import Choice, Option
 
 
 @sd.command(
     name=tr(t"lookup-name = lookup"),
     description=tr(t"lookup-help = Look up a build"),
     options={
-        "kind": sd.Option(
+        "kind": Option(
             name=tr(t"lookup-kind-name = kind"),
             description=tr(t"lookup-kind-help = Build category"),
-            choices=[sd.Choice("door", tr(t"lookup-door = Door"))],
+            choices=[Choice("door", tr(t"lookup-door = Door"))],
         ),
     },
 )
-async def lookup(request: sd.Request, kind: str = "door") -> str:
+async def lookup(request: Request, kind: str = "door") -> str:
     return kind
 ```
 

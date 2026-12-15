@@ -2,8 +2,8 @@
 
 import pytest
 
-import squid_ui as sl
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid_reactivity import transaction
 from squid_ui import testing as engine
 from squid_ui.authoring.semantic import FormTrigger
@@ -12,15 +12,15 @@ from squid_ui_widgets import testing as wt
 from squid_ui_widgets.machines.wizard import Wizard as WizardMachine
 
 
-def _form(title: str, key: str) -> sl.forms.FormSpec:
-    return sl.forms.FormSpec(title, (sl.forms.TextField(key=key, label=key.title()),))
+def _form(title: str, key: str) -> ui.forms.FormSpec:
+    return ui.forms.FormSpec(title, (ui.forms.TextField(key=key, label=key.title()),))
 
 
-def _steps(answers: sp.WizardAnswers):
-    yield sp.WizardStep("kind", "Kind", _form("Choose kind", "kind"))
+def _steps(answers: widgets.WizardAnswers):
+    yield widgets.WizardStep("kind", "Kind", _form("Choose kind", "kind"))
     if answers.get("kind", {}).get("kind") == "advanced":
-        yield sp.WizardStep("detail", "Detail", _form("Add detail", "detail"))
-    yield sp.WizardStep("review", "Review", sl.paragraph("Review answers"))
+        yield widgets.WizardStep("detail", "Detail", _form("Add detail", "detail"))
+    yield widgets.WizardStep("review", "Review", ui.paragraph("Review answers"))
 
 
 def test_branch_flip_retains_orphans_but_finish_collects_only_live_steps() -> None:
@@ -40,18 +40,20 @@ def test_branch_flip_retains_orphans_but_finish_collects_only_live_steps() -> No
     state = wizard.transition(state, "back")
     state = wizard.transition(state, "submit:kind", submitted={"kind": "advanced"})
     assert state.current == "detail"
-    harness = wt.driving(sp.Wizard("Build", _steps, initial_state=state))
+    harness = wt.driving(widgets.Wizard("Build", _steps, initial_state=state))
 
     assert engine.find(harness.nodes, FormTrigger).spec.prefill == {"detail": "kept"}
 
 
 async def test_the_last_form_finishes_once_with_the_live_answers() -> None:
-    completed: list[sp.WizardAnswers] = []
+    completed: list[widgets.WizardAnswers] = []
 
-    async def finish(_event: sp.TransitionEvent[sp.WizardState], answers: sp.WizardAnswers) -> None:
+    async def finish(_event: widgets.TransitionEvent[widgets.WizardState], answers: widgets.WizardAnswers) -> None:
         completed.append(answers)
 
-    harness = wt.driving(sp.Wizard("One", (sp.WizardStep("name", "Name", _form("Name", "name")),), on_finish=finish))
+    harness = wt.driving(
+        widgets.Wizard("One", (widgets.WizardStep("name", "Name", _form("Name", "name")),), on_finish=finish)
+    )
 
     await harness.submit("wizard.name", {"name": "Ada"})
 
@@ -59,14 +61,14 @@ async def test_the_last_form_finishes_once_with_the_live_answers() -> None:
     assert completed == [{"name": {"name": "Ada"}}]
 
 
-def _review_steps(answers: sp.WizardAnswers):
-    yield sp.WizardStep("name", "Name", _form("Name", "name"))
-    yield sp.WizardStep("kind", "Kind", _form("Kind", "kind"))
+def _review_steps(answers: widgets.WizardAnswers):
+    yield widgets.WizardStep("name", "Name", _form("Name", "name"))
+    yield widgets.WizardStep("kind", "Kind", _form("Kind", "kind"))
     if answers.get("kind", {}).get("kind") == "advanced":
-        yield sp.WizardStep("detail", "Detail", _form("Detail", "detail"))
+        yield widgets.WizardStep("detail", "Detail", _form("Detail", "detail"))
 
 
-def _answer(wizard: WizardMachine, state: sp.WizardState, step: str, value: str) -> sp.WizardState:
+def _answer(wizard: WizardMachine, state: widgets.WizardState, step: str, value: str) -> widgets.WizardState:
     return wizard.transition(state, f"submit:{step}", submitted={step: value})
 
 
@@ -91,12 +93,14 @@ def test_a_jumped_edit_returns_to_review_rather_than_marching_on() -> None:
 
 
 async def test_finishing_from_the_review_screen_happens_once() -> None:
-    completed: list[sp.WizardAnswers] = []
+    completed: list[widgets.WizardAnswers] = []
 
-    async def finish(_event: sp.TransitionEvent[sp.WizardState], answers: sp.WizardAnswers) -> None:
+    async def finish(_event: widgets.TransitionEvent[widgets.WizardState], answers: widgets.WizardAnswers) -> None:
         completed.append(dict(answers))
 
-    wizard = sp.Wizard("One", (sp.WizardStep("name", "Name", _form("Name", "name")),), review=True, on_finish=finish)
+    wizard = widgets.Wizard(
+        "One", (widgets.WizardStep("name", "Name", _form("Name", "name")),), review=True, on_finish=finish
+    )
     harness = wt.driving(wizard)
 
     await harness.submit("wizard.name", {"name": "Ada"})
@@ -112,16 +116,16 @@ async def test_finishing_from_the_review_screen_happens_once() -> None:
 
 async def test_finish_failure_rolls_back_answers_and_allows_retry() -> None:
     fail = True
-    observed: list[sp.WizardState] = []
+    observed: list[widgets.WizardState] = []
 
-    async def finish(event: sp.TransitionEvent[sp.WizardState], answers: sp.WizardAnswers) -> None:
+    async def finish(event: widgets.TransitionEvent[widgets.WizardState], answers: widgets.WizardAnswers) -> None:
         assert answers == {"name": {"name": "Ada"}}
         assert wizard.machine_state == event.state
         observed.append(event.state)
         if fail:
             raise RuntimeError("save failed")
 
-    wizard = sp.Wizard("One", (sp.WizardStep("name", "Name", _form("Name", "name")),), on_finish=finish)
+    wizard = widgets.Wizard("One", (widgets.WizardStep("name", "Name", _form("Name", "name")),), on_finish=finish)
     harness = wt.driving(wizard)
     initial = wizard.machine_state
 

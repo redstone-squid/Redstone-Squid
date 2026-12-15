@@ -5,7 +5,7 @@ import asyncio
 import anyio
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_reactivity import transaction
 from squid_ui.sources import Batch, Position, SourceCapabilities, list_source
 from squid_ui_widgets.browsing import BrowseSession
@@ -18,7 +18,7 @@ async def settle[ItemT](session: BrowseSession[ItemT]) -> None:
 
 
 async def test_item_steps_cross_windows_and_back_returns_to_the_containing_window() -> None:
-    session = BrowseSession(list_source(("a", "b", "c")), identity=str, pagination=sl.pages.auto(size=2))
+    session = BrowseSession(list_source(("a", "b", "c")), identity=str, pagination=ui.pages.auto(size=2))
     await settle(session)
     session.open("a", revision=session.revision)
     session.move("next-item", revision=session.revision)
@@ -61,7 +61,7 @@ class HeldSource:
 @pytest.mark.parametrize("replacement", ["back", "reset"])
 async def test_a_late_result_cannot_reopen_detail_or_replace_a_new_collection(replacement: str) -> None:
     source = HeldSource()
-    session = BrowseSession(source, identity=str, pagination=sl.pages.auto(size=1))
+    session = BrowseSession(source, identity=str, pagination=ui.pages.auto(size=1))
     await settle(session)
     session.open("a", revision=session.revision)
     session.move("next-item", revision=session.revision)
@@ -80,7 +80,7 @@ async def test_a_late_result_cannot_reopen_detail_or_replace_a_new_collection(re
 
 
 async def test_a_rolled_back_navigation_action_does_not_start_work() -> None:
-    session = BrowseSession(list_source(("a", "b")), identity=str, pagination=sl.pages.auto(size=1))
+    session = BrowseSession(list_source(("a", "b")), identity=str, pagination=ui.pages.auto(size=1))
     await settle(session)
     before = session.snapshot
     with pytest.raises(RuntimeError, match="rollback"), transaction():
@@ -114,7 +114,7 @@ async def test_refresh_retains_the_detail_visit_until_the_focused_item_is_remove
 
 
 async def test_numbered_seek_past_a_window_source_end_loads_the_complete_last_page() -> None:
-    session = BrowseSession(list_source(("a", "b", "c", "d")), identity=str, pagination=sl.pages.numbered(size=2))
+    session = BrowseSession(list_source(("a", "b", "c", "d")), identity=str, pagination=ui.pages.numbered(size=2))
     await settle(session)
     session.go_to_page(99)
     await settle(session)

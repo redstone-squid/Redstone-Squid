@@ -2,9 +2,9 @@
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
-import squid_ui_widgets as sp
+import squid_ui_widgets as widgets
 from squid_i18n import Localization, Text, resolve_text, source_text, tr
 from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord.form_planning import FieldPlan, StaticTextPlan, plan_form
@@ -17,7 +17,7 @@ def test_semantic_and_discord_factories_normalize_text() -> None:
     name = "*Ann*"
     template = t"Hello {name}"
     values = (
-        sl.paragraph(template).content,
+        ui.paragraph(template).content,
         sd.v2.text(template).content,
         sd.v2.heading(template).content,
         sd.v2.footer(template).content,
@@ -51,8 +51,8 @@ def test_forms_and_widgets_render_template_inputs_in_the_requested_locale() -> N
     field = TextField(template, key="name", placeholder=template, description=template)
     spec = FormSpec(template, (FormText(template), field))
     option = ChoiceOption("name", template, "name", description=template)
-    entry = sp.MenuEntry(template, template)
-    menu = sp.Menu(template, (entry,))
+    entry = widgets.MenuEntry(template, template)
+    menu = widgets.Menu(template, (entry,))
     french = Localization("fr", ("hello = Bonjour",))
     for value in (spec.title, field.label, field.placeholder, field.description, option.label, entry.label, menu.title):
         assert value is not None
@@ -70,11 +70,11 @@ def test_forms_and_widgets_render_template_inputs_in_the_requested_locale() -> N
 
 @pytest.mark.parametrize("direct", [False, True])
 def test_template_normalization_preserves_cache_identity_and_locale(*, direct: bool) -> None:
-    def document(name: str) -> sl.semantic.Paginated:
+    def document(name: str) -> ui.semantic.Paginated:
         greeting = tr("Hello", key="hello")
         template = t"{greeting}, {name}"
-        paragraph = sl.semantic.Paragraph(template) if direct else sl.paragraph(template)
-        return sl.paginated(paragraph, key="notices")
+        paragraph = ui.semantic.Paragraph(template) if direct else ui.paragraph(template)
+        return ui.paginated(paragraph, key="notices")
 
     cache = PartitionHintCache()
     french = Localization("fr", ("hello = Bonjour",))
@@ -91,6 +91,6 @@ def test_template_normalization_preserves_cache_identity_and_locale(*, direct: b
 def test_existing_text_and_absent_labels_are_preserved() -> None:
     label = tr("Hello", key="hello")
     assert sd.v2.text(label).content is label
-    assert sl.paragraph(label).content is label
+    assert ui.paragraph(label).content is label
     assert sd.v2.link_button(None, "https://example.org").label is None
     assert TextField(key="name").label is None

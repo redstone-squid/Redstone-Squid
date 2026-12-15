@@ -15,7 +15,7 @@ from typing import override
 import anyio
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord
 from squid_storage import ClaimToken
 from squid_ui.ext.discord import Everyone, SessionKey, SessionManager
@@ -48,16 +48,16 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import delivered_to, message_harness
 
 
-class Counter(sl.Component[ComponentsV2Target]):
-    count: int = sl.state(0, persist=True)
+class Counter(ui.Component[ComponentsV2Target]):
+    count: int = ui.state(0, persist=True)
 
     @override
     def render(self):
         return Text(f"count {self.count}")
 
 
-class HiddenDraft(sl.Component[ComponentsV2Target]):
-    advanced: bool = sl.state(False, persist=True)
+class HiddenDraft(ui.Component[ComponentsV2Target]):
+    advanced: bool = ui.state(False, persist=True)
 
     @override
     def render(self):

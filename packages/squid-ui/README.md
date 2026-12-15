@@ -12,27 +12,27 @@ This is an alpha release. The scene protocol is versioned, but the Python API ma
 1.0.
 
 ```python
-import squid_ui as sl
+import squid_ui as ui
 
 
-class Counter(sl.Component):
-    count: int = sl.state(0)
+class Counter(ui.Component):
+    count: int = ui.state(0)
 
-    def render(self) -> sl.LayoutNode:
-        return sl.section(
-            sl.paragraph(str(self.count)),
-            sl.action_row(
-                sl.action("Add", self.add, key="add"),
+    def render(self) -> ui.LayoutNode:
+        return ui.section(
+            ui.paragraph(str(self.count)),
+            ui.action_row(
+                ui.action("Add", self.add, key="add"),
                 key="counter-actions",
             ),
             title="Counter",
         )
 
-    async def add(self, event: sl.PressEvent) -> None:
+    async def add(self, event: ui.PressEvent) -> None:
         self.count += 1
 ```
 
-For reusable state and behavior without rendering, extend `sl.Reactive`. `Component` already
+For reusable state and behavior without rendering, extend `ui.Reactive`. `Component` already
 extends it. A model can contain state, computed properties, resources, operations, and other models.
 Pass the same instance to components that should share it; the runtime automatically follows the
 fields each render reads. Models need no bus, scope, or `super().__init__()` call. See
@@ -48,11 +48,11 @@ Install `squid-ui-html` to plan a portable document as native HTML:
 ```python
 import squid_ui.ext.html
 
-document = sl.section(
-    sl.paragraph("**Compact**, semantic, and accessible."),
+document = ui.section(
+    ui.paragraph("**Compact**, semantic, and accessible."),
     title="Build details",
 )
-planned = sl.planning.plan(document, target=squid_ui.ext.html.target())
+planned = ui.planning.plan(document, target=squid_ui.ext.html.target())
 fragment = squid_ui.ext.html.Renderer().draw(planned.scene, plan=planned)
 ```
 
@@ -68,7 +68,7 @@ pip install squid-ui==0.1.0a1
 
 For component-owned subscriptions and background work, install `squid-ui[services]`.
 Use `self.own(service)` for a private `ManagedService` or `self.install(ServiceClass)` to
-share it with descendants. Read the service with `sl.use(ServiceClass)` during render
+share it with descendants. Read the service with `ui.use(ServiceClass)` during render
 or `event.use(ServiceClass)` in the control's handler. A supervised `UIExecutionHost`
 runs `run()` on committed mount and awaits cleanup on unmount.
 Ordinary state and rendering do not require this optional AnyIO backend. The Discord package
@@ -86,7 +86,7 @@ without a listener or delivery runtime.
 
 ## Render factories
 
-Import `squid_ui as sl` and use the factories directly in `render()`.
+Import `squid_ui as ui` and use the factories directly in `render()`.
 
 | What you want to describe | Factories |
 | --- | --- |
@@ -103,17 +103,17 @@ with its own Previous and Next controls.
 
 ## Passing interactions to components
 
-Use `sl.command` when a component should place a control and the caller
-should decide when it can run. Accept `sl.CommandLike[EventT]` to also
+Use `ui.command` when a component should place a control and the caller
+should decide when it can run. Accept `ui.CommandLike[EventT]` to also
 allow a plain callback. Forward the value intact to the control factory.
 
 ```python
-def toolbar[ContextT](save: sl.CommandLike[sl.PressEvent[ContextT]]):
-    return sl.action_row(sl.action("Save draft", save, key="save"), key="draft")
+def toolbar[ContextT](save: ui.CommandLike[ui.PressEvent[ContextT]]):
+    return ui.action_row(ui.action("Save draft", save, key="save"), key="draft")
 
 
 def render(self):
-    return toolbar(sl.command(self.save, guard=sl.guards.once(), busy=sl.interactions.BusySpec()))
+    return toolbar(ui.command(self.save, guard=ui.guards.once(), busy=ui.interactions.BusySpec()))
 ```
 
 Actions, toggles, choices, ratings, entity pickers, navigation, details and
@@ -121,8 +121,8 @@ items accept commands. On Discord a guard sees the incoming press or
 selection before the handler receives its typed event. Buttons for one
 choice set share a guard ledger. A confirmation expires if the binding
 changes before approval. For a history label independent of the display
-label, pass `record=self.history, label="Rename"` to `sl.command`.
-For a custom toolbar, build `sl.HistoryControls(self.history)` during
+label, pass `record=self.history, label="Rename"` to `ui.command`.
+For a custom toolbar, build `ui.HistoryControls(self.history)` during
 render. See [composable undo and redo](../../docs/plans/squid-ui-history.md)
 to record selected values across several components.
 
@@ -134,41 +134,41 @@ cannot declare a guard or busy indicator.
 ## Component lifetime
 
 For shared layout, construct a `StatelessComponent` directly in `render()`, for example
-`sl.stack(Greeting(self.name), self.editor)`. It shares the parent's control keys and can
+`ui.stack(Greeting(self.name), self.editor)`. It shares the parent's control keys and can
 read reactive values and shared context. Keep state, resources and lifecycle hooks on the parent.
 
 ```python
 @dataclass(frozen=True)
-class Greeting(sl.StatelessComponent):
+class Greeting(ui.StatelessComponent):
     name: str
 
-    def render(self) -> sl.LayoutNode:
-        return sl.paragraph(f"Hello, {self.name}!")
+    def render(self) -> ui.LayoutNode:
+        return ui.paragraph(f"Hello, {self.name}!")
 ```
 
-Inline layout renders with its parent. Returning a `StatelessComponent` from `@sl.computed`
+Inline layout renders with its parent. Returning a `StatelessComponent` from `@ui.computed`
 caches the instance and still calls its `render()`. Use a computed property on the parent
 for expensive derivations from reactive inputs.
 
-Declare a key once, for example `title = sl.ContextKey[str]("title")`. During render,
-a component can share a value with `sl.provide(title, self.title)`. Descendants read
-`sl.use(title)` or `sl.use(title, default="Untitled")`. Read it in `render()` so each
+Declare a key once, for example `title = ui.ContextKey[str]("title")`. During render,
+a component can share a value with `ui.provide(title, self.title)`. Descendants read
+`ui.use(title)` or `ui.use(title, default="Untitled")`. Read it in `render()` so each
 placement captures the right value for its actions. Inline components can only read.
 
 Keep translated `Text` unresolved in computed values so the planner can apply the current
 language. A standalone `ComponentRuntime` captures the locale at creation. Use
-`runtime.set_context(sl.chrome.localization, localization)` to change it, or
+`runtime.set_context(ui.chrome.localization, localization)` to change it, or
 `root.localize(localization)` for a Discord message.
 
 Create and retain stateful children during setup or actions. Rendering places those instances
-directly: `return self.child` or `sl.stack(self.first, self.second)`. It cannot construct
+directly: `return self.child` or `ui.stack(self.first, self.second)`. It cannot construct
 a new `Component` or write reactive state. Each instance gets an automatic control namespace that
 survives reordering under the same parent. For a namespace stable across new instances or
 process restarts, use `child.keyed("editor")` (integer keys are also accepted).
 
 `keyed()` returns an immutable placement reference; it neither modifies the child nor copies
 its state. Keys are unique within a parent's render. To place the same instance twice under
-one parent, use distinct keys: `sl.stack(editor.keyed("left"), editor.keyed("right"))`.
+one parent, use distinct keys: `ui.stack(editor.keyed("left"), editor.keyed("right"))`.
 These placements share component state, loading, and services. Each renders in its own
 context with separate control keys and runtime-owned layout state. Mounting happens at the first delivered
 placement, and unmounting at the last removal. An instance can belong to only one runtime
@@ -181,26 +181,26 @@ preserves the same component identities and lifetimes as running it again.
 
 ## Failures and slow loads
 
-`sl.ErrorBoundary(child, fallback)` contains failures below it. When `on_load` or `render`
+`ui.ErrorBoundary(child, fallback)` contains failures below it. When `on_load` or `render`
 raises anywhere under the child, the boundary logs the error, keeps it in `boundary.error`,
 and renders `fallback(boundary)`. Use `boundary.retry` as the handler of a Retry action to
 place the child again. Errors from action handlers are not caught.
 
-`sl.Suspense(child, fallback)` stops one slow part from holding back a whole message. While
+`ui.Suspense(child, fallback)` stops one slow part from holding back a whole message. While
 the child still has `on_load` hooks or atomic resources to finish, the frontend delivers the
 fallback in its place and edits the child in when they finish. A child with nothing to load
 appears immediately. A failed load is raised to the nearest error boundary.
 
 ```python
-self.stats = sl.ErrorBoundary(sl.Suspense(BuildStats(build), sl.note("Loading stats…")), self.stats_failed)
+self.stats = ui.ErrorBoundary(ui.Suspense(BuildStats(build), ui.note("Loading stats…")), self.stats_failed)
 ```
 
 ## Package boundaries
 
 Use `squid_ui.runtime` for component lifecycle, services, presentation state, and
 history. Import transactions, topics, resource types, and reactive diagnostics from
-`squid_reactivity` or its submodules. Component declarations can use `sl.state`,
-`sl.computed`, and `sl.resource`.
+`squid_reactivity` or its submodules. Component declarations can use `ui.state`,
+`ui.computed`, and `ui.resource`.
 
 - `squid-reactivity`: transactional state and topic primitives
 - `squid-ui`: semantic UI, shared composition, runtime, and scene vocabulary

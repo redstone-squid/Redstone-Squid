@@ -14,7 +14,7 @@ import anyio
 import discord
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_reactivity import transaction
 from squid_reactivity.topics import CellAddress, LocalTopicBus
 from squid_ui import Component, PressEvent, Reactive, state
@@ -56,7 +56,7 @@ class Panel(Component[ComponentsV2Target]):
 class Writer(Component[ComponentsV2Target]):
     """Write a rendered shared cell so tests can check repainting within the same interaction."""
 
-    def __init__(self, workspace: Workspace, *, busy: sl.interactions.BusySpec | None = None, run=None) -> None:
+    def __init__(self, workspace: Workspace, *, busy: ui.interactions.BusySpec | None = None, run=None) -> None:
         self.workspace = workspace
         self.run = run
         self.busy = busy
@@ -164,7 +164,7 @@ async def test_backdated_scheduled_refresh_skips_render_planning_and_drawing(mon
         def __init__(self) -> None:
             self.renders = 0
 
-        @sl.computed
+        @ui.computed
         def even(self) -> bool:
             return (workspace.selected or 0) % 2 == 0
 
@@ -210,7 +210,7 @@ async def test_equal_computed_value_switches_the_mounts_followed_branch() -> Non
         def __init__(self) -> None:
             self.renders = 0
 
-        @sl.computed
+        @ui.computed
         def value(self) -> int:
             return values.b if values.use_b else values.a
 
@@ -405,7 +405,7 @@ async def test_reactive_observation_needs_no_topic_bus(caplog: pytest.LogCapture
 class TestSelfWrites:
     """A mount that writes a cell it renders repaints in the click, not one edit later."""
 
-    def panel(self, *, busy: sl.interactions.BusySpec | None = None, run=None) -> tuple[Workspace, Writer, MessageRoot]:
+    def panel(self, *, busy: ui.interactions.BusySpec | None = None, run=None) -> tuple[Workspace, Writer, MessageRoot]:
         bus = LocalTopicBus()
         workspace = Workspace()
         panel = Writer(workspace, busy=busy, run=run)
@@ -477,7 +477,7 @@ class TestSelfWrites:
     async def test_a_feedback_action_does_not_flash_the_stale_scene(self) -> None:
         """Completing a busy action must show its new state rather than restore the earlier scene."""
         release = asyncio.Event()
-        workspace, _, message_root = self.panel(busy=sl.interactions.BusySpec(pending="Working…"), run=release.wait)
+        workspace, _, message_root = self.panel(busy=ui.interactions.BusySpec(pending="Working…"), run=release.wait)
         message_root.pending_after = 0
         await message_root.send(delivered_to(message_harness()))
         interaction = interaction_harness()

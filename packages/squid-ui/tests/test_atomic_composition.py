@@ -5,7 +5,7 @@ from typing import override
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_i18n import tree
 from squid_ui.authoring.presentations import AtomicNode
 from squid_ui.content.assets import Asset
@@ -126,30 +126,30 @@ class BadgeRules(V2CompositionRules[ComponentsV2Target]):
 
 def test_custom_atomic_rules_use_the_public_composition_boundary() -> None:
     rules = BadgeRules()
-    result = sl.planning.plan(Badge("badge", "Ready"), target=TARGET, composition=FixedComposition(rules))
-    assert result.scene.body.children == (discord_scene.Text("Ready", sl.text.Markup.DISCORD_MARKDOWN),)
+    result = ui.planning.plan(Badge("badge", "Ready"), target=TARGET, composition=FixedComposition(rules))
+    assert result.scene.body.children == (discord_scene.Text("Ready", ui.text.Markup.DISCORD_MARKDOWN),)
     assert rules.calls == ["prepare", "build", "validate"]
 
 
 def test_atomic_declared_cost_must_match_evaluation() -> None:
     rules = BadgeRules(cost_error=1)
     with pytest.raises(DrawInvariantError, match="atomic evaluation"):
-        sl.planning.plan(Badge("badge", "Ready"), target=TARGET, composition=FixedComposition(rules))
+        ui.planning.plan(Badge("badge", "Ready"), target=TARGET, composition=FixedComposition(rules))
     assert rules.calls == ["prepare"]
 
 
 def test_atomic_shared_resources_deduplicate_and_obey_enclosing_budgets() -> None:
-    asset = sl.file(b"data", filename="report.txt")
-    content = sl.stack(FileBadge("one", asset), FileBadge("two", asset)).budget(limits={Axis.ATTACHMENTS: 1})
-    result = sl.planning.plan(content, target=TARGET, composition=FixedComposition(BadgeRules()))
+    asset = ui.file(b"data", filename="report.txt")
+    content = ui.stack(FileBadge("one", asset), FileBadge("two", asset)).budget(limits={Axis.ATTACHMENTS: 1})
+    result = ui.planning.plan(content, target=TARGET, composition=FixedComposition(BadgeRules()))
     assert result.cost.get(Axis.ATTACHMENTS) == 1
     assert result.cost.get(Axis.COMPONENTS) == 2
     assert result.asset(asset.key) is asset
 
 
 def test_composition_search_can_split_atoms_across_pages() -> None:
-    content = sl.paginated(Badge("first", "a" * 2500), Badge("second", "b" * 2500), key="badges", title="Badges")
-    result = sl.planning.plan(content, target=TARGET, composition=AutomaticComposition(BadgeRules()))
+    content = ui.paginated(Badge("first", "a" * 2500), Badge("second", "b" * 2500), key="badges", title="Badges")
+    result = ui.planning.plan(content, target=TARGET, composition=AutomaticComposition(BadgeRules()))
 
     assert result.certificate is CertificateScope.FAMILY
     (region,) = retained_allocation(result).regions.values()

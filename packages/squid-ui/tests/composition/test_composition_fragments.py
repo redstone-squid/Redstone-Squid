@@ -1,6 +1,6 @@
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.authoring.presentations import ref
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
@@ -31,9 +31,9 @@ from squid_ui.target_types import RenderTarget
 def check_table_fragments[ResourceT, BodyT, PreparationT](
     rules: TargetRules[RenderTarget, Realization, ResourceT, BodyT, PreparationT], form: str
 ) -> None:
-    table = sl.table(
-        sl.columns(sl.column("Name", key="name")),
-        *(sl.table_row(f"Row {i}", key=str(i)) for i in range(3)),
+    table = ui.table(
+        ui.columns(ui.column("Name", key="name")),
+        *(ui.table_row(f"Row {i}", key=str(i)) for i in range(3)),
         key="table",
     )
     context = PlanningContext(WorkBudget(1000))
@@ -62,15 +62,15 @@ def test_table_continuations_on_three_targets() -> None:
 
 
 def test_wrappers_preserve_legal_breaks_and_repeated_chrome() -> None:
-    node = sl.paginated(
-        sl.stack(sl.paragraph("A"), sl.paragraph("B")).unbreakable(),
-        sl.paragraph("C").keep_with_next(),
-        sl.paragraph("D"),
-        sl.paragraph("E"),
+    node = ui.paginated(
+        ui.stack(ui.paragraph("A"), ui.paragraph("B")).unbreakable(),
+        ui.paragraph("C").keep_with_next(),
+        ui.paragraph("D"),
+        ui.paragraph("E"),
         key="region",
         title="Region",
-        header=(sl.paragraph("Header"),),
-        footer=(sl.paragraph("Footer"),),
+        header=(ui.paragraph("Header"),),
+        footer=(ui.paragraph("Footer"),),
     )
     rules, context = V2CompositionRules[RenderTarget](), PlanningContext(WorkBudget(1000))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("region"))
@@ -90,7 +90,7 @@ def test_wrappers_preserve_legal_breaks_and_repeated_chrome() -> None:
 
 
 def test_navigation_is_real_target_content() -> None:
-    node = sl.paginated(sl.paragraph("Body"), sl.paragraph("Next"), key="region", title="Region")
+    node = ui.paginated(ui.paragraph("Body"), ui.paragraph("Next"), key="region", title="Region")
     rules, context = (
         SlackCompositionRules[RenderTarget, SlackMessage](MessageSurface()),
         PlanningContext(WorkBudget(1000)),

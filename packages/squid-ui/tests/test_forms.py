@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import LIMITS, V2Limits
 from squid_ui.ext.discord.planning.discord import components_v2_target
@@ -24,11 +24,11 @@ def _target(name: str, *, capabilities: frozenset[str] = frozenset(), limits: V2
     return components_v2_target(AdapterProfile(DiscordAdapter, name, ">=1", capabilities=capabilities), limits=limits)
 
 
-class ProfileForm(sl.forms.Form):
+class ProfileForm(ui.forms.Form):
     title = "Edit profile"
-    name = sl.forms.TextField(minimum=2)
-    age = sl.forms.IntField(label="Age", minimum=13)
-    public = sl.forms.BoolField(label="Public", default=False)
+    name = ui.forms.TextField(minimum=2)
+    age = ui.forms.IntField(label="Age", minimum=13)
+    public = ui.forms.BoolField(label="Public", default=False)
 
     def __init__(self, **prefill: object) -> None:
         super().__init__(**prefill)
@@ -37,14 +37,14 @@ class ProfileForm(sl.forms.Form):
     @override
     def validate(self):
         self.validations += 1
-        return (sl.forms.FormError("Name and age cannot match."),) if self.name == str(self.age) else ()
+        return (ui.forms.FormError("Name and age cannot match."),) if self.name == str(self.age) else ()
 
 
 def test_descriptor_form_compiles_keys_labels_and_prefill() -> None:
     form = ProfileForm(name="Ada", age=36)
 
     spec = form.spec()
-    fields = [item for item in spec.items if isinstance(item, sl.forms.FormField)]
+    fields = [item for item in spec.items if isinstance(item, ui.forms.FormField)]
 
     assert spec.title == "Edit profile"
     assert [field.key for field in fields] == ["name", "age", "public"]
@@ -54,14 +54,14 @@ def test_descriptor_form_compiles_keys_labels_and_prefill() -> None:
 
 def _multi_choice(
     *, required: bool = True, minimum: int = 0, maximum: int | None = None
-) -> sl.forms.MultiChoiceField[int, Any]:
-    return sl.forms.MultiChoiceField[int, Any](
+) -> ui.forms.MultiChoiceField[int, Any]:
+    return ui.forms.MultiChoiceField[int, Any](
         key="values",
         label="Values",
         options=(
-            sl.forms.ChoiceOption("one", "One", 1),
-            sl.forms.ChoiceOption("two", "Two", 2),
-            sl.forms.ChoiceOption("three", "Three", 3),
+            ui.forms.ChoiceOption("one", "One", 1),
+            ui.forms.ChoiceOption("two", "Two", 2),
+            ui.forms.ChoiceOption("three", "Three", 3),
         ),
         required=required,
         minimum=minimum,
@@ -75,13 +75,13 @@ async def test_parse_errors_are_field_errors_and_gate_cross_field_validation() -
 
     failed = await spec.evaluate({"name": "A", "age": "young", "public": False})
 
-    assert isinstance(spec.items[0], sl.forms.FormField)
-    assert isinstance(spec.items[1], sl.forms.FormField)
-    assert tuple(error.fields for error in failed.errors if isinstance(error, sl.forms.FieldError)) == (
+    assert isinstance(spec.items[0], ui.forms.FormField)
+    assert isinstance(spec.items[1], ui.forms.FormField)
+    assert tuple(error.fields for error in failed.errors if isinstance(error, ui.forms.FieldError)) == (
         (spec.items[0],),
         (spec.items[1],),
     )
-    assert [sl.text.source_text(error.message) for error in failed.errors] == [
+    assert [ui.text.source_text(error.message) for error in failed.errors] == [
         "Enter at least 2 characters.",
         "Enter a whole number.",
     ]
@@ -96,14 +96,14 @@ async def test_parse_errors_are_field_errors_and_gate_cross_field_validation() -
 @pytest.mark.parametrize(
     ("field", "raw", "expected"),
     [
-        (sl.forms.FloatField(key="value", label="Value"), "1.5", 1.5),
-        (sl.forms.DurationField(key="value", label="Value"), "2h", 7200),
-        (sl.forms.DateField(key="value", label="Value"), "2026-08-21", date(2026, 8, 21)),
+        (ui.forms.FloatField(key="value", label="Value"), "1.5", 1.5),
+        (ui.forms.DurationField(key="value", label="Value"), "2h", 7200),
+        (ui.forms.DateField(key="value", label="Value"), "2026-08-21", date(2026, 8, 21)),
         (
-            sl.forms.ChoiceField(
+            ui.forms.ChoiceField(
                 key="value",
                 label="Value",
-                options=(sl.forms.ChoiceOption("one", "One", 1), sl.forms.ChoiceOption("two", "Two", 2)),
+                options=(ui.forms.ChoiceOption("one", "One", 1), ui.forms.ChoiceOption("two", "Two", 2)),
             ),
             "two",
             2,
@@ -111,7 +111,7 @@ async def test_parse_errors_are_field_errors_and_gate_cross_field_validation() -
     ],
 )
 async def test_typed_fields_parse_portable_values(field, raw, expected) -> None:
-    result = await sl.forms.FormSpec("Typed", (field,)).evaluate({"value": raw})
+    result = await ui.forms.FormSpec("Typed", (field,)).evaluate({"value": raw})
 
     assert result.errors == ()
     assert result.values["value"] == expected
@@ -120,45 +120,45 @@ async def test_typed_fields_parse_portable_values(field, raw, expected) -> None:
 @pytest.mark.parametrize(
     ("field", "raw", "expected"),
     [
-        (sl.forms.TimeField(key="value", label="Value"), "14:30", time(14, 30)),
+        (ui.forms.TimeField(key="value", label="Value"), "14:30", time(14, 30)),
         (
-            sl.forms.DateTimeField(key="value", label="Value"),
+            ui.forms.DateTimeField(key="value", label="Value"),
             "2026-08-22 14:30",
             datetime(2026, 8, 22, 14, 30, tzinfo=UTC),
         ),
         (
-            sl.forms.DateTimeField(key="value", label="Value", timezone=timezone(timedelta(hours=2))),
+            ui.forms.DateTimeField(key="value", label="Value", timezone=timezone(timedelta(hours=2))),
             "2026-08-22T14:30",
             datetime(2026, 8, 22, 14, 30, tzinfo=timezone(timedelta(hours=2))),
         ),
     ],
 )
 async def test_temporal_fields_parse_portable_values(field, raw, expected) -> None:
-    result = await sl.forms.FormSpec("Temporal", (field,)).evaluate({"value": raw})
+    result = await ui.forms.FormSpec("Temporal", (field,)).evaluate({"value": raw})
 
     assert result.errors == ()
     assert result.values["value"] == expected
 
 
 async def test_datetime_field_rejects_ambiguous_local_time_by_default() -> None:
-    field = sl.forms.DateTimeField(key="value", label="Value", timezone=ZoneInfo("America/New_York"))
+    field = ui.forms.DateTimeField(key="value", label="Value", timezone=ZoneInfo("America/New_York"))
 
-    result = await sl.forms.FormSpec("Temporal", (field,)).evaluate({"value": "2026-11-01 01:30"})
+    result = await ui.forms.FormSpec("Temporal", (field,)).evaluate({"value": "2026-11-01 01:30"})
 
-    assert "occurs twice" in sl.text.source_text(result.errors[0].message)
+    assert "occurs twice" in ui.text.source_text(result.errors[0].message)
 
 
 async def test_datetime_field_rejects_nonexistent_local_time_by_default() -> None:
-    field = sl.forms.DateTimeField(key="value", label="Value", timezone=ZoneInfo("America/New_York"))
+    field = ui.forms.DateTimeField(key="value", label="Value", timezone=ZoneInfo("America/New_York"))
 
-    result = await sl.forms.FormSpec("Temporal", (field,)).evaluate({"value": "2026-03-08 02:30"})
+    result = await ui.forms.FormSpec("Temporal", (field,)).evaluate({"value": "2026-03-08 02:30"})
 
-    assert "does not exist" in sl.text.source_text(result.errors[0].message)
+    assert "does not exist" in ui.text.source_text(result.errors[0].message)
 
 
 def test_zoned_datetime_field_prefill_round_trips_exact_overlap() -> None:
-    field = sl.forms.ZonedDateTimeField(timezone="America/New_York")
-    value = sl.temporal.ZonedDateTime(datetime(2026, 11, 1, 6, 30, tzinfo=UTC), "America/New_York")
+    field = ui.forms.ZonedDateTimeField(timezone="America/New_York")
+    value = ui.temporal.ZonedDateTime(datetime(2026, 11, 1, 6, 30, tzinfo=UTC), "America/New_York")
 
     prefill = field.format(value)
 
@@ -168,7 +168,7 @@ def test_zoned_datetime_field_prefill_round_trips_exact_overlap() -> None:
 
 @pytest.mark.parametrize(("keys", "checked"), [([], False), (["true"], True), ((), False), (("true",), True)])
 def test_checkbox_selection_round_trips_native_values(keys: object, checked: bool) -> None:
-    field = sl.forms.BoolField()
+    field = ui.forms.BoolField()
 
     assert field.parse(keys) is checked
     assert field.format_attempted(keys) is checked
@@ -184,10 +184,10 @@ def test_checkbox_selection_round_trips_native_values(keys: object, checked: boo
     ],
 )
 async def test_multi_choice_reports_unknown_cardinality_and_required_errors(field, raw, message) -> None:
-    result = await sl.forms.FormSpec("Many", (field,)).evaluate({"values": raw})
+    result = await ui.forms.FormSpec("Many", (field,)).evaluate({"values": raw})
 
     assert len(result.errors) == 1
-    assert message in sl.text.source_text(result.errors[0].message)
+    assert message in ui.text.source_text(result.errors[0].message)
 
 
 def test_multi_choice_prefill_round_trips_typed_values_and_keys() -> None:
@@ -197,11 +197,11 @@ def test_multi_choice_prefill_round_trips_typed_values_and_keys() -> None:
     assert field.format(["two", "one"]) == ("one", "two")
 
 
-async def _submitted(event: sl.SubmitEvent) -> None: ...
+async def _submitted(event: ui.SubmitEvent) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
-class NativeOnlyField(sl.forms.ExtensionField[str]):
+class NativeOnlyField(ui.forms.ExtensionField[str]):
     capability: ClassVar[str] = "forms.native-only"
 
     @override
@@ -211,24 +211,24 @@ class NativeOnlyField(sl.forms.ExtensionField[str]):
 
 def test_extension_field_uses_its_portable_fallback() -> None:
     target = _target("html")
-    spec = sl.forms.FormSpec(
+    spec = ui.forms.FormSpec(
         "Native",
         (
             NativeOnlyField(
                 key="native",
                 label="Native",
-                fallback=sl.forms.TextField(label="Native id"),
+                fallback=ui.forms.TextField(label="Native id"),
             ),
         ),
     )
 
-    result = sl.planning.plan(sl.form_trigger("Open form", spec, key="native", on_submit=_submitted), target=target)
+    result = ui.planning.plan(ui.form_trigger("Open form", spec, key="native", on_submit=_submitted), target=target)
 
     assert isinstance(result.scene.expect_body(discord_scene.ComponentsV2).children[0], discord_scene.Row)
 
 
 @dataclass(frozen=True, slots=True)
-class BrokenField(sl.forms.FormField[str]):
+class BrokenField(ui.forms.FormField[str]):
     """A field with a bug in its parser, as opposed to input a reader can correct."""
 
     @override
@@ -237,14 +237,14 @@ class BrokenField(sl.forms.FormField[str]):
 
 
 async def test_a_bug_in_a_field_propagates_instead_of_becoming_a_field_error() -> None:
-    spec = sl.forms.FormSpec("Broken", (BrokenField(key="broken", label="Broken"),))
+    spec = ui.forms.FormSpec("Broken", (BrokenField(key="broken", label="Broken"),))
 
     with pytest.raises(AttributeError):
         await spec.evaluate({"broken": "value"})
 
 
 def test_scale_field_parses_a_picked_point_and_a_typed_one() -> None:
-    field = sl.forms.ScaleField(key="score", label="Score")
+    field = ui.forms.ScaleField(key="score", label="Score")
 
     assert field.parse("3") == 3
     assert field.parse(5) == 5
@@ -252,12 +252,12 @@ def test_scale_field_parses_a_picked_point_and_a_typed_one() -> None:
 
 
 async def test_optional_blank_and_zero_are_distinct_parsed_values() -> None:
-    class Values(sl.forms.Form):
-        number = sl.forms.IntField(required=False)
-        flag = sl.forms.BoolField()
+    class Values(ui.forms.Form):
+        number = ui.forms.IntField(required=False)
+        flag = ui.forms.BoolField()
 
     form = Values()
-    with pytest.raises(sl.forms.FieldNotReadyError):
+    with pytest.raises(ui.forms.FieldNotReadyError):
         _ = form.number
     await form.spec().evaluate({"number": "", "flag": False})
     assert form.number is None

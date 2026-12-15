@@ -10,7 +10,7 @@ from typing import Any, override
 import anyio
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord
 import squid_ui.ext.discord.messages.contracts
 from squid_ui.ext.discord import CloseReason, Everyone, SessionKey, SessionManager
@@ -30,12 +30,12 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import AsyncCallRecorder, message_harness
 
 
-class Panel(sl.Component[ComponentsV2Target]):
+class Panel(ui.Component[ComponentsV2Target]):
     @override
     def render(self):
         return [Heading("Panel"), Row((Button(label="Go", on_click=self._noop, key="go"),))]
 
-    async def _noop(self, event: sl.PressEvent) -> None:
+    async def _noop(self, event: ui.PressEvent) -> None:
         return None
 
 

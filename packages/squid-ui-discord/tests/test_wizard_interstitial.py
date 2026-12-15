@@ -8,22 +8,22 @@ These tests check that presentation step separately from the wizard's transition
 
 import discord
 
-import squid_ui as sl
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.testing import commit_render, interaction_harness, query
 from squid_ui.selectors import select as select_node
 
 
-def _form(title: str, key: str) -> sl.forms.FormSpec:
-    return sl.forms.FormSpec(title, (sl.forms.TextField(key=key, label=key.title()),))
+def _form(title: str, key: str) -> ui.forms.FormSpec:
+    return ui.forms.FormSpec(title, (ui.forms.TextField(key=key, label=key.title()),))
 
 
-def _steps(answers: sp.WizardAnswers):
-    yield sp.WizardStep("kind", "Kind", _form("Choose kind", "kind"))
+def _steps(answers: widgets.WizardAnswers):
+    yield widgets.WizardStep("kind", "Kind", _form("Choose kind", "kind"))
     if answers.get("kind", {}).get("kind") == "advanced":
-        yield sp.WizardStep("detail", "Detail", _form("Add detail", "detail"))
-    yield sp.WizardStep("review", "Review", sl.paragraph("Review answers"))
+        yield widgets.WizardStep("detail", "Detail", _form("Add detail", "detail"))
+    yield widgets.WizardStep("review", "Review", ui.paragraph("Review answers"))
 
 
 def _text_input(modal: discord.ui.Modal) -> discord.ui.TextInput:
@@ -43,7 +43,7 @@ async def _submit_form(message_root: MessageRoot, key: str, value: str) -> None:
 
 
 async def test_consecutive_forms_use_the_framework_owned_interstitial_hop() -> None:
-    wizard = sp.Wizard("Build", _steps)
+    wizard = widgets.Wizard("Build", _steps)
     message_root = MessageRoot(wizard, access=Everyone(), timeout=None)
     commit_render(message_root)
 
@@ -56,12 +56,12 @@ async def test_consecutive_forms_use_the_framework_owned_interstitial_hop() -> N
 
 
 async def test_plain_next_opens_the_following_form_without_an_intermediate_render() -> None:
-    wizard = sp.Wizard(
+    wizard = widgets.Wizard(
         "Profile",
         (
-            sp.WizardStep("intro", "Introduction", "Ready"),
-            sp.WizardStep("name", "Name", _form("Name", "name")),
-            sp.WizardStep("done", "Done", "Review"),
+            widgets.WizardStep("intro", "Introduction", "Ready"),
+            widgets.WizardStep("name", "Name", _form("Name", "name")),
+            widgets.WizardStep("done", "Done", "Review"),
         ),
     )
     message_root = MessageRoot(wizard, access=Everyone(), timeout=None)

@@ -1,18 +1,18 @@
 """One-way decisions through ComponentDriver and RouteDriver."""
 
-import squid_ui as sl
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid_ui import testing as engine
 from squid_ui.authoring.semantic import Action, Status
 from squid_ui_widgets import testing as wt
 
 
-def _decision(*, layout: sp.DecisionLayout | None = None) -> sp.Decision:
-    return sp.Decision(
-        sl.paragraph("Delete this build?"),
+def _decision(*, layout: widgets.DecisionLayout | None = None) -> widgets.Decision:
+    return widgets.Decision(
+        ui.paragraph("Delete this build?"),
         (
-            sp.DecisionOption("delete", "Delete", sl.Tone.DANGER, sl.semantic.Emphasis.STRONG),
-            sp.DecisionOption("keep", "Keep"),
+            widgets.DecisionOption("delete", "Delete", ui.Tone.DANGER, ui.semantic.Emphasis.STRONG),
+            widgets.DecisionOption("keep", "Keep"),
         ),
         key="delete-build",
         layout=layout,
@@ -25,19 +25,19 @@ def test_choosing_settles_the_decision_and_later_transitions_are_noops() -> None
     decided = machine.transition(machine.initial_state, "choose:delete")
     repeated = machine.transition(decided, "choose:keep")
 
-    assert decided == sp.DecisionState("delete")
+    assert decided == widgets.DecisionState("delete")
     assert repeated is decided, "a settled decision returns the same state, not an equal one"
 
 
 async def test_the_handler_receives_the_chosen_option_and_the_finish_action_ends_the_shell() -> None:
-    seen: list[tuple[str, sp.DecisionState]] = []
+    seen: list[tuple[str, widgets.DecisionState]] = []
 
-    def layout(controls: sp.DecisionControls) -> sl.DocumentLike:
+    def layout(controls: widgets.DecisionControls) -> ui.DocumentLike:
         if controls.selected is not None:
-            return sl.paragraph(controls.selected.label)
-        return sl.action_row(controls.choose("keep"), controls.choose("delete"))
+            return ui.paragraph(controls.selected.label)
+        return ui.action_row(controls.choose("keep"), controls.choose("delete"))
 
-    async def decided(event: sp.TransitionEvent[sp.DecisionState], key: str) -> None:
+    async def decided(event: widgets.TransitionEvent[widgets.DecisionState], key: str) -> None:
         seen.append((key, event.state))
 
     harness = wt.driving(_decision(layout=layout).build_component(on_decide=decided, finish_on={"delete"}))
@@ -49,8 +49,8 @@ async def test_the_handler_receives_the_chosen_option_and_the_finish_action_ends
 
     assert harness.responder.acknowledged == 1
     assert harness.texts() == ["Delete"]
-    assert harness.state == sp.DecisionState("delete")
-    assert seen == [("delete", sp.DecisionState("delete"))]
+    assert harness.state == widgets.DecisionState("delete")
+    assert seen == [("delete", widgets.DecisionState("delete"))]
     assert harness.finished
 
 
@@ -58,13 +58,13 @@ async def test_confirm_wires_two_options_and_carries_the_tone_it_was_given() -> 
     """Check semantic tone and option order; adapters test platform button styles."""
     seen: list[str] = []
 
-    async def record(event: sp.TransitionEvent[sp.DecisionState]) -> None:
+    async def record(event: widgets.TransitionEvent[widgets.DecisionState]) -> None:
         seen.append(event.action)
 
-    harness = wt.driving(sp.confirm("Proceed?", on_confirm=record, on_cancel=record, tone=sl.Tone.DANGER))
+    harness = wt.driving(widgets.confirm("Proceed?", on_confirm=record, on_cancel=record, tone=ui.Tone.DANGER))
 
     assert harness.labels() == ["Confirm", "Cancel"]
-    assert harness.control("confirm.confirm").tone is sl.Tone.DANGER
+    assert harness.control("confirm.confirm").tone is ui.Tone.DANGER
 
     await harness.press("confirm.confirm")
 
@@ -76,7 +76,7 @@ async def test_confirm_wires_two_options_and_carries_the_tone_it_was_given() -> 
 def test_the_router_shell_encodes_a_serializable_decision_state() -> None:
     render = wt.routed(_decision())
 
-    assert render.route_for("choose:delete").state == sp.DecisionState("delete")
+    assert render.route_for("choose:delete").state == widgets.DecisionState("delete")
     assert render.route_for("choose:delete").phase == "next"
 
 

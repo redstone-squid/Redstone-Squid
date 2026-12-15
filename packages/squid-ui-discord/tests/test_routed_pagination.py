@@ -5,8 +5,8 @@ from typing import cast
 import discord
 import pytest
 
-import squid_ui as sl
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid_ui import scene, testing
 from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27
 from squid_ui.ext.discord import scene as discord_scene
@@ -24,7 +24,7 @@ from squid_ui_widgets import testing as wt
 
 @pytest.mark.parametrize("target", [DISCORD_V1_DPY27, DISCORD_V2_DPY27])
 async def test_routed_jump_button_opens_form_after_router_recreation(target: Target) -> None:
-    jump = sl.routing.Route("page:jump:{page:int}:{pages:int}")
+    jump = ui.routing.Route("page:jump:{page:int}:{pages:int}")
     result = plan(
         Lines(tuple(f"Entry {index}" for index in range(100))).paged(
             key="rows",
@@ -69,15 +69,15 @@ async def test_routed_jump_button_opens_form_after_router_recreation(target: Tar
 
 async def test_routed_widget_encodes_resolved_form_range_and_uses_existing_transition() -> None:
     # Text pressure creates more pages than the requested four entries per page.
-    machine = sp.RankedList(tuple("x" * 1500 for _ in range(8)), key="ranked", label=str, value=len, page_size=4)
-    encoded: dict[str, tuple[sp.TransitionRoute[sp.RankedListState], int, int]] = {}
+    machine = widgets.RankedList(tuple("x" * 1500 for _ in range(8)), key="ranked", label=str, value=len, page_size=4)
+    encoded: dict[str, tuple[widgets.TransitionRoute[widgets.RankedListState], int, int]] = {}
 
-    def jump(route: sp.TransitionRoute[sp.RankedListState], page: int, pages: int) -> str:
+    def jump(route: widgets.TransitionRoute[widgets.RankedListState], page: int, pages: int) -> str:
         key = f"ranking:jump:{route.state.page}:{page}:{pages}"
         encoded[key] = route, page, pages
         return key
 
-    driver = sp.RouteDriver[sp.RankedListState](
+    driver = widgets.RouteDriver[widgets.RankedListState](
         lambda route: f"ranking:{route.phase}:{route.state.page}",
         jump_route=jump,
     )
@@ -89,7 +89,7 @@ async def test_routed_widget_encodes_resolved_form_range_and_uses_existing_trans
     form = page_jump_form(page, pages)
     submitted = await form.evaluate({"page": str(pages)})
     assert not submitted.errors
-    restored = sp.RouteDriver[sp.RankedListState](lambda _route: "unused")
+    restored = widgets.RouteDriver[widgets.RankedListState](lambda _route: "unused")
     state = restored.transition(
         machine, route.state, route.action, values=(str(cast(int, submitted.values["page"]) - 1),)
     )
@@ -112,9 +112,9 @@ def test_discord_draws_persistent_buttons_and_jump_options() -> None:
 
 
 def test_routed_multi_choice_draws_selected_defaults_and_clears_only_its_window() -> None:
-    machine = sp.MultiChoice(
+    machine = widgets.MultiChoice(
         "Roles",
-        (sp.MultiChoiceGroup("roles", "Roles", tuple(sl.choice(str(i), key=str(i)) for i in range(30))),),
+        (widgets.MultiChoiceGroup("roles", "Roles", tuple(ui.choice(str(i), key=str(i)) for i in range(30))),),
         committed=("0", "25"),
         maximum=4,
     )

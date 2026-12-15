@@ -3,14 +3,14 @@
 import asyncio
 from typing import Any, override
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.ext.discord import Everyone, MessageRoot, testing
 from squid_ui.ext.discord.delivery import DeliveryResult, handle_for
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import message_harness
 
 
-class Slow(sl.Component[ComponentsV2Target]):
+class Slow(ui.Component[ComponentsV2Target]):
     def __init__(self, gate: asyncio.Event | None = None, *, fail: bool = False) -> None:
         self.gate = gate
         self.fail = fail
@@ -27,27 +27,27 @@ class Slow(sl.Component[ComponentsV2Target]):
         self.text = "loaded"
 
     @override
-    def render(self) -> sl.LayoutNode:
+    def render(self) -> ui.LayoutNode:
         if self.text != "loaded":
             message = "rendered before its load finished"
             raise AssertionError(message)
-        return sl.paragraph(self.text)
+        return ui.paragraph(self.text)
 
 
-class Page(sl.Component[ComponentsV2Target]):
-    def __init__(self, part: sl.Component[ComponentsV2Target]) -> None:
+class Page(ui.Component[ComponentsV2Target]):
+    def __init__(self, part: ui.Component[ComponentsV2Target]) -> None:
         self.part = part
 
     @override
-    def render(self) -> sl.DocumentLike[ComponentsV2Target]:
-        return (sl.paragraph("header"), self.part)
+    def render(self) -> ui.DocumentLike[ComponentsV2Target]:
+        return (ui.paragraph("header"), self.part)
 
 
-def suspended(child: sl.Component[ComponentsV2Target]) -> sl.Suspense[ComponentsV2Target]:
-    return sl.Suspense(child, sl.paragraph("loading"))
+def suspended(child: ui.Component[ComponentsV2Target]) -> ui.Suspense[ComponentsV2Target]:
+    return ui.Suspense(child, ui.paragraph("loading"))
 
 
-async def send(panel: sl.Component[ComponentsV2Target]) -> tuple[MessageRoot[Any, Any], list[list[str]], Any]:
+async def send(panel: ui.Component[ComponentsV2Target]) -> tuple[MessageRoot[Any, Any], list[list[str]], Any]:
     """Deliver `panel`, returning the root, every sent view's texts, and the message harness."""
     message: Any = message_harness()
     sent: list[list[str]] = []
@@ -85,10 +85,10 @@ async def test_suspense_delivers_the_fallback_first_then_edits_in_the_loaded_chi
 
 
 async def test_suspense_shows_a_child_with_nothing_to_load_without_an_edit() -> None:
-    class Ready(sl.Component[ComponentsV2Target]):
+    class Ready(ui.Component[ComponentsV2Target]):
         @override
-        def render(self) -> sl.LayoutNode:
-            return sl.paragraph("ready")
+        def render(self) -> ui.LayoutNode:
+            return ui.paragraph("ready")
 
     _, sent, message = await send(Page(suspended(Ready())))
 
@@ -97,11 +97,11 @@ async def test_suspense_shows_a_child_with_nothing_to_load_without_an_edit() -> 
 
 
 async def test_a_suspended_load_failure_reaches_the_enclosing_error_boundary() -> None:
-    def failed(boundary: sl.ErrorBoundary[Any, Any]) -> sl.LayoutNode:
-        return sl.paragraph(f"failed: {boundary.error}")
+    def failed(boundary: ui.ErrorBoundary[Any, Any]) -> ui.LayoutNode:
+        return ui.paragraph(f"failed: {boundary.error}")
 
     child = Slow(fail=True)
-    _, sent, message = await send(Page(sl.ErrorBoundary(suspended(child), failed)))
+    _, sent, message = await send(Page(ui.ErrorBoundary(suspended(child), failed)))
 
     assert sent == [["header", "loading"]]
     assert edited(message)[-1] == ["header", "failed: load failed"]
@@ -109,10 +109,10 @@ async def test_a_suspended_load_failure_reaches_the_enclosing_error_boundary() -
 
 
 async def test_a_blocking_load_failure_below_a_boundary_still_delivers_the_message() -> None:
-    def failed(boundary: sl.ErrorBoundary[Any, Any]) -> sl.LayoutNode:
-        return sl.paragraph(f"failed: {boundary.error}")
+    def failed(boundary: ui.ErrorBoundary[Any, Any]) -> ui.LayoutNode:
+        return ui.paragraph(f"failed: {boundary.error}")
 
-    root, sent, _ = await send(Page(sl.ErrorBoundary(Slow(fail=True), failed)))
+    root, sent, _ = await send(Page(ui.ErrorBoundary(Slow(fail=True), failed)))
 
     assert sent == [["header", "failed: load failed"]]
     assert root.handle is not None

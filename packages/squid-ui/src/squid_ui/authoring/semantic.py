@@ -1084,7 +1084,7 @@ class Document[RenderTargetT = RenderTarget, ContextT = object]:
         if isinstance(rendered, str | bytes):
             # A string is a Sequence, so the branch below would take one apart into a node per
             # character and plan it. Text is not a render result; the factories promote it.
-            message = "render() returned text; wrap it in a node, e.g. `return sl.paragraph(...)`"
+            message = "render() returned text; wrap it in a node, e.g. `return ui.paragraph(...)`"
             raise LayoutInvariantError(message)
         if isinstance(rendered, Sequence):
             return Document(tuple(rendered))
@@ -1204,7 +1204,7 @@ def fallback(primary: AnyLayoutNode, /, *alternates: AnyLayoutNode) -> FallbackC
     and behavior checked against it, use `presentations.alternatives` instead.
     """
     if not alternates:
-        message = "sl.fallback() needs at least one alternate"
+        message = "ui.fallback() needs at least one alternate"
         raise ValueError(message)
     return FallbackContent(primary, alternates)
 

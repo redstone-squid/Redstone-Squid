@@ -5,14 +5,14 @@ from typing import override
 import anyio
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.runtime.preparation import ComponentPreparation
 
 
-class Prepared(sl.Component):
+class Prepared(ui.Component):
     @override
-    def render(self) -> sl.LayoutNode:
-        return sl.paragraph("ready")
+    def render(self) -> ui.LayoutNode:
+        return ui.paragraph("ready")
 
 
 async def test_shared_components_load_once_and_report_every_placement() -> None:

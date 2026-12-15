@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.authoring.semantic import Document
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import V2Limits
@@ -23,11 +23,11 @@ TARGET = components_v2_target(ADAPTER)
 
 @pytest.mark.parametrize("explicit_url", [False, True])
 def test_native_gallery_and_file_share_one_attachment_without_losing_metadata(explicit_url: bool) -> None:
-    asset = sl.file(b"image", filename="preview.png", media_type="image/png")
+    asset = ui.file(b"image", filename="preview.png", media_type="image/png")
     item = native.GalleryItem(
-        f"attachment://{asset.name}" if explicit_url else "", sl.strong("Preview"), spoiler=True, asset_name=asset.name
+        f"attachment://{asset.name}" if explicit_url else "", ui.strong("Preview"), spoiler=True, asset_name=asset.name
     )
-    node = sl.paginated(
+    node = ui.paginated(
         native.Gallery((item,)), native.File(asset.key, asset.name, asset.media_type, spoiler=True), key="r", title="R"
     )
     result = plan(Document((node,), assets=(asset,)), target=TARGET, strict=True)
@@ -48,14 +48,14 @@ def test_exact_gallery_cannot_be_split_or_empty_to_evade_native_limits(count: in
     node = native.Gallery(tuple(f"https://example.com/{i}.png" for i in range(count)))
     with pytest.raises(CompositionInfeasibleError):
         plan(
-            sl.paginated(node, key="r", title="R"),
+            ui.paginated(node, key="r", title="R"),
             target=components_v2_target(ADAPTER, limits=V2Limits(gallery_items=2)),
         )
 
 
 @pytest.mark.parametrize("mismatch", ["missing", "name", "media_type", "gallery_url", "gallery_name"])
 def test_native_media_rejects_missing_or_mismatched_assets(mismatch: str) -> None:
-    asset = sl.file(b"image", filename="preview.png", media_type="image/png")
+    asset = ui.file(b"image", filename="preview.png", media_type="image/png")
     file = native.File(asset.key, asset.name, asset.media_type)
     node: native.Node = file
     if mismatch == "name":
@@ -68,6 +68,6 @@ def test_native_media_rejects_missing_or_mismatched_assets(mismatch: str) -> Non
             asset_name=asset.name if mismatch == "gallery_url" else "wrong.png",
         )
         node = native.Gallery((item,))
-    document = Document((sl.paginated(node, key="r", title="R"),), assets=() if mismatch == "missing" else (asset,))
+    document = Document((ui.paginated(node, key="r", title="R"),), assets=() if mismatch == "missing" else (asset,))
     with pytest.raises(CompositionInfeasibleError):
         plan(document, target=TARGET)

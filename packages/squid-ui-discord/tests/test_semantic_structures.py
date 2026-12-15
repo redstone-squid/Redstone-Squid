@@ -2,7 +2,7 @@
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui import scene
 from squid_ui.authoring.semantic import (
     Choice,
@@ -34,8 +34,8 @@ def test_items_switch_from_overview_to_focused_content_through_session_state() -
     document = Items(
         "catalog",
         (
-            Item("one", sl.semantic.ItemLabel("One"), (Paragraph("first detail"),), "first"),
-            Item("two", sl.semantic.ItemLabel("Two"), (Paragraph("second detail"),), "second"),
+            Item("one", ui.semantic.ItemLabel("One"), (Paragraph("first detail"),), "first"),
+            Item("two", ui.semantic.ItemLabel("Two"), (Paragraph("second detail"),), "second"),
         ),
     )
     overview = plan(document, target=DISCORD_V2_DPY27, session=session)
@@ -54,7 +54,7 @@ def test_items_switch_from_overview_to_focused_content_through_session_state() -
 
 def test_details_disclosure_is_presentation_state() -> None:
     session = PresentationState()
-    document = Details("debug", sl.semantic.Summary("Debug details"), (Paragraph("hidden body"),))
+    document = Details("debug", ui.semantic.Summary("Debug details"), (Paragraph("hidden body"),))
 
     closed = plan(document, target=DISCORD_V2_DPY27, session=session)
     session.set_node_value("debug", value=True)
@@ -81,7 +81,7 @@ def test_cross_page_multi_choice_requires_an_explicit_grouping_model() -> None:
 
 def test_tables_and_media_choose_mechanical_target_shapes() -> None:
     table = Table(
-        sl.semantic.Columns((Column("name", "Name"), Column("value", "Value"))),
+        ui.semantic.Columns((Column("name", "Name"), Column("value", "Value"))),
         (TableRow("one", ("Alpha", "1")), TableRow("two", ("Beta", "2"))),
         "stats",
     )
@@ -103,10 +103,10 @@ def test_tables_and_media_choose_mechanical_target_shapes() -> None:
 
 @pytest.mark.parametrize("media_type", ["image/png", "video/mp4"])
 def test_media_collects_assets_and_renders_attachment_previews(media_type: str) -> None:
-    asset = sl.assets.Asset("preview", "preview.bin", media_type, sl.assets.InlineAsset(b"preview"))
-    document = sl.stack(
-        sl.media(sl.media_item(asset, description="Preview"), "https://example.invalid/image.png", key="media"),
-        sl.download(asset, label="Save", key="save"),
+    asset = ui.assets.Asset("preview", "preview.bin", media_type, ui.assets.InlineAsset(b"preview"))
+    document = ui.stack(
+        ui.media(ui.media_item(asset, description="Preview"), "https://example.invalid/image.png", key="media"),
+        ui.download(asset, label="Save", key="save"),
     )
     result = plan(document, target=DISCORD_V2_DPY27)
     assert len(result.scene.assets) == 1

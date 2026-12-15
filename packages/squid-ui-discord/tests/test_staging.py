@@ -6,43 +6,44 @@ import discord
 import pytest
 from discord.ext import commands
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
+from squid_ui.ext.discord import Cog, Owner, Request, ResponseSpec, ScopeKind, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import ContextHarness, InteractionHarness
 
 
-class Editor(sd.Screen[None, object]):
-    policy = sd.ResponseSpec(audience="personal", session=sd.SessionSpec("editor", scope=sd.ScopeKind.USER_GUILD))
-    count: int = sl.state(0)
-    name: str = sl.state("Old")
+class Editor(Screen[None, object]):
+    policy = ResponseSpec(audience="personal", session=SessionSpec("editor", scope=ScopeKind.USER_GUILD))
+    count: int = ui.state(0)
+    name: str = ui.state("Old")
 
     @override
-    def render(self) -> sl.LayoutNode:
-        form = sl.forms.FormSpec("Rename", (sl.forms.TextField(key="name", label="Name"),))
-        return sl.stack(
-            sl.paragraph(f"{self.name}: {self.count}"),
-            sl.actions(sl.action("Add", self.add, key="editor.add"), key="editor.actions", overflow="menu"),
-            sl.choices(
-                sl.choice("Redstone", key="redstone"),
-                sl.choice("Slime", key="slime"),
-                sl.choice("Piston", key="piston"),
-                sl.choice("Observer", key="observer"),
-                sl.choice("Comparator", key="comparator"),
-                sl.choice("Repeater", key="repeater"),
+    def render(self) -> ui.LayoutNode:
+        form = ui.forms.FormSpec("Rename", (ui.forms.TextField(key="name", label="Name"),))
+        return ui.stack(
+            ui.paragraph(f"{self.name}: {self.count}"),
+            ui.actions(ui.action("Add", self.add, key="editor.add"), key="editor.actions", overflow="menu"),
+            ui.choices(
+                ui.choice("Redstone", key="redstone"),
+                ui.choice("Slime", key="slime"),
+                ui.choice("Piston", key="piston"),
+                ui.choice("Observer", key="observer"),
+                ui.choice("Comparator", key="comparator"),
+                ui.choice("Repeater", key="repeater"),
                 on_change=self.filter,
                 key="editor.filter",
             ),
-            sl.form_trigger("Rename", form, key="editor.rename", on_submit=self.rename),
+            ui.form_trigger("Rename", form, key="editor.rename", on_submit=self.rename),
         )
 
-    async def add(self, _event: sl.PressEvent) -> None:
+    async def add(self, _event: ui.PressEvent) -> None:
         self.count += 1
 
-    async def filter(self, event: sl.ChoiceEvent) -> None:
+    async def filter(self, event: ui.ChoiceEvent) -> None:
         self.count += len(event.selected)
 
-    async def rename(self, event: sl.SubmitEvent) -> None:
+    async def rename(self, event: ui.SubmitEvent) -> None:
         self.name = cast(str, event.values["name"])
 
 
@@ -50,38 +51,38 @@ async def test_stage_drives_facade_dispatch_and_forms_by_semantic_key() -> None:
     owner = object()
     screen = Editor()
 
-    async with sd.testing.stage(screen, owner=owner, user_id=7) as ui:
-        assert ui.result.component is screen
-        assert ui.session is not None
-        assert ui.root.access == sd.Owner(7)
-        assert ui.texts() == ["Old: 0"]
-        assert ui.control("editor.add").label == "Add"
+    async with sd.testing.stage(screen, owner=owner, user_id=7) as staged:
+        assert staged.result.component is screen
+        assert staged.session is not None
+        assert staged.root.access == Owner(7)
+        assert staged.texts() == ["Old: 0"]
+        assert staged.control("editor.add").label == "Add"
 
-        denied = await ui.press("editor.add", user_id=8)
+        denied = await staged.press("editor.add", user_id=8)
         assert denied.response.send_message.await_count == 1
         assert screen.count == 0
 
-        await ui.press("add")
-        await ui.select("filter", ["redstone"])
-        form = await ui.press("rename", expect="form")
+        await staged.press("add")
+        await staged.select("filter", ["redstone"])
+        form = await staged.press("rename", expect="form")
         form.assert_within_limits()
         await form.submit({"name": "New name"})
 
-        assert ui.texts() == ["New name: 2"]
-        ui.assert_within_limits()
+        assert staged.texts() == ["New name: 2"]
+        staged.assert_within_limits()
 
-    assert ui.root.finished
+    assert staged.root.finished
 
 
 async def test_press_requires_a_modal_only_when_expected() -> None:
-    async with sd.testing.stage(Editor()) as ui:
+    async with sd.testing.stage(Editor()) as staged:
         with pytest.raises(AssertionError, match="did not open exactly one modal"):
-            await ui.press("add", expect="form")
-        form = await ui.press(selector='Button[label="Rename"]', expect="form")
+            await staged.press("add", expect="form")
+        form = await staged.press(selector='Button[label="Rename"]', expect="form")
         await form.submit({"name": "First"})
-        form = await ui.press(ui.control("rename"), expect="form")
+        form = await staged.press(staged.control("rename"), expect="form")
         await form.submit({"name": "Second"})
-        assert ui.texts() == ["Second: 1"]
+        assert staged.texts() == ["Second: 1"]
 
 
 def _installed_bot() -> commands.Bot:
@@ -90,18 +91,18 @@ def _installed_bot() -> commands.Bot:
     return bot
 
 
-class Commands(sd.Cog[commands.Bot]):
+class Commands(Cog[commands.Bot]):
     def __init__(self, bot: commands.Bot) -> None:
         super().__init__(bot)
-        self.request: sd.Request[Self] | None = None
+        self.request: Request[Self] | None = None
 
     @sd.command(defer="private")
-    async def inspect(self, request: sd.Request[Self], build_id: int) -> str:
+    async def inspect(self, request: Request[Self], build_id: int) -> str:
         self.request = request
         return f"Build {build_id}"
 
     @sd.hybrid_command()
-    async def prefix(self, request: sd.Request[Self]) -> str:
+    async def prefix(self, request: Request[Self]) -> str:
         self.request = request
         return "Prefix"
 
@@ -123,83 +124,83 @@ async def test_invoke_uses_the_real_slash_and_prefix_wrappers() -> None:
 async def test_control_lookup_prefers_full_keys_and_requires_unique_suffixes() -> None:
     class Parent(Editor):
         @override
-        def render(self) -> sl.LayoutNode:
-            return sl.actions(
-                sl.action("Add directly", self.add, key="add"),
-                sl.action("Add to first", self.add, key="first.editor.add"),
-                sl.action("Add to second", self.add, key="second.editor.add"),
+        def render(self) -> ui.LayoutNode:
+            return ui.actions(
+                ui.action("Add directly", self.add, key="add"),
+                ui.action("Add to first", self.add, key="first.editor.add"),
+                ui.action("Add to second", self.add, key="second.editor.add"),
                 key="actions",
                 overflow="menu",
             )
 
-    async with sd.testing.stage(Editor()) as ui:
-        assert ui.control("add").key == "editor.add"
-        assert ui.control("editor.add").key == "editor.add"
+    async with sd.testing.stage(Editor()) as staged:
+        assert staged.control("add").key == "editor.add"
+        assert staged.control("editor.add").key == "editor.add"
         with pytest.raises(KeyError, match="no rendered control 'missing'"):
-            ui.control("missing")
+            staged.control("missing")
         with pytest.raises(KeyError, match=r"no rendered control 'ditor\.add'"):
-            ui.control("ditor.add")
+            staged.control("ditor.add")
 
-    async with sd.testing.stage(Parent()) as ui:
-        assert ui.control("add").key == "add"
+    async with sd.testing.stage(Parent()) as staged:
+        assert staged.control("add").key == "add"
         with pytest.raises(KeyError, match=r"ambiguous control .*first\.editor\.add, second\.editor\.add"):
-            ui.control("editor.add")
-        assert ui.control("second.editor.add").label == "Add to second"
+            staged.control("editor.add")
+        assert staged.control("second.editor.add").label == "Add to second"
 
 
 async def test_visibility_tracks_delivered_controls_and_text_displays() -> None:
     class Panel(Editor):
         @override
-        def render(self) -> sl.LayoutNode:
-            return sl.stack(
-                sl.paragraph("First line"),
-                sl.paragraph("Second line"),
-                sl.actions(
-                    sl.action("Add", self.add, key="editor.add", available=self.count == 0),
+        def render(self) -> ui.LayoutNode:
+            return ui.stack(
+                ui.paragraph("First line"),
+                ui.paragraph("Second line"),
+                ui.actions(
+                    ui.action("Add", self.add, key="editor.add", available=self.count == 0),
                     key="actions",
                     overflow="menu",
                 ),
             )
 
-    async with sd.testing.stage(Panel()) as ui:
-        assert ui.has_text("irst")
-        assert not ui.has_text("line\nSecond")
-        assert not ui.has_text("Add")
-        assert not ui.is_visible("missing")
-        assert not ui.is_enabled("missing")
-        assert not ui.is_enabled(selector='Button[label="Missing"]')
-        add = ui.control("add")
-        assert ui.is_enabled(add)
-        assert ui.is_enabled(selector='Button[label="Add"]')
-        await ui.press(add)
-        assert not ui.is_visible(add)
-        assert not ui.is_enabled(add)
-        assert ui.is_visible("add")
-        assert not ui.is_enabled("add")
-        assert ui.is_visible(selector='Button[label="Add"]')
-        assert not ui.is_enabled(selector='Button[label="Add"]')
+    async with sd.testing.stage(Panel()) as staged:
+        assert staged.has_text("irst")
+        assert not staged.has_text("line\nSecond")
+        assert not staged.has_text("Add")
+        assert not staged.is_visible("missing")
+        assert not staged.is_enabled("missing")
+        assert not staged.is_enabled(selector='Button[label="Missing"]')
+        add = staged.control("add")
+        assert staged.is_enabled(add)
+        assert staged.is_enabled(selector='Button[label="Add"]')
+        await staged.press(add)
+        assert not staged.is_visible(add)
+        assert not staged.is_enabled(add)
+        assert staged.is_visible("add")
+        assert not staged.is_enabled("add")
+        assert staged.is_visible(selector='Button[label="Add"]')
+        assert not staged.is_enabled(selector='Button[label="Add"]')
 
 
 async def test_long_semantic_keys_survive_native_id_shortening() -> None:
     namespace = "nested-component-" * 5
 
-    class Parent(sd.Screen):
+    class Parent(Screen):
         def __init__(self) -> None:
             self.editor = Editor()
 
         @override
-        def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
+        def render(self) -> ui.LayoutNode[ComponentsV2Target, Request]:
             return self.editor.keyed(namespace)
 
     parent = Parent()
-    async with sd.testing.stage(parent) as ui:
-        control = ui.control("editor.add")
+    async with sd.testing.stage(parent) as staged:
+        control = staged.control("editor.add")
         assert control.key == f"{namespace}.editor.add"
         assert len(control.custom_id) <= 100
-        await ui.press(control)
-        assert ui.control("editor.add").custom_id != control.custom_id
+        await staged.press(control)
+        assert staged.control("editor.add").custom_id != control.custom_id
         with pytest.raises(KeyError, match="captured control"):
-            await ui.press(control)
+            await staged.press(control)
         assert parent.editor.count == 1
 
 

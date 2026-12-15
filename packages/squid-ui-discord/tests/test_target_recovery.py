@@ -5,7 +5,7 @@ from typing import Any, override
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord
 import squid_ui.ext.discord.durability
 from squid_ui.errors import LayoutInvariantError
@@ -17,12 +17,12 @@ from squid_ui.ext.discord.testing import commit_classic_render, commit_render
 from squid_ui.planning import Target
 
 
-class Screen(sl.Component[sl.RenderTarget]):
-    count: int = sl.state(0)
+class Screen(ui.Component[ui.RenderTarget]):
+    count: int = ui.state(0)
 
     @override
     def render(self):
-        return sl.paragraph(f"count {self.count}")
+        return ui.paragraph(f"count {self.count}")
 
 
 def registry() -> ComponentRegistry:

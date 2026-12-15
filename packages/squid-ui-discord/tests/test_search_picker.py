@@ -9,8 +9,8 @@ from dataclasses import dataclass
 import anyio
 import discord
 
-import squid_ui as sl
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.testing import commit_render, interaction_harness, query
 from squid_ui.selectors import select as select_node
@@ -30,12 +30,12 @@ def _lookup(
     picked: tuple[Entry, ...] = (),
     minimum: int = 0,
     maximum: int = 2,
-) -> sp.SearchPicker[Entry]:
-    async def committed(_event: sl.ActionEvent, values: tuple[Entry, ...]) -> None:
+) -> widgets.SearchPicker[Entry]:
+    async def committed(_event: ui.ActionEvent, values: tuple[Entry, ...]) -> None:
         commits.append(values)
 
-    return sp.SearchPicker(
-        lambda query: sl.sources.list_source(tuple(item for item in items if query.lower() in item.label.lower())),
+    return widgets.SearchPicker(
+        lambda query: ui.sources.list_source(tuple(item for item in items if query.lower() in item.label.lower())),
         identity=lambda item: item.key,
         label=lambda item: item.label,
         description=lambda item: f"ID {item.key}",
@@ -43,12 +43,12 @@ def _lookup(
         minimum=minimum,
         maximum=maximum,
         on_pick=committed,
-        pagination=sl.pages.auto(size=2),
+        pagination=ui.pages.auto(size=2),
     )
 
 
-async def _search(message_root: MessageRoot, lookup: sp.SearchPicker[Entry], query: str) -> None:
-    spec = sl.forms.FormSpec("Search", (sl.forms.TextField(key="query", label="Search"),))
+async def _search(message_root: MessageRoot, lookup: widgets.SearchPicker[Entry], query: str) -> None:
+    spec = ui.forms.FormSpec("Search", (ui.forms.TextField(key="query", label="Search"),))
     await message_root.dispatch_submit(
         "lookup.search",
         interaction_harness(),
@@ -136,29 +136,29 @@ async def test_lookup_drops_a_stale_query_completion() -> None:
     new_settled = anyio.Event()
 
     class DelayedSource:
-        capabilities = sl.sources.SourceCapabilities(
+        capabilities = ui.sources.SourceCapabilities(
             backward=True,
             offsets=True,
             jumpable=True,
-            count=sl.sources.CountPrecision.EXACT,
+            count=ui.sources.CountPrecision.EXACT,
         )
 
         def __init__(self, query: str) -> None:
             self.query = query
 
-        async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[Entry]:
+        async def fetch(self, position: ui.sources.Position, fetch_size: int) -> ui.sources.Batch[Entry]:
             entered[self.query].set()
             await release[self.query].wait()
-            return sl.sources.Batch(
+            return ui.sources.Batch(
                 position,
                 (Entry(self.query, self.query),),
                 item_count=1,
             )
 
-    async def committed(_event: sl.ActionEvent, _picked: tuple[Entry, ...]) -> None:
+    async def committed(_event: ui.ActionEvent, _picked: tuple[Entry, ...]) -> None:
         pass
 
-    lookup = sp.SearchPicker(
+    lookup = widgets.SearchPicker(
         DelayedSource,
         identity=lambda item: item.key,
         label=lambda item: item.label,

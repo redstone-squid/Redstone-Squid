@@ -2,7 +2,7 @@
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.discord import components_v2_target
@@ -18,7 +18,7 @@ ADAPTER = AdapterProfile(DiscordAdapter, "native-layout.discord", "1")
 TARGET = components_v2_target(ADAPTER)
 
 
-async def untouched(event: sl.PressEvent) -> None:
+async def untouched(event: ui.PressEvent) -> None:
     pytest.fail("planning invoked a callback")
 
 
@@ -33,7 +33,7 @@ def test_panel_continuations_preserve_metadata_and_only_bind_visible_accessories
     )
     identity = OccurrenceId(("root", "r"))
     result = plan(
-        sl.paginated(panel, key="r", title="R"),
+        ui.paginated(panel, key="r", title="R"),
         target=TARGET,
         composition=CompositionOptions(automatic=True, partitions={identity: (1, 2)}),
     )
@@ -50,6 +50,6 @@ def test_section_cannot_be_split_to_evade_component_limits() -> None:
     node = native.Section((native.Text("Body"),), native.Button("Open", untouched, "open"))
     with pytest.raises(CompositionInfeasibleError):
         plan(
-            sl.paginated(node, key="r", title="R"),
+            ui.paginated(node, key="r", title="R"),
             target=components_v2_target(ADAPTER, limits=V2Limits(total_components=2)),
         )

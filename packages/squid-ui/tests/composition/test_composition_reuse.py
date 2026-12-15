@@ -1,6 +1,6 @@
 """Structural hints never retain handlers or stand in for current certification."""
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui import testing
 from squid_ui.ext.discord.planning.discord import components_v2_target
 from squid_ui.ext.discord.target_types import DiscordAdapter
@@ -19,15 +19,15 @@ OPTIONS = CompositionOptions(automatic=True, partitions={REGION: (2, 4)})
 async def test_callback_only_render_reuses_certificate_and_refreshes_every_page() -> None:
     called: list[str] = []
 
-    def document(version: str) -> sl.Document:
-        async def handler(event: sl.PressEvent) -> None:
+    def document(version: str) -> ui.Document:
+        async def handler(event: ui.PressEvent) -> None:
             called.append(version)
 
-        return sl.Document(
+        return ui.Document(
             (
-                sl.paginated(
+                ui.paginated(
                     *(
-                        sl.actions(sl.action(key, handler, key=key), key=f"row-{key}", overflow="menu")
+                        ui.actions(ui.action(key, handler, key=key), key=f"row-{key}", overflow="menu")
                         for key in "abcd"
                     ),
                     key="r",
@@ -58,16 +58,16 @@ async def test_callback_only_render_reuses_certificate_and_refreshes_every_page(
 async def test_rebound_controls_match_a_cold_plan_on_every_page() -> None:
     calls: list[str] = []
 
-    def make(version: str) -> sl.semantic.Paginated:
+    def make(version: str) -> ui.semantic.Paginated:
         async def changed(event: object) -> None:
             calls.append(version)
 
-        return sl.paginated(
-            sl.choices(sl.choice("A", key="a"), key="menu", on_change=changed),
-            sl.toggle("Toggle", key="toggle", on_change=changed),
-            sl.choices(sl.choice_row(sl.choice("B", key="b"), sl.choice("C", key="c")), key="board", on_change=changed),
-            sl.form_trigger(
-                "Edit", sl.forms.FormSpec("Edit", (sl.forms.TextField("Name", "name"),)), key="edit", on_submit=changed
+        return ui.paginated(
+            ui.choices(ui.choice("A", key="a"), key="menu", on_change=changed),
+            ui.toggle("Toggle", key="toggle", on_change=changed),
+            ui.choices(ui.choice_row(ui.choice("B", key="b"), ui.choice("C", key="c")), key="board", on_change=changed),
+            ui.form_trigger(
+                "Edit", ui.forms.FormSpec("Edit", (ui.forms.TextField("Name", "name"),)), key="edit", on_submit=changed
             ),
             key="r",
             title="R",
@@ -97,14 +97,14 @@ async def test_rebound_controls_match_a_cold_plan_on_every_page() -> None:
 
 
 async def test_windowed_single_pick_replaces_a_selection_on_another_page() -> None:
-    changes: list[sl.ChoiceEvent] = []
+    changes: list[ui.ChoiceEvent] = []
 
-    async def handler(event: sl.ChoiceEvent) -> None:
+    async def handler(event: ui.ChoiceEvent) -> None:
         changes.append(event)
 
     result = plan(
-        sl.choices(
-            *(sl.choice(str(index), key=str(index)) for index in range(26)),
+        ui.choices(
+            *(ui.choice(str(index), key=str(index)) for index in range(26)),
             key="pick",
             selection=("0",),
             on_change=handler,

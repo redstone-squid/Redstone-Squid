@@ -8,19 +8,19 @@ from typing import override
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_reactivity import transaction
 from squid_reactivity.topics import LocalTopicBus, watch
 
 
-class Panel(sl.Component):
-    @sl.resource
+class Panel(ui.Component):
+    @ui.resource
     async def value(self) -> str:
         return "loaded"
 
     @override
     def render(self):
-        return sl.paragraph("x")
+        return ui.paragraph("x")
 
 
 async def loaded() -> Panel:
@@ -98,15 +98,15 @@ async def test_a_replacement_rebaselines_its_sources_only_when_it_commits() -> N
     bus = LocalTopicBus()
     topic = bus.topic("thing", "1")
 
-    class Watching(sl.Component):
-        @sl.resource
+    class Watching(ui.Component):
+        @ui.resource
         async def value(self) -> str:
             watch(topic)
             return "loaded"
 
         @override
         def render(self):
-            return sl.paragraph("x")
+            return ui.paragraph("x")
 
     panel = Watching()
     await panel.value.reload()
@@ -121,23 +121,23 @@ async def test_a_replacement_rebaselines_its_sources_only_when_it_commits() -> N
 
 
 async def test_a_replacement_settles_sources_before_the_commit_becomes_irreversible() -> None:
-    class DerivedSource(sl.Component):
-        x = sl.state(0)
+    class DerivedSource(ui.Component):
+        x = ui.state(0)
 
-        @sl.computed
+        @ui.computed
         def derived(self) -> int:
             if self.x == 1:
                 message = "boom"
                 raise RuntimeError(message)
             return self.x
 
-        @sl.resource
+        @ui.resource
         async def value(self) -> str:
             return str(self.derived)
 
         @override
         def render(self):
-            return sl.paragraph("x")
+            return ui.paragraph("x")
 
     panel = DerivedSource()
     await panel.value.reload()
@@ -157,16 +157,16 @@ async def test_a_replacement_survives_the_action_that_wrote_its_sources() -> Non
     allowing a later reload to overwrite it.
     """
 
-    class Sourced(sl.Component):
-        x = sl.state(0)
+    class Sourced(ui.Component):
+        x = ui.state(0)
 
-        @sl.resource
+        @ui.resource
         async def value(self) -> str:
             return f"loaded-{self.x}"
 
         @override
         def render(self):
-            return sl.paragraph("x")
+            return ui.paragraph("x")
 
     panel = Sourced()
     await panel.value.reload()

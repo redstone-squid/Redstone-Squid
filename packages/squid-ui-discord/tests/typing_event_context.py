@@ -2,28 +2,29 @@
 
 from typing import assert_type, override
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid_ui.authoring.semantic import Action
+from squid_ui.ext.discord import PressEvent, Request, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
-async def discord(event: sd.PressEvent) -> None:
-    assert_type(event.context, sd.Request)
+async def discord(event: PressEvent) -> None:
+    assert_type(event.context, Request)
 
 
-async def portable(event: sl.PressEvent) -> None:
+async def portable(event: ui.PressEvent) -> None:
     assert_type(event.context, object)
 
 
-control = sl.action("Discord", discord, key="discord")
-assert_type(control, Action[sd.Request])
-node = sl.stack(sl.actions(control, key="actions", overflow="menu"))
-compatible: sl.LayoutNode[ComponentsV2Target, sd.Request] = node
+control = ui.action("Discord", discord, key="discord")
+assert_type(control, Action[Request])
+node = ui.stack(ui.actions(control, key="actions", overflow="menu"))
+compatible: ui.LayoutNode[ComponentsV2Target, Request] = node
 # A portable document must accept every invocation context.
-incompatible: sl.LayoutNode = node  # type: ignore
-portable_node = sl.actions(sl.action("Portable", portable, key="portable"), key="actions", overflow="menu")
-portable_on_discord: sl.LayoutNode[ComponentsV2Target, sd.Request] = portable_node
+incompatible: ui.LayoutNode = node  # type: ignore
+portable_node = ui.actions(ui.action("Portable", portable, key="portable"), key="actions", overflow="menu")
+portable_on_discord: ui.LayoutNode[ComponentsV2Target, Request] = portable_node
 
 
 class OtherContext:
@@ -31,20 +32,20 @@ class OtherContext:
 
 
 # Matching render targets do not make unrelated invocation contexts compatible.
-other: sl.LayoutNode[ComponentsV2Target, OtherContext] = node  # type: ignore
+other: ui.LayoutNode[ComponentsV2Target, OtherContext] = node  # type: ignore
 
 
-class DiscordPanel(sd.Screen):
+class DiscordPanel(Screen):
     @override
-    def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
+    def render(self) -> ui.LayoutNode[ComponentsV2Target, Request]:
         return node
 
 
 # The context constraint survives a component boundary, too.
-other_component: sl.Component[ComponentsV2Target, OtherContext] = DiscordPanel()  # type: ignore
+other_component: ui.Component[ComponentsV2Target, OtherContext] = DiscordPanel()  # type: ignore
 
 
-async def other_press(event: sl.PressEvent[OtherContext]) -> None:
+async def other_press(event: ui.PressEvent[OtherContext]) -> None:
     pass
 
 
@@ -52,13 +53,13 @@ async def other_press(event: sl.PressEvent[OtherContext]) -> None:
 wrong_registration = sd.on_press(other_press)  # type: ignore
 
 
-async def incompatible_response(request: sd.Request, component: sl.Component[ComponentsV2Target, OtherContext]) -> None:
+async def incompatible_response(request: Request, component: ui.Component[ComponentsV2Target, OtherContext]) -> None:
     # The public response boundary must not erase an incompatible context.
     await request.respond(component)  # type: ignore
 
 
 # Direct and keyed placement preserve the child's required event context.
-direct_child: sl.LayoutNode[ComponentsV2Target, sd.Request] = DiscordPanel()
-keyed_child: sl.LayoutNode[ComponentsV2Target, sd.Request] = DiscordPanel().keyed("discord")
-wrong_direct: sl.LayoutNode[ComponentsV2Target, OtherContext] = DiscordPanel()  # type: ignore  # Deliberately incompatible target or context.
-wrong_keyed: sl.LayoutNode[ComponentsV2Target, OtherContext] = DiscordPanel().keyed("discord")  # type: ignore  # Deliberately incompatible target or context.
+direct_child: ui.LayoutNode[ComponentsV2Target, Request] = DiscordPanel()
+keyed_child: ui.LayoutNode[ComponentsV2Target, Request] = DiscordPanel().keyed("discord")
+wrong_direct: ui.LayoutNode[ComponentsV2Target, OtherContext] = DiscordPanel()  # type: ignore  # Deliberately incompatible target or context.
+wrong_keyed: ui.LayoutNode[ComponentsV2Target, OtherContext] = DiscordPanel().keyed("discord")  # type: ignore  # Deliberately incompatible target or context.

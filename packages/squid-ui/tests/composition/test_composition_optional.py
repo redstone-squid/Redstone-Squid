@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui import scene
@@ -29,17 +29,17 @@ TARGETS: list[Target[Any, Any, Any, Any]] = [
 ]
 
 
-async def untouched(event: sl.PressEvent) -> None:
+async def untouched(event: ui.PressEvent) -> None:
     pytest.fail("planning invoked optional content")
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_explicit_omission_reports_sources_and_removes_bindings(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.stack(
-        sl.paragraph("Required", key="required"),
-        sl.stack(
-            sl.paragraph("Optional body", key="body"),
-            sl.actions(sl.action("Optional action", untouched, key="action"), key="actions", overflow="menu"),
+    node = ui.stack(
+        ui.paragraph("Required", key="required"),
+        ui.stack(
+            ui.paragraph("Optional body", key="body"),
+            ui.actions(ui.action("Optional action", untouched, key="action"), key="actions", overflow="menu"),
             key="extra",
         ).optional(),
         key="root",
@@ -57,10 +57,10 @@ def test_explicit_omission_reports_sources_and_removes_bindings(target: Target[A
 
 
 def test_lossless_pagination_precedes_omission() -> None:
-    node = sl.paginated(
-        sl.paragraph("Keep", key="required"),
-        sl.paragraph("Also", key="also"),
-        sl.paragraph("Extra", key="extra").optional(),
+    node = ui.paginated(
+        ui.paragraph("Keep", key="required"),
+        ui.paragraph("Also", key="also"),
+        ui.paragraph("Extra", key="extra").optional(),
         key="r",
         title="R",
     )

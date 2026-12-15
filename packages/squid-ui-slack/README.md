@@ -17,12 +17,12 @@ Plan with one of the package targets, then draw the result and hand it to the Sl
 application already owns:
 
 ```python
-import squid_ui as sl
-import squid_ui.ext.slack as ss
+import squid_ui as ui
+import squid_ui.ext.slack as slack
 
-document = sl.stack(sl.heading("Build review"), sl.paragraph("Ready for review."))
-result = sl.planning.plan(document, target=ss.SLACK_MESSAGE_SDK343)
-payload = ss.MessageRenderer().draw(result.scene, plan=result)
+document = ui.stack(ui.heading("Build review"), ui.paragraph("Ready for review."))
+result = ui.planning.plan(document, target=slack.SLACK_MESSAGE_SDK343)
+payload = slack.MessageRenderer().draw(result.scene, plan=result)
 await client.chat_postMessage(channel=channel_id, **payload.to_kwargs())
 ```
 

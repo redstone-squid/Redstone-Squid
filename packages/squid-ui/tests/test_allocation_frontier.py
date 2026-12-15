@@ -1,6 +1,6 @@
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.errors import LayoutSearchExhaustedError
 from squid_ui.planning.allocation import CertifiedPage, PageFamily
 from squid_ui.planning.allocation_frontier import AllocationFrontier
@@ -18,7 +18,7 @@ from squid_ui.target_types import RenderTarget
 
 
 def test_interrupted_replacement_preserves_the_previous_certificate() -> None:
-    graph = semantic_graph(sl.paragraph("Body"))
+    graph = semantic_graph(ui.paragraph("Body"))
     root = next(reference for reference, unit in graph.units.items() if unit.parent is None)
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), graph, root)
     offer = RealizationOffer[RenderTarget, object](occurrence, "body", object())

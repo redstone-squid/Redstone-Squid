@@ -13,7 +13,7 @@ type Conditional[ItemT] = ItemT | Literal[False] | None
 """One value, or an omitted one.
 
 ``None`` and ``False`` are skipped so ``cond and node`` composes directly. In a container's
-child position an empty string is skipped too, because ``text and sl.paragraph(text)``
+child position an empty string is skipped too, because ``text and ui.paragraph(text)``
 evaluates to ``""`` when the text is empty. ``True`` is deliberately *not* accepted:
 ``x and y`` evaluates to ``y`` or to the falsy ``x``, so a bare ``True`` can only come from a
 mistake. The same narrowness makes ``count and node`` — which would render a literal ``0`` in

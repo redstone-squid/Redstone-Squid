@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 from squid_ui import scene
 from squid_ui.content.entity import EntityKind, EntityRef, EntityType
@@ -23,7 +23,7 @@ ADAPTER = AdapterProfile(DiscordAdapter, "native-controls.discord", "1")
 TARGETS: list[Target[Any, Any, Any, Any]] = [components_v2_target(ADAPTER), classic_target(ADAPTER)]
 
 
-async def untouched(event: sl.PressEvent) -> None:
+async def untouched(event: ui.PressEvent) -> None:
     pytest.fail("planning invoked a native callback")
 
 
@@ -46,7 +46,7 @@ def test_native_rows_preserve_keys_emoji_and_routed_controls(target: Target[Any,
             native.LinkButton("Docs", "https://example.com", disabled=True),
         )
     )
-    result = plan(sl.paginated(controls, key="r", title="R"), target=target, strict=True)
+    result = plan(ui.paginated(controls, key="r", title="R"), target=target, strict=True)
     assert result.certificate is CertificateScope.FAMILY
     assert set(result.bindings) == {"emoji"}
     assert result.bindings["emoji"].handler is untouched
@@ -62,16 +62,16 @@ def test_native_rows_preserve_keys_emoji_and_routed_controls(target: Target[Any,
 def test_exact_rows_cannot_be_repacked_but_control_groups_can(target: Target[Any, Any, Any, Any]) -> None:
     buttons = tuple(native.Button(str(index), untouched, str(index)) for index in range(6))
     with pytest.raises(CompositionInfeasibleError):
-        plan(sl.paginated(native.Row(buttons), key="r", title="R"), target=target)
+        plan(ui.paginated(native.Row(buttons), key="r", title="R"), target=target)
     with pytest.raises(CompositionInfeasibleError):
-        plan(sl.paginated(native.Row(()), key="r", title="R"), target=target)
-    result = plan(sl.paginated(native.ControlGroup(buttons), key="r", title="R"), target=target)
+        plan(ui.paginated(native.Row(()), key="r", title="R"), target=target)
+    result = plan(ui.paginated(native.ControlGroup(buttons), key="r", title="R"), target=target)
     assert [len(row) for row in rows(result.scene.body)] == [5, 1]
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_native_bindings_only_exist_on_their_visible_page(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.paginated(
+    node = ui.paginated(
         native.Row((native.Button("First", untouched, "first"),)),
         native.Row((native.Button("Second", untouched, "second"),)),
         key="r",
@@ -88,10 +88,10 @@ def test_native_bindings_only_exist_on_their_visible_page(target: Target[Any, An
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_native_selectors_preserve_defaults_and_callbacks(target: Target[Any, Any, Any, Any]) -> None:
-    async def choose(event: sl.SelectionEvent) -> None:
+    async def choose(event: ui.SelectionEvent) -> None:
         pytest.fail("planning selected an option")
 
-    async def entities(event: sl.EntitySelectionEvent) -> None:
+    async def entities(event: ui.EntitySelectionEvent) -> None:
         pytest.fail("planning selected an entity")
 
     choices = native.SelectMenu(
@@ -100,7 +100,7 @@ def test_native_selectors_preserve_defaults_and_callbacks(target: Target[Any, An
     people = native.EntitySelect(
         EntityType.USER, entities, "people", default_values=(EntityRef(EntityKind.USER, 123),), disabled=True
     )
-    result = plan(sl.paginated(choices, people, key="r", title="R"), target=target)
+    result = plan(ui.paginated(choices, people, key="r", title="R"), target=target)
     assert result.bindings["choices"].handler is choose
     assert result.bindings["people"].handler is entities
     selected = query(result.scene, select(discord_scene.Select)).one().node

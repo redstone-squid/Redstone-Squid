@@ -2,7 +2,7 @@
 
 These factories construct the public records in squid_ui.authoring.semantic. Containers accept
 layout nodes, turn bare strings and t-strings into paragraphs, and omit None or False
-children. For example, ``sl.stack("Details", show_note and sl.note("Draft"))`` includes
+children. For example, ``ui.stack("Details", show_note and ui.note("Draft"))`` includes
 the note only when show_note is true.
 
 Factories follow reading order: a semantic identity such as a heading, summary, item label,
@@ -12,7 +12,7 @@ back — on nodes that own session state or custom ids. Records whose key no tar
 (`Field`, `Column`, `TableRow`, `MediaItem`, `ListItem`) default it to ``""`` rather than
 making authors invent identities that nothing consumes.
 
-Collections are unpacked by the caller (``sl.fields(*(sl.field(k, v) for k, v in rows))``).
+Collections are unpacked by the caller (``ui.fields(*(ui.field(k, v) for k, v in rows))``).
 Factories do not flatten a list argument: explicit unpacking keeps a stray dictionary
 or generator from being silently treated as content.
 """

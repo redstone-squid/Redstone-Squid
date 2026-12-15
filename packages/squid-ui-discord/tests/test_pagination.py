@@ -8,7 +8,7 @@ import pytest
 from discord.state import ConnectionState
 from discord.ui.view import ViewStore
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui import Component, field, fields, paragraph, section
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.limits import LIMITS
@@ -47,14 +47,14 @@ class TwoBrowsers(Component[ComponentsV2Target]):
 class ControlledLog(Component[ComponentsV2Target]):
     """Keeps its own page, as a filtered list does so a new filter can return to page one."""
 
-    page: int = sl.state(0)
+    page: int = ui.state(0)
 
     def __init__(self, page: int = 0, *, accept: bool = True) -> None:
         self.page = page
         self.accept = accept
         self.turns: list[int] = []
 
-    async def _turn(self, event: sl.PageEvent) -> None:
+    async def _turn(self, event: ui.PageEvent) -> None:
         self.turns.append(event.page)
         if self.accept:
             self.page = event.page
@@ -161,9 +161,9 @@ class TestMountPagination:
 )
 def test_paginated_documents_fit_on_every_page(body: str) -> None:
     budget = 160
-    card_node = section(paragraph("intro").truncate(), fields(field("k", "v")), title=sl.heading("Title"))
+    card_node = section(paragraph("intro").truncate(), fields(field("k", "v")), title=ui.heading("Title"))
     result = plan(
-        sl.stack(card_node, Code(body).paged(key="code")),
+        ui.stack(card_node, Code(body).paged(key="code")),
         target=components_v2_target(
             AdapterProfile(DiscordAdapter, "pagination-tests", "1"), limits=replace(LIMITS, total_text=budget)
         ),

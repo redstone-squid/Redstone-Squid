@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.errors import UnsolvableLayoutError
 from squid_ui.ext.discord.planning.discord import components_v2_target
 from squid_ui.ext.discord.target_types import DiscordAdapter
@@ -19,11 +19,11 @@ V2 = components_v2_target(AdapterProfile(DiscordAdapter, "spread.discord", ">=1"
 REQUEST = PlanRequest(target=replace(V2, limits=replace(V2.limits, total_components=4)))
 
 
-def parts(count: int) -> tuple[sl.semantic.Paragraph, ...]:
-    return tuple(sl.paragraph(f"Part {index}", key=f"p{index}") for index in range(count))
+def parts(count: int) -> tuple[ui.semantic.Paragraph, ...]:
+    return tuple(ui.paragraph(f"Part {index}", key=f"p{index}") for index in range(count))
 
 
-def components(spread: sl.planning.MessageSpread) -> list[int]:
+def components(spread: ui.planning.MessageSpread) -> list[int]:
     return [message.cost.get(Axis.COMPONENTS) for message in spread.messages]
 
 
@@ -97,14 +97,14 @@ def test_writes_about_the_whole_display_are_merged_across_messages() -> None:
 def test_a_top_level_cut_is_preferred_to_one_inside_a_stack() -> None:
     first, second, third, *rest = parts(5)
 
-    spread = plan_spread((sl.stack(first, second, third), *rest), REQUEST, max_messages=3)
+    spread = plan_spread((ui.stack(first, second, third), *rest), REQUEST, max_messages=3)
 
     assert spread.anchors == ("p3",)
     assert components(spread) == [3, 2]
 
 
 def test_a_stack_too_big_for_one_message_is_cut_inside_and_kept_in_each_part() -> None:
-    spread = plan_spread((sl.stack(*parts(6), key="group"),), REQUEST, max_messages=3)
+    spread = plan_spread((ui.stack(*parts(6), key="group"),), REQUEST, max_messages=3)
 
     assert spread.anchors == ("group/p3",)
     assert components(spread) == [3, 3]
@@ -114,9 +114,9 @@ def test_a_stack_too_big_for_one_message_is_cut_inside_and_kept_in_each_part() -
 TEXT = PlanRequest(target=replace(V2, limits=replace(V2.limits, total_text=100)))
 
 
-def items(count: int, **options: object) -> sl.semantic.List:
-    return sl.bullets(
-        *(sl.bullet(f"Item {index} " + "x" * 13, key=f"i{index}") for index in range(count)),
+def items(count: int, **options: object) -> ui.semantic.List:
+    return ui.bullets(
+        *(ui.bullet(f"Item {index} " + "x" * 13, key=f"i{index}") for index in range(count)),
         key="items",
         group_size=count,
         **options,  # type: ignore[arg-type]
@@ -132,7 +132,7 @@ def test_a_fixed_group_too_big_for_one_message_continues_without_paging() -> Non
 
 
 def test_spreading_is_preferred_to_shortening_text() -> None:
-    nodes = (sl.paragraph("y" * 90, key="long").truncate(), sl.paragraph("z" * 30, key="short"))
+    nodes = (ui.paragraph("y" * 90, key="long").truncate(), ui.paragraph("z" * 30, key="short"))
 
     spread = plan_spread(nodes, TEXT, max_messages=2)
     single = plan_spread(nodes, TEXT, max_messages=1)

@@ -7,7 +7,7 @@ from dataclasses import replace
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui import testing
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.planning.discord import components_v2_target
@@ -28,26 +28,26 @@ OPTIONS = CompositionOptions(automatic=True, partitions={REGION: (1, 2)})
 REQUEST = PlanRequest(target=TARGET)
 
 
-async def ignored(event: sl.PressEvent) -> None:
+async def ignored(event: ui.PressEvent) -> None:
     pass
 
 
-async def page_changed(event: sl.PageEvent) -> None:
+async def page_changed(event: ui.PageEvent) -> None:
     pass
 
 
 def controls(handler: PressHandler) -> ControlTable:
-    return ControlTable({"open": sl.action("Open", handler, key="open")}, {})
+    return ControlTable({"open": ui.action("Open", handler, key="open")}, {})
 
 
 def document(
-    handler: PressHandler, page: int = 0, *, display: sl.semantic.ControlOverflow = sl.semantic.ControlOverflow.MENU
-) -> sl.Document:
-    return sl.Document(
+    handler: PressHandler, page: int = 0, *, display: ui.semantic.ControlOverflow = ui.semantic.ControlOverflow.MENU
+) -> ui.Document:
+    return ui.Document(
         (
-            sl.paginated(
-                sl.actions(sl.action("Open", handler, key="open"), key="actions", overflow=display),
-                sl.paragraph("Second", key="second"),
+            ui.paginated(
+                ui.actions(ui.action("Open", handler, key="open"), key="actions", overflow=display),
+                ui.paragraph("Second", key="second"),
                 key="r",
                 title="Region",
                 page=page,
@@ -60,10 +60,10 @@ def document(
 async def test_page_revisits_keep_projection_but_new_handlers_start_a_fresh_cache() -> None:
     calls: list[str] = []
 
-    async def first(event: sl.PressEvent) -> None:
+    async def first(event: ui.PressEvent) -> None:
         calls.append("first")
 
-    async def second(event: sl.PressEvent) -> None:
+    async def second(event: ui.PressEvent) -> None:
         calls.append("second")
 
     session = PresentationState()
@@ -111,7 +111,7 @@ class Outputs:
 
 
 def test_projection_lru_evicts_and_recomputes_without_mutating_source() -> None:
-    original = plan(sl.actions(sl.action("Open", ignored, key="open"), key="actions", overflow="menu"), target=TARGET)
+    original = plan(ui.actions(ui.action("Open", ignored, key="open"), key="actions", overflow="menu"), target=TARGET)
     source = Outputs(original)
     allocation = BoundAllocation(source, controls(ignored), REQUEST, capacity=2)
     first = allocation.select({REGION: 0})
@@ -126,13 +126,13 @@ def test_projection_lru_evicts_and_recomputes_without_mutating_source() -> None:
     assert "open" not in source.select({REGION: 0}).result.bindings
 
 
-@pytest.mark.parametrize("display", [sl.semantic.ControlOverflow.WRAP, sl.semantic.ControlOverflow.MENU_FIRST])
-async def test_reused_layout_releases_superseded_callback_receivers(display: sl.semantic.ControlOverflow) -> None:
+@pytest.mark.parametrize("display", [ui.semantic.ControlOverflow.WRAP, ui.semantic.ControlOverflow.MENU_FIRST])
+async def test_reused_layout_releases_superseded_callback_receivers(display: ui.semantic.ControlOverflow) -> None:
     class Receiver:
         def __init__(self, name: str) -> None:
             self.name = name
 
-        async def handle(self, event: sl.PressEvent) -> None:
+        async def handle(self, event: ui.PressEvent) -> None:
             calls.append(self.name)
 
     calls: list[str] = []

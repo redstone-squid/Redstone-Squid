@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from typing import assert_type, override
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_reactivity import addresses
 from squid_reactivity.resources import (
     AtomicResource,
@@ -37,7 +37,7 @@ assert_type(state(("a",)), tuple[str])  # pyright: ignore[reportAssertTypeFailur
 assert_type(state(frozenset({"a"})), frozenset[str])
 assert_type(state(0), int)
 assert_type(state(factory=int), int)
-assert_type(sl.state(True), bool)
+assert_type(ui.state(True), bool)
 assert_type(state(False), bool)
 assert_type(state(True, opaque=True), bool)
 
@@ -66,11 +66,11 @@ assert_type(addresses(lambda: UserSettings().theme), tuple[DependencyAddress, ..
 
 
 class ResourceTypes(Component):
-    @sl.computed
+    @ui.computed
     async def derived(self) -> int:
         return 1
 
-    @sl.computed
+    @ui.computed
     async def formatted(self) -> str:
         return str(self.derived)
 
@@ -103,7 +103,7 @@ text_context = ContextKey[str]("text")
 class ContextTypes(Component):
     @override
     def render(self):
-        assert_type(sl.use(ResourceTypes), ResourceTypes)
-        assert_type(sl.use(text_context), str)
-        assert_type(sl.use(text_context, default="fallback"), str)
+        assert_type(ui.use(ResourceTypes), ResourceTypes)
+        assert_type(ui.use(text_context), str)
+        assert_type(ui.use(text_context, default="fallback"), str)
         return ()

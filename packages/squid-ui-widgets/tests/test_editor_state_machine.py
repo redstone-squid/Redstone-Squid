@@ -4,23 +4,23 @@ from collections.abc import Mapping
 
 import pytest
 
-import squid_ui as sl
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid_ui import testing as engine
 from squid_ui.authoring.semantic import Action, FormTrigger, RoutedAction
 from squid_ui.runtime.expansion import render_static_document
 from squid_ui.selectors import index_tree, query, select
 
 
-def _profile_section() -> sp.EditorSection[tuple[tuple[str, object], ...], sp.FormValues, sl.RenderTarget]:
-    return sp.EditorSection.from_form(
+def _profile_section() -> widgets.EditorSection[tuple[tuple[str, object], ...], widgets.FormValues, ui.RenderTarget]:
+    return widgets.EditorSection.from_form(
         "profile",
         "Profile",
-        sl.forms.FormSpec(
+        ui.forms.FormSpec(
             "Profile",
             (
-                sl.forms.TextField(key="name", label="Name"),
-                sl.forms.TextField(key="bio", label="Bio", required=False),
+                ui.forms.TextField(key="name", label="Name"),
+                ui.forms.TextField(key="bio", label="Bio", required=False),
             ),
         ),
     )
@@ -28,15 +28,15 @@ def _profile_section() -> sp.EditorSection[tuple[tuple[str, object], ...], sp.Fo
 
 def test_section_keys_are_validated_as_action_segments() -> None:
     with pytest.raises(ValueError, match=r"EditorSection.key must not contain ':'"):
-        sp.EditorSection.from_form(
+        widgets.EditorSection.from_form(
             "bad:key",
             "Bad",
-            sl.forms.FormSpec("Bad", (sl.forms.TextField(key="value", label="Value"),)),
+            ui.forms.FormSpec("Bad", (ui.forms.TextField(key="value", label="Value"),)),
         )
 
 
 def test_direct_section_actions_reject_extra_segments() -> None:
-    editor = sp.Editor("Account", (_profile_section(),))
+    editor = widgets.Editor("Account", (_profile_section(),))
 
     assert editor.transition(editor.initial_state, "edit:profile:extra") == editor.initial_state
     assert editor.form_for(editor.initial_state, "submit:profile:extra") is None
@@ -44,7 +44,7 @@ def test_direct_section_actions_reject_extra_segments() -> None:
 
 def test_form_section_prefills_stages_and_explicitly_commits() -> None:
     section = _profile_section()
-    editor = sp.Editor("Account", (section,))
+    editor = widgets.Editor("Account", (section,))
     initial = editor.initial_from({"profile": {"name": "Old", "bio": None}})
 
     form = editor.form_for(initial, "submit:profile")
@@ -64,16 +64,16 @@ def test_form_section_prefills_stages_and_explicitly_commits() -> None:
 
 
 async def test_immediate_commit_reports_complete_values_and_all_changed_keys() -> None:
-    commits: list[tuple[sp.EditorValues, frozenset[str]]] = []
+    commits: list[tuple[widgets.EditorValues, frozenset[str]]] = []
 
     async def committed(
-        _event: sp.TransitionEvent[sp.EditorState],
-        values: sp.EditorValues,
+        _event: widgets.TransitionEvent[widgets.EditorState],
+        values: widgets.EditorValues,
         changed: frozenset[str],
     ) -> None:
         commits.append((values, changed))
 
-    editor = sp.Editor("Account", (_profile_section(),), commit=sp.CommitMode.IMMEDIATE)
+    editor = widgets.Editor("Account", (_profile_section(),), commit=widgets.CommitMode.IMMEDIATE)
     component = editor.build_component(
         initial={"profile": {"name": "Old", "bio": None}},
         on_commit=committed,
@@ -86,22 +86,22 @@ async def test_immediate_commit_reports_complete_values_and_all_changed_keys() -
     previous = component.machine_state
     component.machine_state = state
     assert component.on_change is not None
-    await component.on_change(sp.TransitionEvent(engine.press_event(), "submit:profile", previous, state))
+    await component.on_change(widgets.TransitionEvent(engine.press_event(), "submit:profile", previous, state))
 
     assert commits[-1][0]["profile"] == {"name": "New", "bio": None}
     assert commits[-1][1] == frozenset({"profile"})
 
 
 def test_invalid_immediate_edit_stays_staged_until_aggregate_becomes_valid() -> None:
-    def validate(values: sp.EditorValues) -> tuple[sl.forms.FormIssue, ...]:
+    def validate(values: widgets.EditorValues) -> tuple[ui.forms.FormIssue, ...]:
         profile = values["profile"]
         assert isinstance(profile, Mapping)
-        return () if profile["name"] else (sl.forms.FormError("Name is required."),)
+        return () if profile["name"] else (ui.forms.FormError("Name is required."),)
 
-    editor = sp.Editor(
+    editor = widgets.Editor(
         "Account",
         (_profile_section(),),
-        commit=sp.CommitMode.IMMEDIATE,
+        commit=widgets.CommitMode.IMMEDIATE,
         validate=validate,
     )
     initial = editor.initial_from({"profile": {"name": "Old", "bio": None}})
@@ -114,34 +114,34 @@ def test_invalid_immediate_edit_stays_staged_until_aggregate_becomes_valid() -> 
 
 
 def _collection_section() -> tuple[
-    sp.CollectionEditor,
-    sp.EditorSection[sp.CollectionState, tuple[sp.FormValues, ...], sl.RenderTarget],
+    widgets.CollectionEditor,
+    widgets.EditorSection[widgets.CollectionState, tuple[widgets.FormValues, ...], ui.RenderTarget],
 ]:
-    collection = sp.CollectionEditor(
+    collection = widgets.CollectionEditor(
         "Links",
-        create=sl.forms.FormSpec("Link", (sl.forms.TextField(key="name", label="Name"),)),
+        create=ui.forms.FormSpec("Link", (ui.forms.TextField(key="name", label="Name"),)),
         label=lambda value: str(value["name"]),
         window_size=1,
     )
 
-    def load(value: tuple[sp.FormValues, ...]) -> sp.CollectionState:
+    def load(value: tuple[widgets.FormValues, ...]) -> widgets.CollectionState:
         return collection.initial_from(value)
 
-    section = sp.EditorSection.from_machine(
+    section = widgets.EditorSection.from_machine(
         "links",
         "Links",
         collection,
         load=load,
         dump=collection.values,
         summary=lambda value: f"{len(value)} links",
-        issues=lambda state: (sl.forms.FormError(message) for message in collection.errors(state)),
+        issues=lambda state: (ui.forms.FormError(message) for message in collection.errors(state)),
     )
     return collection, section
 
 
 def test_nested_pattern_navigation_is_not_dirty_but_value_changes_are() -> None:
     _collection, section = _collection_section()
-    editor = sp.Editor("Account", (section,))
+    editor = widgets.Editor("Account", (section,))
     state = editor.initial_from({"links": ({"name": "A"}, {"name": "B"})})
     state = editor.transition(state, "edit:links")
 
@@ -160,15 +160,15 @@ def test_nested_pattern_navigation_is_not_dirty_but_value_changes_are() -> None:
 
 def test_nested_forms_keep_router_shell_parity() -> None:
     _collection, section = _collection_section()
-    editor = sp.Editor("Account", (section,))
+    editor = widgets.Editor("Account", (section,))
     state = editor.transition(editor.initial_state, "edit:links")
-    routes: list[sp.TransitionRoute[sp.EditorState]] = []
+    routes: list[widgets.TransitionRoute[widgets.EditorState]] = []
 
-    def route(request: sp.TransitionRoute[sp.EditorState]) -> str:
+    def route(request: widgets.TransitionRoute[widgets.EditorState]) -> str:
         routes.append(request)
         return f"editor:{len(routes)}"
 
-    rendered = sp.RouteDriver(route).render(editor, state)
+    rendered = widgets.RouteDriver(route).render(editor, state)
 
     assert query(index_tree(rendered), select(RoutedAction).key("editor.links.add")).exists()
     mounted = engine.render_index(editor.build_component(initial=state))
@@ -179,10 +179,10 @@ def test_nested_forms_keep_router_shell_parity() -> None:
 
 
 def test_editor_render_shows_unsaved_status_and_gates_save_on_validation() -> None:
-    editor = sp.Editor(
+    editor = widgets.Editor(
         "Account",
         (_profile_section(),),
-        validate=lambda _values: (sl.forms.FormError("Not ready"),),
+        validate=lambda _values: (ui.forms.FormError("Not ready"),),
     )
     staged = editor.transition(
         editor.initial_from({"profile": {"name": "Old", "bio": None}}),
@@ -199,17 +199,17 @@ def test_editor_render_shows_unsaved_status_and_gates_save_on_validation() -> No
 
 def test_nested_machine_keeps_document_assets_and_key_in_both_drivers(monkeypatch: pytest.MonkeyPatch) -> None:
     collection, section = _collection_section()
-    asset = sl.file(b"attachment", filename="links.txt")
-    nested = sl.Document((sl.paragraph("Link details"),), assets=(asset,), key="link-detail")
+    asset = ui.file(b"attachment", filename="links.txt")
+    nested = ui.Document((ui.paragraph("Link details"),), assets=(asset,), key="link-detail")
     monkeypatch.setattr(collection, "render", lambda _state, _controls: nested)
-    editor = sp.Editor("Account", (section,))
+    editor = widgets.Editor("Account", (section,))
     editing = editor.transition(editor.initial_state, "edit:links")
 
     for result in (
-        render_static_document(editor.build_component(initial=editing), sl.text.NEUTRAL),
-        sp.RouteDriver(lambda _request: "route").render(editor, editing),
+        render_static_document(editor.build_component(initial=editing), ui.text.NEUTRAL),
+        widgets.RouteDriver(lambda _request: "route").render(editor, editing),
     ):
-        document = sl.Document.of(result)
+        document = ui.Document.of(result)
         assert document.assets == (asset,)
         assert document.key == "link-detail"
         assert "Link details" in engine.texts(document)

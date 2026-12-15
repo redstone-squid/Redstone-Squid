@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable
 from typing import override
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -25,7 +25,7 @@ class _Responder:
     async def acknowledge(self) -> None:
         self.acknowledged = True
 
-    async def notice(self, text: sl.TextLike, *, visibility: Visibility = Visibility.PRIVATE) -> None: ...
+    async def notice(self, text: ui.TextLike, *, visibility: Visibility = Visibility.PRIVATE) -> None: ...
 
     async def redirect(self, url: str) -> None: ...
 
@@ -33,7 +33,7 @@ class _Responder:
 
     def on_success[ValueT](
         self, callback: Callable[[], Awaitable[ValueT]], *, name: str | None = None
-    ) -> sl.runtime.PostCommitOperation[ValueT]:
+    ) -> ui.runtime.PostCommitOperation[ValueT]:
         raise AssertionError
 
     async def present_form(
@@ -43,7 +43,7 @@ class _Responder:
         key: str = "form",
         on_submit: SubmitHandler | None = None,
         mode: ActionMode | None = None,
-        label: sl.TextLike = "",
+        label: ui.TextLike = "",
         record=None,
     ) -> None: ...
 
@@ -76,11 +76,11 @@ def _recorder[EventT]() -> tuple[list[EventT], Callable[[EventT], Awaitable[None
 
 
 async def test_toggle_reports_the_flipped_value_and_keeps_showing_its_owner() -> None:
-    seen: list[sl.ToggleEvent]
+    seen: list[ui.ToggleEvent]
     seen, record = _recorder()
-    node = sl.toggle("Notifications", key="notices", on=False, on_change=record)
+    node = ui.toggle("Notifications", key="notices", on=False, on_change=record)
 
-    result = sl.planning.plan(node, target=DISCORD_V2_DPY27)
+    result = ui.planning.plan(node, target=DISCORD_V2_DPY27)
     await result.bindings["notices"].handler(_event())
 
     assert _button(result).label == "Notifications: Off"
@@ -88,15 +88,15 @@ async def test_toggle_reports_the_flipped_value_and_keeps_showing_its_owner() ->
 
 
 def test_toggle_lowering_uses_one_toned_button_and_custom_labels() -> None:
-    result = sl.planning.plan(
-        sl.toggle(
+    result = ui.planning.plan(
+        ui.toggle(
             "Web",
             key="web",
             on=True,
             on_change=_ignore,
             on_label="Enabled",
             off_label="Disabled",
-            tone=sl.Tone.DANGER,
+            tone=ui.Tone.DANGER,
             available=False,
         ),
         target=DISCORD_V2_DPY27,
@@ -109,12 +109,12 @@ def test_toggle_lowering_uses_one_toned_button_and_custom_labels() -> None:
 
 
 def test_toggle_key_is_prefixed_through_embed() -> None:
-    class Child(sl.Component[ComponentsV2Target]):
+    class Child(ui.Component[ComponentsV2Target]):
         @override
         def render(self):
-            return sl.toggle("Web", key="web", on_change=_ignore)
+            return ui.toggle("Web", key="web", on_change=_ignore)
 
-    class Parent(sl.Component[ComponentsV2Target]):
+    class Parent(ui.Component[ComponentsV2Target]):
         def __init__(self) -> None:
             self.child = Child()
 
@@ -124,7 +124,7 @@ def test_toggle_key_is_prefixed_through_embed() -> None:
 
     tree = render_component_tree(Parent())
     placement = tree.nodes[0]
-    assert isinstance(placement, sl.semantic.ComponentPlacement)
+    assert isinstance(placement, ui.semantic.ComponentPlacement)
 
-    assert isinstance(placement.children[0], sl.semantic.Toggle)
+    assert isinstance(placement.children[0], ui.semantic.Toggle)
     assert placement.children[0].key == "settings.web"

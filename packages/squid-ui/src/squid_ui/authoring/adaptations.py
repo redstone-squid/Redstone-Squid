@@ -2,7 +2,7 @@
 
 Each wrapper grants the planner one permission or constraint over the node it wraps,
 such as shortening prose or keeping a region on one page. Framework nodes build them
-with the `Adaptable` methods, for example ``sl.paragraph(text).truncate()``.
+with the `Adaptable` methods, for example ``ui.paragraph(text).truncate()``.
 
 Permission to lose text (`truncate`, `spill`, `best_effort`) reaches every descendant, and the
 nearest one wins. `intact` withdraws it for a subtree, such as a warning inside a best-effort
@@ -34,7 +34,7 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
     """A framework node that can declare how it may adapt when content does not fit.
 
     Each method wraps the node in one adaptation node. Chained calls apply in reading order:
-    ``sl.paragraph(text).truncate().budget(min=100, prefer=350)`` budgets the truncated node.
+    ``ui.paragraph(text).truncate().budget(min=100, prefer=350)`` budgets the truncated node.
     A custom ``Renderable`` does not inherit these, so the names stay free for its own fields.
     """
 

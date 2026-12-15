@@ -10,8 +10,9 @@ including its dependencies and explicit access policy; snapshots never import ap
 ```python
 import anyio
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
+from squid_ui.ext.discord import CloseReason, MessageRoot, MessageRootDefaults, Owner, SessionKey, SessionManager
 from squid_ui.ext.discord.durability import (
     ComponentRegistry,
     DiscordFrontend,
@@ -25,21 +26,21 @@ from squid_ui.runtime.services import UIExecutionHost
 
 components = ComponentRegistry()
 execution = UIExecutionHost()
-defaults = sd.MessageRootDefaults(execution_host=execution)
+defaults = MessageRootDefaults(execution_host=execution)
 
 
-def restore_review(context: RestoreContext) -> sd.MessageRoot:
+def restore_review(context: RestoreContext) -> MessageRoot:
     if context.actor_id is None:
         raise MessageRootStateError("review sessions require an owner")
     return defaults.mount(
         ReviewPanel(review_service),
-        access=sd.Owner(context.actor_id),
+        access=Owner(context.actor_id),
         timeout=None,
     )
 
 
 components.register_root("review", version=1, restore=restore_review)
-sessions = sd.SessionManager(defaults)
+sessions = SessionManager(defaults)
 runtime = DurableSessionRuntime(
     sessions=sessions,
     components=components,
@@ -65,7 +66,7 @@ async with bot, anyio.create_task_group() as tasks:
     finally:
         with anyio.CancelScope(shield=True):
             try:
-                await sessions.close_all(reason=sd.CloseReason.RUNTIME_SHUTDOWN)
+                await sessions.close_all(reason=CloseReason.RUNTIME_SHUTDOWN)
             finally:
                 await execution.close()
 ```
@@ -86,14 +87,14 @@ to persist it afterward:
 assert interaction.guild_id is not None
 message_root = defaults.mount(
     ReviewPanel(review_service),
-    access=sd.Owner(interaction.user.id),
+    access=Owner(interaction.user.id),
     timeout=None,
 )
 result = await runtime.open(
     message_root,
     sd.delivery.respond_to(interaction, ephemeral=False, wait=True),
     recipe="review",
-    key=sd.SessionKey.user_guild("review", interaction.user.id, interaction.guild_id),
+    key=SessionKey.user_guild("review", interaction.user.id, interaction.guild_id),
     actor_id=interaction.user.id,
 )
 ```

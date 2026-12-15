@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.authoring.presentations import alternative, alternatives, losses, omit, ref
 from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
 from squid_ui.ext.slack.composition import SlackCompositionRules
@@ -28,11 +28,11 @@ from squid_ui.planning.semantic_index import semantic_graph
 from squid_ui.target_types import Axis, Capability, Renderable, RenderTarget
 
 
-async def forbidden(event: sl.PressEvent[object]) -> None:
+async def forbidden(event: ui.PressEvent[object]) -> None:
     pytest.fail("planning called a press handler")
 
 
-async def submitted(event: sl.forms.SubmitEvent[object]) -> None:
+async def submitted(event: ui.forms.SubmitEvent[object]) -> None:
     pytest.fail("planning called a submit handler")
 
 
@@ -53,9 +53,9 @@ def compose[BodyT, PreparationT, ResourceT](
 
 
 def test_controls_in_omitted_content_do_not_produce_live_bindings() -> None:
-    first, second = (sl.action(name, forbidden, key=name) for name in ("first", "second"))
-    content = sl.actions(first, second, key="actions", overflow="menu")
-    choice = alternative(sl.actions(second, key="actions", overflow="menu"), key="one", fidelity=losses(omit("first")))
+    first, second = (ui.action(name, forbidden, key=name) for name in ("first", "second"))
+    content = ui.actions(first, second, key="actions", overflow="menu")
+    choice = alternative(ui.actions(second, key="actions", overflow="menu"), key="one", fidelity=losses(omit("first")))
     result = compose(
         alternatives(choice, content=content, key="toolbar"), V2CompositionRules[RenderTarget](), strict=False
     )
@@ -65,8 +65,8 @@ def test_controls_in_omitted_content_do_not_produce_live_bindings() -> None:
 
 
 def test_form_trigger_retains_live_schema_and_submission_handler() -> None:
-    spec = sl.forms.FormSpec("Edit", (sl.forms.TextField(key="name", label="Name"),))
-    result = compose(sl.form_trigger("Edit", spec, key="edit", on_submit=submitted), V2CompositionRules[RenderTarget]())
+    spec = ui.forms.FormSpec("Edit", (ui.forms.TextField(key="name", label="Name"),))
+    result = compose(ui.form_trigger("Edit", spec, key="edit", on_submit=submitted), V2CompositionRules[RenderTarget]())
     assert isinstance(result, BuiltComposition)
     form = next(iter(result.forms.values()))
     assert form.spec.items == spec.items and form.on_submit is submitted
@@ -76,9 +76,9 @@ def test_form_trigger_retains_live_schema_and_submission_handler() -> None:
 
 
 def test_slack_rejects_disabled_control_instead_of_enabling_it() -> None:
-    button = sl.action("Open", forbidden, key="open")
+    button = ui.action("Open", forbidden, key="open")
     result = compose(
-        sl.actions(replace(button, available=False), key="actions", overflow="menu"),
+        ui.actions(replace(button, available=False), key="actions", overflow="menu"),
         SlackCompositionRules[RenderTarget, SlackMessage](MessageSurface()),
     )
     assert isinstance(result, Evaluation)

@@ -1,17 +1,17 @@
 """Message roots refresh when a topic used by their content changes.
 
-A resource loader declares its dependency with `sl.runtime.watch(topic)`. When a component
+A resource loader declares its dependency with `ui.runtime.watch(topic)`. When a component
 renders that resource, the message root must also follow the topic so a publication can
 reload the value and refresh the message. These tests cover that indirect dependency as
 well as topics watched directly during render. `test_shared_follow.py` covers the same
-subscription updates for `sl.Reactive` cells.
+subscription updates for `ui.Reactive` cells.
 """
 
 from typing import Any, override
 
 import discord
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_reactivity.resources import PendingMode
 from squid_reactivity.topics import LocalTopicBus, Topic, TopicName
 from squid_ui import Component, resource, state
@@ -44,7 +44,7 @@ class Watcher(Component[ComponentsV2Target]):
     @override
     def render(self):
         match self.value.status:
-            case sl.resources.Ready(value=value):
+            case ui.resources.Ready(value=value):
                 return Text(f"ready:{value}")
             case _:
                 return Text("pending")

@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui.authoring.semantic import ControlOverflow
@@ -34,19 +34,19 @@ async def _pressed(_event: ActionEvent) -> None: ...
 async def _submitted(_event: SubmitEvent) -> None: ...
 
 
-def _mixed(*, overflow: ControlOverflow = ControlOverflow.WRAP) -> sl.LayoutNode:
-    return sl.actions(
-        sl.action("Save", _pressed, key="save"),
-        sl.toggle("Alerts", key="alerts", on_change=_ignore),
-        sl.form_trigger("Edit", FORM, key="edit", on_submit=_submitted),
-        sl.link("Docs", "https://example.invalid/docs", key="docs"),
+def _mixed(*, overflow: ControlOverflow = ControlOverflow.WRAP) -> ui.LayoutNode:
+    return ui.actions(
+        ui.action("Save", _pressed, key="save"),
+        ui.toggle("Alerts", key="alerts", on_change=_ignore),
+        ui.form_trigger("Edit", FORM, key="edit", on_submit=_submitted),
+        ui.link("Docs", "https://example.invalid/docs", key="docs"),
         key="actions",
         overflow=overflow,
     )
 
 
-def _v2_rows(node: sl.LayoutNode) -> list[list[str | None]]:
-    body = sl.planning.plan(node, target=V2).scene.body
+def _v2_rows(node: ui.LayoutNode) -> list[list[str | None]]:
+    body = ui.planning.plan(node, target=V2).scene.body
     assert isinstance(body, discord_scene.ComponentsV2)
     return [_labels(child.items) for child in body.children if isinstance(child, discord_scene.Row)]
 
@@ -61,10 +61,10 @@ def test_mixed_controls_share_one_row_in_author_order() -> None:
 
 def test_more_than_five_buttons_wrap_onto_a_second_row() -> None:
     rows = _v2_rows(
-        sl.actions(
-            *(sl.action(f"A{index}", _pressed, key=f"a{index}") for index in range(4)),
-            sl.toggle("Alerts", key="alerts", on_change=_ignore),
-            sl.form_trigger("Edit", FORM, key="edit", on_submit=_submitted),
+        ui.actions(
+            *(ui.action(f"A{index}", _pressed, key=f"a{index}") for index in range(4)),
+            ui.toggle("Alerts", key="alerts", on_change=_ignore),
+            ui.form_trigger("Edit", FORM, key="edit", on_submit=_submitted),
             key="actions",
             overflow="menu",
         )
@@ -74,7 +74,7 @@ def test_more_than_five_buttons_wrap_onto_a_second_row() -> None:
 
 
 def test_folding_into_a_menu_keeps_toggles_and_forms_as_buttons() -> None:
-    body = sl.planning.plan(_mixed(overflow=ControlOverflow.MENU_FIRST), target=V2).scene.body
+    body = ui.planning.plan(_mixed(overflow=ControlOverflow.MENU_FIRST), target=V2).scene.body
     assert isinstance(body, discord_scene.ComponentsV2)
 
     menus = [child for child in body.children if isinstance(child, discord_scene.Select)]
@@ -85,6 +85,6 @@ def test_folding_into_a_menu_keeps_toggles_and_forms_as_buttons() -> None:
 
 @pytest.mark.parametrize("target", [V2, CLASSIC])
 def test_a_fixed_row_rejects_six_buttons(target: Any) -> None:
-    row = sl.action_row(*(sl.action(f"A{i}", _pressed, key=f"a{i}") for i in range(6)))
-    with pytest.raises(sl.LayoutError):
-        sl.planning.plan(row, target=target)
+    row = ui.action_row(*(ui.action(f"A{i}", _pressed, key=f"a{i}") for i in range(6)))
+    with pytest.raises(ui.LayoutError):
+        ui.planning.plan(row, target=target)

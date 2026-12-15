@@ -9,7 +9,7 @@ from typing import Any, override
 
 import discord
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord
 from squid_reactivity import ReactiveCycleError
 from squid_reactivity.topics import LocalTopicBus, Topic
@@ -18,7 +18,7 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import message_harness
 
 
-class Chain(sl.Component[ComponentsV2Target]):
+class Chain(ui.Component[ComponentsV2Target]):
     """`node` derives from `build`, which watches a topic."""
 
     def __init__(self, source: str = "v1", *, changes: Topic | None = None) -> None:
@@ -28,13 +28,13 @@ class Chain(sl.Component[ComponentsV2Target]):
         self.node_loads = 0
         self.seen: list[str] = []
 
-    @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
+    @ui.resource(pending=ui.resources.PendingMode.ATOMIC)
     async def build(self) -> str:
         self.build_loads += 1
         self.changes.watch()
         return self.source
 
-    @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
+    @ui.resource(pending=ui.resources.PendingMode.ATOMIC)
     async def node(self) -> str:
         self.node_loads += 1
         value = await self.build
@@ -44,10 +44,10 @@ class Chain(sl.Component[ComponentsV2Target]):
     @override
     def render(self):
         match self.node.status:
-            case sl.resources.Ready(value=value):
-                return sl.paragraph(value)
+            case ui.resources.Ready(value=value):
+                return ui.paragraph(value)
             case _:
-                return sl.paragraph("loading")
+                return ui.paragraph("loading")
 
 
 def texts(view: discord.ui.LayoutView) -> str:
@@ -108,23 +108,23 @@ async def test_a_chain_settles_in_one_send_and_draws_once() -> None:
 async def test_a_mutual_cycle_names_the_whole_path_not_the_link_that_closed_it() -> None:
     """`left` awaiting `right` is fine and `right` awaiting `left` is fine; the pair is not."""
 
-    class Pair(sl.Component[ComponentsV2Target]):
-        @sl.resource
+    class Pair(ui.Component[ComponentsV2Target]):
+        @ui.resource
         async def left(self) -> int:
             return await self.right + 1
 
-        @sl.resource
+        @ui.resource
         async def right(self) -> int:
             return await self.left + 1
 
         @override
         def render(self):
-            return sl.paragraph("x")
+            return ui.paragraph("x")
 
     panel = Pair()
     await panel.left.reload()
 
     state = panel.left.status
-    assert isinstance(state, sl.resources.Failed)
+    assert isinstance(state, ui.resources.Failed)
     assert isinstance(state.error, ReactiveCycleError)
     assert state.error.path == ("Pair.left", "Pair.right", "Pair.left")
