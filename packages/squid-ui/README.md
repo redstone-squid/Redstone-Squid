@@ -67,8 +67,9 @@ pip install squid-ui==0.1.0a1
 ```
 
 For component-owned subscriptions and background work, install `squid-ui[services]`.
-`Component.own(ManagedService(...))` declares ownership; a supervised `UIExecutionHost` activates it on
-committed mount and awaits cleanup on unmount. Define activity and lexical cleanup in `run()`.
+Use `self.own(service)` for a private `ManagedService` or `self.install(ServiceClass)` to
+share it with descendants. A supervised `UIExecutionHost` runs `run()` on committed mount
+and awaits cleanup on unmount.
 Ordinary state and rendering do not require this optional AnyIO backend. The Discord package
 includes and integrates it automatically.
 

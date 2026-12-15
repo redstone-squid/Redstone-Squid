@@ -75,11 +75,58 @@ press on a message that needs repair refreshes it before the reader tries again.
 
 ## Share state between components { #reusable-reactive-models }
 
-Use `sl.state()` on a component for values that belong to that instance.
-When multiple components need to read or change the same values, put them on
-an `sl.Reactive` model and give the components the same model instance. Reads
-from the model during `render()` are tracked in the same way as reads from the
-component.
+Use `sl.state()` for local state. Pass a model directly when two components
+already know each other. When several descendants need the same model,
+install its class once on their common ancestor.
+
+```python
+import squid_ui as sl
+
+
+class CounterModel(sl.Reactive):
+    count: int = sl.state(0)
+
+    async def increment(self, event: sl.PressEvent) -> None:
+        self.count += 1
+
+
+class AddButton(sl.Component):
+    def render(self) -> sl.LayoutNode:
+        increment = sl.use(CounterModel).increment
+        return sl.action_row(sl.action("Add", increment, key="add"))
+
+
+class Panel(sl.Component):
+    def __init__(self) -> None:
+        self.install(CounterModel)
+        self.button = AddButton()
+
+    def render(self) -> sl.LayoutNode:
+        return sl.stack(sl.paragraph(str(sl.use(CounterModel).count)), self.button)
+```
+
+Each panel owns its counter. A button reads the nearest counter during
+render and captures its bound method for the press. The same button instance
+can appear under two panels with different counters.
+
+Call `install` once during setup with all the classes or zero-argument
+functions for that owner. A factory can read another installed value with
+`sl.use` in any declaration order. Use the same callable for installation
+and lookup. For example, `self.install(CounterModel, summary)` can include a
+function `summary` that builds a model from `sl.use(CounterModel)`. Read the
+result with `sl.use(summary)`. Calling `summary()` would build another model.
+
+If a factory returns a `sl.ManagedService`, its work starts after the owner
+mounts. Use `self.own(service)` for private activity. Construction order
+doesn't guarantee that another service has finished starting.
+
+To share an existing value for one render, declare a key such as
+`title = sl.ContextKey[str]("title")` once. The parent calls
+`sl.provide(title, self.title)` during render. Descendants read
+`sl.use(title)` or `sl.use(title, default="Untitled")`. This passes access
+without taking ownership. Inline components can read context but cannot
+provide it. Read context in `render()` so later actions capture the correct
+placement.
 
 ## Choose who can see and use a screen
 

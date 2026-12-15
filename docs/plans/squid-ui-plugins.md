@@ -1,7 +1,6 @@
 # Context and plugins in Squid UI
 
-Proposed API for the portable Python packages. **Read a dependency with
-`ui.use(source)`.** The owner decides how to supply it.
+Read a dependency with `ui.use(source)`. The owner decides how to supply it.
 
 A browser already has a navigation session. It shares that session during
 render. A workspace can instead install a plugin to construct a clipboard
@@ -9,8 +8,8 @@ once and share it for the workspace's lifetime.
 
 | | Navigation | Clipboard |
 | --- | --- | --- |
-| Owner | `ui.provide(nav.current, session)` | `self.install(clipboard, notices)` |
-| Reader | `ui.use(nav.current)` | `ui.use(clipboard)` |
+| Owner | `ui.provide(nav.current, session)` | `self.install(Clipboard, Notices)` |
+| Reader | `ui.use(nav.current)` | `ui.use(Clipboard)` |
 | Instance can change when | The browser renders again | A different workspace supplies it |
 | Who manages its lifetime | The original owner | The installing component |
 
@@ -44,14 +43,6 @@ title = ui.ContextKey[str]("title")
 caption = ui.ContextKey[str]("caption")
 ```
 
-| Current spelling | Proposed spelling |
-| --- | --- |
-| `self.provide(nav.current, session)` | `ui.provide(nav.current, session)` |
-| `self.inject(nav.current)` | `ui.use(nav.current)` |
-| `self.inject(CHROME_CONTEXT)` | `ui.use(chrome.current)` |
-| `self.inject(CHROME_CONTEXT, DEFAULT_CHROME)` | `ui.use(chrome.current, default=chrome.default)` |
-| `runtime.set_context(LOCALIZATION_CONTEXT, locale)` | `runtime.set_context(chrome.localization, locale)` |
-
 The frontend still owns the root bindings. Keeping the default at the read
 site lets portable widgets work standalone while Discord navigation can
 require its configured wording. A missing required value raises `LookupError`.
@@ -59,8 +50,8 @@ An explicitly provided `None` counts as a value.
 
 ## Installing a plugin
 
-Start with two ordinary reactive models. The clipboard stores text inside
-one workspace. It has no access to the reader's system clipboard.
+The clipboard stores text inside one workspace. It has no access to the
+reader's system clipboard. Both classes below are ordinary reactive models.
 
 ```python
 from typing import override
@@ -78,25 +69,12 @@ class Notices(ui.Reactive):
 class Clipboard(ui.Reactive):
     text: str = ui.state("")
 
-    def __init__(self, notices: Notices) -> None:
-        self.notices = notices
+    def __init__(self) -> None:
+        self.notices = ui.use(Notices)
 
     def copy(self, text: str) -> None:
         self.text = text
         self.notices.show("Copied to workspace")
-```
-
-You can construct `Clipboard(Notices())` directly. To share the models,
-declare a factory for each with `ui.plugin`. The `Notices` constructor takes
-no arguments. The clipboard factory asks for the workspace's notices.
-
-```python
-notices = ui.plugin(Notices)
-
-
-@ui.plugin
-def clipboard() -> Clipboard:
-    return Clipboard(ui.use(notices))
 ```
 
 In `Workspace(Toolbar("Build #42"))`, the toolbar writes to the clipboard
@@ -105,12 +83,12 @@ and the workspace displays the resulting notice.
 ```python
 class Workspace(ui.Component):
     def __init__(self, toolbar: Toolbar) -> None:
-        self.install(clipboard, notices)
+        self.install(Clipboard, Notices)
         self.toolbar = toolbar
 
     @override
     def render(self) -> ui.LayoutNode:
-        message = ui.use(notices).message
+        message = ui.use(Notices).message
         return ui.stack(self.toolbar.keyed("toolbar"), ui.note(message) if message else None)
 
 
@@ -120,7 +98,7 @@ class Toolbar(ui.Component):
 
     @override
     def render(self) -> ui.LayoutNode:
-        target = ui.use(clipboard)
+        target = ui.use(Clipboard)
         text = self.text
 
         async def copy(event: ui.PressEvent) -> None:
@@ -164,78 +142,38 @@ Storing a clipboard on the toolbar would let the last render win. Calling
    both locally to change that relationship. Pass shared clients explicitly
    into construction when they outlive a workspace.
 
-Implement the two active scopes inside `squid_ui.runtime`. Use a short-lived
-factory resolver and the [render context](../../packages/squid-ui/src/squid_ui/runtime/expansion.py)
-already used for injection. Restore the previous scope on every exit and
-expire the active frame so a copied Python context cannot extend its lifetime.
-Give inline components read access only, or an inline label could accidentally
-change a sibling. Apply the same rules in static rendering and suspense
-fallbacks. Preserve context comparison in cached renders. A replacement plugin
-must invalidate a cached callback even if its display text is identical.
+The [runtime](../../packages/squid-ui/src/squid_ui/runtime/context.py)
+restores the previous scope on exit. A copied Python context cannot extend
+the render's lifetime. Inline components can only read values so they cannot
+change a sibling's context. Replacing an installation invalidates cached
+callbacks even if the display text is identical.
 
-## Optional extension points
+## Delivery and cleanup
 
-[Editor](../../packages/squid-ui-widgets/src/squid_ui_widgets/editor.py) takes
-one aggregate validator. When independent packages supply checks, let its
-factory read an ordered collection using the same API. The following example
-assumes the host supplies the sections and the two check functions.
-
-```python
-type Validator = Callable[[EditorValues], Iterable[FormIssue]]
-validators = ui.ExtensionPoint[Validator]("editor.validators")
-
-
-@ui.plugin
-def build_editor() -> ComponentDriver[EditorState]:
-    checks = ui.use(validators)
-
-    def validate(values: EditorValues) -> tuple[FormIssue, ...]:
-        return tuple(issue for check in checks for issue in check(values))
-
-    return Editor("Build", sections, validate=validate).build_component()
-
-
-class BuildWorkspace(ui.Component):
-    def __init__(self) -> None:
-        self.install(
-            build_editor,
-            ui.contribute(validators, "dates", check_dates, sequence=20),
-            ui.contribute(validators, "limits", check_limits, sequence=10),
-        )
-
-    @override
-    def render(self) -> ui.LayoutNode:
-        return ui.use(build_editor).keyed("editor")
-```
-
-Group contributions before resolving factories. Reject duplicate item keys
-within a point. Sort by sequence, breaking ties by declaration order.
-`ui.use(validators)` in a factory returns a frozen local tuple, empty if no one
-contributed. Keep points local to installation so nested editors never pick
-up a parent's checks. The editor reports section issues first, then limits,
-then dates. Keep business rules in core.
-
-## Delivery and rollout
+Only factories returning a [ManagedService](../../packages/squid-ui/src/squid_ui/runtime/services/runs.py)
+need a running execution host. Resolve dependencies during construction.
+Acquire external resources in `run` and release them in its cleanup. Services
+on one component start independently. A dependency may still be starting
+when the first message arrives. Use one managed run for operations that
+need ordered acquisition and cleanup.
 
 [Component lifecycle](../../packages/squid-ui/src/squid_ui/runtime/lifecycle.py)
-still controls [managed services](../../packages/squid-ui/src/squid_ui/runtime/services/runs.py).
-Inspection and discarded renders start no work. First delivery activates
-services once. Removing the last placement cancels them. Remounting the same
-owner keeps model state and waits for prior cleanup before starting fresh runs.
-Construction order guarantees references only. Render pending and failed
-states explicitly. An abandoned candidate cannot undo arbitrary model writes.
+controls activation. Inspection and discarded renders start no work. First
+delivery activates services once. Removing the last placement cancels them.
+Remounting the same owner keeps model state and waits for prior cleanup before
+starting fresh runs.
 
-1. Migrate ordinary context first. Replace `inject`, component `provide` and
-   the exported constant names together across core, widgets, adapters and
-   examples. Exercise root locale changes, inline reads and cached placements.
-2. Add plugins when two real feature bundles benefit from shared construction.
-   Verify type inference, dependency errors and isolation by rendering one
-   toolbar in two workspaces and discarding a replacement. Reuse existing
-   service tests for activation, cleanup and remount.
-3. Ship extension points only when independent bundles need ordering and
-   duplicate detection. A tuple suffices when one caller owns all the checks.
+## Design choices
+
+An installed zero-argument callable is both factory and lookup key. This
+keeps ordinary classes usable without a plugin base class or decorator.
+A named factory can supply constructor arguments to an existing model.
+Use the factory itself as the key. Two factories returning the same type
+can coexist. Keep a stable reference, since two evaluations of the same
+bound method can produce distinct objects.
 
 [Owl plugins](https://github.com/odoo/owl/blob/master/doc/v3/owl/reference/plugins.md)
-inspired scoped dependencies and [Owl resources](https://github.com/odoo/owl/blob/master/doc/v3/owl/reference/resources.md)
-inspired ordered contributions. The [backend proposal](backend-plugins.md)
-keeps process composition separate from the UI runtime.
+inspired scoped dependencies. Ordered extension points remain deferred.
+For now an editor owner can combine its validators in a tuple and supply
+one aggregate callback. See the [backend design](backend-plugins.md) for
+process-wide contributions.
