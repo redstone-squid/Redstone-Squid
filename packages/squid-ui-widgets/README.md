@@ -113,7 +113,7 @@ Descendants can read `navigator = ui.use(ui.nav.current)`. Its `page_size`,
 `can_next`, and `can_previous` are reactive. Both `navigator.go_to_page(3)` and
 the `on_seek` callback on custom controls take one-based page numbers.
 
-`navigator.reveal(key)` shows an overview row. Unloaded keys require a source
-with `locate`. For an authored element, use `event.reveal(ref)`. When reveals
-compete for the same region, the last command wins. Delivery settles the request.
+`navigator.reveal(key)` shows an overview row. Implement `locate` on the source
+to reveal unloaded rows and follow items that change pages on refresh.
+Use `event.reveal(ref)` for authored elements. The last reveal for a region wins.
 Custom presenters should observe `operation.status` to schedule pending reads.

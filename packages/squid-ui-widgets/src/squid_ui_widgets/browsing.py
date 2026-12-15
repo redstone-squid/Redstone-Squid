@@ -51,17 +51,6 @@ class BrowseSnapshot[ItemT]:
         object.__setattr__(self, "focus_index", index)
 
 
-@dataclass(frozen=True, slots=True)
-class _Request[ItemT]:
-    source: BatchSource[ItemT]
-    base: BrowseSnapshot[ItemT] | None
-    movement: _Movement
-    position: Position | None = None
-    target: str | None = None
-    size: int | None = None
-    sequence: int = field(default_factory=navigation_sequence.__next__, compare=False)
-
-
 class BrowseSession[ItemT](Reactive):
     """Reusable browsing state, independent of detail rendering and frontend events.
 
@@ -95,7 +84,7 @@ class BrowseSession[ItemT](Reactive):
         self.identity = identity
         self._page_size = self.pagination.size
         if initial is None:
-            self._start(_Request(source, None, "refresh", initial_position))
+            self._start(_Request(None, "refresh", initial_position))
         else:
             self.replace(initial)
 
@@ -146,8 +135,9 @@ class BrowseSession[ItemT](Reactive):
             self.source = source
             self.visit += 1
             self.snapshot = None
+            self._request = None
             self.revision += 1
-            self._start(_Request(source, None, "refresh"))
+            self._start(_Request(None, "refresh"))
 
     def _validate_source(self, source: BatchSource[ItemT]) -> None:
         policy = self.pagination
@@ -210,7 +200,7 @@ class BrowseSession[ItemT](Reactive):
         if self.displayed.part + 1 < self.displayed.parts:
             self._publish(BrowseSnapshot(current.loaded, part=self.displayed.part + 1))
         elif current.loaded.batch.has_next:
-            self._start(_Request(self.source, current, "next"))
+            self._start(_Request(current, "next"))
 
     def previous(self) -> None:
         """Go back one rendered part, fetching the previous batch at the boundary."""
@@ -220,7 +210,7 @@ class BrowseSession[ItemT](Reactive):
         if self.displayed.part > 0:
             self._publish(BrowseSnapshot(current.loaded, part=self.displayed.part - 1))
         elif current.loaded.batch.has_previous:
-            self._start(_Request(self.source, current, "previous"))
+            self._start(_Request(current, "previous"))
 
     def first(self) -> None:
         self.go_to_page(1)
@@ -236,8 +226,8 @@ class BrowseSession[ItemT](Reactive):
         target = None
         if current is not None:
             target = current.anchor if self.displayed.sequence <= current.sequence else None
-            target = target or self._anchor()
-        self._start(_Request(self.source, current, "refresh", target=target))
+            target = current.focus or target or self._anchor()
+        self._start(_Request(current, "refresh", target=target))
 
     def go_to_page(self, page: int, *, size: int | None = None) -> None:
         """Request a one-based page, optionally changing the group size in the same fetch."""
@@ -246,7 +236,7 @@ class BrowseSession[ItemT](Reactive):
             raise ValueError(message)
         size = self.page_size if size is None else size
         self._check_size(size)
-        self._start(_Request(self.source, self.snapshot, "seek", Position(offset=(page - 1) * size), size=size))
+        self._start(_Request(self.snapshot, "seek", Position(offset=(page - 1) * size), size=size))
 
     def _check_size(self, size: int) -> None:
         if size < 1 or (self.pagination.maximum is not None and size > self.pagination.maximum):
@@ -270,7 +260,6 @@ class BrowseSession[ItemT](Reactive):
             target = self._anchor()
         self._start(
             _Request(
-                self.source,
                 self.snapshot,
                 "seek",
                 Position(offset=offset // size * size),
@@ -285,7 +274,7 @@ class BrowseSession[ItemT](Reactive):
         if current is not None and key in current.loaded.keys:
             self._publish(BrowseSnapshot(current.loaded, anchor=key))
         elif isinstance(self.source, Locatable):
-            self._start(_Request(self.source, current, "reveal", target=key))
+            self._start(_Request(current, "reveal", target=key))
         else:
             message = "revealing an unloaded item requires a source locator"
             raise ValueError(message)
@@ -302,11 +291,9 @@ class BrowseSession[ItemT](Reactive):
         if key in current.loaded.keys:
             self.open(key)
         else:
-            if not isinstance(self.source, Locatable):
-                return None
-            request = _Request(self.source, current, "reveal", target=key)
+            request = _Request(current, "reveal", target=key)
             operation = self.operation
-            candidate = await self._resolve(request)
+            candidate = await request.resolve(self._loader())
             if (
                 self.snapshot is not current
                 or self.operation is not operation
@@ -347,11 +334,11 @@ class BrowseSession[ItemT](Reactive):
             self._publish(replace(current, focus=current.loaded.keys[index], notice=None))
         else:
             movement: _Movement = "previous" if direction == -1 else "next"
-            self._start(_Request(self.source, current, movement, target=current.focus))
+            self._start(_Request(current, movement, target=current.focus))
 
     def retry(self) -> None:
         if not self.busy and self._request is not None:
-            self._start(self._request)
+            self._start(replace(self._request, sequence=next(navigation_sequence)))
 
     def _publish(self, snapshot: BrowseSnapshot[ItemT]) -> None:
         with transaction():
@@ -363,20 +350,24 @@ class BrowseSession[ItemT](Reactive):
             self.operation = None
             self._request = None
 
+    def _loader(self, size: int | None = None) -> BatchLoader[ItemT]:
+        return BatchLoader(self.source, size or self.page_size, self.identity, numbered=self.numbered)
+
     def _start(self, request: _Request[ItemT]) -> None:
         # A local collection already has all its rows. Scheduling an operation
         # would deliver a loading screen and immediately replace it with the list.
-        if request.base is None and request.movement == "refresh" and isinstance(request.source, ListSource):
-            batch = request.source.window(request.position or ORIGIN, self.page_size, numbered=self.numbered)
+        if request.base is None and request.movement == "refresh" and isinstance(self.source, ListSource):
+            batch = self.source.window(request.position or ORIGIN, self.page_size, numbered=self.numbered)
             self.replace(batch)
             return
         if self.busy and self._request == request and request.movement != "reveal":
             return
         with transaction() as tx:
-            read = PreparedRead(lambda: self._resolve(request)) if request.source.capabilities.prefetch else None
+            loader = self._loader(request.size)
+            read = PreparedRead(lambda: request.resolve(loader)) if loader.source.capabilities.prefetch else None
 
             async def resolve(_progress: ProgressReporter[None]) -> None:
-                candidate = await read() if read is not None else await self._resolve(request)
+                candidate = await read() if read is not None else await request.resolve(loader)
                 with execution.start_transaction("browse.accept"):
                     if self.operation is not execution:
                         return
@@ -395,8 +386,90 @@ class BrowseSession[ItemT](Reactive):
             self._request = request
             self.operation = execution
 
+
+@dataclass(frozen=True, slots=True)
+class _Request[ItemT]:
+    """Resolve a navigation command against the batch it started from."""
+
+    base: BrowseSnapshot[ItemT] | None
+    movement: _Movement
+    position: Position | None = None
+    target: str | None = None
+    size: int | None = None
+    sequence: int = field(default_factory=navigation_sequence.__next__, compare=False)
+
+    async def resolve(self, loader: BatchLoader[ItemT]) -> BrowseSnapshot[ItemT]:
+        base = self.base
+        if self.movement in ("previous", "next"):
+            assert base is not None
+            backward = self.movement == "previous"
+            neighbor = await self._neighbor(loader, base.loaded, backward=backward, focus=self.target)
+            if neighbor is not None:
+                loaded, focus = neighbor
+                return BrowseSnapshot(loaded, focus, part=-1 if backward else 0, sequence=self.sequence)
+            # Data may have disappeared after the displayed source advertised another batch.
+            old = base.loaded.batch
+            batch = replace(old, previous=None) if backward else replace(old, next=None)
+            return replace(base, loaded=replace(base.loaded, batch=batch), notice="end")
+
+        target = self.target
+        if self.movement == "reveal":
+            assert target is not None
+            found = await self._locate(loader, target)
+            if found is not None:
+                return BrowseSnapshot(found, anchor=target, sequence=self.sequence)
+            if base is None:
+                raise LookupError(target)
+            return replace(base, notice="removed")
+
+        current = base.loaded if base is not None else None
+        loaded = await loader.load(self.position, previous=current)
+        assert loaded is not None
+        if not loaded.batch.items:
+            # Empty lists have no paging controls. Look for reachable rows before
+            # reporting no results, including when a refresh lost the last window.
+            for backward in (False, True):
+                neighbor = await self._neighbor(loader, loaded, backward=backward)
+                if neighbor is not None:
+                    found, _ = neighbor
+                    # Do not offer a trip back through a known empty tail.
+                    if backward:
+                        found = replace(found, batch=replace(found.batch, next=None))
+                    elif not loaded.batch.has_previous:
+                        found = replace(found, batch=replace(found.batch, previous=None))
+                    loaded = found
+                    break
+        if target is not None and target not in loaded.keys:
+            # An insertion or deletion may have pushed the anchor onto another page.
+            found = await self._locate(loader, target)
+            if found is not None:
+                loaded = found
+            elif current is not None:
+                target = recover_anchor(target, current.keys, set(loaded.keys))
+        focus = base.focus if base is not None and self.movement == "refresh" else None
+        removed = focus is not None and focus not in loaded.keys
+        return BrowseSnapshot(
+            loaded,
+            None if removed else focus,
+            anchor=target,
+            notice="removed" if removed else None,
+            sequence=self.sequence,
+        )
+
+    @staticmethod
+    async def _locate(loader: BatchLoader[ItemT], key: str) -> LoadedBatch[ItemT] | None:
+        source = loader.source
+        if not isinstance(source, Locatable):
+            return None
+        position = await source.locate(key, loader.identity, loader.fetch_size)
+        if position is None:
+            return None
+        loaded = await loader.load(position)
+        # The source may have changed again between locating and fetching.
+        return loaded if loaded is not None and key in loaded.keys else None
+
+    @staticmethod
     async def _neighbor(
-        self,
         loader: BatchLoader[ItemT],
         current: LoadedBatch[ItemT],
         *,
@@ -425,62 +498,6 @@ class BrowseSession[ItemT](Reactive):
             if 0 <= index < len(keys):
                 return loaded, keys[index]
         return None
-
-    async def _resolve(self, request: _Request[ItemT]) -> BrowseSnapshot[ItemT]:
-        size = request.size or self.page_size
-        loader = BatchLoader(request.source, size, self.identity, numbered=self.pagination.mode == "numbered")
-        base = request.base
-        current = None if base is None else base.loaded
-        movement = request.movement
-        if base is not None and movement in ("previous", "next"):
-            backward = movement == "previous"
-            neighbor = await self._neighbor(loader, base.loaded, backward=backward, focus=request.target)
-            if neighbor is not None:
-                loaded, focus = neighbor
-                return BrowseSnapshot(loaded, focus, part=-1 if backward else 0)
-            # Data may have disappeared after the displayed source advertised another batch.
-            old = base.loaded.batch
-            batch = replace(old, previous=None) if backward else replace(old, next=None)
-            return replace(base, loaded=replace(base.loaded, batch=batch), notice="end")
-        position = request.position
-        target = request.target
-        if movement == "reveal" and target is not None and isinstance(request.source, Locatable):
-            position = await request.source.locate(target, self.identity, size)
-            if position is None:
-                if base is None:
-                    raise LookupError(target)
-                return replace(base, notice="removed")
-        loaded = await loader.load(position, previous=current)
-        assert loaded is not None
-        if not loaded.batch.items:
-            # Empty lists have no paging controls. Look for reachable rows before
-            # reporting no results, including when a refresh lost the last window.
-            for backward in (False, True):
-                neighbor = await self._neighbor(loader, loaded, backward=backward)
-                if neighbor is not None:
-                    found, _ = neighbor
-                    # Do not offer a trip back through a known empty tail.
-                    if backward:
-                        found = replace(found, batch=replace(found.batch, next=None))
-                    elif not loaded.batch.has_previous:
-                        found = replace(found, batch=replace(found.batch, previous=None))
-                    loaded = found
-                    break
-        keys = loaded.keys
-        if target is not None and target not in keys:
-            if movement == "reveal":
-                return replace(base, notice="removed") if base else BrowseSnapshot(loaded, notice="removed")
-            previous = current.keys if current else ()
-            target = recover_anchor(target, previous, set(keys))
-        focus = base.focus if base is not None and movement == "refresh" else None
-        removed = focus is not None and focus not in keys
-        return BrowseSnapshot(
-            loaded,
-            None if removed else focus,
-            anchor=target,
-            notice="removed" if removed else None,
-            sequence=request.sequence,
-        )
 
 
 __all__ = ["BrowseSession", "BrowseSnapshot"]
