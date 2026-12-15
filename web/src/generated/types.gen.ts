@@ -2238,6 +2238,9 @@ export type FieldMatch = {
     ]>;
     holder_build_id?: number | null;
     close?: boolean;
+    query_term?: string | null;
+    method?: string | null;
+    locale?: string | null;
 };
 
 /**

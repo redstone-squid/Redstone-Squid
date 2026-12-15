@@ -31,6 +31,7 @@ class FieldValue:
     field: str
     value: str | Decimal | Instant | bool
     holder_build_id: int | None = None
+    locale: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +48,9 @@ class FieldMatch:
     spans: tuple[tuple[int, int], ...] = ()
     holder_build_id: int | None = None
     close: bool = False
+    query_term: str | None = None
+    method: str | None = None
+    locale: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
