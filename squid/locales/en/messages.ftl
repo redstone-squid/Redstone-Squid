@@ -1489,7 +1489,7 @@ bot-submission-schematics-signs = **Signs**: { $text }
 # squid/bot/submission/cog.py:247
 bot-submission-search-open-this-build-directly = Open this build directly.
 
-# squid/bot/catalogue/search/results.py:795
+# squid/bot/catalogue/search/results.py:812
 bot-submission-search-view-build-base-title =
     { "*" }*Build**
     { $build_title } ({ $build_id })
@@ -1499,12 +1499,12 @@ bot-submission-search-view-build-base-title =
 # squid/bot/catalogue/search/results.py:621
 bot-submission-search-view-creator = Creator
 
-# squid/bot/catalogue/search/results.py:829
+# squid/bot/catalogue/search/results.py:846
 bot-submission-search-view-kind =
     { "*" }*Kind**
     { $kind }
 
-# squid/bot/catalogue/search/results.py:806
+# squid/bot/catalogue/search/results.py:823
 bot-submission-search-view-metrics =
     { $fields }
     { "*" }*Metrics**
@@ -1525,7 +1525,7 @@ bot-submission-search-view-search-results = Search results
 # squid/bot/catalogue/search/results.py:619
 bot-submission-search-view-showcase-tag = Showcase tag
 
-# squid/bot/catalogue/search/results.py:818
+# squid/bot/catalogue/search/results.py:835
 bot-submission-search-view-status =
     { "*" }*Status**
     { $status }
@@ -1533,13 +1533,13 @@ bot-submission-search-view-status =
 # squid/bot/catalogue/search/results.py:625
 bot-submission-search-view-tag = Tag
 
-# squid/bot/catalogue/search/results.py:838
+# squid/bot/catalogue/search/results.py:855
 bot-submission-search-view-tags =
     { $fields }
     { "*" }*Tags**
     { $tags }
 
-# squid/bot/catalogue/search/results.py:846
+# squid/bot/catalogue/search/results.py:863
 bot-submission-search-view-value =
     { $description }
     { $fields }
@@ -2797,7 +2797,7 @@ catalogue-save-search = Save search
 # squid/bot/follows.py:41
 catalogue-search-alert = Saved. You'll hear about new matches.
 
-# squid/bot/catalogue/browse.py:717, squid/bot/catalogue/search/help.py:226
+# squid/bot/catalogue/browse.py:717, squid/bot/catalogue/search/help.py:229
 catalogue-search-help = Search help
 
 # squid/bot/catalogue/browse.py:530
@@ -4880,7 +4880,7 @@ guided-search-keywords = Keywords
 # squid/bot/catalogue/search/filters.py:367, squid/bot/catalogue/search/filters.py:398
 guided-search-negated = Exclude matches
 
-# squid/bot/catalogue/search/filters.py:593
+# squid/bot/catalogue/search/filters.py:596
 guided-search-no = No
 
 # squid/bot/catalogue/search/filters.py:325
@@ -4940,7 +4940,7 @@ guided-search-use-all = Match all of these values
 # squid/bot/catalogue/search/filters.py:254
 guided-search-use-any = Match any of these values
 
-# squid/bot/catalogue/search/filters.py:593
+# squid/bot/catalogue/search/filters.py:596
 guided-search-yes = Yes
 
 # squid/bot/help_cog.py:31
@@ -7354,7 +7354,7 @@ schematics-upload-litematic-schem = Upload a .litematic, .schem, .schematic, .nb
 # squid/core/schematics/application/commands.py:66
 schematics-zoom-positive = Render zoom must be positive.
 
-# squid/core/search/application/fields.py:477
+# squid/core/search/application/fields.py:482
 search-align-increments = { $field_name } must align to increments of { $step }
 
 # squid/bot/catalogue/search/help.py:48
@@ -7363,13 +7363,10 @@ search-baseline-help = Search ignores your title preference. Leave “{ $opposit
 # squid/core/search/domain/query.py:131
 search-boolean-minimum-operands = Boolean expressions require at least two operands
 
-# squid/core/search/application/ranking.py:75
-search-branch-limit-positive = branch_limit must be positive
-
 # squid/bot/catalogue/browse.py:241, squid/bot/catalogue/search/results.py:232, squid/bot/submission/ui/build_edit.py:316
 search-build-load-failed = Could not load this build.
 
-# squid/bot/catalogue/search/results.py:689
+# squid/bot/catalogue/search/results.py:692
 search-close-match = close spelling
 
 # squid/core/search/application/fields.py:62
@@ -7405,16 +7402,16 @@ search-example-long-extenders = Current smallest extenders reaching at least 4 b
 # squid/bot/catalogue/search/help.py:22
 search-example-tags = Narrow builds with either tag
 
-# squid/core/search/application/fields.py:181
+# squid/core/search/application/fields.py:186
 search-expects-boolean = { $field_name } expects a boolean
 
-# squid/core/search/application/fields.py:171
+# squid/core/search/application/fields.py:176
 search-expects-iso-date = { $field_name } expects an ISO-8601 date or timestamp
 
-# squid/core/search/application/fields.py:163
+# squid/core/search/application/fields.py:168
 search-expects-number = { $field_name } expects a number
 
-# squid/core/search/application/fields.py:154
+# squid/core/search/application/fields.py:159
 search-field-expects-choice = { $field_name } expects one of { $choices }.
 
 # squid/bot/catalogue/search/labels.py:95
@@ -7460,10 +7457,7 @@ search-grouped-result-count =
 # squid/bot/catalogue/record_display.py:93
 search-grouped-tied-holders = Builds sharing this record
 
-# squid/core/search/application/ranking.py:73
-search-k-positive = k must be positive
-
-# squid/bot/catalogue/search/results.py:678
+# squid/bot/catalogue/search/results.py:700
 search-match-holder = Record-holding build
 
 # squid/core/search/domain/query.py:197
@@ -7473,7 +7467,7 @@ search-query-incompatible-scope = This query contains filters that cannot be use
 search-records-indexing = Records are still being indexed.
 
 # squid/bot/catalogue/search/help.py:196
-search-reference-and = - Everything you type must match: `door width<=5`.
+search-reference-and = - Try a name, size and pattern together. Use `AND` to require both words, as in `glass AND door`. Filters always apply.
 
 # squid/bot/catalogue/search/help.py:121
 search-reference-build-kind = `kind:door` · { $categories }
@@ -7490,7 +7484,7 @@ search-reference-credit = `creator:Steve`, `version:"Java 1.20"`
 # squid/bot/catalogue/search/help.py:143
 search-reference-dates = `completion_at>=2025-01-01`. Also `created_at` (submitted) and `updated_at`.
 
-# squid/bot/catalogue/search/help.py:214
+# squid/bot/catalogue/search/help.py:217
 search-reference-empty = - No results? Remove filters one at a time. Filters never reveal hidden builds.
 
 # squid/bot/catalogue/search/help.py:156
@@ -7547,16 +7541,16 @@ search-reference-label-title = Title words
 # squid/bot/catalogue/search/help.py:96
 search-reference-label-version-scope = Version scope
 
-# squid/bot/catalogue/search/help.py:201
+# squid/bot/catalogue/search/help.py:204
 search-reference-not = - `NOT` leaves matches out: `door NOT restriction:observerless`.
 
-# squid/bot/catalogue/search/help.py:205
+# squid/bot/catalogue/search/help.py:208
 search-reference-operators = - Quote phrases: `title:"vault door"`. Compare numbers and dates with `<`, `<=`, `>`, `>=` or a range like `[3 TO 5]`.
 
-# squid/bot/catalogue/search/help.py:197
+# squid/bot/catalogue/search/help.py:200
 search-reference-or = - `OR` matches either side. Group with brackets: `(door OR extender) width<=5`.
 
-# squid/bot/catalogue/search/help.py:209
+# squid/bot/catalogue/search/help.py:212
 search-reference-presence = - Use `volume IS SET` for a known volume or `volume IS NOT SET` for a missing one.
 
 # squid/bot/catalogue/search/help.py:101
@@ -7571,10 +7565,10 @@ search-reference-record-types = The Smallest, Fastest and First buttons match re
 # squid/bot/catalogue/search/help.py:125
 search-reference-size = `width<=5`, `height:[3 TO 5]`, `depth`, `volume`. The whole build in blocks, not the door opening.
 
-# squid/bot/catalogue/search/help.py:213
+# squid/bot/catalogue/search/help.py:216
 search-reference-sort = - Order results with Sort, not in the query.
 
-# squid/bot/catalogue/search/help.py:190, squid/bot/catalogue/search/help.py:221
+# squid/bot/catalogue/search/help.py:190, squid/bot/catalogue/search/help.py:224
 search-reference-syntax = Combining filters
 
 # squid/bot/catalogue/search/help.py:136
@@ -7583,7 +7577,7 @@ search-reference-tags = `restriction:observerless`, `pattern:"full seamless"`, `
 # squid/bot/catalogue/search/help.py:97
 search-reference-version-scope = `version_scope:` { $scopes }
 
-# squid/core/search/application/fields.py:472
+# squid/core/search/application/fields.py:477
 search-search-numbers-finite = Search numbers must be finite
 
 # squid/core/search/application/services.py:120
@@ -7603,9 +7597,6 @@ search-sort-newest = { $field }, newest first
 
 # squid/core/search/application/fields.py:103
 search-sort-oldest = { $field }, oldest first
-
-# squid/core/search/application/ranking.py:82
-search-weight-negative = weight for { $branch_name } cannot be negative
 
 # squid/bot/settings/personal.py:186
 server-settings-unavailable = Open server settings in a server where Squid is installed.

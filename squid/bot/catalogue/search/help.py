@@ -193,7 +193,10 @@ def search_help(
                         Text.join(
                             "\n",
                             (
-                                md_tr(t"search-reference-and = - Everything you type must match: `door width<=5`."),
+                                md_tr(
+                                    t"search-reference-and = - Try a name, size and pattern together. "
+                                    t"Use `AND` to require both words, as in `glass AND door`. Filters always apply."
+                                ),
                                 md_tr(
                                     t"search-reference-or = - `OR` matches either side. Group with brackets: "
                                     t"`(door OR extender) width<=5`."
