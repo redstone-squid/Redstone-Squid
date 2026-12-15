@@ -203,23 +203,15 @@ class EditorSection(Generic[StateT, ValueT, RenderTargetT, ContextT]):
         """The value the slot's state would commit now."""
         return self.dump(self.state_of(slot))
 
-    def committed(self, slot: EditorSectionState) -> EditorSectionState:
-        """The slot with its current value recorded as committed."""
-        return replace(slot, committed=self.current(slot))
-
-    def form_prefill(self, state: StateT) -> FormValues:
-        """Project a form section to string-keyed values, rejecting a mismatched adapter."""
-        value = self.dump(state)
-        if not isinstance(value, Mapping):
-            message = f"Editor section {self.key!r} with a form must dump a mapping"
+    def prefilled_form(self, value: ValueT) -> FormSpec[Any]:
+        """Seed a form from the same projected value as its summary."""
+        if self.form is None or not isinstance(value, Mapping):
+            message = f"Editor section {self.key!r} needs a form and a mapping value"
             raise TypeError(message)
-        result: dict[str, object] = {}
-        for key, item in value.items():
-            if not isinstance(key, str):
-                message = f"Editor section {self.key!r} form value keys must be strings"
-                raise TypeError(message)
-            result[key] = item
-        return result
+        if not all(isinstance(key, str) for key in value):
+            message = f"Editor section {self.key!r} form value keys must be strings"
+            raise TypeError(message)
+        return self.form.with_prefill(value)
 
 
 class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
@@ -339,20 +331,11 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
 
     def dirty_sections(self, state: EditorState) -> frozenset[str]:
         """Return sections whose projected value differs from their commit snapshot."""
-        return frozenset(
-            slot.key for slot in state.sections if self._sections[slot.key].current(slot) != slot.committed
-        )
+        return _Draft(self, state).dirty_sections
 
     def issues(self, state: EditorState) -> tuple[FormIssue, ...]:
         """Return nested-section and aggregate commit violations."""
-        issues: list[FormIssue] = []
-        for slot in state.sections:
-            section = self._sections[slot.key]
-            if section.issues is not None:
-                issues.extend(section.issues(section.state_of(slot)))
-        if self.validate is not None:
-            issues.extend(self.validate(self.values(state)))
-        return tuple(issues)
+        return _Draft(self, state).issues
 
     def _replace_slot(self, state: EditorState, replacement: EditorSectionState) -> EditorState:
         """Replace one section slot without mutating editor state."""
@@ -363,15 +346,14 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
 
     def _commit_changes(self, state: EditorState) -> EditorState:
         """Record all valid changes as one commit."""
-        if self.issues(state):
-            return state
-        dirty = self.dirty_sections(state)
-        if not dirty:
+        draft = _Draft(self, state)
+        if draft.issues or not draft.dirty_sections:
             return state
         return replace(
             state,
             sections=tuple(
-                self._sections[slot.key].committed(slot) if slot.key in dirty else slot for slot in state.sections
+                replace(slot, committed=draft.values[slot.key]) if slot.key in draft.dirty_sections else slot
+                for slot in state.sections
             ),
         )
 
@@ -433,7 +415,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             slot = self._slot(state, key)
             if section is None or section.form is None or slot is None:
                 return None
-            return section.form.with_prefill(section.form_prefill(section.state_of(slot)))
+            return section.prefilled_form(section.current(slot))
         nested = self._nested_action(state, action)
         if nested is None:
             return None
@@ -463,12 +445,11 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
 
 
 @dataclass(frozen=True)
-class EditorControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
-    """The draft and bound section controls for one editor render."""
+class _Draft[RenderTargetT: RenderTarget, ContextT]:
+    """Project each section once for a single render or commit."""
 
     machine: Editor[RenderTargetT, ContextT]
     state: EditorState
-    _driver: MachineControls[RenderTargetT, ContextT]
 
     @cached_property
     def values(self) -> EditorValues:
@@ -476,11 +457,25 @@ class EditorControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
 
     @cached_property
     def dirty_sections(self) -> frozenset[str]:
-        return self.machine.dirty_sections(self.state)
+        return frozenset(slot.key for slot in self.state.sections if self.values[slot.key] != slot.committed)
 
     @cached_property
     def issues(self) -> tuple[FormIssue, ...]:
-        return self.machine.issues(self.state)
+        issues: list[FormIssue] = []
+        for slot in self.state.sections:
+            section = self.machine._sections[slot.key]
+            if section.issues is not None:
+                issues.extend(section.issues(section.state_of(slot)))
+        if self.machine.validate is not None:
+            issues.extend(self.machine.validate(self.values))
+        return tuple(issues)
+
+
+@dataclass(frozen=True)
+class EditorControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](_Draft[RenderTargetT, ContextT]):
+    """The draft and bound section controls for one editor render."""
+
+    _driver: MachineControls[RenderTargetT, ContextT]
 
     def edit(self, key: str) -> Action[ContextT] | FormTrigger[ContextT] | RoutedAction:
         """Open a nested workspace or submit the section's prefilled form."""
@@ -488,9 +483,10 @@ class EditorControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         if self.state.editing is not None or section_key not in self.machine._sections:
             raise KeyError(key)
         control_key = f"{self.machine.key}.edit.{key}"
-        action = keyed_action("submit", section_key)
-        form = self.machine.form_for(self.state, action)
-        if form is not None:
+        section = self.machine._sections[section_key]
+        if section.form is not None:
+            form = section.prefilled_form(self.values[section_key])
+            action = keyed_action("submit", section_key)
             return self._driver.form(form, action, key=control_key, label=self._driver.chrome.edit)
         return self._driver.action(self._driver.chrome.edit, keyed_action("edit", section_key), key=control_key)
 
