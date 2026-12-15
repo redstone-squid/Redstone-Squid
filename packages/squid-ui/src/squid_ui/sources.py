@@ -84,6 +84,9 @@ class SourceCapabilities:
 
     def group_count[T](self, batch: Batch[T], fetch_size: int) -> int | None:
         """Count declared groups, independently of target fit certification."""
+        if fetch_size < 1:
+            message = "fetch_size must be positive"
+            raise ValueError(message)
         if self.fixed_groups and self.count is CountPrecision.EXACT and batch.item_count is not None:
             return (batch.item_count + fetch_size - 1) // fetch_size
         return None
@@ -255,12 +258,19 @@ class OffsetSource[ItemT](ABC):
             message = "fetch_size must be positive"
             raise ValueError(message)
         offset = max(0, position.offset) // fetch_size * fetch_size
-        result = await self.read(offset, fetch_size)
-        if 0 < result.total <= offset:
-            offset = (result.total - 1) // fetch_size * fetch_size
+        # A collection may shrink again between the count and the retry.
+        # Fall back to the first group if its tail keeps disappearing.
+        for _ in range(3):
             result = await self.read(offset, fetch_size)
-        if result.total == 0:
+            if result.total <= 0:
+                offset = 0
+                break
+            if offset < result.total:
+                break
+            offset = (result.total - 1) // fetch_size * fetch_size
+        else:
             offset = 0
+            result = await self.read(0, fetch_size)
         return Batch(
             Position(offset=offset),
             result.items,
@@ -328,8 +338,8 @@ class LoadedBatch[ItemT]:
     @classmethod
     def from_batch(cls, batch: Batch[ItemT], identity: Callable[[ItemT], str]) -> LoadedBatch[ItemT]:
         keys = tuple(map(identity, batch.items))
-        if not all(keys) or len(set(keys)) != len(keys):
-            message = "source item identities must be nonempty and unique within a batch"
+        if not all(isinstance(key, str) and key for key in keys) or len(set(keys)) != len(keys):
+            message = "source item identities must be nonempty strings and unique within a batch"
             raise ValueError(message)
         return cls(batch, keys)
 
@@ -383,13 +393,17 @@ class BatchLoader[ItemT]:
         The source's resolved position is authoritative, including when its anchor moved.
         """
         requested = position if position is not None else previous.position if previous is not None else self.initial
+        capabilities = self.source.capabilities
+        align = self.numbered and not capabilities.fixed_groups
+        if align and requested.anchor is None and requested.direction is Direction.AROUND:
+            # Seek directly to the containing page. Only the source can resolve anchors.
+            requested = Position(offset=max(0, requested.offset) // self.fetch_size * self.fetch_size)
         self._request_token += 1
         token = self._request_token
         fetched = await self.source.fetch(requested, self.fetch_size)
         if token != self._request_token:
             return None
-        capabilities = self.source.capabilities
-        if self.numbered and not capabilities.fixed_groups:
+        if align:
             offset = fetched.position.offset
             if offset % self.fetch_size:
                 capabilities.validate(fetched, self.fetch_size)
