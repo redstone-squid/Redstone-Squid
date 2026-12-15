@@ -7,6 +7,7 @@ from dataclasses import field as dataclass_field
 from datetime import UTC, date, tzinfo
 from datetime import datetime as DateTimeValue
 from datetime import time as TimeValue
+from fractions import Fraction
 from typing import Literal, override
 
 from squid_ui.content.temporal import (
@@ -23,7 +24,7 @@ from squid_ui.content.temporal import (
 from squid_ui.content.text import TextLike
 from squid_ui.interactions.forms.fields import FormField, PrefillValue, _invalid, _prefill
 
-_DURATION = re.compile(r"^(\d+(?:\.\d+)?)\s*(s|m|h|d|w)$", re.IGNORECASE)
+_DURATION = re.compile(r"^(\d+(?:\.\d+)?)\s*([smhdwSMHDW])$")
 _DURATION_UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}
 
 
@@ -58,7 +59,11 @@ class DurationField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](
             match = _DURATION.fullmatch(source)
             if match is None:
                 _invalid(self.chrome.form_duration_format)
-            value = round(float(match.group(1)) * _DURATION_UNITS[match.group(2).lower()])
+            try:
+                quantity = Fraction(match.group(1))
+            except ValueError:
+                _invalid(self.chrome.form_duration_format)
+            value = round(quantity * _DURATION_UNITS[match.group(2).lower()])
         if self.minimum is not None and value < self.minimum:
             minimum = self.minimum
             _invalid(self.chrome.form_duration_minimum(minimum))
@@ -71,10 +76,10 @@ class DurationField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](
     def format(self, value: object) -> PrefillValue:
         if not isinstance(value, int):
             return _prefill(value)
-        for suffix, unit in (("w", 604800), ("d", 86400), ("h", 3600), ("m", 60)):
+        for suffix, unit in reversed(_DURATION_UNITS.items()):
             if value % unit == 0:
                 return f"{value // unit}{suffix}"
-        return f"{value}s"
+        return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,11 +113,16 @@ class DateField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Form
 
 @dataclass(frozen=True, slots=True)
 class TimeField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](FormField[TimeValue, RequiredT]):
-    """An ISO-8601 wall-clock time with optional inclusive bounds."""
+    """An ISO-8601 wall-clock time without a timezone offset."""
 
     minimum: TimeValue | None = None
     maximum: TimeValue | None = None
     placeholder: TextLike | None = "HH:MM"
+
+    def __post_init__(self) -> None:
+        if any(value is not None and value.tzinfo is not None for value in (self.minimum, self.maximum, self.default)):
+            message = "TimeField requires wall-clock times without a timezone"
+            raise ValueError(message)
 
     @override
     def parse(self, raw: object) -> TimeValue | None:
@@ -121,6 +131,8 @@ class TimeField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Form
         try:
             value = TimeValue.fromisoformat(str(raw).strip())
         except ValueError:
+            _invalid(self.chrome.form_time_format)
+        if value.tzinfo is not None:
             _invalid(self.chrome.form_time_format)
         if self.minimum is not None and value < self.minimum:
             value = self.minimum.isoformat()
@@ -136,14 +148,10 @@ class TimeField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Form
 
 
 @dataclass(frozen=True, slots=True)
-class DateTimeField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](FormField[DateTimeValue, RequiredT]):
-    """An ISO-8601 instant; naive input is resolved in ``timezone``.
+class _InstantField[ValueT, RequiredT: bool](FormField[ValueT, RequiredT]):
+    """Resolve local time in the field's zone and compare bounds as UTC instants."""
 
-    Ambiguous and nonexistent local times reject by default. Explicitly offset
-    input already identifies an instant and does not use the local-time policies.
-    """
-
-    timezone: tzinfo = UTC
+    timezone: tzinfo | str = UTC
     minimum: DateTimeValue | None = None
     maximum: DateTimeValue | None = None
     placeholder: TextLike | None = "YYYY-MM-DD HH:MM"
@@ -152,39 +160,52 @@ class DateTimeField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](
 
     def __post_init__(self) -> None:
         if not isinstance(self.ambiguous, AmbiguousTimeMode):
-            message = "DateTimeField ambiguous must be an AmbiguousTimeMode"
+            message = f"{type(self).__name__} ambiguous must be an AmbiguousTimeMode"
             raise TypeError(message)
         if not isinstance(self.nonexistent, NonexistentTimeMode):
-            message = "DateTimeField nonexistent must be a NonexistentTimeMode"
+            message = f"{type(self).__name__} nonexistent must be a NonexistentTimeMode"
             raise TypeError(message)
         for name, bound in (("minimum", self.minimum), ("maximum", self.maximum)):
             if bound is not None and (bound.tzinfo is None or bound.utcoffset() is None):
-                message = f"DateTimeField {name} must be aware"
+                message = f"{type(self).__name__} {name} must be aware"
                 raise ValueError(message)
 
-    @override
-    def parse(self, raw: object) -> DateTimeValue | None:
+    def _resolve(self, raw: object, zone: tzinfo) -> DateTimeValue | None:
         if self._optional(raw):
             return None
         try:
             value = DateTimeValue.fromisoformat(str(raw).strip())
-        except ValueError:
+            if value.tzinfo is None:
+                value = resolve_local_datetime(value, zone, self.ambiguous, self.nonexistent)
+            elif isinstance(self.timezone, str):
+                value = resolve_offset_datetime(value, zone)
+            instant = value.astimezone(UTC)
+        except AmbiguousLocalTimeError:
+            _invalid(self.chrome.form_time_ambiguous)
+        except NonexistentLocalTimeError:
+            _invalid(self.chrome.form_time_nonexistent)
+        except InvalidTimezoneOffsetError:
+            _invalid(self.chrome.form_timezone_offset_mismatch)
+        except ValueError, OverflowError:
             _invalid(self.chrome.form_datetime_format)
-        if value.tzinfo is None or value.utcoffset() is None:
-            try:
-                value = resolve_local_datetime(value, self.timezone, self.ambiguous, self.nonexistent)
-            except AmbiguousLocalTimeError:
-                _invalid(self.chrome.form_time_ambiguous)
-            except NonexistentLocalTimeError:
-                _invalid(self.chrome.form_time_nonexistent)
-        instant = value.astimezone(UTC)
         if self.minimum is not None and instant < self.minimum.astimezone(UTC):
-            value = self.minimum.isoformat()
-            _invalid(self.chrome.form_datetime_minimum(value))
+            _invalid(self.chrome.form_datetime_minimum(self.minimum.isoformat()))
         if self.maximum is not None and instant > self.maximum.astimezone(UTC):
-            value = self.maximum.isoformat()
-            _invalid(self.chrome.form_datetime_maximum(value))
+            _invalid(self.chrome.form_datetime_maximum(self.maximum.isoformat()))
         return value
+
+
+@dataclass(frozen=True, slots=True)
+class DateTimeField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](
+    _InstantField[DateTimeValue, RequiredT]
+):
+    """An ISO-8601 instant. Only naive input uses the configured timezone."""
+
+    timezone: tzinfo = UTC
+
+    @override
+    def parse(self, raw: object) -> DateTimeValue | None:
+        return self._resolve(raw, self.timezone)
 
     @override
     def format(self, value: object) -> PrefillValue:
@@ -193,67 +214,25 @@ class DateTimeField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](
 
 @dataclass(frozen=True, slots=True)
 class ZonedDateTimeField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](
-    FormField[ZonedDateTime, RequiredT]
+    _InstantField[ZonedDateTime, RequiredT]
 ):
-    """Resolve ISO datetime input in one named IANA timezone.
-
-    Naive input follows the ambiguity and gap policies. Explicit offsets must agree
-    with that wall time in the named zone. The result retains the zone and normalizes
-    the instant to UTC; optional bounds compare instants inclusively.
-    """
+    """An ISO-8601 instant in an IANA zone. Explicit offsets must agree with the zone."""
 
     timezone: str = "UTC"
-    minimum: DateTimeValue | None = None
-    maximum: DateTimeValue | None = None
-    placeholder: TextLike | None = "YYYY-MM-DD HH:MM"
-    ambiguous: AmbiguousTimeMode = AmbiguousTimeMode.REJECT
-    nonexistent: NonexistentTimeMode = NonexistentTimeMode.REJECT
+    _zone: tzinfo = dataclass_field(init=False, repr=False, compare=False)
 
+    @override
     def __post_init__(self) -> None:
-        timezone_from_name(self.timezone)
-        if not isinstance(self.ambiguous, AmbiguousTimeMode):
-            message = "ZonedDateTimeField ambiguous must be an AmbiguousTimeMode"
-            raise TypeError(message)
-        if not isinstance(self.nonexistent, NonexistentTimeMode):
-            message = "ZonedDateTimeField nonexistent must be a NonexistentTimeMode"
-            raise TypeError(message)
-        for name, bound in (("minimum", self.minimum), ("maximum", self.maximum)):
-            if bound is not None and (bound.tzinfo is None or bound.utcoffset() is None):
-                message = f"ZonedDateTimeField {name} must be aware"
-                raise ValueError(message)
+        super(ZonedDateTimeField, self).__post_init__()
+        object.__setattr__(self, "_zone", timezone_from_name(self.timezone))
 
     @override
     def parse(self, raw: object) -> ZonedDateTime | None:
-        if self._optional(raw):
-            return None
-        try:
-            submitted = DateTimeValue.fromisoformat(str(raw).strip())
-        except ValueError:
-            _invalid(self.chrome.form_datetime_format)
-        timezone = timezone_from_name(self.timezone)
-        try:
-            if submitted.tzinfo is None or submitted.utcoffset() is None:
-                resolved = resolve_local_datetime(submitted, timezone, self.ambiguous, self.nonexistent)
-            else:
-                resolved = resolve_offset_datetime(submitted, timezone)
-        except AmbiguousLocalTimeError:
-            _invalid(self.chrome.form_time_ambiguous)
-        except NonexistentLocalTimeError:
-            _invalid(self.chrome.form_time_nonexistent)
-        except InvalidTimezoneOffsetError:
-            _invalid(self.chrome.form_timezone_offset_mismatch)
-
-        value = ZonedDateTime(resolved, self.timezone)
-        if self.minimum is not None and value.instant < self.minimum.astimezone(UTC):
-            value = self.minimum.isoformat()
-            _invalid(self.chrome.form_datetime_minimum(value))
-        if self.maximum is not None and value.instant > self.maximum.astimezone(UTC):
-            value = self.maximum.isoformat()
-            _invalid(self.chrome.form_datetime_maximum(value))
-        return value
+        value = self._resolve(raw, self._zone)
+        return None if value is None else ZonedDateTime(value, self.timezone)
 
     @override
     def format(self, value: object) -> PrefillValue:
         if not isinstance(value, ZonedDateTime):
             return _prefill(value)
-        return value.instant.astimezone(timezone_from_name(self.timezone)).isoformat()
+        return value.instant.astimezone(self._zone).isoformat()

@@ -47,7 +47,7 @@ class ZonedDateTime:
         if self.instant.tzinfo is None or self.instant.utcoffset() is None:
             message = "ZonedDateTime instant must be aware"
             raise ValueError(message)
-        zone = _zone(self.timezone)
+        zone = timezone_from_name(self.timezone)
         object.__setattr__(self, "instant", self.instant.astimezone(UTC))
         object.__setattr__(self, "_zone", zone)
 
@@ -63,7 +63,14 @@ class ZonedDateTime:
 
 def timezone_from_name(name: str) -> ZoneInfo:
     """Validate and load one IANA timezone name."""
-    return _zone(name)
+    if not isinstance(name, str):
+        message = "timezone must be an IANA timezone name"
+        raise TypeError(message)
+    try:
+        return ZoneInfo(name)
+    except ZoneInfoNotFoundError as error:
+        message = f"unknown IANA timezone {name!r}"
+        raise ValueError(message) from error
 
 
 def resolve_local_datetime(
@@ -121,17 +128,6 @@ def _local_mapping(value: datetime, timezone: tzinfo) -> tuple[tuple[datetime, .
         if localized.replace(tzinfo=None) == value
     }
     return tuple(valid_by_instant.values()), resolved
-
-
-def _zone(name: str) -> ZoneInfo:
-    if not isinstance(name, str):
-        message = "timezone must be an IANA timezone name"
-        raise TypeError(message)
-    try:
-        return ZoneInfo(name)
-    except ZoneInfoNotFoundError as error:
-        message = f"unknown IANA timezone {name!r}"
-        raise ValueError(message) from error
 
 
 __all__ = [
