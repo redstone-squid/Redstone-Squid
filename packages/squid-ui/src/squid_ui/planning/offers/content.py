@@ -544,7 +544,7 @@ def _progress_bar_offers[RenderTargetT](
     )
     # Text-only targets retain the authored quantities, not just a rounded percentage.
     text = f"{label}: " if label is not None else ""
-    ratio = 0.0 if value.maximum <= 0 else max(0.0, min(1.0, value.value / value.maximum))
+    ratio = value.value / value.maximum
     filled = round(ratio * 10)
     text += f"{value.value}/{value.maximum} {'█' * filled}{'░' * (10 - filled)} {ratio:.0%}"
     return (

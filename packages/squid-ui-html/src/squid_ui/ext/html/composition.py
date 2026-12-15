@@ -237,21 +237,18 @@ class HtmlCompositionRules[RenderTargetT]:
                         ),
                     )
                 case ProgressRealization() as progress:
-                    return (
-                        scene.HtmlElement(
-                            scene.HtmlTag.PROGRESS,
-                            (text(progress.nodes),),
-                            attributes=(
-                                scene.HtmlAttribute(scene.HtmlAttributeName.VALUE, progress.value),
-                                scene.HtmlAttribute(scene.HtmlAttributeName.MAX, progress.maximum),
-                                *(
-                                    (scene.HtmlAttribute(scene.HtmlAttributeName.ARIA_LABEL, progress.label),)
-                                    if progress.label is not None
-                                    else ()
-                                ),
-                            ),
+                    # Browsers hide the contents of a supported progress element.
+                    label = f"{progress.label} " if progress.label else ""
+                    caption = text((tree.literal(f"{label}{progress.value / progress.maximum:.0%} "),))
+                    bar = scene.HtmlElement(
+                        scene.HtmlTag.PROGRESS,
+                        (text((tree.literal(f"{progress.value}/{progress.maximum}"),)),),
+                        attributes=(
+                            scene.HtmlAttribute(scene.HtmlAttributeName.VALUE, progress.value),
+                            scene.HtmlAttribute(scene.HtmlAttributeName.MAX, progress.maximum),
                         ),
                     )
+                    return (scene.HtmlElement(scene.HtmlTag.LABEL, (caption, bar)),)
                 case MetricRealization() as metric:
                     return (
                         scene.HtmlElement(

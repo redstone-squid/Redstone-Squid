@@ -16,6 +16,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import IntEnum, StrEnum
+from math import inf
 from types import UnionType
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeAliasType, TypeIs, get_args, get_origin, overload
 
@@ -570,6 +571,14 @@ class ProgressBar(Adaptable[RenderTarget]):
     value: float
     label: TextLike | None = None
     maximum: float = 1.0
+
+    def __post_init__(self) -> None:
+        if isinstance(self.maximum, bool) or not 0 < self.maximum < inf:
+            message = "progress maximum must be finite and positive"
+            raise ValueError(message)
+        if isinstance(self.value, bool) or not 0 <= self.value <= self.maximum:
+            message = "progress value must be between zero and the maximum"
+            raise ValueError(message)
 
 
 @dataclass(frozen=True, slots=True)
