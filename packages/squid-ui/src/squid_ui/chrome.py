@@ -301,6 +301,7 @@ class Chrome:
     multi_choice_too_few: Callable[[int], TextLike] = _default_multi_choice_too_few
     multi_choice_too_many: Callable[[int], TextLike] = _default_multi_choice_too_many
     multi_choice_unavailable: TextLike = "One or more selected options are no longer available."
+    multi_choice_remove_unavailable: TextLike = "Remove unavailable options"
     multi_choice_exclusive: Callable[[TextLike], TextLike] = _default_multi_choice_exclusive
     multi_choice_selected: Callable[[int], TextLike] = _default_multi_choice_selected
     multi_choice_limit: TextLike = "Selection limit reached in another group."

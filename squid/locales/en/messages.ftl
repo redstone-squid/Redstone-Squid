@@ -6350,6 +6350,8 @@ widgets-multi-choice-limit = Selection limit reached in another group.
 
 widgets-multi-choice-options = Options
 
+widgets-multi-choice-remove-unavailable = Remove unavailable options
+
 widgets-multi-choice-select-options = Select options
 
 widgets-multi-choice-selected = { NUMBER($count) } selected

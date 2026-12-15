@@ -186,6 +186,7 @@ CHROME = ui.chrome.Chrome(
     multi_choice_unavailable=tr(
         t"widgets-multi-choice-unavailable = One or more selected options are no longer available."
     ),
+    multi_choice_remove_unavailable=tr(t"widgets-multi-choice-remove-unavailable = Remove unavailable options"),
     multi_choice_exclusive=_multi_choice_exclusive,
     multi_choice_selected=_multi_choice_selected,
     multi_choice_limit=tr(t"widgets-multi-choice-limit = Selection limit reached in another group."),

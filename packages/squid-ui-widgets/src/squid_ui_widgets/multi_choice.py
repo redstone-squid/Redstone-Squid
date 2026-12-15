@@ -50,8 +50,8 @@ class MultiChoiceGroup:
         if not entries:
             message = f"MultiChoiceGroup {key!r} needs at least one choice"
             raise ValueError(message)
-        if len(set(keys)) != len(keys):
-            message = f"MultiChoiceGroup {key!r} choice keys must be unique: {keys!r}"
+        if not all(keys) or len(set(keys)) != len(keys):
+            message = f"MultiChoiceGroup {key!r} choice keys must be nonempty and unique: {keys!r}"
             raise ValueError(message)
         object.__setattr__(self, "key", key)
         object.__setattr__(self, "label", label)
@@ -72,6 +72,11 @@ class MultiChoiceState:
     pages: tuple[tuple[MachineKeySegment, int], ...] = ()
     page: int = 0
 
+    def __post_init__(self) -> None:
+        if len(set(self.staged)) != len(self.staged) or len(set(self.committed)) != len(self.committed):
+            message = "MultiChoice selections must contain distinct keys"
+            raise ValueError(message)
+
 
 type MultiChoiceCommitHandler = Callable[[TransitionEvent[MultiChoiceState], tuple[str, ...]], Awaitable[None]]
 
@@ -80,9 +85,10 @@ class MultiChoice:
     """Pick across grouped pages with explicit or immediate local commits.
 
     ``staged`` holds the current selection; ``committed`` holds the last accepted selection.
-    EXPLICIT mode waits for Apply, while IMMEDIATE accepts each valid change. Page changes
-    retain picks from other pages, and choosing from a group clears its exclusive rivals.
-    Invalid changes remain staged so the reader can correct them.
+    EXPLICIT mode waits for Apply, while IMMEDIATE accepts each valid change. A pick
+    replaces the current window and clears exclusive rivals. With maximum one, it
+    replaces the previous pick on any page. Unavailable picks stay staged until
+    the reader removes them.
 
     ``build_component(on_commit=...)`` notifies the host when committed values change.
     That callback owns persistence; the machine itself performs no durable write.
@@ -135,13 +141,16 @@ class MultiChoice:
         if window_size < 1 or window_size > 25:
             message = "MultiChoice.window_size must be between 1 and 25"
             raise ValueError(message)
-        self.minimum = minimum
-        self.maximum = len(option_keys) if maximum is None else maximum
         self.window_size = window_size
         self.commit = commit
         self._choices = {entry.key: entry for group in self.groups for entry in group.choices}
         self._available = {key: entry for key, entry in self._choices.items() if entry.available}
         self._group_for = {entry.key: group.key for group in self.groups for entry in group.choices}
+        if minimum > len(self._available):
+            message = "MultiChoice.minimum exceeds the number of available options"
+            raise ValueError(message)
+        self.minimum = minimum
+        self.maximum = len(option_keys) if maximum is None else maximum
         initial = self._ordered(committed)
         unknown = set(initial) - set(option_keys)
         if unknown:
@@ -197,8 +206,7 @@ class MultiChoice:
             errors.append(chrome.multi_choice_too_few(minimum))
         if count > maximum:
             errors.append(chrome.multi_choice_too_many(maximum))
-        unknown = set(state.staged) - set(self._choices)
-        if unknown:
+        if any(key not in self._available for key in state.staged):
             errors.append(chrome.multi_choice_unavailable)
         selected_groups = {self._group_for[key] for key in state.staged if key in self._group_for}
         for group in self.groups:
@@ -207,6 +215,17 @@ class MultiChoice:
                 errors.append(chrome.multi_choice_exclusive(group_label))
                 break
         return tuple(errors)
+
+    def _retained(self, state: MultiChoiceState, group: MultiChoiceGroup) -> tuple[str, ...]:
+        """Reserve capacity for picks a nonempty selection here would keep."""
+        rivals = self._rivals[group.key]
+        if self.maximum != 1 and not rivals:
+            return state.staged
+        return tuple(
+            key
+            for key in state.staged
+            if key not in self._available or (self.maximum != 1 and self._group_for[key] not in rivals)
+        )
 
     def transition(
         self,
@@ -217,6 +236,11 @@ class MultiChoice:
         submitted: FormValues | None = None,
     ) -> MultiChoiceState:
         """Apply staged selection, paging, modal, or commit input."""
+        if action == "remove_unavailable":
+            staged = tuple(key for key in state.staged if key in self._available)
+            if staged == state.staged:
+                return state
+            return self._commit_valid(replace(state, staged=staged))
         if action == "apply" and self.commit is CommitMode.EXPLICIT:
             return state if self.errors(state) else replace(state, committed=state.staged)
         if action == "modal" and submitted is not None:
@@ -260,12 +284,10 @@ class MultiChoice:
             window = OptionWindow.resolve(group.choices, scope.page, self.window_size)
             if not window.matches(scope):
                 return state
-        staged = SelectionWindow(window.keys).replace(state.staged, values)
+        previous = self._retained(state, group) if values else state.staged
+        staged = SelectionWindow(window.keys).replace(previous, values)
         if staged is None:
             return state
-        if values:
-            rivals = self._rivals[group.key]
-            staged = tuple(key for key in staged if self._group_for.get(key) not in rivals)
         return self._commit_valid(replace(state, staged=self._ordered(staged)))
 
     def _commit_valid(self, state: MultiChoiceState) -> MultiChoiceState:
@@ -326,11 +348,7 @@ class MultiChoice:
         for group in self.groups:
             window = self._window(group, state)
             visible_keys = window.keys
-            rivals = self._rivals[group.key]
-            # A nonempty replacement clears rival groups, so their selections do not
-            # consume the capacity offered by this picker.
-            relevant = (key for key in staged if self._group_for.get(key) not in rivals)
-            _, allowance = SelectionWindow(visible_keys).bounds(relevant, 0, self.maximum)
+            _, allowance = SelectionWindow(visible_keys).bounds(self._retained(state, group), 0, self.maximum)
             picker = (
                 controls.choices(
                     window.choices,
@@ -381,19 +399,28 @@ class MultiChoice:
             heading(self.title),
             paragraph(self._summary(state, controls.chrome)),
             *(status(message, tone=Tone.DANGER) for message in errors),
+            build_actions(
+                controls.action(
+                    controls.chrome.multi_choice_remove_unavailable,
+                    "remove_unavailable",
+                    key=f"{self.key}.remove_unavailable",
+                ),
+                key=f"{self.key}.correction",
+                overflow=ControlOverflow.WRAP,
+            )
+            if not staged <= self._available.keys()
+            else None,
             selection,
-            (
-                build_actions(
-                    controls.action(
-                        controls.chrome.apply,
-                        "apply",
-                        key=f"{self.key}.apply",
-                        available=not errors and state.staged != state.committed,
-                    ),
-                    key=f"{self.key}.commit",
-                    overflow=ControlOverflow.WRAP,
-                )
-                if self.commit is CommitMode.EXPLICIT
-                else None
-            ),
+            build_actions(
+                controls.action(
+                    controls.chrome.apply,
+                    "apply",
+                    key=f"{self.key}.apply",
+                    available=not errors and state.staged != state.committed,
+                ),
+                key=f"{self.key}.commit",
+                overflow=ControlOverflow.WRAP,
+            )
+            if self.commit is CommitMode.EXPLICIT
+            else None,
         )
