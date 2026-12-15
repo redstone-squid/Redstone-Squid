@@ -2886,6 +2886,7 @@ dependencies = [
     { name = "rpds-py" },
     { name = "squid-i18n" },
     { name = "squid-reactivity" },
+    { name = "wcwidth" },
 ]
 
 [package.optional-dependencies]
@@ -2901,6 +2902,7 @@ requires-dist = [
     { name = "rpds-py", specifier = ">=0.30" },
     { name = "squid-i18n", editable = "packages/squid-i18n" },
     { name = "squid-reactivity", editable = "packages/squid-reactivity" },
+    { name = "wcwidth", specifier = ">=0.9.5" },
 ]
 provides-extras = ["services"]
 

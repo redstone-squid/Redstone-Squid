@@ -20,6 +20,7 @@ dependencies = [
     "pydantic>=2.14,<3",
     "squid-reactivity==0.1.0a1",
     "rpds-py>=0.30",
+    "wcwidth>=0.9.5",
 ]
 
 [project.optional-dependencies]

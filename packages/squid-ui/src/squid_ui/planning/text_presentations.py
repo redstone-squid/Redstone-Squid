@@ -4,7 +4,10 @@ from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from itertools import groupby
 from operator import itemgetter
+from sys import maxsize
 from typing import Literal
+
+from wcwidth import grapheme_boundary_before, iter_graphemes
 
 from squid_i18n import tree
 from squid_ui.authoring.presentations import SemanticRef, Shortening, TextPresentation
@@ -60,41 +63,119 @@ def _unsupported(nodes: tuple[tree.Node, ...]) -> str | None:
     return None
 
 
-def text_cuts(nodes: tuple[tree.Node, ...], limit: int, keep: Literal["head", "tail"] = "head") -> Iterator[range]:
-    """Yield runs of positive lengths that can be kept without splitting an entity."""
-    offset = 0
+def _segments(nodes: tuple[tree.Node, ...], limit: int, *, reverse: bool) -> Iterator[str | int]:
+    """Yield visible text runs or an indivisible entity's length.
 
-    def visit(items: tuple[tree.Node, ...]) -> Iterator[range]:
-        nonlocal offset
-        for node in items if keep == "head" else reversed(items):
-            if offset >= limit:
-                return
+    A grapheme can cross a style boundary. Only separate neighboring text
+    leaves when their touching characters guarantee a break.
+    """
+
+    def leaves(items: tuple[tree.Node, ...]) -> Iterator[tree.Node]:
+        for node in reversed(items) if reverse else items:
             if node.children and node.kind in _SHORTENABLE:
-                yield from visit(node.children)
-                continue
-            start = offset
-            offset += len(tree.plain(node))
-            if offset == start:
-                continue
-            if node.kind in _SHORTENABLE:
-                yield range(start + 1, min(offset, limit) + 1)
-            elif offset <= limit:
-                yield range(offset, offset + 1)
+                yield from leaves(node.children)
+            else:
+                yield node
 
-    return visit(nodes)
+    pending: list[str] = []
+    for node in leaves(nodes):
+        text = tree.plain(node)
+        if not text:
+            continue
+        opaque = node.kind not in _SHORTENABLE
+        if pending:
+            left, right = (text[-1], pending[-1][0]) if reverse else (pending[-1][-1], text[0])
+            if opaque or (left.isascii() and right.isascii() and (left != "\r" or right != "\n")):
+                yield "".join(reversed(pending) if reverse else pending)
+                pending.clear()
+        limit -= len(text)
+        if opaque:
+            yield len(text)
+        elif limit < 0 and (not reverse or text.isascii()):
+            # Keep one extra character to settle a possible break at the budget.
+            # Non-ASCII tails can depend on arbitrarily long preceding context.
+            count = max(1, len(text) + limit + 1)
+            pending.append(text[-count:] if reverse else text[:count])
+            break
+        else:
+            pending.append(text)
+    if pending:
+        yield "".join(reversed(pending) if reverse else pending)
+
+
+def text_cuts(nodes: tuple[tree.Node, ...], limit: int, keep: Literal["head", "tail"] = "head") -> Iterator[range]:
+    """Yield runs of code-point lengths ending at whole graphemes and entities."""
+    if limit <= 0:
+        return
+    offset = 0
+    reverse = keep == "tail"
+    for segment in _segments(nodes, limit, reverse=reverse):
+        if isinstance(segment, int):
+            offset += segment
+            if offset <= limit:
+                yield range(offset, offset + 1)
+        elif segment.isascii() and "\r\n" not in segment:
+            end = min(offset + len(segment), limit)
+            yield range(offset + 1, end + 1)
+            offset = end
+        else:
+            remaining = limit - offset
+            widths: Iterator[int]
+            if reverse:
+                # Find the first relevant cluster once. Repeated backward
+                # searches can rescan the entire prefix for every character.
+                start = (
+                    grapheme_boundary_before(segment, len(segment) - remaining + 1) if remaining < len(segment) else 0
+                )
+                widths = reversed([len(cluster) for cluster in iter_graphemes(segment, start)])
+            else:
+                widths = map(len, iter_graphemes(segment))
+            first = offset + 1
+            for width in widths:
+                if width > 1:
+                    if first <= offset:
+                        yield range(first, offset + 1)
+                    first = offset + width
+                offset += width
+                if offset >= limit:
+                    break
+            if first <= offset <= limit:
+                yield range(first, offset + 1)
+        if offset >= limit:
+            return
 
 
 def retained_length(nodes: tuple[tree.Node, ...], limit: int, keep: Literal["head", "tail"]) -> int:
     return max((cuts[-1] for cuts in text_cuts(nodes, limit, keep)), default=0)
 
 
+def _fragment_ends(nodes: tuple[tree.Node, ...], size: int) -> Iterator[int]:
+    """Pack whole graphemes and entities into fragments, allowing oversized units."""
+    start = previous = 0
+    for cuts in text_cuts(nodes, maxsize):
+        if cuts.start > start + size:
+            if previous > start:
+                start = previous
+                yield start
+            if cuts.start > start + size:
+                start = cuts.start
+                yield start
+        while start + size < cuts.stop:
+            start += size
+            yield start
+        previous = cuts[-1]
+    if previous > start:
+        yield previous
+
+
 def text_fragments(nodes: tuple[tree.Node, ...], size: int) -> tuple[tuple[tree.Node, ...], ...]:
     """Split near the requested size, carrying open styles across fragment boundaries."""
-    size = max(1, size)
-    fragment = used = 0
+    ends = _fragment_ends(nodes, max(1, size))
+    boundary = next(ends, 0)
+    fragment = offset = 0
 
     def parts(items: tuple[tree.Node, ...]) -> Iterator[tuple[int, tree.Node]]:
-        nonlocal fragment, used
+        nonlocal fragment, offset, boundary
         for node in items:
             if node.children and node.kind in _SHORTENABLE:
                 for index, group in groupby(parts(node.children), key=itemgetter(0)):
@@ -104,12 +185,11 @@ def text_fragments(nodes: tuple[tree.Node, ...], size: int) -> tuple[tuple[tree.
             length = len(tree.plain(node))
             start = 0
             while start < length:
-                opaque = node.kind not in _SHORTENABLE
-                if used >= size or (opaque and used and used + length > size):
+                if offset == boundary:
                     fragment += 1
-                    used = 0
-                end = length if opaque else min(length, start + size - used)
-                used += end - start
+                    boundary = next(ends)
+                end = min(length, start + boundary - offset)
+                offset += end - start
                 yield fragment, node if start == 0 and end == length else replace(node, content=node.content[start:end])
                 start = end
 
