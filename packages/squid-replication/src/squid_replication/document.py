@@ -260,6 +260,7 @@ class _ReplicationParticipant:
                 payload=engine.encode_prepared(prepared),
                 origin_transaction_id=view.context.transaction_id,
             )
+            outbound.encode()
         return _PreparedChange(prepared, token, outbound)
 
     def describe_change(self, prepared: _PreparedChange | None) -> TransactionContribution | None:

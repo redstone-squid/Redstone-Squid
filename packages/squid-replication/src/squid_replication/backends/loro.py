@@ -1202,12 +1202,16 @@ class LoroEngine:
                 raise ReplicationCorruptUpdateError(message) from error
             raise
         try:
-            return self.doc.export(mode)
+            update = self.doc.export(mode)
         except BaseException as error:
             if type(error) is BaseException:
                 message = "Loro export state is corrupt"
                 raise ReplicationBackendIntegrityError(message) from error
             raise
+        if len(update) > _MAX_UPDATE_BYTES:
+            message = "Loro update exceeds the maximum encoded size"
+            raise ValueError(message)
+        return update
 
     def change_token(self, prepared: LoroDocumentPrepared) -> object | None:
         if prepared.before == prepared.after:
