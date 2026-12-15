@@ -34,7 +34,7 @@
       >{/snippet}
     {#snippet notice()}<SubmissionStatus {detail} />{/snippet}
   </PageHeader>
-  <Layout pattern="grid" min="card-wide" gap="xl" align="start">
+  <Layout pattern="panes" align="start">
     <Layout pattern="stack" gap="xl">
       <Section title={m.submissionEditChanges()}>
         {#if detail.comment}

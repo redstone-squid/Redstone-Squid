@@ -8,6 +8,7 @@
         cluster: "flex",
         split: "flex",
         grid: "grid",
+        panes: "grid",
         center: "grid place-content-center",
       },
       min: {
@@ -16,6 +17,14 @@
         "tile-pair": "grid-cols-pair-tile",
         card: "grid-cols-fill-card",
         "card-wide": "grid-cols-fill-card-wide",
+      },
+      // `panes` stretch across the row instead of leaving empty columns for more items.
+      paneMin: {
+        none: "",
+        tile: "grid-cols-fit-tile",
+        "tile-pair": "grid-cols-fit-tile",
+        card: "grid-cols-fit-card",
+        "card-wide": "grid-cols-fit-card-wide",
       },
       columns: { none: "", 2: "grid-cols-2" },
       gap: {
@@ -68,6 +77,7 @@
     cluster: { gap: "sm", align: "center" },
     split: { gap: "md", align: "center", justify: "between" },
     grid: { gap: "md", min: "card" },
+    panes: { gap: "xl", min: "card-wide" },
     center: { gap: "none" },
   } as const satisfies Record<Pattern, Options>;
 </script>
@@ -80,7 +90,8 @@
   /**
    * Arrange children: `stack` (vertical rhythm), `cluster` (wrapping row), `split` (spread
    * apart, such as a title and its actions), `grid` (responsive columns at least `min` wide,
-   * where `tile-pair` keeps two on narrow screens, or exactly `columns`), or `center`. Each
+   * where `tile-pair` keeps two on narrow screens, or exactly `columns`), `panes` (a fixed set
+   * of regions sharing the row, each at least `min` wide, stacking when they don't fit), or `center`. Each
    * pattern has defaults that the other options replace. Use `as="ul"` for a list of cards so
    * each child is an `li`.
    */
@@ -115,6 +126,7 @@
       gap: gap ?? defaults.gap ?? "none",
       rowGap: rowGap ?? "none",
       min: pattern === "grid" && columns === undefined ? (min ?? defaults.min) : "none",
+      paneMin: pattern === "panes" ? (min ?? defaults.min) : "none",
       columns: pattern === "grid" ? (columns ?? "none") : "none",
       align: align ?? defaults.align ?? "none",
       justify: justify ?? defaults.justify ?? "none",

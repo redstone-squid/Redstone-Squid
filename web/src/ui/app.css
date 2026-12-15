@@ -179,7 +179,12 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, --value(--container-*)), 1fr));
 }
 
-/* The same, but two columns even when the container is narrower than two of them. */
+/* The same, but the columns stretch to fill the row when there are fewer items than fit. */
+@utility grid-cols-fit-* {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, --value(--container-*)), 1fr));
+}
+
+/* The same as fill, but two columns even when the container is narrower than two of them. */
 @utility grid-cols-pair-* {
   grid-template-columns: repeat(auto-fill, minmax(min(45%, --value(--container-*)), 1fr));
 }

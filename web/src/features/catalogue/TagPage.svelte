@@ -199,34 +199,32 @@
     </Section>
   {/if}
 
-  <Layout pattern="grid" min="card-wide" gap="xl" align="start">
-    <Section title={m.tagsNewestBuilds()}>
-      {#snippet actions()}
-        {#if builds.length > 0}<Link href={buildsHref}>{m.tagsAllBuilds()}</Link>{/if}
-      {/snippet}
-      {#if builds.length === 0}
-        <EmptyState icon={Blocks} title={m.tagsNoBuilds()} />
-      {:else}
-        <Layout as="ul" pattern="grid" min="card" gap="md">
-          {#each builds as build (build.id)}
-            <BuildCard {build} as="li" compact />
-          {/each}
-        </Layout>
-      {/if}
-    </Section>
-    <Section title={m.tagsRecords()}>
-      {#snippet actions()}
-        {#if records.length > 0}<Link href={recordsHref}>{m.tagsAllRecords()}</Link>{/if}
-      {/snippet}
-      {#if records.length === 0}
-        <EmptyState icon={Trophy} title={m.tagsNoRecords()} />
-      {:else}
-        <List>
-          {#each records as record (record.record_id)}
-            <RecordRow {record} />
-          {/each}
-        </List>
-      {/if}
-    </Section>
-  </Layout>
+  <Section title={m.tagsNewestBuilds()}>
+    {#snippet actions()}
+      {#if builds.length > 0}<Link href={buildsHref}>{m.tagsAllBuilds()}</Link>{/if}
+    {/snippet}
+    {#if builds.length === 0}
+      <EmptyState icon={Blocks} title={m.tagsNoBuilds()} />
+    {:else}
+      <Layout as="ul" pattern="grid" min="card" gap="md">
+        {#each builds as build (build.id)}
+          <BuildCard {build} as="li" compact />
+        {/each}
+      </Layout>
+    {/if}
+  </Section>
+  <Section title={m.tagsRecords()}>
+    {#snippet actions()}
+      {#if records.length > 0}<Link href={recordsHref}>{m.tagsAllRecords()}</Link>{/if}
+    {/snippet}
+    {#if records.length === 0}
+      <EmptyState icon={Trophy} title={m.tagsNoRecords()} />
+    {:else}
+      <List>
+        {#each records as record (record.record_id)}
+          <RecordRow {record} />
+        {/each}
+      </List>
+    {/if}
+  </Section>
 </Layout>

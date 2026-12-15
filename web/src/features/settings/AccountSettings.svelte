@@ -154,7 +154,7 @@
         {/if}
       </Layout>
     {:else}
-      <Layout pattern="grid" min="card" gap="xl">
+      <Layout pattern="panes" min="card">
         <form method="post">
           <input type="hidden" name="intent" value="merge-preview" />
           <Layout pattern="stack" gap="md">

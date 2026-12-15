@@ -149,7 +149,7 @@
   );
 </script>
 
-<Layout pattern="grid" min="card-wide" gap="xl" class="@container">
+<Layout pattern="panes" class="@container">
   <div class="min-w-0">
     {#if media}
       {@render media()}

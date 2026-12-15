@@ -32,7 +32,7 @@
   <PageHeader {title} eyebrow={m.submissionNew()}>
     {#snippet notice()}<SubmissionStatus {detail} />{/snippet}
   </PageHeader>
-  <Layout pattern="grid" min="card-wide" gap="xl" align="start">
+  <Layout pattern="panes" align="start">
     <Layout pattern="stack" gap="xl">
       <Section title={m.submissionReviewFacts()}>
         <DescriptionList layout="grid" items={submitted} />
