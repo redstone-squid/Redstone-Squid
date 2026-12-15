@@ -31,10 +31,17 @@ class Topic:
     watch() does. Each topic retains its bus.
     """
 
+    __slots__ = ("__weakref__", "_bus", "_name", "_version")
+
     def __init__(self, bus: TopicBus, name: TopicName) -> None:
         self._bus = bus
-        self.name = name
+        self._name = name
         self._version = _Version(self)
+
+    @property
+    def name(self) -> TopicName:
+        """The name under which the bus tracks this handle's version."""
+        return self._name
 
     @property
     def _trace_label(self) -> str:
@@ -163,15 +170,23 @@ class LocalTopicBus(TopicBus):
         if not isinstance(address, TopicName):
             msg = "bus subscriptions require a TopicName"
             raise TypeError(msg)
-        state = self._addresses.setdefault(address, _AddressState({}))
+        state = self._addresses.get(address)
+        if state is None:
+            self._addresses[address] = state = _AddressState({})
         token = object()
         state.subscriptions[token] = callback
+        owner: LocalTopicBus | None = self
 
         def unsubscribe() -> None:
-            if state.subscriptions.pop(token, None) is None:
+            nonlocal owner
+            if owner is None:
                 return
-            if not state.subscriptions:
-                self._addresses.pop(address, None)
+            # A retained cleanup handle should release the whole bus on use.
+            bus, owner = owner, None
+            subscribers = bus._addresses[address].subscriptions
+            removed = subscribers.pop(token, None)
+            if removed is not None and not subscribers:
+                bus._addresses.pop(address, None)
 
         return unsubscribe
 
@@ -203,6 +218,7 @@ class LocalTopicBus(TopicBus):
                     state.delivered += 1
 
     def snapshot(self) -> TopicBusStats:
+        # Allocating stats can collect a listener and remove its last subscription.
         topics = tuple(
             SubscriptionStats(
                 topic=address,
@@ -210,7 +226,8 @@ class LocalTopicBus(TopicBus):
                 delivered=state.delivered,
                 failed=state.failed,
             )
-            for address, state in self._addresses.items()
+            for address, state in self._addresses.copy().items()
+            if state.subscriptions
         )
         return TopicBusStats(
             topics=topics,
