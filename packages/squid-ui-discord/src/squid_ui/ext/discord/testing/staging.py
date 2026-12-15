@@ -12,6 +12,7 @@ from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutError
 from squid_ui.ext.discord.config import Config
 from squid_ui.ext.discord.delivery import DeliveryResult
+from squid_ui.ext.discord.entities import entity_ref
 from squid_ui.ext.discord.facade import Scope
 from squid_ui.ext.discord.messages.wiring import _accepts_input, _EntityValues, control_id
 from squid_ui.ext.discord.queries import index_tree, query
@@ -48,6 +49,8 @@ class StagedForm:
         *,
         client: discord.Client,
         user_id: int,
+        message_id: int = 99,
+        ephemeral: bool = False,
         check: Callable[[], None] | None = None,
     ) -> None:
         self.modal = modal
@@ -55,10 +58,15 @@ class StagedForm:
         assert_within_limits(modal)
         self._client = client
         self._user_id = user_id
+        self._message_id = message_id
+        self._ephemeral = ephemeral
         self._submitted = False
 
     async def submit(self, values: Mapping[str, object]) -> InteractionHarness:
-        """Populate native modal controls and invoke their real submission callback once."""
+        """Submit once, keeping omitted defaults and treating an empty selection as a clear.
+
+        Entity defaults are EntityRef values because no guild cache is available.
+        """
         if self._submitted:
             message = "this staged form was already submitted"
             raise RuntimeError(message)
@@ -73,8 +81,18 @@ class StagedForm:
             names = ", ".join(sorted(unknown))
             message = f"staged form has no fields: {names}"
             raise KeyError(message)
-        for key, value in values.items():
-            item = fields[key]
+        for key, item in fields.items():
+            if key in values:
+                value = values[key]
+            elif isinstance(item, discord.ui.RadioGroup | discord.ui.CheckboxGroup | discord.ui.Select):
+                value = [option.value for option in item.options if option.default]
+            elif isinstance(
+                item,
+                discord.ui.UserSelect | discord.ui.RoleSelect | discord.ui.ChannelSelect | discord.ui.MentionableSelect,
+            ):
+                value = [entity_ref(default) for default in item.default_values]
+            else:
+                continue
             if isinstance(item, discord.ui.TextInput):
                 item._value = str(value)  # pyrefly: ignore[missing-attribute]
             elif isinstance(item, discord.ui.RadioGroup):
@@ -86,7 +104,13 @@ class StagedForm:
                 item._values = [str(entry) for entry in _sequence(value)]  # pyrefly: ignore[missing-attribute]
             else:
                 item._values = list(_sequence(value))  # pyright: ignore[reportAttributeAccessIssue]  # pyrefly: ignore[missing-attribute]
-        interaction = InteractionHarness(client=self._client, user_id=self._user_id)
+        interaction = InteractionHarness(
+            client=self._client,
+            user_id=self._user_id,
+            message_id=self._message_id,
+            ephemeral=self._ephemeral,
+            interaction_type=discord.InteractionType.modal_submit,
+        )
         self._submitted = True
         await self.modal.on_submit(cast(discord.Interaction, interaction.source))
         if self._check is not None:
@@ -266,9 +290,12 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
 
     def _press_source(self, message_id: int | None, user_id: int | None) -> InteractionHarness:
         actor = self._user_id if user_id is None else user_id
-        if message_id is None:
-            return InteractionHarness(client=self._client, user_id=actor)
-        return InteractionHarness(user_id=actor, client=self._client, message_id=message_id)
+        return InteractionHarness(
+            user_id=actor,
+            client=self._client,
+            message_id=self.interaction.message_harness.id if message_id is None else message_id,
+            ephemeral=bool(self.delivery.ephemeral),
+        )
 
     def _selected_button(self, selector: Selector[Any] | str) -> tuple[str, int, int | None]:
         button = self.query(selector).one().node
@@ -342,7 +369,9 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
         return StagedForm(
             records[0].args[0],
             client=self._client,
-            user_id=self._user_id if user_id is None else user_id,
+            user_id=interaction.user.id,
+            message_id=interaction.message_harness.id,
+            ephemeral=interaction.message_harness.flags.ephemeral,
             check=self.assert_within_limits,
         )
 
@@ -404,8 +433,10 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
         return view
 
     def _views(self) -> list[tuple[discord.ui.LayoutView, int, int | None]]:
-        """Each message's live view, with its generation and, after the first, its message id."""
-        views: list[tuple[discord.ui.LayoutView, int, int | None]] = [(self._view(), self.root.generation, None)]
+        """Each message's live view, generation and delivery ID."""
+        views: list[tuple[discord.ui.LayoutView, int, int | None]] = [
+            (self._view(), self.root.generation, self.delivery.message_id)
+        ]
         views.extend(
             (live.view, live.generation, live.message_id)
             for live in self.root._presenter.publication.continuations
@@ -455,7 +486,9 @@ async def stage[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]](
     runtime = install(client, replace(configured, errors=replace(configured.errors, observe=observe)))
     client.ui = runtime  # type: ignore[attr-defined]
     scope = runtime.scope(owner)
-    interaction = InteractionHarness(client=client, user_id=user_id)
+    interaction = InteractionHarness(
+        client=client, user_id=user_id, interaction_type=discord.InteractionType.application_command
+    )
     try:
         async with runtime.running():
             result = await (await scope.request(interaction.source)).respond(content, **overrides)
