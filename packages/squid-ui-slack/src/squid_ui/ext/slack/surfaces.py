@@ -13,7 +13,6 @@ from typing import Any, ClassVar, override
 
 from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
-from squid_ui.content.text import resolve_text
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.slack import scene
 from squid_ui.ext.slack._forms import SlackFormRenderer
@@ -169,18 +168,15 @@ class ModalSurface(SlackSurface[scene.SlackModalView]):
     def body(
         self, blocks: tuple[scene.SlackBlock, ...], texts: Sequence[str], context: PlanningContext
     ) -> scene.SlackModalView:
-        def plain(value: str) -> scene.SlackText:
-            return scene.SlackText(value, scene.SlackTextKind.PLAIN, emoji=True, verbatim=None)
-
         if (trigger := self.trigger) is None:
             message = "planning a Slack modal needs the form trigger it presents"
             raise LayoutInvariantError(message)
-        localization = context.localization
+        form = SlackFormRenderer(self.limits, context.localization)
         return scene.SlackModalView(
             trigger.key,
-            plain(resolve_text(trigger.spec.title, localization).content),
-            plain(resolve_text(trigger.label, localization).content),
-            plain(resolve_text(context.chrome.cancel, localization).content),
+            form.plain(trigger.spec.title),
+            form.plain(trigger.label),
+            form.plain(context.chrome.cancel),
             blocks,
         )
 

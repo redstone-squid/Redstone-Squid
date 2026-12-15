@@ -8,7 +8,7 @@ from typing import Any
 
 from squid_i18n import Text as TextExpression
 from squid_ui.authoring.semantic import Document, DocumentLike, FormTrigger
-from squid_ui.content.text import Localization, resolve_text
+from squid_ui.content.text import Localization, TextLike, resolve_text
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.slack import scene
 from squid_ui.ext.slack.limits import SlackModalLimits
@@ -42,9 +42,9 @@ class SlackFormRenderer:
     limits: SlackModalLimits
     localization: Localization
 
-    @staticmethod
-    def plain(value: str) -> scene.SlackText:
-        return scene.SlackText(value, scene.SlackTextKind.PLAIN, emoji=True, verbatim=None)
+    def plain(self, value: TextLike) -> scene.SlackText:
+        content = resolve_text(value, self.localization).plain()
+        return scene.SlackText(content, scene.SlackTextKind.PLAIN, emoji=True, verbatim=None)
 
     def _stable_id(self, value: str, path: str) -> None:
         if not value or len(value) > self.limits.components.action_id:
@@ -57,8 +57,7 @@ class SlackFormRenderer:
         for index, item in enumerate(spec.items):
             item_path = f"{path}.{index}"
             if isinstance(item, forms.FormText):
-                content = resolve_text(item.content, self.localization).content
-                blocks.append(scene.SlackSection(self.plain(content)))
+                blocks.append(scene.SlackSection(self.plain(item.content)))
                 continue
             blocks.append(self._form_field(trigger.key, spec, item, item_path))
         return tuple(blocks)
@@ -74,13 +73,8 @@ class SlackFormRenderer:
         if field.label is None:
             message = f"{path}: adapted form field has no label"
             raise LayoutInvariantError(message)
-        label_value = resolve_text(field.label, self.localization).content
-        label = self.plain(label_value)
-        hint = (
-            None
-            if field.description is None
-            else self.plain(resolve_text(field.description, self.localization).content)
-        )
+        label = self.plain(field.label)
+        hint = None if field.description is None else self.plain(field.description)
         prefill = spec.prefill_for(field)
         element = self._form_element(field, prefill, path)
         block_id = f"{form_key}:{field.key}"
@@ -94,11 +88,7 @@ class SlackFormRenderer:
         if placeholder_value is not None and not isinstance(placeholder_value, str | TextExpression | Template):
             message = f"{path}: form field placeholder is not text"
             raise LayoutInvariantError(message)
-        placeholder = (
-            None
-            if placeholder_value is None
-            else self.plain(resolve_text(placeholder_value, self.localization).content)
-        )
+        placeholder = None if placeholder_value is None else self.plain(placeholder_value)
         initial = None if prefill is None else str(prefill)
         if isinstance(field, forms.TextAreaField):
             return scene.SlackTextInput(
@@ -150,22 +140,15 @@ class SlackFormRenderer:
                 return scene.SlackNumberInput(
                     field.key, initial, minimum=str(field.minimum), maximum=str(field.maximum)
                 )
-            options = tuple(
-                scene.SlackOption(
-                    self.plain(resolve_text(field.label_for(value), self.localization).content), str(value)
-                )
-                for value in field.points
-            )
+            options = tuple(scene.SlackOption(self.plain(field.label_for(value)), str(value)) for value in field.points)
             selected = tuple(option.value for option in options if option.value == initial)
             return self._choice_element(field, options, selected)
         if isinstance(field, forms.ChoiceField | forms.MultiChoiceField):
             options = tuple(
                 scene.SlackOption(
-                    self.plain(resolve_text(option.label, self.localization).content),
+                    self.plain(option.label),
                     option.key,
-                    None
-                    if option.description is None
-                    else self.plain(resolve_text(option.description, self.localization).content),
+                    None if option.description is None else self.plain(option.description),
                 )
                 for option in field.options
             )

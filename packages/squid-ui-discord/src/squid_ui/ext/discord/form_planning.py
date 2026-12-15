@@ -10,7 +10,7 @@ from typing import Any, Literal
 import discord
 from squid_ui.content.emoji import EmojiLike
 from squid_ui.content.entity import EntityRef, EntityType
-from squid_ui.content.text import NEUTRAL, Localization, TextLike, resolve_text
+from squid_ui.content.text import NEUTRAL, Localization, TextLike, discord_text, resolve_text
 from squid_ui.errors import LayoutInvariantError, LimitViolationError
 from squid_ui.ext.discord.conformance import trim
 from squid_ui.ext.discord.form_fields import CheckboxGroupField, EntityField, FileField
@@ -129,8 +129,9 @@ class _Planner:
         self.limits = limits
         self.interventions: list[str] = []
 
-    def text(self, value: TextLike, maximum: int, path: str) -> str:
-        resolved = resolve_text(value, self.localization).content
+    def text(self, value: TextLike, maximum: int, path: str, *, display: bool = False) -> str:
+        document = resolve_text(value, self.localization)
+        resolved = discord_text(document) if display else document.plain()
         if len(resolved) > maximum:
             self.interventions.append(f"{path} {len(resolved)} > {maximum}")
             return trim(resolved, maximum)
@@ -300,7 +301,9 @@ def plan_form(
     items: list[FieldPlan | StaticTextPlan] = []
     for field in adapted.items:
         if isinstance(field, FormText):
-            items.append(StaticTextPlan(planner.text(field.content, limits.modal_text, "modal text display")))
+            items.append(
+                StaticTextPlan(planner.text(field.content, limits.modal_text, "modal text display", display=True))
+            )
             continue
         planner.identifier(field.key, limits.custom_id, f"form field {field.key!r} key")
         description = field.description

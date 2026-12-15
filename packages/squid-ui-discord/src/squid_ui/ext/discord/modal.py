@@ -12,7 +12,7 @@ from typing import Any, override
 
 import discord
 from squid_ui.content.entity import EntityType
-from squid_ui.content.text import NEUTRAL, Localization, TextLike, resolve_text
+from squid_ui.content.text import NEUTRAL, Localization, TextLike, discord_text, resolve_text
 from squid_ui.ext.discord.adapter import DISCORD_PY_27_ADAPTER, require_discord_py_capability
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
 from squid_ui.ext.discord.conformance import conform_modal
@@ -69,13 +69,15 @@ class ModalSpec:
 
 
 class _SpecModal(discord.ui.Modal):
-    def __init__(self, spec: ModalSpec, on_submit: SubmitHandler, timeout: float | None) -> None:
-        super().__init__(title=_resolve(spec.title, NEUTRAL), timeout=timeout)
+    def __init__(
+        self, spec: ModalSpec, on_submit: SubmitHandler, timeout: float | None, localization: Localization
+    ) -> None:
+        super().__init__(title=resolve_text(spec.title, localization).plain(), timeout=timeout)
         self._handler = on_submit
         self._inputs: dict[str, discord.ui.TextInput] = {}
         for label in spec.items:
             if isinstance(label, FormText):
-                self.add_item(discord.ui.TextDisplay(_resolve(label.content, NEUTRAL)))
+                self.add_item(discord.ui.TextDisplay(discord_text(resolve_text(label.content, localization))))
                 continue
             field = label.input
             style = discord.TextStyle.paragraph if field.long else discord.TextStyle.short
@@ -92,9 +94,13 @@ class _SpecModal(discord.ui.Modal):
                 message = f"duplicate modal input key {key!r}"
                 raise ValueError(message)
             self._inputs[key] = text_input
-            description = _resolve(label.description, NEUTRAL) if label.description is not None else None
+            description = (
+                resolve_text(label.description, localization).plain() if label.description is not None else None
+            )
             self.add_item(
-                discord.ui.Label(text=_resolve(label.text, NEUTRAL), description=description, component=text_input)
+                discord.ui.Label(
+                    text=resolve_text(label.text, localization).plain(), description=description, component=text_input
+                )
             )
 
     @override
@@ -119,10 +125,6 @@ class _FormModal(discord.ui.Modal):
     @override
     async def on_submit(self, interaction: discord.Interaction) -> None:
         await self._handler(interaction, {key: reader() for key, reader in self._readers.items()})
-
-
-def _resolve(value: TextLike, localization: Localization) -> str:
-    return resolve_text(value, localization).content
 
 
 def _render_control(field: FieldPlan) -> tuple[discord.ui.Item[Any], Callable[[], object]]:
@@ -236,6 +238,7 @@ def build_modal(
     *,
     on_submit: SubmitHandler,
     timeout: float | None = None,
+    localization: Localization = NEUTRAL,
     limits: ComponentLimits = COMPONENT_LIMITS,
     strict: bool = False,
     adapter: AdapterProfileView[DiscordPyAdapter] = DISCORD_PY_27_ADAPTER,
@@ -245,7 +248,7 @@ def build_modal(
     Strict mode rejects repairs. Input keys default to their labels and must be unique.
     """
     require_discord_py_capability(adapter, DiscordAdapterCapability.MODAL_FORMS, "build a modal form")
-    modal = _SpecModal(spec, on_submit, timeout)
+    modal = _SpecModal(spec, on_submit, timeout, localization)
     interventions = conform_modal(modal, strict=strict, limits=limits)
     if interventions:
         logger.warning("modal clamped: %s", "; ".join(interventions))
