@@ -542,7 +542,6 @@ class Session:
             if not self._accepts_attachment(parent):
                 yield Rejected((self.snapshot,), RejectionReason.SESSION_FINISHED)
                 return
-            parent._lifetime.check_adoption(message_root._lifetime)
             async with self._deliver(message_root, message_destination, parent=parent) as result:
                 if isinstance(result, Delivered) and (
                     message_root._lifetime.closed or not self._accepts_attachment(parent)
@@ -581,13 +580,15 @@ class Session:
             yield Abandoned()
             return
         self._claim(root)
-        adopt = root._lifetime.parent is None
+        previous = root._lifetime.parent
         generation = root.generation
         try:
-            if adopt:
-                # Shutdown must also wait for a child whose first send is in flight.
-                owner = manager._lifetime if parent is None else parent._lifetime
-                owner.adopt(root._lifetime)
+            # A scope may already own the child. Its parent must still join
+            # the first delivery before running its own shutdown callbacks.
+            if parent is not None:
+                parent._lifetime.adopt(root._lifetime)
+            elif previous is None:
+                manager._lifetime.adopt(root._lifetime)
             yield await root.send(destination)
         finally:
             registered = self in manager._sessions if root is self.root else root in self._attachments
@@ -597,8 +598,11 @@ class Session:
                         # Cancellation and action rollback must not strand a delivered panel.
                         with anyio.CancelScope(shield=True):
                             await cleanup_outside_action(partial(root.finish, wait=False), root.config.execution_host)
-                    elif adopt and not root.finished:
+                    elif root._lifetime.parent is not previous and not root._lifetime.closed:
+                        # Restore the original scope so the caller can retry an unsent mount.
                         root._lifetime.detach()
+                        if previous is not None:
+                            previous.adopt(root._lifetime)
                 finally:
                     root._lifetime.session = None
 
