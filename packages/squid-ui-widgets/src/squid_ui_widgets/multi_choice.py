@@ -21,7 +21,7 @@ from squid_ui_widgets._actions import (
     page_index,
 )
 from squid_ui_widgets._content import require_key
-from squid_ui_widgets._option_window import OptionWindow
+from squid_ui_widgets._option_window import OptionPages
 from squid_ui_widgets.commit import CommitMode
 from squid_ui_widgets.drivers import ComponentDriver, FormValues, MachineControls, TransitionEvent
 
@@ -113,19 +113,18 @@ class MultiChoice:
         if not self.groups:
             message = "MultiChoice needs at least one group"
             raise ValueError(message)
-        self._groups = {group.key: group for group in self.groups}
-        if len(self._groups) != len(self.groups):
+        self._rivals = {group.key: set(group.exclusive_with) for group in self.groups}
+        if len(self._rivals) != len(self.groups):
             message = f"MultiChoice group keys must be unique: {[group.key for group in self.groups]!r}"
             raise ValueError(message)
-        option_keys = [entry.key for group in self.groups for entry in group.choices]
-        if len(set(option_keys)) != len(option_keys):
+        self._choices = {entry.key: entry for group in self.groups for entry in group.choices}
+        if len(self._choices) != sum(len(group.choices) for group in self.groups):
             message = "MultiChoice choice keys must be unique across groups"
             raise ValueError(message)
-        unknown_rivals = {rival for group in self.groups for rival in group.exclusive_with if rival not in self._groups}
+        unknown_rivals = {rival for group in self.groups for rival in group.exclusive_with if rival not in self._rivals}
         if unknown_rivals:
             message = f"MultiChoice exclusivity names unknown groups: {sorted(unknown_rivals)!r}"
             raise ValueError(message)
-        self._rivals = {group.key: set(group.exclusive_with) for group in self.groups}
         for group in self.groups:
             if group.key in group.exclusive_with:
                 message = f"MultiChoice group {group.key!r} cannot exclude itself"
@@ -141,18 +140,21 @@ class MultiChoice:
         if window_size < 1 or window_size > 25:
             message = "MultiChoice.window_size must be between 1 and 25"
             raise ValueError(message)
-        self.window_size = window_size
+        self._window_size = window_size
         self.commit = commit
-        self._choices = {entry.key: entry for group in self.groups for entry in group.choices}
-        self._available = {key: entry for key, entry in self._choices.items() if entry.available}
+        self._options = {
+            group.key: OptionPages(tuple(entry for entry in group.choices if entry.available), window_size)
+            for group in self.groups
+        }
+        self._available = {entry.key: entry for options in self._options.values() for entry in options.available}
         self._group_for = {entry.key: group.key for group in self.groups for entry in group.choices}
         if minimum > len(self._available):
             message = "MultiChoice.minimum exceeds the number of available options"
             raise ValueError(message)
         self.minimum = minimum
-        self.maximum = len(option_keys) if maximum is None else maximum
+        self.maximum = len(self._choices) if maximum is None else maximum
         initial = self._ordered(committed)
-        unknown = set(initial) - set(option_keys)
+        unknown = set(initial) - self._choices.keys()
         if unknown:
             message = f"MultiChoice committed values are unknown: {sorted(unknown)!r}"
             raise ValueError(message)
@@ -189,13 +191,10 @@ class MultiChoice:
             sorted(key for key in values if key not in self._choices)
         )
 
-    @staticmethod
-    def _pages(state: MultiChoiceState) -> dict[MachineKeySegment, int]:
-        """Expand serialized per-group pages for transition logic."""
-        return dict(state.pages)
-
-    def _window(self, group: MultiChoiceGroup, state: MultiChoiceState) -> OptionWindow:
-        return OptionWindow.resolve(group.choices, self._pages(state).get(group.key, 0), self.window_size)
+    @property
+    def window_size(self) -> int:
+        """Maximum number of available choices in one group picker."""
+        return self._window_size
 
     def errors(self, state: MultiChoiceState, *, chrome: Chrome = default_chrome) -> tuple[TextLike, ...]:
         """Return every commit-blocking violation for the staged set."""
@@ -216,9 +215,9 @@ class MultiChoice:
                 break
         return tuple(errors)
 
-    def _retained(self, state: MultiChoiceState, group: MultiChoiceGroup) -> tuple[str, ...]:
+    def _retained(self, state: MultiChoiceState, group_key: MachineKeySegment) -> tuple[str, ...]:
         """Reserve capacity for picks a nonempty selection here would keep."""
-        rivals = self._rivals[group.key]
+        rivals = self._rivals[group_key]
         if self.maximum != 1 and not rivals:
             return state.staged
         return tuple(
@@ -260,11 +259,11 @@ class MultiChoice:
             index = page_index(values)
             return replace(state, page=index) if index is not None else state
         if page_action := PageAction.parse(action):
-            group = self._groups.get(page_action.key)
-            if group is None:
+            options = self._options.get(page_action.key)
+            if options is None:
                 return state
-            pages = self._pages(state)
-            window = self._window(group, state)
+            pages = dict(state.pages)
+            window = options.window(pages.get(page_action.key, 0))
             pages[page_action.key] = min(window.pages - 1, max(0, window.page + page_action.direction.delta))
             return replace(state, pages=tuple(pages.items()))
         # Direct machine callers may still select the current window. Rendered controls
@@ -275,16 +274,13 @@ class MultiChoice:
             group_key = scope.group
         if group_key is None:
             return state
-        group = self._groups.get(group_key)
-        if group is None:
+        options = self._options.get(group_key)
+        if options is None:
             return state
-        if scope is None:
-            window = self._window(group, state)
-        else:
-            window = OptionWindow.resolve(group.choices, scope.page, self.window_size)
-            if not window.matches(scope):
-                return state
-        previous = self._retained(state, group) if values else state.staged
+        window = options.window(scope.page if scope else dict(state.pages).get(group_key, 0))
+        if scope is not None and not window.matches(scope):
+            return state
+        previous = self._retained(state, group_key) if values else state.staged
         staged = SelectionWindow(window.keys).replace(previous, values)
         if staged is None:
             return state
@@ -345,10 +341,11 @@ class MultiChoice:
         """Render grouped windows, errors, and the commit control."""
         group_nodes = []
         staged = set(state.staged)
+        pages = dict(state.pages)
         for group in self.groups:
-            window = self._window(group, state)
+            window = self._options[group.key].window(pages.get(group.key, 0))
             visible_keys = window.keys
-            _, allowance = SelectionWindow(visible_keys).bounds(self._retained(state, group), 0, self.maximum)
+            _, allowance = SelectionWindow(visible_keys).bounds(self._retained(state, group.key), 0, self.maximum)
             picker = (
                 controls.choices(
                     window.choices,

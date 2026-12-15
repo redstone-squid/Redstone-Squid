@@ -1,6 +1,5 @@
 """Machine-resolved picker windows shared by rendering and selection transitions."""
 
-from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import chain
 from typing import Protocol
@@ -16,6 +15,20 @@ from squid_ui_widgets.drivers import MachineControls
 class _Keyed(Protocol):
     @property
     def key(self) -> str: ...
+
+
+class OptionPages[ItemT: _Keyed]:
+    """Reuse an immutable set of available items and its revision across page turns."""
+
+    def __init__(self, available: tuple[ItemT, ...], per: int, *, generation: int = 0) -> None:
+        self.available = available
+        self.per = per
+        self.revision = content_fingerprint(chain((str(per), str(generation)), (item.key for item in available)))
+
+    def window(self, page: int) -> OptionWindow[ItemT]:
+        page, pages = OptionWindow.bounds(len(self.available), page, self.per)
+        start = page * self.per
+        return OptionWindow(self.available[start : start + self.per], page, pages, self.revision)
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,20 +53,6 @@ class OptionWindow[ItemT: _Keyed = Choice]:
             raise ValueError(message)
         pages = max(1, (count + per - 1) // per)
         return max(0, min(page, pages - 1)), pages
-
-    @staticmethod
-    def resolve(choices: Sequence[Choice], page: int, per: int) -> OptionWindow[Choice]:
-        available = tuple(choice for choice in choices if choice.available)
-        return OptionWindow[Choice].from_available(available, page, per)
-
-    @classmethod
-    def from_available(
-        cls, available: tuple[ItemT, ...], page: int, per: int, *, generation: int = 0
-    ) -> OptionWindow[ItemT]:
-        """Window keyed items before formatting any labels."""
-        page, pages = cls.bounds(len(available), page, per)
-        revision = content_fingerprint(chain((str(per), str(generation)), (item.key for item in available)))
-        return cls(available[page * per : (page + 1) * per], page, pages, revision)
 
     @property
     def keys(self) -> frozenset[str]:

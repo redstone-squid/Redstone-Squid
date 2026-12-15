@@ -15,7 +15,7 @@ from squid_ui.factories import choice, heading, paragraph, stack, status
 from squid_ui.interactions.forms import Form, FormLike, FormSpec
 from squid_ui.planning.pagination.cursors import content_fingerprint
 from squid_ui_widgets._actions import MachineKeySegment, WindowSelection
-from squid_ui_widgets._option_window import OptionWindow
+from squid_ui_widgets._option_window import OptionPages, OptionWindow
 from squid_ui_widgets.drivers import ComponentDriver, FormValues, MachineControls, TransitionEvent
 
 
@@ -177,9 +177,8 @@ class CollectionEditor:
         return str(ordinal)
 
     def _window(self, state: CollectionState, page: int | None = None) -> OptionWindow[CollectionEntry]:
-        return OptionWindow[CollectionEntry].from_available(
-            state.entries, state.page if page is None else page, self.window_size, generation=state.generation
-        )
+        options = OptionPages(state.entries, self.window_size, generation=state.generation)
+        return options.window(state.page if page is None else page)
 
     def transition(
         self,
