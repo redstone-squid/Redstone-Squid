@@ -653,45 +653,60 @@ def _title(hit: BuildSearchHit | MetadataSearchHit) -> Text:
 
 
 def _title_highlighter(hit: BuildSearchHit) -> Callable[[str], Text]:
-    return lambda name: _highlighted(hit.evidence.highlight(name, "title"))
+    return lambda name: _highlighted(hit.evidence.highlight(name, "name", "title"))
 
 
 def _match_note(hit: SearchHit, shared_filters: frozenset[tuple[str, str]]) -> Text | None:
-    """Say where a hit matched when its heading does not show it, and mark close spellings.
+    """Explain up to three clues beyond the heading, preferring exact and visible evidence."""
+    heading = hit.title if isinstance(hit, MetadataSearchHit) else hit.catalogue_name.inline
 
-    A holder match is always named, because a record found through its holder's build
-    title must not read as a restriction of the record itself.
-    """
-    evidence = hit.evidence
-    shown = [
-        match
-        for match in evidence.matches
-        if match.spans and (match.field, normalize_text(match.text)) not in shared_filters
-    ]
-    if isinstance(hit, RecordSearchHit) and hit.catalogue_name.inline.casefold().startswith(
-        RECORD_CRITERIA[RecordCriterion(hit.criterion)].resolve().casefold()
+    visible = {("title", heading)}
+    if isinstance(hit, BuildSearchHit) and hit.given_name:
+        visible.add(("name", hit.given_name))
+    if isinstance(hit, RecordSearchHit) and heading.casefold().startswith(
+        RECORD_CRITERIA[hit.criterion].resolve().casefold()
     ):
-        shown = [match for match in shown if match.field != "base_title"]
-    note: Text | None = None
-    if (holder := next((match for match in shown if match.holder_build_id is not None), None)) is not None:
-        assert holder.holder_build_id is not None
-        label = tr(t"search-match-holder = Record-holding build")
-        note = Text(t"↳ {label} {build_row(holder.holder_build_id, _excerpt(holder), (None, None, None))}")
-    elif not any(match.field in _HEADING_FIELDS for match in shown) and (
-        other := next((match for match in shown if match.field not in _HEADING_FIELDS), None)
-    ):
-        label = DEFAULT_FIELD_REGISTRY.display_name(other.field)
-        field = DEFAULT_FIELD_REGISTRY.stored(other.field)
-        choices = VOCABULARY.get(field.vocabulary, {}) if field and field.vocabulary else {}
-        value = strong(choices[other.text]) if other.text in choices else _excerpt(other)
-        note = Text(t"↳ {label}: {value}")
-    if evidence.close:
-        close = tr(t"search-close-match = close spelling")
-        note = Text(t"{note} · {close}") if note is not None else Text(t"↳ {close}")
-    return DETAIL_INDENT + note if note is not None else None
+        visible.add(("base_title", hit.criterion.value))
+
+    def preference(match: FieldMatch) -> tuple[bool, bool, bool]:
+        return match.close, (match.field, match.text) not in visible, match.holder_build_id is None
+
+    # A translated label, its full title and the original title may all match one clue.
+    selected: dict[str, FieldMatch] = {}
+    for match in hit.evidence.matches:
+        if not match.spans or (shared_filters and (match.field, normalize_text(match.text)) in shared_filters):
+            continue
+        clue = match.query_term or match.text
+        previous = selected.get(clue)
+        if previous is None or preference(match) < preference(previous):
+            selected[clue] = match
+
+    notes: list[Text] = []
+    for match in selected.values():
+        correction = match.query_term if match.close or match.method == "alias" else None
+        if (match.field, match.text) in visible:
+            if correction:
+                start, end = match.spans[0]
+                notes.append(Text(t"{correction} → {strong(match.text[start:end])}"))
+            elif match.close:
+                notes.append(tr(t"search-close-match = close spelling"))
+        else:
+            field = DEFAULT_FIELD_REGISTRY.stored(match.field)
+            choices = VOCABULARY.get(field.vocabulary, {}) if field and field.vocabulary else {}
+            value = strong(choices[match.text]) if match.text in choices else _excerpt(match)
+            if correction:
+                value = Text(t"{correction} → {value}")
+            if match.holder_build_id is not None:
+                label = tr(t"search-match-holder = Record-holding build")
+                notes.append(Text(t"{label} {build_row(match.holder_build_id, value, (None, None, None))}"))
+            else:
+                label = DEFAULT_FIELD_REGISTRY.display_name(match.field)
+                notes.append(Text(t"{label}: {value}"))
+        if len(notes) == 3:
+            break
+    return DETAIL_INDENT + "↳ " + Text.join(" · ", notes) if notes else None
 
 
-_HEADING_FIELDS = frozenset({"title", "subtitle"})
 _EXCERPT_CONTEXT = 30
 _EXCERPT_LIMIT = 80
 
@@ -759,8 +774,10 @@ def _result_description(
     if isinstance(hit, BuildSearchHit):
         if request.group_by_build and request.scope is SearchScope.RECORDS and hit.records:
             # The matching-records detail lists every title held by this build.
-            record = _record_line(hit.records[0])
-            return record + f" · #{hit.source_id}"
+            record = hit.records[0]
+            row = _record_line(record) + f" · #{hit.source_id}"
+            note = _match_note(record, shared_filters)
+            return Text.join("\n", (row, note)) if note is not None else row
         build = build_row(hit.source_id, _title(hit), hit.dimensions)
         if subtitle := build_subtitle(hit, render_name=_title_highlighter(hit)):
             build = Text.join("\n", (build, subtitle))

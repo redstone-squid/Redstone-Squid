@@ -36,16 +36,13 @@ def build_label(
     formal: bool = False,
     render_name: Callable[[str], Text] = Text,
 ) -> Text:
-    """Name the build by its creator's name, else by its first formal line or inline name.
-
-    Search highlighting through `render_name` applies only to a catalogue name.
-    """
+    """Render the given or catalogue name, then add the review status and AI marker."""
     name = build.catalogue_name
     if name is None:
         assert isinstance(build, NotifiedBuild)
         return Text(f"#{build.id}")
     given = _given_name(build, name)
-    title = Text(given) if given else render_name(name.formal.first_line if formal else name.inline)
+    title = render_name(given or (name.formal.first_line if formal else name.inline))
     status = build.submission_status if isinstance(build, Build) else build.status
     if status in (BuildStatus.PENDING, "pending"):
         title = Text(t"{BUILD_STATUSES[BuildStatus.PENDING]}: {title}")

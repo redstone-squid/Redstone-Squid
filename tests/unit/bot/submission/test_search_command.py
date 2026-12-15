@@ -141,7 +141,14 @@ def grouped_build() -> BuildSearchHit:
         "42",
         catalogue_name("2x2 Seamless Door"),
         "confirmed",
-        evidence=SearchEvidence((FieldMatch("title", "2x2 Seamless Door", ((0, 3),)),)),
+        evidence=SearchEvidence(
+            (
+                FieldMatch("title", "2x2 Seamless Door", ((0, 3),), query_term="2x2"),
+                FieldMatch("title", "2x2无缝门", ((0, 3),), query_term="2x2", locale="zh-CN"),
+                FieldMatch("creator", "Luminos", ((0, 7),), close=True, query_term="Lumnos", method="fuzzy"),
+                FieldMatch("title", "2x2无缝门", ((3, 5),), query_term="无缝", locale="zh-CN"),
+            )
+        ),
         records=(
             RecordSearchHit(
                 "record:1",
@@ -185,12 +192,14 @@ async def test_grouped_record_and_holder_navigation_preserves_the_search_page() 
 
     screen = SearchScreen(
         FakeClient.serving(bot_application(search=RecordingSearch())),
-        SearchRequest("2x2", offset=10, group_by_build=True),
+        SearchRequest("2x2 Lumnos 无缝", scope=SearchScope.BUILDS, offset=10, group_by_build=True),
         page,
         load_build=load,
         render_build=render,
     )
     async with stage(screen) as ui:
+        assert ui.has_text("Lumnos → **Luminos**")
+        assert ui.has_text("2x2**无缝**门")
         await ui.select("search.open", ["build:42"])
         assert "Build card #42" in ui.texts()
         await ui.press("search-show-records")
