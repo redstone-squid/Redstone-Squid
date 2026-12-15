@@ -11,7 +11,7 @@ from typing import Any, cast
 import discord
 from discord.ui.select import BaseSelect
 from squid_ui.errors import LimitViolationError
-from squid_ui.ext.discord.inspection import Violation, ViolationCode, audit
+from squid_ui.ext.discord.inspection import Violation, ViolationCode, audit, select_problem
 from squid_ui.ext.discord.limits import COMPONENT_LIMITS, ELLIPSIS, LIMITS, ComponentLimits, V2Limits
 
 __all__ = ["ELLIPSIS", "LimitViolationError", "conform", "conform_modal", "trim"]
@@ -148,11 +148,8 @@ def _conform_select(select: BaseSelect, limits: ComponentLimits, notes: Notes = 
         elif select.placeholder is not None:
             _note(notes, f"select placeholder {used} > {maximum}")
             select.placeholder = trim(select.placeholder, maximum)
-    defaults = getattr(select, "default_values", ())
-    if len(defaults) > limits.select_options:
-        _note(notes, f"{len(defaults)} entity select defaults exceed {limits.select_options}")
-    if len(defaults) > select.max_values:
-        _note(notes, f"{len(defaults)} entity select defaults exceed max_values {select.max_values}")
+    if notes is not None and (problem := select_problem(select, limits)):
+        notes.append(problem)
     if isinstance(select, discord.ui.Select):
         for option in options:
             _conform_option(option, limits, notes)
@@ -184,9 +181,14 @@ def _conform_modal_options(
 ) -> None:
     _report_custom_id(component, limits, notes)
     options = component.options
-    if len(options) > 10:
-        _note(notes, f"{len(options)} modal options exceed 10")
-        options = options[:10]
+    bounds = (component.min_values, component.max_values) if isinstance(component, discord.ui.CheckboxGroup) else (1, 1)
+    if problem := limits.selection_problem(
+        *bounds, sum(option.default for option in options), len(options), group=True
+    ):
+        _note(notes, problem)
+    if len(options) > limits.modal_group_options:
+        _note(notes, f"{len(options)} modal options exceed {limits.modal_group_options}")
+        options = options[: limits.modal_group_options]
     for option in options:
         _conform_option(option, limits, notes)
     if isinstance(component, discord.ui.CheckboxGroup):

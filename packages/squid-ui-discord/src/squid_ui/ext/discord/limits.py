@@ -52,6 +52,7 @@ class ComponentLimits:
     # Modals.
     modal_title: int = 45
     modal_components: int = 5
+    modal_group_options: int = 10
     modal_text: int = 4000
     label_text: int = 45
     label_description: int = 100
@@ -72,6 +73,30 @@ class ComponentLimits:
             yield "select.placeholder", len(placeholder), self.select_placeholder
         if count > self.select_options:
             yield "select.options", count, self.select_options
+
+    def selection_problem(
+        self,
+        minimum: int | None,
+        maximum: int | None,
+        defaults: int,
+        options: int | None = None,
+        *,
+        group: bool = False,
+    ) -> str | None:
+        """Check static and entity selects, radio groups and checkbox groups.
+
+        Omit the option count for entity selects populated by Discord.
+        """
+        minimum = 0 if minimum is None else minimum
+        maximum = 1 if maximum is None else maximum
+        capacity = self.modal_group_options if group else self.select_options
+        if options is not None:
+            capacity = min(capacity, options)
+        if not 0 <= minimum <= maximum <= capacity or maximum < 1:
+            return f"incompatible selection bounds {minimum}-{maximum} for capacity {capacity}"
+        if defaults > maximum:
+            return f"{defaults} defaults exceed max_values {maximum}"
+        return None
 
     def option_overflows(self, label: str, value: str, description: str | None) -> Iterator[tuple[str, int, int]]:
         if len(label) > self.option_label:

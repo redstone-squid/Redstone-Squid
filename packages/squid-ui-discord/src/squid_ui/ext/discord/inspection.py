@@ -48,6 +48,7 @@ class ViolationCode(StrEnum):
     LINK_URL = "link_url"
     SELECT_PLACEHOLDER = "select_placeholder"
     SELECT_OPTIONS = "select_options"
+    SELECT_BOUNDS = "select_bounds"
     OPTION_LABEL = "option_label"
     OPTION_VALUE = "option_value"
     OPTION_DESCRIPTION = "option_description"
@@ -438,6 +439,16 @@ _CONTROL_CODES = {
 }
 
 
+def select_problem(item: BaseSelect, limits: ComponentLimits) -> str | None:
+    """Check bounds and defaults without mutating the select."""
+    if isinstance(item, discord.ui.Select):
+        options = item.options
+        return limits.selection_problem(
+            item.min_values, item.max_values, sum(option.default for option in options), len(options)
+        )
+    return limits.selection_problem(item.min_values, item.max_values, len(getattr(item, "default_values", ())))
+
+
 def _audit_control(item: discord.ui.Button | BaseSelect, path: Path, limits: ComponentLimits) -> Iterator[Violation]:
     def overflow(name: str, used: int, maximum: int) -> Violation:
         code = _CONTROL_CODES[name]
@@ -464,6 +475,8 @@ def _audit_control(item: discord.ui.Button | BaseSelect, path: Path, limits: Com
             )
         return
     options = item.options if isinstance(item, discord.ui.Select) else []
+    if problem := select_problem(item, limits):
+        yield Violation(ViolationCode.SELECT_BOUNDS, problem, repairable=False, path=path, item=item)
     for issue in limits.select_overflows(item.placeholder, len(options)):
         yield overflow(*issue)
     for option in options[: limits.select_options]:

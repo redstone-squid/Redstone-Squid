@@ -59,9 +59,24 @@ def _control_problems(components: list[ComponentPayload], limits: ComponentLimit
                     problems.append(f"{name} is {used} chars (limit {cap})")
             case 3 | 5 | 6 | 7 | 8 | 21 | 22:
                 options = component.get("options", [])
-                if component["type"] not in {21, 22}:
+                group = component["type"] in {21, 22}
+                if group:
+                    if len(options) > limits.modal_group_options:
+                        problems.append(f"{len(options)} modal options exceed {limits.modal_group_options}")
+                else:
                     for name, used, cap in limits.select_overflows(component.get("placeholder"), len(options)):
                         problems.append(f"{name} is {used} (limit {cap})")
+                static = group or component["type"] == 3
+                if problem := limits.selection_problem(
+                    component.get("min_values"),
+                    1 if component["type"] == 21 else component.get("max_values"),
+                    sum(bool(option.get("default")) for option in options)
+                    if static
+                    else len(component.get("default_values", [])),
+                    len(options) if static else None,
+                    group=group,
+                ):
+                    problems.append(problem)
                 for option in options:
                     for name, used, cap in limits.option_overflows(
                         option.get("label", ""), option.get("value", ""), option.get("description")

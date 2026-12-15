@@ -187,7 +187,7 @@ class _Planner:
         if isinstance(field, ScaleField):
             selected = None if prefill is None else str(prefill)
             count = field.maximum - field.minimum + 1
-            radio = field.requires_input and count <= 10
+            radio = field.requires_input and count <= limits.modal_group_options
             if (radio or count <= limits.select_options) and max(
                 len(str(field.minimum)), len(str(field.maximum))
             ) <= limits.option_value:
@@ -213,18 +213,16 @@ class _Planner:
             multiple = not isinstance(field, ChoiceField)
             if isinstance(field, CheckboxGroupField):
                 kind = "checkboxes"
-                cap = 10
             elif (
                 isinstance(field, ChoiceField)
                 and field.requires_input
-                and 2 <= len(field.options) <= 10
+                and 2 <= len(field.options) <= limits.modal_group_options
                 and not any(option.emoji is not None for option in field.options)
             ):
                 kind = "radio"
-                cap = 10
             else:
                 kind = "select"
-                cap = limits.select_options
+            cap = limits.select_options if kind == "select" else limits.modal_group_options
             if not 1 <= len(field.options) <= cap:
                 msg = f"Discord choice field {field.key!r} needs 1-{cap} options"
                 raise LayoutInvariantError(msg)
@@ -248,8 +246,10 @@ class _Planner:
                 if isinstance(field, MultiChoiceField | CheckboxGroupField)
                 else 1
             )
-            if not 0 <= minimum <= maximum <= len(options) or maximum < 1:
-                msg = f"{path} has incompatible selection bounds"
+            if problem := limits.selection_problem(
+                minimum, maximum, sum(option.default for option in options), len(options), group=kind != "select"
+            ):
+                msg = f"{path} has {problem}"
                 raise LayoutInvariantError(msg)
             return ChoiceControl(kind, tuple(options), multiple, minimum, maximum)
         if isinstance(field, BoolField):
@@ -258,18 +258,14 @@ class _Planner:
             if field.channel_types and field.entity_type is not EntityType.CONVERSATION:
                 msg = f"{path} channel_types requires a channel picker"
                 raise LayoutInvariantError(msg)
-            if not 0 <= field.minimum <= field.maximum <= limits.select_options or field.maximum < 1:
-                msg = f"{path} has incompatible entity selection bounds"
-                raise LayoutInvariantError(msg)
             assert isinstance(prefill, tuple)
-            defaults = tuple(EntityRef.decode(key) for key in prefill)
-            if len(defaults) > field.maximum:
-                msg = f"{path} has more defaults than max_values"
+            if problem := limits.selection_problem(field.minimum, field.maximum, len(prefill)):
+                msg = f"{path} has {problem}"
                 raise LayoutInvariantError(msg)
             return EntityControl(
                 field.channel_types,
                 field.entity_type,
-                defaults,
+                tuple(EntityRef.decode(key) for key in prefill),
                 self.optional_text(field.placeholder, limits.select_placeholder, f"{path} placeholder"),
                 max(int(field.requires_input), field.minimum),
                 field.maximum,
