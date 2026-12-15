@@ -1,13 +1,19 @@
-"""Cache asynchronous values and invalidate them when their reactive inputs change.
+"""Cache asynchronous values and track the inputs their loaders read.
 
-A resource exposes Pending, Ready, or Failed status synchronously. Reading status
-never starts I/O; await the resource or call resolve() to load it. Reads performed
-by the loader become dependencies, so changed inputs make a later read request
-a new value.
+The @resource descriptor binds one Resource per model instance. Reading
+status checks the inputs of the visible _ResourceView. Awaiting the
+resource calls resolve(), which can also start or join a load in that view.
 
-Each invalidation or replacement starts a generation. Only a load for the current
-generation can install its result, preventing old requests from overwriting new data.
-A caller can discover the resources a synchronous computation read and resolve them afterward.
+    Resource._committed                          shared view
+    _TransactionEngine.resource_views[resource]  private view
+
+Each view owns its status, dependencies and at most one active _Load.
+Invalidation or replacement supersedes that attempt. Only the active
+attempt can install a result, even if an earlier loader finishes later.
+
+A private view can join the transaction as a participant. Explicit writes
+enlist it immediately. For implicit loads the engine decides at prepare
+time. The view's apply() installs the result and finalize() notifies readers.
 """
 
 import asyncio
@@ -87,6 +93,12 @@ type ResourceStatus[ValueT] = Pending[ValueT] | Ready[ValueT] | Failed[ValueT]
 type AtomicResourceStatus[ValueT] = Ready[ValueT] | Failed[ValueT]
 
 
+def _previous[ValueT](status: ResourceStatus[ValueT]) -> Ready[ValueT] | None:
+    if isinstance(status, Ready):
+        return status
+    return status.previous
+
+
 class PendingMode(StrEnum):
     """Choose whether synchronous status exposes Pending or requires a ready value."""
 
@@ -94,64 +106,71 @@ class PendingMode(StrEnum):
     ATOMIC = "atomic"
 
 
-class LoadScope(Protocol):
-    """A cancellation scope entered in the task running one load.
+@overload
+def resource[OwnerT: ReactiveStateOwner, ValueT](
+    loader: Callable[[OwnerT], Awaitable[ValueT]],
+    /,
+    *,
+    pending: Literal[PendingMode.ATOMIC],
+) -> _AtomicResourceDescriptor[OwnerT, ValueT]: ...
 
-    Cancel stops a superseded loader. Exiting the scope must suppress only
-    cancellation raised by that scope. Applications can supply anyio.CancelScope
-    without making this package depend on anyio.
+
+@overload
+def resource[OwnerT: ReactiveStateOwner, ValueT](
+    loader: Callable[[OwnerT], Awaitable[ValueT]],
+    /,
+    *,
+    pending: PendingMode = PendingMode.EXPLICIT,
+) -> _ResourceDescriptor[OwnerT, ValueT]: ...
+
+
+@overload
+def resource[OwnerT: ReactiveStateOwner, ValueT](
+    *,
+    pending: Literal[PendingMode.ATOMIC],
+) -> Callable[[Callable[[OwnerT], Awaitable[ValueT]]], _AtomicResourceDescriptor[OwnerT, ValueT]]: ...
+
+
+@overload
+def resource[OwnerT: ReactiveStateOwner, ValueT](
+    *,
+    pending: PendingMode = PendingMode.EXPLICIT,
+) -> Callable[[Callable[[OwnerT], Awaitable[ValueT]]], _ResourceDescriptor[OwnerT, ValueT]]: ...
+
+
+def resource(
+    loader: Callable[[Any], Awaitable[Any]] | None = None,
+    /,
+    *,
+    pending: PendingMode = PendingMode.EXPLICIT,
+) -> Any:
+    """Declare a cached asynchronous value whose inputs are tracked automatically.
+
+    The loader's reactive reads become dependencies. When their versions change, a later
+    read marks the resource pending. Await the bound resource to load its value, or call
+    resolve() to load and inspect its status. Loaders may repeat and obsolete results
+    may be discarded; use operations for explicitly started effects.
+
+    EXPLICIT mode exposes Pending, Ready, or Failed status. ATOMIC mode uses the last ready
+    value while reloading and raises AtomicResourcePending when no value is available.
+    A caller can use that exception to load required inputs before retrying a computation.
     """
 
-    __slots__ = ()
+    def decorate(
+        function: Callable[[Any], Awaitable[Any]],
+    ) -> _ResourceDescriptor[ReactiveStateOwner, Any] | _AtomicResourceDescriptor[ReactiveStateOwner, Any]:
+        descriptor = _AtomicResourceDescriptor if pending is PendingMode.ATOMIC else _ResourceDescriptor
+        return descriptor(function)
 
-    def __enter__(self) -> object: ...
-
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc_val: BaseException | None,
-        exc_tb: TracebackType | None,
-    ) -> bool | None: ...
-
-    def cancel(self) -> None: ...
-
-
-_LOAD_SCOPE_FACTORY: ContextVar[Callable[[], LoadScope] | None] = ContextVar(
-    "squid_reactivity_load_abandonment", default=None
-)
-"""Cancellation-scope factory inherited by nested resource awaits and child tasks.
-
-The first caller that starts a load supplies the factory; the load retains the resulting
-scope until completion. Joiners do not replace it. Keep the factory scoped because a loader
-can await resources unknown to its caller; passing policy only to the outer resolve would
-leave those nested loads uncancellable. None preserves the dependency-free default.
-"""
-
-
-@contextmanager
-def abandon_superseded_loads(scope: Callable[[], LoadScope]) -> Generator[None]:
-    """Install cancellation scopes for loads started within this context.
-
-    The factory is consulted when loading starts, not when the resource is
-    created. Child tasks inherit it through the context. Each superseded load
-    is cancelled through its own scope.
-
-    Without a factory, obsolete loaders run to completion and their results are
-    discarded. Loaders must be safe to repeat or abandon in either mode.
-    """
-    with _LOAD_SCOPE_FACTORY.set(scope):
-        yield
+    return decorate if loader is None else decorate(loader)
 
 
 class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, SubscriptionSource):
     """A cached asynchronous value with tracked inputs and synchronous status access.
 
-    Reading status never starts a load. Await the resource to obtain its value, or call
-    resolve() to obtain its status. Concurrent callers share the current load. Changes
-    to inputs read by the loader make a later dependency check mark the resource pending.
-
-    Loaders may run again or have their results discarded. Use operations for explicitly
-    started effects that should not repeat merely because a dependency changed.
+    Reading status never starts a load. Await the resource for its value or call
+    resolve() for its status. Concurrent callers in the same view share a load.
+    Keep loaders safe to repeat when their inputs change.
     """
 
     def __init__(
@@ -360,7 +379,7 @@ type _Change = Literal["load", "refresh", "replace"]
 
 
 class _ResourceView[ValueT](TransactionParticipant[_WriteVersion | None]):
-    """One cache and its in-flight load, either committed or local to a transaction."""
+    """Keep a cache and decide which changes can publish to the committed view."""
 
     def __init__(self, resource: Resource[ValueT], status: ResourceStatus[ValueT], inputs: Dependencies) -> None:
         self.resource = resource
@@ -391,48 +410,11 @@ class _ResourceView[ValueT](TransactionParticipant[_WriteVersion | None]):
     def watched(self) -> Dependencies:
         return self._loading.inputs if self._loading is not None else self._inputs
 
-    @override
-    def prepare(self, view: TransactionView) -> _WriteVersion | None:
-        if self.change == "replace":
-            self._inputs = self.watched.rebased()
-        else:
-            self.recheck()
-        if not self.explicit and isinstance(self.status, Pending):
-            return None
-        assert isinstance(self.revision, _WriteVersion)
-        return self.revision
-
-    @override
-    def describe_change(self, prepared: _WriteVersion | None) -> None:
-        return None
-
-    @override
-    def apply(self, prepared: _WriteVersion | None) -> None:
-        if prepared is not None:
-            committed = self.resource._committed
-            committed._new_generation()
-            committed.status = self.status
-            committed._inputs = self._inputs
-            cell = self.resource._version_cell
-            prepared.number = max(prepared.number, cell.version + 1)
-            committed.revision = cell.revision = prepared
-            _runtime.bump_epoch()
-
-    @override
-    def finalize(self, prepared: _WriteVersion | None) -> None:
-        if prepared is not None:
-            self.resource._notify()
-
-    @override
-    def abort(self, prepared: _WriteVersion | None, cause: BaseException) -> None:
-        """Discard the private cache with the transaction."""
-
     def recheck(self) -> None:
         """Mark the resource pending when any dependency version changes.
 
-        Dependencies are checked on read rather than at commit. Recursive checks
-        stop at this resource while it is already checking; resolve detects and
-        reports dependency cycles when a loader runs.
+        Reads and participant preparation can both trigger a check. Stop
+        recursive checks here so resolve() can report cycles during loading.
         """
         if self.change == "replace" or self._rechecking or (self._loading is None and isinstance(self.status, Pending)):
             return
@@ -538,6 +520,131 @@ class _ResourceView[ValueT](TransactionParticipant[_WriteVersion | None]):
                 error,
             )
 
+    @override
+    def prepare(self, view: TransactionView) -> _WriteVersion | None:
+        if self.change == "replace":
+            self._inputs = self.watched.rebased()
+        else:
+            self.recheck()
+        if not self.explicit and isinstance(self.status, Pending):
+            return None
+        assert isinstance(self.revision, _WriteVersion)
+        return self.revision
+
+    @override
+    def describe_change(self, prepared: _WriteVersion | None) -> None:
+        return None
+
+    @override
+    def apply(self, prepared: _WriteVersion | None) -> None:
+        if prepared is not None:
+            committed = self.resource._committed
+            committed._new_generation()
+            committed.status = self.status
+            committed._inputs = self._inputs
+            cell = self.resource._version_cell
+            prepared.number = max(prepared.number, cell.version + 1)
+            committed.revision = cell.revision = prepared
+            _runtime.bump_epoch()
+
+    @override
+    def finalize(self, prepared: _WriteVersion | None) -> None:
+        if prepared is not None:
+            self.resource._notify()
+
+    @override
+    def abort(self, prepared: _WriteVersion | None, cause: BaseException) -> None:
+        """Discard the private cache with the transaction."""
+
+
+class _Load:
+    """Collect inputs for one attempt and share its Completion with waiting callers."""
+
+    __slots__ = ("completion", "inputs", "scope")
+
+    def __init__(self) -> None:
+        factory = _LOAD_SCOPE_FACTORY.get()
+        self.scope = factory() if factory is not None else None
+        self.completion = Completion[None]()
+        self.inputs = _LoadInputs()
+
+    def supersede(self) -> None:
+        if self.scope is not None:
+            self.scope.cancel()
+        self.completion.resolve(None)
+
+    async def run[ValueT](
+        self, resource: Resource[ValueT], previous: Ready[ValueT] | None
+    ) -> Ready[ValueT] | Failed[ValueT] | None:
+        """Return a settled result, or None if this attempt was abandoned."""
+        scope = self.scope if self.scope is not None else nullcontext()
+        try:
+            with FRAME.get().collecting(self.inputs, loading=resource), scope:
+                while True:
+                    try:
+                        return Ready(await resource._loader())
+                    except AtomicResourcePending as pending:
+                        # Retry even on failure so the loader can handle the error.
+                        # Only the final run defines its inputs.
+                        if isinstance(await pending.resource.resolve(), Pending):
+                            return None
+                        self.inputs.sources.clear()
+        except _SupersededLoad:
+            return None
+        except Exception as error:
+            return Failed(error, previous)
+        # The scope suppressed its own cancellation.
+        return None
+
+
+class LoadScope(Protocol):
+    """A cancellation scope entered in the task running one load.
+
+    Cancel stops a superseded loader. Exiting the scope must suppress only
+    cancellation raised by that scope. Applications can supply anyio.CancelScope
+    without making this package depend on anyio.
+    """
+
+    __slots__ = ()
+
+    def __enter__(self) -> object: ...
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> bool | None: ...
+
+    def cancel(self) -> None: ...
+
+
+_LOAD_SCOPE_FACTORY: ContextVar[Callable[[], LoadScope] | None] = ContextVar(
+    "squid_reactivity_load_abandonment", default=None
+)
+"""Cancellation-scope factory inherited by nested resource awaits and child tasks.
+
+The first caller that starts a load supplies the factory; the load retains the resulting
+scope until completion. Joiners do not replace it. Keep the factory scoped because a loader
+can await resources unknown to its caller; passing policy only to the outer resolve would
+leave those nested loads uncancellable. None preserves the dependency-free default.
+"""
+
+
+@contextmanager
+def abandon_superseded_loads(scope: Callable[[], LoadScope]) -> Generator[None]:
+    """Install cancellation scopes for loads started within this context.
+
+    The factory is consulted when loading starts, not when the resource is
+    created. Child tasks inherit it through the context. Each superseded load
+    is cancelled through its own scope.
+
+    Without a factory, obsolete loaders run to completion and their results are
+    discarded. Loaders must be safe to repeat or abandon in either mode.
+    """
+    with _LOAD_SCOPE_FACTORY.set(scope):
+        yield
+
 
 class AtomicResource[ValueT](Resource[ValueT]):
     """Expose Ready or Failed status, using the last ready value while loading.
@@ -632,108 +739,3 @@ class _AtomicResourceDescriptor[OwnerT: ReactiveStateOwner, ValueT](_ResourceDes
         if instance is None:
             return self
         return cast(AtomicResource[ValueT], super().__get__(instance, owner))
-
-
-@overload
-def resource[OwnerT: ReactiveStateOwner, ValueT](
-    loader: Callable[[OwnerT], Awaitable[ValueT]],
-    /,
-    *,
-    pending: Literal[PendingMode.ATOMIC],
-) -> _AtomicResourceDescriptor[OwnerT, ValueT]: ...
-
-
-@overload
-def resource[OwnerT: ReactiveStateOwner, ValueT](
-    loader: Callable[[OwnerT], Awaitable[ValueT]],
-    /,
-    *,
-    pending: PendingMode = PendingMode.EXPLICIT,
-) -> _ResourceDescriptor[OwnerT, ValueT]: ...
-
-
-@overload
-def resource[OwnerT: ReactiveStateOwner, ValueT](
-    *,
-    pending: Literal[PendingMode.ATOMIC],
-) -> Callable[[Callable[[OwnerT], Awaitable[ValueT]]], _AtomicResourceDescriptor[OwnerT, ValueT]]: ...
-
-
-@overload
-def resource[OwnerT: ReactiveStateOwner, ValueT](
-    *,
-    pending: PendingMode = PendingMode.EXPLICIT,
-) -> Callable[[Callable[[OwnerT], Awaitable[ValueT]]], _ResourceDescriptor[OwnerT, ValueT]]: ...
-
-
-def resource(
-    loader: Callable[[Any], Awaitable[Any]] | None = None,
-    /,
-    *,
-    pending: PendingMode = PendingMode.EXPLICIT,
-) -> Any:
-    """Declare a cached asynchronous value whose inputs are tracked automatically.
-
-    The loader's reactive reads become dependencies. When their versions change, a later
-    read marks the resource pending. Await the bound resource to load its value, or call
-    resolve() to load and inspect its status. Loaders may repeat and obsolete results
-    may be discarded; use operations for explicitly started effects.
-
-    EXPLICIT mode exposes Pending, Ready, or Failed status. ATOMIC mode uses the last ready
-    value while reloading and raises AtomicResourcePending when no value is available.
-    A caller can use that exception to load required inputs before retrying a computation.
-    """
-
-    def decorate(
-        function: Callable[[Any], Awaitable[Any]],
-    ) -> _ResourceDescriptor[ReactiveStateOwner, Any] | _AtomicResourceDescriptor[ReactiveStateOwner, Any]:
-        descriptor = _AtomicResourceDescriptor if pending is PendingMode.ATOMIC else _ResourceDescriptor
-        return descriptor(function)
-
-    return decorate if loader is None else decorate(loader)
-
-
-class _Load:
-    """One attempt. Only the view's active attempt may install a result."""
-
-    __slots__ = ("completion", "inputs", "scope")
-
-    def __init__(self) -> None:
-        factory = _LOAD_SCOPE_FACTORY.get()
-        self.scope = factory() if factory is not None else None
-        self.completion = Completion[None]()
-        self.inputs = _LoadInputs()
-
-    def supersede(self) -> None:
-        if self.scope is not None:
-            self.scope.cancel()
-        self.completion.resolve(None)
-
-    async def run[ValueT](
-        self, resource: Resource[ValueT], previous: Ready[ValueT] | None
-    ) -> Ready[ValueT] | Failed[ValueT] | None:
-        """Return a settled result, or None if this attempt was abandoned."""
-        scope = self.scope if self.scope is not None else nullcontext()
-        try:
-            with FRAME.get().collecting(self.inputs, loading=resource), scope:
-                while True:
-                    try:
-                        return Ready(await resource._loader())
-                    except AtomicResourcePending as pending:
-                        # Retry even on failure so the loader can handle the error.
-                        # Only the final run defines its inputs.
-                        if isinstance(await pending.resource.resolve(), Pending):
-                            return None
-                        self.inputs.sources.clear()
-        except _SupersededLoad:
-            return None
-        except Exception as error:
-            return Failed(error, previous)
-        # The scope suppressed its own cancellation.
-        return None
-
-
-def _previous[ValueT](status: ResourceStatus[ValueT]) -> Ready[ValueT] | None:
-    if isinstance(status, Ready):
-        return status
-    return status.previous
