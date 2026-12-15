@@ -109,25 +109,46 @@ def english_catalog(found: Iterable[LocatedDeclaration], supplemental: tuple[str
 class _Dependencies(Visitor):
     def __init__(self, key: str) -> None:
         self.key = key
-        self.variables: set[str] = set()
+        self.variables: set[tuple[str, str | None]] = set()
         self.references: set[str] = set()
+        self.terms: list[tuple[str, dict[str, str]]] = []
 
     def visit_VariableReference(self, node: ast.VariableReference) -> None:
-        self.variables.add(node.id.name)
+        self.variables.add((node.id.name, None))
 
     def visit_MessageReference(self, node: ast.MessageReference) -> None:
         self.references.add(node.id.name + ("." + node.attribute.name if node.attribute else ""))
 
     def visit_TermReference(self, node: ast.TermReference) -> None:
-        # Terms have their own argument scope. The compiler checks their references.
+        # Terms have their own argument scope with literal named arguments.
         if node.arguments is not None:
             self.visit(node.arguments)
+            key = "-" + node.id.name + ("." + node.attribute.name if node.attribute else "")
+            known = {
+                arg.name.name: "NUMBER" if isinstance(arg.value, ast.NumberLiteral) else "text"
+                for arg in node.arguments.named
+            }
+            self.terms.append((key, known))
 
     def visit_FunctionReference(self, node: ast.FunctionReference) -> None:
         function = node.id.name
         if function not in OPTION_NAMES:
             msg = f"{self.key}: unsupported function {function}"
             raise CatalogError(msg)
+        if len(node.arguments.positional) != 1:
+            msg = f"{self.key}: {function} requires one value"
+            raise CatalogError(msg)
+        operand: ast.InlineExpression | ast.Placeable | ast.SelectExpression = node.arguments.positional[0]
+        while isinstance(operand, ast.Placeable):
+            operand = operand.expression
+        if isinstance(operand, ast.VariableReference):
+            self.variables.add((operand.id.name, function))
+        elif isinstance(operand, ast.FunctionReference) and operand.id.name == function:
+            self.visit(operand)
+        elif function != "NUMBER" or not isinstance(operand, ast.NumberLiteral):
+            msg = f"{self.key}: incompatible argument to {function}"
+            raise CatalogError(msg)
+
         options: dict[str, Option] = {}
         for argument in node.arguments.named:
             name = argument.name.name
@@ -149,7 +170,6 @@ class _Dependencies(Visitor):
         except DeclarationError as error:
             msg = f"{self.key}: {error}"
             raise CatalogError(msg) from error
-        self.visit(node.arguments)
 
 
 def validate(locale: str, resources: tuple[str, ...], declarations: Iterable[Declaration]) -> None:
@@ -172,7 +192,7 @@ def validate(locale: str, resources: tuple[str, ...], declarations: Iterable[Dec
     # Compilation already rejects reference cycles. Shared messages and
     # attributes only need their transitive variables computed once per catalog.
     @cache
-    def variables(key: str) -> set[str]:
+    def variables(key: str) -> set[tuple[str, str | None]]:
         if key not in dependencies:
             return set()
         dependency = dependencies[key]
@@ -181,11 +201,26 @@ def validate(locale: str, resources: tuple[str, ...], declarations: Iterable[Dec
             names.update(variables(reference))
         return names
 
+    def check_bindings(key: str, known: dict[str, str], allowed: set[str] | None = None) -> None:
+        uses = variables(key)
+        if allowed is not None and (missing := {name for name, _ in uses} - allowed):
+            msg = f"{key}: uncaptured arguments: {', '.join(sorted(missing))}"
+            raise CatalogError(msg)
+        for name, function in uses:
+            if function is not None and name in known and function != known[name]:
+                msg = f"{key}: {function} cannot format ${name} bound as {known[name]}"
+                raise CatalogError(msg)
+
+    for dependency in dependencies.values():
+        for key, known in dependency.terms:
+            check_bindings(key, known)
+
     for declaration in declarations:
         keys = [declaration.identifier] + [declaration.identifier + "." + attr for attr in declaration.attributes]
         allowed = {slot.name for slot in declaration.slots}
+        # Unformatted captures have no static type. Explicit conversions and
+        # formatter constructors constrain their uses, including in helper messages.
+        known = {name: "text" for name, conversion, _ in declaration.bindings if conversion is not None}
+        known.update((slot.name, slot.function) for slot in declaration.slots if slot.function is not None)
         for key in keys:
-            missing = variables(key) - allowed
-            if missing:
-                msg = f"{key}: uncaptured arguments: {', '.join(sorted(missing))}"
-                raise CatalogError(msg)
+            check_bindings(key, known, allowed)
