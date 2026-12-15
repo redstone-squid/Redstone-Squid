@@ -85,7 +85,7 @@ class Subscriptions:
                 self._subscriptions[address] = (
                     self._subscribe_topic(address) if isinstance(address, Topic) else address.subscribe(self._callback)
                 )
-                if self._staged is None:
+                if self.staged is None:
                     message = "subscriptions were cleared while staging"
                     raise RuntimeError(message)  # noqa: TRY301
         except BaseException:
