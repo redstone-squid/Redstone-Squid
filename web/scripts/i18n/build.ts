@@ -1,21 +1,17 @@
 import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
 import { format, resolveConfig } from "prettier";
 import { DEFAULT_LOCALE, PUBLIC_LOCALES, SUPPORTED_LOCALES } from "../../src/locales/locale";
-import { catalogContract, compareCatalogs, reviewStatus, sourceFingerprints } from "./catalogs";
+import { catalogContract, compareCatalogs } from "./catalogs";
 import { compileCatalogs, functionName } from "./compile";
 import { compileVocabulary, type Vocabulary } from "./vocabulary";
 
 // Check the catalogs in src/locales/<locale>/messages.ftl, then compile them into
 // src/locales/messages.gen.ts and the exported domain labels into src/locales/vocabulary.gen.ts.
 //
-//   (no flag)  fail if anything is invalid, unused, unreviewed, or out of date
+//   (no flag)  fail if anything is invalid, unused, or out of date
 //   --write    regenerate the compiled modules
-//   --review   record that every translation matches the current English
 const write = process.argv.includes("--write");
-const review = process.argv.includes("--review");
 const target = "src/locales/messages.gen.ts";
-const catalogPath = (locale: string) => `src/locales/${locale}/messages.ftl`;
-const revisionsPath = (locale: string) => `src/locales/${locale}/source-revisions.json`;
 
 async function emit(path: string, source: string): Promise<void> {
   const formatted = await format(source, { ...(await resolveConfig(path)), filepath: path });
@@ -27,32 +23,15 @@ async function emit(path: string, source: string): Promise<void> {
 // The source catalog comes first; pseudo-locales are compiled from it and have no catalog.
 const catalogLocales = [DEFAULT_LOCALE, ...PUBLIC_LOCALES.filter((l) => l !== DEFAULT_LOCALE)];
 const pseudoLocales = SUPPORTED_LOCALES.filter((locale) => !PUBLIC_LOCALES.includes(locale));
-const catalogs = Object.fromEntries(
-  catalogLocales.map((locale) => [locale, readFileSync(catalogPath(locale), "utf8")]),
-);
-const [english, ...translations] = catalogLocales.map((locale) =>
-  catalogContract(catalogs[locale] ?? ""),
-);
-if (!english) throw new Error("No locales are configured.");
-for (const translation of translations) compareCatalogs(english, translation);
-
-// A translation records the English fingerprint it was reviewed against, as in squid-i18n.
-const fingerprints = sourceFingerprints(catalogs[DEFAULT_LOCALE] ?? "");
+const catalogs: Record<string, string> = {};
+for (const locale of catalogLocales) {
+  const path = `src/locales/${locale}/messages.ftl`;
+  catalogs[locale] =
+    locale === DEFAULT_LOCALE || existsSync(path) ? readFileSync(path, "utf8") : "";
+}
+const english = catalogContract(catalogs[DEFAULT_LOCALE] ?? "");
 for (const locale of catalogLocales.slice(1)) {
-  const path = revisionsPath(locale);
-  if (review) {
-    writeFileSync(path, `${JSON.stringify(fingerprints, null, 2)}\n`);
-    continue;
-  }
-  const reviewed = existsSync(path)
-    ? (JSON.parse(readFileSync(path, "utf8")) as Record<string, string>)
-    : {};
-  const { changed, obsolete } = reviewStatus(fingerprints, reviewed);
-  if (changed.length > 0 || obsolete.length > 0)
-    throw new Error(
-      `English changed since the ${locale} translation was reviewed. Update ${catalogPath(locale)}, ` +
-        `then run bun run i18n:review.\n${[...changed, ...obsolete].join("\n")}`,
-    );
+  compareCatalogs(english, catalogContract(catalogs[locale] ?? ""), locale);
 }
 
 // Catalog imports use the namespace m, so each call names its message statically.

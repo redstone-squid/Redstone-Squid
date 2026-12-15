@@ -26,7 +26,6 @@
     "test:compatibility": "playwright test --config playwright.compatibility.config.ts",
     "i18n:check": "bun scripts/i18n/build.ts",
     "i18n:generate": "bun scripts/i18n/build.ts --write",
-    "i18n:review": "bun scripts/i18n/build.ts --review --write",
     "pwa:icons": "pwa-assets-generator --config pwa-assets.config.ts",
     "share-card": "bun scripts/share-card.ts"
   },

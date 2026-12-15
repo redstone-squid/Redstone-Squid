@@ -2,12 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import {
-  catalogContract,
-  compareCatalogs,
-  reviewStatus,
-  sourceFingerprints,
-} from "../../scripts/i18n/catalogs";
+import { catalogContract, compareCatalogs } from "../../scripts/i18n/catalogs";
 import { compileCatalogs } from "../../scripts/i18n/compile";
 import { compileVocabulary } from "../../scripts/i18n/vocabulary";
 
@@ -53,12 +48,13 @@ describe("message compiler", () => {
     expect(messages.navSkip?.()).toBe("跳至内容");
   });
 
-  it("selects plural variants by category, after exact numeric matches", async () => {
+  it("uses the source plural rules for missing translations", async () => {
     const { buildCount } = await load({
       en: "build-count = { $count ->\n  [0] No builds\n  [one] { $count } build\n *[other] { $count } builds\n}",
+      "zh-CN": "",
     });
     expect(buildCount?.({ count: 0 }, "en")).toBe("No builds");
-    expect(buildCount?.({ count: 1 }, "en")).toBe("1 build");
+    expect(buildCount?.({ count: 1 }, "zh-CN")).toBe("1 build");
     expect(buildCount?.({ count: 1200 }, "en")).toBe("1,200 builds");
   });
 
@@ -119,11 +115,15 @@ describe("message compiler", () => {
 });
 
 describe("catalog contract", () => {
-  it("requires matching message IDs and variables in every locale", () => {
-    expect(() => compareCatalogs(catalogContract("hello = Hello"), {})).toThrow("must match");
+  it("checks variables in the messages a locale supplies", () => {
+    compareCatalogs(catalogContract("hello = Hello"), {}, "fr");
     expect(() =>
-      compareCatalogs(catalogContract("hello = { $name }"), catalogContract("hello = { $other }")),
-    ).toThrow("must match");
+      compareCatalogs(
+        catalogContract("hello = { $name }"),
+        catalogContract("hello = { $other }"),
+        "fr",
+      ),
+    ).toThrow("expected variables");
   });
 
   it("rejects malformed, duplicate, cyclic, and non-kebab-case messages", () => {
@@ -139,22 +139,6 @@ describe("catalog contract", () => {
       "user",
     ]);
     expect(catalogContract("-brand = Squid\nhello = { -brand }")).toEqual({ hello: [] });
-  });
-});
-
-describe("translation review", () => {
-  it("asks for review when English wording changes, not when only whitespace does", () => {
-    const reviewed = sourceFingerprints("nav-skip = Skip to content\n-brand = Squid");
-    expect(
-      reviewStatus(sourceFingerprints("nav-skip   =   Skip to content\n-brand = Squid"), reviewed),
-    ).toEqual({
-      changed: [],
-      obsolete: [],
-    });
-    expect(reviewStatus(sourceFingerprints("nav-skip = Skip to main content"), reviewed)).toEqual({
-      changed: ["nav-skip"],
-      obsolete: ["-brand"],
-    });
   });
 });
 
@@ -175,13 +159,15 @@ describe("vocabulary compiler", () => {
     expect(source).toContain("satisfies Record<Locale, Record<RecordCriterion, string>>");
   });
 
-  it("rejects locales that label different values and groups without a type", () => {
-    expect(() =>
-      compileVocabulary(
-        { en: { record_criterion: labels }, "zh-CN": { record_criterion: { first: "首个" } } },
-        ["en", "zh-CN"],
-      ),
-    ).toThrow("must label exactly");
+  it("fills gaps in translated labels from English", () => {
+    const source = compileVocabulary(
+      { en: { record_criterion: labels }, "zh-CN": { record_criterion: { first: "首个" } } },
+      ["en", "zh-CN"],
+    );
+    expect(source).toContain('"zh-CN":{"first":"首个","fastest":"Fastest"}');
+  });
+
+  it("rejects groups without a type", () => {
     expect(() => compileVocabulary({ en: { mystery: labels } }, ["en"])).toThrow("OpenAPI type");
   });
 

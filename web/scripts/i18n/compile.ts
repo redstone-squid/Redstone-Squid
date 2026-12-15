@@ -48,8 +48,8 @@ function parseCatalog(source: string, locale: string): Map<string, Entry> {
  *
  * Each function takes, when the message has variables, an `args` object whose types follow how
  * the variables are used: a plural selector or `NUMBER()` takes a number, `DATETIME()` takes a
- * date. The catalogs must already have matching IDs and variables. The first catalog is the
- * source; each of `pseudoLocales` gets an accented, bracketed, longer copy of it.
+ * date. Translations must match the source variables but may omit messages. The first
+ * catalog supplies the fallback and the text for each pseudo-locale.
  */
 export function compileCatalogs(
   catalogs: Record<string, string>,
@@ -75,7 +75,9 @@ export function compileCatalogs(
   for (const [id, entry] of reference.entries) {
     if (entry.term) continue;
     const variables = new Map<string, ArgumentKind>();
-    for (const scope of scopes) collectKinds(scope, id, variables, []);
+    for (const scope of translated) {
+      if (scope.entries.has(id)) collectKinds(scope, id, variables, []);
+    }
     variablesOf.set(id, variables);
   }
 
@@ -99,7 +101,9 @@ export function compileCatalogs(
             .join("; ")} }, locale: Locale = getLocale()`;
     const cases = scopes.map((scope) => {
       const pattern = scope.entries.get(id)?.pattern;
-      if (!pattern) throw new Error(`${scope.locale} is missing ${id}.`);
+      // Resolve the entire message in the source locale, including plurals and references.
+      if (!pattern)
+        return `    case ${JSON.stringify(scope.locale)}:\n      return ${name}(${variables.size ? "args, " : ""}${JSON.stringify(reference.locale)});`;
       const compiled = compilePattern(pattern, {
         scope,
         variables,
@@ -236,8 +240,10 @@ function compileExpression(node: Expression, context: Context): string {
     case "MessageReference": {
       if (node.attribute)
         throw new Error(`Attribute references are not supported: ${node.id.name}`);
+      const variables = context.variablesOf.get(node.id.name);
+      if (!variables) throw new Error(`Unknown source message: ${node.id.name}`);
       context.references.add(functionName(node.id.name));
-      const takesArguments = (context.variablesOf.get(node.id.name)?.size ?? 0) > 0;
+      const takesArguments = variables.size > 0;
       return `${functionName(node.id.name)}(${takesArguments ? "args, " : ""}locale)`;
     }
     case "TermReference": {

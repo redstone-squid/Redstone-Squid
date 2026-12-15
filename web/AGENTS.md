@@ -85,8 +85,9 @@ bits-ui (primitives, wrapped in `src/ui`), zod (untrusted data), es-toolkit (uti
   an ID.
 - Domain labels (criteria, kinds, statuses) come from `squid/core/vocabulary.py` via
   `just export-vocabulary`, as functions in `vocabulary.gen.ts`.
-- After changing English, update every translation and run `bun run i18n:review`. The build
-  fails on unused or unreviewed messages. `/en-xa` shows the pseudo-locale.
+- Keep IDs for copy edits. Change the ID when the meaning or required arguments change.
+  Missing translations fall back to English. Translated messages must use the same variables.
+  `/en-xa` shows the pseudo-locale.
 - Write subtitles and workbench descriptions only when they help the reader.
 - People miss hidden help (GOV.UK's research), so text needed to act or that warns of a
   consequence stays inline as a `hint`; only background goes behind a "?" (`help`).

@@ -1,8 +1,5 @@
-import { createHash } from "node:crypto";
 import {
-  FluentSerializer,
   parse,
-  Resource,
   Visitor,
   type MessageReference,
   type TermReference,
@@ -84,51 +81,16 @@ export function catalogContract(source: string): Record<string, string[]> {
 export function compareCatalogs(
   reference: Record<string, string[]>,
   translated: Record<string, string[]>,
+  locale: string,
 ): void {
-  const errors: string[] = [];
-  for (const id of new Set([...Object.keys(reference), ...Object.keys(translated)])) {
-    if (!Object.hasOwn(reference, id)) errors.push(`unexpected message ${id}`);
-    else if (!Object.hasOwn(translated, id)) errors.push(`missing message ${id}`);
-    else if (JSON.stringify(reference[id]) !== JSON.stringify(translated[id])) {
-      errors.push(
-        `${id}: expected variables ${JSON.stringify(reference[id])}, received ${JSON.stringify(translated[id])}`,
+  for (const [id, variables] of Object.entries(translated)) {
+    if (!Object.hasOwn(reference, id)) {
+      // Translators can retire old IDs independently of the English change.
+      console.warn(`${locale}: obsolete message ${id}`);
+    } else if (JSON.stringify(reference[id]) !== JSON.stringify(variables)) {
+      throw new Error(
+        `${locale}/${id}: expected variables ${JSON.stringify(reference[id])}, received ${JSON.stringify(variables)}`,
       );
     }
   }
-  if (errors.length > 0)
-    throw new Error(`Catalog IDs and variables must match English:\n${errors.join("\n")}`);
-}
-
-/**
- * Fingerprint each English message so a translation can record the source it was reviewed
- * against. Like squid-i18n, this hashes the canonical Fluent serialization, so whitespace-only
- * edits do not ask for review.
- */
-export function sourceFingerprints(source: string): Record<string, string> {
-  const serializer = new FluentSerializer();
-  return Object.fromEntries(
-    parse(source, {}).body.flatMap((entry) =>
-      entry.type === "Message" || entry.type === "Term"
-        ? [
-            [
-              `${entry.type === "Term" ? "-" : ""}${entry.id.name}`,
-              createHash("sha256")
-                .update(serializer.serialize(new Resource([entry])))
-                .digest("hex"),
-            ],
-          ]
-        : [],
-    ),
-  );
-}
-
-/** Messages whose English changed since review, and reviewed messages that no longer exist. */
-export function reviewStatus(
-  fingerprints: Record<string, string>,
-  reviewed: Record<string, string>,
-): { changed: string[]; obsolete: string[] } {
-  return {
-    changed: Object.keys(fingerprints).filter((id) => reviewed[id] !== fingerprints[id]),
-    obsolete: Object.keys(reviewed).filter((id) => !Object.hasOwn(fingerprints, id)),
-  };
 }

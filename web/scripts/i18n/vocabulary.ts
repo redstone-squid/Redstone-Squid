@@ -30,7 +30,7 @@ const VALUE_TYPES: Record<string, string | null> = {
 /**
  * Compile the exported domain labels into one `<group>Label(value, locale?)` function per group.
  *
- * The first of `locales` is the source; every locale must label the same values. Each of
+ * The first locale supplies missing labels in other languages. Each of
  * `pseudoLocales` gets the pseudo form of the source labels.
  */
 export function compileVocabulary(
@@ -43,14 +43,6 @@ export function compileVocabulary(
   if (source === undefined || english === undefined)
     throw new Error(`The vocabulary has no labels for the source locale ${String(source)}.`);
   const groups = Object.keys(english);
-  for (const locale of locales) {
-    for (const group of groups) {
-      const expected = Object.keys(english[group] ?? {}).toSorted();
-      const actual = Object.keys(vocabulary[locale]?.[group] ?? {}).toSorted();
-      if (JSON.stringify(expected) !== JSON.stringify(actual))
-        throw new Error(`${locale}/${group} must label exactly: ${expected.join(", ")}`);
-    }
-  }
   const types = groups.map((group) => {
     const type = VALUE_TYPES[group];
     if (type === undefined)
@@ -63,7 +55,14 @@ export function compileVocabulary(
       Object.entries(english[group] ?? {}).map(([value, label]) => [value, pseudoText(label)]),
     );
     const labels = Object.fromEntries([
-      ...locales.map((locale): [string, unknown] => [locale, vocabulary[locale]?.[group]]),
+      ...locales.map((locale) => {
+        const translated = vocabulary[locale]?.[group] ?? {};
+        for (const value of Object.keys(translated)) {
+          if (!Object.hasOwn(english[group] ?? {}, value))
+            throw new Error(`${locale}/${group}: unknown value ${value}`);
+        }
+        return [locale, { ...english[group], ...translated }];
+      }),
       ...pseudoLocales.map((locale): [string, unknown] => [locale, pseudoLabels]),
     ]);
     if (type === null)
