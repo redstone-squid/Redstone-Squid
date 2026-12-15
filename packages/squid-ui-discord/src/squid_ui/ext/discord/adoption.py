@@ -146,21 +146,14 @@ def adopt(
         AdoptionError: The view is live, finished, holds an item with no portable translation,
             or overrides `on_timeout` without `discard_timeout=True`.
     """
-    if isinstance(view, discord.ui.LayoutView):
-        _validate_adoptable(view, discard_timeout=discard_timeout)
-        adopted = _AdoptedView(view, keys=keys, assets=assets)
-        # Translate once here so a view that cannot be drawn says so at the adopt() call site
-        # rather than from inside the first render, where the traceback names none of this.
-        adopted.render()
-        return adopted
-    if not isinstance(view, discord.ui.View):
+    if not isinstance(view, discord.ui.View | discord.ui.LayoutView):
         message = f"Expected a discord.ui.View, got {type(view).__name__}"
         raise AdoptionError(message)
-    if assets:
+    if assets and not isinstance(view, discord.ui.LayoutView):
         message = "assets= is only supported when adopting a discord.ui.LayoutView"
         raise AdoptionError(message)
     _validate_adoptable(view, discard_timeout=discard_timeout)
-    adopted = _AdoptedView(view, keys=keys)
+    adopted = _AdoptedView(view, keys=keys, assets=assets)
     # Translate once here so a view that cannot be drawn says so at the adopt() call site
     # rather than from inside the first render, where the traceback names none of this.
     adopted.render()
@@ -557,21 +550,25 @@ class _AdoptedView(Component[Any, Any]):
             raise AdoptionError(message)
 
         answers = _responder(event)
-        proxy = _InteractionProxy(self, answers, view)
+        proxy = cast(discord.Interaction, _InteractionProxy(self, answers, view))
         try:
             try:
-                if _overrides(view, "interaction_check") and not await view.interaction_check(cast(Any, proxy)):
-                    # discord.py's contract is that a refusing check has already answered the reader.
-                    return
                 if values is not None:
                     # Never the item discord.py dispatched -- Squid built the control that was clicked --
                     # so `values` reaches the legacy select through the same field discord.py fills.
                     item._values = values  # pyright: ignore[reportAttributeAccessIssue]  # pyrefly: ignore[missing-attribute]
-                await item.callback(cast(Any, proxy))
+                # discord.py checks the selected item, then each parent, then the view.
+                current: Item | None = item
+                while current is not None:
+                    if not await current.interaction_check(proxy):
+                        return
+                    current = current.parent
+                if await view.interaction_check(proxy):
+                    await item.callback(proxy)
             except Exception as error:
                 if not _overrides(view, "on_error"):
                     raise
-                await view.on_error(cast(Any, proxy), error, item)
+                await view.on_error(proxy, error, item)
         finally:
             # In the `finally` on purpose: a check or callback that raised still mutated the view,
             # and `mutated` cannot undo that. Reporting it is what keeps the next render honest.
@@ -604,7 +601,8 @@ class _AdoptedView(Component[Any, Any]):
 
 def _overrides(view: discord.ui.View | discord.ui.LayoutView, name: str) -> bool:
     """Whether this view supplies its own `name`, rather than inheriting discord.py's."""
-    return getattr(type(view), name) is not getattr(discord.ui.View, name)
+    handler = getattr(view, name)
+    return getattr(handler, "__func__", handler) is not getattr(discord.ui.View, name)
 
 
 def _layout_path(path: tuple[int, ...]) -> str:
@@ -732,7 +730,7 @@ class _ProxyResponse:
         self._done = True
 
     async def send_modal(self, modal: discord.ui.Modal) -> None:
-        if self._proxy.interaction.response.is_done():
+        if self._done or self._proxy.interaction.response.is_done():
             message = (
                 "a modal has to be an interaction's first response, and this one has already been "
                 "answered; open the modal before deferring or replying"
@@ -792,6 +790,9 @@ class _ProxyMessage:
     def __getattr__(self, name: str) -> Any:
         if name.startswith("_"):
             raise AttributeError(name)
+        if name in {"add_files", "remove_attachments"}:
+            message = f"interaction.message.{name}() would change the mount's attachments"
+            raise AdoptionError(message)
         return getattr(self._message, name)
 
 
@@ -823,7 +824,11 @@ class _InteractionProxy:
             await self.responder.acknowledge()
 
     async def original_response(self) -> Any:
-        return await self.interaction.original_response()
+        original = await self.interaction.original_response()
+        mounted = self.interaction.message
+        if mounted is not None and original.id == mounted.id:
+            return _ProxyMessage(original)
+        return original
 
     async def edit_original_response(self, *_args: Any, **_kwargs: Any) -> Any:
         message = (
