@@ -77,5 +77,10 @@ def entity_binding(key: str, control: sem.EntityPicker[Any], *, fallback: bool) 
     by_key = {choice.ref.encode(): choice.ref for choice in control.choices if choice.available}
     selected = tuple(ref.encode() for ref in control.selection.value if ref.encode() in by_key)
     return control.selection.policy.bind(
-        key, SelectChoices(ChoiceCommit(Controlled(selected, SelectEntityFallback(commit, by_key))))
+        key,
+        SelectChoices(
+            ChoiceCommit(Controlled(selected, SelectEntityFallback(commit, by_key))),
+            minimum=control.minimum,
+            maximum=control.maximum,
+        ),
     )

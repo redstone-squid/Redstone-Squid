@@ -759,6 +759,18 @@ class EntityChoice:
     available: bool = True
 
 
+def _validate_choices(choices: tuple[Choice, ...], selected: tuple[str, ...], minimum: int, maximum: int) -> None:
+    if not 0 <= minimum <= maximum:
+        message = "choices require valid selection bounds"
+        raise ValueError(message)
+    if len({choice.key for choice in choices}) != len(choices):
+        message = "choice keys must be unique"
+        raise ValueError(message)
+    if len(set(selected)) != len(selected) or len(selected) > maximum:
+        message = "selection must contain distinct keys within the maximum"
+        raise ValueError(message)
+
+
 @dataclass(frozen=True, slots=True)
 class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
     """Let the reader select between minimum and maximum options.
@@ -789,9 +801,7 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
         if self.rows and tuple(choice for row in self.rows for choice in row.choices) != self.choices:
             message = "Choices.rows must hold exactly the choices, in order"
             raise ValueError(message)
-        if len({choice.key for choice in self.choices}) != len(self.choices):
-            message = "choice keys must be unique"
-            raise ValueError(message)
+        _validate_choices(self.choices, self.selection.value, self.minimum, self.maximum)
 
     def windowed(
         self,
@@ -835,14 +845,11 @@ class ChoiceWindow[ContextT = object](Group[RenderTarget, ContextT]):
         if menu.rows or not menu.choices or any(not choice.available for choice in menu.choices):
             message = "windowed choices require a flat menu of available options"
             raise ValueError(message)
-        if not 0 <= menu.minimum <= menu.maximum or menu.maximum < 1:
+        if menu.maximum < 1:
             message = "windowed choices require valid selection bounds"
             raise ValueError(message)
         if not menu.retained and menu.minimum > 1:
             message = "windowed commands must allow a single pick on the last page"
-            raise ValueError(message)
-        if len(set(menu.selection.value)) != len(menu.selection.value) or len(menu.selection.value) > menu.maximum:
-            message = "windowed selection must contain distinct keys within the maximum"
             raise ValueError(message)
         if len(self.children) == 2:
             listing = self.children[0]
@@ -899,6 +906,9 @@ class RoutedChoices(Adaptable[RenderTarget]):
     maximum: int = 1
     available: bool = True
     selected: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        _validate_choices(self.choices, self.selected, self.minimum, self.maximum)
 
 
 @dataclass(frozen=True, slots=True)

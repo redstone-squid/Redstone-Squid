@@ -543,18 +543,22 @@ def _choice_rows_offers[RenderTargetT](
         region=contract,
         preference_priority=int(value.flexibility),
     )
+    previous = set(value.selection.value)
+    available = tuple(index for index, choice in enumerate(value.choices) if choice.available)
+    # A press changes only one key. A menu can reach the minimum in one
+    # submission and swap choices when the exact count must stay fixed.
+    can_press = value.minimum <= len(previous) + 1 and (value.maximum <= 1 or value.minimum < value.maximum)
     button_offers = (
         (buttons,)
-        if (
+        if (can_press or not value.available or not available)
+        and (
             scope.policy.row_controls is None
             or all(len(row.choices) <= scope.policy.row_controls for row in value.rows)
         )
         and (scope.policy.disabled_controls or all(press.available for press in presses))
         else ()
     )
-    previous = set(value.selection.value)
     labels = tuple(resolve_text(press.label, context.localization).plain() for press in presses)
-    available = tuple(index for index, choice in enumerate(value.choices) if choice.available)
 
     def unavailable(start: int, end: int) -> tuple[ReferencedText, ...]:
         # Only choices absent from the menu need a separate explanation.

@@ -123,10 +123,13 @@ class SelectChoices[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
                     return
                 previous = ()
             merged = self.window.replace(previous, selected)
-            if merged is None or not self.minimum <= len(merged) <= self.maximum:
+            if merged is None:
                 return
             selected = merged
-        await self.commit.commit(event, selected)
+        elif len(set(selected)) != len(selected):
+            return
+        if self.minimum <= len(selected) <= self.maximum:
+            await self.commit.commit(event, selected)
 
 
 @dataclass(frozen=True, slots=True)
