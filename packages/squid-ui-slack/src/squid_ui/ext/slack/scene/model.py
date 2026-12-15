@@ -174,10 +174,15 @@ class SlackNumberInput(SceneNode):
         """Whether the initial answer can be edited in a number input."""
         if self.initial_value is None:
             return True
+        # Python accepts separators, Unicode digits and whitespace in numeric
+        # literals. Preserve such input as editable text on a form retry.
+        value = self.initial_value
+        if not value.isascii() or "_" in value or value != value.strip():
+            return False
         try:
             if self.decimal_allowed:
-                return math.isfinite(float(self.initial_value))
-            int(self.initial_value)
+                return math.isfinite(float(value))
+            int(value)
         except ValueError:
             return False
         return True

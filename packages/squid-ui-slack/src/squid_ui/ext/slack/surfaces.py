@@ -190,7 +190,7 @@ class ModalSurface(SlackSurface[scene.SlackModalView]):
 
     @override
     def form_inputs(self, form: FormBinding[Any], path: str, context: PlanningContext) -> tuple[scene.SlackBlock, ...]:
-        return SlackFormRenderer(self.limits, context.localization).blocks(form, path)
+        return SlackFormRenderer(self.limits, context.localization, context.chrome).blocks(form, path)
 
     @override
     def body(
@@ -203,7 +203,7 @@ class ModalSurface(SlackSurface[scene.SlackModalView]):
         if form is None:
             message = "planning a Slack modal needs the form binding it presents"
             raise LayoutInvariantError(message)
-        renderer = SlackFormRenderer(self.limits, context.localization)
+        renderer = SlackFormRenderer(self.limits, context.localization, context.chrome)
         return scene.SlackModalView(
             form.key,
             renderer.plain(form.spec.title),
