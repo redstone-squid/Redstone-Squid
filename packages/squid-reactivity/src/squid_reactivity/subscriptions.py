@@ -39,7 +39,8 @@ class Subscriptions:
     stage() adds the new addresses while retaining the old ones. Once the
     consumer accepts the new result, commit() drops obsolete subscriptions.
     discard() instead restores the old set. Only one set may be staged at
-    a time. close() releases everything.
+    a time. close() releases everything. Unsubscribe failures are reported
+    together after trying every removal.
     """
 
     def __init__(self, callback: Callable[[DependencyAddress], None]) -> None:
@@ -72,7 +73,6 @@ class Subscriptions:
         if any(not isinstance(address, (Topic, CellAddress)) for address in wanted):
             message = "subscriptions require a Topic or CellAddress; resolve topic names through a bus"
             raise TypeError(message)
-        acquired: list[DependencyAddress] = []
         try:
             for address in wanted:
                 if address in self._subscriptions:
@@ -80,10 +80,8 @@ class Subscriptions:
                 self._subscriptions[address] = (
                     self._subscribe_topic(address) if isinstance(address, Topic) else address.subscribe(self._callback)
                 )
-                acquired.append(address)
         except BaseException:
-            for address in reversed(acquired):
-                self._subscriptions.pop(address)()
+            self._retain(self._committed)
             raise
         self._staged = wanted
 
@@ -93,14 +91,21 @@ class Subscriptions:
         def expired(_reference: weakref.ReferenceType[Self]) -> None:
             unsubscribe()
 
-        owner = weakref.ref(self, expired)
+        owner: weakref.ReferenceType[Self] | None = weakref.ref(self, expired)
 
         def notify(topic: Topic) -> None:
-            if (subscriptions := owner()) is not None and subscriptions._callback is not None:
+            if owner is not None and (subscriptions := owner()) is not None and subscriptions._callback is not None:
                 subscriptions._callback(topic)
 
         unsubscribe = address.subscribe(notify)
-        return unsubscribe
+
+        def detach() -> None:
+            nonlocal owner
+            # Silence a stale callback even if the bus fails to unregister it.
+            owner = None
+            unsubscribe()
+
+        return detach
 
     def commit(self) -> None:
         self._retain(self._require_staged())
@@ -131,10 +136,16 @@ class Subscriptions:
         self._committed = addresses
         self._staged = None
         wanted = set(addresses)
-        for address, unsubscribe in tuple(self._subscriptions.items()):
-            if address not in wanted:
-                del self._subscriptions[address]
+        obsolete = [self._subscriptions.pop(key) for key in tuple(self._subscriptions) if key not in wanted]
+        errors: list[Exception] = []
+        for unsubscribe in obsolete:
+            try:
                 unsubscribe()
+            except Exception as error:
+                errors.append(error)
+        if errors:
+            message = "failed to release subscriptions"
+            raise ExceptionGroup(message, errors)
 
 
 class _QueuedConsumer:
@@ -218,9 +229,11 @@ class ChangeListener[ValueT](_QueuedConsumer):
 
     @override
     def close(self) -> None:
-        super().close()
-        self._callbacks = None
-        self._value = None
+        try:
+            super().close()
+        finally:
+            self._callbacks = None
+            self._value = None
 
     @override
     def _rerun(self) -> None:
@@ -257,9 +270,11 @@ class Effect(_QueuedConsumer):
     @override
     def close(self) -> None:
         """Stop the effect and run the cleanup its last run returned, if any."""
-        super().close()
-        self._run = None
-        self._clean_up()
+        try:
+            super().close()
+        finally:
+            self._run = None
+            self._clean_up()
 
     @override
     def _rerun(self) -> None:
