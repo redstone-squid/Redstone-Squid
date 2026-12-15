@@ -120,6 +120,7 @@ class RecordListFilters:
     """
 
     query: str = ""
+    record_ids: tuple[int, ...] = ()
     build_kinds: tuple[BuildKind, ...] = ()
     criteria: tuple[RecordCriterion, ...] = ()
     version_scope: RecordVersionShortcut = RecordVersionShortcut.ALL_TIME
@@ -152,7 +153,8 @@ class RecordListFilters:
     def narrows_records(self) -> bool:
         """Whether a filter applies to records rather than to whole categories."""
         return bool(
-            self.criteria
+            self.record_ids
+            or self.criteria
             or self.measurements
             or self.statuses
             or self.tag_ids

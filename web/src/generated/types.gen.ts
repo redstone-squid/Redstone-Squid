@@ -8901,6 +8901,45 @@ export type BuildsChangeCategoryResponses = {
 
 export type BuildsChangeCategoryResponse = BuildsChangeCategoryResponses[keyof BuildsChangeCategoryResponses];
 
+export type BuildsSummaryGetData = {
+    body?: never;
+    path: {
+        build_id: number;
+    };
+    query?: never;
+    url: '/v1/builds/{build_id}/summary';
+};
+
+export type BuildsSummaryGetErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type BuildsSummaryGetError = BuildsSummaryGetErrors[keyof BuildsSummaryGetErrors];
+
+export type BuildsSummaryGetResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: PublicBuildSummary;
+};
+
+export type BuildsSummaryGetResponse = BuildsSummaryGetResponses[keyof BuildsSummaryGetResponses];
+
 export type BuildsEditFormGetData = {
     body?: never;
     path: {
@@ -13753,6 +13792,50 @@ export type RecordsGetResponses = {
 };
 
 export type RecordsGetResponse = RecordsGetResponses[keyof RecordsGetResponses];
+
+export type RecordsSummaryGetData = {
+    body?: never;
+    path: {
+        record_id: number;
+    };
+    query?: {
+        /**
+         * Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.
+         */
+        version?: string;
+    };
+    url: '/v1/records/{record_id}/summary';
+};
+
+export type RecordsSummaryGetErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsSummaryGetError = RecordsSummaryGetErrors[keyof RecordsSummaryGetErrors];
+
+export type RecordsSummaryGetResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: PublicRecordSummary;
+};
+
+export type RecordsSummaryGetResponse = RecordsSummaryGetResponses[keyof RecordsSummaryGetResponses];
 
 export type RecordsListData = {
     body?: never;

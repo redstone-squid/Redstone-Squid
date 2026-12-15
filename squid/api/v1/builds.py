@@ -378,6 +378,18 @@ async def get_build(
 
 
 @get(
+    "/{build_id:int}/summary",
+    responses=responses(404, 422, 503),
+    operation_id="builds_summary_get",
+    security=[ANONYMOUS, WEB],
+    opt=contract(cli=transport_only()),
+)
+async def get_build_summary(build_id: FromPath[int], build_queries: BuildQueries) -> PublicBuildSummary:
+    """Return one approved build as listings show it, such as for a link preview. Other builds answer 404."""
+    return await build_queries.get_public_summary(build_id)
+
+
+@get(
     "/{build_id:int}/records",
     operation_id="builds_records",
     responses=responses(404, 422),
@@ -777,6 +789,7 @@ router = Router(
         edit_build,
         change_build_category,
         get_build,
+        get_build_summary,
         get_build_form,
         get_build_history,
         get_build_media,

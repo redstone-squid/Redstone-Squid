@@ -123,6 +123,11 @@ class PublicRecordQueryService:
         items = tuple(PublicRecordSummary.from_listed(listed, builds) for listed in page.items)
         return RecordPage(items, page.total, page.next, page.prev, page.start, page.pages)
 
+    async def summary(self, record_id: int, *, version: str) -> PublicRecordSummary | None:
+        """Return a record's current result in one scope as listings show it. Retired records have none."""
+        page = await self.list_page(filters=RecordListFilters(record_ids=(record_id,), version=version), page_size=1)
+        return next(iter(page.items), None)
+
     async def pattern_examples(self, tag_ids: Sequence[int]) -> dict[int, PatternExample]:
         """Choose the newest visible holder with a preview for each pattern."""
         if not tag_ids:

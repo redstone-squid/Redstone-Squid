@@ -128,6 +128,10 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         suggested = await uow.suggestions.record_titles("", limit=100)
         listed = [listed.result for listed in (await records.list_published_records(page_size=100)).items]
         assert sorted(int(title_id) for title_id, _ in suggested) == sorted(r.title_id for r in listed)
+        one = await records.list_published_records(
+            filters=RecordListFilters(record_ids=(listed[0].title_id,)), page_size=5
+        )
+        assert [row.result.title_id for row in one.items] == [listed[0].title_id]
         smallest = RecordListFilters(criteria=(RecordCriterion.SMALLEST,), version_scope=RecordVersionShortcut.ALL_TIME)
         assert (await records.list_published_records(filters=smallest, page_size=1)).total == 2
         catalogue = await records.list_published_records(sort=RecordListSort.CATALOGUE, filters=smallest, page_size=2)

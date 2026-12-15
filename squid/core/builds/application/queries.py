@@ -621,6 +621,13 @@ class BuildQueryService:
                 raise BuildNotFoundError(build_id)
             return await uow.build_queries.similar(source)
 
+    async def get_public_summary(self, build_id: int) -> PublicBuildSummary:
+        """Return an approved build's summary, or raise BuildNotFoundError as `get_public` does."""
+        summaries = await self.get_public_summaries((build_id,))
+        if not summaries:
+            raise BuildNotFoundError(build_id)
+        return summaries[0]
+
     async def compare(self, build_id: int, other_id: int) -> tuple[PublicBuildSummary, PublicBuildSummary]:
         """Return the two approved builds in link order."""
         builds = {

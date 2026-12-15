@@ -806,6 +806,8 @@ class _RecordSelection:
         """Select current results for the original filters or a subset of them."""
         statement = current_rows(self.scope)
         current, category = TimelineCurrent, RecordCategory
+        if filters.record_ids:
+            statement = statement.where(current.title_id.in_(filters.record_ids))
         if filters.edition is not None:
             statement = statement.where(category.edition == filters.edition)
         if filters.build_kinds:

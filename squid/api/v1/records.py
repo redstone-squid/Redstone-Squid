@@ -216,6 +216,27 @@ async def get_record(
 
 
 @get(
+    "/{record_id:int}/summary",
+    responses=responses(404, 422, 503),
+    operation_id="records_summary_get",
+    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
+    security=[ANONYMOUS, WEB],
+    opt=contract(cli=transport_only()),
+)
+async def get_record_summary(
+    record_id: FromPath[int], records: PublicRecords, version: RecordVersionParam = RecordVersionShortcut.ALL_TIME
+) -> PublicRecordSummary:
+    """Return a record in one scope as listings show it, such as for a link preview.
+
+    Retired records, which listings leave out, answer 404.
+    """
+    summary = await records.summary(record_id, version=version)
+    if summary is None:
+        raise RecordNotFoundError(record_id)
+    return summary
+
+
+@get(
     "/",
     responses=responses(400, 422, 503),
     response_class=ListResponse,
@@ -660,6 +681,7 @@ router = Router(
     route_handlers=[
         export_records,
         get_record,
+        get_record_summary,
         list_records,
         get_record_choices,
         list_holder_changes,
