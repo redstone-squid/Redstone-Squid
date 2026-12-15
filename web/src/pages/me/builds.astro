@@ -10,6 +10,7 @@ import { WEB_CAPABILITIES } from "@/features/submissions/draft-form";
 import {
   accountBuilds,
   submissionDraftCreate,
+  submissionDraftDelete,
   submissionDraftsList,
   submissionFormCurrent,
   submissionsList,
@@ -32,19 +33,26 @@ let failure: string | null = null;
 if (Astro.request.method === "POST") {
   const writes = writeHeaders(Astro);
   if (!writes) throw new ApiError(403);
-  const category = (await Astro.request.formData()).get("category");
-  if (typeof category !== "string") throw new ApiError(400);
+  const form = await Astro.request.formData();
+  const category = form.get("category");
+  const discarded = form.get("delete");
+  if (typeof discarded !== "string" && typeof category !== "string") throw new ApiError(400);
   try {
-    const draft = await load(
-      submissionDraftCreate({
-        client,
-        headers: writes,
-        body: { origin: "web", category, client_capabilities: WEB_CAPABILITIES },
-      }),
-    );
-    return Astro.redirect(draftRoute({ id: draft.id }).href(), 303);
+    if (typeof discarded === "string") {
+      await load(submissionDraftDelete({ client, headers: writes, path: { draft_id: discarded } }));
+      return Astro.redirect(myBuildsRoute.href({ query: { done: "deleted" } }), 303);
+    } else if (typeof category === "string") {
+      const draft = await load(
+        submissionDraftCreate({
+          client,
+          headers: writes,
+          body: { origin: "web", category, client_capabilities: WEB_CAPABILITIES },
+        }),
+      );
+      return Astro.redirect(draftRoute({ id: draft.id }).href(), 303);
+    }
   } catch (caught) {
-    // Most often the draft limit; say why here instead of leaving the page.
+    // Most often the draft limit when creating; say why here instead of leaving the page.
     const error = ApiError.from(caught);
     if (error.status === 401) throw error;
     failure = errorMessage(error);
@@ -71,12 +79,13 @@ const builds = published.items.map((build) => ({
 }));
 const pagination = pageLinks(Astro.url, address, published);
 const title = m.accountBuilds();
+const { done, confirm } = myBuildsRoute.read(Astro.url);
 ---
 
 <CatalogueLayout {title} noindex>
   <Layout pattern="stack" gap="xl">
     <PageHeader {title} />
-    {myBuildsRoute.read(Astro.url).done === "deleted" && <Notice>{m.draftDeleted()}</Notice>}
+    {done === "deleted" && <Notice>{m.draftDeleted()}</Notice>}
     {failure && (
       <Notice tone="danger" role="alert">
         {failure}
@@ -84,12 +93,24 @@ const title = m.accountBuilds();
     )}
     {attention.length > 0 && (
       <Section title={m.draftsAttention()} description={m.draftsAttentionDescription()}>
-        <DraftList drafts={attention} {categories} label={m.draftsAttention()} />
+        <DraftList
+          client:load
+          drafts={attention}
+          {categories}
+          label={m.draftsAttention()}
+          confirming={confirm}
+        />
       </Section>
     )}
     {open.length > 0 && (
       <Section title={m.draftsContinue()}>
-        <DraftList drafts={open} {categories} label={m.draftsContinue()} />
+        <DraftList
+          client:load
+          drafts={open}
+          {categories}
+          label={m.draftsContinue()}
+          confirming={confirm}
+        />
       </Section>
     )}
     <Section id="start" title={m.draftsStart()} description={m.draftsStartDescription()} surface>

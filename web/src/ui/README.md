@@ -17,7 +17,7 @@ stories per folder; `/zh-cn/design-system` shows them in Simplified Chinese.
 | A sidebar of filters or section navigation                | `patterns/SplitLayout`, `collapse="sheet"` to hide it behind a button                                                |
 | Searching and filtering a listing                         | `patterns/SearchBox`, `FilterBar` of `FilterButton`s (`FilterMore` folds rarer ones), `FilterPanel`, `ActiveFilters` |
 | The bar above results, and the results themselves         | `patterns/ResultsToolbar`, `patterns/ResultsView` (loading, empty, error)                                            |
-| Confirming an irreversible action                         | `patterns/ConfirmDialog`, with `fallbackHref` to a confirmation page                                                 |
+| Confirming an irreversible action                         | `patterns/ConfirmDialog`; `patterns/ConfirmForm` when confirming posts a form                                        |
 | Settings that save on change                              | `patterns/SettingsList` of `Switch`es with per-row `SaveStatus`                                                      |
 | Draft files, secrets shown once, multi-step flows         | `patterns/MediaUploader`, `OneTimeSecret`, `StepFlow`                                                                |
 | The outcome after a POST redirect                         | `patterns/FlashNotice` in the `PageHeader` notice slot                                                               |

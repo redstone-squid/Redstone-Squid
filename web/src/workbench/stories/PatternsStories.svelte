@@ -26,6 +26,7 @@
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import ErrorState from "@/ui/feedback/ErrorState.svelte";
   import ConfirmDialog from "@/ui/patterns/ConfirmDialog.svelte";
+  import ConfirmForm from "@/ui/patterns/ConfirmForm.svelte";
   import Switch from "@/ui/forms/Switch.svelte";
   import type { SaveState } from "@/ui/feedback/save-state";
   import type { MediaItem, MediaStatus } from "@/ui/patterns/media";
@@ -590,6 +591,34 @@
         onConfirm={wait}
       />
     </Variant>
+  </Layout>
+</Story>
+
+{#snippet confirmForm(confirming: boolean)}
+  <ConfirmForm
+    action="#confirmform"
+    fields={{ device: "laptop" }}
+    title={m.storyRevokeLaptopCli()}
+    description={m.storyDeviceSignsOut()}
+    confirmLabel={m.storyRevoke()}
+    cancelLabel={m.storyCancel()}
+    closeLabel={m.storyClose()}
+    pendingLabel={m.storyRevoking()}
+    trigger={{ label: m.storyRevokeDevice(), variant: "danger" }}
+    fallbackHref="#confirmform"
+    cancelHref="#confirmform"
+    {confirming}
+  />
+{/snippet}
+
+<Story
+  name="ConfirmForm"
+  source="patterns/ConfirmForm"
+  description={m.storyConfirmformDescription()}
+>
+  <Layout pattern="stack" gap="lg">
+    <Variant label={m.storyDialog()}>{@render confirmForm(false)}</Variant>
+    <Variant label={m.storyWithoutJavascript()}>{@render confirmForm(true)}</Variant>
   </Layout>
 </Story>
 

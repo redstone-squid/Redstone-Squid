@@ -13,6 +13,8 @@ export const REDIRECTS: Readonly<Record<string, string>> = {
   "/records/:edition/regions": "/records/:edition",
   // Finalization progress is a state of the draft page.
   "/drafts/:id/status": "/drafts/:id",
+  // A draft that fails to open explains itself; deleting confirms in place.
+  "/drafts/:id/recovery": "/drafts/:id",
   // The bell's panel loads from the API instead of this partial page.
   "/notifications/recent": "/notifications",
   // Drafts, submissions and credited builds share one page.

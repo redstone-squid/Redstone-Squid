@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { draftRecoveryRoute, draftRoute } from "@/navigation/builds";
+  import { draftRoute, myBuildsRoute } from "@/navigation/builds";
   import type { DraftSummaryResponse } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { submissionOriginLabel } from "@/locales/vocabulary.gen";
@@ -8,17 +8,21 @@
   import List from "@/ui/data/List.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
+  import ConfirmForm from "@/ui/patterns/ConfirmForm.svelte";
 
   /**
    * Drafts the viewer can open, one row each: its name, what kind of draft it is, how many
-   * required answers it has, its problems, and when it was last edited or expires.
+   * required answers it has, its problems, and when it was last edited or expires. Owners can
+   * delete a draft; without JavaScript that confirms on My builds, which passes the draft's ID
+   * as `confirming`.
    */
   type Props = {
     drafts: DraftSummaryResponse[];
     categories: Record<string, string>;
     label: string;
+    confirming?: string;
   };
-  let { drafts, categories, label }: Props = $props();
+  let { drafts, categories, label, confirming }: Props = $props();
 
   const DAY_MS = 24 * 60 * 60 * 1000;
   const category = (draft: DraftSummaryResponse) => categories[draft.category] ?? draft.category;
@@ -30,27 +34,39 @@
       }),
       { filled: 0, required: 0 },
     );
+  const title = (draft: DraftSummaryResponse) =>
+    draft.display_name ?? m.draftUntitled({ category: category(draft) });
 </script>
+
+{#snippet discard(draft: DraftSummaryResponse)}
+  <ConfirmForm
+    action={myBuildsRoute.href()}
+    fields={{ delete: draft.id }}
+    trigger={{ label: m.draftDelete(), variant: "quiet", size: "sm" }}
+    title={m.draftDeleteNamed({ name: title(draft) })}
+    description={m.draftDiscardDescription()}
+    consequences={draft.source_build_id != null ? [m.draftPublishedSafe()] : []}
+    confirmLabel={m.draftDelete()}
+    cancelLabel={m.draftKeep()}
+    closeLabel={m.draftClose()}
+    pendingLabel={m.draftDiscarding()}
+    fallbackHref={myBuildsRoute.href({
+      query: { confirm: draft.id },
+      fragment: `draft-${draft.id}`,
+    })}
+    cancelHref={myBuildsRoute.href()}
+    confirming={confirming === draft.id}
+  />
+{/snippet}
 
 <List {label}>
   {#each drafts as draft (draft.id)}
     {@const answered = progress(draft)}
-    <ListItem
-      title={draft.display_name ?? m.draftUntitled({ category: category(draft) })}
-      href={draftRoute({ id: draft.id }).href()}
-    >
+    {@const deletable =
+      draft.role === "owner" && ["editing", "needs_attention"].includes(draft.status)}
+    <ListItem id="draft-{draft.id}" title={title(draft)} href={draftRoute({ id: draft.id }).href()}>
       {#snippet trailing()}
-        <details>
-          <summary>{m.draftActions()}</summary>
-          <a href={draftRecoveryRoute({ id: draft.id }).href({ query: { action: "help" } })}
-            >{m.draftHelp()}</a
-          >
-          {#if draft.role === "owner" && ["editing", "needs_attention"].includes(draft.status)}
-            <a href={draftRecoveryRoute({ id: draft.id }).href({ query: { action: "delete" } })}
-              >{m.draftDelete()}</a
-            >
-          {/if}
-        </details>
+        {#if deletable && confirming !== draft.id}{@render discard(draft)}{/if}
       {/snippet}
       {#snippet meta()}
         <Layout pattern="cluster" gap="xs">
@@ -77,6 +93,7 @@
           <Text size="sm" tone="muted">{m.draftEdited({ date: new Date(draft.updated_at) })}</Text>
         {/if}
       </Layout>
+      {#if deletable && confirming === draft.id}{@render discard(draft)}{/if}
     </ListItem>
   {/each}
 </List>

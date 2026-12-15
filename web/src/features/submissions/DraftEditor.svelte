@@ -12,7 +12,7 @@
 </script>
 
 <script lang="ts">
-  import { draftRecoveryRoute, myBuildsRoute } from "@/navigation/builds";
+  import { myBuildsRoute } from "@/navigation/builds";
   import { isEqual } from "es-toolkit";
   import { onMount, untrack, type Snippet } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
@@ -532,7 +532,10 @@
         <ConfirmDialog
           title={m.draftDeleteNamed({ name: edit?.name ?? title })}
           consequences={edit ? [m.draftPublishedSafe()] : []}
-          fallbackHref={draftRecoveryRoute({ id: draft.id }).href({ query: { action: "delete" } })}
+          fallbackHref={myBuildsRoute.href({
+            query: { confirm: draft.id },
+            fragment: `draft-${draft.id}`,
+          })}
           description={m.draftDiscardDescription()}
           confirmLabel={m.draftDelete()}
           cancelLabel={m.draftKeep()}

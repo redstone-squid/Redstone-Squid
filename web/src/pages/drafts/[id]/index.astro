@@ -1,5 +1,5 @@
 ---
-import { buildRoute, draftRecordsRoute, draftRecoveryRoute } from "@/navigation/builds";
+import { buildRoute, draftRecordsRoute, myBuildsRoute } from "@/navigation/builds";
 import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
 import { buildName, editionLabel, releaseRangeText } from "@/features/catalogue/presentation";
 import DraftEditor from "@/features/submissions/DraftEditor.svelte";
@@ -11,6 +11,7 @@ import {
   submissionFormCurrent,
   submissionDraftGet,
   submissionDraftRecordPreview,
+  submissionDraftsList,
   submissionFinalizationGet,
   submissionFormOptionsGet,
   submissionFormRevisionGet,
@@ -23,7 +24,13 @@ import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { requireSession } from "@/server/session";
+import Button from "@/ui/actions/Button.svelte";
+import CopyButton from "@/ui/actions/CopyButton.svelte";
+import Code from "@/ui/content/Code.svelte";
 import Notice from "@/ui/feedback/Notice.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import ConfirmForm from "@/ui/patterns/ConfirmForm.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
 
 const client = Astro.locals.api;
 const headers = { Cookie: requireSession(Astro) };
@@ -142,67 +149,116 @@ async function editor() {
     records,
   };
 }
-const result = await editor().catch((error: unknown) => {
-  if (error instanceof ApiError && [401, 403].includes(error.status)) throw error;
-  return null;
-});
-if (!result) return Astro.redirect(draftRecoveryRoute({ id: path.draft_id }).href(), 303);
-if (result.missing) throw new ApiError(404);
-if (result.finished !== undefined) return Astro.redirect(result.finished, 303);
-const {
-  draft,
-  title,
-  progress,
-  etag,
-  statusUrl,
-  manifest,
-  options,
-  categoryLabel,
-  edit,
-  files,
-  records,
-} = result;
+// When the editor fails to load, the page says so and offers what still works: retrying,
+// asking for help with the draft's ID, and deleting it. The draft list is a separate request
+// that may still answer with the draft's name.
+async function failed(error: ApiError) {
+  Astro.response.status = error.status >= 500 ? error.status : 503;
+  const summaries = await load(submissionDraftsList({ client, headers })).catch(() => null);
+  const summary = summaries?.drafts.find((item) => item.id === path.draft_id);
+  const name = summary?.display_name || path.draft_id;
+  return {
+    name,
+    help: m.draftHelpMessage({ name, id: path.draft_id }),
+    deletable: summary?.role === "owner" && ["editing", "needs_attention"].includes(summary.status),
+    editing: summary?.source_build_id != null,
+  };
+}
+const result = await editor().catch((caught: unknown) => ApiError.from(caught));
+if (result instanceof ApiError && [401, 403].includes(result.status)) throw result;
+const failure = result instanceof ApiError ? await failed(result) : null;
+const loaded = result instanceof ApiError ? null : result;
+if (loaded?.missing) throw new ApiError(404);
+if (loaded?.finished !== undefined) return Astro.redirect(loaded.finished, 303);
+const view = loaded && "draft" in loaded ? loaded : null;
 ---
 
-<CatalogueLayout {title} noindex>
-  {progress ? (
-    <>
-      <finalization-status data-url={statusUrl} data-etag={etag ?? undefined} />
-      <FinalizationProgress {title} outcome={progress} />
-    </>
-  ) : (
-    <>
-      <noscript>
-        <Notice tone="warning">{m.draftNeedsJavascript()}</Notice>
-      </noscript>
-      {draft.predecessor_id && (
-        <p>
-          <a href={buildRoute({ id: draft.predecessor_id }).href()}>
-            {m.buildIterationBasedOn({ id: draft.predecessor_id })}
-          </a>{" "}
-          · {draft.iteration_note}
-        </p>
-      )}
-      <DraftEditor
-        client:load
-        baseUrl={Astro.locals.config.apiBaseUrl}
-        {draft}
-        {manifest}
-        {options}
-        {categoryLabel}
-        {edit}
-        {files}
-        generatedTitle={records?.catalogue_name?.inline}
-        recordsUrl={draftRecordsRoute({ id: draft.id }).href()}
+<CatalogueLayout title={view?.title ?? m.draftOpenFailed()} noindex>
+  {failure && (
+    <Layout pattern="stack" gap="lg">
+      <PageHeader
+        title={m.draftOpenFailed()}
+        eyebrow={failure.name}
+        description={m.draftOpenFailedHelp()}
       >
-        {records && (
-          <div slot="records" data-swap="records">
-            <SubmissionRecords preview={records} />
-          </div>
-        )}
-      </DraftEditor>
-    </>
+        <Fragment slot="actions">
+          <Button href={Astro.locals.requestedPath} variant="primary">
+            {m.draftSaveRetry()}
+          </Button>
+          <Button href={Astro.locals.config.discordCommunityUrl}>{m.draftSupport()}</Button>
+          {failure.deletable && (
+            <ConfirmForm
+              client:load
+              action={myBuildsRoute.href()}
+              fields={{ delete: path.draft_id }}
+              trigger={{ label: m.draftDelete(), variant: "quiet" }}
+              title={m.draftDeleteNamed({ name: failure.name })}
+              description={m.draftDiscardDescription()}
+              consequences={failure.editing ? [m.draftPublishedSafe()] : []}
+              confirmLabel={m.draftDelete()}
+              cancelLabel={m.draftKeep()}
+              closeLabel={m.draftClose()}
+              pendingLabel={m.draftDiscarding()}
+              fallbackHref={myBuildsRoute.href({
+                query: { confirm: path.draft_id },
+                fragment: `draft-${path.draft_id}`,
+              })}
+              cancelHref={myBuildsRoute.href()}
+            />
+          )}
+        </Fragment>
+      </PageHeader>
+      <Layout pattern="cluster" gap="sm">
+        <Code>{failure.help}</Code>
+        <CopyButton
+          client:load
+          value={failure.help}
+          label={m.settingsCopy()}
+          copiedLabel={m.settingsCopied()}
+          failedLabel={m.settingsCopyFailed()}
+        />
+      </Layout>
+    </Layout>
   )}
+  {view &&
+    (view.progress ? (
+      <>
+        <finalization-status data-url={view.statusUrl} data-etag={view.etag ?? undefined} />
+        <FinalizationProgress title={view.title} outcome={view.progress} />
+      </>
+    ) : (
+      <>
+        <noscript>
+          <Notice tone="warning">{m.draftNeedsJavascript()}</Notice>
+        </noscript>
+        {view.draft.predecessor_id && (
+          <p>
+            <a href={buildRoute({ id: view.draft.predecessor_id }).href()}>
+              {m.buildIterationBasedOn({ id: view.draft.predecessor_id })}
+            </a>{" "}
+            · {view.draft.iteration_note}
+          </p>
+        )}
+        <DraftEditor
+          client:load
+          baseUrl={Astro.locals.config.apiBaseUrl}
+          draft={view.draft}
+          manifest={view.manifest}
+          options={view.options}
+          categoryLabel={view.categoryLabel}
+          edit={view.edit}
+          files={view.files}
+          generatedTitle={view.records?.catalogue_name?.inline}
+          recordsUrl={draftRecordsRoute({ id: view.draft.id }).href()}
+        >
+          {view.records && (
+            <div slot="records" data-swap="records">
+              <SubmissionRecords preview={view.records} />
+            </div>
+          )}
+        </DraftEditor>
+      </>
+    ))}
 </CatalogueLayout>
 
 <script src="../../../features/submissions/finalization-status.ts"></script>
