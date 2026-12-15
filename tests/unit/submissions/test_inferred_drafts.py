@@ -25,21 +25,22 @@ class Drafts:
     current: StoredDraft | None = None
     changes: int = 0
 
-    async def create(self, **kwargs: Any) -> StoredDraft:
+    async def compose(self, **kwargs: Any) -> StoredDraft:
+        now = Instant.now()
+        return StoredDraft(
+            DraftSnapshot(kwargs["draft_id"], kwargs["owner_account_id"], "build_submission.v1", 1, kwargs["category"]),
+            SubmissionOrigin.DISCORD,
+            now,
+            now,
+            now.add(days=7, days_assumed_24h_ok=True),
+            inferred=kwargs["inferred"],
+            door_expansion=kwargs.get("door_expansion"),
+            source_messages=kwargs["source_messages"],
+        )
+
+    async def create(self, draft: StoredDraft) -> StoredDraft:
         if self.current is None:
-            now = Instant.now()
-            self.current = StoredDraft(
-                DraftSnapshot(
-                    kwargs["draft_id"], kwargs["owner_account_id"], "build_submission.v1", 1, kwargs["category"]
-                ),
-                SubmissionOrigin.DISCORD,
-                now,
-                now,
-                now.add(days=7, days_assumed_24h_ok=True),
-                inferred=kwargs["inferred"],
-                door_expansion=kwargs.get("door_expansion"),
-                source_messages=kwargs["source_messages"],
-            )
+            self.current = draft
         return self.current
 
     async def apply_change(self, identifier: object, change: DraftChange, **kwargs: Any) -> None:
