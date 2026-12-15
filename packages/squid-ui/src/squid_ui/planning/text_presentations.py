@@ -132,11 +132,11 @@ def join_text(left: tuple[tree.Node, ...], right: tuple[tree.Node, ...]) -> tupl
     return (*left, *right)
 
 
-def slice_text(nodes: tuple[tree.Node, ...], start: int, end: int) -> tuple[tree.Node, ...]:
-    """Slice the visible code points of supported inline text without dropping its styling."""
+def slice_text(nodes: tuple[tree.Node, ...], start: int, end: int, *, from_end: bool = False) -> tuple[tree.Node, ...]:
+    """Count visible code points from either edge and preserve the original order and styles."""
     result: list[tree.Node] = []
     offset = 0
-    for node in nodes:
+    for node in reversed(nodes) if from_end else nodes:
         if offset >= end:
             break
         length = len(tree.plain(node))
@@ -145,10 +145,14 @@ def slice_text(nodes: tuple[tree.Node, ...], start: int, end: int) -> tuple[tree
             if left == 0 and right == length:
                 result.append(node)
             elif node.children:
-                result.append(replace(node, children=slice_text(node.children, left, right)))
+                result.append(replace(node, children=slice_text(node.children, left, right, from_end=from_end)))
             else:
+                if from_end:
+                    left, right = length - right, length - left
                 result.append(replace(node, content=node.content[left:right]))
         offset += length
+    if from_end:
+        result.reverse()
     return tuple(result)
 
 
@@ -187,6 +191,6 @@ def resolve_presentation_text[RenderTargetT, ContextT](
                 end = retained
             else:
                 start = length - retained
-            nodes = slice_text(nodes, start, end)
+            nodes = slice_text(nodes, 0, retained, from_end=part.keep == "tail")
         fragments.append(ResolvedFragment(reference, nodes, start, end, length))
     return ResolvedText(presentation, tuple(fragments))

@@ -43,11 +43,10 @@ class TextRealization:
         if self.shortening is None:
             return self.nodes
         operation = self.shortening
-        length = sum(len(tree.plain(node)) for node in self.nodes)
         marker = (tree.literal("…"),) if self.ellipsis else ()
         if operation.keep == "head":
             return (*slice_text(self.nodes, 0, operation.max_chars), *marker)
-        return (*marker, *slice_text(self.nodes, length - operation.max_chars, length))
+        return (*marker, *slice_text(self.nodes, 0, operation.max_chars, from_end=True))
 
     def fragment(self, start: int, end: int) -> Realization:
         return replace(self, nodes=slice_text(self.nodes, start, end))
@@ -152,12 +151,25 @@ class TextSequenceRealization:
 
     @property
     def display_items(self) -> tuple[ReferencedText, ...]:
+        if not any(item.continuation for item in self.items):
+            return self.items
+
+        def rejoin(start: int, end: int) -> tuple[tree.Node, ...]:
+            # Balance the joins so a long continuation never copies its entire
+            # growing prefix for every chunk.
+            if end == start + 1:
+                return self.items[start].nodes
+            middle = (start + end) // 2
+            return join_text(rejoin(start, middle), rejoin(middle, end))
+
         items: list[ReferencedText] = []
-        for item in self.items:
-            if item.continuation and items:
-                items[-1] = replace(items[-1], nodes=join_text(items[-1].nodes, item.nodes))
-            else:
-                items.append(item)
+        start = 0
+        for end in range(1, len(self.items) + 1):
+            if end < len(self.items) and self.items[end].continuation:
+                continue
+            first = self.items[start]
+            items.append(first if end == start + 1 else replace(first, nodes=rejoin(start, end)))
+            start = end
         return tuple(items)
 
     def fragment(self, start: int, end: int) -> Realization:

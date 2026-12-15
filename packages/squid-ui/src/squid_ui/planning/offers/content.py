@@ -202,10 +202,9 @@ def _list_sequence(
     expanded: list[ReferencedText] = []
     capacity = scope.text_capacity
     for index, item in enumerate(items):
-        plain = "".join(tree.plain(node) for node in item.nodes)
-        if capacity is not None and len(plain) > capacity // 2:
+        if capacity is not None and (length := _length(item)) > capacity // 2:
             size = max(1, min(256, capacity // 8))
-            scope.context.work.consume(1 + len(plain) // size)
+            scope.context.work.consume(1 + length // size)
             expanded.extend(
                 replace(
                     item,
@@ -250,7 +249,7 @@ def _shortened_items(
         nodes = (
             (*slice_text(item.nodes, 0, retained), *marker)
             if keep == "head"
-            else (*marker, *slice_text(item.nodes, length - retained, length))
+            else (*marker, *slice_text(item.nodes, 0, retained, from_end=True))
         )
         shortened.append(replace(item, nodes=nodes))
         effects.append(Shortening(item.reference, retained, keep))
@@ -642,8 +641,8 @@ def line_offers[RenderTargetT](
     payload = line_payload(items)
     # Inside a pager each entry is a page unit, and a long entry continues on the next page.
     units: list[ReferencedText] = []
-    for item in items:
-        length = sum(len(tree.plain(node)) for node in item.nodes)
+    lengths = tuple(map(_length, items))
+    for item, length in zip(items, lengths, strict=True):
         if scope.text_capacity is not None and length > scope.text_capacity // 2:
             size = max(1, min(256, scope.text_capacity // 8))
             context.work.consume(1 + length // size)
@@ -672,7 +671,6 @@ def line_offers[RenderTargetT](
         discovered = scope.text_offers(full, payload, keep, priority)
         if isinstance(discovered, OfferDiscovery):
             return discovered
-        lengths = tuple(sum(len(tree.plain(node)) for node in item.nodes) for item in items)
         total = sum(lengths) + max(0, len(items) - 1) * len(separator)
         shortened_lines: list[RealizationOffer[RenderTargetT, Realization]] = []
         for offer in discovered:
