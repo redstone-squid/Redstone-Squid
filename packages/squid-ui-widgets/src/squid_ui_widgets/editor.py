@@ -1,6 +1,7 @@
 """Section-oriented editing over forms and nested pure machines."""
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from functools import cached_property
 from types import MappingProxyType
@@ -87,6 +88,9 @@ class EditorSection(Generic[StateT, ValueT, RenderTargetT, ContextT]):
         form: FormSpec[Any] | None = None,
         issues: Callable[[StateT], Iterable[FormIssue]] | None = None,
     ) -> None:
+        if (form is None) == (machine is None):
+            message = "EditorSection needs exactly one form or nested machine"
+            raise ValueError(message)
         label = Text(label)
         self.key = MachineKeySegment(key, name="EditorSection.key")
         self.label = label
@@ -346,7 +350,9 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
 
     def _commit_changes(self, state: EditorState) -> EditorState:
         """Record all valid changes as one commit."""
-        draft = _Draft(self, state)
+        draft = _preparing_save.get()
+        if draft is None or draft.machine is not self or draft.state is not state:
+            draft = _Draft(self, state)
         if draft.issues or not draft.dirty_sections:
             return state
         return replace(
@@ -356,6 +362,14 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
                 for slot in state.sections
             ),
         )
+
+    def _resolve_workspace(self, state: EditorState) -> EditorState:
+        """Fall back to the overview if a restored workspace is no longer available."""
+        if state.editing is not None:
+            section = self._sections.get(state.editing)
+            if section is None or section.machine is None or self._slot(state, state.editing) is None:
+                return replace(state, editing=None)
+        return state
 
     def _nested_action(
         self, state: EditorState, action: str
@@ -376,6 +390,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         submitted: FormValues | None = None,
     ) -> EditorState:
         """Apply editor, form, or nested-machine input to immutable state."""
+        state = self._resolve_workspace(state)
         if action == "back":
             return replace(state, editing=None)
         if state.editing is not None:
@@ -410,6 +425,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
 
     def form_for(self, state: EditorState, action: str) -> FormSpec[Any] | None:
         """Resolve direct and nested routed form actions."""
+        state = self._resolve_workspace(state)
         if state.editing is None and (key := match_keyed_action(action, "submit")) is not None:
             section = self._sections.get(key)
             slot = self._slot(state, key)
@@ -436,11 +452,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         self, state: EditorState, controls: MachineControls[RenderTargetT, ContextT]
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the section overview or active nested workspace."""
-        if state.editing is not None:
-            section = self._sections.get(state.editing)
-            if section is None or section.machine is None or self._slot(state, state.editing) is None:
-                state = replace(state, editing=None)
-        view = EditorControls(self, state, controls)
+        view = EditorControls(self, self._resolve_workspace(state), controls)
         return self.layout(view) if self.layout is not None else view.render()
 
 
@@ -469,6 +481,11 @@ class _Draft[RenderTargetT: RenderTarget, ContextT]:
         if self.machine.validate is not None:
             issues.extend(self.machine.validate(self.values))
         return tuple(issues)
+
+
+# Routed controls calculate the next state while building a button. Share
+# the draft only for that call so a later mounted press validates fresh state.
+_preparing_save: ContextVar[_Draft[Any, Any] | None] = ContextVar("editor_preparing_save", default=None)
 
 
 @dataclass(frozen=True)
@@ -500,12 +517,14 @@ class EditorControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         """Offer Save for an explicit, dirty overview. Issues disable the action."""
         if self.state.editing is not None or self.machine.commit is CommitMode.IMMEDIATE or not self.dirty_sections:
             return None
-        return self._driver.action(
-            self.machine.commit_label or self._driver.chrome.save,
-            "save",
-            key=f"{self.machine.key}.save",
-            available=not self.issues,
-        )
+        available = not self.issues
+        with _preparing_save.set(self):
+            return self._driver.action(
+                self.machine.commit_label or self._driver.chrome.save,
+                "save",
+                key=f"{self.machine.key}.save",
+                available=available,
+            )
 
     def render(
         self, *, footer: LayoutNode[RenderTargetT, ContextT] | None = None
