@@ -79,7 +79,10 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
         try:
             task_status.started()
             while True:
-                await self._pending_event.wait()
+                # A cancelled worker may have consumed the wakeup while
+                # waiting for a concurrent retire to finish writing.
+                if not self._pending:
+                    await self._pending_event.wait()
                 self._pending_event.clear()
                 await self.flush()
                 if self._closing:
