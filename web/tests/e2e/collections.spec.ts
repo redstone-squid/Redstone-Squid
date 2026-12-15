@@ -29,7 +29,7 @@ test.describe("signed in", () => {
     const dialog = page.getByRole("dialog", { name: m.collectionsAdd("en") });
     const compact = dialog.getByRole("checkbox", { name: /Compact doors/ });
     await compact.check();
-    await dialog.getByRole("textbox", { name: m.collectionsNewOr("en") }).fill("To try");
+    await dialog.getByRole("textbox", { name: m.collectionsNew("en") }).fill("To try");
     await dialog.getByRole("button", { name: m.collectionsCreateShort("en") }).click();
     await expect(dialog.getByRole("checkbox", { name: /To try/ })).toBeChecked();
 

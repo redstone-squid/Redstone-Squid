@@ -5,7 +5,6 @@
   import Notice from "@/ui/feedback/Notice.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
   import FormActions from "@/ui/forms/FormActions.svelte";
-  import TextField from "@/ui/forms/TextField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import { collectionVisibilityLabel } from "./presentation";
@@ -24,34 +23,26 @@
   <form method="post">
     <input type="hidden" name="return" value={back} />
     <Layout pattern="stack" gap="lg">
-      {#if collections.length > 0}
-        {#each collections as item (item.id)}
-          <input
-            type="hidden"
-            name="original"
-            value={`${item.id}:${item.revision}:${item.entry_id ?? ""}`}
-          />
-        {/each}
-        <ChoiceGroup
-          type="checkbox"
-          name="collection"
-          label={m.collectionsTitle()}
-          value={collections.filter((item) => item.entry_id !== null).map((item) => item.id)}
-          options={collections.map((item) => ({
-            value: item.id,
-            label: item.title,
-            description: `${m.collectionEntryCount({ count: item.entry_count })} · ${collectionVisibilityLabel(item.visibility)}`,
-          }))}
-          search={collections.length > 8
-            ? { label: m.collectionsFilter(), empty: m.collectionsFilterEmpty() }
-            : undefined}
+      {#each collections as item (item.id)}
+        <input
+          type="hidden"
+          name="original"
+          value={`${item.id}:${item.revision}:${item.entry_id ?? ""}`}
         />
-      {/if}
-      <TextField
-        name="title"
-        label={collections.length > 0 ? m.collectionsNewOr() : m.collectionsNew()}
-        hint={m.collectionsNewHint()}
-        maxlength={160}
+      {/each}
+      <ChoiceGroup
+        type="checkbox"
+        name="collection"
+        label={m.collectionsTitle()}
+        labelVisibility="hidden"
+        value={collections.filter((item) => item.entry_id !== null).map((item) => item.id)}
+        options={collections.map((item) => ({
+          value: item.id,
+          label: item.title,
+          description: `${m.collectionEntryCount({ count: item.entry_count })} · ${collectionVisibilityLabel(item.visibility)}`,
+        }))}
+        search={{ label: m.collectionsFilter(), empty: m.collectionsFilterEmpty() }}
+        add={{ label: m.collectionsNew(), name: "title", maxlength: 160 }}
       />
       <FormActions>
         {#snippet primary()}<Button type="submit" variant="primary">{m.collectionsSave()}</Button

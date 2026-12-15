@@ -16,7 +16,6 @@
   import Notice from "@/ui/feedback/Notice.svelte";
   import Skeleton from "@/ui/feedback/Skeleton.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
-  import TextField from "@/ui/forms/TextField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import { pageQueryClient } from "@/ui/lib/query-client";
   import Dialog from "@/ui/overlays/Dialog.svelte";
@@ -169,36 +168,32 @@
         <Skeleton shape="row" lines={3} />
       {:else if collections.isError}
         <Notice tone="danger" role="alert">{errorMessage(ApiError.from(collections.error))}</Notice>
-      {:else if items.length > 0}
-        <ChoiceGroup
-          type="checkbox"
-          name="collection"
-          label={m.collectionsTitle()}
-          value={checked}
-          disabled={pending}
-          onchange={toggle}
-          options={items.map((item) => ({
-            value: item.id,
-            label: item.title,
-            description: `${m.collectionEntryCount({ count: item.entry_count })} · ${collectionVisibilityLabel(item.visibility)}`,
-          }))}
-          search={items.length > 8
-            ? { label: m.collectionsFilter(), empty: m.collectionsFilterEmpty() }
-            : undefined}
-        />
-      {/if}
-      <form onsubmit={create}>
-        <Layout pattern="cluster" gap="xs" align="end" wrap={false}>
-          <TextField
-            name="title"
-            bind:value={title}
-            label={items.length > 0 ? m.collectionsNewOr() : m.collectionsNew()}
-            hint={m.collectionsNewHint()}
-            maxlength={160}
+      {:else}
+        <form onsubmit={create}>
+          <ChoiceGroup
+            type="checkbox"
+            name="collection"
+            label={m.collectionsTitle()}
+            labelVisibility="hidden"
+            value={checked}
+            disabled={pending}
+            onchange={toggle}
+            options={items.map((item) => ({
+              value: item.id,
+              label: item.title,
+              description: `${m.collectionEntryCount({ count: item.entry_count })} · ${collectionVisibilityLabel(item.visibility)}`,
+            }))}
+            search={{ label: m.collectionsFilter(), empty: m.collectionsFilterEmpty() }}
+            add={{
+              label: m.collectionsNew(),
+              name: "title",
+              maxlength: 160,
+              submit: m.collectionsCreateShort(),
+            }}
+            bind:addValue={title}
           />
-          <Button type="submit" disabled={pending}>{m.collectionsCreateShort()}</Button>
-        </Layout>
-      </form>
+        </form>
+      {/if}
     </Layout>
   </Dialog>
 {:else if !menuLink}

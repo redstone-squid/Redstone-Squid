@@ -329,6 +329,19 @@
         ]}
       />
     </Variant>
+    <Variant label={m.storyCheckboxesAdd()}>
+      <ChoiceGroup
+        type="checkbox"
+        label={m.storyFeatures()}
+        name="story-features-add"
+        bind:value={features}
+        options={[
+          { value: "flush", label: m.storyFlushLabel() },
+          { value: "seamless", label: m.storySeamless() },
+        ]}
+        add={{ label: m.storyNewFeature(), name: "story-new-feature", submit: m.storyAdd() }}
+      />
+    </Variant>
     <Variant label={m.storyError()}>
       <ChoiceGroup
         label={m.storyDirection()}

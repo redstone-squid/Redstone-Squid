@@ -1,6 +1,8 @@
 <script lang="ts">
+  import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
   import { onMount } from "svelte";
+  import Button from "@/ui/actions/Button.svelte";
   import { cn } from "@/ui/cn";
   import type { ChoiceOption, FieldMessages } from "@/ui/forms/field";
   import FieldGroup from "./FieldGroup.svelte";
@@ -21,6 +23,10 @@
    *
    * `list` stacks the options, `inline` wraps short ones in a row, and `cards` shows each
    * option as a selectable tile, optionally in fixed `columns` from the small breakpoint.
+   *
+   * `add` ends a `list` with a row for naming a new option, `addValue`: a plus where the box
+   * would be and a borderless field, so it reads as one more option. With `submit`, a button of
+   * that name appears once the field has text and submits the surrounding form.
    */
   type Props = Omit<FieldMessages, "width"> & {
     type?: "radio" | "checkbox";
@@ -34,6 +40,8 @@
     /** `focusOnOpen` puts focus in the search box when its popover opens. */
     search?: { label: string; empty: string; focusOnOpen?: boolean };
     onchange?: (value: string | string[]) => void;
+    add?: { label: string; name: string; maxlength?: number; submit?: string };
+    addValue?: string;
     class?: string;
   };
   let {
@@ -47,6 +55,8 @@
     disabled,
     search,
     onchange,
+    add,
+    addValue = $bindable(""),
     error,
     hint,
     class: className,
@@ -214,4 +224,29 @@
     {/each}
     {#if none}<p class="text-sm text-fg-muted">{search?.empty}</p>{/if}
   </div>
+  {#if add !== undefined}
+    <!-- Inset like the options of a scrolling list, which leave room for their focus rings. -->
+    <div
+      class={cn(
+        "flex min-w-0 items-center gap-2.5 rounded-xs",
+        "has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-focus",
+        searching && "px-1",
+      )}
+    >
+      <Plus class="size-4.5 shrink-0 text-fg-muted" aria-hidden="true" />
+      <input
+        name={add.name}
+        bind:value={addValue}
+        {disabled}
+        maxlength={add.maxlength}
+        autocomplete="off"
+        aria-label={add.label}
+        placeholder={add.label}
+        class={cn(boxInputClass, "min-h-control-sm font-medium text-fg placeholder:font-normal")}
+      />
+      {#if add.submit !== undefined && addValue.trim() !== ""}
+        <Button type="submit" size="xs" variant="quiet" {disabled}>{add.submit}</Button>
+      {/if}
+    </div>
+  {/if}
 </FieldGroup>
