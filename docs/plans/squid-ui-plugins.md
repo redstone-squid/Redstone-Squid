@@ -59,9 +59,36 @@ An explicitly provided `None` counts as a value.
 
 ## Installing a plugin
 
-A plugin declaration pairs the identity with the factory. `ui.plugin(Notices)`
-and the decorator below use the same function. The models keep ordinary
-constructors, so a unit test can still call `Clipboard(Notices())` directly.
+Start with two ordinary reactive models. The clipboard stores text inside
+one workspace. It has no access to the reader's system clipboard.
+
+```python
+from typing import override
+
+import squid_ui as ui
+
+
+class Notices(ui.Reactive):
+    message: str = ui.state("")
+
+    def show(self, message: str) -> None:
+        self.message = message
+
+
+class Clipboard(ui.Reactive):
+    text: str = ui.state("")
+
+    def __init__(self, notices: Notices) -> None:
+        self.notices = notices
+
+    def copy(self, text: str) -> None:
+        self.text = text
+        self.notices.show("Copied to workspace")
+```
+
+You can construct `Clipboard(Notices())` directly. To share the models,
+declare a factory for each with `ui.plugin`. The `Notices` constructor takes
+no arguments. The clipboard factory asks for the workspace's notices.
 
 ```python
 notices = ui.plugin(Notices)
@@ -70,8 +97,12 @@ notices = ui.plugin(Notices)
 @ui.plugin
 def clipboard() -> Clipboard:
     return Clipboard(ui.use(notices))
+```
 
+In `Workspace(Toolbar("Build #42"))`, the toolbar writes to the clipboard
+and the workspace displays the resulting notice.
 
+```python
 class Workspace(ui.Component):
     def __init__(self, toolbar: Toolbar) -> None:
         self.install(clipboard, notices)
@@ -79,23 +110,27 @@ class Workspace(ui.Component):
 
     @override
     def render(self) -> ui.LayoutNode:
-        return self.toolbar.keyed("toolbar")
+        message = ui.use(notices).message
+        return ui.stack(self.toolbar.keyed("toolbar"), ui.note(message) if message else None)
 
 
 class Toolbar(ui.Component):
+    def __init__(self, text: str) -> None:
+        self.text = text
+
     @override
     def render(self) -> ui.LayoutNode:
-        copy = ui.use(clipboard).copy
-        return ui.action_row(ui.action("Copy", copy, key="copy"))
+        target = ui.use(clipboard)
+        text = self.text
+
+        async def copy(event: ui.PressEvent) -> None:
+            target.copy(text)
+
+        return ui.stack(ui.paragraph(text), ui.action_row(ui.action("Copy", copy, key="copy")))
 ```
 
-`clipboard` is a typed declaration. Only installation calls its factory.
-`ui.use(clipboard)` returns a `Clipboard`. The workspace and descendants
-see the installed values automatically. There is no scope object to store
-or publish in `render`.
-
 **Bind the action during render.** The same toolbar instance can appear in
-two workspaces. Each placement captures its own clipboard's bound method.
+two workspaces. Each placement captures its own clipboard and displayed text.
 Storing a clipboard on the toolbar would let the last render win. Calling
 `ui.use` inside the later press handler would have no current placement.
 
