@@ -13869,18 +13869,6 @@ export function recordFamilyNow(locale: Locale = getLocale()): string {
   }
 }
 
-/** Any restrictions */
-export function recordFamilyUnrestricted(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Any restrictions";
-    case "zh-CN":
-      return "不限条件";
-    case "en-XA":
-      return "[" + "Åñý ŕéšţŕîçţîöñš" + "·······]";
-  }
-}
-
 /** None yet */
 export function recordNoneYet(locale: Locale = getLocale()): string {
   switch (locale) {

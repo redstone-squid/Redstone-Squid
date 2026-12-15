@@ -1821,7 +1821,6 @@ creator-year = Year
 record-since = Record since { DATETIME($date, dateStyle: "medium") }
 record-former = Previously held
 record-family-now = Now
-record-family-unrestricted = Any restrictions
 record-none-yet = None yet
 record-history-since = Since { DATETIME($from, dateStyle: "medium") }
 record-held-range = Held from { DATETIME($from, dateStyle: "medium") } to { DATETIME($until, dateStyle: "medium") }

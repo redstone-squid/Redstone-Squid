@@ -13,9 +13,9 @@
 
   /**
    * Records by family, each family's titles differing only in restrictions. A family of one
-   * title is one row named in full. A larger one lists its titles by their restrictions under
-   * when they were held: now, in older releases, or formerly. With `holders`, as on a creator's
-   * page, each family shows the builds holding it.
+   * title is one row. A larger one lists its titles under when they were held: now, in older
+   * releases, or formerly. With `holders`, as on a creator's page, each family shows the builds
+   * holding it.
    */
   type Props = { families: RecordFamily[]; holders?: RecordHolderSummary[] };
   let { families, holders }: Props = $props();
@@ -73,17 +73,15 @@
       >
         <Layout pattern="stack" gap="2xs">
           {#each standings(family.titles) as { label, titles } (label)}
-            <Layout pattern="cluster" gap="xs">
+            <Layout pattern="cluster" gap="xs" align="baseline" wrap={false}>
               <Text as="span" size="sm" tone="muted">{label}</Text>
-              {#each titles as title, index (title.record_id)}
-                <Text as="span" size="sm"
-                  ><Link href={recordHref(title)} title={title.catalogue_name.inline}
-                    >{(title.restrictions ?? []).length > 0
-                      ? formatList(title.restrictions ?? [])
-                      : m.recordFamilyUnrestricted()}</Link
-                  >{index < titles.length - 1 ? " ·" : ""}</Text
-                >
-              {/each}
+              <Layout pattern="stack" gap="2xs">
+                {#each titles as title (title.record_id)}
+                  <Text as="span" size="sm"
+                    ><Link href={recordHref(title)}>{title.catalogue_name.inline}</Link></Text
+                  >
+                {/each}
+              </Layout>
             </Layout>
           {/each}
         </Layout>

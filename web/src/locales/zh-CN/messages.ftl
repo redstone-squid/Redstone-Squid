@@ -1743,7 +1743,6 @@ creator-year = 年份
 record-since = 纪录始于 { DATETIME($date, dateStyle: "medium") }
 record-former = 曾保持此纪录
 record-family-now = 当前
-record-family-unrestricted = 不限条件
 record-none-yet = 暂无
 record-history-since = 自 { DATETIME($from, dateStyle: "medium") } 起
 record-held-range = 保持时间：{ DATETIME($from, dateStyle: "medium") } 至 { DATETIME($until, dateStyle: "medium") }
