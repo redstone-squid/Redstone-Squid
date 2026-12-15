@@ -61,6 +61,13 @@ class Transaction:
     def result(self) -> TransactionResult | None:
         return self._result
 
+    def created(self, owner: object) -> bool:
+        """Whether the active transaction created this reactive object.
+
+        Assignments to these objects publish immediately, even if the transaction rolls back.
+        """
+        return self._require_active_engine().created(owner)
+
     def after_commit(self, callback: Callable[[TransactionCommit], None], *, key: object | None = None) -> None:
         """Run after commit; callback failures cannot change the committed result."""
         self._require_active_engine().add_hook(TransactionCommit, callback, key=key)
@@ -80,7 +87,7 @@ class Transaction:
     def _require_active_engine(self) -> _TransactionEngine:
         current = _current_transaction()
         if current is None or current.handle is not self:
-            message = "callbacks must be registered inside their transaction"
+            message = "the transaction must be active"
             raise StaleReactiveContextError(message)
         return current
 

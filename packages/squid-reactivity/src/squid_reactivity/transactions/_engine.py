@@ -323,13 +323,8 @@ class _TransactionEngine:
         """Record an object created after this transaction began."""
         self.born[id(owner)] = owner
 
-    def protects(self, owner: object) -> bool:
-        """Whether writes to this object belong in the transaction's overlay.
-
-        Objects created after the transaction began have no earlier state to restore.
-        Their initialization writes are applied immediately instead.
-        """
-        return id(owner) not in self.born
+    def created(self, owner: object) -> bool:
+        return id(owner) in self.born
 
     def staged[ValueT](self, cell: _Cell[ValueT]) -> _Staged[ValueT] | None:
         """This transaction's pending write to `cell`, if it has made one."""
@@ -521,7 +516,7 @@ def _write[ValueT](owner: ReactiveStateOwner, name: str, cell: _Cell[ValueT], va
         raise ReactiveWriteError(message)
     if current is not None and not current.writable():
         current.reject_stale(f"{type(owner).__name__}.{name}")
-    if current is None or not current.protects(owner):
+    if current is None or current.created(owner):
         with _runtime.hold():
             cell.write(value)
             # The value is already published, so a failing owner cannot fail the assignment,
@@ -543,7 +538,7 @@ def report_undeclared_write(owner: object, name: str) -> None:
     created inside the transaction are exempt so their constructors can run.
     """
     current = _active()
-    if current is None or not current.protects(owner):
+    if current is None or current.created(owner):
         return
     label = f"{type(owner).__name__}.{name}"
     if current.write_block is not None:

@@ -387,15 +387,22 @@ async def test_failed_hydration_can_retry_without_retaining_or_saving_the_failed
 
 
 async def test_one_model_cannot_restore_two_storage_scopes(slot: Slot[str, Mapping[str, object]]) -> None:
-    model = Preferences()
+    singleton: Preferences | None = None
+
+    def make(key: str) -> Preferences:
+        nonlocal singleton
+        if singleton is None:
+            singleton = Preferences()
+        return singleton
+
     store = MemoryScopedStore()
     await store.put(slot, "first", {"theme": "light"})
     await store.put(slot, "second", {"theme": "blue"})
-    pool: PersistentStatePool[str, Preferences] = PersistentStatePool(lambda key: model, store=store, slot=slot)
+    pool = PersistentStatePool(make, store=store, slot=slot)
     async with anyio.create_task_group() as tasks:
         await tasks.start(pool.run)
-        assert await pool.load("first") is model
-        with pytest.raises(ValueError, match="different keys"):
+        model = await pool.load("first")
+        with pytest.raises(ValueError, match="new model"):
             await pool.load("second")
         assert pool.get_existing("second") is None
         assert model.theme == "light"

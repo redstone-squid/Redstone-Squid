@@ -30,7 +30,8 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
     """Hydrate one reactive model per scope and persist its committed state.
 
     Start run in a host-owned task group before the first load. Different scopes
-    hydrate concurrently. Callers loading the same scope share one restored model.
+    hydrate concurrently. The factory must create a new model on every call.
+    Callers loading the same scope share one restored model until it is retired.
 
     Commits queue the latest snapshot per scope. The worker serves scopes in
     arrival order. Failed writes go to on_error or the log without a retry or
@@ -50,7 +51,6 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
         self.slot = slot
         self._factory = factory
         self._models: dict[ScopeT, SharedT] = {}
-        self._model_ids: set[int] = set()
         self._on_error = on_error
         self._listeners: dict[ScopeT, ChangeListener[dict[str, object]]] = {}
         self._pending: OrderedDict[ScopeT, Mapping[str, object]] = OrderedDict()
@@ -118,26 +118,24 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
             # Constructing the model in the caller's transaction would also exempt
             # that caller's later edits from rollback.
             context = TransactionContext.create("storage.load", origin=current_origin())
-            with fresh_transaction(transaction_context=context):
+            with fresh_transaction(transaction_context=context) as hydration:
                 created = self._factory(scope)
                 if not isinstance(created, Reactive):
                     msg = "reactive factory must return a Reactive object"
                     raise TypeError(msg)
+                if not hydration.created(created):
+                    msg = "reactive factory must construct a new model on each call"
+                    raise ValueError(msg)
                 values = await self.store.get(self.slot, scope)
                 if self._closing or not self._running:
                     msg = "persisted pool stopped while loading a model"
                     raise RuntimeError(msg)
-                # A concurrent load may have published this instance while we waited.
-                if id(created) in self._model_ids:
-                    msg = "reactive factory reused one object for different keys"
-                    raise ValueError(msg)
                 if values is not None:
                     restore_state(created, values)
 
             # Listen only after hydration so restoring the saved fields queues no write.
             self._listeners[scope] = on_change(lambda: export_state(created), partial(self._stage, scope))
             self._models[scope] = created
-            self._model_ids.add(id(created))
             return created
 
     def get_existing(self, scope: ScopeT) -> SharedT | None:
@@ -203,7 +201,7 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
 
     def _detach(self, scope: ScopeT) -> None:
         self._listeners.pop(scope).close()
-        self._model_ids.remove(id(self._models.pop(scope)))
+        del self._models[scope]
 
     def _stage(self, scope: ScopeT, values: Mapping[str, object]) -> None:
         if self._closing:
