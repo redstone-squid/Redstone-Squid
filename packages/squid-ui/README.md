@@ -117,15 +117,15 @@ def render(self):
     return toolbar(ui.command(self.save, guard=ui.guards.once(), busy=ui.interactions.BusySpec()))
 ```
 
-Actions, toggles, choices, ratings, entity pickers, navigation, details and
-items accept commands. On Discord a guard sees the incoming press or
-selection before the handler receives its typed event. Buttons for one
-choice set share a guard ledger. A confirmation expires if the binding
-changes before approval. For a history label independent of the display
-label, pass `record=self.history, label="Rename"` to `ui.command`.
-For a custom toolbar, build `ui.HistoryControls(self.history)` during
-render. See [composable undo and redo](https://github.com/redstone-squid/Redstone-Squid/blob/master/docs/plans/squid-ui-history.md)
-to record selected values across several components.
+On Discord, guards check the incoming press or selection before the handler
+receives its typed event. Use `ui.guards.when(predicate, reason=...)` to
+explain a denial. One choice set shares a guard ledger. Changing the binding
+expires its pending confirmation.
+
+Pass `record=self.history, label="Rename"` to `ui.command` to record an edit.
+`ui.history_actions(self.history)` propagates reversal errors. To handle
+them in the UI, pass `ui.HistoryControls(self.history, on_result=report)`
+instead. See [undo and redo](https://github.com/redstone-squid/Redstone-Squid/blob/master/docs/plans/squid-ui-history.md).
 
 Put dispatch options on the command when using one. A `form_trigger` takes
 a submit command via `on_submit`. Its mode applies to the form, overriding

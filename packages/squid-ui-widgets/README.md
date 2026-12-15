@@ -1,9 +1,6 @@
 # squid-ui-widgets
 
-Use these [Squid UI](https://github.com/redstone-squid/Redstone-Squid/blob/master/packages/squid-ui/README.md) components and state machines to
-browse collections, edit answers, run polls, and guide people through a task.
-
-This is an alpha release. The Python API may change before 1.0.
+Reusable [Squid UI](https://github.com/redstone-squid/Redstone-Squid/blob/master/packages/squid-ui/README.md) components and state machines. The API is in alpha.
 
 ```python
 import squid_ui as ui
@@ -33,6 +30,10 @@ panel = widgets.confirm("Delete this build?", on_confirm=chosen)
 | `tally`, `TallyOption` | host-counted polls with optional voting and withdrawal |
 | `Wizard` | multi-step flow with a review step |
 | `StateMachine`, `ComponentDriver`, `RouteDriver` | the shells the rest are composed from |
+
+For custom collection controls, bind `state.entry_action("remove")` while
+rendering. The editor ignores it if the selection, record or position changes.
+When loading opaque values, pass `source_revision=` to `initial_from` on reload.
 
 ## Custom layouts
 

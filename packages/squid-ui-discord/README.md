@@ -112,18 +112,17 @@ async def main(token: str) -> None:
 Applications with their own task group can use `await tasks.start(runtime.run)` and
 `await runtime.close()` to manage shutdown themselves.
 
-Components V2 uses
-`sd.DISCORD_V2_DPY27`; classic messages use `sd.DISCORD_V1_DPY27` through `sd.classic`.
+Use `sd.v2` with `sd.DISCORD_V2_DPY27` or `sd.classic` with `sd.DISCORD_V1_DPY27`
+to describe exact Discord layouts.
 
-Screens declare an immutable `policy = sd.ResponseSpec(...)`, including an optional
-`session=sd.SessionSpec(...)`. Omitted session names derive from the concrete screen class;
-explicit names preserve shared or durable identity. `Screen[ResultT, OwnerT]` exposes typed
-results and optional owner typing. Exact Discord layouts have factories under `sd.v2` and
-`sd.classic`, returning the existing primitive nodes.
+`Screen[ResultT, OwnerT]` declares a result type and an optional owner type.
+Set access and timeout in `policy = sd.ResponseSpec(...)`. For session identity
+and admission, supply `session=sd.SessionSpec(...)` in the policy. Names default
+to the concrete screen class. Choose a name for shared or durable sessions.
 
-`SessionSpec` contains identity and admission settings. Access, timeout, and other presentation
-settings belong to `ResponseSpec`; open through `Request.respond` or `Scope.send`/`edit`.
-The former `SessionSpec` opening methods and `SessionOptions` types have been removed.
+Open a screen with `Request.respond`, `Scope.send` or `Scope.edit`. The latter two
+use the runtime's default translations. Pass `localization=` with the reader's
+locale and catalogs to override them.
 
 Use `self.open_child(event, child, on_result=...)` to open a child with its own admission
 policy and a lifetime bounded by the parent. Children call `self.complete(event, value)` or
