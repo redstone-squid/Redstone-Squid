@@ -194,9 +194,10 @@ class EditorSection(Generic[StateT, ValueT, RenderTargetT, ContextT]):
     ) -> EditorSection[StateT, ValueT, RenderTargetT, ContextT]:
         """Adapt a nested pure machine into an editor section.
 
-        Dump the edited value, excluding navigation. MultiChoice accepts valid
-        picks locally so the editor owns Save. Unless overridden by issues,
-        MultiChoice and CollectionEditor enforce their own limits on Save.
+        Dump the draft without navigation. For a MultiChoice, pair
+        ``load=picker.initial_from`` with ``dump=lambda state: state.staged``
+        so undo can restore even an incomplete selection. The editor owns
+        Save and checks picker and collection limits unless issues overrides them.
         """
         section: EditorSection[StateT, ValueT, RenderTargetT, ContextT] = EditorSection(
             key,
@@ -381,11 +382,14 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             sections=tuple(replacement if slot.key == replacement.key else slot for slot in state.sections),
         )
 
-    def _commit_changes(self, state: EditorState) -> EditorState:
-        """Record all valid changes as one commit."""
+    def _commit_changes(self, state: EditorState, *, previous: EditorSectionState | None = None) -> EditorState:
+        """Record all valid changes on Save or after an immediate edit."""
         draft = _preparing_save.get()
         if draft is None or draft.machine is not self or draft.state is not state:
             draft = _Draft(self, state)
+        # A restored draft can already be dirty when a nested picker changes page.
+        if previous is not None and draft.values[previous.key] == self._sections[previous.key].current(previous):
+            return state
         if draft.issues or not draft.dirty_sections:
             return state
         return replace(
@@ -437,6 +441,8 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             updated = section.machine.transition(
                 section.state_of(slot), nested_action, values=values, submitted=submitted
             )
+            if updated is slot.state:
+                return state
         elif action == "page":
             index = page_index(values)
             return replace(state, page=index) if index is not None else state
@@ -454,7 +460,9 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         else:
             return state
         changed = self._replace_slot(state, replace(slot, state=updated))
-        return self._commit_changes(changed) if self.commit is CommitMode.IMMEDIATE else changed
+        if self.commit is CommitMode.IMMEDIATE:
+            return self._commit_changes(changed, previous=slot if section.machine is not None else None)
+        return changed
 
     def form_for(self, state: EditorState, action: str) -> FormSpec[Any] | None:
         """Resolve direct and nested routed form actions."""
