@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from traceback import format_tb
 
 import anyio
 
@@ -38,6 +39,28 @@ async def cleanup_outside_action(work: Callable[[], Awaitable[None]], host: UIEx
     error = await done.wait()
     if error is not None:
         raise error
+
+
+def _clear_failure_frames(error: BaseException) -> None:
+    """Keep locations for diagnostics without retaining finished callbacks and their locals."""
+    pending = [error]
+    seen: set[int] = set()
+    while pending:
+        failure = pending.pop()
+        if id(failure) in seen:
+            continue
+        seen.add(id(failure))
+        # Even a cleared frame keeps its function and its closure alive.
+        if failure.__traceback__ is not None:
+            locations = "".join(format_tb(failure.__traceback__)).rstrip()
+            failure.add_note(f"Shutdown traceback (most recent call last):\n{locations}")
+            failure.__traceback__ = None
+        if isinstance(failure, BaseExceptionGroup):
+            pending.extend(failure.exceptions)
+        if failure.__cause__ is not None:
+            pending.append(failure.__cause__)
+        if failure.__context__ is not None:
+            pending.append(failure.__context__)
 
 
 class Shutdown:
@@ -76,6 +99,7 @@ class Shutdown:
             except Exception as error:
                 self.error = error
                 _logger.exception("shutdown failed")
+                _clear_failure_frames(error)
             finally:
                 self.runner = None
                 self.done.set()
@@ -98,4 +122,5 @@ class Shutdown:
         self.check_wait()
         await self.done.wait()
         if self.error is not None:
-            raise self.error
+            # Every waiter sees the same failure, without stacking earlier callers.
+            raise self.error.with_traceback(None)
