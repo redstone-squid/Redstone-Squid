@@ -23,6 +23,9 @@ class _Container:
             if not isinstance(value, int) or isinstance(value, bool) or value < 0:
                 message = f"{name} must be a nonnegative integer"
                 raise ValueError(message)
+        if kind in {"add", "discard"} and not isinstance(data["value"], str):
+            message = "replicated set values must be strings"
+            raise TypeError(message)
         self.document._branch().stage(kind, self.path, **data)
 
 

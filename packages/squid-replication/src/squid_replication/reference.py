@@ -25,7 +25,11 @@ class OperationId:
     @classmethod
     def decode(cls, value: str) -> OperationId:
         replica, sequence = value.rsplit(":", 1)
-        return cls(replica, int(sequence))
+        identity = cls(replica, int(sequence))
+        if identity.sequence < 1 or identity.encode() != value:
+            message = "replicated operation IDs require a positive decimal sequence"
+            raise ValueError(message)
+        return identity
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +73,10 @@ class _OperationWire(BaseModel):
             self.kind != "increment" and not isinstance(self.value, str)
         ):
             message = "replicated operation value does not match its kind"
+            raise ValueError(message)
+        removes = self.kind in {"remove", "restore"}
+        if bool(self.tags) != removes or len(set(self.tags)) != len(self.tags):
+            message = "only removals and restores carry a nonempty list of unique add tags"
             raise ValueError(message)
         # Only a restore can name the removal it reverses; this prevents a different
         # operation kind from cancelling an otherwise unrelated removal.
@@ -120,12 +128,17 @@ class PreparedReferenceUpdate:
 
 
 def _live_additions(operations: Collection[ReferenceOperation]) -> Iterator[ReferenceOperation]:
-    # Undo cancels only its own removal. A concurrent removal of the same
-    # tag still hides it, regardless of delivery order.
-    cancelled = {op.undoes for op in operations if op.kind == "restore"}
-    removed = {tag for op in operations if op.kind == "remove" and op.identity not in cancelled for tag in op.tags}
+    # A removal can arrive before its add. Match the set and value as well
+    # as the tag so a mismatched reference cannot hide an unrelated add.
+    cancelled = {(op.undoes, op.path, op.value, op.tags) for op in operations if op.kind == "restore"}
+    removed = {
+        (tag, op.path, op.value)
+        for op in operations
+        if op.kind == "remove" and (op.identity, op.path, op.value, op.tags) not in cancelled
+        for tag in op.tags
+    }
     for op in operations:
-        if op.kind == "add" and op.identity not in removed:
+        if op.kind == "add" and (op.identity, op.path, op.value) not in removed:
             yield op
 
 
@@ -165,7 +178,9 @@ class ReferenceBranch:
     def stage(self, kind: str, path: str, **data: Any) -> None:
         value = data["value"]
         if kind == "discard":
-            tags = tuple(op.identity for op in _live_additions(self._view()) if op.path == path and op.value == value)
+            tags = tuple(
+                sorted(op.identity for op in _live_additions(self._view()) if op.path == path and op.value == value)
+            )
             if tags:
                 self._operations.append(self._engine.operation("remove", path, value, tags))
         else:
