@@ -13,6 +13,7 @@ other Discord failures, including permission errors, propagate. A permanent hand
 no interaction-token deadline, but the message or the bot's access can still disappear.
 """
 
+import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -307,6 +308,12 @@ def handle_for_original(interaction: discord.Interaction[Any], *, mode: MessageM
     return _OriginalResponseHandle(interaction, mode=mode)
 
 
+def _message_ephemeral(message: discord.Message | None) -> bool | None:
+    flags = getattr(message, "flags", None)
+    ephemeral = getattr(flags, "ephemeral", None)
+    return ephemeral if isinstance(ephemeral, bool) else None
+
+
 @dataclass(frozen=True, slots=True)
 class DeliveryResult:
     """What a delivery exposed and the authority it created to edit it."""
@@ -317,7 +324,10 @@ class DeliveryResult:
     ephemeral: bool | None = None
     delete_handle: DeleteHandle | None = None
     follow_up: MessageDestination | None = None
-    """Sends another message next to this one, with the same audience.
+    """Sends another message next to this one, keeping private replies private.
+
+    If an external deferral fixed a different audience, continuations are
+    private whenever either the request or the delivered message is private.
 
     A root that spreads over several messages uses it for the messages after the first.
     None when the destination has no such place, as when it edited an existing message.
@@ -346,10 +356,7 @@ class DeliveryResult:
         if self.message_id is None:
             object.__setattr__(self, "message_id", self.message.id)
         if self.ephemeral is None:
-            flags = getattr(self.message, "flags", None)
-            ephemeral = getattr(flags, "ephemeral", None)
-            if isinstance(ephemeral, bool):
-                object.__setattr__(self, "ephemeral", ephemeral)
+            object.__setattr__(self, "ephemeral", _message_ephemeral(self.message))
 
 
 async def respond_text(interaction: discord.Interaction[Any], content: str, *, ephemeral: bool = True) -> None:
@@ -470,7 +477,12 @@ def reply_to(
             **payload._send_fields(),
         )
         mode = payload.mode
-        again = reply_to(ctx, ephemeral=ephemeral, allowed_mentions=allowed_mentions, adapter=adapter)
+        again = reply_to(
+            ctx,
+            ephemeral=ephemeral or _message_ephemeral(message) is True,
+            allowed_mentions=allowed_mentions,
+            adapter=adapter,
+        )
         if active is None:
             return DeliveryResult(message, handle_for(message, mode=mode), follow_up=again)
         if response_done:
@@ -564,24 +576,29 @@ def respond_to(
     )
     mentions = no_mentions() if allowed_mentions is None else allowed_mentions
 
+    deferred = asyncio.Lock()
+
     async def defer() -> None:
         nonlocal complete_deferred
-        if not complete_deferred and not interaction.response.is_done():
-            complete_deferred = await defer_once(interaction, ephemeral=ephemeral)
+        async with deferred:
+            if not complete_deferred and not interaction.response.is_done():
+                complete_deferred = await defer_once(interaction, ephemeral=ephemeral)
+
+    def follow_up(private: bool | None) -> MessageDestination:
+        # A follow-up waits for its message to retain edit authority.
+        return respond_to(
+            interaction,
+            ephemeral=ephemeral or private is True,
+            wait=True,
+            allowed_mentions=allowed_mentions,
+            adapter=adapter,
+        )
 
     async def send(payload: MessagePayload) -> DeliveryResult:
+        nonlocal complete_deferred
         merged_files = await payload.prepare_files(additional=files)
         mode = payload.mode
-        # A follow-up waits for its message: without it the next message has no edit handle.
-        again = respond_to(
-            interaction, ephemeral=ephemeral, wait=True, allowed_mentions=allowed_mentions, adapter=adapter
-        )
-        if complete_deferred:
-            fields = payload._send_fields()
-            fields["attachments"] = merged_files
-            message = await interaction.edit_original_response(allowed_mentions=mentions, **fields)
-            return DeliveryResult(message, _OriginalResponseHandle(interaction, message, mode=mode), follow_up=again)
-        if not interaction.response.is_done():
+        if not complete_deferred and not interaction.response.is_done():
             try:
                 response = await interaction.response.send_message(  # pyrefly: ignore[no-matching-overload]
                     files=merged_files, ephemeral=ephemeral, allowed_mentions=mentions, **payload._send_fields()
@@ -591,17 +608,30 @@ def respond_to(
             except discord.HTTPException as error:
                 if error.code != 40060:
                     raise
-                # The watchdog can defer while this initial response is in flight.
-                # Deliver through the webhook even if discord.py has not marked it done yet.
             else:
                 callback_message = response.resource if isinstance(response.resource, discord.Message) else None
                 message = (
                     await interaction.original_response() if wait and callback_message is None else callback_message
                 )
                 handle = _OriginalResponseHandle(interaction, message, mode=mode)
-                return DeliveryResult.from_callback(response, handle, fallback=message, follow_up=again)
+                return DeliveryResult.from_callback(
+                    response, handle, fallback=message, follow_up=follow_up(response.is_ephemeral())
+                )
             for file in merged_files:
                 file.reset()
+        # The watchdog can win while send_message is in flight. Only the
+        # first successful write completes that deferral, even on reuse.
+        async with deferred:
+            if complete_deferred:
+                fields = payload._send_fields()
+                fields["attachments"] = merged_files
+                message = await interaction.edit_original_response(allowed_mentions=mentions, **fields)
+                complete_deferred = False
+                return DeliveryResult(
+                    message,
+                    _OriginalResponseHandle(interaction, message, mode=mode),
+                    follow_up=follow_up(_message_ephemeral(message)),
+                )
         message = await interaction.followup.send(
             files=merged_files,
             ephemeral=ephemeral,
@@ -609,6 +639,7 @@ def respond_to(
             allowed_mentions=mentions,
             **payload._send_fields(),
         )
+        again = follow_up(_message_ephemeral(message))
         if message is None:
             return DeliveryResult(None, None, follow_up=again)
         handle = _WebhookMessageHandle(interaction, message.id, message, mode=mode)
