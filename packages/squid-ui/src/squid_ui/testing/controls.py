@@ -2,16 +2,30 @@
 
 from collections.abc import Mapping
 
+from squid_ui._placements import PlacementScopes
 from squid_ui.authoring.semantic import Action, Choices, FormTrigger
 from squid_ui.interactions import ActionResponder, ChoiceEvent
+from squid_ui.interactions.scope import InteractionScope
 from squid_ui.runtime.definition import AnyComponent
+from squid_ui.runtime.expansion import render_component_tree
+from squid_ui.selectors import query, select
 from squid_ui.testing.events import press_event, selection_event, submit_event
-from squid_ui.testing.tree import Tree, find, render_tree
+from squid_ui.testing.tree import Tree, find
 
 
 def control(tree: Tree, key: str) -> Action:
     """The single control keyed `key` in `tree`."""
     return find(tree, Action, key=key)
+
+
+def _render_control[T](component: AnyComponent, kind: type[T], key: str) -> tuple[T, InteractionScope]:
+    """Resolve the same owner as a planned control without mounting the component."""
+    tree = render_component_tree(component)
+    match = query(tree, select(kind).qualified_key(key)).one()
+    assert match.owner is not None
+    placements = PlacementScopes()
+    placements.select(tree.components)
+    return match.node, InteractionScope.at(match.owner, placements.selected)
 
 
 async def press(
@@ -25,7 +39,8 @@ async def press(
 
     This bypasses mounted admission, guards, concurrency modes, and transactions.
     """
-    await control(render_tree(component), key).on_trigger(press_event(actor=actor, responder=responder))
+    action, scope = _render_control(component, Action, key)
+    await scope.invoke(action.on_trigger, press_event(actor=actor, responder=responder))
 
 
 async def choose(
@@ -36,9 +51,9 @@ async def choose(
     responder: ActionResponder | None = None,
 ) -> None:
     """Directly invoke a picker's change handler with the selected keys, without dispatch."""
-    picker = find(render_tree(component), Choices, key=key)
+    picker, scope = _render_control(component, Choices, key)
     event = selection_event(*values, actor=actor, responder=responder)
-    await picker.selection.on_change(ChoiceEvent.from_selection(event, picker.selection.value, values))
+    await scope.invoke(picker.selection.on_change, ChoiceEvent.from_selection(event, picker.selection.value, values))
 
 
 async def submit(
@@ -50,5 +65,5 @@ async def submit(
     responder: ActionResponder | None = None,
 ) -> None:
     """Directly call the keyed form trigger with supplied values; no parsing or validation runs."""
-    trigger = find(render_tree(component), FormTrigger, key=key)
-    await trigger.on_submit(submit_event(values, actor=actor, responder=responder))
+    trigger, scope = _render_control(component, FormTrigger, key)
+    await scope.invoke(trigger.on_submit, submit_event(values, actor=actor, responder=responder))

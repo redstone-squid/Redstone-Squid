@@ -13,6 +13,7 @@ from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.messages.reconciliation import _MessageReconciliation
 from squid_ui.ext.discord.testing import stage
 from squid_ui.interactions import Actor, PressEvent
+from squid_ui.interactions.scope import InteractionScope
 from squid_ui.runtime import ComponentRuntime
 from squid_ui.testing import RecordingResponder
 
@@ -80,23 +81,37 @@ async def test_failed_delivery_preserves_the_request_and_old_cursor(monkeypatch:
 async def test_rollback_discards_reveal_commands(cancel: bool) -> None:
     runtime = ComponentRuntime(Rows())
     runtime.commit(runtime.prepare())
-    scope = runtime.placements.selected.get("$")
-    assert scope is not None
-    error = anyio.get_cancelled_exc_class() if cancel else ValueError
-    with pytest.raises(error), scope.activate(), transaction() as tx:
-        event = PressEvent(Actor("reader"), RecordingResponder(), context=object(), _transaction=tx)
+    scope = InteractionScope.at("$", runtime.placements.selected)
+
+    async def fail(event: sl.PressEvent) -> None:
         event.reveal(sl.element_ref(sl.semantic.Action, "row-2"))
         if cancel:
             raise anyio.get_cancelled_exc_class()()
         raise ValueError("action failed")
+
+    error = anyio.get_cancelled_exc_class() if cancel else ValueError
+    with pytest.raises(error), transaction() as tx:
+        await scope.invoke(fail, PressEvent(Actor("reader"), RecordingResponder(), context=object(), _transaction=tx))
     assert not runtime.presentation.pending_reveals
     runtime.finish()
 
 
 async def test_shared_instance_reveal_is_scoped_to_the_pressed_placement() -> None:
+    def target() -> sl.ElementRef[object]:
+        return sl.element_ref(sl.semantic.Action, "row-2")
+
+    presses: list[sl.PressEvent] = []
+
+    class ScopedRows(Rows):
+        @override
+        async def _reveal(self, event: sl.PressEvent) -> None:
+            presses.append(event)
+            event.reveal(event.use(target))
+
     class Screen(sl.Component):
         def __init__(self) -> None:
-            self.rows = Rows()
+            self.install(target)
+            self.rows = ScopedRows()
 
         @override
         def render(self) -> sl.LayoutNode:
@@ -106,6 +121,8 @@ async def test_shared_instance_reveal_is_scoped_to_the_pressed_placement() -> No
         await ui.press("left.reveal")
         assert ui.is_visible("left.row-2")
         assert ui.is_visible("right.row-0")
+        with pytest.raises(RuntimeError, match="active presentation interaction"):
+            presses[0].use(target)
         assert not ui.root.presentation.pending_reveals
 
 
@@ -257,13 +274,13 @@ async def test_reveal_can_certify_a_partial_destination() -> None:
 
 
 async def test_readonly_action_cannot_queue_a_reveal() -> None:
-    runtime = ComponentRuntime(Rows())
+    rows = Rows()
+    runtime = ComponentRuntime(rows)
     runtime.commit(runtime.prepare())
-    scope = runtime.placements.selected.get("$")
-    assert scope is not None
-    with scope.activate(), readonly_transaction() as tx:
+    scope = InteractionScope.at("$", runtime.placements.selected)
+    with readonly_transaction() as tx:
         event = PressEvent(Actor("reader"), RecordingResponder(), context=object(), _transaction=tx)
         with pytest.raises(RuntimeError, match="read-only actions"):
-            event.reveal(sl.element_ref(sl.semantic.Action, "row-2"))
+            await scope.invoke(rows._reveal, event)
     assert not runtime.presentation.pending_reveals
     runtime.finish()

@@ -3,13 +3,12 @@
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, Self, cast, override
+from typing import Any, Self, cast
 
 from squid_ui._placements import PlacementScope
 from squid_ui.interactions import ActionBinding, ActionEvent
-
-if TYPE_CHECKING:
-    from squid_ui.interactions.forms import FormBinding, FormSpec
+from squid_ui.interactions.forms import FormBinding, FormSpec
+from squid_ui.interactions.scope import InteractionScope, ScopedHandler
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,21 +73,6 @@ class _HandlerComposition(ABC):
     def _bind_handlers(self, binder: _HandlerBinder) -> Self: ...
 
 
-@dataclass(frozen=True, slots=True)
-class _ScopedHandler[EventT: ActionEvent[Any]](_HandlerComposition):
-    callback: Callable[[EventT], Awaitable[None]]
-    scope: PlacementScope
-
-    async def __call__(self, event: EventT) -> None:
-        with self.scope.activate():
-            await self.callback(event)
-
-    @override
-    def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        callback = binder.callback(self.callback)
-        return replace(self, callback=callback) if callback is not self.callback else self
-
-
 class _HandlerBinder:
     """Select one frontend across a plan's explicit callback graph.
 
@@ -96,7 +80,7 @@ class _HandlerBinder:
     action and form bindings; backreferences retain the original object as before.
     """
 
-    def __init__(self, frontend: str, scope: PlacementScope | None = None) -> None:
+    def __init__(self, frontend: str, scope: InteractionScope | None = None) -> None:
         self.frontend = frontend
         self.scope = scope
         self._visited: dict[int, object] = {}
@@ -143,7 +127,7 @@ class _HandlerBinder:
         def resolve() -> ActionBinding[EventT]:
             handler = self.callback(binding.handler)
             if self.scope is not None and not binding.routes:
-                handler = _ScopedHandler(handler, self.scope)
+                handler = ScopedHandler(handler, self.scope)
             routes = self.actions(binding.routes)
             return (
                 replace(binding, handler=handler, routes=routes)
@@ -159,14 +143,10 @@ class _HandlerBinder:
         def resolve() -> FormSpec[ContextT]:
             submit = None if spec.on_submit is None else self.callback(spec.on_submit)
             invalid = None if spec.on_invalid is None else self.callback(spec.on_invalid)
-            if self.scope is not None:
-                if submit is not None:
-                    submit = _ScopedHandler(submit, self.scope)
-                if invalid is not None:
-                    invalid = _ScopedHandler(invalid, self.scope)
-            if submit is spec.on_submit and invalid is spec.on_invalid:
-                return spec
-            return replace(spec, on_submit=submit, on_invalid=invalid)
+            bound = spec
+            if submit is not spec.on_submit or invalid is not spec.on_invalid:
+                bound = replace(spec, on_submit=submit, on_invalid=invalid)
+            return self.scope.form(bound) if self.scope is not None else bound
 
         return self.cached(spec, resolve)
 
@@ -200,7 +180,8 @@ def bind_handlers(
     def binder(key: str) -> _HandlerBinder:
         path = owners[key] if owners else "$"
         if path not in binders:
-            binders[path] = _HandlerBinder(frontend, scopes.get(path) if scopes else None)
+            scope = InteractionScope.at(path, scopes) if scopes else None
+            binders[path] = _HandlerBinder(frontend, scope)
         return binders[path]
 
     return (

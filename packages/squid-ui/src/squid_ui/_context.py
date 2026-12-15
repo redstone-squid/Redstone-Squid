@@ -1,4 +1,4 @@
-"""Resolve shared values during plugin installation and component rendering."""
+"""Resolve shared values for plugin installation, rendering and interactions."""
 
 import inspect
 from collections.abc import Callable, Generator
@@ -81,7 +81,7 @@ _current = ContextVar[RenderContext | Plugins | None]("squid_ui_context", defaul
 def render_context(bindings: dict[ContextKey[Any], object], plugins: Plugins | None = None) -> Generator[RenderContext]:
     if plugins is not None:
         inherited = cast(tuple[Plugins, ...], bindings.get(_installed, ()))
-        bindings[_installed] = (*inherited, plugins)
+        bindings[_installed] = (plugins, *inherited)
     frame = RenderContext(bindings)
     with _current.set(frame):
         try:
@@ -114,8 +114,8 @@ def use[T](source: ContextKey[T], *, default: T) -> T: ...
 def use[T](source: ContextKey[T] | Callable[[], T], *, default: T | _Missing = _MISSING) -> T:
     """Read the nearest binding in render, or a local dependency in a plugin factory.
 
-    Capture the result during render for later actions. Only ordinary context
-    keys accept a default. A plugin must always be installed explicitly.
+    Capture ordinary context values for later actions. Installed plugins are
+    also available to handlers through event.use().
     """
     frame = _current.get()
     if not isinstance(source, ContextKey) and default is not _MISSING:
@@ -136,7 +136,15 @@ def use[T](source: ContextKey[T] | Callable[[], T], *, default: T | _Missing = _
             return default
         msg = f"no value was provided for context key {source.name!r}"
         raise LookupError(msg)
-    for plugins in reversed(cast(tuple[Plugins, ...], frame.bindings.get(_installed, ()))):
+    return lookup_plugin(cast(tuple[Plugins, ...], frame.bindings.get(_installed, ())), source)
+
+
+def lookup_plugin[T](installed: tuple[Plugins, ...], source: Callable[[], T]) -> T:
+    """Resolve the nearest installation without creating a new plugin."""
+    if isinstance(source, ContextKey):
+        msg = "event.use() accepts installed plugins only. Read context keys with ui.use() during render."
+        raise TypeError(msg)
+    for plugins in installed:
         if id(source) in plugins.exports:
             return cast(T, plugins.exports[id(source)])
     msg = f"no plugin installed for {_name(source)}"

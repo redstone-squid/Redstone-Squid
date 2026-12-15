@@ -13,15 +13,14 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Protocol, Self
 
 from squid_reactivity.transactions import Transaction, TransactionContext
-from squid_ui._placements import placement_scope
 from squid_ui.content.entity import EntityRef
 from squid_ui.content.text import TextLike
-from squid_ui.layout import navigation_sequence
 from squid_ui.scene.model import ActionMode as ActionMode
 
 if TYPE_CHECKING:
     from squid_ui.interactions.forms import FormIssue, FormLike, SubmitHandler
     from squid_ui.interactions.guards import Guard
+    from squid_ui.interactions.scope import InteractionScope, Invocation
     from squid_ui.layout import ElementRef
     from squid_ui.runtime.continuations import PostCommitOperation
     from squid_ui.runtime.histories import History
@@ -120,6 +119,8 @@ class ActionEventView[ContextT = object](ActionResponder, Protocol):
     @property
     def transaction(self) -> Transaction: ...
 
+    def use[T](self, source: Callable[[], T]) -> T: ...
+
     def reveal(self, reference: ElementRef[object]) -> None: ...
 
 
@@ -138,6 +139,14 @@ class ActionEvent[ContextT = object]:
     metadata: Mapping[str, Any] = field(default_factory=dict)
     context: ContextT = field(kw_only=True)
     _transaction: Transaction | None = field(default=None, kw_only=True, repr=False)
+    _invocation: Invocation | None = field(default=None, kw_only=True, repr=False, compare=False)
+
+    @property
+    def _scope(self) -> InteractionScope:
+        if self._invocation is None or self._invocation.scope is None:
+            message = "this event requires an active presentation interaction"
+            raise RuntimeError(message)
+        return self._invocation.scope
 
     @property
     def transaction(self) -> Transaction:
@@ -152,8 +161,8 @@ class ActionEvent[ContextT = object]:
     ) -> EventT:
         """Describe the same interaction as another event type, such as a press as a ChoiceEvent.
 
-        The actor, responder, locale, metadata, context, and transaction carry over; ``values``
-        and ``fields`` fill the new type's own fields.
+        Keep the same interaction scope, transaction and frontend data. Supply the
+        new type's own fields through ``values`` and ``fields``.
         """
         return event_type(
             self.actor,
@@ -163,8 +172,13 @@ class ActionEvent[ContextT = object]:
             *values,
             context=self.context,
             _transaction=self._transaction,
+            _invocation=self._invocation,
             **fields,
         )
+
+    def use[T](self, source: Callable[[], T]) -> T:
+        """Read an installed plugin from this control's placement while the handler runs."""
+        return self._scope.use(source)
 
     def reveal(self, reference: ElementRef[object]) -> None:
         """Reveal content after this action commits, consuming the request after delivery.
@@ -173,15 +187,7 @@ class ActionEvent[ContextT = object]:
         creates a new intent, including when the target is unchanged. Only runtime-owned
         pagination moves; application-owned pagination must handle its own navigation.
         """
-        scope = placement_scope()
-        if scope is None:
-            message = "event.reveal() requires an active presentation interaction"
-            raise RuntimeError(message)
-        if self.transaction.readonly:
-            message = "read-only actions cannot request navigation"
-            raise RuntimeError(message)
-        sequence = next(navigation_sequence)
-        self.transaction.after_commit(lambda _result: scope.reveal(reference, sequence))
+        self._scope.reveal(reference, self.transaction)
         self.invalidate()
 
     async def acknowledge(self) -> None:
@@ -229,9 +235,9 @@ class ActionEvent[ContextT = object]:
         record: History | None = None,
     ) -> None:
         """Present a portable form through the dispatching frontend."""
-        scope = placement_scope()
-        if scope is not None and on_submit is not None:
-            on_submit = scope.bind(on_submit)
+        if self._invocation is not None:
+            form = self._scope.form(form, on_submit=on_submit, mode=mode)
+            on_submit = mode = None
         await self.responder.present_form(
             form,
             key=key,

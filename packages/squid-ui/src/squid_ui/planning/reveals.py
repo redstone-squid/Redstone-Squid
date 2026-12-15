@@ -96,25 +96,11 @@ class RevealResolver:
                 matches = self.capture.elements(request.reference, within=scope)
                 coordinates = self.coordinates(request.reference, matches, regions)
             elif scope.active and scope.placements.selected.get(scope.path) is scope:
-                lineage = sorted(
-                    {
-                        candidate.path
-                        for candidate in scope.placements.scopes.values()
-                        if candidate.active
-                        and (
-                            candidate.path == scope.path
-                            or candidate.path == "$"
-                            or scope.path.startswith(candidate.path + ".")
-                        )
-                    },
-                    key=lambda path: (path.count("."), len(path)),
-                    reverse=True,
-                )
                 reference = request.reference
                 matches = ()
-                for path in lineage:
+                for ancestor in scope.lineage(scope.placements.selected):
                     self.consume(1 + len(self.capture.references))
-                    matches = self.capture.elements(reference, owner=path)
+                    matches = self.capture.elements(reference, owner=ancestor.path)
                     if matches:
                         break
                 coordinates = self.coordinates(reference, matches, regions)

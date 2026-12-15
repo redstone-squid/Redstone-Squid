@@ -9,10 +9,10 @@ from itertools import count
 from typing import Any, ClassVar, Generic, Protocol, Self, TypeVar, override
 
 from squid_reactivity import Reactive
+from squid_ui._context import Factory, Plugins, rendering
 from squid_ui._placements import PlacementScopes
 from squid_ui.authoring.semantic import EVALUATING_CONTEXTUAL, Boundary, DocumentLike
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.runtime.context import Factory, Plugins, rendering
 from squid_ui.runtime.services import ManagedService, ServiceOwner
 from squid_ui.target_types import Renderable, RenderTarget
 
@@ -170,7 +170,7 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
 
         Pass zero-argument classes or functions together in one call. Factories
         may use other declarations in this installation, in any order. The
-        component and its descendants can use the results during rendering.
+        component and its descendants can use them in renders and handlers.
         Managed services start on mount, just like services declared with own().
         """
         if self._ownership_sealed or rendering():

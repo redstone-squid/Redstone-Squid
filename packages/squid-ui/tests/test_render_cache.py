@@ -119,7 +119,7 @@ async def test_suspended_full_render_cannot_backdate_completed_siblings_to_old_c
     runtime.commit(ready_render)
 
 
-def test_shared_component_resolves_the_nearest_installation_per_placement() -> None:
+async def test_shared_component_resolves_the_nearest_installation_per_placement() -> None:
     class Count(ui.Reactive):
         value = ui.state(0)
 
@@ -131,9 +131,15 @@ def test_shared_component_resolves_the_nearest_installation_per_placement() -> N
         return model
 
     class Reader(ui.Component):
+        async def increment(self, event: ui.PressEvent) -> None:
+            event.use(counter).value += 1
+
         @override
         def render(self) -> ui.LayoutNode:
-            return ui.paragraph(str(ui.use(counter).value))
+            return ui.stack(
+                ui.paragraph(str(ui.use(counter).value)),
+                ui.action_row(ui.action("Add", self.increment, key="add")),
+            )
 
     shared = Reader()
     nested = Root(shared)
@@ -143,7 +149,8 @@ def test_shared_component_resolves_the_nearest_installation_per_placement() -> N
     runtime = ComponentRuntime(screen)
     commit(runtime)
     inner, outer = counts
-    inner.value += 1
+    await testing.press(screen, "1.0.add")
+    assert inner.value == 1
     candidate = runtime.prepare(reuse_committed=True)
     assert testing.texts(candidate.tree.nodes) == ["0", "1"]
     runtime.discard(candidate)

@@ -1,32 +1,33 @@
-"""Track component placements for scoped interaction navigation."""
+"""Track the component lifetimes behind planned interactions."""
 
-from collections.abc import Awaitable, Callable, Generator, Mapping
-from contextlib import contextmanager
-from contextvars import ContextVar
+from collections.abc import Callable, Iterator, Mapping
 from types import MappingProxyType
+from typing import TYPE_CHECKING
 
-from squid_reactivity import Reactive
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.layout import ElementRef
 
-_CURRENT: ContextVar[PlacementScope | None] = ContextVar("squid_ui_placement", default=None)
+if TYPE_CHECKING:
+    from squid_ui._context import Plugins
+    from squid_ui.runtime.definition import AnyComponent
 
 
 class PlacementScope:
     """Identify a component placement even when another instance later uses its path."""
 
-    def __init__(self, path: str, placements: PlacementScopes) -> None:
+    def __init__(self, path: str, placements: PlacementScopes, plugins: Plugins | None) -> None:
         self.path = path
         self.placements = placements
+        self.plugins = plugins
         self.active = True
 
-    @contextmanager
-    def activate(self) -> Generator[None]:
-        if not self.active:
-            msg = "interaction placement is no longer mounted"
-            raise LayoutInvariantError(msg)
-        with _CURRENT.set(self):
-            yield
+    def lineage(self, scopes: Mapping[str, PlacementScope]) -> Iterator[PlacementScope]:
+        """Visit this placement and its ancestors in one render, nearest first."""
+        yield self
+        path = self.path
+        while path != "$":
+            path = path.rpartition(".")[0] or "$"
+            yield scopes[path]
 
     def reveal(self, reference: ElementRef[object], sequence: int) -> None:
         if not self.active or self.placements.on_reveal is None:
@@ -34,41 +35,28 @@ class PlacementScope:
             raise LayoutInvariantError(message)
         self.placements.on_reveal(self, reference, sequence)
 
-    def bind[EventT](self, callback: Callable[[EventT], Awaitable[None]]) -> Callable[[EventT], Awaitable[None]]:
-        """Retain the originating placement for an ad hoc form's later callback."""
-
-        async def invoke(event: EventT) -> None:
-            with self.activate():
-                await callback(event)
-
-        return invoke
-
 
 class PlacementScopes:
     """Bind actions to candidate placements and retire scopes removed by delivery."""
 
     def __init__(self) -> None:
         self.on_reveal: Callable[[PlacementScope, ElementRef[object], int], None] | None = None
-        self.scopes: dict[tuple[Reactive, str], PlacementScope] = {}
+        self._scopes: dict[tuple[AnyComponent, str], PlacementScope] = {}
         self.selected: Mapping[str, PlacementScope] = MappingProxyType({})
 
-    def select(self, components: Mapping[str, Reactive]) -> None:
+    def select(self, components: Mapping[str, AnyComponent]) -> None:
         selected = {}
         for path, owner in components.items():
             key = (owner, path)
-            scope = self.scopes.get(key)
+            scope = self._scopes.get(key)
             if scope is None:
-                scope = self.scopes[key] = PlacementScope(path, self)
+                scope = self._scopes[key] = PlacementScope(path, self, owner._plugins)
             selected[path] = scope
         if self.selected != selected:
             self.selected = MappingProxyType(selected)
 
-    def retain(self, components: Mapping[str, Reactive]) -> None:
-        removed = [key for key in self.scopes if components.get(key[1]) is not key[0]]
+    def retain(self, components: Mapping[str, AnyComponent]) -> None:
+        removed = [key for key in self._scopes if components.get(key[1]) is not key[0]]
         for key in removed:
-            self.scopes.pop(key).active = False
+            self._scopes.pop(key).active = False
         self.select(components)
-
-
-def placement_scope() -> PlacementScope | None:
-    return _CURRENT.get()

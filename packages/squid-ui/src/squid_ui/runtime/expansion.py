@@ -21,6 +21,7 @@ from squid_reactivity.resources import (
 from squid_reactivity.topics import DependencyAddress
 from squid_reactivity.transactions import read_only
 from squid_ui import chrome
+from squid_ui._context import render_context
 from squid_ui.authoring.semantic import (
     Boundary,
     ComponentPlacement,
@@ -35,7 +36,6 @@ from squid_ui.content.assets import Asset
 from squid_ui.content.text import Localization, current_localization, localization_scope
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.runtime.context import render_context
 from squid_ui.runtime.definition import AnyComponent, Component, RuntimeOwner, StatelessComponent
 from squid_ui.runtime.error_boundary import ErrorBoundary
 from squid_ui.runtime.loading import load_until_renderable

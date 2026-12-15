@@ -36,6 +36,7 @@ from squid_ui import (
     scene,
     sources,
 )
+from squid_ui._context import provide, use
 from squid_ui.authoring import adaptations, semantic
 from squid_ui.authoring import presentations as presentations
 from squid_ui.authoring.semantic import (
@@ -170,7 +171,6 @@ from squid_ui.layout import (
 from squid_ui.pages import PageEvent, RoutedPage
 from squid_ui.palette import INHERIT, Accent, AccentRole, Palette, PaletteRegistry, Role
 from squid_ui.presentation_state import Focusable
-from squid_ui.runtime.context import provide, use
 from squid_ui.runtime.definition import Component, StatelessComponent
 from squid_ui.runtime.error_boundary import ErrorBoundary
 from squid_ui.runtime.histories import History, history
