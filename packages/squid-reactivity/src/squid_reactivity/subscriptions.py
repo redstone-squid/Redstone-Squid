@@ -47,6 +47,7 @@ class Subscriptions:
         self._callback: Callable[[DependencyAddress], None] | None = callback
         self._committed: tuple[DependencyAddress, ...] = ()
         self._staged: tuple[DependencyAddress, ...] | None = None
+        self._registering = False
         self._subscriptions: dict[DependencyAddress, Callable[[], None]] = {}
 
     @property
@@ -66,13 +67,17 @@ class Subscriptions:
         if self._callback is None:
             message = "cannot stage subscriptions after close"
             raise RuntimeError(message)
-        if self._staged is not None:
+        if self._registering or self._staged is not None:
             message = "a subscription candidate is already staged"
             raise RuntimeError(message)
         wanted = tuple(dict.fromkeys(addresses))
         if any(not isinstance(address, (Topic, CellAddress)) for address in wanted):
             message = "subscriptions require a Topic or CellAddress; resolve topic names through a bus"
             raise TypeError(message)
+        # A bus may deliver a notification synchronously during subscribe().
+        # Reserve the candidate but don't allow it to commit until fully attached.
+        self._registering = True
+        self._staged = wanted
         try:
             for address in wanted:
                 if address in self._subscriptions:
@@ -80,16 +85,23 @@ class Subscriptions:
                 self._subscriptions[address] = (
                     self._subscribe_topic(address) if isinstance(address, Topic) else address.subscribe(self._callback)
                 )
+                if self._staged is None:
+                    message = "subscriptions were cleared while staging"
+                    raise RuntimeError(message)  # noqa: TRY301
         except BaseException:
             self._retain(self._committed)
             raise
-        self._staged = wanted
+        finally:
+            self._registering = False
 
     def _subscribe_topic(self, address: Topic) -> Callable[[], None]:
         # A bus owns its callbacks strongly. Keep the same lifetime as a
         # cell subscription even if the caller drops the whole consumer.
         def expired(_reference: weakref.ReferenceType[Self]) -> None:
-            unsubscribe()
+            try:
+                unsubscribe()
+            except Exception:
+                _log.exception("failed to release abandoned topic subscription")
 
         owner: weakref.ReferenceType[Self] | None = weakref.ref(self, expired)
 
@@ -97,7 +109,11 @@ class Subscriptions:
             if owner is not None and (subscriptions := owner()) is not None and subscriptions._callback is not None:
                 subscriptions._callback(topic)
 
-        unsubscribe = address.subscribe(notify)
+        try:
+            unsubscribe = address.subscribe(notify)
+        except BaseException:
+            owner = None
+            raise
 
         def detach() -> None:
             nonlocal owner
@@ -127,7 +143,7 @@ class Subscriptions:
         self.clear()
 
     def _require_staged(self) -> tuple[DependencyAddress, ...]:
-        if self._staged is None:
+        if self._registering or self._staged is None:
             message = "no subscription candidate is staged"
             raise RuntimeError(message)
         return self._staged
@@ -174,12 +190,16 @@ class _QueuedConsumer:
     def _subscribe(self, dependencies: Dependencies) -> None:
         if self._closed:
             return
-        self._dependencies = dependencies
         addresses = dependencies.addresses()
-        if addresses == self._subscriptions.committed:
-            return
-        self._subscriptions.stage(addresses)
-        self._subscriptions.commit()
+        if addresses != self._subscriptions.committed:
+            self._subscriptions.stage(addresses)
+            try:
+                self._subscriptions.commit()
+            except ExceptionGroup:
+                # The new set is already active. A failed removal can't undo it.
+                _log.exception("%s failed to release obsolete subscriptions", self.describe())
+        if not self._closed:
+            self._dependencies = dependencies
 
     def _notified(self, address: DependencyAddress) -> None:
         _runtime.schedule(self)
@@ -225,7 +245,8 @@ class ChangeListener[ValueT](_QueuedConsumer):
         # Committed state, also when created inside a transaction that may yet roll back.
         with _CURRENT_TRANSACTION.set(None), observe_reads() as dependencies:
             self._value: ValueT | None = read()
-        self._subscribe(dependencies)
+        with _runtime.hold():
+            self._subscribe(dependencies)
 
     @override
     def close(self) -> None:
