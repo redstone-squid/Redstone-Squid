@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 
 from squid_i18n import tree
 from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
+from squid_ui.authoring.semantic import Media, MediaDisplay
 from squid_ui.content.assets import Asset
 from squid_ui.content.text import resolve_text
 from squid_ui.errors import DrawInvariantError
@@ -371,7 +372,13 @@ class HtmlCompositionRules[RenderTargetT]:
                 case DividerRealization():
                     return (scene.HtmlElement(scene.HtmlTag.HR),)
                 case FlowRealization():
-                    return tuple(node for child in part.children for node in visit(child))
+                    children = tuple(node for child in part.children for node in visit(child))
+                    occurrence = part.offer.occurrence
+                    value = occurrence.graph.units[occurrence.reference].value
+                    if children and isinstance(value, Media) and value.display is MediaDisplay.COLLECTION:
+                        gallery = scene.HtmlAttribute(scene.HtmlAttributeName.CLASS, "squid-gallery")
+                        return (scene.HtmlElement(scene.HtmlTag.DIV, children, attributes=(gallery,)),)
+                    return children
                 case PanelRealization() as panel:
                     children = tuple(node for child in part.children for node in visit(child))
                     if panel.thumbnail is not None:
