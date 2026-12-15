@@ -39,6 +39,7 @@ from squid_ui.planning.realizations import (
     ControlRealization,
     Realization,
     TextRealization,
+    TextSequenceRealization,
 )
 from squid_ui.planning.semantic_index import UnsupportedSemanticError
 from squid_ui.target_types import Capability
@@ -175,7 +176,12 @@ def navigation_candidate[R](
             disabled=not node.available,
         )
     elif isinstance(node, sem.Choices | sem.RoutedChoices):
-        payload, binding = choice_select(node, node.key, context, navigation=True)
+        menu, binding = choice_select(node, node.key, context, navigation=True, reference=occurrence.reference)
+        if not menu.node.options and menu.summaries:
+            payload = TextSequenceRealization(menu.summaries)
+            binding = None
+        else:
+            payload = menu
     else:
         message = f"navigation {type(node).__name__}"
         raise UnsupportedSemanticError(message)

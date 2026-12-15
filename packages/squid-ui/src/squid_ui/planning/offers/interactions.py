@@ -46,7 +46,7 @@ from squid_ui.planning.interaction_handlers import (
     ToggleDetails,
 )
 from squid_ui.planning.interaction_semantics import DisclosureToggle, ItemBack, ItemSummary, NavigationChoice
-from squid_ui.planning.offers.choices import choice_select
+from squid_ui.planning.offers.choices import choice_select, unavailable_choice
 from squid_ui.planning.offers.content import _list_offers, container_offers
 from squid_ui.planning.offers.navigation import control_key, cursor_key, pagination_chrome
 from squid_ui.planning.offers.policy import Offers, OfferScope
@@ -416,7 +416,7 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
     graph = occurrence.graph
     refs = graph.children[occurrence.reference]
     key = control_key(replace(occurrence, reference=refs[-1]), consume=context.work.consume)
-    payload, _ = choice_select(menu, key, context)
+    payload, _ = choice_select(menu, key, context, reference=refs[-1])
     fitted = _ChoiceMenu(menu, key, payload)
     count = len(payload.node.options)
     pager = f"{key}.windows.{content_fingerprint(option.value for option in payload.node.options)}"
@@ -567,11 +567,9 @@ def _choice_rows_offers[RenderTargetT](
             choice = value.choices[index]
             if choice.available:
                 continue
-            label = labels[index]
-            if choice.key in previous:
-                label += " · " + resolve_text(context.chrome.selected, context.localization).plain()
-            label += " · " + resolve_text(context.chrome.unavailable, context.localization).plain()
-            summaries.append(ReferencedText(refs[index], (tree.literal(label),)))
+            summaries.append(
+                unavailable_choice(refs[index], labels[index], selected=choice.key in previous, context=context)
+            )
         return tuple(summaries)
 
     if not available:
@@ -591,7 +589,7 @@ def _choice_rows_offers[RenderTargetT](
             ),
         )
     action = control_key(occurrence, consume=context.work.consume)
-    menu, binding = choice_select(value, action, context, row_labels=labels, guard_path=occurrence.reference.keys)
+    menu, binding = choice_select(value, action, context, row_labels=labels, reference=occurrence.reference)
     if value.maximum != 1:
         # Splitting a multiple choice across pages would drop the choices made elsewhere.
         return (
@@ -696,19 +694,26 @@ def _choices_offers[RenderTargetT](
     occurrence = scope.occurrence
     context = scope.context
     key = control_key(occurrence, consume=context.work.consume)
-    payload, binding = choice_select(value, key, context)
+    payload, binding = choice_select(value, key, context, reference=occurrence.reference)
     options = payload.node.options
+    if not options and payload.summaries:
+        return (RealizationOffer(occurrence, "choices.readonly", TextSequenceRealization(payload.summaries)),)
     offer = RealizationOffer[RenderTargetT, Realization](
         occurrence, "select", payload, interaction=True, binding=binding
     )
     if isinstance(value, sem.Choices) and value.maximum == 1 and options:
+
+        def fragment(start: int, end: int) -> SelectRealization:
+            # An unavailable selection belongs to the whole menu, independent of the page.
+            return replace(payload.fragment(start, end), summaries=payload.summaries)
+
         pager = cursor_key(occurrence)
         offer = replace(
             offer,
             fragments=FragmentContract(
                 (frozenset({occurrence.reference}),) * len(options),
                 tuple(range(1, len(options) + 1)),
-                payload.fragment,
+                fragment if payload.summaries else payload.fragment,
                 continuations=True,
             ),
             region=RegionContract(
