@@ -58,7 +58,7 @@ def test_message_renderer_draws_sdk_blocks_and_client_kwargs() -> None:
                 overflow="menu",
             ),
         ),
-        target=slack.SLACK_MESSAGE_SDK343,
+        target=slack.message(),
     )
 
     payload = slack.MessageRenderer().draw(result.scene, plan=result)
@@ -85,7 +85,7 @@ def test_message_renderer_resolves_stored_and_injected_asset_urls() -> None:
     )
     result = ui.planning.plan(
         ui.download(stored, label="Report", key="report-download"),
-        target=slack.SLACK_MESSAGE_SDK343,
+        target=slack.message(),
     )
 
     stored_payload = slack.MessageRenderer().draw(result.scene, plan=result)
@@ -126,7 +126,7 @@ def test_modal_renderer_maps_every_portable_field_family() -> None:
     )
     result = ui.planning.plan(
         ui.form_trigger("Save", spec, key="edit-build", on_submit=_submitted),
-        target=slack.SLACK_MODAL_SDK343,
+        target=slack.modal(),
     )
 
     view = slack.ModalRenderer().draw(result.scene, plan=result)
@@ -163,7 +163,7 @@ def test_modal_pickers_keep_precise_and_invalid_prefills_editable() -> None:
     )
     result = ui.planning.plan(
         ui.form_trigger("Save", spec, key="schedule", on_submit=_submitted),
-        target=slack.SLACK_MODAL_SDK343,
+        target=slack.modal(),
     )
 
     blocks = slack.ModalRenderer().draw(result.scene, plan=result).to_dict()["blocks"]
@@ -186,7 +186,7 @@ def test_native_entity_selectors_draw_to_sdk_models() -> None:
         conversation_types=(ConversationType.WORKSPACE_PUBLIC, ConversationType.WORKSPACE_PRIVATE),
         on_change=_ignore,
     )
-    result = ui.planning.plan(ui.stack(user, conversation), target=slack.SLACK_HOME_SDK343)
+    result = ui.planning.plan(ui.stack(user, conversation), target=slack.home())
 
     view = slack.HomeRenderer().draw(result.scene, plan=result)
     elements = [cast(ActionsBlock, block).elements[0] for block in view.blocks]

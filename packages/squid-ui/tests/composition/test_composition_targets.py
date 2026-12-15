@@ -13,8 +13,8 @@ from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
 from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.html.composition import HtmlCompositionRules
+from squid_ui.ext.slack import SlackComponentLimits, SlackMessageLimits
 from squid_ui.ext.slack.composition import SlackCompositionRules
-from squid_ui.ext.slack.protocol import SlackComponentLimits, SlackMessageLimits
 from squid_ui.ext.slack.scene import SlackMessage
 from squid_ui.ext.slack.surfaces import MessageSurface
 from squid_ui.planning.composition import (

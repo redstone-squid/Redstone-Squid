@@ -1,63 +1,154 @@
-"""Slack Block Kit targets bound to the verified Slack SDK adapter."""
+"""Slack Block Kit dialects and target factories."""
 
+from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.ext.slack import scene
-from squid_ui.ext.slack.adapter import SLACK_SDK_343_ADAPTER
-from squid_ui.ext.slack.protocol import (
+from squid_ui.ext.slack._forms import validate_modal_form
+from squid_ui.ext.slack.adapter import SLACK_SDK_ADAPTER
+from squid_ui.ext.slack.composition import SlackCompositionRules
+from squid_ui.ext.slack.limits import (
     SLACK_HOME_LIMITS,
     SLACK_MESSAGE_LIMITS,
     SLACK_MODAL_LIMITS,
     SlackHomeLimits,
     SlackMessageLimits,
     SlackModalLimits,
-    home_target,
-    message_target,
-    modal_target,
 )
+from squid_ui.ext.slack.surfaces import HomeSurface, MessageSurface, ModalSurface
 from squid_ui.ext.slack.target_types import (
+    SlackAdapter,
     SlackHomeTarget,
     SlackMessageTarget,
     SlackModalTarget,
-    SlackSdk343Adapter,
     SlackSdkAdapter,
 )
-from squid_ui.planning.target import AdapterProfile, Target
+from squid_ui.planning.pagination.navigation import NavFactory, default_nav
+from squid_ui.planning.target import AdapterProfile, InputPolicy, Target
+from squid_ui.target_types import Capability
+
+_COMMON_CAPABILITIES = frozenset(
+    {
+        Capability.ACTIONS_BUTTONS,
+        Capability.ACTIONS_ENTITY,
+        Capability.ACTIONS_SELECT,
+        Capability.FORMS_MODAL,
+        Capability.LAYOUT_CARD,
+        Capability.LAYOUT_CONTAINER,
+        Capability.LAYOUT_SECTION,
+        Capability.LAYOUT_SEMANTIC,
+    }
+)
 
 
-def message[ProfileT: SlackSdkAdapter = SlackSdk343Adapter](
-    *, adapter: AdapterProfile[ProfileT] = SLACK_SDK_343_ADAPTER, limits: SlackMessageLimits = SLACK_MESSAGE_LIMITS
-) -> Target[SlackMessageLimits, scene.SlackMessage, SlackMessageTarget, ProfileT]:
-    """A Slack Block Kit message target realized by the Slack SDK."""
-    return message_target(adapter=adapter, limits=limits)
+class SlackMessageDialect:
+    """Slack Block Kit message scene and planner contract."""
+
+    id = "slack.block-kit.message"
+    version = 1
+    capabilities = _COMMON_CAPABILITIES | frozenset(
+        {Capability.LAYOUT_CAROUSEL, Capability.LAYOUT_GALLERY, Capability.LAYOUT_TABLE}
+    )
+    render_target = SlackMessageTarget
+    body_type = scene.SlackMessage
+    default_limits = SLACK_MESSAGE_LIMITS
+    realizes_extensions = False
+
+    @property
+    def navigation(self) -> NavFactory | None:
+        return default_nav
+
+    def input_policy(self, limits: SlackMessageLimits) -> InputPolicy:
+        return InputPolicy(limits.components.section_text, select_options_per_page=limits.components.select_options)
+
+    def rules[R](
+        self, document: DocumentLike[R], limits: SlackMessageLimits
+    ) -> SlackCompositionRules[R, scene.SlackMessage]:
+        return SlackCompositionRules[R, scene.SlackMessage](MessageSurface(limits))
 
 
-def modal[ProfileT: SlackSdkAdapter = SlackSdk343Adapter](
-    *, adapter: AdapterProfile[ProfileT] = SLACK_SDK_343_ADAPTER, limits: SlackModalLimits = SLACK_MODAL_LIMITS
-) -> Target[SlackModalLimits, scene.SlackModalView, SlackModalTarget, ProfileT]:
-    """A Slack Block Kit modal target realized by the Slack SDK."""
-    return modal_target(adapter=adapter, limits=limits)
+class SlackModalDialect:
+    """Slack Block Kit modal scene and planner contract."""
+
+    id = "slack.block-kit.modal"
+    version = 1
+    capabilities = _COMMON_CAPABILITIES | frozenset({Capability.FORMS_MODAL, Capability.LAYOUT_ALERT})
+    render_target = SlackModalTarget
+    body_type = scene.SlackModalView
+    default_limits = SLACK_MODAL_LIMITS
+    realizes_extensions = False
+
+    @property
+    def navigation(self) -> NavFactory | None:
+        return None
+
+    def input_policy(self, limits: SlackModalLimits) -> InputPolicy:
+        return InputPolicy(inspect=False)
+
+    def rules[R](
+        self, document: DocumentLike[R], limits: SlackModalLimits
+    ) -> SlackCompositionRules[R, scene.SlackModalView]:
+        validate_modal_form(document)
+        return SlackCompositionRules[R, scene.SlackModalView](ModalSurface(limits))
 
 
-def home[ProfileT: SlackSdkAdapter = SlackSdk343Adapter](
-    *, adapter: AdapterProfile[ProfileT] = SLACK_SDK_343_ADAPTER, limits: SlackHomeLimits = SLACK_HOME_LIMITS
-) -> Target[SlackHomeLimits, scene.SlackHomeView, SlackHomeTarget, ProfileT]:
-    """A Slack App Home target realized by the Slack SDK."""
-    return home_target(adapter=adapter, limits=limits)
+class SlackHomeDialect:
+    """Slack App Home scene and planner contract."""
+
+    id = "slack.block-kit.home"
+    version = 1
+    capabilities = _COMMON_CAPABILITIES | frozenset(
+        {Capability.LAYOUT_CAROUSEL, Capability.LAYOUT_GALLERY, Capability.LAYOUT_TABLE}
+    )
+    render_target = SlackHomeTarget
+    body_type = scene.SlackHomeView
+    default_limits = SLACK_HOME_LIMITS
+    realizes_extensions = False
+
+    @property
+    def navigation(self) -> NavFactory | None:
+        return default_nav
+
+    def input_policy(self, limits: SlackHomeLimits) -> InputPolicy:
+        return InputPolicy(limits.components.section_text, select_options_per_page=limits.components.select_options)
+
+    def rules[R](
+        self, document: DocumentLike[R], limits: SlackHomeLimits
+    ) -> SlackCompositionRules[R, scene.SlackHomeView]:
+        return SlackCompositionRules[R, scene.SlackHomeView](HomeSurface(limits))
 
 
-SLACK_MESSAGE_SDK343 = message()
-"""The default Slack message target: Block Kit over Slack SDK 3.43."""
+SLACK_MESSAGE_DIALECT = SlackMessageDialect()
+SLACK_MODAL_DIALECT = SlackModalDialect()
+SLACK_HOME_DIALECT = SlackHomeDialect()
 
-SLACK_MODAL_SDK343 = modal()
-"""The default Slack modal target: Block Kit over Slack SDK 3.43."""
 
-SLACK_HOME_SDK343 = home()
-"""The default Slack App Home target: Block Kit over Slack SDK 3.43."""
+def message[AdapterT: SlackAdapter = SlackSdkAdapter](
+    *, adapter: AdapterProfile[AdapterT] = SLACK_SDK_ADAPTER, limits: SlackMessageLimits = SLACK_MESSAGE_LIMITS
+) -> Target[SlackMessageLimits, scene.SlackMessage, SlackMessageTarget, AdapterT]:
+    """Return a Slack message target realized by ``adapter``."""
+    return Target(SLACK_MESSAGE_DIALECT, adapter, limits)
+
+
+def modal[AdapterT: SlackAdapter = SlackSdkAdapter](
+    *, adapter: AdapterProfile[AdapterT] = SLACK_SDK_ADAPTER, limits: SlackModalLimits = SLACK_MODAL_LIMITS
+) -> Target[SlackModalLimits, scene.SlackModalView, SlackModalTarget, AdapterT]:
+    """Return a Slack modal target realized by ``adapter``."""
+    return Target(SLACK_MODAL_DIALECT, adapter, limits)
+
+
+def home[AdapterT: SlackAdapter = SlackSdkAdapter](
+    *, adapter: AdapterProfile[AdapterT] = SLACK_SDK_ADAPTER, limits: SlackHomeLimits = SLACK_HOME_LIMITS
+) -> Target[SlackHomeLimits, scene.SlackHomeView, SlackHomeTarget, AdapterT]:
+    """Return a Slack App Home target realized by ``adapter``."""
+    return Target(SLACK_HOME_DIALECT, adapter, limits)
 
 
 __all__ = [
-    "SLACK_HOME_SDK343",
-    "SLACK_MESSAGE_SDK343",
-    "SLACK_MODAL_SDK343",
+    "SLACK_HOME_DIALECT",
+    "SLACK_MESSAGE_DIALECT",
+    "SLACK_MODAL_DIALECT",
+    "SlackHomeDialect",
+    "SlackMessageDialect",
+    "SlackModalDialect",
     "home",
     "message",
     "modal",

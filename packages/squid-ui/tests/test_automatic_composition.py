@@ -21,7 +21,7 @@ from squid_ui.presentation_state import PresentationState
 from tests.support.planning import retained_allocation
 
 V2 = components_v2_target(AdapterProfile(DiscordAdapter, "joint.discord", ">=1"))
-SLACK = squid_ui.ext.slack.message_target(adapter=AdapterProfile(SlackAdapter, "joint.slack", ">=1"))
+SLACK = squid_ui.ext.slack.message(adapter=AdapterProfile(SlackAdapter, "joint.slack", ">=1"))
 
 
 @pytest.mark.parametrize("target", [V2, SLACK, squid_ui.ext.html.target()], ids=["v2", "slack", "html"])

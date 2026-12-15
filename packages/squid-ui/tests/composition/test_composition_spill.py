@@ -22,8 +22,8 @@ from squid_ui.planning.target import AdapterProfile, Target
 DISCORD = AdapterProfile(DiscordAdapter, "spill.discord", "1")
 SLACK = AdapterProfile(SlackAdapter, "spill.slack", "1")
 SLACK_TARGETS: list[Target[Any, Any, Any, Any]] = [
-    squid_ui.ext.slack.message_target(adapter=SLACK),
-    squid_ui.ext.slack.home_target(adapter=SLACK),
+    squid_ui.ext.slack.message(adapter=SLACK),
+    squid_ui.ext.slack.home(adapter=SLACK),
 ]
 SMALL_TARGETS: list[Target[Any, Any, Any, Any]] = [
     components_v2_target(DISCORD, limits=V2Limits(total_text=9)),

@@ -25,7 +25,7 @@ document = ui.stack(
     ui.heading("Build review"),
     ui.paragraph("The submission is ready to review."),
 )
-planned = ui.planning.plan(document, target=slack.SLACK_MESSAGE_SDK343)
+planned = ui.planning.plan(document, target=slack.message())
 message = slack.MessageRenderer().draw(planned.scene, plan=planned)
 ```
 

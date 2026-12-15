@@ -56,7 +56,7 @@ from squid_ui.content.entity import ConversationType
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.slack import scene
 from squid_ui.ext.slack.adapter import (
-    SLACK_SDK_343_ADAPTER,
+    SLACK_SDK_ADAPTER,
     SlackAdapterCapability,
     SlackSdkProfile,
     require_slack_sdk_capability,
@@ -477,7 +477,7 @@ class _SlackRenderer[BodyT: scene.SlackBody, OutputT](Renderer[BodyT, OutputT]):
     def __init__(
         self,
         *,
-        adapter: SlackSdkProfile = SLACK_SDK_343_ADAPTER,
+        adapter: SlackSdkProfile = SLACK_SDK_ADAPTER,
         asset_resolver: AssetResolver | None = None,
     ) -> None:
         self.adapter = adapter

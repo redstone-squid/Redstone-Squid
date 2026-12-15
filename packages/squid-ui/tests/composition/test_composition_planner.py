@@ -21,7 +21,7 @@ from squid_ui.presentation_state import PresentationState
 from squid_ui.target_types import Axis
 
 V2 = components_v2_target(AdapterProfile(DiscordAdapter, "composition.discord", ">=1"))
-SLACK = squid_ui.ext.slack.message_target(adapter=AdapterProfile(SlackAdapter, "composition.slack", ">=1"))
+SLACK = squid_ui.ext.slack.message(adapter=AdapterProfile(SlackAdapter, "composition.slack", ">=1"))
 
 
 def test_failed_explicit_choice_is_not_a_claim_of_unsolvability() -> None:

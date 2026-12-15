@@ -21,7 +21,7 @@ async def _ignore(_event: object) -> None: ...
 
 
 ADAPTER = AdapterProfile(SlackAdapter, "tests.slack", ">=3.43,<4")
-MESSAGE = squid_ui.ext.slack.message_target(adapter=ADAPTER)
+MESSAGE = squid_ui.ext.slack.message(adapter=ADAPTER)
 
 
 async def _pressed(_event: ActionEvent) -> None: ...

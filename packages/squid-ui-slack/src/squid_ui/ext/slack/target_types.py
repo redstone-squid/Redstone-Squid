@@ -25,7 +25,3 @@ class SlackAdapter:
 
 class SlackSdkAdapter(SlackAdapter):
     """Marker for adapters implemented with the Slack Python SDK."""
-
-
-class SlackSdk343Adapter(SlackSdkAdapter):
-    """Marker for Squid's verified Slack Python SDK 3.43 adapter."""

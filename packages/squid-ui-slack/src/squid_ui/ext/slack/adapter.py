@@ -8,7 +8,7 @@ from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
 
 from squid_ui.errors import DrawInvariantError
-from squid_ui.ext.slack.target_types import SlackSdk343Adapter, SlackSdkAdapter
+from squid_ui.ext.slack.target_types import SlackSdkAdapter
 from squid_ui.planning.target import AdapterProfile, AdapterProfileView
 
 
@@ -28,9 +28,8 @@ SLACK_SDK_BEHAVIOR_CAPABILITIES = frozenset(
     }
 )
 
-# The public marker retains its original baseline; the renderer is verified through SDK 3.49.
-SLACK_SDK_343_ADAPTER = AdapterProfile(
-    SlackSdk343Adapter, "slack-sdk", ">=3.43,<3.50", SLACK_SDK_BEHAVIOR_CAPABILITIES, frontend="slack"
+SLACK_SDK_ADAPTER = AdapterProfile(
+    SlackSdkAdapter, "slack-sdk", ">=3.43,<3.50", SLACK_SDK_BEHAVIOR_CAPABILITIES, frontend="slack"
 )
 
 
@@ -83,7 +82,7 @@ def require_slack_sdk_capability(profile: SlackSdkProfile, capability: SlackAdap
 
 
 __all__ = [
-    "SLACK_SDK_343_ADAPTER",
+    "SLACK_SDK_ADAPTER",
     "SLACK_SDK_BEHAVIOR_CAPABILITIES",
     "SlackAdapterCapability",
     "SlackSdkProfile",

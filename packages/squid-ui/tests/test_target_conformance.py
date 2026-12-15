@@ -19,10 +19,8 @@ _TARGETS: dict[str, Callable[[], Any]] = {
     "html": lambda: squid_ui.ext.html.target(),
     "discord-v2": lambda: components_v2_target(AdapterProfile(DiscordAdapter, "conformance", ">=1")),
     "discord-classic": lambda: classic_target(AdapterProfile(DiscordAdapter, "conformance", ">=1")),
-    "slack-message": lambda: squid_ui.ext.slack.message_target(
-        adapter=AdapterProfile(SlackAdapter, "conformance", ">=1")
-    ),
-    "slack-home": lambda: squid_ui.ext.slack.home_target(adapter=AdapterProfile(SlackAdapter, "conformance", ">=1")),
+    "slack-message": lambda: squid_ui.ext.slack.message(adapter=AdapterProfile(SlackAdapter, "conformance", ">=1")),
+    "slack-home": lambda: squid_ui.ext.slack.home(adapter=AdapterProfile(SlackAdapter, "conformance", ">=1")),
 }
 
 

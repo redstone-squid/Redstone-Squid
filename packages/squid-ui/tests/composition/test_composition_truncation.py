@@ -24,8 +24,8 @@ from tests.support.planning import retained_allocation
 DISCORD = AdapterProfile(DiscordAdapter, "truncate.discord", "1")
 SLACK = AdapterProfile(SlackAdapter, "truncate.slack", "1")
 SLACK_TARGETS: list[Target[Any, Any, Any, Any]] = [
-    squid_ui.ext.slack.message_target(adapter=SLACK),
-    squid_ui.ext.slack.home_target(adapter=SLACK),
+    squid_ui.ext.slack.message(adapter=SLACK),
+    squid_ui.ext.slack.home(adapter=SLACK),
 ]
 TARGETS: list[Target[Any, Any, Any, Any]] = [
     components_v2_target(DISCORD, limits=V2Limits(total_text=10)),

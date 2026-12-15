@@ -27,8 +27,8 @@ TARGETS: list[Target[Any, Any, Any, Any]] = [
     components_v2_target(DISCORD),
     classic_target(DISCORD),
     squid_ui.ext.html.target(),
-    squid_ui.ext.slack.message_target(adapter=SLACK),
-    squid_ui.ext.slack.home_target(adapter=SLACK),
+    squid_ui.ext.slack.message(adapter=SLACK),
+    squid_ui.ext.slack.home(adapter=SLACK),
 ]
 CHROME = Chrome(slot_count=lambda count, capacity: f"Seats {count}/{capacity}", full="No seats", waitlist="Queue")
 SLOTS = (

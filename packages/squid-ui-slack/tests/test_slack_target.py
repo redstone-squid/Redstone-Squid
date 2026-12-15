@@ -31,9 +31,9 @@ SLACK_TEST_ADAPTER = AdapterProfile(
 @pytest.mark.parametrize(
     ("target", "target_id", "body_type", "blocks"),
     [
-        (slack.message_target(adapter=SLACK_TEST_ADAPTER), "slack.block-kit.message", slack_scene.SlackMessage, 50),
-        (slack.modal_target(adapter=SLACK_TEST_ADAPTER), "slack.block-kit.modal", slack_scene.SlackModalView, 100),
-        (slack.home_target(adapter=SLACK_TEST_ADAPTER), "slack.block-kit.home", slack_scene.SlackHomeView, 100),
+        (slack.message(adapter=SLACK_TEST_ADAPTER), "slack.block-kit.message", slack_scene.SlackMessage, 50),
+        (slack.modal(adapter=SLACK_TEST_ADAPTER), "slack.block-kit.modal", slack_scene.SlackModalView, 100),
+        (slack.home(adapter=SLACK_TEST_ADAPTER), "slack.block-kit.home", slack_scene.SlackHomeView, 100),
     ],
 )
 def test_slack_target_identity(target, target_id: str, body_type: type, blocks: int) -> None:
@@ -44,7 +44,7 @@ def test_slack_target_identity(target, target_id: str, body_type: type, blocks: 
 
 
 def test_slack_target_reservation_changes_capacity_and_fingerprint() -> None:
-    target = slack.message_target(adapter=SLACK_TEST_ADAPTER)
+    target = slack.message(adapter=SLACK_TEST_ADAPTER)
     reserved = target.reserve(ResourceCost({SlackAxis.BLOCKS: 7}))
 
     assert reserved.capacity(SlackAxis.BLOCKS) == 43
@@ -52,15 +52,15 @@ def test_slack_target_reservation_changes_capacity_and_fingerprint() -> None:
 
 
 def test_slack_target_rejects_unknown_reservation_axes() -> None:
-    target = slack.message_target(adapter=SLACK_TEST_ADAPTER)
+    target = slack.message(adapter=SLACK_TEST_ADAPTER)
 
     with pytest.raises(LayoutInvariantError, match="no reservable resource"):
         target.reserve(ResourceCost({Axis.COMPONENTS: 1}))
 
 
 def test_slack_target_fingerprint_covers_local_limits() -> None:
-    target = slack.message_target(adapter=SLACK_TEST_ADAPTER)
-    changed = slack.message_target(
+    target = slack.message(adapter=SLACK_TEST_ADAPTER)
+    changed = slack.message(
         adapter=SLACK_TEST_ADAPTER,
         limits=replace(slack.SLACK_MESSAGE_LIMITS, fallback_text=39999),
     )

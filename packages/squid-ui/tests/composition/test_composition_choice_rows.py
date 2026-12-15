@@ -22,8 +22,8 @@ TARGETS: list[Target[Any, Any, Any, Any]] = [
     components_v2_target(DISCORD),
     classic_target(DISCORD),
     squid_ui.ext.html.target(),
-    squid_ui.ext.slack.message_target(adapter=SLACK),
-    squid_ui.ext.slack.home_target(adapter=SLACK),
+    squid_ui.ext.slack.message(adapter=SLACK),
+    squid_ui.ext.slack.home(adapter=SLACK),
 ]
 IDENTITY = OccurrenceId(("root", "board"))
 
