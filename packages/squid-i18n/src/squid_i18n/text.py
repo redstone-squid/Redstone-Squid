@@ -80,13 +80,13 @@ def _binding_key(value: object) -> tuple[object, ...]:
 @dataclass(frozen=True, slots=True, eq=False)
 class _Translation:
     declaration: Declaration
-    bindings: Mapping[str, object]
+    bindings: tuple[tuple[str, object], ...]
     markdown: bool
     selected_attribute: str | None = None
 
     def _identity(self) -> tuple[object, ...]:
         # Bindings always follow the declaration's slot order.
-        values = tuple(_binding_key(value) for value in self.bindings.values())
+        values = tuple(_binding_key(value) for _, value in self.bindings)
         return self.declaration, values, self.markdown, self.selected_attribute
 
     @override
@@ -241,7 +241,7 @@ class Text:
         for part in self._parts:
             match part:
                 case _Translation():
-                    if not all(stable(value) for value in part.bindings.values()):
+                    if not all(stable(value) for _, value in part.bindings):
                         return False
                 case _Markdown():
                     if not all(stable(value) for value in part.parts):
@@ -293,7 +293,7 @@ class Text:
     @property
     def bindings(self) -> Mapping[str, object]:
         part = self._parts[0] if len(self._parts) == 1 else None
-        return part.bindings if isinstance(part, _Translation) else MappingProxyType({})
+        return MappingProxyType(dict(part.bindings) if isinstance(part, _Translation) else {})
 
     def attribute(self, name: LiteralString) -> Text:
         part = self._parts[0] if len(self._parts) == 1 else None
@@ -395,7 +395,7 @@ def _translate(template: Template | str, key: str | None, *, markdown: bool) -> 
             msg = f"Conflicting captured values for {slot.name}"
             raise DeclarationError(msg)
         bindings[slot.name] = value
-    return Text._from_parts((_Translation(declaration, MappingProxyType(bindings), markdown),))
+    return Text._from_parts((_Translation(declaration, tuple(bindings.items()), markdown),))
 
 
 def plain(value: object) -> Text:

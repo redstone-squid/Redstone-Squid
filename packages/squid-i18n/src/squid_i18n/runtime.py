@@ -116,7 +116,7 @@ def compile_catalog(locale: str, resources: tuple[str, ...]) -> CompiledFtl:
 
 def _arguments(message: text._Translation, localization: text.Localization) -> dict[str, object]:
     args: dict[str, object] = {}
-    for name, value in message.bindings.items():
+    for name, value in message.bindings:
         if isinstance(value, text.Text):
             resolved = text.resolve_text(value, localization)
             parts = (tree.Node("sequence", children=resolved.nodes),)
