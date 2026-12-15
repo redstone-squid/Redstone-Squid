@@ -4,7 +4,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from contextvars import ContextVar
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any
 
@@ -13,8 +13,7 @@ from squid_reactivity.subscriptions import Subscriptions
 from squid_reactivity.topics import DependencyAddress
 from squid_ui import chrome
 from squid_ui._placements import PlacementScopes
-from squid_ui.authoring.semantic import ComponentPlacement, Document, LayoutNode
-from squid_ui.authoring.traversal import map_layout_children
+from squid_ui.authoring.semantic import Document
 from squid_ui.content.text import current_localization
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
@@ -478,34 +477,13 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             self._release_unused_claims(set(tree.components.values()))
             self._cache.adopt(tree, incremental=incremental)
             self.placements.retain(tree.components)
-        self.queries.publish(self._query_tree(tree, document) if document is not None else tree)
+        self.queries.publish(tree.with_query_nodes(document.children) if document is not None else tree)
         self._lifecycle.show_added(desired)
         if self.closed:
             return
         if self.revision == rendered_revision:
             self._cache.remember(tree, self.revision)
         self.dirty = self.revision != rendered_revision
-
-    def _query_tree(
-        self, tree: ComponentTree[RenderTargetT], document: Document[RenderTargetT]
-    ) -> ComponentTree[RenderTargetT]:
-        nodes = {"$": document.children}
-
-        def collect(node: LayoutNode[RenderTargetT], path: str) -> tuple[LayoutNode[RenderTargetT], ...]:
-            if isinstance(node, ComponentPlacement) and node.placement not in nodes:
-                children = node.children
-                while (
-                    len(children) == 1
-                    and isinstance(children[0], ComponentPlacement)
-                    and children[0].placement == node.placement
-                ):
-                    children = children[0].children
-                nodes[node.placement] = children
-            return (map_layout_children(node, path, collect),)
-
-        for i, node in enumerate(document.children):
-            collect(node, str(i))
-        return replace(tree, query_nodes=nodes)
 
     def check_service_wait(self) -> None:
         """Reject a caller whose own service run would be included in shutdown."""

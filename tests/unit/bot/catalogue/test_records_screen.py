@@ -23,7 +23,7 @@ from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.suggestions.domain import Suggestion
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, delivered_to, message_harness, stage
-from squid_ui.testing import RecordingResponder, labels, press, press_event, submit, submit_event
+from squid_ui.testing import RecordingResponder, labels, press, press_event, render_tree, submit, submit_event
 from tests.support.acting import ActorBound
 from tests.support.catalogue import catalogue_name
 from tests.support.discord import FakeClient, make_layout_bot
@@ -123,7 +123,7 @@ async def test_records_use_tabs_and_browsers_for_diagnostics() -> None:
     assert screen._gaps is not None
     assert screen._titles is not None
     assert screen._tabs is not None
-    assert {"Missing evidence", "Unrecognised titles", "Recompute"} <= set(labels(screen._tabs.render()))
+    assert {"Missing evidence", "Unrecognised titles", "Recompute"} <= set(labels(render_tree(screen._tabs)))
 
 
 async def test_lookup_requests_a_structured_opening() -> None:

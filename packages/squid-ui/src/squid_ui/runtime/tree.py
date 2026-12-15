@@ -5,14 +5,15 @@ lifetime and reconciles candidate trees only after successful delivery.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
-from typing import Any, Generic
+from typing import Any, Generic, Self
 
 from squid_reactivity import Dependencies
 from squid_reactivity.resources import AsyncBinding, PendingMode
 from squid_reactivity.topics import DependencyAddress
-from squid_ui.authoring.semantic import LayoutNode
+from squid_ui.authoring.semantic import ComponentPlacement, LayoutNode
+from squid_ui.authoring.traversal import map_layout_children
 from squid_ui.content.assets import Asset
 from squid_ui.context_keys import ContextKey
 from squid_ui.runtime.async_bindings import async_render_policy
@@ -71,6 +72,28 @@ class ComponentTree(QueryIndexOwner, Generic[RenderTargetT, ContextT]):  # noqa:
         object.__setattr__(self, "deferred_paths", MappingProxyType(dict(self.deferred_paths)))
         object.__setattr__(self, "components", MappingProxyType(dict(self.components)))
         object.__setattr__(self, "authored_nodes", MappingProxyType(dict(self.authored_nodes)))
+
+    def with_query_nodes(self, roots: tuple[LayoutNode[RenderTargetT, ContextT], ...]) -> Self:
+        """Index the expanded placements, including visible Suspense fallbacks."""
+        nodes = {"$": roots}
+
+        def collect(
+            node: LayoutNode[RenderTargetT, ContextT], path: str
+        ) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
+            if isinstance(node, ComponentPlacement) and node.placement not in nodes:
+                children = node.children
+                while (
+                    len(children) == 1
+                    and isinstance(children[0], ComponentPlacement)
+                    and children[0].placement == node.placement
+                ):
+                    children = children[0].children
+                nodes[node.placement] = children
+            return (map_layout_children(node, path, collect),)
+
+        for i, node in enumerate(roots):
+            collect(node, str(i))
+        return replace(self, query_nodes=nodes)
 
     def pending_bindings(self, mode: PendingMode) -> tuple[AsyncBinding[object], ...]:
         """Return the observed async bindings still pending that present ``mode`` while pending."""

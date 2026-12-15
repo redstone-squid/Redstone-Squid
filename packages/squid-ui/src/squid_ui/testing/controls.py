@@ -21,7 +21,7 @@ def control(tree: Tree, key: str) -> Action:
 def _render_control[T](component: AnyComponent, kind: type[T], key: str) -> tuple[T, InteractionScope]:
     """Resolve the same owner as a planned control without mounting the component."""
     tree = render_component_tree(component)
-    match = query(tree, select(kind).qualified_key(key)).one()
+    match = query(tree.with_query_nodes(tree.nodes), select(kind).qualified_key(key)).one()
     assert match.owner is not None
     placements = PlacementScopes()
     placements.select(tree.components)
