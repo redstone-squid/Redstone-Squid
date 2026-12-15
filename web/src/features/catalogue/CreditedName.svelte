@@ -19,7 +19,7 @@
   import CreatorBuilds from "./CreatorBuilds.svelte";
   import CreatorRecords from "./CreatorRecords.svelte";
   import type { BuildsState, BuildView } from "./builds-route";
-  import { creatorHref } from "./presentation";
+  import { creatorHref, linkPreview } from "./presentation";
 
   /**
    * The builds credited under a name and whose they are. A name is a label, not a person: it
@@ -117,7 +117,11 @@
     <Layout pattern="cluster" gap="xs">
       <Avatar src={soleOwner.avatar_url} name={soleOwner.name} size="sm" />
       <Text
-        ><Link href={creatorHref(soleOwner)} variant="standalone">{soleOwner.name}</Link>
+        ><Link
+          href={creatorHref(soleOwner)}
+          hoverCard={linkPreview.creator(soleOwner)}
+          variant="standalone">{soleOwner.name}</Link
+        >
         <span class="text-fg-muted">{m.creditedNameSoleOwner({ name: summary.name })}</span></Text
       >
     </Layout>
@@ -157,8 +161,10 @@
         ]}
       />
       {#if selected !== undefined}
-        <Link href={creatorHref(selected)} variant="standalone"
-          >{m.creditedNameOwnerProfile({ name: selected.name })}</Link
+        <Link
+          href={creatorHref(selected)}
+          hoverCard={linkPreview.creator(selected)}
+          variant="standalone">{m.creditedNameOwnerProfile({ name: selected.name })}</Link
         >
       {/if}
     </Layout>

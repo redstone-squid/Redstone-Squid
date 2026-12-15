@@ -34,7 +34,7 @@
   import CreatorBuilds from "./CreatorBuilds.svelte";
   import CreatorRecords from "./CreatorRecords.svelte";
   import type { BuildsState, BuildView } from "./builds-route";
-  import { creatorHref, creditedNameHref } from "./presentation";
+  import { creatorHref, creditedNameHref, linkPreview } from "./presentation";
 
   /**
    * An account's profile: who they are, counts that jump to the sections, a sidebar of
@@ -238,7 +238,11 @@
           <Layout as="ul" pattern="cluster" gap="xs">
             {#each aliases as alias (alias.name)}
               <li>
-                <Link href={creditedNameHref(alias.name)} variant="standalone">{alias.name}</Link>
+                <Link
+                  href={creditedNameHref(alias.name)}
+                  hoverCard={linkPreview.creator({ name: alias.name, account_id: null })}
+                  variant="standalone">{alias.name}</Link
+                >
               </li>
             {/each}
           </Layout>
@@ -263,7 +267,11 @@
             <Layout as="li" pattern="cluster" gap="xs" wrap={false}>
               <Avatar name={person.name} size="sm" />
               <Layout pattern="stack" gap="none">
-                <Link href={creatorHref(person)} variant="standalone">{person.name}</Link>
+                <Link
+                  href={creatorHref(person)}
+                  hoverCard={linkPreview.creator(person)}
+                  variant="standalone">{person.name}</Link
+                >
                 <Text size="sm" tone="muted"
                   >{m.creatorSharedBuilds({ count: person.shared_builds })}</Text
                 >
