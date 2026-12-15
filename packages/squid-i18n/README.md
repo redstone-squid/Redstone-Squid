@@ -15,5 +15,5 @@ formatted = md_tr(t"build-count-formatted = **{NUMBER(count)}** builds")
 Both `tr` and `md_tr` return deferred `Text`. Use `tr` for plain text and `md_tr`
 for Markdown. Interpolated strings remain literal in both.
 
-Messages resolve only when a reader's localization is available. See the repository's
-`docs/i18n.md` for authoring, extraction, catalog validation, and translation updates.
+Use literal options in `NUMBER` and `DATETIME` so `squid-i18n check` can validate
+them without running Python declarations. See [the translation guide](../../docs/i18n.md).

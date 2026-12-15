@@ -1,10 +1,12 @@
 """Typed formatting expressions captured by a message's Python template."""
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from squid_i18n.errors import DeclarationError
 
@@ -46,9 +48,6 @@ def NUMBER(
     ):
         msg = "NUMBER requires a finite value"
         raise DeclarationError(msg)
-    if style not in ("decimal", "percent", "currency") or (style == "currency" and not currency):
-        msg = "Currency formatting requires a currency code"
-        raise DeclarationError(msg)
     options: dict[str, Option | None] = {
         "style": style,
         "currency": currency,
@@ -60,39 +59,7 @@ def NUMBER(
         "minimumSignificantDigits": minimum_significant_digits,
         "maximumSignificantDigits": maximum_significant_digits,
     }
-    for name, option in options.items():
-        if (
-            "Digits" in name
-            and option is not None
-            and (isinstance(option, bool) or not isinstance(option, int) or option < 0)
-        ):
-            msg = "Digit options must be nonnegative integers"
-            raise DeclarationError(msg)
-    if any(
-        value is not None and value < 1
-        for value in (
-            minimum_integer_digits,
-            minimum_significant_digits,
-            maximum_significant_digits,
-        )
-    ):
-        msg = "Integer and significant digit options must be positive"
-        raise DeclarationError(msg)
-    if (
-        minimum_fraction_digits is not None
-        and maximum_fraction_digits is not None
-        and minimum_fraction_digits > maximum_fraction_digits
-    ):
-        msg = "Minimum fraction digits exceed maximum fraction digits"
-        raise DeclarationError(msg)
-    if (
-        minimum_significant_digits is not None
-        and maximum_significant_digits is not None
-        and minimum_significant_digits > maximum_significant_digits
-    ):
-        msg = "Minimum significant digits exceed maximum significant digits"
-        raise DeclarationError(msg)
-    return NumberExpression(value, tuple((key, option) for key, option in options.items() if option is not None))
+    return NumberExpression(value, checked_options("NUMBER", options))
 
 
 def DATETIME(
@@ -112,22 +79,81 @@ def DATETIME(
     if time_style is not None and not isinstance(value, datetime):
         msg = "A time style requires a datetime"
         raise DeclarationError(msg)
-    options = (("dateStyle", date_style), ("timeStyle", time_style), ("timeZone", time_zone))
-    return DateTimeExpression(value, tuple((key, option) for key, option in options if option is not None))
+    options = {"dateStyle": date_style, "timeStyle": time_style, "timeZone": time_zone}
+    return DateTimeExpression(value, checked_options("DATETIME", options))
 
 
 OPTION_NAMES = {
-    "style": "style",
-    "currency": "currency",
-    "currency_display": "currencyDisplay",
-    "use_grouping": "useGrouping",
-    "minimum_integer_digits": "minimumIntegerDigits",
-    "minimum_fraction_digits": "minimumFractionDigits",
-    "maximum_fraction_digits": "maximumFractionDigits",
-    "minimum_significant_digits": "minimumSignificantDigits",
-    "maximum_significant_digits": "maximumSignificantDigits",
-    "date_style": "dateStyle",
-    "time_style": "timeStyle",
-    "time_zone": "timeZone",
+    "NUMBER": {
+        "style": "style",
+        "currency": "currency",
+        "currency_display": "currencyDisplay",
+        "use_grouping": "useGrouping",
+        "minimum_integer_digits": "minimumIntegerDigits",
+        "minimum_fraction_digits": "minimumFractionDigits",
+        "maximum_fraction_digits": "maximumFractionDigits",
+        "minimum_significant_digits": "minimumSignificantDigits",
+        "maximum_significant_digits": "maximumSignificantDigits",
+    },
+    "DATETIME": {"date_style": "dateStyle", "time_style": "timeStyle", "time_zone": "timeZone"},
 }
 DEVELOPER_OPTIONS = frozenset({"style", "currency", "timeZone"})
+
+
+def checked_options(function: str, options: Mapping[str, Option | None]) -> tuple[tuple[str, Option], ...]:
+    """Validate literal formatting options independently of the captured value."""
+    if not options:
+        return ()
+    if function == "DATETIME":
+        for name in ("dateStyle", "timeStyle"):
+            if options.get(name) not in (None, "full", "long", "medium", "short"):
+                msg = f"Invalid {name}: {options[name]}"
+                raise DeclarationError(msg)
+        zone = options.get("timeZone")
+        if zone is not None:
+            if not isinstance(zone, str):
+                msg = "timeZone requires an IANA time zone name"
+                raise DeclarationError(msg)
+            try:
+                ZoneInfo(zone)
+            except (ValueError, ZoneInfoNotFoundError) as error:
+                msg = f"Unknown time zone: {zone}"
+                raise DeclarationError(msg) from error
+    else:
+        _check_number_options(options)
+    return tuple((key, option) for key, option in options.items() if option is not None)
+
+
+def _check_number_options(options: Mapping[str, Option | None]) -> None:
+    style = options.get("style", "decimal")
+    if style not in ("decimal", "percent", "currency"):
+        msg = f"Invalid numeric style: {style}"
+        raise DeclarationError(msg)
+    currency = options.get("currency")
+    if (style == "currency" or currency is not None) and (not isinstance(currency, str) or not currency.strip()):
+        msg = "Currency formatting requires a currency code"
+        raise DeclarationError(msg)
+    if options.get("currencyDisplay") not in (None, "symbol", "code", "name"):
+        msg = "currencyDisplay must be symbol, code or name"
+        raise DeclarationError(msg)
+    grouping = options.get("useGrouping")
+    if grouping is not None and not isinstance(grouping, bool):
+        msg = "useGrouping must be a boolean"
+        raise DeclarationError(msg)
+    digits: dict[str, int] = {}
+    for name, option in options.items():
+        if option is None or not name.endswith("Digits"):
+            continue
+        if isinstance(option, bool) or not isinstance(option, int) or option < 0:
+            msg = f"{name} must be a nonnegative integer"
+            raise DeclarationError(msg)
+        if option == 0 and not name.endswith("FractionDigits"):
+            msg = f"{name} must be positive"
+            raise DeclarationError(msg)
+        digits[name] = option
+    for kind in ("Fraction", "Significant"):
+        minimum = digits.get(f"minimum{kind}Digits")
+        maximum = digits.get(f"maximum{kind}Digits")
+        if minimum is not None and maximum is not None and minimum > maximum:
+            msg = f"minimum{kind}Digits exceeds maximum{kind}Digits"
+            raise DeclarationError(msg)

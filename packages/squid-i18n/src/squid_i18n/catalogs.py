@@ -13,7 +13,7 @@ from fluent.syntax.visitor import Visitor
 
 from squid_i18n.compiler import Declaration, compile_template, parse_resource
 from squid_i18n.errors import CatalogError, DeclarationError
-from squid_i18n.expressions import DEVELOPER_OPTIONS
+from squid_i18n.expressions import DEVELOPER_OPTIONS, OPTION_NAMES, Option, checked_options
 from squid_i18n.runtime import compile_catalog
 
 
@@ -107,10 +107,10 @@ def english_catalog(found: Iterable[LocatedDeclaration], supplemental: tuple[str
 
 
 class _Dependencies(Visitor):
-    def __init__(self) -> None:
+    def __init__(self, key: str) -> None:
+        self.key = key
         self.variables: set[str] = set()
         self.references: set[str] = set()
-        self.functions: list[ast.FunctionReference] = []
 
     def visit_VariableReference(self, node: ast.VariableReference) -> None:
         self.variables.add(node.id.name)
@@ -124,7 +124,31 @@ class _Dependencies(Visitor):
             self.visit(node.arguments)
 
     def visit_FunctionReference(self, node: ast.FunctionReference) -> None:
-        self.functions.append(node)
+        function = node.id.name
+        if function not in OPTION_NAMES:
+            msg = f"{self.key}: unsupported function {function}"
+            raise CatalogError(msg)
+        options: dict[str, Option] = {}
+        for argument in node.arguments.named:
+            name = argument.name.name
+            if name in DEVELOPER_OPTIONS or name not in OPTION_NAMES[function].values():
+                msg = f"{self.key}: {function} option {name} cannot be set in Fluent"
+                raise CatalogError(msg)
+            if isinstance(argument.value, ast.NumberLiteral):
+                # Fluent encodes booleans as 0 or 1.
+                try:
+                    value = int(argument.value.value)
+                except ValueError as error:
+                    msg = f"{self.key}: expected an integer for {name}"
+                    raise CatalogError(msg) from error
+                options[name] = bool(value) if name == "useGrouping" and value in (0, 1) else value
+            else:
+                options[name] = argument.value.parse()["value"]
+        try:
+            checked_options(function, options)
+        except DeclarationError as error:
+            msg = f"{self.key}: {error}"
+            raise CatalogError(msg) from error
         self.visit(node.arguments)
 
 
@@ -141,17 +165,9 @@ def validate(locale: str, resources: tuple[str, ...], declarations: Iterable[Dec
             for name, pattern in patterns:
                 if pattern is None:
                     continue
-                dependency = _Dependencies()
+                dependency = _Dependencies(name)
                 dependency.visit(pattern)
                 dependencies[name] = dependency
-                for function in dependency.functions:
-                    if function.id.name not in {"NUMBER", "DATETIME"}:
-                        msg = f"{name}: unsupported function {function.id.name}"
-                        raise CatalogError(msg)
-                    forbidden = {option.name.name for option in function.arguments.named} & DEVELOPER_OPTIONS
-                    if forbidden:
-                        msg = f"{name}: developer options cannot be changed in Fluent: {sorted(forbidden)}"
-                        raise CatalogError(msg)
 
     # Compilation already rejects reference cycles. Shared messages and
     # attributes only need their transitive variables computed once per catalog.

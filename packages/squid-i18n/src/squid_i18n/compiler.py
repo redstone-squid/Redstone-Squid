@@ -10,7 +10,7 @@ from fluent.syntax import FluentParser, FluentSerializer, ast
 from fluent.syntax.visitor import Transformer, Visitor
 
 from squid_i18n.errors import CatalogError, DeclarationError
-from squid_i18n.expressions import DEVELOPER_OPTIONS, OPTION_NAMES, Option
+from squid_i18n.expressions import DEVELOPER_OPTIONS, OPTION_NAMES, Option, checked_options
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,30 +75,32 @@ def expression_slot(expression: str) -> Slot:
         alias = _leaf(node)
         node = node.value
     function = node.func.id if isinstance(node, py_ast.Call) and isinstance(node.func, py_ast.Name) else None
-    if function not in {"NUMBER", "DATETIME"}:
+    if function is None or function not in OPTION_NAMES:
         return Slot(alias or _leaf(node))
     assert isinstance(node, py_ast.Call)
     if len(node.args) != 1:
         msg = "Formatting constructors require exactly one named value"
         raise DeclarationError(msg)
-    options: list[tuple[str, Option]] = []
+    names = OPTION_NAMES[function]
+    options: dict[str, Option | None] = {}
     for keyword in node.keywords:
-        allowed = {"date_style", "time_style", "time_zone"}
-        if function == "NUMBER":
-            allowed = OPTION_NAMES.keys() - allowed
-        if keyword.arg not in allowed:
+        if keyword.arg not in names:
             msg = f"Unknown {function} option: {keyword.arg}"
+            raise DeclarationError(msg)
+        name = names[keyword.arg]
+        if name in options:
+            msg = f"Duplicate {function} option: {keyword.arg}"
             raise DeclarationError(msg)
         try:
             value = py_ast.literal_eval(keyword.value)
         except (ValueError, TypeError) as error:
             msg = "Formatting options must be literal values"
             raise DeclarationError(msg) from error
-        if not isinstance(value, str | int | bool):
-            msg = "Formatting options must be string, integer, or boolean literals"
+        if value is not None and not isinstance(value, str | int | bool):
+            msg = "Formatting options must be strings, integers, booleans or None"
             raise DeclarationError(msg)
-        options.append((OPTION_NAMES[keyword.arg], value))
-    return Slot(alias or _leaf(node.args[0]), function, tuple(options))
+        options[name] = value
+    return Slot(alias or _leaf(node.args[0]), function, checked_options(function, options))
 
 
 class _BindSlots(Transformer):
