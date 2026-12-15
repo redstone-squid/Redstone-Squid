@@ -1682,8 +1682,9 @@ creator-record-builds = 保持纪录的作品
 creator-preview-builds = { $count ->
    *[other] { NUMBER($count) } 个作品
 }
-creator-preview-record-builds = { $count ->
-   *[other] 其中 { NUMBER($count) } 个保持纪录
+creator-preview-years = { $from }–{ $until } 年
+creator-preview-more-records = { $count ->
+   *[other] 另有 { NUMBER($count) } 项纪录
 }
 creator-unnamed = 未命名创作者
 creator-hidden = 已隐藏的资料

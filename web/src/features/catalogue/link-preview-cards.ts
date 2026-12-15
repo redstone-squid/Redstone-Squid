@@ -26,6 +26,7 @@ export type LinkPreview =
       kind: "creator";
       name: string;
       avatar: string | null;
+      pronouns: string | null;
       bio: string | null;
       stats: CreatorStats;
     };
@@ -62,11 +63,19 @@ async function load(
       if (profile.hidden) return null;
       const name = profile.display_name;
       if (name == null) return null;
-      return { kind, name, avatar: profile.avatar_url ?? null, bio: profile.bio ?? null, stats };
+      return {
+        kind,
+        name,
+        avatar: profile.avatar_url ?? null,
+        pronouns: profile.pronouns ?? null,
+        bio: profile.bio ?? null,
+        stats,
+      };
     }
     case "name": {
       const summary = unwrap(await creatorNameSummary({ client, query: { name: value } }));
-      return { kind: "creator", name: summary.name, avatar: null, bio: null, stats: summary.stats };
+      const { name, stats } = summary;
+      return { kind: "creator", name, avatar: null, pronouns: null, bio: null, stats };
     }
   }
 }
