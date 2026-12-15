@@ -3,6 +3,8 @@
   // The PWA build and Astro script src attributes are entry points knip cannot follow.
   "entry": [
     "src/sw.ts",
+    // Generated modules import the formatters used in each catalogue.
+    "src/locales/*.gen.ts",
     "public/pagination-transition.js",
     "src/layouts/register-service-worker.ts",
     "src/layouts/browser-telemetry.ts",
