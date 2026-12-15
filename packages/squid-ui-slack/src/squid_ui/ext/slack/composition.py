@@ -450,7 +450,9 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                         violations.extend(_attributed(identity, BlockAudit(limits).blocks((row,))))
                         prepared_blocks[start:] = [row]
                 case DownloadRealization() as download:
-                    label = text(download.label or resolve_text(context.chrome.download, context.localization).nodes)
+                    label = text(download.label) or ""
+                    if not label.strip():
+                        label = resolve_text(context.chrome.download, context.localization).plain()
                     if download.spoiler:
                         violations.append(UnsupportedCapability(identity, "Slack download spoilers"))
                     uses.append(SharedUse.attachment(download.asset))
@@ -458,7 +460,7 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                         scene.SlackActions(
                             (
                                 scene.SlackButton(
-                                    scene.SlackText(label or "", scene.SlackTextKind.PLAIN),
+                                    scene.SlackText(label, scene.SlackTextKind.PLAIN),
                                     asset=scene.Asset.from_source(download.asset),
                                 ),
                             )

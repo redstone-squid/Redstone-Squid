@@ -411,19 +411,23 @@ class _Drawer[BodyT: scene.SlackBody]:
     def fallback_text(self, text: str, limit: int) -> str:
         # The host can replace a stored URL during drawing. Append each final
         # destination once without truncating links or displacing planned text.
-        if not self._downloads:
+        remaining = limit - len(text)
+        if not self._downloads or remaining <= 0:
             return text
         lines = [text] if text else []
-        remaining = limit - len(text)
+        # Direct URL buttons already include the escaped URL on its own line.
+        seen = set(text.splitlines())
         for caption, url in self._downloads.values():
-            label = escape(caption, quote=False)
             destination = escape(url, quote=False)
-            if text != label:
-                destination = f"{label} · {destination}"
-            cost = len(destination) + bool(lines)
-            if cost <= remaining:
-                lines.append(destination)
-                remaining -= cost
+            available = remaining - bool(lines)
+            if destination in seen or len(destination) > available:
+                continue
+            seen.add(destination)
+            label = escape(caption, quote=False)
+            labelled = f"{label} · {destination}"
+            line = labelled if text != label and len(labelled) <= available else destination
+            lines.append(line)
+            remaining = available - len(line)
         return "\n".join(lines)
 
 
