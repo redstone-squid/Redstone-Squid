@@ -19,6 +19,9 @@ class ChoiceOption[ValueT]:
     emoji: EmojiLike | None = None
 
     def __post_init__(self) -> None:
+        if not self.key:
+            message = "ChoiceOption needs a nonempty key. An empty string means no answer."
+            raise ValueError(message)
         object.__setattr__(self, "emoji", normalize_emoji(self.emoji))
 
 
