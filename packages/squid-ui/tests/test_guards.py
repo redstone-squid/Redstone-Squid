@@ -65,14 +65,14 @@ async def test_rate_limit_admits_a_burst_then_reports_the_oldest_press_expiring(
     assert (await _decision(guard, _event(), ledger)).allowed
 
 
-async def test_permission_defaults_to_chromeless_denial() -> None:
+async def test_when_awaits_the_predicate_and_preserves_the_denial_reason() -> None:
     ledger = _ledger(testing.ManualClock())
 
     async def never(event: ui.ActionEvent) -> bool:
         del event
         return False
 
-    verdict = await _decision(guards.permission(never), _event(), ledger)
+    verdict = await _decision(guards.when(never), _event(), ledger)
     assert not verdict.allowed
     assert verdict.reason is None
-    assert (await _decision(guards.permission(never, reason="Mods only."), _event(), ledger)).reason == "Mods only."
+    assert (await _decision(guards.when(never, reason="Mods only."), _event(), ledger)).reason == "Mods only."

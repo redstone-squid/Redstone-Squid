@@ -12,7 +12,7 @@ import discord
 from squid_ui.content.text import TextLike
 from squid_ui.ext.discord.actions import _responder
 from squid_ui.interactions import ActionEvent
-from squid_ui.interactions.guards import Guard, permission
+from squid_ui.interactions.guards import Guard, when
 
 
 def requires_role(role_id: int | AbstractSet[int], *, reason: TextLike | None = None) -> Guard:
@@ -23,23 +23,22 @@ def requires_role(role_id: int | AbstractSet[int], *, reason: TextLike | None = 
     """
     wanted = frozenset({role_id} if isinstance(role_id, int) else role_id)
 
-    async def check(event: ActionEvent) -> bool:
+    def check(event: ActionEvent) -> bool:
         member = _responder(event).interaction.user
         if not isinstance(member, discord.Member):
             return False
         return any(role.id in wanted for role in member.roles)
 
-    return permission(check, reason=reason)
+    return when(check, reason=reason)
 
 
-def requires(check: Callable[[discord.Interaction], Awaitable[bool]], *, reason: TextLike | None = None) -> Guard:
-    """Admit while an asynchronous check over the raw interaction passes.
+def requires(
+    check: Callable[[discord.Interaction], bool | Awaitable[bool]], *, reason: TextLike | None = None
+) -> Guard:
+    """Admit while a check over the raw interaction passes.
 
     The escape hatch for facts no portable guard can name — channel permissions, a guild
     setting, an audit-log lookup.
     """
 
-    async def portable(event: ActionEvent) -> bool:
-        return await check(_responder(event).interaction)
-
-    return permission(portable, reason=reason)
+    return when(lambda event: check(_responder(event).interaction), reason=reason)

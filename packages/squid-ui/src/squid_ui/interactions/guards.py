@@ -14,6 +14,7 @@ starts a fresh one. See `docs/plans/squid-ui-redesign/64-challenged-admission.md
 """
 
 import asyncio
+import math
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
@@ -233,11 +234,8 @@ CHALLENGE = GuardKind[int]("challenge")
 def approvals(ledger: GuardLedger, actor: str, *, key: str | None = None) -> GuardKey[int]:
     """Where this action's outstanding approvals for one actor are counted.
 
-    The contract between a challenging guard and the frontend: the frontend increments this
-    when the actor approves, and each challenging guard in the resumed pass consumes one.
-    A counter rather than a flag, so a chain holding two challenging guards converges — the
-    pass that ends in the second challenge is discarded, so the first guard's approval is
-    still there when the second one is answered.
+    Each challenging guard consumes one approval on a resumed pass. The host
+    supplies the total so the first approval survives a second challenge.
     """
     return ledger.bucket(CHALLENGE, per=GuardScope.ACTOR, actor=actor, key=key)
 
@@ -271,23 +269,13 @@ class _Cooldown:
 @dataclass(frozen=True, slots=True)
 class _When:
     predicate: Callable[[ActionEvent], bool | Awaitable[bool]]
-    reason: TextLike
+    reason: TextLike | None
 
     async def admit(self, event: ActionEvent, ledger: GuardLedger) -> GuardDecision:
         del ledger
         decision = self.predicate(event)
         allowed = await decision if isawaitable(decision) else decision
         return ADMIT if allowed else deny(self.reason)
-
-
-@dataclass(frozen=True, slots=True)
-class _Permission:
-    check: Callable[[ActionEvent], Awaitable[bool]]
-    reason: TextLike | None
-
-    async def admit(self, event: ActionEvent, ledger: GuardLedger) -> GuardDecision:
-        del ledger
-        return ADMIT if await self.check(event) else deny(self.reason)
 
 
 _ONCE = GuardKind[bool]("once")
@@ -381,17 +369,15 @@ def cooldown(seconds: float, *, per: GuardScope = GuardScope.ACTOR, key: str | N
     The clock starts at admission, not at commit: a handler that fails still spends the
     cooldown, so a failing action cannot become an unguarded retry loop.
     """
+    if seconds <= 0 or not math.isfinite(seconds):
+        message = "cooldown seconds must be positive and finite"
+        raise ValueError(message)
     return _Cooldown(seconds, per, key)
 
 
-def when(predicate: Callable[[ActionEvent], bool | Awaitable[bool]], *, reason: TextLike) -> Guard:
+def when(predicate: Callable[[ActionEvent], bool | Awaitable[bool]], *, reason: TextLike | None = None) -> Guard:
     """Admit while `predicate` holds; it may be synchronous or awaitable."""
     return _When(predicate, reason)
-
-
-def permission(check: Callable[[ActionEvent], Awaitable[bool]], *, reason: TextLike | None = None) -> Guard:
-    """Admit while an asynchronous authorization check passes."""
-    return _Permission(check, reason)
 
 
 def once(*, per: GuardScope = GuardScope.ACTOR, key: str | None = None) -> Guard:
@@ -409,6 +395,9 @@ def rate_limit(
     """Admit `count` presses per rolling `per_seconds` window."""
     if count < 1:
         message = "count must be at least 1"
+        raise ValueError(message)
+    if per_seconds <= 0 or not math.isfinite(per_seconds):
+        message = "rate limit window must be positive and finite"
         raise ValueError(message)
     return _RateLimit(count, per_seconds, per, key)
 
@@ -456,7 +445,6 @@ __all__ = [
     "cooldown",
     "deny",
     "once",
-    "permission",
     "rate_limit",
     "until",
     "when",
