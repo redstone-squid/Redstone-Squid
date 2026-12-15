@@ -6,6 +6,7 @@ the source decides which it can use. BatchLoader turns next, previous, and refre
 requests into fetches and discards results overtaken by a newer request.
 """
 
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from enum import StrEnum
@@ -188,9 +189,10 @@ class Batch[ItemT]:
 class BatchSource[ItemT](Protocol):
     """An async ordered source with one validated capability declaration."""
 
-    capabilities: SourceCapabilities
+    @property
+    def capabilities(self) -> SourceCapabilities: ...
 
-    async def fetch(self, position: Position, fetch_size: int) -> Batch[ItemT]:
+    async def fetch(self, position: Position, fetch_size: int, /) -> Batch[ItemT]:
         """Fetch at most ``fetch_size`` items around or beyond ``position``."""
         ...
 
@@ -199,7 +201,7 @@ class BatchSource[ItemT](Protocol):
 class Locatable[ItemT](Protocol):
     """Resolve a key without reading every page of a remote collection."""
 
-    async def locate(self, key: str, identity: Callable[[ItemT], str], size: int) -> Position | None: ...
+    async def locate(self, key: str, identity: Callable[[ItemT], str], size: int, /) -> Position | None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -217,15 +219,14 @@ class Window[ItemT]:
     next: str | None = None
 
 
-class CursorSource[ItemT](BatchSource[ItemT]):
+class CursorSource[ItemT](ABC):
     """Follow opaque tokens without counting the collection."""
 
     capabilities = SourceCapabilities(backward=True)
 
-    async def read(self, cursor: str | None, limit: int) -> Window[ItemT]:
-        raise NotImplementedError
+    @abstractmethod
+    async def read(self, cursor: str | None, limit: int, /) -> Window[ItemT]: ...
 
-    @override
     async def fetch(self, position: Position, fetch_size: int) -> Batch[ItemT]:
         if fetch_size < 1:
             message = "fetch_size must be positive"
@@ -239,17 +240,16 @@ class CursorSource[ItemT](BatchSource[ItemT]):
         )
 
 
-class OffsetSource[ItemT](BatchSource[ItemT]):
+class OffsetSource[ItemT](ABC):
     """Implement read() to return complete slices with an exact count."""
 
     capabilities = SourceCapabilities(
         backward=True, offsets=True, fixed_groups=True, jumpable=True, count=CountPrecision.EXACT, prefetch=True
     )
 
-    async def read(self, offset: int, limit: int) -> Slice[ItemT]:
-        raise NotImplementedError
+    @abstractmethod
+    async def read(self, offset: int, limit: int, /) -> Slice[ItemT]: ...
 
-    @override
     async def fetch(self, position: Position, fetch_size: int) -> Batch[ItemT]:
         if fetch_size < 1:
             message = "fetch_size must be positive"
@@ -276,13 +276,16 @@ class ListSource[ItemT](BatchSource[ItemT]):
     Windows ignore anchors and direction and clamp offsets to existing items.
     Set fixed_groups to align windows to complete groups of fetch_size items."""
 
-    capabilities: SourceCapabilities
-
     def __init__(self, items: Iterable[ItemT], *, fixed_groups: bool = False) -> None:
         self.items = tuple(items)
-        self.capabilities = SourceCapabilities(
+        self._capabilities = SourceCapabilities(
             backward=True, offsets=True, jumpable=True, count=CountPrecision.EXACT, fixed_groups=fixed_groups
         )
+
+    @property
+    @override
+    def capabilities(self) -> SourceCapabilities:
+        return self._capabilities
 
     async def locate(self, key: str, identity: Callable[[ItemT], str], size: int) -> Position | None:
         if size < 1:
