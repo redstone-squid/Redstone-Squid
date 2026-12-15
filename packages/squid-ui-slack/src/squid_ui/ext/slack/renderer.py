@@ -13,7 +13,6 @@ import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, TypedDict, override
-from urllib.parse import urlsplit
 
 from slack_sdk.errors import SlackObjectFormationError
 from slack_sdk.models.blocks import (
@@ -62,6 +61,7 @@ from squid_ui.ext.slack.adapter import (
     SlackSdkProfile,
     require_slack_sdk_capability,
 )
+from squid_ui.ext.slack.audit import valid_url
 from squid_ui.ext.slack.surfaces import HomeSurface, MessageSurface, ModalSurface, SlackSurface
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AssetResolver, Renderer
@@ -109,13 +109,6 @@ def _plain(value: scene.SlackText, role: str) -> PlainTextObject:
         message = f"{role} requires Slack plain_text, not {value.kind.value}"
         raise DrawInvariantError(message)
     return PlainTextObject(text=value.content, emoji=value.emoji)
-
-
-def _safe_url(value: str, *, https_only: bool = False) -> str | None:
-    """Check the URL scheme and host without making a network request."""
-    parsed = urlsplit(value)
-    schemes = {"https"} if https_only else {"http", "https"}
-    return value if parsed.scheme in schemes and parsed.netloc else None
 
 
 def _generated_action_id(prefix: str, value: str) -> str:
@@ -178,12 +171,8 @@ class _Drawer:
         )
 
     def _image(self, value: scene.SlackImage) -> Block:
-        safe = _safe_url(value.image_url, https_only=True)
-        if safe is None:
-            message = "Slack images require an absolute HTTPS URL"
-            raise DrawInvariantError(message)
         return ImageBlock(
-            image_url=safe,
+            image_url=value.image_url,
             alt_text=value.alt_text,
             title=None if value.title is None else _plain(value.title, "image title"),
         )
@@ -203,14 +192,10 @@ class _Drawer:
 
     def card(self, value: scene.SlackCard) -> CardBlock:
         """Draw a card shared by standalone and carousel positions."""
-        image_url = value.image_url
-        if image_url is not None and (image_url := _safe_url(image_url, https_only=True)) is None:
-            message = "Slack card images require an absolute HTTPS URL"
-            raise DrawInvariantError(message)
         return CardBlock(
             hero_image=(
-                ImageElement(image_url=image_url, alt_text=value.title.content if value.title else "Card image")
-                if image_url is not None
+                ImageElement(image_url=value.image_url, alt_text=value.title.content if value.title else "Card image")
+                if value.image_url is not None
                 else None
             ),
             title=None if value.title is None else _text(value.title),
@@ -308,10 +293,7 @@ class _Drawer:
         url: str | None = None
         if action_id is None and value.url is not None:
             action_id = _generated_action_id("url", value.url)
-            url = _safe_url(value.url)
-            if url is None:
-                message = "Slack URL buttons require an absolute HTTP or HTTPS URL"
-                raise DrawInvariantError(message)
+            url = value.url
         elif action_id is None:
             assert value.asset is not None
             action_id = _generated_action_id("asset", value.asset.key)
@@ -436,11 +418,10 @@ class _Drawer:
             resource = self.plan.asset(reference.key)
             if resource is not None and isinstance(resource.source, StoredAsset):
                 resolved = resource.source.reference
-        safe = None if resolved is None else _safe_url(resolved, https_only=True)
-        if safe is None:
+        if resolved is None or not valid_url(resolved, https_only=True):
             message = f"Slack asset {reference.key!r} requires a public HTTPS URL from StoredAsset or asset_resolver"
             raise DrawInvariantError(message)
-        return safe
+        return resolved
 
 
 def _validate_scene[BodyT: scene.SlackBody](
@@ -490,6 +471,14 @@ def _audit[BodyT: scene.SlackBody](surface: SlackSurface[BodyT], body: BodyT) ->
     """Refuse to draw a body that breaks Slack's hard limits for its surface."""
     if problems := surface.audit(body):
         raise DrawInvariantError(problems[0].message)
+    # Truncation evaluates empty candidates, but only populated bodies can be sent.
+    if not body.blocks and not (isinstance(body, scene.SlackMessage) and body.text):
+        message = (
+            "Slack message requires fallback text or blocks"
+            if isinstance(body, scene.SlackMessage)
+            else f"Slack {surface.name} needs at least one block"
+        )
+        raise DrawInvariantError(message)
 
 
 class MessageRenderer(Renderer[scene.SlackMessage, MessagePayload]):
@@ -524,9 +513,6 @@ class MessageRenderer(Renderer[scene.SlackMessage, MessagePayload]):
             profile=self.adapter,
         )
         _audit(MessageSurface(), body)
-        if not body.text and not body.blocks:
-            message = "Slack message requires fallback text or blocks"
-            raise DrawInvariantError(message)
         drawer = _Drawer(assets=document.assets, plan=plan, asset_resolver=self.asset_resolver)
         blocks = drawer.blocks(body.blocks)
         for block in blocks:

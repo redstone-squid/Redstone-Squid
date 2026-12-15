@@ -509,7 +509,7 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
             for axis, used, capacity in cost.over(limits.capacities)
         )
         body = self.surface.body(tuple(prepared_blocks), texts, context)
-        violations.extend(_attributed(candidate.offer.occurrence.identity, self.surface.frame_problems(body)))
+        violations.extend(_attributed(candidate.offer.occurrence.identity, self.surface.frame_audit(body).problems))
         return Evaluation(
             cost,
             resources=SharedResources.combine(uses),

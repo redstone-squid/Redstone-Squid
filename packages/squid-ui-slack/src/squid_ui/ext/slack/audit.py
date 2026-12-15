@@ -8,6 +8,7 @@ renderers refuse to draw one. The audit reports problems and repairs nothing.
 from collections.abc import Iterable
 from dataclasses import dataclass
 from html import escape
+from urllib.parse import urlsplit
 
 from squid_ui.ext.slack import scene
 from squid_ui.ext.slack.limits import SlackLimits
@@ -39,6 +40,18 @@ class InvalidShape:
 
 
 type Problem = LimitExceeded | InvalidShape
+
+
+def valid_url(value: str, *, https_only: bool = False) -> bool:
+    """Check a Slack destination without fetching it."""
+    try:
+        parsed = urlsplit(value)
+        # urlsplit defers port validation until the attribute is read.
+        _ = parsed.port
+    except ValueError:
+        return False
+    schemes = ("https",) if https_only else ("http", "https")
+    return parsed.scheme in schemes and bool(parsed.hostname) and not any(char.isspace() for char in value)
 
 
 class BlockAudit:
@@ -91,6 +104,8 @@ class BlockAudit:
                     self.length("button.value", value.value, components.button_value)
                 if value.url is not None:
                     self.length("button.url", value.url, components.url)
+                    if not valid_url(value.url):
+                        self.shape("Slack URL buttons require an absolute HTTP or HTTPS URL")
                 identifier = (
                     value.action.action
                     if value.action is not None
@@ -142,6 +157,8 @@ class BlockAudit:
         components = self.limits.components
         match value:
             case scene.SlackSection(text=text, fields=fields, accessory=accessory):
+                if text is None and not fields:
+                    self.shape("Slack sections need text or fields")
                 if text is not None:
                     self.length("section.text", text.content, components.section_text)
                 self.count("section.fields", len(fields), components.section_fields)
@@ -173,15 +190,26 @@ class BlockAudit:
                 if hint is not None:
                     self.length("input.hint", hint.content, INPUT_TEXT_LIMIT)
                 self.element(element)
-            case scene.SlackImage(image_url=url):
+            case scene.SlackImage(image_url=url, alt_text=alt, title=title):
                 self.length("image.url", url, components.url)
+                if not valid_url(url, https_only=True):
+                    self.shape("Slack images require an absolute HTTPS URL")
+                self.length("image.alt_text", alt, components.image_text)
+                if title is not None:
+                    self.length("image.title", title.content, components.image_text)
+                    if title.kind is not scene.SlackTextKind.PLAIN:
+                        self.shape("Slack image titles require plain text")
             case scene.SlackTable(rows=rows):
                 if not rows or any(not row for row in rows):
                     self.shape("Slack table rows need a cell")
                 self.count("table.rows", len(rows), components.table_rows)
                 self.count("table.columns", max((len(row) for row in rows), default=0), components.table_columns)
                 self.count("table.text", sum(len(cell.content) for row in rows for cell in row), components.table_text)
-            case scene.SlackCard(title=title, description=description, actions=actions):
+            case scene.SlackCard(title=title, description=description, actions=actions, image_url=url):
+                if url is not None:
+                    self.length("card.image.url", url, components.url)
+                    if not valid_url(url, https_only=True):
+                        self.shape("Slack card images require an absolute HTTPS URL")
                 if title is not None:
                     self.length("card.title", title.content, components.card_title)
                 if description is not None:

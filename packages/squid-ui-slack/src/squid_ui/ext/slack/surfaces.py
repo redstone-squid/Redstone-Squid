@@ -17,7 +17,7 @@ from squid_ui.content.text import resolve_text
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.slack import scene
 from squid_ui.ext.slack._forms import SlackFormRenderer
-from squid_ui.ext.slack.audit import BlockAudit, InvalidShape, LimitExceeded, Problem
+from squid_ui.ext.slack.audit import BlockAudit, Problem
 from squid_ui.ext.slack.limits import (
     SLACK_HOME_LIMITS,
     SLACK_MESSAGE_LIMITS,
@@ -62,19 +62,25 @@ class SlackSurface[BodyT: scene.SlackBody](ABC):
     def body(self, blocks: tuple[scene.SlackBlock, ...], texts: Sequence[str], context: PlanningContext) -> BodyT:
         """Assemble planned blocks and their accessible text into this surface's body."""
 
-    def frame_problems(self, body: BodyT) -> list[Problem]:
-        """Problems in the body outside its blocks' own limits, such as forbidden block types."""
-        problems: list[Problem] = []
+    def frame_audit(self, body: BodyT) -> BlockAudit:
+        """Check surface fields and forbidden blocks, leaving each block to its own offer."""
+        limits = self.limits
+        audit = BlockAudit(limits)
         if any(isinstance(block, self.excluded_blocks) for block in body.blocks):
-            problems.append(InvalidShape(f"Slack {self.name} cannot contain {self.excluded_names} blocks"))
-        return problems
+            audit.shape(f"Slack {self.name} cannot contain {self.excluded_names} blocks")
+        if isinstance(body, scene.SlackHomeView | scene.SlackModalView):
+            assert isinstance(limits, SlackHomeLimits | SlackModalLimits)
+            if body.callback_id is not None:
+                audit.length(f"{self.name}.callback_id", body.callback_id, limits.callback_id)
+            if body.private_metadata is not None:
+                audit.length(f"{self.name}.private_metadata", body.private_metadata, limits.private_metadata)
+        return audit
 
     def audit(self, body: BodyT) -> list[Problem]:
         """Every Block Kit problem in a complete body."""
-        problems = self.frame_problems(body)
-        if len(body.blocks) > self.limits.blocks:
-            problems.append(LimitExceeded(f"{self.name}.blocks", len(body.blocks), self.limits.blocks))
-        return [*problems, *BlockAudit(self.limits).blocks(body.blocks)]
+        audit = self.frame_audit(body)
+        audit.count(f"{self.name}.blocks", len(body.blocks), self.limits.blocks)
+        return audit.blocks(body.blocks)
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,11 +104,10 @@ class MessageSurface(SlackSurface[scene.SlackMessage]):
         return scene.SlackMessage("\n".join(texts), blocks)
 
     @override
-    def frame_problems(self, body: scene.SlackMessage) -> list[Problem]:
-        problems = SlackSurface.frame_problems(self, body)
-        if len(body.text) > self.limits.fallback_text:
-            problems.append(LimitExceeded("fallback.text", len(body.text), self.limits.fallback_text))
-        return problems
+    def frame_audit(self, body: scene.SlackMessage) -> BlockAudit:
+        audit = SlackSurface.frame_audit(self, body)
+        audit.length("fallback.text", body.text, self.limits.fallback_text)
+        return audit
 
 
 @dataclass(frozen=True, slots=True)
@@ -180,15 +185,10 @@ class ModalSurface(SlackSurface[scene.SlackModalView]):
         )
 
     @override
-    def frame_problems(self, body: scene.SlackModalView) -> list[Problem]:
-        problems = SlackSurface.frame_problems(self, body)
+    def frame_audit(self, body: scene.SlackModalView) -> BlockAudit:
+        audit = SlackSurface.frame_audit(self, body)
         limits = self.limits
-        for name, value, capacity in (
-            ("modal.callback_id", body.callback_id, limits.callback_id),
-            ("modal.title", body.title.content, limits.title),
-            ("modal.submit", body.submit.content, limits.submit),
-            ("modal.close", body.close.content, limits.close),
-        ):
-            if len(value) > capacity:
-                problems.append(LimitExceeded(name, len(value), capacity))
-        return problems
+        audit.length("modal.title", body.title.content, limits.title, required=True)
+        audit.length("modal.submit", body.submit.content, limits.submit)
+        audit.length("modal.close", body.close.content, limits.close)
+        return audit

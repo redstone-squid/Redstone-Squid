@@ -41,6 +41,7 @@ class SlackComponentLimits:
     card_body: int = 200
     carousel_cards: int = 10
     alert_text: int = 200
+    image_text: int = 2000
 
 
 SLACK_COMPONENT_LIMITS = SlackComponentLimits()
