@@ -341,14 +341,14 @@ def evaluate_candidate[RenderTargetT](
                     )
                 )
             case DownloadRealization() as download:
-                uses.append(
-                    SharedUse.attachment(
-                        download.asset,
-                        ResourceCost({Axis.ATTACHMENTS: int(download.asset.url is None)}),
-                    )
-                )
-                label = markdown(download.label) or download.asset.name
-                text(f"[{label}]({download.asset.url})" if download.asset.url else label)
+                url = download.asset.url
+                uses.append(SharedUse.attachment(download.asset, ResourceCost({Axis.ATTACHMENTS: int(url is None)})))
+                label = download.label
+                if not any(map(tree.plain, label)):
+                    label = (tree.literal(download.asset.name),)
+                if url is not None:
+                    label = (tree.Node("link", children=label, tag="a", attrs=(("href", url),)),)
+                text(markdown(label))
                 text(markdown(download.description))
             case DividerRealization():
                 text("\n")
