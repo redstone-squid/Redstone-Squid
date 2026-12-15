@@ -16,6 +16,7 @@ starts a fresh one. See `docs/plans/squid-ui-redesign/64-challenged-admission.md
 import asyncio
 import math
 import time
+from bisect import bisect_right
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -303,8 +304,8 @@ class _Once:
         return ADMIT
 
 
-_RATE_LIMIT = GuardKind[tuple[float, ...]]("rate_limit")
-"""The press timestamps still inside this actor's window."""
+_RATE_LIMIT = GuardKind[tuple[float, tuple[float, ...]]]("rate_limit")
+"""The longest window seen for this bucket and the timestamps it still needs."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -317,11 +318,15 @@ class _RateLimit:
     async def admit(self, event: ActionEvent, ledger: GuardLedger) -> GuardDecision:
         bucket = ledger.bucket(_RATE_LIMIT, per=self.per, actor=event.actor.id, key=self.key)
         now = ledger.now()
-        recent = tuple(stamp for stamp in ledger.read(bucket, ()) if stamp > now - self.per_seconds)
-        if len(recent) >= self.count:
-            ledger.write(bucket, recent)
-            return deny(retry_after=min(recent) + self.per_seconds - now)
-        ledger.write(bucket, (*recent, now))
+        window, presses = ledger.read(bucket, (self.per_seconds, ()))
+        window = max(window, self.per_seconds)
+        presses = presses[bisect_right(presses, now - window) :]
+        # A more permissive guard sharing the key can admit more than our count.
+        # Wait until fewer than count presses remain in our own window.
+        if len(presses) >= self.count and (delay := presses[-self.count] + self.per_seconds - now) > 0:
+            ledger.write(bucket, (window, presses))
+            return deny(retry_after=delay)
+        ledger.write(bucket, (window, (*presses, now)))
         return ADMIT
 
 
@@ -400,7 +405,11 @@ def rate_limit(
     per: GuardScope = GuardScope.ACTOR,
     key: str | None = None,
 ) -> Guard:
-    """Admit `count` presses per rolling `per_seconds` window."""
+    """Admit `count` presses per rolling `per_seconds` window.
+
+    Guards sharing a bucket retain presses for the longest window seen so far.
+    Extending that window cannot recover already expired history.
+    """
     if count < 1:
         message = "count must be at least 1"
         raise ValueError(message)
