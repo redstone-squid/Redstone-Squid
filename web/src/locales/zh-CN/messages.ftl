@@ -1589,6 +1589,7 @@ build-versions-built-in-untested = 建造于 { $release }。尚无人报告它�
 build-versions-help = 这是如何判断的
 build-versions-help-text = 作品被视为能在提交时的最新版本中运行。之后的版本默认可以运行，直到有人报告无法运行。成员提交的结果经维护者或管理员确认后才会显示在这里。
 build-versions-tried-in = 测试版本
+build-versions-suggestion-count = { $count } 个版本
 build-compatibility-tested-by = 由 { $name } 测试
 build-compatibility-tested = 已测试
 build-versions-status-works = 可以运行

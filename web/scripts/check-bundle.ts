@@ -15,7 +15,7 @@ const workbenchBudgets: Record<string, typeof workbenchBudget> = {
   forms: { initialKiB: 212, completeKiB: 216 },
   patterns: { initialKiB: 220, completeKiB: 224 },
   chart: { initialKiB: 192, completeKiB: 236 },
-  catalogue: { initialKiB: 320, completeKiB: 384 },
+  catalogue: { initialKiB: 352, completeKiB: 416 },
 };
 
 // Each workflow includes all of its independently hydrated islands. Keep this
@@ -183,6 +183,13 @@ const budgets: EntryBudget[] = [
     entries: [],
     deferredEntries: ["src/features/catalogue/FavouriteToggle.svelte"],
     label: "Favourite star",
+    ...interactiveBudget,
+  },
+  {
+    // The release field members report results with on build pages, hydrated when visible.
+    entries: [],
+    deferredEntries: ["src/features/catalogue/VersionReport.svelte"],
+    label: "Version report",
     ...interactiveBudget,
   },
   {

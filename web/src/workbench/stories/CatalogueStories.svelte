@@ -24,6 +24,7 @@
   import RecordSeriesCards from "@/features/catalogue/RecordSeriesCards.svelte";
   import RecordTable from "@/features/catalogue/RecordTable.svelte";
   import SchematicViewer from "@/features/catalogue/SchematicViewer.svelte";
+  import VersionReport from "@/features/catalogue/VersionReport.svelte";
   import List from "@/ui/data/List.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import {
@@ -274,7 +275,10 @@
 
 <Story name="BuildVersions" source="features/catalogue/BuildVersions.svelte">
   {#each [[m.storyVersionsUntested(), versions.untested], [m.storyVersionsTested(), versions.tested], [m.storyVersionsUnconfirmed(), versions.unconfirmed]] as const as [label, { build, results, signedIn }] (label)}
-    <Variant {label}><BuildVersions {build} {results} form={{ signedIn }} /></Variant>
+    {#snippet report()}<VersionReport {build} apiBaseUrl="" />{/snippet}
+    <Variant {label}>
+      <BuildVersions {build} {results} form={{}} report={signedIn ? report : undefined} />
+    </Variant>
   {/each}
 </Story>
 

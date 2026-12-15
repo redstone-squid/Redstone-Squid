@@ -1642,6 +1642,10 @@ build-versions-built-in-untested = Built in { $release }. No one has reported it
 build-versions-help = How this is worked out
 build-versions-help-text = A build counts as working in the release that was current when it was submitted. Later releases are assumed to work until someone reports that it doesn’t. Results from members show here once a maintainer or moderator confirms them.
 build-versions-tried-in = Tried it in
+build-versions-suggestion-count = { $count ->
+    [one] { $count } release
+   *[other] { $count } releases
+}
 build-compatibility-tested-by = Tested by { $name }
 build-compatibility-tested = Tested
 build-versions-status-works = Works

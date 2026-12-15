@@ -2,6 +2,7 @@
   import Check from "@lucide/svelte/icons/check";
   import CircleHelp from "@lucide/svelte/icons/circle-help";
   import X from "@lucide/svelte/icons/x";
+  import type { Snippet } from "svelte";
   import { signInRoute } from "@/navigation/site";
   import { buildRoute } from "@/navigation/builds";
   import type {
@@ -18,25 +19,23 @@
   import ListItem from "@/ui/data/ListItem.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
-  import TextField from "@/ui/forms/TextField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Popover from "@/ui/overlays/Popover.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import { buildVersionLines, editionLabel, releaseNumber, releaseRangeText } from "./presentation";
+  import { buildVersionLines, editionLabel, releaseRangeText } from "./presentation";
 
-  /** What the build page's version form needs: who is reading and the last post's outcome. */
+  /** The outcome of the build page's last version post. */
   export type VersionForm = {
-    signedIn: boolean;
     notice?: string | null;
     failure?: string | null;
-    version?: string;
   };
 
   /**
    * The releases a build works or fails in. A build nobody has tested since its submission
    * gets one sentence; otherwise each run of releases with the same result is a row, followed
-   * by members' unconfirmed results. With `form`, signed-in members say whether it works in a
-   * release, and maintainers and moderators settle waiting results; both post to the build page.
+   * by members' unconfirmed results. With `form`, maintainers and moderators settle waiting
+   * results on the build page, and `report` (a signed-in member's `VersionReport`) shows below;
+   * without `report`, a sign-in link takes its place.
    */
   type Props = {
     build: Pick<
@@ -45,8 +44,9 @@
     >;
     results?: VersionResults;
     form?: VersionForm;
+    report?: Snippet;
   };
-  let { build, results, form }: Props = $props();
+  let { build, results, form, report }: Props = $props();
   const runs = $derived(build.compatibility_evidence ?? []);
   const pending = $derived(results?.pending ?? []);
   const path = $derived(buildRoute({ id: build.id }).href({ fragment: "versions" }));
@@ -62,7 +62,6 @@
       ? run
       : undefined;
   });
-  const newest = $derived(runs.findLast((run) => run.only_on == null)?.releases.last);
 
   const badges = {
     works: { tone: "success", label: m.buildVersionsStatusWorks },
@@ -182,29 +181,8 @@
         <Text>{summary}</Text>
       {/each}
     {/if}
-    {#if form?.signedIn}
-      <!-- One quiet line: reporting is a side task next to reading the results. -->
-      <form method="post" action={path}>
-        <input type="hidden" name="intent" value="add" />
-        <Layout pattern="cluster" gap="xs" align="center">
-          <TextField
-            name="version"
-            label={m.buildVersionsTriedIn()}
-            labelVisibility="beside"
-            size="sm"
-            width="sm"
-            maxlength={80}
-            required
-            value={form.version ?? (newest ? `${newest.edition} ${releaseNumber(newest)}` : "")}
-          />
-          <Button type="submit" name="works" value="works" size="sm" variant="quiet" icon={Check}>
-            {m.buildVersionsResultWorks()}
-          </Button>
-          <Button type="submit" name="works" value="fails" size="sm" variant="quiet" icon={X}>
-            {m.buildVersionsResultFails()}
-          </Button>
-        </Layout>
-      </form>
+    {#if report}
+      {@render report()}
     {:else if form}
       <Link href={signInRoute.href({ query: { redirect_to: path } })} variant="standalone">
         {m.buildVersionsSignIn()}

@@ -5,6 +5,7 @@ import CollectionAction from "@/layouts/CollectionAction.astro";
 import { addToCollectionRoute } from "@/navigation/accounts";
 import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import BuildVersions from "@/features/catalogue/BuildVersions.svelte";
+import VersionReport from "@/features/catalogue/VersionReport.svelte";
 import FavouriteToggle from "@/features/catalogue/FavouriteToggle.svelte";
 import { buildName, buildShareImage } from "@/features/catalogue/presentation";
 import {
@@ -145,16 +146,16 @@ const schematic = primary
         preview: build.preview,
       }}
     />
-    <BuildVersions
-      slot="versions"
-      {build}
-      {results}
-      form={{
-        signedIn: Boolean(Astro.locals.session?.user),
-        notice,
-        failure,
-        version: added.version,
-      }}
-    />
+    <BuildVersions slot="versions" {build} {results} form={{ notice, failure }}>
+      {Astro.locals.session?.user && (
+        <VersionReport
+          slot="report"
+          client:visible
+          build={{ id, compatibility_evidence: build.compatibility_evidence }}
+          version={added.version || undefined}
+          apiBaseUrl={api}
+        />
+      )}
+    </BuildVersions>
   </BuildDetail>
 </CatalogueLayout>
