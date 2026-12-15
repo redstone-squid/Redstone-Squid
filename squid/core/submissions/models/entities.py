@@ -143,6 +143,15 @@ class SubmissionDraft(Base, kw_only=True):
         """Match drafts whose expiry has not passed at `now`, an instant or SQL time expression."""
         return or_(cls.expires_at.is_(None), cls.expires_at > now)
 
+    @classmethod
+    def started(cls) -> ColumnElement[bool]:
+        """Match drafts that hold work: every draft except an edit draft nobody has changed yet.
+
+        Opening a build's editor creates its edit draft, so an unchanged one takes no draft slot
+        and stays out of draft lists. Every answer, file, or schematic change bumps the revision.
+        """
+        return or_(cls.edit_source.is_(None), cls.revision > 0)
+
 
 class SubmissionDraftEditor(Base, kw_only=True):
     """An account the draft owner invited to edit answers; the owner itself is on the draft."""

@@ -112,6 +112,7 @@ class PostgresDraftRepository(DraftRepository):
                     SubmissionDraft.status.in_(_ACTIVE_STATUSES),
                     SubmissionDraft.unexpired(now),
                     SubmissionDraft.inferred.is_(False),
+                    SubmissionDraft.started(),
                 )
             )
             or 0
@@ -137,6 +138,7 @@ class PostgresDraftRepository(DraftRepository):
             ),
             SubmissionDraft.status.in_(_ACTIVE_STATUSES),
             SubmissionDraft.unexpired(now),
+            SubmissionDraft.started(),
         )
         total = await session.scalar(select(func.count()).select_from(SubmissionDraft).where(*filters))
         order = KeysetOrder("newest", SubmissionDraft.updated_at, SubmissionDraft.id, descending=True)
@@ -208,6 +210,7 @@ class PostgresDraftRepository(DraftRepository):
                 SubmissionDraft.status.in_(_ACTIVE_STATUSES),
                 SubmissionDraft.unexpired(func.now()),
                 SubmissionDraft.inferred.is_(draft.inferred),
+                SubmissionDraft.started(),
             )
         )
         if not draft.inferred:
