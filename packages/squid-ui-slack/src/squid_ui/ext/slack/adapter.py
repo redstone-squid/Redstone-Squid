@@ -85,6 +85,7 @@ def require_slack_sdk_capability(profile: SlackSdkProfile, capability: SlackAdap
 __all__ = [
     "SLACK_SDK_343_ADAPTER",
     "SLACK_SDK_BEHAVIOR_CAPABILITIES",
+    "SlackAdapterCapability",
     "SlackSdkProfile",
     "require_slack_sdk_capability",
     "slack_sdk_adapter_profile",
