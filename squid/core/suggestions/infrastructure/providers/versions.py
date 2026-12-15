@@ -79,9 +79,7 @@ class ConversionVersionProvider:
         )
 
 
-def version_sources(
-    versions: CanonicalMinecraftVersions, repository: SuggestionRepository, cache: SuggestionCache
-) -> tuple[SuggestionSource, ...]:
+def form_version_sources(versions: CanonicalMinecraftVersions, cache: SuggestionCache) -> tuple[SuggestionSource, ...]:
     return (
         SuggestionSource(
             id="approved_source_versions",
@@ -89,6 +87,11 @@ def version_sources(
             kind=SourceKind.ENUMERABLE,
             kind_label="version",
         ),
+    )
+
+
+def version_sources(repository: SuggestionRepository, cache: SuggestionCache) -> tuple[SuggestionSource, ...]:
+    return (
         SuggestionSource(
             id="conversion_versions",
             provider=ConversionVersionProvider(repository),

@@ -24,6 +24,7 @@ from whenever import Instant
 from squid.bootstrap.records import RecordServices
 from squid.bootstrap.schematics import SchematicResources, create_schematic_service
 from squid.bootstrap.submissions import SubmissionServices
+from squid.bootstrap.suggestions import API_SOURCES, BOT_SOURCES, FORM_SOURCES, SourceGroups, build_registry
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.config import BotIdentityConfig, RuntimeConfig
 from squid.core.accounts.application import AccountService
@@ -164,7 +165,6 @@ from squid.core.submissions.application.edits import DRAFT_ANSWERS, DraftAnswers
 from squid.core.suggestions.application import SuggestionService
 from squid.core.suggestions.application.queries import SuggestionQueryService
 from squid.core.suggestions.infrastructure.cache import SuggestionCache
-from squid.core.suggestions.infrastructure.catalogue import build_registry as build_suggestion_registry
 from squid.core.sync import DiscordReconciliationService
 from squid.core.tags.application import TagService
 from squid.core.tags.application.edits import (
@@ -202,7 +202,10 @@ class Infrastructure:
         db: DatabaseEngine,
         config: RuntimeConfig,
         resources_stack: AsyncExitStack,
+        *,
+        suggestion_sources: SourceGroups = FORM_SOURCES,
     ) -> None:
+        self.suggestion_sources = suggestion_sources
         self.db = db
         self.config = config
         self.resources = resources_stack
@@ -702,27 +705,8 @@ class Services:
 
     @cached_property
     def suggestions(self) -> SuggestionService:
-        """Suggestion sources available to every process."""
-        return self._suggestion_service(guild_scoped=False)
-
-    @cached_property
-    def bot_suggestions(self) -> SuggestionService:
-        """Suggestions plus the guild-scoped sources only the gateway process can answer."""
-        return self._suggestion_service(guild_scoped=True)
-
-    def _suggestion_service(self, *, guild_scoped: bool) -> SuggestionService:
         return SuggestionService(
-            build_suggestion_registry(
-                repository=self.suggestion_queries,
-                cache=self.infra.suggestion_cache,
-                search=self.search,
-                versions=self.versions,
-                tags=self.tags,
-                notifications=self.notifications,
-                accounts=self.accounts,
-                starboards=self.starboards if guild_scoped else None,
-                permission_roles=self.permission_admin if guild_scoped else None,
-            ),
+            build_registry(self, self.infra.suggestion_sources),
             actor=self.context.effective,
         )
 
@@ -855,7 +839,7 @@ def create_api_applications(
     db: DatabaseEngine, config: RuntimeConfig, resources_stack: AsyncExitStack
 ) -> Callable[[ActingContext], ApiApplication]:
     """Return an opener for applications with only the HTTP API's capabilities."""
-    infra = Infrastructure(db, config, resources_stack)
+    infra = Infrastructure(db, config, resources_stack, suggestion_sources=API_SOURCES)
     if config.idempotency_encryption is None:
         msg = "The API runtime requires an idempotency response-encryption keyring."
         raise RuntimeError(msg)
@@ -931,7 +915,7 @@ def create_bot_applications(
     db: DatabaseEngine, config: RuntimeConfig, resources_stack: AsyncExitStack
 ) -> Callable[[ActingContext], BotApplication]:
     """Return an opener for applications with only Discord gateway capabilities."""
-    infra = Infrastructure(db, config, resources_stack)
+    infra = Infrastructure(db, config, resources_stack, suggestion_sources=BOT_SOURCES)
     summary_base_url = (
         str(config.schematics.render_public_base_url) if config.schematics.render_public_base_url else None
     )
@@ -978,7 +962,7 @@ def create_bot_applications(
             settings=services.settings,
             edits=services.edits,
             starboards=services.starboards,
-            suggestions=services.bot_suggestions,
+            suggestions=services.suggestions,
             accounts=services.accounts,
             versions=services.versions,
             votes=services.votes,

@@ -89,44 +89,37 @@ def _setting_hint(kind: str) -> str:
     }[kind]
 
 
-def guild_sources(
-    starboards: GuildStarboards | None,
-    permission_roles: PermissionRoles | None,
-) -> tuple[SuggestionSource, ...]:
-    sources: list[SuggestionSource] = [
+def starboard_settings() -> tuple[SuggestionSource, ...]:
+    return (
         SuggestionSource(
             id="starboard_settings",
             provider=StaticProvider(starboard_setting_candidates()),
             kind=SourceKind.ENUMERABLE,
             kind_label="starboard_setting",
-        )
-    ]
-    if starboards is not None:
-        sources.append(
-            SuggestionSource(
-                id="starboard_names",
-                provider=StarboardNameProvider(starboards),
-                context_keys=frozenset({"guild_id"}),
-                kind_label="starboard",
-            )
-        )
-    if permission_roles is not None:
-        sources.append(
-            SuggestionSource(
-                id="permission_roles",
-                provider=PermissionRoleProvider(permission_roles),
-                context_keys=frozenset({"guild_id"}),
-                kind_label="permission_role",
-            )
-        )
-        sources.append(
-            SuggestionSource(
-                id="permission_role_ids",
-                provider=PermissionRoleProvider(permission_roles, identities=True),
-                context_keys=frozenset({"guild_id"}),
-                kind=SourceKind.ENUMERABLE,
-                value_type=ValueType.INTEGER,
-                kind_label="permission_role",
-            )
-        )
-    return tuple(sources)
+        ),
+    )
+
+
+def guild_sources(starboards: GuildStarboards, permission_roles: PermissionRoles) -> tuple[SuggestionSource, ...]:
+    return (
+        SuggestionSource(
+            id="starboard_names",
+            provider=StarboardNameProvider(starboards),
+            context_keys=frozenset({"guild_id"}),
+            kind_label="starboard",
+        ),
+        SuggestionSource(
+            id="permission_roles",
+            provider=PermissionRoleProvider(permission_roles),
+            context_keys=frozenset({"guild_id"}),
+            kind_label="permission_role",
+        ),
+        SuggestionSource(
+            id="permission_role_ids",
+            provider=PermissionRoleProvider(permission_roles, identities=True),
+            context_keys=frozenset({"guild_id"}),
+            kind=SourceKind.ENUMERABLE,
+            value_type=ValueType.INTEGER,
+            kind_label="permission_role",
+        ),
+    )

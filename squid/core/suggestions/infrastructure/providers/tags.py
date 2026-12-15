@@ -123,18 +123,8 @@ def _alias_hint(entry: TagEntry) -> str | None:
     return "also " + ", ".join(entry.aliases[:3])
 
 
-def tag_sources(
-    repository: TagReader, tags: PendingTagDefinitions, cache: SuggestionCache
-) -> tuple[SuggestionSource, ...]:
+def form_tag_sources(repository: TagReader, cache: SuggestionCache) -> tuple[SuggestionSource, ...]:
     return (
-        SuggestionSource(
-            id="tags_pending",
-            provider=PendingTagProvider(tags),
-            visibility=Visibility.REQUIRES_NODE,
-            required_nodes=(TAG_PROPOSAL_LIST.name,),
-            value_type=ValueType.INTEGER,
-            kind_label="tag",
-        ),
         SuggestionSource(
             id="approved_restrictions",
             provider=TagProvider(repository, TagSemanticKind.RESTRICTION.value, cache, authority=None),
@@ -155,6 +145,21 @@ def tag_sources(
             kind=SourceKind.ENUMERABLE,
             multi_value=",",
             kind_label="showcase",
+        ),
+    )
+
+
+def tag_sources(
+    repository: TagReader, tags: PendingTagDefinitions, cache: SuggestionCache
+) -> tuple[SuggestionSource, ...]:
+    return (
+        SuggestionSource(
+            id="tags_pending",
+            provider=PendingTagProvider(tags),
+            visibility=Visibility.REQUIRES_NODE,
+            required_nodes=(TAG_PROPOSAL_LIST.name,),
+            value_type=ValueType.INTEGER,
+            kind_label="tag",
         ),
         SuggestionSource(
             id="showcase_tag_ids",

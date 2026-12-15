@@ -123,10 +123,8 @@ class CreatorProvider:
         return tuple(Candidate.create(name, kind="creator") for name in creators)
 
 
-def record_sources(
-    repository: SuggestionRepository, accounts: PendingAliasClaims | None
-) -> tuple[SuggestionSource, ...]:
-    sources = (
+def record_sources(repository: SuggestionRepository, accounts: PendingAliasClaims) -> tuple[SuggestionSource, ...]:
+    return (
         SuggestionSource(
             id="accounts",
             provider=AccountProvider(repository),
@@ -150,11 +148,6 @@ def record_sources(
             provider=RecordTitleProvider(repository),
             kind_label="record_title",
         ),
-    )
-    if accounts is None:
-        return sources
-    return (
-        *sources,
         SuggestionSource(
             id="alias_claims_pending",
             provider=AliasClaimProvider(accounts),

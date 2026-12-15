@@ -6,14 +6,12 @@ validates that the *parameter* exists. This walks the real command tree and chec
 """
 
 import importlib
-from typing import Any, cast
+from unittest.mock import Mock
 
 from discord import app_commands
 from discord.ext import commands as ext_commands
 
-from squid.core.cache import TtlCache
-from squid.core.suggestions.application import SuggestionRegistry
-from squid.core.suggestions.infrastructure.catalogue import build_registry
+from squid.bootstrap.suggestions import BOT_SOURCES, build_registry
 
 COMMAND_MODULES = [
     "squid.bot.admin_cog",
@@ -28,21 +26,6 @@ COMMAND_MODULES = [
     "squid.bot.accounts.cog",
     "squid.bot.version_tracking_cog",
 ]
-
-
-def discord_registry() -> SuggestionRegistry:
-    stub = cast(Any, object())
-    return build_registry(
-        repository=stub,
-        cache=TtlCache(),
-        search=stub,
-        versions=stub,
-        tags=stub,
-        starboards=stub,
-        permission_roles=stub,
-        notifications=stub,
-        accounts=stub,
-    )
 
 
 def test_every_referenced_source_is_registered() -> None:
@@ -70,6 +53,6 @@ def test_every_referenced_source_is_registered() -> None:
                 elif isinstance(member, app_commands.Command | app_commands.Group):
                     walk(member)
 
-    registry = discord_registry()
+    registry = build_registry(Mock(), BOT_SOURCES)
     assert sources
     assert not {source for source in sources if source not in registry}

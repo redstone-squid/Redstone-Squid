@@ -48,9 +48,7 @@ def _target(subscription: NotificationSubscription) -> str | None:
     return ", ".join(f"{name}={value}" for name, value in sorted(subscription.record_filter.as_dict().items()))
 
 
-def notification_sources(notifications: AccountSubscriptions | None) -> tuple[SuggestionSource, ...]:
-    if notifications is None:
-        return ()
+def notification_sources(notifications: AccountSubscriptions) -> tuple[SuggestionSource, ...]:
     return (
         SuggestionSource(
             id="notification_subscriptions",
