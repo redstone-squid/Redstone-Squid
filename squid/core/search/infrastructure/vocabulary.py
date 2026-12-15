@@ -11,11 +11,11 @@ from sqlalchemy.sql.selectable import Subquery
 
 from squid.core.search.application.query_analysis import analyze
 from squid.core.search.domain.distance import spelling_quality
-from squid.core.search.domain.text import TermExpansion, close_distance, grams, is_cjk
+from squid.core.search.domain.text import TermExpansion, WordBoundary, close_distance, grams, is_cjk
 from squid.core.search.models import SearchTerm, SearchValue
 
 
-async def expand_words(session: AsyncSession, words: Set[str]) -> TermExpansion:
+async def expand_words(session: AsyncSession, words: Set[str], texts: frozenset[str] = frozenset()) -> TermExpansion:
     """Find prefix and typo candidates with a separate budget for each word.
 
     Levenshtein here is a cheap upper bound on the number of edits needed.
@@ -59,7 +59,14 @@ async def expand_words(session: AsyncSession, words: Set[str]) -> TermExpansion:
             best = sorted(matches, key=lambda item: (-item[0], item[1]))[:24]
             alternatives[word] = frozenset(term for _, term in best)
             scores.update({(word, term): score for score, term in best})
-    return TermExpansion(alternatives, scores)
+    changes = [change for text in sorted(texts) for change in WordBoundary.candidates(text)]
+    if not changes:
+        return TermExpansion(alternatives, scores)
+    # Verify vocabulary membership in one indexed lookup before adding phrase
+    # alternatives to the SQL predicate for every potential break in a word.
+    keys = {term for change in changes for term in change.replacement}
+    known = set(await session.scalars(select(SearchTerm.term).where(SearchTerm.term.in_(keys))))
+    return TermExpansion(alternatives, scores, tuple(c for c in changes if known.issuperset(c.replacement)))
 
 
 async def title_matches(session: AsyncSession, text: str) -> Subquery:

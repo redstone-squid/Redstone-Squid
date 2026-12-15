@@ -9,6 +9,7 @@ import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import lru_cache
+from itertools import pairwise
 
 import regex
 
@@ -186,11 +187,42 @@ def close_distance(term: str) -> int:
 
 
 @dataclass(frozen=True, slots=True)
+class WordBoundary:
+    """An alternative spelling of one or two consecutive query words."""
+
+    text: str
+    original: str
+    words: tuple[str, ...]
+    replacement: tuple[str, ...]
+
+    @classmethod
+    def candidates(cls, text: str) -> tuple[WordBoundary, ...]:
+        """Consider one missing or extra separator between substantial words."""
+        tokens = clue_tokens(text)
+        if len(tokens) > 16:
+            return ()
+        candidates: list[WordBoundary] = []
+        for token in tokens:
+            word = token.term
+            if word.isalpha() and not is_cjk(word) and 7 <= len(word) <= 24:
+                candidates.extend(
+                    cls(text, text[token.start : token.end], (word,), (word[:i], word[i:]))
+                    for i in range(3, len(word) - 2)
+                )
+        for first, second in pairwise(tokens):
+            words = (first.term, second.term)
+            if all(word.isalpha() and not is_cjk(word) and 3 <= len(word) <= 16 for word in words):
+                candidates.append(cls(text, text[first.start : second.end], words, ("".join(words),)))
+        return tuple(candidates)
+
+
+@dataclass(frozen=True, slots=True)
 class TermExpansion:
     """Accepted alternatives shared by filtering, ranking and explanations."""
 
     close: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
     scores: Mapping[tuple[str, str], float] = field(default_factory=dict[tuple[str, str], float])
+    boundaries: tuple[WordBoundary, ...] = ()
 
     def matches(self, term: str) -> frozenset[str]:
         """Return the term and its close spellings."""

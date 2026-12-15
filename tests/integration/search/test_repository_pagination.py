@@ -291,6 +291,7 @@ async def test_ranked_matches_preserve_spelling_and_field_evidence(
             values=(
                 FieldValue("title", "3x3无缝活塞门", locale="zh-CN"),
                 FieldValue("creator", "Luminos"),
+                FieldValue("description", "Uses a double extender and semihipster wiring."),
             ),
         )
     mixed = await search(backend, request("lumino 3x3 活塞门 missingword"))
@@ -302,6 +303,9 @@ async def test_ranked_matches_preserve_spelling_and_field_evidence(
     }
     assert hit.evidence.highlight("3x3无缝活塞门", "title").spans == ((0, 3), (5, 8))
     assert not (await search(backend, request("lumino 3x3 活塞门 AND missingword"))).hits
+    for query, method in (("doubleextender", "split"), ("semi hipster", "joined")):
+        (compound,) = (await search(backend, request(query))).hits
+        assert any(match.method == method for match in compound.evidence.matches)
 
 
 async def test_width_histogram_counts_each_matching_document_once_per_bin(

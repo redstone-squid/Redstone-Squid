@@ -76,7 +76,9 @@ class PostgresSearchBackend(SearchBackend):
 
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
-        self._last_summary_expansion: tuple[AsyncSessionTransaction, frozenset[str], TermExpansion] | None = None
+        self._last_expansion: tuple[AsyncSessionTransaction, frozenset[str], frozenset[str], TermExpansion] | None = (
+            None
+        )
 
     @override
     async def search(
@@ -89,7 +91,7 @@ class PostgresSearchBackend(SearchBackend):
     ) -> SearchSlice:
         """Search indexed documents and return the window starting at `request.offset`."""
         session = self._active_session()
-        expansion = await self._summary_expansion(session, query)
+        expansion = await self._expansion(session, query)
         predicate = self.compile_predicate(request, query, expansion)
         order: ResultOrder = sort_field
         warnings: tuple[str, ...] = ()
@@ -178,7 +180,7 @@ class PostgresSearchBackend(SearchBackend):
     @override
     async def histogram(self, request: SearchRequest, query: SearchQuery, field: str) -> list[tuple[int, int, int]]:
         session = self._active_session()
-        expansion = await self._summary_expansion(session, query)
+        expansion = await self._expansion(session, query)
         measurement = aliased(SearchValue)
         value = measurement.numeric_value
         values = (
@@ -209,7 +211,7 @@ class PostgresSearchBackend(SearchBackend):
     @override
     async def count(self, request: SearchRequest, query: SearchQuery) -> int:
         session = self._active_session()
-        predicate = self.compile_predicate(request, query, await self._summary_expansion(session, query))
+        predicate = self.compile_predicate(request, query, await self._expansion(session, query))
         return await session.scalar(select(func.count(SearchDocument.id)).where(predicate)) or 0
 
     def compile_predicate(
@@ -244,21 +246,20 @@ class PostgresSearchBackend(SearchBackend):
         return tuple(FormattedTitle.from_parts(row.parts).render().inline if row.parts else row.title for row in rows)
 
     async def _expansion(self, session: AsyncSession, query: SearchQuery) -> TermExpansion:
-        """Find indexed close spellings of the query's unquoted words in one lookup."""
-        return await expand_words(session, close_match_terms(query))
-
-    async def _summary_expansion(self, session: AsyncSession, query: SearchQuery) -> TermExpansion:
-        """Share one vocabulary scan across a page, its histograms and its scope counts."""
+        """Share vocabulary lookups across a page, its histograms and its scope counts."""
+        texts = frozenset(
+            e.value for e in positive_text_expressions(query) if isinstance(e, TextExpression) and not e.phrase
+        )
         words = close_match_terms(query)
         if not words:
             return TermExpansion()
         transaction = session.get_transaction()
-        cached = self._last_summary_expansion
-        if cached is not None and cached[0] is transaction and cached[1] == words:
-            return cached[2]
-        expansion = await expand_words(session, words)
+        cached = self._last_expansion
+        if cached is not None and cached[0] is transaction and cached[1] == words and cached[2] == texts:
+            return cached[3]
+        expansion = await expand_words(session, words, texts)
         if (transaction := session.get_transaction()) is not None:
-            self._last_summary_expansion = (transaction, words, expansion)
+            self._last_expansion = (transaction, words, texts, expansion)
         return expansion
 
     async def _ranked(

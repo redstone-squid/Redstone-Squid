@@ -199,9 +199,19 @@ def _text_predicate(
     if phrase:
         return _contains(value, expansion, field, phrase=True)
     plan = TextPlan.from_text(value, flexible=flexible)
-    predicates = [_contains(word, expansion, field) for word in sorted(plan.required)]
+
+    def matches(word: str) -> ColumnElement[bool]:
+        direct = _contains(word, expansion, field)
+        if not flexible:
+            return direct
+        for change in expansion.boundaries:
+            if change.text == value and word in change.words:
+                direct |= _contains(" ".join(change.replacement), _EXACT, None, phrase=True)
+        return direct
+
+    predicates = [matches(word) for word in sorted(plan.required)]
     if plan.minimum:
-        alternatives = [_contains(word, expansion, field) for word in sorted(plan.optional)]
+        alternatives = [matches(word) for word in sorted(plan.optional)]
         # Keep a GIN-indexable disjunction before counting distinct satisfied clues.
         predicates.append(or_(*alternatives))
         if plan.minimum > 1:
@@ -228,7 +238,12 @@ def clue_query(value: str, expansion: TermExpansion, *, phrase: bool = False) ->
 
 def clue_lookup(word: str, expansion: TermExpansion) -> ColumnElement[bool]:
     """Estimate clue coverage from postings, counting a CJK run as one clue."""
-    return SearchDocument.search_vector.bool_op("@@")(clue_query(word, expansion))
+    vector = SearchDocument.search_vector
+    lookup: ColumnElement[bool] = vector.bool_op("@@")(clue_query(word, expansion))
+    for change in expansion.boundaries:
+        if word in change.words:
+            lookup |= vector.bool_op("@@")(clue_query(" ".join(change.replacement), _EXACT, phrase=True))
+    return lookup
 
 
 def _contains(value: str, expansion: TermExpansion, field: str | None, *, phrase: bool = False) -> ColumnElement[bool]:
@@ -264,10 +279,12 @@ def _contains(value: str, expansion: TermExpansion, field: str | None, *, phrase
 
 def rank_query(value: str, expansion: TermExpansion = _EXACT) -> ColumnElement[object] | None:
     """Match any constituent term, including alternate spellings when requested."""
-    keys = sorted({key for term in analyze(value).terms for key in expansion.matches(term)})
+    keys = {key for term in analyze(value).terms for key in expansion.matches(term)}
+    for change in expansion.boundaries:
+        keys.update(change.replacement)
     if not keys:
         return None
-    return sql_cast(" | ".join(f"'{term}'" for term in keys), TSQUERY)
+    return sql_cast(" | ".join(f"'{term}'" for term in sorted(keys)), TSQUERY)
 
 
 def _values(storage: str, *conditions: ColumnElement[bool]) -> Select[int]:

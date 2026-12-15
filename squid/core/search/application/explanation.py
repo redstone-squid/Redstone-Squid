@@ -192,6 +192,25 @@ def _words(
                     )
                 )
             continue
+        if flexible:
+            for change in expansion.boundaries:
+                if change.text != text:
+                    continue
+                spans = _sequence_spans(indexed, analyze(" ".join(change.replacement)))
+                if spans:
+                    found.update(change.words)
+                    matches.append(
+                        FieldMatch(
+                            value.field,
+                            source,
+                            spans,
+                            value.holder_build_id,
+                            query_term=change.original,
+                            method="joined" if len(change.words) > 1 else "split",
+                            locale=value.locale,
+                            quality=0.95,
+                        )
+                    )
         for clue in query.clue_tokens:
             word = clue.term
             original = text[clue.start : clue.end]
