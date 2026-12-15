@@ -46,10 +46,11 @@ on those packages or their SDKs.
 Install `squid-ui-html` to plan a portable document as native HTML:
 
 ```python
+import squid_ui as ui
 import squid_ui.ext.html
 
 document = ui.section(
-    ui.paragraph("**Compact**, semantic, and accessible."),
+    ui.paragraph(ui.md("**Compact**, semantic, and accessible.")),
     title="Build details",
 )
 planned = ui.planning.plan(document, target=squid_ui.ext.html.target())
@@ -202,6 +203,7 @@ history. Import transactions, topics, resource types, and reactive diagnostics f
 `squid_reactivity` or its submodules. Component declarations can use `ui.state`,
 `ui.computed`, and `ui.resource`.
 
+- `squid-i18n`: deferred translations, text formatting and localization
 - `squid-reactivity`: transactional state and topic primitives
 - `squid-ui`: semantic UI, shared composition, runtime, and scene vocabulary
 - `squid-ui-html`: HTML composition, limits, and rendering
@@ -302,10 +304,10 @@ attributes, so `select(Lines).attr("overflow.key", "results")` selects the owner
 a pagination policy without turning that policy into a UI child. The string form
 is `Lines[overflow.key="results"]` with `types={"Lines": Lines}`.
 
-Native Discord UI queries live in `squid_ui_discord.testing`:
+Native Discord UI queries live in `squid_ui.ext.discord.testing`:
 
 ```python
-from squid_ui_discord import testing as discord_testing
+from squid_ui.ext.discord import testing as discord_testing
 
 save = discord_testing.query(view, 'Button[label="Save"]').one()
 # A staged harness inspects its latest delivered views, without rendering again.
