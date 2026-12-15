@@ -1,6 +1,7 @@
 """Typed values selected by one or more option keys."""
 
 from dataclasses import dataclass
+from itertools import chain
 from typing import Literal, override
 
 from squid_ui.content.emoji import EmojiLike, normalize_emoji
@@ -19,8 +20,8 @@ class ChoiceOption[ValueT]:
     emoji: EmojiLike | None = None
 
     def __post_init__(self) -> None:
-        if not self.key:
-            message = "ChoiceOption needs a nonempty key. An empty string means no answer."
+        if not isinstance(self.key, str) or not self.key:
+            message = "ChoiceOption needs a nonempty string key. An empty string means no answer."
             raise ValueError(message)
         object.__setattr__(self, "emoji", normalize_emoji(self.emoji))
 
@@ -34,6 +35,9 @@ class ChoiceField[ValueT, RequiredT: (Literal[True], Literal[False]) = Literal[T
     def __post_init__(self) -> None:
         if self.requires_input and not self.options:
             message = "A required ChoiceField needs at least one option"
+            raise ValueError(message)
+        if self.requires_input and any(option.value is None for option in self.options):
+            message = "A required ChoiceField cannot use None as an option value"
             raise ValueError(message)
         keys = [option.key for option in self.options]
         if len(set(keys)) != len(keys):
@@ -54,21 +58,27 @@ class ChoiceField[ValueT, RequiredT: (Literal[True], Literal[False]) = Literal[T
     def format(self, value: object) -> str | None:
         if value is None:
             return None
-        return next((option.key for option in self.options if option.value == value), self.format_attempted(value))
+        for option in self.options:
+            if option.value == value:
+                return option.key
+        return self.format_attempted(value) if isinstance(value, str) else None
 
     @override
     def format_attempted(self, raw: object) -> str | None:
-        return next((option.key for option in self.options if option.key == raw), None)
+        if self._missing(raw):
+            return None
+        key = str(raw)
+        return next((option.key for option in self.options if option.key == key), None)
 
 
 @dataclass(frozen=True, slots=True)
 class MultiChoiceField[ValueT, RequiredT: (Literal[True], Literal[False]) = Literal[True]](
     FormField[tuple[ValueT, ...], RequiredT]
 ):
-    """Return distinct selected values in declaration order.
+    """Return the values of distinct selected keys in declaration order.
 
-    Repeated keys count once. Missing optional input returns an empty tuple; required
-    input must select at least one option even when minimum is zero.
+    Missing optional input returns an empty tuple. Required input must select
+    at least one option. Equal values prefill one key per occurrence.
     """
 
     options: tuple[ChoiceOption[ValueT], ...] = ()
@@ -88,16 +98,18 @@ class MultiChoiceField[ValueT, RequiredT: (Literal[True], Literal[False]) = Lite
             message = "MultiChoiceField bounds must satisfy 0 <= minimum <= maximum <= len(options)"
             raise ValueError(message)
 
+    @staticmethod
+    def _submitted_keys(raw: object) -> set[str]:
+        return {str(value) for value in raw} if isinstance(raw, list | tuple) else {str(raw)}
+
     @override
     def parse(self, raw: object) -> tuple[ValueT, ...]:
         if self._optional(raw):
             return ()
-        submitted = tuple(str(value) for value in raw) if isinstance(raw, list | tuple) else (str(raw),)
-        by_key = {option.key: option for option in self.options}
-        if any(key not in by_key for key in submitted):
-            _invalid(self.chrome.form_invalid_choices)
-        selected = set(submitted)
+        selected = self._submitted_keys(raw)
         values = tuple(option.value for option in self.options if option.key in selected)
+        if len(values) != len(selected):
+            _invalid(self.chrome.form_invalid_choices)
         if len(values) < self.minimum:
             minimum = self.minimum
             _invalid(self.chrome.form_selection_minimum(minimum))
@@ -112,15 +124,25 @@ class MultiChoiceField[ValueT, RequiredT: (Literal[True], Literal[False]) = Lite
             return ()
         values = value if isinstance(value, list | tuple | set | frozenset) else (value,)
         selected: set[str] = set()
+        cursor = 0
         for item in values:
-            matching = {option.key for option in self.options if option.value == item}
-            if matching:
-                selected.update(matching)
-            elif isinstance(item, str):
-                selected.add(item)
+            # Parsed values arrive in declaration order. Wrap for unordered
+            # prefills and use a raw key only when no typed value matches.
+            key = item if isinstance(item, str) else None
+            for index in chain(range(cursor, len(self.options)), range(cursor)):
+                option = self.options[index]
+                if option.value == item:
+                    key = option.key
+                    if key not in selected:
+                        cursor = index + 1
+                        break
+            if key is not None:
+                selected.add(key)
         return tuple(option.key for option in self.options if option.key in selected)
 
     @override
     def format_attempted(self, raw: object) -> tuple[str, ...]:
-        keys = raw if isinstance(raw, list | tuple) else (raw,)
+        if self._missing(raw):
+            return ()
+        keys = self._submitted_keys(raw)
         return tuple(option.key for option in self.options if option.key in keys)
