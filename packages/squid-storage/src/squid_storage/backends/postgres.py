@@ -416,6 +416,11 @@ class PostgresScopedStore(_PostgresStore):
     ) -> None:
         super().__init__(pool, table_name, SCOPED_SCHEMA_VERSION)
         self._scope_encoder = scope_encoder
+        self._renew = f"""
+            UPDATE {self.table_name}
+            SET ttl_seconds = $3, expires_at = clock_timestamp() + ($3::double precision * INTERVAL '1 second')
+            WHERE slot_name = $1 AND scope_key = $2
+        """
 
     async def get[S: Hashable, V](self, slot: Slot[S, V], scope: S, *, touch: bool = False) -> V | None:
         scope_key = _encode_scope(scope, self._scope_encoder)
@@ -431,22 +436,14 @@ class PostgresScopedStore(_PostgresStore):
                     WITH locked AS MATERIALIZED (
                         SELECT payload, version, ttl_seconds, expires_at {source} FOR UPDATE
                     )
-                    SELECT payload, version, ttl_seconds IS NOT NULL AS expiring FROM locked WHERE {live}
+                    SELECT payload, version, ttl_seconds FROM locked WHERE {live}
                     """,
                     slot.name,
                     scope_key,
                 )
-                if row is not None and row["expiring"]:
+                if row is not None and row["ttl_seconds"] is not None:
                     slot.check_version(row["version"])
-                    await connection.execute(
-                        f"""
-                        UPDATE {self.table_name}
-                        SET expires_at = clock_timestamp() + (ttl_seconds * INTERVAL '1 second')
-                        WHERE slot_name = $1 AND scope_key = $2
-                        """,
-                        slot.name,
-                        scope_key,
-                    )
+                    await connection.execute(self._renew, slot.name, scope_key, row["ttl_seconds"])
         else:
             row = await self.pool.fetchrow(f"SELECT payload, version {source} AND {live}", slot.name, scope_key)
         return None if row is None else slot.decode(row["payload"], row["version"])
@@ -466,28 +463,28 @@ class PostgresScopedStore(_PostgresStore):
         payload = slot.encode(value)
         ttl_seconds = slot.ttl_seconds(ttl)
         await self._initialize()
-        written = await self.pool.fetchval(
-            f"""
+        upsert = f"""
             INSERT INTO {self.table_name} AS live
-                (slot_name, scope_key, payload, version, ttl_seconds, expires_at)
-            VALUES (
-                $1, $2, $3, $4, $5,
-                clock_timestamp() + ($5::double precision * INTERVAL '1 second')
-            )
+                (slot_name, scope_key, payload, version)
+            VALUES ($1, $2, $3, $4)
             ON CONFLICT(slot_name, scope_key) DO UPDATE SET
                 payload = excluded.payload,
                 version = excluded.version,
-                ttl_seconds = excluded.ttl_seconds,
-                expires_at = clock_timestamp() + (excluded.ttl_seconds * INTERVAL '1 second')
+                ttl_seconds = NULL,
+                expires_at = NULL
             WHERE live.version <= excluded.version OR live.expires_at <= clock_timestamp()
             RETURNING TRUE
-            """,
-            slot.name,
-            scope_key,
-            payload,
-            slot.version,
-            ttl_seconds,
-        )
+        """
+        args = (slot.name, scope_key, payload, slot.version)
+        if ttl_seconds is None:
+            written = await self.pool.fetchval(upsert, *args)
+        else:
+            # Even INSERT can wait for an uncommitted delete or a rolled
+            # back insert. Start the TTL only after claiming the row.
+            async with self.pool.acquire() as connection, connection.transaction():
+                written = await connection.fetchval(upsert, *args)
+                if written:
+                    await connection.execute(self._renew, slot.name, scope_key, ttl_seconds)
         if not written:
             raise SlotVersionError.newer(slot)
 

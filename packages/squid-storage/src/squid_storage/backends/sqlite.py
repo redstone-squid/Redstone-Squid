@@ -576,6 +576,7 @@ class SQLiteScopedStore(_SQLiteStore):
 
     def _purge_expired(self) -> int:
         with self._connection() as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
             cursor = connection.execute(
                 f"DELETE FROM {self.table_name} WHERE expires_at IS NOT NULL AND expires_at <= ?",
                 (self._clock(),),
