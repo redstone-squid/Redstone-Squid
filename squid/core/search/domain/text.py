@@ -4,6 +4,7 @@ The index needs individual CJK graphemes for substring lookup. Ranking treats a
 contiguous run as one clue so a long string has the same influence as one word.
 """
 
+import re
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -16,13 +17,18 @@ import regex
 _CJK = r"[[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}]&&[\p{L}\p{Nl}]]"
 _CJK_RUN = regex.compile(rf"(?:{_CJK}\p{{M}}*)+", regex.V1)
 _LATIN = regex.compile(r"\p{Script=Latin}")
-# Recognize dimensions before word boundaries and keep decimal timings and
-# release numbers intact. A match with whitespace can only be a dimension.
-_NUMBER = r"[0-9]+(?:\s*(?:x|by)\s*[0-9]+){1,2}(?![a-z0-9])|[0-9]+(?:\.[0-9]+){1,2}[a-z]*"
+# Match measurements and versions before splitting on punctuation. A pure
+# ASCII value can bypass the Unicode property lookups for the remaining words.
+_NUMBER = (
+    r"[0-9]+(?:\s*(?:x|by)\s*[0-9]+){1,2}(?![a-z0-9])"
+    r"|[0-9]+(?:\.[0-9]+)? *(?:- *)?(?:[gr]t|ticks?)(?![a-z0-9])"
+    r"|[0-9]+(?:\.[0-9]+){1,2}[a-z]*"
+)
+_ASCII_TERM = re.compile(rf"{_NUMBER}|[a-z0-9]+")
 _TERM = regex.compile(
     rf"{_NUMBER}|{_CJK}\p{{M}}*|[[\p{{L}}\p{{N}}]--{_CJK}][[\p{{L}}\p{{N}}\p{{M}}]--{_CJK}]*", regex.V1
 )
-_DIMENSION_SEPARATOR = regex.compile(r"(?<=[0-9])\s*(?:x|by)\s*(?=[0-9])")
+_DIMENSION_SEPARATOR = re.compile(r"(?<=[0-9])\s*(?:x|by)\s*(?=[0-9])")
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,15 +72,19 @@ def _fold(value: str) -> tuple[str, list[tuple[int, int]]]:
 
 
 def _key(term: str) -> str:
-    if term[0].isdigit() and ("by" in term or any(c.isspace() for c in term)):
-        return _DIMENSION_SEPARATOR.sub("x", term)
+    if term[0].isdigit():
+        if term[-1].isdigit():
+            return _DIMENSION_SEPARATOR.sub("x", term)
+        return term.replace(" ", "").replace("-", "")
     return term
 
 
 def tokenize(value: str) -> tuple[Token, ...]:
     """Split text into normalized terms with their offsets in `value`."""
     if value.isascii():
-        return tuple(Token(_key(match.group()), match.start(), match.end()) for match in _TERM.finditer(value.lower()))
+        return tuple(
+            Token(_key(match.group()), match.start(), match.end()) for match in _ASCII_TERM.finditer(value.lower())
+        )
     normalized, offsets = _fold(value)
     return tuple(
         Token(_key(match.group()), offsets[match.start()][0], offsets[match.end() - 1][1])
@@ -85,9 +95,8 @@ def tokenize(value: str) -> tuple[Token, ...]:
 def terms(value: str) -> tuple[str, ...]:
     """Return positional terms in order, without allocating source ranges."""
     if value.isascii():
-        normalized = value.lower()
-    else:
-        normalized = "".join(_fold_cluster(str(cluster)) for cluster in unicodedata.iter_graphemes(value))
+        return tuple(_key(term) for term in _ASCII_TERM.findall(value.lower()))
+    normalized = "".join(_fold_cluster(str(cluster)) for cluster in unicodedata.iter_graphemes(value))
     return tuple(_key(term) for term in _TERM.findall(normalized))
 
 
@@ -180,8 +189,8 @@ def close_distance(term: str) -> int:
 class TermExpansion:
     """Accepted alternatives shared by filtering, ranking and explanations."""
 
-    close: Mapping[str, frozenset[str]] = field(default_factory=dict)
-    scores: Mapping[tuple[str, str], float] = field(default_factory=dict)
+    close: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
+    scores: Mapping[tuple[str, str], float] = field(default_factory=dict[tuple[str, str], float])
 
     def matches(self, term: str) -> frozenset[str]:
         """Return the term and its close spellings."""

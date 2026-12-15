@@ -40,6 +40,7 @@ def test_mixed_queries_use_one_clue_per_contiguous_run() -> None:
         "Steve42",
     ]
     assert clues("3 by 3 ピストン門 1.21.1 3.5s") == ("3x3", "ピストン門", "1.21.1", "3.5s")
+    assert clues("0-tick 3 gt 15 rt") == ("0tick", "3gt", "15rt")
 
 
 def test_normalization_preserves_voicing_syllables_and_original_prefixes() -> None:

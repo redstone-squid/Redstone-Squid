@@ -2421,6 +2421,7 @@ dev = [
     { name = "testcontainers" },
     { name = "types-jsonschema" },
     { name = "types-psycopg2" },
+    { name = "types-regex" },
     { name = "wrapture" },
 ]
 docs = [
@@ -2501,6 +2502,7 @@ dev = [
     { name = "testcontainers", specifier = ">=4.10.0" },
     { name = "types-jsonschema", specifier = ">=4.26.0.20261006" },
     { name = "types-psycopg2", specifier = ">=2.9" },
+    { name = "types-regex", specifier = ">=2026.12.6.20261207" },
     { name = "wrapture", specifier = "==1.0.0b4" },
 ]
 docs = [
@@ -3124,6 +3126,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/06/98/c4d772d148d8c048ec7ac5baecccadb74b80971f6e03b32101c9ba2e9e5f/types_psycopg2-2.9.21.20261122.tar.gz", hash = "sha256:4c045b8b0add828c75f00d7d602a5375ccd433521582af1a78bb153795e7d80c", size = 28016, upload-time = "2026-11-22T08:57:54.855Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/96/68/688d4b554aac5f59630f56c773acb27f3f48ccf4450556d275e500e0c1c4/types_psycopg2-2.9.21.20261122-py3-none-any.whl", hash = "sha256:2f8288d554d59c3091c4a5b781a087e52663866e4aadf3ab5aa7e4a7eb8bc5e8", size = 25080, upload-time = "2026-11-22T08:57:54.129Z" },
+]
+
+[[package]]
+name = "types-regex"
+version = "2026.12.6.20261207"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e5/c2/704b893365a0d2e3b376e79e7ec090110a910185197e99120bbac402b72b/types_regex-2026.12.6.20261207.tar.gz", hash = "sha256:42317e412ba827692c04013c2bdb18bf8c6aa83bfd37a6af7766cb6d8fce6377", size = 14699, upload-time = "2026-12-07T10:39:23.907Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6c/21/ce6d391f1f0a772d133ca57f9582fca2c0add7d8819e372a5754506320ad/types_regex-2026.12.6.20261207-py3-none-any.whl", hash = "sha256:e4e2da3b53e989a64d5c8b0d4bafa41d7c2c17fe56e6efb012118ab6a5b66b98", size = 11224, upload-time = "2026-12-07T10:39:22.926Z" },
 ]
 
 [[package]]
