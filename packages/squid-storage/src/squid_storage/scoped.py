@@ -19,7 +19,7 @@ class StorageError(Exception):
 
 
 class SlotVersionError(StorageError, ValueError):
-    """The stored slot version is invalid or newer than this declaration."""
+    """The stored version is incompatible or the store cannot write the declared version."""
 
     @classmethod
     def newer(cls, slot: Slot[Any, Any], stored: int | None = None) -> Self:
@@ -46,8 +46,8 @@ class Slot[ScopeT: Hashable, ValueT]:
     The name identifies the slot across declarations. The default SQL encoding
     requires one concrete scope type per name. For mixed or custom scopes, use
     canonical strings or a stable scope_encoder that preserves Python equality.
-    TTL defaults to no expiry. Durations and versions must be positive. Use
-    versions up to 2**31 - 1 for compatibility with PostgreSQL INTEGER.
+    TTL defaults to no expiry. Durations and versions must be positive.
+    PostgreSQL writes versions up to 2**31 - 1 and SQLite up to 2**63 - 1.
     """
 
     name: str

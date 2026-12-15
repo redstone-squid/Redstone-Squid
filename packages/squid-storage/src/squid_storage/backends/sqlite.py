@@ -22,7 +22,7 @@ from squid_storage.backends._sql import (
     _encode_scope,
     _validate_table_name,
 )
-from squid_storage.scoped import Slot
+from squid_storage.scoped import Slot, SlotVersionError
 from squid_storage.sessions import (
     AdmissionToken,
     ClaimToken,
@@ -462,6 +462,9 @@ class SQLiteScopedStore(_SQLiteStore):
         ttl: timedelta | None = None,
     ) -> None:
         scope_key = _encode_scope(scope, self._scope_encoder)
+        if slot.version >= 2**63:
+            msg = f"slot {slot.name!r} version exceeds the SQLite limit of {2**63 - 1}"
+            raise SlotVersionError(msg)
         payload = slot.encode(value)
         ttl_seconds = slot.ttl_seconds(ttl)
         await self._initialize()

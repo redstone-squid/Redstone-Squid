@@ -460,6 +460,9 @@ class PostgresScopedStore(_PostgresStore):
         ttl: timedelta | None = None,
     ) -> None:
         scope_key = _encode_scope(scope, self._scope_encoder)
+        if slot.version >= 2**31:
+            msg = f"slot {slot.name!r} version exceeds the PostgreSQL limit of {2**31 - 1}"
+            raise SlotVersionError(msg)
         payload = slot.encode(value)
         ttl_seconds = slot.ttl_seconds(ttl)
         await self._initialize()
