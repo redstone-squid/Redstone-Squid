@@ -111,8 +111,10 @@ class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
         else:
             self.session.reset(source)
 
-    async def _edit(self, identity: str | None, _event: ActionEvent[ContextT]) -> None:
-        if identity is None or identity in self.selection.keys:
+    async def _edit(
+        self, controls: SelectionControls[ItemT, ContextT], identity: str | None, _event: ActionEvent[ContextT]
+    ) -> None:
+        if controls.current and (identity is None or identity in self.selection.keys):
             self._replacing = identity
 
     def _picked_nodes(
@@ -121,16 +123,18 @@ class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
         """A fixed-size set must allow a swap without publishing a partial selection."""
         chrome = ui.use(ui.chrome.current, default=ui.chrome.default)
         nodes: list[LayoutNode[RenderTarget, ContextT]] = []
-        for item in self.picked:
-            identity = self.identity(item)
+        picked = self.picked
+        for identity, item in zip(self.selection.keys, picked, strict=True):
             if self._replacing is not None:
                 if self._replacing != identity:
                     continue
-                control = action(chrome.cancel, partial(self._edit, None), key=f"{self.key}.cancel.{identity}")
+                control = action(
+                    chrome.cancel, partial(self._edit, controls, None), key=f"{self.key}.cancel.{identity}"
+                )
             elif self.selection.minimum == self.selection.maximum:
                 control = (
-                    action(chrome.edit, partial(self._edit, identity), key=f"{self.key}.edit.{identity}")
-                    if self.selection.maximum > 1 and len(self.picked) == self.selection.maximum
+                    action(chrome.edit, partial(self._edit, controls, identity), key=f"{self.key}.edit.{identity}")
+                    if self.selection.maximum > 1 and len(picked) == self.selection.maximum
                     else None
                 )
             else:
@@ -139,7 +143,7 @@ class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
                     controls.remove(identity),
                     key=f"{self.key}.remove.{identity}",
                     tone=Tone.DANGER,
-                    available=len(self.picked) > self.selection.minimum,
+                    available=len(picked) > self.selection.minimum,
                 )
             row = action_row(control, key=f"{self.key}.picked-row.{identity}")
             description = self.description(item) if self.description is not None else None
@@ -166,10 +170,7 @@ class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
             current = self.session.snapshot if self.session is not None else None
             return (current.loaded if current is not None else None) is loaded, self._replacing
 
-        controls = self.selection.controls(
-            loaded.batch.items if loaded is not None else (),
-            revision=revision,
-        )
+        controls = self.selection.controls(loaded if loaded is not None else (), revision=revision)
         picked = self._picked_nodes(controls)
         if self.selection.maximum > 1 and len(self.picked) == self.selection.maximum and self._replacing is None:
             return picked
