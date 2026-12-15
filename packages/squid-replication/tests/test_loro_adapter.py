@@ -96,13 +96,13 @@ def test_one_action_spans_every_public_container_and_undoes_exactly() -> None:
     _apply_inverse(token)
 
     assert document.snapshot() == ReplicatedSnapshot(
-        counters=(("votes", 0),),
-        sets=(("tags", frozenset()),),
-        texts=(("title", ""),),
-        lists=(("steps", ()),),
-        movable_lists=(("parts", ()),),
-        maps=(("settings", ()),),
-        trees=(("outline", ReplicatedTreeSnapshot(roots=(), nodes=())),),
+        counters={"votes": 0},
+        sets={"tags": frozenset()},
+        texts={"title": ""},
+        lists={"steps": ()},
+        movable_lists={"parts": ()},
+        maps={"settings": {}},
+        trees={"outline": ReplicatedTreeSnapshot(roots=(), nodes={})},
     )
 
 

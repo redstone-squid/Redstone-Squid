@@ -977,12 +977,13 @@ def _snapshot(document: Any) -> ReplicatedSnapshot:
     if len(json.dumps(deep, separators=(",", ":")).encode()) > _MAX_SNAPSHOT_BYTES:
         message = "Loro document exceeds the immutable snapshot size limit"
         raise ValueError(message)
-    counters: list[tuple[str, int]] = []
-    sets: list[tuple[str, frozenset[str]]] = []
-    texts: list[tuple[str, str]] = []
-    lists: list[tuple[str, tuple[Any, ...]]] = []
-    movable: list[tuple[str, tuple[ReplicatedItem, ...]]] = []
-    maps: list[tuple[str, tuple[tuple[str, Any], ...]]] = []
+    counters: dict[str, int] = {}
+    sets: dict[str, frozenset[str]] = {}
+    texts: dict[str, str] = {}
+    lists: dict[str, tuple[ReplicatedValue, ...]] = {}
+    movable: dict[str, tuple[ReplicatedItem, ...]] = {}
+    maps: dict[str, dict[str, ReplicatedValue]] = {}
+    trees: dict[str, ReplicatedTreeSnapshot] = {}
     for root in deep:
         parsed = _parse_root(root)
         if parsed is None:
@@ -994,15 +995,15 @@ def _snapshot(document: Any) -> ReplicatedSnapshot:
                 message = f"counter {path!r} contains malformed or excessive peer totals"
                 raise TypeError(message)
             try:
-                counters.append((path, sum(int(value) for value in values)))
+                counters[path] = sum(int(value) for value in values)
             except ValueError as error:
                 message = f"counter {path!r} contains a malformed peer total"
                 raise TypeError(message) from error
         elif kind == "set":
             visible = _visible_additions(document.get_map(root).get_value())
-            sets.append((path, frozenset(visible.values())))
+            sets[path] = frozenset(visible.values())
         elif kind == "text":
-            texts.append((path, document.get_text(root).to_string()))
+            texts[path] = document.get_text(root).to_string()
         elif kind == "list":
             value = document.get_list(root).get_deep_value()
             assert isinstance(value, list)
@@ -1014,15 +1015,8 @@ def _snapshot(document: Any) -> ReplicatedSnapshot:
                 message = f"list {path!r} contains a malformed item"
                 raise TypeError(message)
             authorities = document.get_map(_authority_root("list", path)).get_value()
-            lists.append(
-                (
-                    path,
-                    tuple(
-                        freeze_value(item[2])
-                        for item in decoded
-                        if item is not None and authorities.get(item[0]) == item[1]
-                    ),
-                )
+            lists[path] = tuple(
+                freeze_value(item[2]) for item in decoded if item is not None and authorities.get(item[0]) == item[1]
             )
         elif kind == "movable":
             value = document.get_movable_list(root).get_deep_value()
@@ -1037,76 +1031,66 @@ def _snapshot(document: Any) -> ReplicatedSnapshot:
                     message = f"movable list {path!r} contains a malformed item"
                     raise TypeError(message)
                 items.append(ReplicatedItem(uuid.UUID(decoded[0]), freeze_value(decoded[2])))
-            movable.append((path, tuple(items)))
+            movable[path] = tuple(items)
         elif kind == "map":
             value = document.get_map(root).get_value()
             if len(value) > _MAX_CONTAINER_ITEMS:
                 message = f"map {path!r} exceeds the item limit"
                 raise ValueError(message)
-            entries: list[tuple[str, Any]] = []
+            entries: dict[str, ReplicatedValue] = {}
             for key, encoded in value.items():
                 register = _decode_register(encoded)
                 if register is None:
                     message = f"map {path!r} contains a malformed register"
                     raise ValueError(message)
                 if register[1]:
-                    entries.append((key, freeze_value(register[2])))
-            maps.append((path, tuple(sorted(entries))))
-    trees: list[tuple[str, ReplicatedTreeSnapshot]] = []
-    for root in deep:
-        parsed = _parse_root(root)
-        if parsed is None or parsed[0] != "tree":
-            continue
-        path = parsed[1]
-        tree = document.get_tree(root)
-        if len(tree.nodes()) > _MAX_CONTAINER_ITEMS:
-            message = f"tree {path!r} exceeds the node limit"
-            raise ValueError(message)
-        nodes: list[ReplicatedTreeNode] = []
-        for item in tree.get_nodes(with_deleted=False):
-            metadata = tree.get_meta(item.id).get_value()
-            logical_id = metadata.get("$id")
-            if not isinstance(logical_id, str):
-                message = f"tree {path!r} contains a node without a logical identity"
+                    entries[key] = freeze_value(register[2])
+            maps[path] = entries
+        elif kind == "tree":
+            trees[path] = _tree_snapshot(document.get_tree(root), path)
+    return ReplicatedSnapshot(counters, sets, texts, lists, movable, maps, trees)
+
+
+def _tree_snapshot(tree: Any, path: str) -> ReplicatedTreeSnapshot:
+    if len(tree.nodes()) > _MAX_CONTAINER_ITEMS:
+        message = f"tree {path!r} exceeds the node limit"
+        raise ValueError(message)
+    nodes: dict[uuid.UUID, ReplicatedTreeNode] = {}
+    for item in tree.get_nodes(with_deleted=False):
+        metadata = tree.get_meta(item.id).get_value()
+        logical_id = metadata.get("$id")
+        if not isinstance(logical_id, str):
+            message = f"tree {path!r} contains a node without a logical identity"
+            raise TypeError(message)
+        node_metadata: dict[str, ReplicatedValue] = {}
+        for key, encoded in metadata.items():
+            if key == "$id":
+                continue
+            register = _decode_register(encoded)
+            if register is None:
+                message = f"tree {path!r} contains malformed metadata"
                 raise TypeError(message)
-            node_metadata: dict[str, ReplicatedValue] = {}
-            for key, encoded in metadata.items():
-                if key == "$id":
-                    continue
-                register = _decode_register(encoded)
-                if register is None:
-                    message = f"tree {path!r} contains malformed metadata"
-                    raise TypeError(message)
-                if register[1]:
-                    node_metadata[key] = freeze_value(register[2])
-            children = tuple(
-                uuid.UUID(child_id)
-                for child in (tree.children(item.id) or [])
-                if (child_id := _tree_logical_id(tree, child)) is not None
-            )
-            nodes.append(
-                ReplicatedTreeNode(
-                    uuid.UUID(logical_id),
-                    None if item.parent is None else uuid.UUID(_tree_logical_id(tree, item.parent)),
-                    children,
-                    MappingProxyType(node_metadata),
-                )
-            )
-        roots = tuple(
-            uuid.UUID(logical_id)
-            for root_id in tree.roots
-            if (logical_id := _tree_logical_id(tree, root_id)) is not None
+            if register[1]:
+                node_metadata[key] = freeze_value(register[2])
+        children = tuple(
+            uuid.UUID(child_id)
+            for child in (tree.children(item.id) or [])
+            if (child_id := _tree_logical_id(tree, child)) is not None
         )
-        trees.append((path, ReplicatedTreeSnapshot(roots, tuple(nodes))))
-    return ReplicatedSnapshot(
-        tuple(sorted(counters)),
-        tuple(sorted(sets)),
-        tuple(sorted(texts)),
-        tuple(sorted(lists)),
-        tuple(sorted(movable)),
-        tuple(sorted(maps)),
-        tuple(sorted(trees)),
+        node_id = uuid.UUID(logical_id)
+        if node_id in nodes:
+            message = f"tree {path!r} contains duplicate node {node_id}"
+            raise ValueError(message)
+        nodes[node_id] = ReplicatedTreeNode(
+            node_id,
+            None if item.parent is None else uuid.UUID(_tree_logical_id(tree, item.parent)),
+            children,
+            MappingProxyType(node_metadata),
+        )
+    roots = tuple(
+        uuid.UUID(logical_id) for root_id in tree.roots if (logical_id := _tree_logical_id(tree, root_id)) is not None
     )
+    return ReplicatedTreeSnapshot(roots, nodes)
 
 
 def _visible_additions(entries: Mapping[str, LoroValue]) -> dict[str, str]:

@@ -140,8 +140,8 @@ def _snapshot(operations: Collection[ReferenceOperation]) -> ReplicatedSnapshot:
         assert isinstance(addition.value, str)
         sets.setdefault(addition.path, set()).add(addition.value)
     return ReplicatedSnapshot(
-        counters=tuple(sorted(counters.items())),
-        sets=tuple((path, frozenset(values)) for path, values in sorted(sets.items())),
+        counters=counters,
+        sets={path: frozenset(values) for path, values in sets.items()},
     )
 
 
