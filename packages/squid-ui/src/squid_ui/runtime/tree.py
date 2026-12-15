@@ -48,10 +48,6 @@ class ComponentTree(QueryIndexOwner, Generic[RenderTargetT, ContextT]):  # noqa:
     until someone clicks it.
     """
     _topology: object = field(default_factory=object, compare=False, repr=False)
-    _topology_base: object | None = field(default=None, compare=False, repr=False)
-    _removed_components: tuple[tuple[str, AnyComponent], ...] = field(default=(), compare=False, repr=False)
-    _added_components: tuple[tuple[str, AnyComponent], ...] = field(default=(), compare=False, repr=False)
-
     suspended: bool = False
     """An atomic resource interrupted expansion; load it and render again before planning."""
 
@@ -133,14 +129,6 @@ class _ExpandedSubtree[RenderTargetT: RenderTarget, ContextT = object]:
     async_bindings: tuple[AsyncBinding[object], ...]
     observations: tuple[DependencyAddress, ...]
     topology: object = field(default_factory=object)
-
-
-@dataclass(frozen=True, slots=True)
-class _SpliceResult[RenderTargetT: RenderTarget, ContextT = object]:
-    subtree: _ExpandedSubtree[RenderTargetT, ContextT]
-    base_topology: object
-    removed: tuple[tuple[str, AnyComponent], ...]
-    added: tuple[tuple[str, AnyComponent], ...]
 
 
 @dataclass(slots=True)

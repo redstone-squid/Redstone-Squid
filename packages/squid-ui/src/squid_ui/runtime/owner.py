@@ -466,16 +466,17 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self._lifecycle.hide_removed(desired)
         if self.closed:
             return
-        if tree is not self._cache.committed:
-            incremental = self._cache.can_apply_delta(tree)
-            if incremental:
-                self._lifecycle.apply_delta(tree._removed_components, tree._added_components)
-            else:
+        previous = self._cache.committed
+        if tree is not previous:
+            # Splices preserve the topology token when no placements changed.
+            # Compare at delivery so a tree never has to retain removed instances.
+            topology_changed = previous is None or tree._topology is not previous._topology
+            if topology_changed:
                 self._lifecycle.reconcile(tree.components)
-            if self.closed:
-                return
+                if self.closed:
+                    return
             self._release_unused_claims(set(tree.components.values()))
-            self._cache.adopt(tree, incremental=incremental)
+            self._cache.adopt(tree, topology_changed=topology_changed)
             self.placements.retain(tree.components)
         self.queries.publish(tree.with_query_nodes(document.children) if document is not None else tree)
         self._lifecycle.show_added(desired)

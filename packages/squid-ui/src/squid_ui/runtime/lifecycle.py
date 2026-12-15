@@ -36,8 +36,9 @@ class ComponentLifecycle:
         self._errors: list[Exception] = []
 
     def hide_removed(self, desired: Mapping[str, AnyComponent]) -> None:
-        for path, component in sorted(self._visible.items(), key=lambda item: (_depth(item[0]), item[0]), reverse=True):
-            if desired.get(path) is component or self._visible.get(path) is not component:
+        removed = ((path, held) for path, held in self._visible.items() if desired.get(path) is not held)
+        for path, component in sorted(removed, key=lambda item: (_depth(item[0]), item[0]), reverse=True):
+            if self._visible.get(path) is not component:
                 continue
             del self._visible[path]
             try:
@@ -46,7 +47,8 @@ class ComponentLifecycle:
                 self._errors.append(error)
 
     def show_added(self, desired: Mapping[str, AnyComponent]) -> None:
-        for path, component in sorted(desired.items(), key=lambda item: (_depth(item[0]), item[0])):
+        added = ((path, held) for path, held in desired.items() if self._visible.get(path) is not held)
+        for path, component in sorted(added, key=lambda item: (_depth(item[0]), item[0])):
             if self.closed:
                 return
             if self._visible.get(path) is component:
@@ -56,13 +58,6 @@ class ComponentLifecycle:
                 component.on_show(path)
             except Exception as error:
                 self._errors.append(error)
-
-    def apply_delta(
-        self, removed: tuple[tuple[str, AnyComponent], ...], added: tuple[tuple[str, AnyComponent], ...]
-    ) -> None:
-        """Apply edits when each affected instance has one placement and has not moved."""
-        self._unmount([(component, [path]) for path, component in removed])
-        self._mount([(component, [path]) for path, component in added])
 
     def reconcile(self, desired: Mapping[str, AnyComponent]) -> None:
         previous = _placements(self._mounted)

@@ -46,7 +46,6 @@ from squid_ui.runtime.tree import (
     IncrementalRender,
     _ComponentRender,
     _ExpandedSubtree,
-    _SpliceResult,
 )
 from squid_ui.target_types import RenderTarget
 
@@ -184,7 +183,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
     def run(self) -> ComponentTree[RenderTargetT, ContextT]:
         """Expand the tree, splicing in place when only part of it changed."""
         incremental = self.incremental
-        spliced: _SpliceResult[RenderTargetT, ContextT] | None = None
+        spliced: _ExpandedSubtree[RenderTargetT, ContextT] | None = None
         attempted_splices: set[AnyComponent] = set()
         try:
             try:
@@ -202,7 +201,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                 self._reset()
                 nodes = tuple(self.expand(self.root, "$", self.context))
             else:
-                nodes = spliced.subtree.nodes
+                return self._spliced_tree(spliced)
         except AtomicResourcePending as pending:
             # Keep reads from completed subtrees while the frontend settles the resource.
             self.observed_bindings.append(pending.resource)
@@ -213,8 +212,6 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                 observations=tuple(dict.fromkeys(self.observed_addresses)),
                 suspended=True,
             )
-        if spliced is not None:
-            return self._spliced_tree(spliced)
         # A deferred render has no complete root expansion, so there is no topology to carry.
         root_subtree = None if self.deferred else incremental.subtree_cache.get("$")
         return ComponentTree(
@@ -239,11 +236,12 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         self.observed_bindings.clear()
         self.document_key = None
 
-    def _spliced_tree(self, spliced: _SpliceResult[RenderTargetT, ContextT]) -> ComponentTree[RenderTargetT, ContextT]:
-        """The tree a successful splice describes: the reused subtree plus what moved."""
-        subtree = spliced.subtree
-        for held in subtree.components.values():
-            if self.runtime is not None:
+    def _spliced_tree(
+        self, subtree: _ExpandedSubtree[RenderTargetT, ContextT]
+    ) -> ComponentTree[RenderTargetT, ContextT]:
+        """Publish the complete root expansion after splicing."""
+        if self.runtime is not None:
+            for held in subtree.components.values():
                 self.runtime.claim(held)
         return ComponentTree(
             subtree.nodes,
@@ -254,9 +252,6 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             subtree.async_bindings,
             subtree.observations,
             subtree.topology,
-            spliced.base_topology,
-            spliced.removed,
-            spliced.added,
         )
 
     def rendered(
@@ -562,7 +557,7 @@ def _splice_dirty_subtrees[RenderTargetT: RenderTarget, ContextT = object](
         list[LayoutNode[RenderTargetT, ContextT]],
     ],
     attempted: set[AnyComponent],
-) -> _SpliceResult[RenderTargetT, ContextT] | None:
+) -> _ExpandedSubtree[RenderTargetT, ContextT] | None:
     """Replace dirty cached subtrees without rerendering unaffected ancestors.
 
     Splicing requires unchanged assets, async bindings, and bus observations so cached
@@ -577,18 +572,13 @@ def _splice_dirty_subtrees[RenderTargetT: RenderTarget, ContextT = object](
     root_subtree = subtree_cache.get("$")
     if root_subtree is None or not _same_context(root_subtree.inherited_context, context):
         return None
-    base_topology = root_subtree.topology
-    removed_components: list[tuple[str, AnyComponent]] = []
-    added_components: list[tuple[str, AnyComponent]] = []
     # Splicing indexes one location per instance. Shared trees still reuse per-placement
     # render and subtree caches, but expand their topology to visit every dirty placement.
-    paths_by_component: dict[AnyComponent, set[str]] = {}
-    for path, held in root_subtree.components.items():
-        paths_by_component.setdefault(held, set()).add(path)
-    if any(len(paths) > 1 for paths in paths_by_component.values()):
+    paths_by_component = {held: path for path, held in root_subtree.components.items()}
+    if len(paths_by_component) != len(root_subtree.components):
         return None
     selected_paths = {
-        component: next(iter(paths)) for component in dirty if (paths := paths_by_component.get(component))
+        component: paths_by_component[component] for component in dirty if component in paths_by_component
     }
     if len(selected_paths) != len(dirty) or "$" in selected_paths.values():
         return None
@@ -614,16 +604,6 @@ def _splice_dirty_subtrees[RenderTargetT: RenderTarget, ContextT = object](
         candidate = subtree_cache.get(path)
         if candidate is None:
             return None
-        removed_components.extend(
-            (candidate_path, held)
-            for candidate_path, held in previous.components.items()
-            if candidate.components.get(candidate_path) is not held
-        )
-        added_components.extend(
-            (candidate_path, held)
-            for candidate_path, held in candidate.components.items()
-            if previous.components.get(candidate_path) is not held
-        )
         if candidate_nodes != candidate.nodes:
             candidate.nodes = candidate_nodes
         if not _same_subtree_presentation_metadata(previous, candidate):
@@ -663,14 +643,7 @@ def _splice_dirty_subtrees[RenderTargetT: RenderTarget, ContextT = object](
             previous_child = parent
             changed_child = changed_parent
             child_path = parent_path
-    if (root_subtree := subtree_cache.get("$")) is None:
-        return None
-    return _SpliceResult[RenderTargetT, ContextT](
-        root_subtree,
-        base_topology,
-        tuple(removed_components),
-        tuple(added_components),
-    )
+    return subtree_cache.get("$")
 
 
 def _same_component_map(left: dict[str, AnyComponent], right: dict[str, AnyComponent]) -> bool:

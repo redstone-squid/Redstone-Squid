@@ -42,33 +42,11 @@ class RenderCache[RenderTargetT: RenderTarget]:
         """The tree the runtime last committed."""
         return self._committed
 
-    def can_apply_delta(self, tree: ComponentTree[RenderTargetT]) -> bool:
-        """Whether the cached placement edits describe independent instance changes."""
-        previous = self._committed
-        if previous is None or tree._topology_base is not previous._topology:
-            return False
-        if not tree._removed_components and not tree._added_components:
-            return True
-        return (
-            len(set(previous.components.values())) == len(previous.components)
-            and len(set(tree.components.values())) == len(tree.components)
-            and not (
-                {component for _, component in tree._removed_components}
-                & {component for _, component in tree._added_components}
-            )
-        )
-
-    def adopt(self, tree: ComponentTree[RenderTargetT], *, incremental: bool) -> None:
+    def adopt(self, tree: ComponentTree[RenderTargetT], *, topology_changed: bool) -> None:
         """Prune speculative snapshots to the delivered topology, preserving hook invalidations."""
         self._committed = tree
         self._uncommitted = False
-        if incremental:
-            for _, component in tree._removed_components:
-                self._paths.pop(component, None)
-            for path, component in tree._added_components:
-                self._paths.setdefault(component, set()).add(path)
-            self._discard_removed(tree._removed_components)
-        else:
+        if topology_changed:
             self._retain(tree.components)
 
     def remember(self, tree: ComponentTree[RenderTargetT], revision: int) -> None:
@@ -269,17 +247,6 @@ class RenderCache[RenderTargetT: RenderTarget]:
         self._force_all = False
         self._dirty_paths.clear()
 
-    def _discard_removed(self, removed: Iterable[tuple[str, AnyComponent]]) -> None:
-        """Drop removed snapshots without disturbing replacements or hook invalidations."""
-        for path, component in removed:
-            if component not in self._paths:
-                for placement in tuple(self._renders):
-                    if placement[0] is component:
-                        self._renders.pop(placement)
-            cached = self._subtrees.get(path)
-            if cached is not None and cached.component is component:
-                self._subtrees.pop(path)
-
     def _retain(self, components: Mapping[str, AnyComponent]) -> None:
         """Reconcile a complete delivered topology after lifecycle hooks have run.
 
@@ -289,11 +256,10 @@ class RenderCache[RenderTargetT: RenderTarget]:
         self._paths = {}
         for path, component in components.items():
             self._paths.setdefault(component, set()).add(path)
-        live = set(components.values())
         self._renders = {
             (component, path): snapshot
             for (component, path), snapshot in self._renders.items()
-            if component in live and components.get(path) is component
+            if components.get(path) is component
         }
         self._subtrees = {
             path: snapshot for path, snapshot in self._subtrees.items() if components.get(path) is snapshot.component
