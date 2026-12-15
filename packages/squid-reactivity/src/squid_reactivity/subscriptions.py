@@ -91,7 +91,7 @@ class Subscriptions:
     def _subscribe_topic(self, address: Topic) -> Callable[[], None]:
         # A bus owns its callbacks strongly. Keep the same lifetime as a
         # cell subscription even if the caller drops the whole consumer.
-        def expired(_reference: weakref.ReferenceType[Subscriptions]) -> None:
+        def expired(_reference: weakref.ReferenceType[Self]) -> None:
             unsubscribe()
 
         owner = weakref.ref(self, expired)
