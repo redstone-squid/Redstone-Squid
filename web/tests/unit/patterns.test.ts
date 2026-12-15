@@ -53,8 +53,8 @@ describe("FilterBar", () => {
 
   beforeEach(() => {
     history.replaceState(null, "", "/records");
-    vi.stubGlobal("fetch", async (url: URL) =>
-      Object.defineProperty(new Response(""), "url", { value: url.href }),
+    vi.stubGlobal("fetch", (url: URL) =>
+      Promise.resolve(Object.defineProperty(new Response(""), "url", { value: url.href })),
     );
   });
 
@@ -82,14 +82,14 @@ describe("FilterBar", () => {
     await fireEvent.click(within(panel).getByRole("checkbox", { name: "Regular", hidden: true }));
     await fireEvent.click(within(panel).getByRole("checkbox", { name: "Funnel", hidden: true }));
     await waitFor(() => expect(location.search).toBe("?pattern=regular&pattern=funnel"));
-    expect(history.length).toBe(count + 1);
+    expect(history).toHaveLength(count + 1);
     expect(hide).not.toHaveBeenCalled();
 
     // Reopening starts a new entry.
     toggle(panel, "closed");
     toggle(panel, "open");
     await fireEvent.click(within(panel).getByRole("checkbox", { name: "Funnel", hidden: true }));
-    await waitFor(() => expect(history.length).toBe(count + 2));
+    await waitFor(() => expect(history).toHaveLength(count + 2));
   });
 
   it("swaps for links to the same page only, and hands back the new page's data", async () => {

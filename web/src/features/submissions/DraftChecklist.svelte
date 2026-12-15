@@ -49,7 +49,7 @@
     ),
   );
   const primaryLabel = $derived(
-    mode
+    mode !== undefined
       ? {
           direct: m.draftPublishChanges,
           field_dependent: m.draftSaveChanges,
@@ -59,7 +59,7 @@
       : m.draftSubmit(),
   );
   const reviewNote = $derived(
-    mode
+    mode !== undefined
       ? {
           direct: m.draftEditDirect,
           field_dependent: m.draftEditFieldDependent,

@@ -359,6 +359,7 @@
       return plan.action === "keep" ? [] : [{ item, plan }];
     }),
   );
+
   async function submit(): Promise<void> {
     if (submitting) return;
     submitting = true;
@@ -378,7 +379,7 @@
 
       const body: DraftSubmitRequest = { base_revision: sync.revision };
       if (edit) {
-        if (additions?.unsettled) {
+        if (additions?.unsettled === true) {
           failure = m.draftFilesPending();
           return;
         }

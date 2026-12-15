@@ -47,13 +47,15 @@ export function editFileSelection({
   };
   for (const { item, plan } of planned) {
     switch (plan.action) {
-      case "remove":
+      case "remove": {
         remove.push(item.id);
         break;
-      case "withdraw":
+      }
+      case "withdraw": {
         sharing.push({ schematic_id: item.id, policy: privatePolicy });
         break;
-      case "publish":
+      }
+      case "publish": {
         if (plan.license == null || !plan.attested)
           return m.draftIssueSummary({
             field: m.draftSchematicNumber({ id: item.id }),
@@ -65,8 +67,10 @@ export function editFileSelection({
           policy: { visibility: "public_download", license: plan.license, rights_attested: true },
         });
         break;
-      case "keep":
+      }
+      case "keep": {
         break;
+      }
     }
   }
   if (publish && (license == null || !attested))
