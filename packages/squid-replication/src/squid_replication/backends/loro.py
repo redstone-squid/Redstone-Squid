@@ -424,15 +424,15 @@ def _root_name(kind: str, path: str) -> str:
     return f"{_ROOT_PREFIX}{kind}${encoded}"
 
 
-def _parse_root(name: str) -> tuple[str, str] | None:
-    if not name.startswith(_ROOT_PREFIX):
-        return None
-    try:
-        _, _, kind, encoded = name.split("$", 3)
-        padding = "=" * (-len(encoded) % 4)
-        return kind, base64.urlsafe_b64decode(encoded + padding).decode()
-    except UnicodeDecodeError, ValueError:
-        return None
+def _parse_root(name: str) -> tuple[str, str]:
+    _, _, kind, encoded = name.split("$", 3)
+    padding = "=" * (-len(encoded) % 4)
+    raw = base64.urlsafe_b64decode(encoded + padding)
+    path = raw.decode()
+    if len(raw) > _MAX_PATH_BYTES or name != _root_name(kind, path):
+        message = "Loro root has an oversized or noncanonical path"
+        raise ValueError(message)
+    return kind, path
 
 
 def _lineage(identity: str | None) -> int:
@@ -897,7 +897,7 @@ class LoroDocumentBranch:
         authority.insert(node_id, operation.identity)
 
     def snapshot(self) -> ReplicatedSnapshot:
-        return _snapshot(self.doc)
+        return _snapshot(self.doc, self._engine.root_types)
 
     def prepare(self, base: object) -> LoroDocumentPrepared:
         if base != self._before or self._engine.version() != self._before:
@@ -905,7 +905,7 @@ class LoroDocumentBranch:
             raise RuntimeError(message)
         try:
             self.doc.commit()
-            _snapshot(self.doc)
+            _snapshot(self.doc, self._engine.root_types)
             update = self.doc.export(self._engine.module.ExportMode.Updates(self._base_vv))
         except BaseException as error:
             if type(error) is BaseException:
@@ -943,7 +943,7 @@ class LoroDocumentBranch:
             self.apply(operation)
 
 
-def _snapshot(document: Any) -> ReplicatedSnapshot:
+def _snapshot(document: Any, root_types: Mapping[str, type]) -> ReplicatedSnapshot:
     """Validate size and container shapes while copying Loro values into public immutable snapshots."""
     deep = document.get_deep_value()
     if not isinstance(deep, dict):
@@ -962,11 +962,15 @@ def _snapshot(document: Any) -> ReplicatedSnapshot:
     movable: dict[str, tuple[ReplicatedItem, ...]] = {}
     maps: dict[str, dict[str, object]] = {}
     trees: dict[str, ReplicatedTreeSnapshot] = {}
+    # Typed getters may create a second, empty container when a peer used
+    # the wrong native type. Validate the original root IDs before reading.
+    roots = document.get_value()
     for root in deep:
-        parsed = _parse_root(root)
-        if parsed is None:
-            continue
-        kind, path = parsed
+        kind, path = _parse_root(root)
+        expected = root_types.get(kind)
+        if expected is None or not isinstance(roots[root].container_type, expected):
+            message = f"invalid Loro container kind for {root!r}"
+            raise TypeError(message)
         if kind == "counter":
             values = document.get_map(root).get_value().values()
             if len(values) > _MAX_CONTAINER_ITEMS or any(not isinstance(value, str) for value in values):
@@ -1132,9 +1136,21 @@ class LoroEngine:
         self.doc.peer_id = peer_id
         self.backend_version = distribution_version("loro")
         self._retentions: dict[uuid.UUID, bytes] = {}
+        self.root_types: dict[str, type] = {
+            "counter": loro.ContainerType.Map,
+            "set": loro.ContainerType.Map,
+            "map": loro.ContainerType.Map,
+            "list": loro.ContainerType.List,
+            "movable": loro.ContainerType.MovableList,
+            "text": loro.ContainerType.Text,
+            "tree": loro.ContainerType.Tree,
+            "list-authority": loro.ContainerType.Map,
+            "movable-authority": loro.ContainerType.Map,
+            "tree-authority": loro.ContainerType.Map,
+        }
 
     def snapshot(self) -> ReplicatedSnapshot:
-        return _snapshot(self.doc)
+        return _snapshot(self.doc, self.root_types)
 
     def version(self) -> bytes:
         return self.doc.oplog_frontiers.encode()
@@ -1174,7 +1190,7 @@ class LoroEngine:
                     if restored.pending is None and checkpoint.oplog_vv.includes_vv(self.doc.oplog_vv):
                         branch = replacement = checkpoint
                         status = restored
-            _snapshot(branch)
+            _snapshot(branch, self.root_types)
         except (AssertionError, TypeError, ValueError) as error:
             message = "Loro update contains invalid replicated state"
             raise ReplicationCorruptUpdateError(message) from error
