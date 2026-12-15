@@ -394,8 +394,8 @@ def _translate(template: Template | str, key: str | None, *, markdown: bool) -> 
         elif type(value) is not str and not isinstance(value, Text | NumberExpression | DateTimeExpression):
             # Capture live objects once, leaving only locale-aware formatting
             # and nested translations for the reader's catalog.
-            if isinstance(value, TextValue):
-                value = value.as_text()
+            if isinstance(value, Template | datetime | TextValue):
+                value = _capture(value)
             elif not isinstance(value, int | float | Decimal | date):
                 value = str(value)
         if slot.name in bindings and _binding_key(bindings[slot.name]) != _binding_key(value):

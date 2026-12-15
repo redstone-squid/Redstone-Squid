@@ -289,9 +289,6 @@ def _arguments(message: text._Translation, localization: text.Localization) -> d
                 options.setdefault("timeZone", instant.tzinfo)
                 instant = instant.astimezone(UTC)
             args[name] = fluent_date(instant, **options)
-        elif isinstance(value, datetime):
-            resolved = text.resolve_text(text._capture(value), localization)
-            args[name] = _SafeText(resolved.plain(), (tree.Node("sequence", children=resolved.nodes),))
         elif isinstance(value, bool):
             args[name] = "true" if value else "false"
         elif isinstance(value, float):
