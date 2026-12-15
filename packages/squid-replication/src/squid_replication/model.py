@@ -61,11 +61,12 @@ def thaw_value(value: ReplicatedValue) -> object:
     return value
 
 
+# Both operations visit only frozen values. Every mapping is a read-only proxy.
 def _same_value(left: object, right: object) -> bool:
     # Python equates True, 1 and 1.0, but each produces a different JSON value.
     if left is right:
         return True
-    if isinstance(left, Mapping) and isinstance(right, Mapping):
+    if isinstance(left, MappingProxyType) and isinstance(right, MappingProxyType):
         return len(left) == len(right) and all(
             key in right and _same_value(item, right[key]) for key, item in left.items()
         )
@@ -76,7 +77,7 @@ def _same_value(left: object, right: object) -> bool:
 
 def _value_hash(value: object) -> int:
     # A mapping's iteration order is not part of snapshot equality.
-    if isinstance(value, Mapping):
+    if isinstance(value, MappingProxyType):
         return hash(frozenset((key, _value_hash(item)) for key, item in value.items()))
     if isinstance(value, tuple):
         return hash(tuple(_value_hash(item) for item in value))
@@ -228,7 +229,11 @@ class ReplicatedSnapshot:
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, ReplicatedSnapshot):
             return NotImplemented
-        return self is other or (
+        if self is other:
+            return True
+        if self._hash is not None and other._hash is not None and self._hash != other._hash:
+            return False
+        return (
             _same_value(self.counters, other.counters)
             and self.sets == other.sets
             and self.texts == other.texts
