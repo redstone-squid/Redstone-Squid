@@ -27,7 +27,7 @@ from squid_reactivity.transactions import ConflictDetail
 if TYPE_CHECKING:
     # `loro` is an optional backend imported lazily inside the engines, so its types are
     # only available to the checker.
-    from loro import DiffBatch, LoroDoc, LoroValue
+    from loro import LoroDoc, LoroValue
 from squid_replication.document import (
     ReplicationBackendIntegrityError,
     ReplicationCorruptUpdateError,
@@ -56,6 +56,7 @@ _OPERATION_FIELDS = {
     "restore": frozenset({"value", "tags", "undoes"}),
     "text_insert": frozenset({"index", "value"}),
     "text_delete": frozenset({"index", "count"}),
+    "text_diff": frozenset(),
     "list_insert": frozenset({"index", "value", "item_id"}),
     "list_delete": frozenset({"items"}),
     "list_delete_ids": frozenset({"items"}),
@@ -304,8 +305,8 @@ class LoroDocumentPrepared:
 @dataclass(frozen=True, slots=True)
 class LoroDocumentInverse:
     operations: tuple[LoroOperation, ...]
-    safe_diff: DiffBatch
-    safe_containers: tuple[tuple[str, str], ...]
+    text_update: bytes | None
+    text_paths: tuple[str, ...]
 
 
 def _json_value(value: object) -> Any:
@@ -930,15 +931,18 @@ class LoroDocumentBranch:
         if not isinstance(inverse, LoroDocumentInverse):
             message = "Loro inverse has the wrong backend type"
             raise TypeError(message)
-        try:
-            self.doc.apply_diff(inverse.safe_diff)
-        except BaseException as error:
-            if type(error) is BaseException:
-                message = "Loro rejected a previously planned filtered inverse"
-                raise ReplicationBackendIntegrityError(message) from error
-            raise
-        for kind, path in inverse.safe_containers:
-            self._operations.append(LoroOperation.create(f"{kind}_diff", path))
+        if inverse.text_update is not None:
+            try:
+                status = self.doc.import_(inverse.text_update)
+            except BaseException as error:
+                if type(error) is BaseException:
+                    message = "Loro rejected a planned text inverse"
+                    raise ReplicationBackendIntegrityError(message) from error
+                raise
+            if status.pending is not None:
+                message = "Loro text inverse requires unavailable history"
+                raise ReplicationBackendIntegrityError(message)
+            self._operations.extend(LoroOperation.create("text_diff", path) for path in inverse.text_paths)
         for operation in inverse.operations:
             self.apply(operation)
 
@@ -1326,7 +1330,7 @@ class LoroEngine:
         if self._token_is_expired(token):
             return ConflictDetail("replicated:loro:expired", _lineage_from_frontier(token.before), 0)
         inverse: list[LoroOperation] = []
-        safe: set[tuple[str, str]] = set()
+        text_paths: set[str] = set()
         for operation in reversed(token.operations):
             data = operation.data
             if operation.kind == "increment":
@@ -1353,7 +1357,7 @@ class LoroEngine:
                     LoroOperation.create("remove", operation.path, value=data["value"], tags=list(data["tags"]))
                 )
             elif operation.kind.startswith("text_"):
-                safe.add(("text", operation.path))
+                text_paths.add(operation.path)
             elif operation.kind == "list_insert":
                 conflict = self._authority_conflict("list", operation, [data["item_id"]], present=True)
                 if conflict is not None:
@@ -1526,17 +1530,27 @@ class LoroEngine:
                 edits = [op for op in inverse if op.kind in {"tree_delete", "tree_restore", "tree_move_between"}]
                 if edits and (conflict := self._tree_inverse_conflict(edits, after)) is not None:
                     return conflict
-            reverse = self.doc.diff(after, self.module.Frontiers.decode(token.before))
+            text_update = None
+            if text_paths:
+                reverse = self.doc.diff(after, self.module.Frontiers.decode(token.before))
+                filtered = self.module.DiffBatch()
+                roots = {_root_name("text", path) for path in text_paths}
+                for cid, diff in reverse.get_diff():
+                    if isinstance(cid, self.module.ContainerID.Root) and cid.name in roots:
+                        filtered.push(cid, diff)
+                # The diff addresses positions at the original action's end.
+                # Apply it there on a fresh peer, then merge by CRDT identity
+                # so intervening insertions cannot shift the deletion target.
+                branch = self.doc.fork_at(after)
+                base = branch.oplog_vv
+                branch.apply_diff(filtered)
+                branch.commit()
+                text_update = branch.export(self.module.ExportMode.Updates(base))
         except BaseException as error:
             if type(error) is BaseException:
                 return ConflictDetail("replicated:loro:expired", _lineage_from_frontier(token.before), 0)
             raise
-        filtered = self.module.DiffBatch()
-        roots = {_root_name(kind, path) for kind, path in safe}
-        for cid, diff in reverse.get_diff():
-            if isinstance(cid, self.module.ContainerID.Root) and cid.name in roots:
-                filtered.push(cid, diff)
-        return LoroDocumentInverse(tuple(inverse), filtered, tuple(sorted(safe)))
+        return LoroDocumentInverse(tuple(inverse), text_update, tuple(sorted(text_paths)))
 
     def _authority_conflict(
         self,
