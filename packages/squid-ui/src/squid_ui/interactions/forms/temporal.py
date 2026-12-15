@@ -22,7 +22,7 @@ from squid_ui.content.temporal import (
     timezone_from_name,
 )
 from squid_ui.content.text import TextLike
-from squid_ui.interactions.forms.fields import FormField, PrefillValue, _invalid, _prefill
+from squid_ui.interactions.forms.fields import FormField, PrefillValue, _check_bounds, _invalid, _prefill
 
 _DURATION = re.compile(r"^(\d+(?:\.\d+)?)\s*([smhdwSMHDW])$")
 _DURATION_UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}
@@ -42,6 +42,9 @@ class DurationField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](
     placeholder: TextLike | None = None
     parser: Callable[[str], int] | None = dataclass_field(default=None, repr=False, compare=False)
     """Replaces the compact-duration grammar; signals bad input with `ValueError`."""
+
+    def __post_init__(self) -> None:
+        _check_bounds(self.minimum, self.maximum)
 
     @override
     def parse(self, raw: object) -> int | None:
@@ -95,6 +98,7 @@ class DateField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Form
         if any(isinstance(value, DateTimeValue) for value in (self.minimum, self.maximum, self.default)):
             message = "DateField needs calendar dates. Use datetime.date() to choose the date explicitly."
             raise ValueError(message)
+        _check_bounds(self.minimum, self.maximum)
 
     @override
     def parse(self, raw: object) -> date | None:
@@ -131,6 +135,7 @@ class TimeField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Form
         if any(value is not None and value.tzinfo is not None for value in (self.minimum, self.maximum, self.default)):
             message = "TimeField requires wall-clock times without a timezone"
             raise ValueError(message)
+        _check_bounds(self.minimum, self.maximum)
 
     @override
     def parse(self, raw: object) -> TimeValue | None:
@@ -177,6 +182,8 @@ class _InstantField[ValueT, RequiredT: bool](FormField[ValueT, RequiredT]):
             if bound is not None and (bound.tzinfo is None or bound.utcoffset() is None):
                 message = f"{type(self).__name__} {name} must be aware"
                 raise ValueError(message)
+        if self.minimum is not None and self.maximum is not None:
+            _check_bounds(self.minimum.astimezone(UTC), self.maximum.astimezone(UTC))
 
     def _resolve(self, raw: object, zone: tzinfo) -> DateTimeValue | None:
         if self._optional(raw):

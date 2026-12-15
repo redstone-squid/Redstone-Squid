@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
+from datetime import date, time
 from typing import Any, ClassVar, Literal, NoReturn, Self, cast, overload
 
 from squid_i18n import source_text
@@ -28,6 +29,12 @@ class FormValueError(SquidUiError, ValueError):
     def __init__(self, message: TextLike) -> None:
         self.message = Text(message)
         super().__init__(source_text(message, format="plain"))
+
+
+def _check_bounds[T: (int, float, date, time)](minimum: T | None, maximum: T | None) -> None:
+    if minimum is not None and maximum is not None and minimum > maximum:
+        message = "Field minimum cannot exceed maximum"
+        raise ValueError(message)
 
 
 def _invalid(message: TextLike) -> NoReturn:

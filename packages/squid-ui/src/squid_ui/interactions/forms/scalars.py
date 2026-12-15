@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Literal, override
 
 from squid_ui.content.text import TextLike
-from squid_ui.interactions.forms.fields import FormField, FormValueError, _invalid
+from squid_ui.interactions.forms.fields import FormField, FormValueError, _check_bounds, _invalid
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,6 +17,13 @@ class TextField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Form
     minimum: int | None = None
     maximum: int | None = None
     strip: bool = True
+
+    def __post_init__(self) -> None:
+        minimum = self.minimum if self.minimum is not None else 0
+        if minimum < 0:
+            message = "Minimum text length cannot be negative"
+            raise ValueError(message)
+        _check_bounds(max(minimum, int(self.requires_input)), self.maximum)
 
     @override
     def parse(self, raw: object) -> str | None:
@@ -49,6 +56,9 @@ class IntField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](FormF
     maximum: int | None = None
     placeholder: TextLike | None = None
 
+    def __post_init__(self) -> None:
+        _check_bounds(self.minimum, self.maximum)
+
     @override
     def parse(self, raw: object) -> int | None:
         if self._optional(raw):
@@ -73,6 +83,12 @@ class FloatField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](For
     minimum: float | None = None
     maximum: float | None = None
     placeholder: TextLike | None = None
+
+    def __post_init__(self) -> None:
+        if any(bound is not None and not math.isfinite(bound) for bound in (self.minimum, self.maximum)):
+            message = "FloatField bounds must be finite"
+            raise ValueError(message)
+        _check_bounds(self.minimum, self.maximum)
 
     @override
     def parse(self, raw: object) -> float | None:
@@ -139,8 +155,13 @@ class ScaleField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](For
 
     @override
     def format(self, value: object) -> str | None:
-        # A string either way: it is the radio option's value and the text input's default.
-        return None if self._missing(value) else str(value)
+        if self._missing(value):
+            return None
+        # The same prefill is a radio option key or an editable text default.
+        try:
+            return str(int(str(value).strip()))
+        except ValueError:
+            return str(value)
 
 
 @dataclass(frozen=True, slots=True)

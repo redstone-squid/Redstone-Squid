@@ -72,7 +72,7 @@ def test_cached_message_replans_forms_when_defaults_change() -> None:
 
 
 async def test_dynamic_invalid_form_is_rejected_before_sending_a_modal() -> None:
-    spec = FormSpec("Choose", (ChoiceField(key="choice", label="Choice", options=()),))
+    spec = FormSpec("Choose", (ChoiceField(key="choice", label="Choice", options=(), required=False),))
     root = MessageRoot(
         _Panel(FormSpec("Name", (TextField(key="name", label="Name"),))), access=Everyone(), timeout=None
     )

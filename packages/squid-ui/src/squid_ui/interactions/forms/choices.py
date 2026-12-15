@@ -32,6 +32,9 @@ class ChoiceField[ValueT, RequiredT: (Literal[True], Literal[False]) = Literal[T
     options: tuple[ChoiceOption[ValueT], ...] = ()
 
     def __post_init__(self) -> None:
+        if self.requires_input and not self.options:
+            message = "A required ChoiceField needs at least one option"
+            raise ValueError(message)
         keys = [option.key for option in self.options]
         if len(set(keys)) != len(keys):
             message = f"ChoiceField option keys must be unique: {keys!r}"
@@ -78,6 +81,9 @@ class MultiChoiceField[ValueT, RequiredT: (Literal[True], Literal[False]) = Lite
             message = f"MultiChoiceField option keys must be unique: {keys!r}"
             raise ValueError(message)
         maximum = len(self.options) if self.maximum is None else self.maximum
+        if self.requires_input and maximum < 1:
+            message = "A required MultiChoiceField must allow at least one selection"
+            raise ValueError(message)
         if self.minimum < 0 or maximum < self.minimum or maximum > len(self.options):
             message = "MultiChoiceField bounds must satisfy 0 <= minimum <= maximum <= len(options)"
             raise ValueError(message)
@@ -102,6 +108,8 @@ class MultiChoiceField[ValueT, RequiredT: (Literal[True], Literal[False]) = Lite
 
     @override
     def format(self, value: object) -> tuple[str, ...]:
+        if value is None:
+            return ()
         values = value if isinstance(value, list | tuple | set | frozenset) else (value,)
         selected: set[str] = set()
         for item in values:
