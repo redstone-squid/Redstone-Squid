@@ -45,7 +45,6 @@ preview = ["squid-ui-html==0.1.0a1", "htpy>=26.5.1", "markupsafe>=3.0.4"]
 test = ["squid-ui-widgets"]
 
 [project.urls]
-Changelog = "https://github.com/redstone-squid/Redstone-Squid/blob/master/CHANGELOG.md"
 Documentation = "https://redstone-squid.github.io/Redstone-Squid/squid-ui/"
 Issues = "https://github.com/redstone-squid/Redstone-Squid/issues"
 Repository = "https://github.com/redstone-squid/Redstone-Squid"
