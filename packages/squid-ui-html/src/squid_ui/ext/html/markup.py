@@ -48,8 +48,9 @@ def _token_attribute(token: Token, name: str) -> str | None:
 class MarkdownHtml:
     """Parse Markdown and draw its tokens as escaped HTML."""
 
-    def __init__(self, parser: MarkdownIt = _MARKDOWN) -> None:
+    def __init__(self, parser: MarkdownIt = _MARKDOWN, *, links: bool = True) -> None:
         self.parser = parser
+        self.links = links
 
     def render(self, content: str, *, block: bool = False) -> str:
         """Draw ``content`` as block HTML, or as inline HTML without a wrapping paragraph."""
@@ -62,7 +63,7 @@ class MarkdownHtml:
 
     def token(self, token: Token) -> str:
         """Draw one token. A dialect handles its own token types before calling this."""
-        if token.hidden:
+        if token.hidden or (not self.links and token.tag == "a"):
             return ""
         if token.type == "inline":
             return self.children(token)
@@ -102,11 +103,12 @@ class MarkdownHtml:
 
 
 _HTML = MarkdownHtml()
+_LINK_LABEL = MarkdownHtml(links=False)
 
 
-def markdown(content: str, *, block: bool = False) -> str:
-    """Draw CommonMark ``content`` as safe HTML."""
-    return _HTML.render(content, block=block)
+def markdown(content: str, *, block: bool = False, links: bool = True) -> str:
+    """Draw CommonMark as safe HTML, omitting anchor tags inside link labels."""
+    return (_HTML if links else _LINK_LABEL).render(content, block=block)
 
 
 __all__ = ["MarkdownHtml", "markdown"]

@@ -170,36 +170,27 @@ class Renderer:
             f"<title>{escape(self.title)}</title><style>{self.css}</style></head><body>{root}</body></html>"
         )
 
-    def _node(
-        self,
-        node: scene.HtmlNode,
-        assets: AssetUrls,
-    ) -> str:
+    def _node(self, node: scene.HtmlNode, assets: AssetUrls, *, in_link: bool = False) -> str:
         if isinstance(node, scene.HtmlText):
-            return self._text(node)
-        return self._element(node, assets)
+            if node.markup is Markup.PLAIN:
+                return escape(node.content)
+            return markdown(node.content, links=not in_link)
 
-    def _text(self, node: scene.HtmlText) -> str:
-        if node.markup is Markup.PLAIN:
-            return escape(node.content)
-        return markdown(node.content)
-
-    def _element(
-        self,
-        element: scene.HtmlElement,
-        assets: AssetUrls,
-    ) -> str:
-        attributes = self._element_attributes(element, assets)
-        tag = element.tag.value
+        anchor = node.tag is scene.HtmlTag.A
+        if anchor and in_link:
+            # Browsers close the outer link when they see another anchor.
+            return "".join(self._node(child, assets, in_link=True) for child in node.children)
+        attributes = self._element_attributes(node, assets)
+        tag = node.tag.value
         suffix = "" if not attributes else " " + " ".join(attributes)
-        if element.tag in _VOID_TAGS:
-            if element.children:
+        if node.tag in _VOID_TAGS:
+            if node.children:
                 message = f"void HTML element {tag!r} cannot have children"
                 raise DrawInvariantError(message)
             return f"<{tag}{suffix}>"
-        children = "".join(self._node(child, assets) for child in element.children)
+        children = "".join(self._node(child, assets, in_link=in_link or anchor) for child in node.children)
         # HTML strips the first line break after a textarea start tag.
-        if element.tag is scene.HtmlTag.TEXTAREA and children.startswith(("\n", "\r")):
+        if node.tag is scene.HtmlTag.TEXTAREA and children.startswith(("\n", "\r")):
             children = "\n" + children
         return f"<{tag}{suffix}>{children}</{tag}>"
 
