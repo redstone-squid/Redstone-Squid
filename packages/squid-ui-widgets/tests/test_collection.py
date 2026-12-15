@@ -47,9 +47,10 @@ async def test_edit_prefills_and_retains_the_entry_identity() -> None:
     component.machine_state = editor.transition(component.machine_state, "select", values=("1",))
     harness = wt.driving(component)
 
-    prefill = engine.find(harness.nodes, FormTrigger, key="collection.edit").spec.prefill
+    key = f"collection.{harness.state.edit_action}"
+    prefill = engine.find(harness.nodes, FormTrigger, key=key).spec.prefill
 
-    await harness.submit("collection.edit", {"name": "New"})
+    await harness.submit(key, {"name": "New"})
 
     assert prefill == {"name": "Old"}, "the form opens on the selected entry's current values"
     assert harness.state.entries == (widgets.CollectionEntry("1", (("name", "New"),)),)
@@ -114,9 +115,9 @@ def test_custom_identity_and_routed_form_parity() -> None:
     state = editor.transition(state, "select", values=("docs",))
     render = wt.routed(editor, state)
 
-    assert editor.form_for(state, "edit") is not None
-    assert isinstance(engine.find(render.nodes, RoutedAction, key="collection.edit"), RoutedAction)
-    assert render.route_for("edit") == widgets.TransitionRoute("edit", state, "input")
+    assert editor.form_for(state, state.edit_action) is not None
+    assert isinstance(engine.find(render.nodes, RoutedAction, key=f"collection.{state.edit_action}"), RoutedAction)
+    assert render.route_for(state.edit_action) == widgets.TransitionRoute(state.edit_action, state, "input")
 
 
 async def test_old_collection_picker_keeps_its_window_after_a_page_turn() -> None:

@@ -13,6 +13,7 @@ from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import choice, heading, paragraph, stack, status
 from squid_ui.interactions.forms import Form, FormLike, FormSpec
+from squid_ui.planning.pagination.cursors import content_fingerprint
 from squid_ui_widgets._actions import MachineKeySegment, WindowSelection
 from squid_ui_widgets._option_window import OptionWindow
 from squid_ui_widgets.drivers import ComponentDriver, FormValues, MachineControls, TransitionEvent
@@ -33,8 +34,16 @@ class CollectionState:
     entries: tuple[CollectionEntry, ...] = ()
     selected: str | None = None
     page: int = 0
-    # After removal a new entry can take the same key and position as the old one.
+    # An outstanding edit must not overwrite newer values or a reused key.
     generation: int = 0
+
+    @property
+    def edit_action(self) -> str:
+        """Bind the form to this selection, including across a frontend rebase."""
+        if self.selected is None:
+            return "edit"
+        revision = content_fingerprint((self.selected, str(self.generation)))
+        return f"edit:{revision}"
 
 
 type CollectionChangeHandler = Callable[[TransitionEvent[CollectionState], tuple[FormValues, ...]], Awaitable[None]]
@@ -45,7 +54,6 @@ class _Action(StrEnum):
 
     SELECT = "select"
     ADD = "add"
-    EDIT = "edit"
     REMOVE = "remove"
     UP = "up"
     DOWN = "down"
@@ -207,10 +215,10 @@ class CollectionEditor:
             page, pages = OptionWindow.bounds(len(state.entries), state.page, self.window_size)
             return replace(state, page=max(0, min(page + delta, pages - 1)))
         selected_index = self._selected_index(state)
-        if action == _Action.EDIT and submitted is not None and selected_index is not None:
+        if submitted is not None and selected_index is not None and action == state.edit_action:
             entries = list(state.entries)
             entries[selected_index] = CollectionEntry(entries[selected_index].key, tuple(submitted.items()))
-            return replace(state, entries=tuple(entries))
+            return replace(state, entries=tuple(entries), generation=state.generation + 1)
         if action == _Action.REMOVE and selected_index is not None and len(state.entries) > self.minimum:
             entries = list(state.entries)
             del entries[selected_index]
@@ -231,7 +239,7 @@ class CollectionEditor:
             if self.maximum is not None and len(state.entries) >= self.maximum:
                 return None
             return self.create
-        if action != _Action.EDIT:
+        if action != state.edit_action:
             return None
         index = self._selected_index(state)
         if index is None:
@@ -266,16 +274,17 @@ class CollectionEditor:
             else None
         )
         add_form = self.form_for(state, _Action.ADD)
-        edit_form = self.form_for(state, _Action.EDIT)
+        edit_action = state.edit_action
+        edit_form = self.form_for(state, edit_action)
         add = (
             controls.form(add_form, _Action.ADD.value, key=f"{self.key}.add", label=controls.chrome.add)
             if add_form is not None
             else controls.action(controls.chrome.add, _Action.ADD.value, key=f"{self.key}.add", available=False)
         )
         edit = bool(state.entries) and (
-            controls.form(edit_form, _Action.EDIT.value, key=f"{self.key}.edit", label=controls.chrome.edit)
+            controls.form(edit_form, edit_action, key=f"{self.key}.{edit_action}", label=controls.chrome.edit)
             if edit_form is not None
-            else controls.action(controls.chrome.edit, _Action.EDIT.value, key=f"{self.key}.edit", available=False)
+            else controls.action(controls.chrome.edit, edit_action, key=f"{self.key}.edit", available=False)
         )
         reorder = self.reorder and len(state.entries) > 1
         actions = build_actions(
