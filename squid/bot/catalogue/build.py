@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from uuid import UUID
 
-import squid_ui as sl
+import squid_ui as ui
 from squid.bot.routes import AppNode, AppRequest
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
@@ -27,10 +27,10 @@ class View:
         return self.build.submission_status is BuildStatus.APPROVED
 
 
-type Action = sl.semantic.Action[AppRequest] | sl.semantic.RoutedAction | sl.semantic.Link
+type Action = ui.semantic.Action[AppRequest] | ui.semantic.RoutedAction | ui.semantic.Link
 type ActionGroup = Callable[[View], Iterable[Action]]
 
-shortcuts = sl.ExtensionPoint[ActionGroup]("build shortcuts")
-actions = sl.ExtensionPoint[ActionGroup]("build actions")
+shortcuts = ui.ExtensionPoint[ActionGroup]("build shortcuts")
+actions = ui.ExtensionPoint[ActionGroup]("build actions")
 """The actions behind More on approved builds. Other builds show them immediately."""
-sections = sl.ExtensionPoint[Callable[[View], AppNode | None]]("build sections")
+sections = ui.ExtensionPoint[Callable[[View], AppNode | None]]("build sections")

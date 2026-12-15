@@ -8,9 +8,8 @@ from collections.abc import Awaitable, Callable, Mapping
 from functools import partial
 from typing import Any, override
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.labels import filter_label
@@ -37,6 +36,7 @@ from squid.core.search.domain.query import (
 )
 from squid.core.search.domain.scope import SearchScope
 from squid.core.suggestions.domain import Suggestion, SuggestionRequest
+from squid_ui.ext.discord import ActionEvent, PressEvent, SubmitEvent
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 # Suggestion sources for fields whose values are names from a catalogue.
@@ -62,13 +62,13 @@ OPERATORS = {
 }
 
 
-class CatalogueSearch(sl.Reactive):
+class CatalogueSearch(ui.Reactive):
     """The search shown in the catalogue summary and its open filter panel."""
 
-    query: CatalogueQuery = sl.state()
-    sort: str = sl.state("")
-    mode: SearchMode = sl.state(SearchMode.LEXICAL)
-    creators: Mapping[str, str] = sl.state(factory=dict, opaque=True)
+    query: CatalogueQuery = ui.state()
+    sort: str = ui.state("")
+    mode: SearchMode = ui.state(SearchMode.LEXICAL)
+    creators: Mapping[str, str] = ui.state(factory=dict, opaque=True)
 
     def __init__(self, query: CatalogueQuery) -> None:
         self.query = query
@@ -79,15 +79,15 @@ class CatalogueSearch(sl.Reactive):
         self.creators = creators or {}
 
 
-class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
-    filter_open: bool = sl.state(False)
-    filter_picker: sp.SearchPicker[Suggestion, AppRequest] | None = sl.state(None, opaque=True)
+class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
+    filter_open: bool = ui.state(False)
+    filter_picker: widgets.SearchPicker[Suggestion, AppRequest] | None = ui.state(None, opaque=True)
     """The field list, or the named values of `selected` once a field is chosen."""
-    selected: FieldDefinition | None = sl.state(None)
+    selected: FieldDefinition | None = ui.state(None)
     """The field whose value is being chosen in the Add filter panel."""
-    pending_fields: tuple[FieldDefinition, ...] = sl.state(())
-    pending_clauses: tuple[QueryExpression, ...] = sl.state(())
-    sort_picker: sp.SearchPicker[Suggestion, AppRequest] | None = sl.state(None, opaque=True)
+    pending_fields: tuple[FieldDefinition, ...] = ui.state(())
+    pending_clauses: tuple[QueryExpression, ...] = ui.state(())
+    sort_picker: widgets.SearchPicker[Suggestion, AppRequest] | None = ui.state(None, opaque=True)
 
     def __init__(
         self,
@@ -95,7 +95,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
         *,
         parser: SearchQueryParser,
         on_apply: Callable[[CatalogueQuery, str], Awaitable[None]],
-        actions: Callable[[], tuple[sl.semantic.Action[AppRequest], ...]] | None = None,
+        actions: Callable[[], tuple[ui.semantic.Action[AppRequest], ...]] | None = None,
     ) -> None:
         self.search = search
         self.scope = parser.scope
@@ -123,10 +123,10 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
         clauses = self.clauses
         root = self.search.query.parsed.expression
         if isinstance(root, BooleanExpression | NotExpression):
-            nodes.append(sl.paragraph(self.search.query.parsed.normalized))
+            nodes.append(ui.paragraph(self.search.query.parsed.normalized))
         if clauses:
             nodes.append(
-                sl.paginated(
+                ui.paginated(
                     *(self._clause_row(index, item).unbreakable() for index, item in enumerate(clauses)),
                     key="clauses",
                     title="",
@@ -136,82 +136,82 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
         if self.filter_open:
             nodes.extend(self._filter_panel())
         if self.sort_picker is not None:
-            nodes.extend((sl.heading(tr(t"guided-search-sort = Sort by")), self.sort_picker))
+            nodes.extend((ui.heading(tr(t"guided-search-sort = Sort by")), self.sort_picker))
         return tuple(nodes)
 
     def _controls(self) -> AppNode:
-        return sl.actions(
-            sl.form_trigger(
+        return ui.actions(
+            ui.form_trigger(
                 tr(t"guided-search-edit-query = Type a query"),
                 self._query_form(self.search.query.text),
                 key="advanced",
                 on_submit=self._advanced,
             ),
-            sl.action(
+            ui.action(
                 tr(t"guided-search-close-filters = Close filters")
                 if self.filter_open
                 else tr(t"guided-search-add-filter = Add filter"),
                 self._toggle_filter,
                 key="field",
-                tone=sl.Tone.SUCCESS if self.filter_open else sl.Tone.NEUTRAL,
+                tone=ui.Tone.SUCCESS if self.filter_open else ui.Tone.NEUTRAL,
             ),
-            sl.action(
+            ui.action(
                 tr(t"guided-search-sorting = Sort"),
                 self._toggle_sort,
                 key="sort",
-                tone=sl.Tone.SUCCESS if self.sort_picker is not None else sl.Tone.NEUTRAL,
+                tone=ui.Tone.SUCCESS if self.sort_picker is not None else ui.Tone.NEUTRAL,
             ),
             *(self.actions() if self.actions is not None else ()),
             key="search-controls",
-            overflow=sl.semantic.ControlOverflow.WRAP,
+            overflow=ui.semantic.ControlOverflow.WRAP,
         )
 
     def _filter_panel(self) -> tuple[AppNode, ...]:
         field = self.selected
         if field is None:
             return (
-                sl.heading(tr(t"guided-search-add-filter = Add filter")),
+                ui.heading(tr(t"guided-search-add-filter = Add filter")),
                 *((self.filter_picker,) if self.filter_picker is not None else ()),
             )
         name = field.display_name
         step = len(self.pending_clauses) + 1
         total = step + len(self.pending_fields)
-        heading = sl.heading(
+        heading = ui.heading(
             tr(t"guided-search-filter-progress = Filter by {name} ({step} of {total})")
             if total > 1
             else tr(t"guided-search-filter-heading = Filter by {name}")
         )
-        change = sl.action(
+        change = ui.action(
             tr(t"guided-search-cancel-batch = Cancel adding filters")
             if total > 1
             else tr(t"guided-search-change-field = Choose another field"),
             self._change_field,
             key="change-field",
         )
-        presence = sl.form_trigger(
+        presence = ui.form_trigger(
             tr(t"guided-search-check-presence = Check presence"),
             self._presence_form(field),
             key=f"{field.name}.presence",
             on_submit=partial(self._add_presence, field),
         )
         if field.name in VALUE_SOURCES and self.filter_picker is not None:
-            return (heading, self.filter_picker, sl.actions(presence, change, key="filter-step", overflow="menu"))
+            return (heading, self.filter_picker, ui.actions(presence, change, key="filter-step", overflow="menu"))
         values = _menu_values(field, self.scope)
         if values:
             return (
                 heading,
-                sl.choices(
-                    *(sl.choice(label, key=value) for value, label in values),
+                ui.choices(
+                    *(ui.choice(label, key=value) for value, label in values),
                     key=f"{field.name}.value-choice",
                     maximum=len(values),
                     on_change=partial(self._choose_menu_value, field),
                 ),
-                sl.actions(presence, change, key="filter-step", overflow="menu"),
+                ui.actions(presence, change, key="filter-step", overflow="menu"),
             )
         return (
             heading,
-            sl.actions(
-                sl.form_trigger(
+            ui.actions(
+                ui.form_trigger(
                     tr(t"guided-search-selected-field = Set {name} filter"),
                     self._field_form(field),
                     key=f"{field.name}.value",
@@ -220,11 +220,11 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
                 presence,
                 change,
                 key="filter-step",
-                overflow=sl.semantic.ControlOverflow.WRAP,
+                overflow=ui.semantic.ControlOverflow.WRAP,
             ),
         )
 
-    def _clause_row(self, index: int, item: QueryExpression) -> sl.semantic.Actions[AppRequest]:
+    def _clause_row(self, index: int, item: QueryExpression) -> ui.semantic.Actions[AppRequest]:
         operand = item.operand if isinstance(item, NotExpression) else item
         negated = isinstance(item, NotExpression)
         if isinstance(operand, PresenceExpression):
@@ -248,7 +248,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
             replacement = parent.switched_selection(path[-1])
             if replacement is not None:
                 switch.append(
-                    sl.action(
+                    ui.action(
                         tr(t"guided-search-use-all = Match all of these values")
                         if parent.operator is BooleanOperator.OR
                         else tr(t"guided-search-use-any = Match any of these values"),
@@ -256,35 +256,35 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
                         key=f"switch-{index}",
                     )
                 )
-        return sl.actions(
-            sl.form_trigger(
+        return ui.actions(
+            ui.form_trigger(
                 filter_label(item, self.search.creators),
                 form,
                 key=f"edit-{index}",
                 on_submit=partial(self._edit_clause, index),
             ),
-            sl.action(
+            ui.action(
                 tr(t"guided-search-remove-clause = Remove"),
                 partial(self._remove, index),
                 key=f"remove-{index}",
             ),
             *switch,
             key=f"clause-{index}",
-            overflow=sl.semantic.ControlOverflow.WRAP,
+            overflow=ui.semantic.ControlOverflow.WRAP,
         )
 
     async def _switch_selection(
-        self, path: tuple[int, ...], replacement: QueryExpression, _event: sd.PressEvent[RedstoneSquid]
+        self, path: tuple[int, ...], replacement: QueryExpression, _event: PressEvent[RedstoneSquid]
     ) -> None:
         root = self.search.query.parsed.expression
         assert root is not None
         await self._apply_expression(replace_clause(root, path, replacement))
 
-    def _query_form(self, query: str) -> sl.forms.FormSpec[AppRequest]:
-        return sl.forms.FormSpec[AppRequest](
+    def _query_form(self, query: str) -> ui.forms.FormSpec[AppRequest]:
+        return ui.forms.FormSpec[AppRequest](
             tr(t"guided-search-query-title = Search query"),
             (
-                sl.forms.TextField(
+                ui.forms.TextField(
                     key="query",
                     label=tr(t"guided-search-query-label = Words and filters, e.g. door width<=5"),
                     default=query,
@@ -295,9 +295,9 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
             ),
         )
 
-    async def _advanced(self, event: sd.SubmitEvent[RedstoneSquid]) -> None:
+    async def _advanced(self, event: SubmitEvent[RedstoneSquid]) -> None:
         query = CatalogueQuery.from_text(self.parser, str(event.values.get("query") or ""))
-        event.reveal(sl.element_ref(sl.semantic.FormTrigger, "edit-0"))
+        event.reveal(ui.element_ref(ui.semantic.FormTrigger, "edit-0"))
         self._close_filter()
         await self.on_apply(query, self.search.sort)
 
@@ -307,17 +307,17 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
         existing: FieldExpression | None = None,
         *,
         negated: bool = False,
-    ) -> sl.forms.FormSpec[AppRequest]:
+    ) -> ui.forms.FormSpec[AppRequest]:
         """Build the form that adds or edits a filter on `field`, prefilled from `existing`."""
         label = field.display_name
         raw = existing.value if existing is not None else None
         value = raw.lower if isinstance(raw, RangeValue) else raw
         default = str(value).lower() if isinstance(value, bool) else str(value) if value is not None else ""
-        fields: list[sl.forms.FormField[Any, Any]] = []
+        fields: list[ui.forms.FormField[Any, Any]] = []
         # A field without ranges has only one comparison, so it gets no comparison menu.
         if field.supports_range:
             operator = "range" if isinstance(raw, RangeValue) else OPERATORS[existing.operator] if existing else ""
-            operators: tuple[tuple[str, sl.TextLike], ...] = (
+            operators: tuple[tuple[str, ui.TextLike], ...] = (
                 ("", tr(t"guided-search-operator-equal = is")),
                 ("<", tr(t"guided-search-operator-less = less than")),
                 ("<=", tr(t"guided-search-operator-at-most = at most")),
@@ -326,34 +326,34 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
                 ("range", tr(t"guided-search-operator-between = between")),
             )
             fields.append(
-                sl.forms.ChoiceField(
+                ui.forms.ChoiceField(
                     key="operator",
                     label=tr(t"guided-search-comparison = Comparison"),
                     default=operator,
                     options=tuple(
-                        sl.forms.ChoiceOption(str(index), name, op) for index, (op, name) in enumerate(operators)
+                        ui.forms.ChoiceOption(str(index), name, op) for index, (op, name) in enumerate(operators)
                     ),
                 )
             )
         choices = field.choices(self.scope)
         if choices and (not default or default in choices):
             fields.append(
-                sl.forms.ChoiceField(
+                ui.forms.ChoiceField(
                     key="value",
                     label=label,
                     default=default or None,
                     options=tuple(
-                        sl.forms.ChoiceOption(item, item.replace("_", " ").capitalize(), item) for item in choices
+                        ui.forms.ChoiceOption(item, item.replace("_", " ").capitalize(), item) for item in choices
                     ),
                 )
             )
         elif field.value_type is FieldType.BOOLEAN:
-            fields.append(sl.forms.BoolField(key="value", label=label, default=value is True))
+            fields.append(ui.forms.BoolField(key="value", label=label, default=value is True))
         else:
-            fields.append(sl.forms.TextField(key="value", label=label, default=default, maximum=200))
+            fields.append(ui.forms.TextField(key="value", label=label, default=default, maximum=200))
         if field.supports_range:
             fields.append(
-                sl.forms.TextField(
+                ui.forms.TextField(
                     key="upper",
                     label=tr(t"guided-search-upper = And (only for between)"),
                     default=str(raw.upper) if isinstance(raw, RangeValue) else "",
@@ -362,45 +362,45 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
                 )
             )
         fields.append(
-            sl.forms.BoolField(
+            ui.forms.BoolField(
                 key="negated",
                 label=tr(t"guided-search-negated = Exclude matches"),
                 default=negated,
             )
         )
-        return sl.forms.FormSpec[AppRequest](label, tuple(fields))
+        return ui.forms.FormSpec[AppRequest](label, tuple(fields))
 
-    def _presence_form(self, field: FieldDefinition, *, is_set: bool = True) -> sl.forms.FormSpec[AppRequest]:
-        return sl.forms.FormSpec[AppRequest](
+    def _presence_form(self, field: FieldDefinition, *, is_set: bool = True) -> ui.forms.FormSpec[AppRequest]:
+        return ui.forms.FormSpec[AppRequest](
             field.display_name,
             (
-                sl.forms.ChoiceField(
+                ui.forms.ChoiceField(
                     key="presence",
                     label=tr(t"guided-search-field-presence = Field presence"),
                     default="set" if is_set else "missing",
                     options=(
-                        sl.forms.ChoiceOption("set", tr(t"guided-search-is-set = Is set"), "set"),
-                        sl.forms.ChoiceOption("missing", tr(t"guided-search-is-not-set = Is not set"), "missing"),
+                        ui.forms.ChoiceOption("set", tr(t"guided-search-is-set = Is set"), "set"),
+                        ui.forms.ChoiceOption("missing", tr(t"guided-search-is-not-set = Is not set"), "missing"),
                     ),
                 ),
             ),
         )
 
-    def _text_form(self, item: QueryExpression, *, negated: bool = False) -> sl.forms.FormSpec[AppRequest]:
+    def _text_form(self, item: QueryExpression, *, negated: bool = False) -> ui.forms.FormSpec[AppRequest]:
         assert isinstance(item, TextExpression)
-        return sl.forms.FormSpec[AppRequest](
+        return ui.forms.FormSpec[AppRequest](
             tr(t"guided-search-edit-text = Edit keywords"),
             (
-                sl.forms.TextField(
+                ui.forms.TextField(
                     key="value", label=tr(t"guided-search-keywords = Keywords"), default=item.value, maximum=500
                 ),
-                sl.forms.BoolField(
+                ui.forms.BoolField(
                     key="negated", label=tr(t"guided-search-negated = Exclude matches"), default=negated
                 ),
             ),
         )
 
-    def _field_expression(self, field: FieldDefinition, event: sd.SubmitEvent[RedstoneSquid]) -> FieldExpression:
+    def _field_expression(self, field: FieldDefinition, event: SubmitEvent[RedstoneSquid]) -> FieldExpression:
         value = FieldRegistry.coerce(field, str(event.values["value"]), scope=self.scope)
         operator = str(event.values.get("operator") or "")
         if operator == "range":
@@ -409,7 +409,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
         comparison = next(comparison for comparison, symbol in OPERATORS.items() if symbol == operator)
         return FieldExpression(field, comparison, value, phrase=isinstance(value, str))
 
-    async def _edit_clause(self, index: int, event: sd.SubmitEvent[RedstoneSquid]) -> None:
+    async def _edit_clause(self, index: int, event: SubmitEvent[RedstoneSquid]) -> None:
         item = self.clauses[index]
         item = item.operand if isinstance(item, NotExpression) else item
         if isinstance(item, PresenceExpression):
@@ -433,16 +433,16 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
 
     async def _picker(
         self,
-        event: sd.ActionEvent[RedstoneSquid],
+        event: ActionEvent[RedstoneSquid],
         source: str,
-        on_pick: sp.SearchPickHandler[Suggestion, AppRequest],
+        on_pick: widgets.SearchPickHandler[Suggestion, AppRequest],
         *,
         key: str,
-        label: Callable[[Suggestion], sl.TextLike],
-        search_label: sl.TextLike,
+        label: Callable[[Suggestion], ui.TextLike],
+        search_label: ui.TextLike,
         context: Mapping[str, str] | None = None,
         maximum: int = 1,
-    ) -> sp.SearchPicker[Suggestion, AppRequest]:
+    ) -> widgets.SearchPicker[Suggestion, AppRequest]:
         """Build an inline picker over a suggestion source; choosing an item calls `on_pick`."""
         request = event.context
         viewer = await request.client.actors.resolve(request)
@@ -457,7 +457,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
             return SuggestionSource(request.client, suggestion, RequestAuthorizer(request))
 
         initial_source = search("")
-        return sp.SearchPicker(
+        return widgets.SearchPicker(
             search,
             key=key,
             identity=lambda item: item.value,
@@ -466,7 +466,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
             on_pick=on_pick,
             retain=False,
             maximum=maximum,
-            pagination=sl.pages.auto(size=_PICKER_PAGE_SIZE),
+            pagination=ui.pages.auto(size=_PICKER_PAGE_SIZE),
             initial_source=initial_source,
             show_heading=False,
             show_query=True,
@@ -474,14 +474,14 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
             hide_search_when_complete=initial_source.enumerable,
         )
 
-    async def _toggle_filter(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _toggle_filter(self, event: PressEvent[RedstoneSquid]) -> None:
         if self.filter_open:
             self._close_filter()
             return
         self.filter_picker = await self._fields_picker(event)
         self.filter_open = True
 
-    async def _fields_picker(self, event: sd.ActionEvent[RedstoneSquid]) -> sp.SearchPicker[Suggestion, AppRequest]:
+    async def _fields_picker(self, event: ActionEvent[RedstoneSquid]) -> widgets.SearchPicker[Suggestion, AppRequest]:
         return await self._picker(
             event,
             "search_fields",
@@ -493,7 +493,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
             maximum=_PICKER_PAGE_SIZE,
         )
 
-    async def _toggle_sort(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _toggle_sort(self, event: PressEvent[RedstoneSquid]) -> None:
         if self.sort_picker is not None:
             self.sort_picker = None
             return
@@ -507,17 +507,17 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
             context={"scope": self.scope},
         )
 
-    async def _fields_picked(self, event: sl.ActionEvent[AppRequest], items: tuple[Suggestion, ...]) -> None:
+    async def _fields_picked(self, event: ui.ActionEvent[AppRequest], items: tuple[Suggestion, ...]) -> None:
         fields = tuple(field for item in items if (field := self.parser.registry.resolve(item.value)) is not None)
         if fields:
             await self._open_field(event, fields[0])
             self.pending_fields = fields[1:]
 
-    async def _open_field(self, event: sd.ActionEvent[RedstoneSquid], field: FieldDefinition) -> None:
+    async def _open_field(self, event: ActionEvent[RedstoneSquid], field: FieldDefinition) -> None:
         picker = None
         if field.name in VALUE_SOURCES:
 
-            async def chosen(action: sl.ActionEvent[AppRequest], values: tuple[Suggestion, ...]) -> None:
+            async def chosen(action: ui.ActionEvent[AppRequest], values: tuple[Suggestion, ...]) -> None:
                 if values:
                     await self._add_choices(field, tuple(value.value for value in values), action)
 
@@ -534,17 +534,17 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
         self.filter_picker = picker
         self.selected = field
 
-    async def _change_field(self, event: sd.ActionEvent[RedstoneSquid]) -> None:
+    async def _change_field(self, event: ActionEvent[RedstoneSquid]) -> None:
         self.filter_picker = await self._fields_picker(event)
         self.selected = None
         self.pending_fields = ()
         self.pending_clauses = ()
 
-    async def _choose_menu_value(self, field: FieldDefinition, event: sl.ChoiceEvent[AppRequest]) -> None:
+    async def _choose_menu_value(self, field: FieldDefinition, event: ui.ChoiceEvent[AppRequest]) -> None:
         await self._add_choices(field, tuple(event.selected), event)
 
     async def _add_choices(
-        self, field: FieldDefinition, values: tuple[str, ...], event: sl.ActionEvent[AppRequest]
+        self, field: FieldDefinition, values: tuple[str, ...], event: ui.ActionEvent[AppRequest]
     ) -> None:
         clauses = []
         for raw in values:
@@ -554,20 +554,20 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
         if group is not None:
             await self._apply_filter(field, group, event)
 
-    async def _sort_picked(self, _event: sl.ActionEvent[AppRequest], items: tuple[Suggestion, ...]) -> None:
+    async def _sort_picked(self, _event: ui.ActionEvent[AppRequest], items: tuple[Suggestion, ...]) -> None:
         if items and items[0].value != self.search.sort:
             await self.on_apply(self.search.query, items[0].value)
 
-    async def _add(self, field: FieldDefinition, event: sd.SubmitEvent[RedstoneSquid]) -> None:
+    async def _add(self, field: FieldDefinition, event: SubmitEvent[RedstoneSquid]) -> None:
         value = self._field_expression(field, event)
         addition = NotExpression(value) if event.values.get("negated") else value
         await self._apply_filter(field, addition, event)
 
-    async def _add_presence(self, field: FieldDefinition, event: sd.SubmitEvent[RedstoneSquid]) -> None:
+    async def _add_presence(self, field: FieldDefinition, event: SubmitEvent[RedstoneSquid]) -> None:
         await self._apply_filter(field, PresenceExpression(field, is_set=event.values["presence"] == "set"), event)
 
     async def _apply_filter(
-        self, field: FieldDefinition, addition: QueryExpression, event: sl.ActionEvent[AppRequest]
+        self, field: FieldDefinition, addition: QueryExpression, event: ui.ActionEvent[AppRequest]
     ) -> None:
         if self.selected != field:
             return
@@ -584,13 +584,13 @@ class GuidedSearch(sl.Component[ComponentsV2Target, AppRequest]):
         clauses = additions if expression is None else (expression, *additions)
         await self._apply_expression(combine_clauses(BooleanOperator.AND, *clauses))
         first_value = len(self.clauses) - len(query_leaves(addition))
-        event.reveal(sl.element_ref(sl.semantic.FormTrigger, f"edit-{first_value}"))
+        event.reveal(ui.element_ref(ui.semantic.FormTrigger, f"edit-{first_value}"))
 
-    async def _remove(self, index: int, _event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _remove(self, index: int, _event: PressEvent[RedstoneSquid]) -> None:
         await self._replace(index, None)
 
 
-def _menu_values(field: FieldDefinition, scope: SearchScope) -> tuple[tuple[str, sl.TextLike], ...]:
+def _menu_values(field: FieldDefinition, scope: SearchScope) -> tuple[tuple[str, ui.TextLike], ...]:
     """Return (value, label) pairs for a field chosen from a short menu, or nothing for other fields."""
     if field.value_type is FieldType.BOOLEAN:
         return (("true", tr(t"guided-search-yes = Yes")), ("false", tr(t"guided-search-no = No")))

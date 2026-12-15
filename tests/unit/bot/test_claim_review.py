@@ -11,8 +11,7 @@ import pytest
 from whenever import Instant
 
 import squid.bot.accounts.claims as claims_view
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.accounts.claims import ClaimReviewComponent
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import ClaimStatus
@@ -21,6 +20,7 @@ from squid.core.accounts.models import Account, AccountIdentity, AliasClaim
 from squid.core.actors import UserActor
 from squid.core.permissions.domain.catalogue import ACCOUNT_CLAIM_APPROVE, ACCOUNT_CLAIM_REJECT
 from squid_reactivity import transaction
+from squid_ui.ext.discord import ActionEvent, Owner
 from squid_ui.ext.discord.testing import (
     AsyncCallRecorder,
     commit_render,
@@ -108,7 +108,7 @@ def test_the_queue_names_claimants_in_a_semantic_render() -> None:
     component = make_component((make_claim(7),)).component
 
     bot = make_layout_bot()
-    payload = commit_render(bot.ui.mount(component, access=sd.Owner(7), timeout=300)).to_components()
+    payload = commit_render(bot.ui.mount(component, access=Owner(7), timeout=300)).to_components()
 
     assert "Claim #7" in str(payload)
     assert "Notch" in str(payload)
@@ -128,52 +128,52 @@ async def test_selecting_a_claim_enables_decisions() -> None:
 
 
 async def test_queue_pages_keep_claim_entries_and_review_controls_together(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def consented(event: sd.ActionEvent, work: Callable[[sd.ActionEvent, int], Awaitable[None]]) -> None:
+    async def consented(event: ActionEvent, work: Callable[[ActionEvent, int], Awaitable[None]]) -> None:
         await work(event, AUTHOR_ID)
 
     monkeypatch.setattr(claims_view, "with_account", consented)
     claims = tuple(make_claim(i) for i in range(1, 27))
     harness = make_component(claims, conflict=True)
-    async with stage(harness.component) as ui:
-        await ui.select("claim", ["1"])
-        await ui.press("approve")
-        assert ui.control("approve").payload["label"] == "Reassign credits"
+    async with stage(harness.component) as staged:
+        await staged.select("claim", ["1"])
+        await staged.press("approve")
+        assert staged.control("approve").payload["label"] == "Reassign credits"
         for start in range(1, 27, 5):
             if start != 1:
-                await ui.press("claims-next")
-                assert ui.is_visible("approve")
-                assert not ui.is_enabled("approve")
+                await staged.press("claims-next")
+                assert staged.is_visible("approve")
+                assert not staged.is_enabled("approve")
                 assert harness.component.reassign_armed is None
-            options = [option["value"] for option in ui.control("claim").payload["options"]]
+            options = [option["value"] for option in staged.control("claim").payload["options"]]
             expected = [str(i) for i in range(start, min(start + 5, 27))]
             assert options == expected
             for claim in claims:
-                assert ui.has_text(f"Claim #{claim.id} —") == (str(claim.id) in expected)
-        assert ui.is_visible("claims-next")
-        assert not ui.is_enabled("claims-next")
-        await ui.select("claim", ["26"])
+                assert staged.has_text(f"Claim #{claim.id} —") == (str(claim.id) in expected)
+        assert staged.is_visible("claims-next")
+        assert not staged.is_enabled("claims-next")
+        await staged.select("claim", ["26"])
         monkeypatch.setattr(harness.accounts, "pending_alias_claims", AsyncMock(return_value=claims[:-1]))
-        await ui.press("reject")
+        await staged.press("reject")
         assert harness.accounts.decisions[-1] == ("reject", 26, AUTHOR_ID, False)
-        assert ui.has_text("Page 5 of 5")
-        await ui.press("claims-previous")
-        assert ui.has_text("Page 4 of 5")
+        assert staged.has_text("Page 5 of 5")
+        await staged.press("claims-previous")
+        assert staged.has_text("Page 4 of 5")
 
 
 async def test_selecting_a_page_of_credits_keeps_other_pages_selected() -> None:
     claim = make_claim(7)
     claim.selected_credits = {str(UUID(int=i)): {"build_id": i, "account_id": None} for i in range(1, 27)}
     component = make_component((claim,)).component
-    async with stage(component) as ui:
-        await ui.select("claim", ["7"])
-        assert len(ui.control("selected-credits").payload["options"]) == 25
-        await ui.select("selected-credits", [str(UUID(int=1))])
+    async with stage(component) as staged:
+        await staged.select("claim", ["7"])
+        assert len(staged.control("selected-credits").payload["options"]) == 25
+        await staged.select("selected-credits", [str(UUID(int=1))])
         assert set(component.included or ()) == {str(UUID(int=1)), str(UUID(int=26))}
-        await ui.press(selector='Button[label="Next"]')
-        assert ui.control("selected-credits").payload["options"][0]["default"]
-        await ui.select("selected-credits", [])
+        await staged.press(selector='Button[label="Next"]')
+        assert staged.control("selected-credits").payload["options"][0]["default"]
+        await staged.select("selected-credits", [])
         assert component.included == (str(UUID(int=1)),)
-        assert ui.is_enabled("approve")
+        assert staged.is_enabled("approve")
 
 
 @pytest.mark.parametrize(
@@ -193,7 +193,7 @@ async def test_claim_decisions_name_the_claimant_in_the_public_confirmation(
 
     await harness.component._resolve(press_event(responder=responder), claim, AUTHOR_ID, approve=approve)
 
-    assert responder.notices == [(expected, sl.interactions.Visibility.PUBLIC)]
+    assert responder.notices == [(expected, ui.interactions.Visibility.PUBLIC)]
     action = "approve" if approve else "reject"
     assert harness.accounts.decisions == [(action, 7, AUTHOR_ID, False)]
 
@@ -208,7 +208,7 @@ async def test_a_held_name_explains_the_conflict_then_requires_deliberate_reassi
     assert harness.component.reassign_armed == claim.id
     assert "Builder" in first.notices[0][0]
     assert "Approving again reassigns the selected credits" in first.notices[0][0]
-    assert first.notices[0][1] is sl.interactions.Visibility.PUBLIC
+    assert first.notices[0][1] is ui.interactions.Visibility.PUBLIC
 
     second = RecordingResponder()
     await harness.component._resolve(press_event(responder=second), claim, AUTHOR_ID, approve=True)
@@ -217,7 +217,7 @@ async def test_a_held_name_explains_the_conflict_then_requires_deliberate_reassi
         ("approve", 7, AUTHOR_ID, False),
         ("approve", 7, AUTHOR_ID, True),
     ]
-    assert second.notices == [("Approved the selected **Notch** credits for @555.", sl.interactions.Visibility.PUBLIC)]
+    assert second.notices == [("Approved the selected **Notch** credits for @555.", ui.interactions.Visibility.PUBLIC)]
 
 
 async def test_approving_after_an_undelivered_conflict_render_does_not_take_the_name(
@@ -225,12 +225,12 @@ async def test_approving_after_an_undelivered_conflict_render_does_not_take_the_
 ) -> None:
     """The reader never saw "Reassign credits", so their next Approve must not reassign it."""
 
-    async def consented(event: sd.ActionEvent, work: Callable[[sd.ActionEvent, int], Awaitable[None]]) -> None:
+    async def consented(event: ActionEvent, work: Callable[[ActionEvent, int], Awaitable[None]]) -> None:
         await work(event, AUTHOR_ID)
 
     monkeypatch.setattr(claims_view, "with_account", consented)
     harness = make_component((make_claim(7),), conflict=True)
-    message_root = make_layout_bot().ui.mount(harness.component, access=sd.Owner(AUTHOR_ID), timeout=300)
+    message_root = make_layout_bot().ui.mount(harness.component, access=Owner(AUTHOR_ID), timeout=300)
     with transaction():
         harness.component.selected_id = 7
     message = message_harness()
@@ -252,14 +252,14 @@ async def test_approving_after_an_undelivered_conflict_render_does_not_take_the_
 
 
 async def test_approving_through_the_panel_removes_the_claim(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def consented(event: sd.ActionEvent, work: Callable[[sd.ActionEvent, int], Awaitable[None]]) -> None:
+    async def consented(event: ActionEvent, work: Callable[[ActionEvent, int], Awaitable[None]]) -> None:
         await work(event, AUTHOR_ID)
 
     monkeypatch.setattr(claims_view, "with_account", consented)
     harness = make_component((make_claim(7),))
     on_error = AsyncCallRecorder()
     message_root = make_layout_bot().ui.mount(
-        harness.component, access=sd.Owner(AUTHOR_ID), timeout=300, on_error=on_error
+        harness.component, access=Owner(AUTHOR_ID), timeout=300, on_error=on_error
     )
     with transaction():
         harness.component.selected_id = 7

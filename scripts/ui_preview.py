@@ -13,12 +13,11 @@ from weakref import WeakSet
 import anyio
 from aiohttp import WSCloseCode, WSMsgType, web
 
-import squid_ui.ext.discord as sd
 from scripts.ui_scenarios import SCREENS, PreviewScreen
 from squid import PROJECT_ROOT
 from squid.core.i18n import DEFAULT_LOCALE, SUPPORTED_LOCALES, localization_for
 from squid_i18n import Localization, localization_scope
-from squid_ui.ext.discord import scene
+from squid_ui.ext.discord import Config, ErrorPolicy, MessageRoot, scene
 from squid_ui.ext.discord.devtools.presentation import component_state, dump, dump_lines, reactivity
 from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.preview import PREVIEW_CSS, DiscordPreviewRenderer
@@ -73,7 +72,7 @@ class PreviewSession:
         )
 
     @staticmethod
-    def frame(root: sd.MessageRoot, *, child: bool = False) -> dict[str, Any]:
+    def frame(root: MessageRoot, *, child: bool = False) -> dict[str, Any]:
         if root.finished or root.plan is None:
             return {"closed": True}
         plan = cast(PlanResult[scene.ComponentsV2], root.plan)
@@ -195,7 +194,7 @@ def preview_app(default_screen: str, sockets: WeakSet[web.WebSocketResponse]) ->
         async def observe(_request: object, error: Exception, _result: object) -> None:
             feedback.append(f"{type(error).__name__} · {error}")
 
-        config = sd.Config(localization=resolve, errors=sd.ErrorPolicy(observe=observe))
+        config = Config(localization=resolve, errors=ErrorPolicy(observe=observe))
         try:
             with localization_scope(localization):
                 component = scenarios[scenario]()

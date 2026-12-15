@@ -8,9 +8,8 @@ from typing import Any, Literal, Self, cast, override
 import anyio
 import discord
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid.bot.accounts.claims import ClaimReviewComponent
 from squid.bot.accounts.link_confirmation import LINK_CONFIRMATION_TIMEOUT_SECONDS, request_link_confirmation
 from squid.bot.accounts.overview import AccountOverview, LinkConfirmationAnswer, LinkConfirmationRequest
@@ -36,6 +35,7 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.suggestions.domain import Suggestion
 from squid_i18n import md_tr
+from squid_ui.ext.discord import ActionEvent, PressEvent, Request, ResponseSpec, Screen, SessionSpec, SubmitEvent
 from squid_ui.ext.discord.modal import EntityField
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -45,17 +45,17 @@ router = AppRoutes()
 type AccountTab = Literal["overview", "accounts", "credits", "review"]
 
 
-class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
+class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
     """Manage the user's profile, linked accounts, and build credits."""
 
-    policy = sd.ResponseSpec(timeout=300, session=sd.SessionSpec("account"))
+    policy = ResponseSpec(timeout=300, session=SessionSpec("account"))
 
-    _account: Account | None = sl.state(None, opaque=True)
-    _pending_focus: AccountTab | None = sl.state(None)
-    _overview: AccountOverview | None = sl.state(None, opaque=True)
-    _tabs: sp.Tabs[ComponentsV2Target, AppRequest] | None = sl.state(None, opaque=True)
-    _merge_code: str | None = sl.state(None)
-    _merge_decision: sp.ComponentDriver[sp.DecisionState, ComponentsV2Target, AppRequest] | None = sl.state(
+    _account: Account | None = ui.state(None, opaque=True)
+    _pending_focus: AccountTab | None = ui.state(None)
+    _overview: AccountOverview | None = ui.state(None, opaque=True)
+    _tabs: widgets.Tabs[ComponentsV2Target, AppRequest] | None = ui.state(None, opaque=True)
+    _merge_code: str | None = ui.state(None)
+    _merge_decision: widgets.ComponentDriver[widgets.DecisionState, ComponentsV2Target, AppRequest] | None = ui.state(
         None, opaque=True
     )
 
@@ -89,7 +89,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             await refresh_discord_avatar_key(request, account, actor)
 
         async def open_consent(
-            event: sd.ActionEvent,
+            event: ActionEvent,
             answered: LinkConfirmationAnswer,
             *,
             preview: LinkPreview,
@@ -100,7 +100,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             message_root = press.root
             assert message_root is not None, "a press always arrives from a mounted message"
 
-            async def completed(prompt: sd.ActionEvent, consent: PrivacyNoticeReceipt | None) -> None:
+            async def completed(prompt: ActionEvent, consent: PrivacyNoticeReceipt | None) -> None:
                 await answered(prompt, consent)
                 if consent is not None:
                     await message_root.schedule()
@@ -206,10 +206,10 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
                 tr(t"account-workspace-credit-setup-help = Create an account to claim build credit."),
             )
         )
-        tabs: list[sp.Tab[ComponentsV2Target, AppRequest]] = [
-            sp.Tab("overview", tr(t"account-workspace-overview = Overview"), self._overview or setup),
-            sp.Tab("accounts", tr(t"account-workspace-accounts = Accounts"), self._identity_nodes()),
-            sp.Tab("credits", tr(t"account-workspace-credits = Credits"), credit),
+        tabs: list[widgets.Tab[ComponentsV2Target, AppRequest]] = [
+            widgets.Tab("overview", tr(t"account-workspace-overview = Overview"), self._overview or setup),
+            widgets.Tab("accounts", tr(t"account-workspace-accounts = Accounts"), self._identity_nodes()),
+            widgets.Tab("credits", tr(t"account-workspace-credits = Credits"), credit),
         ]
         if ACCOUNT_CLAIM_LIST in self.grants:
             accounts = self._client.application_for(await self._edit_actor()).accounts
@@ -217,37 +217,37 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             review = ClaimReviewComponent(
                 self._client, claims, actor=self._edit_actor, author_id=self._actor_id, grants=self.grants
             )
-            tabs.append(sp.Tab("review", tr(t"account-workspace-review-claims = Review claims"), review))
+            tabs.append(widgets.Tab("review", tr(t"account-workspace-review-claims = Review claims"), review))
         previous = self._tabs.machine_state if self._tabs is not None else None
         if self._pending_focus is not None:
-            previous = sp.TabsState(self._pending_focus)
+            previous = widgets.TabsState(self._pending_focus)
             self._pending_focus = None
-        self._tabs = sp.Tabs(
+        self._tabs = widgets.Tabs(
             tabs, initial_state=previous, key="account-tabs", title=tr(t"account-workspace-account = Account")
         )
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         if self._merge_code is not None and self._merge_decision is not None:
             return (self._merge_decision,)
         if self._tabs is None:
-            return (sl.status(tr(t"account-workspace-loading-account = Loading account.")),)
+            return (ui.status(tr(t"account-workspace-loading-account = Loading account.")),)
         return (self._tabs,)
 
-    def _privacy_control(self) -> sl.semantic.Action[sd.Request]:
-        return sl.action(
+    def _privacy_control(self) -> ui.semantic.Action[Request]:
+        return ui.action(
             tr(t"account-workspace-review-privacy-notice = Create account"), self._create_account, key="create-account"
         )
 
     def _setup_nodes(
-        self, title: sl.TextLike, help_text: sl.TextLike
-    ) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+        self, title: ui.TextLike, help_text: ui.TextLike
+    ) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         return (
-            sl.section(sl.paragraph(help_text), title=sl.heading(title)),
-            sl.actions(self._privacy_control(), key="account-setup", overflow="menu"),
+            ui.section(ui.paragraph(help_text), title=ui.heading(title)),
+            ui.actions(self._privacy_control(), key="account-setup", overflow="menu"),
         )
 
-    def _identity_nodes(self) -> list[sl.LayoutNode[ComponentsV2Target, AppRequest]]:
+    def _identity_nodes(self) -> list[ui.LayoutNode[ComponentsV2Target, AppRequest]]:
         account = self._account
         can_refresh = (
             account is not None
@@ -255,19 +255,19 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             and ACCOUNT_IDENTITY_REFRESH in self.grants
             and bool(account.identities_for(IdentityProvider.JAVA))
         )
-        header = sl.section(
-            sl.paragraph(
+        header = ui.section(
+            ui.paragraph(
                 md_tr(
                     t"account-link-help = Run `/link` in Minecraft on the community server, then enter the code here."
                 )
             ),
             can_refresh
-            and sl.note(tr(t"account-refresh-help = Refresh Minecraft after you change your in-game name or skin.")),
-            title=sl.heading(tr(t"account-link-heading = Connect Minecraft")),
+            and ui.note(tr(t"account-refresh-help = Refresh Minecraft after you change your in-game name or skin.")),
+            title=ui.heading(tr(t"account-link-heading = Connect Minecraft")),
         )
-        controls: list[sl.semantic.Action[sd.Request] | sl.semantic.FormTrigger[sd.Request]] = []
+        controls: list[ui.semantic.Action[Request] | ui.semantic.FormTrigger[Request]] = []
         controls.append(
-            sl.form_trigger(
+            ui.form_trigger(
                 tr(t"account-workspace-link-minecraft-account = Link Minecraft account"),
                 _LinkForm().spec(),
                 key="link",
@@ -276,7 +276,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
         )
         if can_refresh:
             controls.append(
-                sl.action(
+                ui.action(
                     tr(t"account-workspace-refresh-minecraft = Refresh Minecraft"),
                     self._refresh_identity,
                     key="refresh",
@@ -284,18 +284,18 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             )
         if ACCOUNT_IDENTITY_REFRESH_ANY in self.grants:
             controls.append(
-                sl.form_trigger(
+                ui.form_trigger(
                     tr(t"account-refresh-member-action = Refresh member"),
                     _RefreshMemberForm().spec(),
                     key="staff-refresh",
                     on_submit=self._refresh_member_identity,
                 )
             )
-        nodes: list[sl.LayoutNode[ComponentsV2Target, AppRequest]] = [
+        nodes: list[ui.LayoutNode[ComponentsV2Target, AppRequest]] = [
             header,
-            sl.actions(*controls, key="identity-tools", overflow=sl.semantic.ControlOverflow.WRAP),
-            sl.actions(
-                sl.routed_action(
+            ui.actions(*controls, key="identity-tools", overflow=ui.semantic.ControlOverflow.WRAP),
+            ui.actions(
+                ui.routed_action(
                     tr(t"discord-indexing-manage = Manage automatic indexing"),
                     open_indexing_settings.custom_id(),
                     key="indexing",
@@ -308,74 +308,74 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             nodes.extend(self._merge_nodes())
         return nodes
 
-    def _claim_nodes(self, account: Account) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+    def _claim_nodes(self, account: Account) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         return (
-            sl.section(
-                sl.paragraph(
+            ui.section(
+                ui.paragraph(
                     tr(
                         t"account-claim-help = If your builds are credited to another name you used, "
                         t"submit a claim. Staff review it before adding the credit to your account."
                     )
                 ),
-                title=sl.heading(tr(t"account-claim-heading = Claim credit for your builds")),
+                title=ui.heading(tr(t"account-claim-heading = Claim credit for your builds")),
             ),
-            sl.actions(
-                sl.routed_action(
+            ui.actions(
+                ui.routed_action(
                     tr(t"account-credits-builds = Your builds"),
                     BuildBrowseScreen.open_creator_builds.custom_id(public_id=account.public_account_id),
                     key="builds",
                 ),
-                sl.action(
+                ui.action(
                     tr(t"account-search-credit-names = Search credited names"),
                     self._choose_claim,
                     key="search-claims",
                 ),
-                sl.form_trigger(
+                ui.form_trigger(
                     tr(t"account-workspace-claim-creator-credit = Enter a name manually"),
                     _ClaimForm().spec(),
                     key="claim",
                     on_submit=self._claim,
                 ),
                 key="claim-actions",
-                overflow=sl.semantic.ControlOverflow.WRAP,
+                overflow=ui.semantic.ControlOverflow.WRAP,
             ),
         )
 
-    def _merge_nodes(self) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+    def _merge_nodes(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         return (
-            sl.section(
-                sl.paragraph(
+            ui.section(
+                ui.paragraph(
                     tr(
                         t"account-merge-help = Create a code on the account you're moving. "
                         t"Enter it on the account you want to keep to preview the transfer."
                     )
                 ),
-                title=sl.heading(tr(t"account-merge-heading = Merge Squid accounts")),
+                title=ui.heading(tr(t"account-merge-heading = Merge Squid accounts")),
             ),
-            sl.actions(
-                sl.action(
+            ui.actions(
+                ui.action(
                     tr(t"account-workspace-create-merge-code = Create merge code"),
                     self._create_merge_code,
                     key="merge-code",
                 ),
-                sl.form_trigger(
+                ui.form_trigger(
                     tr(t"account-merge-preview-action = Enter merge code"),
                     _MergeForm().spec(),
                     key="merge",
                     on_submit=self._request_merge,
                 ),
                 key="merge-code-actions",
-                overflow=sl.semantic.ControlOverflow.WRAP,
+                overflow=ui.semantic.ControlOverflow.WRAP,
             ),
         )
 
-    async def _create_account(self, event: sd.PressEvent) -> None:
+    async def _create_account(self, event: PressEvent) -> None:
         await self._client.current_application().accounts.get_or_create_identity(
             IdentityProvider.DISCORD, str(self._actor_id)
         )
         await self._rebuild()
 
-    async def _link(self, event: sd.SubmitEvent) -> None:
+    async def _link(self, event: SubmitEvent) -> None:
         """Reserve the link code while the user reviews its identity and credit effects.
 
         The continuation consumes the reservation on acceptance. Cancellation,
@@ -416,7 +416,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
                 raise AccountNotFoundError(provider=IdentityProvider.DISCORD, subject=str(self._actor_id))
             return account_id
 
-        async def answered(prompt: sd.ActionEvent, consent: PrivacyNoticeReceipt | None) -> None:
+        async def answered(prompt: ActionEvent, consent: PrivacyNoticeReceipt | None) -> None:
             nonlocal settled
             if consent is None:
                 await release()
@@ -459,7 +459,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
         ACCOUNT_IDENTITY_REFRESH,
         denied=tr(t"account-refresh-forbidden = You are no longer allowed to refresh your Minecraft identity."),
     )
-    async def _refresh_identity(self, event: sd.PressEvent) -> None:
+    async def _refresh_identity(self, event: PressEvent) -> None:
         account_id = self._account_id()
         refresh = await self._client.application_for(await self._edit_actor()).accounts.refresh_java_identity(
             account_id
@@ -473,7 +473,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             t"account-workspace-refresh-denied-again = You are no longer allowed to refresh another member's identity."
         ),
     )
-    async def _refresh_member_identity(self, event: sd.SubmitEvent) -> None:
+    async def _refresh_member_identity(self, event: SubmitEvent) -> None:
         form = _RefreshMemberForm.from_submission(event)
         member = form.user
         assert isinstance(member, discord.abc.Snowflake)
@@ -488,23 +488,23 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
         await self._rebuild(changed_account_id=account.id)
         await event.notice(refresh_message(refresh))
 
-    async def _claim(self, event: sd.SubmitEvent) -> None:
+    async def _claim(self, event: SubmitEvent) -> None:
         form = _ClaimForm.from_submission(event)
         await self._submit_claim(event, form.name)
 
-    async def _choose_claim(self, event: sd.PressEvent) -> None:
+    async def _choose_claim(self, event: PressEvent) -> None:
         await pick(
-            cast(sd.PressEvent[RedstoneSquid], event),
+            cast(PressEvent[RedstoneSquid], event),
             "creators",
             tr(t"account-search-credit-names = Search credited names"),
             self._claim_picked,
             confirm=tr(t"account-submit-claim = Submit claim"),
         )
 
-    async def _claim_picked(self, event: sd.ActionEvent, item: Suggestion) -> None:
+    async def _claim_picked(self, event: ActionEvent, item: Suggestion) -> None:
         await self._submit_claim(event, item.value)
 
-    async def _submit_claim(self, event: sd.ActionEvent, name: str) -> None:
+    async def _submit_claim(self, event: ActionEvent, name: str) -> None:
         claim = await self._client.application_for(await self._edit_actor()).accounts.request_alias_claim(name)
         claim_id = claim.id
         alias_name = claim.alias_name
@@ -514,9 +514,9 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             )
         )
 
-    async def _create_merge_code(self, event: sd.PressEvent) -> None:
+    async def _create_merge_code(self, event: PressEvent) -> None:
         code, ticket = await self._client.application_for(await self._edit_actor()).accounts.create_merge_code()
-        expiry = sl.md(discord.utils.format_dt(ticket.expires_at.to_stdlib(), style="R"))
+        expiry = ui.md(discord.utils.format_dt(ticket.expires_at.to_stdlib(), style="R"))
         await event.notice(
             md_tr(
                 t"account-merge-code-warning = Merge code `{code}` expires {expiry}. "
@@ -524,7 +524,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             )
         )
 
-    async def _request_merge(self, event: sd.SubmitEvent) -> None:
+    async def _request_merge(self, event: SubmitEvent) -> None:
         """Preview the merge and retain its code until the user confirms or cancels."""
         form = _MergeForm.from_submission(event)
         code = form.code
@@ -533,19 +533,23 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
         identities = preview.identity_count
         builds = preview.build_count
         self._merge_code = code
-        self._merge_decision = sp.Decision[ComponentsV2Target, AppRequest](
+        self._merge_decision = widgets.Decision[ComponentsV2Target, AppRequest](
             md_tr(
                 t"account-merge-transfer-preview = Move {aliases} creator "
                 t"names, {identities} identities, and {builds} build credits here? This cannot be undone.",
             ),
             (
-                sp.DecisionOption("confirm", tr(t"account-workspace-merge-accounts = Merge accounts"), sl.Tone.DANGER),
-                sp.DecisionOption("cancel", tr(t"account-workspace-cancel = Cancel")),
+                widgets.DecisionOption(
+                    "confirm", tr(t"account-workspace-merge-accounts = Merge accounts"), ui.Tone.DANGER
+                ),
+                widgets.DecisionOption("cancel", tr(t"account-workspace-cancel = Cancel")),
             ),
             key="merge-account",
         ).build_component(on_decide=self._finish_merge)
 
-    async def _finish_merge(self, event: sp.TransitionEvent[sp.DecisionState, AppRequest], choice: str) -> None:
+    async def _finish_merge(
+        self, event: widgets.TransitionEvent[widgets.DecisionState, AppRequest], choice: str
+    ) -> None:
         code = self._merge_code
         if code is None or choice == "cancel":
             self._merge_code = None
@@ -567,28 +571,28 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
         return account.id
 
 
-class _LinkForm(sl.forms.Form[sd.Request[Any, Any]]):
+class _LinkForm(ui.forms.Form[Request[Any, Any]]):
     title = tr(t"account-workspace-link-minecraft-account = Link Minecraft account")
 
-    code = sl.forms.TextField(label=tr(t"account-workspace-in-game-link-code = In-game link code"), maximum=100)
+    code = ui.forms.TextField(label=tr(t"account-workspace-in-game-link-code = In-game link code"), maximum=100)
 
 
-class _RefreshMemberForm(sl.forms.Form[sd.Request[Any, Any]]):
+class _RefreshMemberForm(ui.forms.Form[Request[Any, Any]]):
     title = tr(t"account-workspace-refresh-member-identity = Refresh member identity")
 
     user = EntityField(label=tr(t"account-workspace-discord-member = Discord member"))
 
 
-class _ClaimForm(sl.forms.Form[sd.Request[Any, Any]]):
+class _ClaimForm(ui.forms.Form[Request[Any, Any]]):
     title = tr(t"account-workspace-claim-an-older-creator-name = Claim an older creator name")
 
-    name = sl.forms.TextField(label=tr(t"account-workspace-creator-name = Creator name"), maximum=100)
+    name = ui.forms.TextField(label=tr(t"account-workspace-creator-name = Creator name"), maximum=100)
 
 
-class _MergeForm(sl.forms.Form[sd.Request[Any, Any]]):
+class _MergeForm(ui.forms.Form[Request[Any, Any]]):
     title = tr(t"account-workspace-preview-account-merge = Preview account merge")
 
-    code = sl.forms.TextField(label=tr(t"account-workspace-merge-code = Merge code"), maximum=100)
+    code = ui.forms.TextField(label=tr(t"account-workspace-merge-code = Merge code"), maximum=100)
 
 
 async def refresh_discord_avatar_key(

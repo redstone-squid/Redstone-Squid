@@ -11,11 +11,11 @@ import discord
 from discord.ext.commands import Context
 from whenever import Instant
 
-import squid_ui.ext.discord as sd
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.errors import AuthorizationError, InvalidStateError
+from squid_ui.ext.discord import Request
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
@@ -92,7 +92,7 @@ def has_manage_server(member: discord.Member) -> bool:
 
 
 @asynccontextmanager
-async def discord_interaction_scope(request: sd.Request[Any, RedstoneSquid]) -> AsyncGenerator[None]:
+async def discord_interaction_scope(request: Request[Any, RedstoneSquid]) -> AsyncGenerator[None]:
     """Bind the clicker while handling a mounted interaction and loading its resulting screen."""
     actor = await request.client.actors.resolve(request)
     with current_acting_context.set(ActingContext.direct(actor)):
@@ -106,7 +106,7 @@ class DiscordActorResolver:
         self._bot = bot
 
     async def bind_request_actor(
-        self, request: sd.Request[Any, RedstoneSquid], session_id: UUID | None, operation: str
+        self, request: Request[Any, RedstoneSquid], session_id: UUID | None, operation: str
     ) -> UserActor:
         """Resolve the workspace actor and bind it to the active Discord invocation."""
         context = await self.acting_context(request, session_id, operation)
@@ -122,7 +122,7 @@ class DiscordActorResolver:
         return context.effective.require_user()
 
     async def acting_context(
-        self, request: sd.Request[Any, RedstoneSquid], session_id: UUID | None, operation: str
+        self, request: Request[Any, RedstoneSquid], session_id: UUID | None, operation: str
     ) -> ActingContext:
         """Resolve a private workspace callback against the session it opened with."""
         operator = await self.resolve(request, refresh=True)
@@ -169,7 +169,7 @@ class DiscordActorResolver:
 
     async def resolve(
         self,
-        source: sd.Request[Any, Any] | Context[Any] | discord.Member,
+        source: Request[Any, Any] | Context[Any] | discord.Member,
         *,
         refresh: bool = False,
         account_id: int | None = None,
@@ -185,7 +185,7 @@ class DiscordActorResolver:
         if isinstance(source, discord.Member):
             user, guild = source, source.guild
             memoize = False
-        elif isinstance(source, sd.Request):
+        elif isinstance(source, Request):
             user, guild = source.user, source.guild
             memoize = False
         else:
@@ -194,7 +194,7 @@ class DiscordActorResolver:
             if memoize and isinstance(memoized := getattr(source, _ACTOR_ATTRIBUTE, None), UserActor):
                 return memoized
 
-        if isinstance(source, (sd.Request, Context)) and user_install_only(source.interaction):
+        if isinstance(source, (Request, Context)) and user_install_only(source.interaction):
             guild = None
         member = user if isinstance(user, discord.Member) and guild is not None else None
         if guild is not None and member is not None and member.guild.id != guild.id:

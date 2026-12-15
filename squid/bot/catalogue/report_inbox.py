@@ -4,8 +4,7 @@ from typing import Any, Self, cast, override
 
 import discord
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.actors import invocation_context
 from squid.bot.app import RedstoneSquid
@@ -25,29 +24,30 @@ from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport, ReportGroup
 from squid_i18n import Text, md_tr
 from squid_ui.content.text import mention
+from squid_ui.ext.discord import ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
 
-type _Node = sl.LayoutNode[ComponentsV2Target, AppRequest]
+type _Node = ui.LayoutNode[ComponentsV2Target, AppRequest]
 
 # Keep the case overview short. Longer notes and larger groups have a separate reader.
 _SHOWN_REPORTS = 4
 _NOTE_LENGTH = 300
 
 
-class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
+class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
     """Decide one group of open reports, then move on to the next.
 
     Deciding a group closes it, so the next group slides into the same position.
     """
 
-    policy = sd.ResponseSpec(audience="personal", timeout=900)
-    position: int = sl.state(0)
-    case: ReportCase | None = sl.state(opaque=True)
-    has_next: bool = sl.state(False)
-    reading_reports: bool = sl.state(False)
-    notice: Text | None = sl.state(None)
+    policy = ResponseSpec(audience="personal", timeout=900)
+    position: int = ui.state(0)
+    case: ReportCase | None = ui.state(opaque=True)
+    has_next: bool = ui.state(False)
+    reading_reports: bool = ui.state(False)
+    notice: Text | None = ui.state(None)
 
     def __init__(
         self,
@@ -84,39 +84,39 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     @override
     def render(self) -> tuple[_Node, ...]:
-        heading = sl.heading(tr(t"report-inbox-heading = Reports"))
+        heading = ui.heading(tr(t"report-inbox-heading = Reports"))
         if self.case is None:
             nodes: list[_Node] = [heading]
             if self.notice is not None:
-                nodes.append(sl.status(self.notice, tone=sl.Tone.SUCCESS))
-            nodes.append(sl.paragraph(tr(t"report-inbox-empty = No reports are waiting.")))
+                nodes.append(ui.status(self.notice, tone=ui.Tone.SUCCESS))
+            nodes.append(ui.paragraph(tr(t"report-inbox-empty = No reports are waiting.")))
             return tuple(nodes)
         group, build, record = self.case.group, self.case.build, self.case.record
         nodes = [heading]
         if build is not None:
             title = build_label(build, formal=True).resolve()
-            nodes.append(sl.heading(tr(t"report-inbox-build = {title}"), level=3))
-            nodes.append(sl.paragraph(_summary(group)))
+            nodes.append(ui.heading(tr(t"report-inbox-build = {title}"), level=3))
+            nodes.append(ui.paragraph(_summary(group)))
         else:
             assert record is not None
             nodes += _record_summary(group, record)
         if self.reading_reports:
             nodes.extend(
                 (
-                    sl.bullets(
+                    ui.bullets(
                         *(line for report in group.reports for line in self._full_report(report)),
                         page_size=_SHOWN_REPORTS,
                         key=f"reports-{group.kind}-{group.build_id or group.record_id}",
                     ),
-                    sl.action_row(
-                        sl.action(tr(t"report-inbox-back-case = Back to case"), self._toggle_reports, key="back")
+                    ui.action_row(
+                        ui.action(tr(t"report-inbox-back-case = Back to case"), self._toggle_reports, key="back")
                     ),
                 )
             )
             return tuple(nodes)
         shown = group.reports[:_SHOWN_REPORTS]
         nodes.append(
-            sl.paragraph(
+            ui.paragraph(
                 Text.join(
                     "\n",
                     [self._line(report, truncate_display_text(report.note or "", _NOTE_LENGTH)) for report in shown],
@@ -124,41 +124,41 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
             )
         )
         if (hidden := len(group.reports) - _SHOWN_REPORTS) > 0:
-            nodes.append(sl.paragraph(tr(t"report-inbox-more = …and {hidden} more.")))
+            nodes.append(ui.paragraph(tr(t"report-inbox-more = …and {hidden} more.")))
         if hidden > 0 or any(len(report.note or "") > _NOTE_LENGTH for report in shown):
             nodes.append(
-                sl.action_row(
-                    sl.action(
+                ui.action_row(
+                    ui.action(
                         tr(t"report-inbox-read-reports = Read full reports"), self._toggle_reports, key="read-reports"
                     )
                 )
             )
         if self.notice is not None:
-            nodes.append(sl.status(self.notice, tone=sl.Tone.SUCCESS))
+            nodes.append(ui.status(self.notice, tone=ui.Tone.SUCCESS))
         nodes.append(self._decisions(group, build) if build is not None else self._record_decisions(record))
         if self.position > 0 or self.has_next:
             nodes.append(self._paging())
         return tuple(nodes)
 
     def _paging(self) -> _Node:
-        return sl.action_row(
-            sl.action(
+        return ui.action_row(
+            ui.action(
                 tr(t"report-inbox-previous = Previous"),
                 self._previous,
                 key="previous",
                 available=self.position > 0,
             ),
-            sl.action(tr(t"report-inbox-next = Next"), self._next, key="next", available=self.has_next),
+            ui.action(tr(t"report-inbox-next = Next"), self._next, key="next", available=self.has_next),
             key="paging",
         )
 
     def _decisions(self, group: ReportGroup, build: Build) -> _Node:
         assert build.id is not None
         resolves = REPORT_RESOLVE in self.grants
-        take_down = sl.forms.FormSpec(
+        take_down = ui.forms.FormSpec(
             tr(t"report-inbox-take-down-title = Take this build down"),
             (
-                sl.forms.TextAreaField(
+                ui.forms.TextAreaField(
                     key="reason",
                     label=tr(t"report-inbox-take-down-reason = Reason for its maintainers"),
                     required=False,
@@ -166,29 +166,29 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
                 ),
             ),
         )
-        return sl.actions(
+        return ui.actions(
             resolves
             and group.kind is ReportKind.INVALID
-            and sl.form_trigger(
+            and ui.form_trigger(
                 tr(t"report-inbox-take-down = Take down"),
                 take_down,
                 key="take-down",
                 on_submit=self._take_down,
-                tone=sl.Tone.DANGER,
+                tone=ui.Tone.DANGER,
             ),
             resolves
             and group.kind is ReportKind.WRONG_CATEGORY
             and BUILD_SUBMISSION_RECLASSIFY in self.grants
-            and sl.routed_action(
+            and ui.routed_action(
                 tr(t"report-inbox-change-category = Change build kind"),
                 BuildCategoryEditor.open.custom_id(build_id=build.id),
                 key="change-category",
             ),
             resolves
             and group.kind is not ReportKind.INVALID
-            and sl.action(tr(t"report-inbox-fixed = Mark fixed"), self._fixed, key="fixed", tone=sl.Tone.SUCCESS),
-            resolves and sl.action(tr(t"report-inbox-dismiss = Dismiss"), self._dismiss, key="dismiss"),
-            sl.routed_action(
+            and ui.action(tr(t"report-inbox-fixed = Mark fixed"), self._fixed, key="fixed", tone=ui.Tone.SUCCESS),
+            resolves and ui.action(tr(t"report-inbox-dismiss = Dismiss"), self._dismiss, key="dismiss"),
+            ui.routed_action(
                 tr(t"report-inbox-open-build = Open build"),
                 BuildBrowseScreen.open_detail.custom_id(build_id=build.id),
                 key="open-build",
@@ -200,12 +200,12 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
     def _record_decisions(self, record: PublicRecordDetail | None) -> _Node:
         assert record is not None
         resolves = REPORT_RESOLVE in self.grants
-        return sl.actions(
+        return ui.actions(
             resolves
-            and sl.action(tr(t"report-inbox-fixed = Mark fixed"), self._fixed, key="fixed", tone=sl.Tone.SUCCESS),
-            resolves and sl.action(tr(t"report-inbox-dismiss = Dismiss"), self._dismiss, key="dismiss"),
+            and ui.action(tr(t"report-inbox-fixed = Mark fixed"), self._fixed, key="fixed", tone=ui.Tone.SUCCESS),
+            resolves and ui.action(tr(t"report-inbox-dismiss = Dismiss"), self._dismiss, key="dismiss"),
             self.site_url is not None
-            and sl.link(
+            and ui.link(
                 tr(t"report-inbox-open-record = Open record"),
                 f"{self.site_url}/records/{record.edition.lower()}/{record.record_id}",
                 key="open-record",
@@ -214,7 +214,7 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
             overflow="wrap",
         )
 
-    async def _toggle_reports(self, _event: sl.PressEvent) -> None:
+    async def _toggle_reports(self, _event: ui.PressEvent) -> None:
         self.reading_reports = not self.reading_reports
 
     def _full_report(self, report: CatalogueReport) -> tuple[Text, ...]:
@@ -235,7 +235,7 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
             reporter = mention(identity.discord_id)
         else:
             reporter = tr(t"report-inbox-unknown-reporter = a member without Discord")
-        when = sl.md(discord.utils.format_dt(report.created_at.to_stdlib(), style="R"))
+        when = ui.md(discord.utils.format_dt(report.created_at.to_stdlib(), style="R"))
         category = report.category.value if report.category is not None else ""
         match bool(category), bool(note):
             case True, True:
@@ -253,22 +253,22 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
             self.position -= 1
             self.case, self.has_next = await self._reports().inbox_case(self.position)
 
-    async def _previous(self, _event: sl.PressEvent) -> None:
+    async def _previous(self, _event: ui.PressEvent) -> None:
         self.position -= 1
         self.notice = None
         await self._load()
 
-    async def _next(self, _event: sl.PressEvent) -> None:
+    async def _next(self, _event: ui.PressEvent) -> None:
         self.position += 1
         self.notice = None
         await self._load()
 
-    async def _fixed(self, _event: sl.PressEvent) -> None:
+    async def _fixed(self, _event: ui.PressEvent) -> None:
         await self._resolve(
             ReportStatus.ACTIONED, tr(t"report-inbox-fixed-done = Marked fixed and closed its reports.")
         )
 
-    async def _dismiss(self, _event: sl.PressEvent) -> None:
+    async def _dismiss(self, _event: ui.PressEvent) -> None:
         await self._resolve(ReportStatus.DISMISSED, tr(t"report-inbox-dismissed = Dismissed."))
 
     async def _resolve(self, status: ReportStatus, notice: Text) -> None:
@@ -282,7 +282,7 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
         self.notice = notice
         await self._load()
 
-    async def _take_down(self, event: sl.SubmitEvent[Any]) -> None:
+    async def _take_down(self, event: ui.SubmitEvent[Any]) -> None:
         assert self.case is not None and self.case.group.build_id is not None
         await self._reports().take_down(self.case.group.build_id, cast(str | None, event.values.get("reason")))
         self.notice = tr(
@@ -295,16 +295,16 @@ def _record_summary(group: ReportGroup, record: PublicRecordDetail) -> list[_Nod
     """The record's formal name, how often it was reported, and who holds it now, one holder per line."""
     formal = record.catalogue_name.formal
     title = formal.first_line
-    nodes: list[_Node] = [sl.heading(tr(t"report-inbox-record = {title}"), level=3)]
+    nodes: list[_Node] = [ui.heading(tr(t"report-inbox-record = {title}"), level=3)]
     if (subtitle := formal.second_line) is not None:
-        nodes.append(sl.paragraph(tr(t"report-inbox-record-subtitle = {subtitle}")))
-    nodes.append(sl.paragraph(_summary(group)))
+        nodes.append(ui.paragraph(tr(t"report-inbox-record-subtitle = {subtitle}")))
+    nodes.append(ui.paragraph(_summary(group)))
     if record.holder_builds:
         lines = []
         for build in record.holder_builds:
             holder = build.catalogue_name.inline
             lines.append(tr(t"report-inbox-holder = Held by {holder}"))
-        nodes.append(sl.paragraph(Text.join("\n", lines)))
+        nodes.append(ui.paragraph(Text.join("\n", lines)))
     return nodes
 
 

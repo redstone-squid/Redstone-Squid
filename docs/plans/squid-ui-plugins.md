@@ -121,7 +121,7 @@ to [`draft.checks` and `draft.file_tools`](../../squid/bot/submission/draft.py).
 The [draft editor](../../squid/bot/submission/ui/drafts.py) and
 [saved build editor](../../squid/bot/submission/ui/build_edit.py) both install
 [RecordImpact](../../squid/bot/submission/ui/impact.py). Each places
-`sl.use(self.impact).action` in its own row and supplies its own preview loader.
+`ui.use(self.impact).action` in its own row and supplies its own preview loader.
 
 Declare each point once. A component can call `self.contribute(point, value)`
 during setup even if it installs no plugins. A plugin factory calls

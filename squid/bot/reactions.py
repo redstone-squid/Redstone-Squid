@@ -10,7 +10,7 @@ Writing a subscriber
 --------------------
 Mark each handler method with the kinds of event it receives:
 
-    class Moderation(sd.Cog[BotT]):
+    class Moderation(Cog[BotT]):
         reaction_filter: ClassVar[ReactionFilter] = ReactionFilter(guild_only=True)
 
         @reaction_handler("add", filter=ReactionFilter(emojis=frozenset({"❌"})), recover=True)

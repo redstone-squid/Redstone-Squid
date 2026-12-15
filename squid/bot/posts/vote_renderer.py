@@ -6,8 +6,7 @@ from typing import TYPE_CHECKING, final, override
 
 import discord
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.catalogue.build_label import build_label
 from squid.bot.i18n import publication_localization
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
@@ -27,6 +26,7 @@ from squid.core.voting.domain import (
     VoteStatus,
 )
 from squid_i18n import Localization, localization_scope
+from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -106,7 +106,7 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             (guild.id for guild in self.bot.guilds) if snapshot.is_open else (), "Vote", existing=channels
         )
 
-        cards: dict[Localization, sl.LayoutNode[ComponentsV2Target, sd.Request]] = {}
+        cards: dict[Localization, ui.LayoutNode[ComponentsV2Target, Request]] = {}
         payloads: dict[tuple[Localization, tuple[tuple[str, str], ...]], MessagePayload] = {}
         submission_url = (
             f"{self.bot.notification_site_url}/submissions/{target.submission_id}?review_session_id={snapshot.id}"
@@ -123,9 +123,9 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                     elif target.reviewed_revision is not None and target.reviewed_revision != build.revision:
                         # The build changed after review began, which closes this vote; its card stops
                         # describing a revision nobody can see any more.
-                        card = sl.section(
-                            sl.paragraph(sl.md(t"**{build_label(build)}**")),
-                            sl.note(
+                        card = ui.section(
+                            ui.paragraph(ui.md(t"**{build_label(build)}**")),
+                            ui.note(
                                 tr(
                                     t"build-review-superseded = The build changed after this review started, so the vote was closed."
                                 )

@@ -3,7 +3,7 @@
 from math import isfinite
 from typing import TYPE_CHECKING, Self
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.diagnostics.screen import ErrorReportScreen
 from squid.bot.ui import card_node
@@ -11,12 +11,13 @@ from squid.bot.utils.permissions import allows, enforce, hide_unless
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.permissions.domain.catalogue import DIAGNOSTICS_ERROR_CLEAR, DIAGNOSTICS_ERROR_READ
 from squid_i18n import Text, tr
+from squid_ui.ext.discord import Cog, CommandResult, Option, Request
 
 if TYPE_CHECKING:
     import squid.bot.app
 
 
-class Diagnostics[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
+class Diagnostics[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     """Read stored error reports."""
 
     def __init__(self, bot: BotT):
@@ -28,7 +29,7 @@ class Diagnostics[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         defer="private",
     )
     @hide_unless(manage_guild=True)
-    async def connection(self, request: sd.Request[Self, BotT]) -> sd.CommandResult:
+    async def connection(self, request: Request[Self, BotT]) -> CommandResult:
         await enforce(request, DIAGNOSTICS_ERROR_READ)
         history = self.bot.gateway_history
         counts = history.counts
@@ -49,9 +50,9 @@ class Diagnostics[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                 t"connection-counts = Since startup: {identifies} identifies, {resumes} resumes, {disconnects} disconnects."
             ),
             fields=(
-                sl.field(tr(t"connection-ready = Ready"), str(ready)),
-                sl.field(tr(t"connection-latency = Heartbeat latency (ms)"), str(latency)),
-                sl.field(tr(t"connection-events = Recent events"), events or "—"),
+                ui.field(tr(t"connection-ready = Ready"), str(ready)),
+                ui.field(tr(t"connection-latency = Heartbeat latency (ms)"), str(latency)),
+                ui.field(tr(t"connection-events = Recent events"), events or "—"),
             ),
         )
 
@@ -59,14 +60,14 @@ class Diagnostics[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         name=tr(t"command-errors-name = errors"),
         description=tr(t"command-errors-help = Browse private error reports, optionally opening one reference."),
         options={
-            "reference": sd.Option(
+            "reference": Option(
                 name=tr(t"command-errors-reference-name = reference"),
                 description=tr(t"command-errors-reference-help = The error reference, full ID, or ID prefix to open"),
             )
         },
     )
     @hide_unless(manage_guild=True)
-    async def errors(self, request: sd.Request[Self, BotT], reference: str | None = None) -> ErrorReportScreen:
+    async def errors(self, request: Request[Self, BotT], reference: str | None = None) -> ErrorReportScreen:
         """Browse private error reports, optionally opening one reference."""
         await enforce(request, DIAGNOSTICS_ERROR_READ)
 

@@ -6,8 +6,7 @@ from uuid import UUID
 
 from whenever import Instant
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.notifications_view import NotificationPanel
 from squid.core.actors import Actor, UserActor
 from squid.core.notifications import (
@@ -30,6 +29,7 @@ from squid.core.notifications.models import NotificationSubscription
 from squid.core.pagination import FIRST_PAGE, ChronologicalSort, PageSelector
 from squid.core.suggestions.domain import Suggestion
 from squid_reactivity import transaction
+from squid_ui.ext.discord import ActionEvent
 from squid_ui.ext.discord.testing import stage
 from squid_ui.testing import RecordingResponder, choose, press
 from tests.support.acting import ActorBound
@@ -165,9 +165,7 @@ async def test_following_a_creator_refreshes_the_subscription_browser() -> None:
 
     with transaction():
         await screen.subscriptions._creator_picked(
-            cast(
-                sd.ActionEvent, sl.ActionEvent(context=None, actor=sl.interactions.Actor(id="42"), responder=responder)
-            ),
+            cast(ActionEvent, ui.ActionEvent(context=None, actor=ui.interactions.Actor(id="42"), responder=responder)),
             Suggestion(str(creator), "Builder"),
         )
 
@@ -197,22 +195,24 @@ async def test_inbox_items_can_be_marked_read_and_unread_without_typing_ids() ->
 
 async def test_mounted_inbox_updates_summary_without_undo() -> None:
     harness = make_screen()
-    async with stage(harness.screen) as ui:
-        tab_key = ui.control("notification-tabs.inbox").key
-        (inbox_menu,) = (key for key in ui.root.snapshot().handler_keys if key.endswith(".inbox") and key != tab_key)
-        await ui.select(inbox_menu, ["3"])
-        await ui.press("mark_selected_read")
+    async with stage(harness.screen) as staged:
+        tab_key = staged.control("notification-tabs.inbox").key
+        (inbox_menu,) = (
+            key for key in staged.root.snapshot().handler_keys if key.endswith(".inbox") and key != tab_key
+        )
+        await staged.select(inbox_menu, ["3"])
+        await staged.press("mark_selected_read")
         assert harness.screen.inbox.unread_count == 0
         assert harness.screen.inbox.selected_inbox_ids == ("3",)
         assert harness.screen.subscriptions.selected_ids == ()
 
-        handler_keys = ui.root.snapshot().handler_keys
+        handler_keys = staged.root.snapshot().handler_keys
         assert not any(key.endswith(("edit-undo", "edit-redo")) for key in handler_keys)
         assert not any(key.endswith(".follow-creator") for key in handler_keys)
         assert not any(key.endswith(".web") for key in handler_keys)
-        await ui.press("notification-tabs.following")
-        assert ui.is_visible("follow-creator")
-        await ui.press("notification-tabs.delivery")
-        assert ui.is_visible("web")
-        await ui.press("notification-tabs.inbox")
+        await staged.press("notification-tabs.following")
+        assert staged.is_visible("follow-creator")
+        await staged.press("notification-tabs.delivery")
+        assert staged.is_visible("web")
+        await staged.press("notification-tabs.inbox")
         assert harness.screen.inbox.selected_inbox_ids == ("3",)

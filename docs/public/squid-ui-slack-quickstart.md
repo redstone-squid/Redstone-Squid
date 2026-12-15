@@ -17,14 +17,14 @@ python -m pip install squid-ui-slack==0.1.0a1
 Plan a message, then draw the scene into a payload for the Slack SDK.
 
 ```python
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.slack as slack
 
-document = sl.stack(
-    sl.heading("Build review"),
-    sl.paragraph("The submission is ready to review."),
+document = ui.stack(
+    ui.heading("Build review"),
+    ui.paragraph("The submission is ready to review."),
 )
-planned = sl.planning.plan(document, target=slack.SLACK_MESSAGE_SDK343)
+planned = ui.planning.plan(document, target=slack.SLACK_MESSAGE_SDK343)
 message = slack.MessageRenderer().draw(planned.scene, plan=planned)
 ```
 
@@ -45,11 +45,11 @@ python -m pip install squid-ui-html==0.1.0a1
 Describe the content and plan it for the HTML target.
 
 ```python
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.html as html
 
-document = sl.paragraph("The submission is ready to review.")
-planned = sl.planning.plan(document, target=html.target())
+document = ui.paragraph("The submission is ready to review.")
+planned = ui.planning.plan(document, target=html.target())
 fragment = html.Renderer().draw(planned.scene, plan=planned)
 ```
 

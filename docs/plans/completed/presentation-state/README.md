@@ -1,11 +1,11 @@
 # Readable presentation controls
 
-**Historical design.** The placement-owned field API was removed. Use `sl.state()` for component
+**Historical design.** The placement-owned field API was removed. Use `ui.state()` for component
 values. The planner still retains pagination and other runtime-owned layout values across renders.
 
 ## Ownership and binding
 
-`sl.presentation` is a callable factory with `toggle` and `choices` methods.
+`ui.presentation` is a callable factory with `toggle` and `choices` methods.
 Descriptors return handles with `.value` for render-time reads and `.bind` for
 controls. Generic declarations infer their type from an initial value or a
 factory. Choices without declaration-time options return a builder requiring
@@ -16,7 +16,7 @@ Writable bindings are invariant. Read-only references retain their value type
 through `event.read(...)`. Handles and bindings are never boolean/value proxies.
 Explicit assignment/reset APIs remain outside this implementation.
 
-`sl.state` retains component-instance ownership. Declared presentation cells belong
+`ui.state` retains component-instance ownership. Declared presentation cells belong
 to a placement and declaration, independent of a control's key. Two placements of
 one component instance have independent values. Removing a placement expires its
 cells; a new owner at the same path receives new cells. Omitting a control while
@@ -35,7 +35,7 @@ Render reads and handler dispatch resolve explicit placement scopes. References
 passed to descendants can resolve an ancestor placement; ambiguous sibling access
 fails. Callback projection, grouped actions, and form bindings preserve this
 scope. `presentation_state` holds the existing planning/session contracts under
-a distinct module name so imports cannot shadow the `sl.presentation` factory.
+a distinct module name so imports cannot shadow the `ui.presentation` factory.
 
 The generic factory supports `opaque=True` and per-placement `factory=` defaults.
 `self.mutated(object)` searches ordinary opaque state and the current placement's

@@ -75,36 +75,36 @@ press on a message that needs repair refreshes it before the reader tries again.
 
 ## Share state between components { #reusable-reactive-models }
 
-Use `sl.state()` for local state. Pass a model directly when two components
+Use `ui.state()` for local state. Pass a model directly when two components
 already know each other. When several descendants need the same model,
 install its class once on their common ancestor.
 
 ```python
-import squid_ui as sl
+import squid_ui as ui
 
 
-class CounterModel(sl.Reactive):
-    count: int = sl.state(0)
+class CounterModel(ui.Reactive):
+    count: int = ui.state(0)
 
 
-class AddButton(sl.Component):
-    async def increment(self, event: sl.PressEvent) -> None:
+class AddButton(ui.Component):
+    async def increment(self, event: ui.PressEvent) -> None:
         event.use(CounterModel).count += 1
 
-    def render(self) -> sl.LayoutNode:
-        return sl.action_row(sl.action("Add", self.increment, key="add"))
+    def render(self) -> ui.LayoutNode:
+        return ui.action_row(ui.action("Add", self.increment, key="add"))
 
 
-class Panel(sl.Component):
+class Panel(ui.Component):
     def __init__(self) -> None:
         self.install(CounterModel)
         self.button = AddButton()
 
-    def render(self) -> sl.LayoutNode:
-        return sl.stack(sl.paragraph(str(sl.use(CounterModel).count)), self.button)
+    def render(self) -> ui.LayoutNode:
+        return ui.stack(ui.paragraph(str(ui.use(CounterModel).count)), self.button)
 ```
 
-Each panel owns its counter. The panel reads it with `sl.use(CounterModel)`
+Each panel owns its counter. The panel reads it with `ui.use(CounterModel)`
 during render. The handler uses `event.use(CounterModel)` to update the
 counter for the button that was pressed. The same button instance can appear
 under two panels with different counters.
@@ -115,19 +115,19 @@ from the same placement once the action commits.
 
 Call `install` once during setup with all the classes or zero-argument
 functions for that owner. A factory can read another installed value with
-`sl.use` in any declaration order. Use the same callable for installation
+`ui.use` in any declaration order. Use the same callable for installation
 and lookup. For example, `self.install(CounterModel, summary)` can include a
-function `summary` that builds a model from `sl.use(CounterModel)`. Read the
-result with `sl.use(summary)`. Calling `summary()` would build another model.
+function `summary` that builds a model from `ui.use(CounterModel)`. Read the
+result with `ui.use(summary)`. Calling `summary()` would build another model.
 
-If a factory returns a `sl.ManagedService`, its work starts after the owner
+If a factory returns a `ui.ManagedService`, its work starts after the owner
 mounts. Use `self.own(service)` for private activity. Construction order
 doesn't guarantee that another service has finished starting.
 
 To share an existing value for one render, declare a key such as
-`title = sl.ContextKey[str]("title")` once. The parent calls
-`sl.provide(title, self.title)` during render. Descendants read
-`sl.use(title)` or `sl.use(title, default="Untitled")`. This passes access
+`title = ui.ContextKey[str]("title")` once. The parent calls
+`ui.provide(title, self.title)` during render. Descendants read
+`ui.use(title)` or `ui.use(title, default="Untitled")`. This passes access
 without taking ownership. Inline components can read context but cannot
 provide it. Read context in `render()` so later actions capture the correct
 placement.
@@ -141,29 +141,29 @@ type of one contribution.
 ```python
 from collections.abc import Callable
 
-hints = sl.ExtensionPoint[Callable[[], str]]("hints")
+hints = ui.ExtensionPoint[Callable[[], str]]("hints")
 
 
 class CountHint:
     def __init__(self) -> None:
-        self.model = sl.use(CounterModel)
-        sl.contribute(hints, self.message)
+        self.model = ui.use(CounterModel)
+        ui.contribute(hints, self.message)
 
     def message(self) -> str:
         return f"The count is {self.model.count}."
 
 
-class Hints(sl.Component):
+class Hints(ui.Component):
     def __init__(self) -> None:
         self.contribute(hints, lambda: "Press Add to count.")
         self.install(CountHint, CounterModel)
         self.button = AddButton()
 
-    def render(self) -> sl.LayoutNode:
-        return sl.stack(*(sl.note(hint()) for hint in sl.use(hints)), self.button)
+    def render(self) -> ui.LayoutNode:
+        return ui.stack(*(ui.note(hint()) for hint in ui.use(hints)), self.button)
 ```
 
-The callbacks run on each render, so the count stays current. `sl.use(hints)`
+The callbacks run on each render, so the count stays current. `ui.use(hints)`
 returns a tuple in declaration order from the root down to this placement.
 An empty point returns `()`. A handler can read the same contributions with
 `event.use(hints)`. Register contributions during setup. A plugin factory
@@ -177,7 +177,7 @@ counter needs both a public message and access for everyone who can see it.
 
 ```python
 class SharedCounter(Counter):
-    policy = sd.ResponseSpec(audience="public", access=sd.Everyone())
+    policy = ResponseSpec(audience="public", access=Everyone())
 ```
 
 Use the [standalone rendering guide](squid-ui-slack-quickstart.md) if your

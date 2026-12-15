@@ -8,9 +8,8 @@ from uuid import UUID
 import discord
 from whenever import Instant
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid.bot.accounts.creator_page import CreatorPage
 from squid.bot.accounts.overview import AccountOverview, LinkConfirmationAnswer
 from squid.bot.accounts.profile_editor import ProfileEditor
@@ -33,6 +32,7 @@ from squid.core.permissions.domain import PermissionNode
 from squid.core.permissions.domain.catalogue import ACCOUNT_IDENTITY_REFRESH_ANY
 from squid_reactivity import transaction
 from squid_ui.content.text import source_text
+from squid_ui.ext.discord import Everyone, MessageRoot, SubmitEvent
 from squid_ui.ext.discord.testing import commit_render, interaction_harness
 from squid_ui.interactions import Visibility
 from squid_ui.testing import RecordingResponder, keys, submit_event
@@ -86,7 +86,7 @@ def _overview(*, accounts: InMemoryAccountService, **kwargs: Any) -> AccountOver
 
 
 async def no_consent_request(
-    event: sl.ActionEvent,
+    event: ui.ActionEvent,
     answered: LinkConfirmationAnswer,
     *,
     preview: LinkPreview,
@@ -109,7 +109,7 @@ class ConsentCapture:
 
     async def __call__(
         self,
-        event: sl.ActionEvent,
+        event: ui.ActionEvent,
         answered: LinkConfirmationAnswer,
         *,
         preview: LinkPreview,
@@ -132,24 +132,24 @@ async def no_refresh(*, changed_account_id: int | None = None) -> None:
 class TextResponder(RecordingResponder):
     """Keeps each notice as given, so tests can compare message objects."""
 
-    texts: list[sl.TextLike] = field(default_factory=list)
+    texts: list[ui.TextLike] = field(default_factory=list)
 
     @override
-    async def notice(self, text: sl.TextLike, *, visibility: Visibility = Visibility.PRIVATE) -> None:
+    async def notice(self, text: ui.TextLike, *, visibility: Visibility = Visibility.PRIVATE) -> None:
         self.texts.append(text)
         await super().notice(text, visibility=visibility)
 
 
-def notice_source(**values: object) -> sd.SubmitEvent:
-    return cast(sd.SubmitEvent, submit_event(values, responder=TextResponder()))
+def notice_source(**values: object) -> SubmitEvent:
+    return cast(SubmitEvent, submit_event(values, responder=TextResponder()))
 
 
-def notices(event: sl.ActionEventView) -> list[sl.TextLike]:
+def notices(event: ui.ActionEventView) -> list[ui.TextLike]:
     return cast(TextResponder, event.responder).texts
 
 
 class TransitionSource:
-    def __init__(self, source: sl.ActionEventView) -> None:
+    def __init__(self, source: ui.ActionEventView) -> None:
         self.source = source
 
 
@@ -410,7 +410,7 @@ async def test_profile_editor_commit_persists_and_returns_to_account_panel() -> 
     draft = ProfileEditor(panel._profile, save=panel._save_profile, close=panel._close_profile_editor)
     component = draft.editor
     panel._profile_editor = draft
-    editor = cast(sp.Editor, component.machine)
+    editor = cast(widgets.Editor, component.machine)
     staged = editor.transition(
         component.machine_state,
         "submit:profile",
@@ -421,7 +421,7 @@ async def test_profile_editor_commit_persists_and_returns_to_account_panel() -> 
 
     assert component.on_change is not None
     with transaction():
-        await component.on_change(sp.TransitionEvent(cast(Any, source), "save", staged, committed))
+        await component.on_change(widgets.TransitionEvent(cast(Any, source), "save", staged, committed))
 
     assert stored(panel).profiles[ACCOUNT_ID].display_name == "Builder"
     assert panel._profile_editor is None
@@ -438,7 +438,7 @@ class _Recorder:
         self.requests.append(request)
 
 
-def _linked_panel() -> tuple[AccountOverview, _Recorder, FakeAccountRepository, sd.MessageRoot]:
+def _linked_panel() -> tuple[AccountOverview, _Recorder, FakeAccountRepository, MessageRoot]:
     accounts = _seeded(DISCORD, JAVA)
     panel = _overview(
         accounts=accounts,
@@ -450,7 +450,7 @@ def _linked_panel() -> tuple[AccountOverview, _Recorder, FakeAccountRepository, 
     panel.selected_id = JAVA.id
     panel._refresh = no_refresh  # type: ignore[method-assign]
     presenter = _Recorder()
-    message_root = sd.MessageRoot(panel, access=sd.Everyone(), timeout=None, challenge=presenter)
+    message_root = MessageRoot(panel, access=Everyone(), timeout=None, challenge=presenter)
     commit_render(message_root)
     return panel, presenter, accounts.repository, message_root
 

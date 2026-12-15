@@ -4,11 +4,12 @@ from dataclasses import replace
 
 import discord
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.submission.build_card import build_card, render_build_card
 from squid.bot.ui import render_payload
 from squid.bot.utils.web import MediaPreviewClient
+from squid_ui.ext.discord import Completed
 from tests.support.build_editor import BuildEditor, example_door
 
 
@@ -34,14 +35,14 @@ async def test_build_editor_commits_against_the_revision_it_presented() -> None:
     component = editor.screen
     assert component.workspace.prefill({"description": "Revised build description"}) is None
 
-    async with sd.testing.stage(component) as ui:
+    async with sd.testing.stage(component) as staged:
         # A topic refresh must not advance the revision of the values being edited.
-        component.projection.replace((replace(display_build, revision=99), sl.status("Latest card")))
-        await ui.press("review")
-        await ui.press("apply")
-        await ui.press("close")
-        assert await component.wait() == sd.Completed(display_build.id)
-        assert ui.root.finished
+        component.projection.replace((replace(display_build, revision=99), ui.status("Latest card")))
+        await staged.press("review")
+        await staged.press("apply")
+        await staged.press("close")
+        assert await component.wait() == Completed(display_build.id)
+        assert staged.root.finished
 
     assert editor.runner.commands[0].expected[0].value == 1
     assert component.saved is True

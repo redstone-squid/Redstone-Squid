@@ -4,8 +4,8 @@ from collections.abc import Iterator
 from functools import partial
 from typing import Literal
 
-import squid_ui as sl
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.catalogue import build
 from squid.bot.edit_controller import BoundEdit, EditController
@@ -27,21 +27,23 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 type Verdict = Literal[BuildStatus.APPROVED, BuildStatus.REJECTED]
 
 
-class BuildReview(sl.Reactive):
+class BuildReview(ui.Reactive):
     """Keep the confirmation and edit history local to one build card."""
 
-    decision: sp.ComponentDriver[sp.DecisionState, ComponentsV2Target, AppRequest] | None = sl.state(None, opaque=True)
+    decision: widgets.ComponentDriver[widgets.DecisionState, ComponentsV2Target, AppRequest] | None = ui.state(
+        None, opaque=True
+    )
 
     def __init__(self, edits: EditController, grants: Grants, actor_account_id: int | None) -> None:
         self.edits = edits
         self.grants = grants
         self.actor_account_id = actor_account_id
-        sl.contribute(build.actions, self.actions)
+        ui.contribute(build.actions, self.actions)
 
     def actions(self, view: build.View) -> Iterator[build.Action]:
         access = view.build.edit_access(self.actor_account_id, may_edit_any=BUILD_SUBMISSION_EDIT in self.grants)
         if access is not EditAccess.NONE:
-            yield sl.routed_action(
+            yield ui.routed_action(
                 tr(t"bot-submission-build-browse-edit = Edit"),
                 build_controls.edit_build.custom_id(build_id=view.id),
                 key="edit",
@@ -50,46 +52,52 @@ class BuildReview(sl.Reactive):
             return
         if BUILD_SUBMISSION_APPROVE in self.grants:
             yield RecordImpact.review_action(view.id)
-            yield sl.action(
+            yield ui.action(
                 tr(t"bot-submission-build-browse-approve = Approve"),
                 partial(self._request, BuildStatus.APPROVED, view.id, view.build.revision),
                 key="approve",
-                tone=sl.Tone.SUCCESS,
+                tone=ui.Tone.SUCCESS,
             )
         if BUILD_SUBMISSION_REJECT in self.grants:
-            yield sl.action(
+            yield ui.action(
                 tr(t"bot-submission-build-browse-reject = Reject"),
                 partial(self._request, BuildStatus.REJECTED, view.id, view.build.revision),
                 key="reject",
-                tone=sl.Tone.DANGER,
+                tone=ui.Tone.DANGER,
             )
 
-    async def _request(self, verdict: Verdict, build_id: int, revision: int, _event: sl.ActionEventView) -> None:
+    async def _request(self, verdict: Verdict, build_id: int, revision: int, _event: ui.ActionEventView) -> None:
         if verdict is BuildStatus.APPROVED:
-            prompt = sl.section(
-                sl.paragraph(tr(t"build-review-approve-effect = The build becomes visible in the public catalogue.")),
-                title=sl.heading(tr(t"build-review-approve-title = Approve build #{build_id!s}?")),
-                accent=sl.Tone.SUCCESS,
+            prompt = ui.section(
+                ui.paragraph(tr(t"build-review-approve-effect = The build becomes visible in the public catalogue.")),
+                title=ui.heading(tr(t"build-review-approve-title = Approve build #{build_id!s}?")),
+                accent=ui.Tone.SUCCESS,
             )
-            confirm = sp.DecisionOption(
-                "confirm", tr(t"bot-submission-build-browse-approve = Approve"), sl.Tone.SUCCESS
+            confirm = widgets.DecisionOption(
+                "confirm", tr(t"bot-submission-build-browse-approve = Approve"), ui.Tone.SUCCESS
             )
         else:
-            prompt = sl.section(
-                sl.paragraph(tr(t"build-review-reject-effect = The build is rejected and leaves the catalogue.")),
-                title=sl.heading(tr(t"build-review-reject-title = Reject build #{build_id!s}?")),
-                accent=sl.Tone.DANGER,
+            prompt = ui.section(
+                ui.paragraph(tr(t"build-review-reject-effect = The build is rejected and leaves the catalogue.")),
+                title=ui.heading(tr(t"build-review-reject-title = Reject build #{build_id!s}?")),
+                accent=ui.Tone.DANGER,
             )
-            confirm = sp.DecisionOption("confirm", tr(t"bot-submission-build-browse-reject = Reject"), sl.Tone.DANGER)
+            confirm = widgets.DecisionOption(
+                "confirm", tr(t"bot-submission-build-browse-reject = Reject"), ui.Tone.DANGER
+            )
         edit = self.edits.bind(BUILD_STATUS_EDIT, build_target(build_id), revision)
-        self.decision = sp.Decision[ComponentsV2Target, AppRequest](
+        self.decision = widgets.Decision[ComponentsV2Target, AppRequest](
             prompt,
-            (confirm, sp.DecisionOption("cancel", tr(t"bot-submission-build-browse-cancel = Cancel"))),
+            (confirm, widgets.DecisionOption("cancel", tr(t"bot-submission-build-browse-cancel = Cancel"))),
             key="build-review",
         ).build_component(on_decide=partial(self._decide, verdict, edit))
 
     async def _decide(
-        self, verdict: Verdict, edit: BoundEdit, event: sp.TransitionEvent[sp.DecisionState, AppRequest], choice: str
+        self,
+        verdict: Verdict,
+        edit: BoundEdit,
+        event: widgets.TransitionEvent[widgets.DecisionState, AppRequest],
+        choice: str,
     ) -> None:
         self.decision = None
         if choice == "cancel":

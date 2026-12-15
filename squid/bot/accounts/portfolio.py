@@ -5,8 +5,7 @@ from itertools import batched
 from typing import Any, Self, override
 from uuid import UUID
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.build_label import build_count
@@ -20,10 +19,11 @@ from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.domain import BuildKind, RecordFact
 from squid.core.search.application.completion import render_value
 from squid.core.vocabulary import BUILD_KINDS, DOOR_ORIENTATIONS, RECORD_FACTS
+from squid_ui.ext.discord import ChoiceEvent, PressEvent, ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
-type Node = sl.LayoutNode[ComponentsV2Target, AppRequest]
+type Node = ui.LayoutNode[ComponentsV2Target, AppRequest]
 
 SPECIALTIES = {
     **{key: (name, BuildListFilters(door_orientations=(key,))) for key, name in DOOR_ORIENTATIONS.items()},
@@ -34,10 +34,10 @@ SPECIALTIES = {
 }
 
 
-class Specialists(sd.Screen[None, Any, RedstoneSquid]):
-    policy = sd.ResponseSpec(audience="personal", timeout=300)
-    category: str = sl.state("Door")
-    people: tuple[Specialist, ...] = sl.state(())
+class Specialists(Screen[None, Any, RedstoneSquid]):
+    policy = ResponseSpec(audience="personal", timeout=300)
+    category: str = ui.state("Door")
+    people: tuple[Specialist, ...] = ui.state(())
 
     @router.route("/specialists")
     @classmethod
@@ -48,13 +48,13 @@ class Specialists(sd.Screen[None, Any, RedstoneSquid]):
         )
         return screen
 
-    async def _change(self, event: sd.ChoiceEvent[RedstoneSquid]) -> None:
+    async def _change(self, event: ChoiceEvent[RedstoneSquid]) -> None:
         self.category = event.selected[0]
         self.people = await event.context.client.current_application().catalogue_stats.specialists(
             SPECIALTIES[self.category][1]
         )
 
-    async def _open(self, event: sd.ChoiceEvent[RedstoneSquid]) -> None:
+    async def _open(self, event: ChoiceEvent[RedstoneSquid]) -> None:
         person = self.people[int(event.selected[0])]
         address = f"/creators/{person.account_id}" if person.account_id else f"/credits/{person.alias_id}"
         await event.context.client.ui_router.dispatch(event.context, address)
@@ -62,28 +62,28 @@ class Specialists(sd.Screen[None, Any, RedstoneSquid]):
     @override
     def render(self) -> tuple[Node, ...]:
         category = SPECIALTIES[self.category][0]
-        heading = sl.heading(tr(t"specialists-heading = {category} creators and designers"))
-        choose = sl.choices(
-            *(sl.choice(label, key=key) for key, (label, _) in SPECIALTIES.items()),
+        heading = ui.heading(tr(t"specialists-heading = {category} creators and designers"))
+        choose = ui.choices(
+            *(ui.choice(label, key=key) for key, (label, _) in SPECIALTIES.items()),
             selection=(self.category,),
             key="specialty",
             on_change=self._change,
         )
         if not self.people:
-            return heading, choose, sl.note(tr(t"specialists-empty = No creators credited yet."))
+            return heading, choose, ui.note(tr(t"specialists-empty = No creators credited yet."))
         pages: list[Node] = []
         for n, batch in enumerate(batched(enumerate(self.people), 5, strict=False)):
             pages.append(
-                sl.stack(
-                    sl.paragraph(
+                ui.stack(
+                    ui.paragraph(
                         "\n".join(
                             f"{truncate_display_text(p.name, 80)} · {build_count(p.build_count).resolve()}"
                             for _, p in batch
                         )
                     ),
-                    sl.choices(
+                    ui.choices(
                         *(
-                            sl.choice(
+                            ui.choice(
                                 truncate_display_text(p.name, 90), key=str(i), description=build_count(p.build_count)
                             )
                             for i, p in batch
@@ -97,13 +97,13 @@ class Specialists(sd.Screen[None, Any, RedstoneSquid]):
         return (
             heading,
             choose,
-            pages[0] if len(pages) == 1 else sl.paginated(*pages, key=f"people-{self.category}", title="", page_size=1),
+            pages[0] if len(pages) == 1 else ui.paginated(*pages, key=f"people-{self.category}", title="", page_size=1),
         )
 
 
-class PortfolioScreen(sd.Screen[None, Any, RedstoneSquid]):
-    policy = sd.ResponseSpec(audience="personal", timeout=600)
-    tab: str = sl.state("")
+class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
+    policy = ResponseSpec(audience="personal", timeout=600)
+    tab: str = ui.state("")
 
     def __init__(self, name: str, portfolio: Portfolio, query: str, *, credited_name: bool = False) -> None:
         self.name = name
@@ -144,13 +144,13 @@ class PortfolioScreen(sd.Screen[None, Any, RedstoneSquid]):
         name = tr(t"portfolio-credit-title = Credited as {credit}").resolve()
         return cls(name, portfolio, f"creator:{render_value(alias.name, quoted=True)}", credited_name=True)
 
-    async def _show(self, tab: str, _event: sl.PressEvent[AppRequest]) -> None:
+    async def _show(self, tab: str, _event: ui.PressEvent[AppRequest]) -> None:
         self.tab = tab
 
-    async def _builds(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _builds(self, event: PressEvent[RedstoneSquid]) -> None:
         await event.context.respond(await BuildBrowseScreen.create_search(event.context, query=self.query, typed=False))
 
-    async def _open(self, tab: str, event: sd.ChoiceEvent[RedstoneSquid]) -> None:
+    async def _open(self, tab: str, event: ChoiceEvent[RedstoneSquid]) -> None:
         index = int(event.selected[0])
         request = event.context
         if tab == "best":
@@ -175,9 +175,9 @@ class PortfolioScreen(sd.Screen[None, Any, RedstoneSquid]):
     def render(self) -> tuple[Node, ...]:
         portfolio = self.portfolio
         years = portfolio.builds.builds_by_year
-        nodes: list[Node] = [sl.heading(self.name), sl.note(build_count(len(portfolio.builds.build_ids)))]
+        nodes: list[Node] = [ui.heading(self.name), ui.note(build_count(len(portfolio.builds.build_ids)))]
         if years:
-            nodes.append(sl.paragraph(" · ".join(f"{year.year} ({year.count})" for year in years[-8:])))
+            nodes.append(ui.paragraph(" · ".join(f"{year.year} ({year.count})" for year in years[-8:])))
         tabs = {
             key: label
             for key, label, items in (
@@ -196,22 +196,22 @@ class PortfolioScreen(sd.Screen[None, Any, RedstoneSquid]):
         }
         active = self.tab or next(iter(tabs), "")
         if active:
-            nodes.append(sl.heading(tabs[active]))
+            nodes.append(ui.heading(tabs[active]))
             nodes.append(self._entries(active))
         if portfolio.builds.build_ids:
             nodes.append(
-                sl.action_row(
+                ui.action_row(
                     *(
-                        sl.action(
+                        ui.action(
                             label,
                             partial(self._show, key),
                             key=key,
-                            emphasis=sl.semantic.Emphasis.STRONG if key == active else sl.semantic.Emphasis.NORMAL,
+                            emphasis=ui.semantic.Emphasis.STRONG if key == active else ui.semantic.Emphasis.NORMAL,
                         )
                         for key, label in tabs.items()
                         if len(tabs) > 1
                     ),
-                    sl.action(tr(t"creator-page-builds = Builds"), self._builds, key="builds"),
+                    ui.action(tr(t"creator-page-builds = Builds"), self._builds, key="builds"),
                 )
             )
         return tuple(nodes)
@@ -247,14 +247,14 @@ class PortfolioScreen(sd.Screen[None, Any, RedstoneSquid]):
         pages: list[Node] = []
         for n, batch in enumerate(batched(enumerate(rows), 5, strict=False)):
             pages.append(
-                sl.stack(
+                ui.stack(
                     *(
-                        sl.stack(sl.paragraph(truncate_display_text(label, 240)), sl.note(detail))
+                        ui.stack(ui.paragraph(truncate_display_text(label, 240)), ui.note(detail))
                         for _, (label, detail) in batch
                     ),
-                    sl.choices(
+                    ui.choices(
                         *(
-                            sl.choice(
+                            ui.choice(
                                 truncate_display_text(label, 95),
                                 key=str(index),
                                 description=truncate_display_text(detail, 95),
@@ -267,4 +267,4 @@ class PortfolioScreen(sd.Screen[None, Any, RedstoneSquid]):
                     ),
                 ).unbreakable()
             )
-        return pages[0] if len(pages) == 1 else sl.paginated(*pages, key=tab + "-pages", title="", page_size=1)
+        return pages[0] if len(pages) == 1 else ui.paginated(*pages, key=tab + "-pages", title="", page_size=1)

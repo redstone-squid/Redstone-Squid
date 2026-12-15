@@ -8,13 +8,14 @@ from unittest.mock import AsyncMock, create_autospec
 import discord
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot import i18n as bot_i18n
 from squid.bot.i18n import localization_for, resolve_locale
 from squid.core.permissions.application.services import PermissionService
 from squid.core.settings.application import SettingsService
 from squid.core.settings.models import ServerSetting
+from squid_ui.ext.discord import Config
 from squid_ui.ext.discord.testing import InteractionHarness
 from tests.support.database import TEST_WORKER
 from tests.support.discord import FakeClient
@@ -92,7 +93,7 @@ async def test_personal_language_only_applies_to_private_responses(
     client = FakeClient.serving(bot_application(settings=service))
     runtime = sd.install(
         client,
-        sd.Config(
+        Config(
             localization=AsyncMock(return_value=localization_for("zh-CN")),
             personal_localization=bot_i18n.personal_localization,
         ),
@@ -101,7 +102,7 @@ async def test_personal_language_only_applies_to_private_responses(
     try:
         request = await sd.request(interaction.source)
         await request.defer("private" if private else "public")
-        await request.respond(sl.paragraph(bot_i18n.CHROME.cancel))
+        await request.respond(ui.paragraph(bot_i18n.CHROME.cancel))
         assert service.personal_locale.await_count == int(private)
         assert ("取消" in str(interaction.edits[0].kwargs["view"].to_components())) == (expected == "zh-CN")
     finally:
@@ -125,7 +126,7 @@ async def test_resolve_locale_falls_back_to_guild_locale() -> None:
 
 
 async def test_command_translator_resolves_application_chrome(monkeypatch: pytest.MonkeyPatch) -> None:
-    snapshot = sl.text.Localization("zh-CN", ("command-dev-ui-help = 打开仪表盘。",))
+    snapshot = ui.text.Localization("zh-CN", ("command-dev-ui-help = 打开仪表盘。",))
     monkeypatch.setattr(bot_i18n, "localization_for", lambda _locale: snapshot)
     translated = await bot_i18n.SquidAppCommandTranslator().translate(
         discord.app_commands.locale_str("Open the dashboard", chrome_field="dev_ui_help"),

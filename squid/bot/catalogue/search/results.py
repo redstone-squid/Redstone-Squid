@@ -4,9 +4,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from typing import Any, Protocol, override
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import MAX_CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.build_label import build_count, build_label, build_subtitle
@@ -44,6 +43,7 @@ from squid.core.search.domain.text import normalize_text
 from squid.core.vocabulary import RECORD_CRITERIA, VERSION_SCOPES, VOCABULARY
 from squid_i18n import Text, md_tr, strong
 from squid_reactivity import untracked
+from squid_ui.ext.discord import ResponseSpec, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
@@ -70,7 +70,7 @@ def _hit_identity(hit: SearchHit) -> str:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _SearchBatch(sl.sources.Batch[SearchHit]):
+class _SearchBatch(ui.sources.Batch[SearchHit]):
     """Publish the request, warnings and counts together with the rows they describe."""
 
     request: SearchRequest
@@ -83,12 +83,12 @@ class _SearchBatch(sl.sources.Batch[SearchHit]):
         # Page numbers cover only reachable groups. The heading still uses the full result count.
         reachable = (MAX_PAGE_OFFSET // request.page_size + 1) * request.page_size
         return cls(
-            sl.sources.Position(_hit_identity(page.hits[0]) if page.hits else None, request.offset),
+            ui.sources.Position(_hit_identity(page.hits[0]) if page.hits else None, request.offset),
             page.hits,
-            previous=sl.sources.Position(offset=page.prev.offset)
+            previous=ui.sources.Position(offset=page.prev.offset)
             if page.prev is not None and page.prev.offset is not None
             else None,
-            next=sl.sources.Position(offset=page.next.offset)
+            next=ui.sources.Position(offset=page.next.offset)
             if page.next is not None and page.next.offset is not None
             else None,
             item_count=min(page.total, reachable),
@@ -98,12 +98,12 @@ class _SearchBatch(sl.sources.Batch[SearchHit]):
 
 
 class _SearchSource:
-    capabilities = sl.sources.SourceCapabilities(
+    capabilities = ui.sources.SourceCapabilities(
         backward=True,
         offsets=True,
         fixed_groups=True,
         jumpable=True,
-        count=sl.sources.CountPrecision.EXACT,
+        count=ui.sources.CountPrecision.EXACT,
     )
 
     def __init__(self, client: RedstoneSquid, request: SearchRequest, initial: SearchPage) -> None:
@@ -113,7 +113,7 @@ class _SearchSource:
         self.base_request = replace(request, anchor=None)
         self._query = request.parsed_query or initial.query
 
-    async def fetch(self, position: sl.sources.Position, fetch_size: int) -> _SearchBatch:
+    async def fetch(self, position: ui.sources.Position, fetch_size: int) -> _SearchBatch:
         offset = min(position.offset, MAX_PAGE_OFFSET) // fetch_size * fetch_size
         request = replace(self.base_request, offset=offset, page_size=fetch_size)
         search = self._client.current_application().search
@@ -129,8 +129,8 @@ class _SearchSource:
         )
 
 
-class _SearchDetail(sl.Component[ComponentsV2Target, AppRequest]):
-    _build_node: AppNode | None = sl.state(None, opaque=True)
+class _SearchDetail(ui.Component[ComponentsV2Target, AppRequest]):
+    _build_node: AppNode | None = ui.state(None, opaque=True)
 
     def __init__(
         self,
@@ -147,24 +147,24 @@ class _SearchDetail(sl.Component[ComponentsV2Target, AppRequest]):
         self._full_build = build_detail(build_id) if build_detail is not None and build_id is not None else None
 
     @override
-    def render(self) -> sl.DocumentLike[ComponentsV2Target, AppRequest]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
         if self._full_build is not None:
             # The host's build view replaces the preview, so the result opens in one step.
             if isinstance(self.hit, RecordSearchHit):
                 return (_record_heading(self.hit), self._full_build)
             return self._full_build
-        detail = self._build_node or sl.section(
-            sl.paragraph(_detail_text(self.hit)).truncate(),
-            title=sl.heading(_hit_label(self.hit)),
-            accent=sl.Tone.SUCCESS,
+        detail = self._build_node or ui.section(
+            ui.paragraph(_detail_text(self.hit)).truncate(),
+            title=ui.heading(_hit_label(self.hit)),
+            accent=ui.Tone.SUCCESS,
         )
         build_id = _build_id(self.hit)
         return (
             detail,
             *(
                 (
-                    sl.actions(
-                        sl.action(
+                    ui.actions(
+                        ui.action(
                             tr(t"bot-submission-search-view-view-build = Expand"),
                             self._open_build,
                             key="open-build",
@@ -178,7 +178,7 @@ class _SearchDetail(sl.Component[ComponentsV2Target, AppRequest]):
             ),
         )
 
-    async def _open_build(self, event: sl.ActionEvent[AppRequest]) -> None:
+    async def _open_build(self, event: ui.ActionEvent[AppRequest]) -> None:
         build_id = _build_id(self.hit)
         if build_id is None or self._load_build is None or self._render_build is None:
             await event.notice(tr(t"build-search-build-unavailable = That build is no longer available."))
@@ -190,10 +190,10 @@ class _SearchDetail(sl.Component[ComponentsV2Target, AppRequest]):
         self._build_node = self._render_build(build)
 
 
-class _SearchBuildCard(sl.Component[ComponentsV2Target, AppRequest]):
+class _SearchBuildCard(ui.Component[ComponentsV2Target, AppRequest]):
     """A search hit's build card, loaded when placed."""
 
-    _node: AppNode | None = sl.state(None, opaque=True)
+    _node: AppNode | None = ui.state(None, opaque=True)
 
     def __init__(
         self,
@@ -211,11 +211,11 @@ class _SearchBuildCard(sl.Component[ComponentsV2Target, AppRequest]):
     @override
     async def on_load(self) -> None:
         if self._load_build is None or self._render_build is None:
-            self._node = sl.section(sl.paragraph(_detail_text(self.hit)), title=sl.heading(build_label(self.hit)))
+            self._node = ui.section(ui.paragraph(_detail_text(self.hit)), title=ui.heading(build_label(self.hit)))
             return
         build = await self._load_build(self.build_id)
         if build is None or build.submission_status is not BuildStatus.APPROVED:
-            self._node = sl.note(tr(t"build-search-build-unavailable = That build is no longer available."))
+            self._node = ui.note(tr(t"build-search-build-unavailable = That build is no longer available."))
         else:
             self._node = self._render_build(build)
 
@@ -226,24 +226,24 @@ class _SearchBuildCard(sl.Component[ComponentsV2Target, AppRequest]):
 
 
 def _build_card_failed(
-    boundary: sl.ErrorBoundary[ComponentsV2Target, AppRequest],
+    boundary: ui.ErrorBoundary[ComponentsV2Target, AppRequest],
 ) -> AppNode:
-    return sl.stack(
-        sl.note(tr(t"search-build-load-failed = Could not load this build.")),
-        sl.actions(
-            sl.action(tr(t"bot-submission-search-view-retry = Retry"), boundary.retry, key="search-build-retry"),
+    return ui.stack(
+        ui.note(tr(t"search-build-load-failed = Could not load this build.")),
+        ui.actions(
+            ui.action(tr(t"bot-submission-search-view-retry = Retry"), boundary.retry, key="search-build-retry"),
             key="search-build-retry-actions",
             overflow="menu",
         ),
     )
 
 
-class _GroupedBuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
-    _records: sp.Browser[RecordSearchHit, ComponentsV2Target, AppRequest] = sl.state(opaque=True)
-    _load_records: Callable[[], Awaitable[tuple[RecordSearchHit, ...]]] | None = sl.state(None, opaque=True)
-    _show_records: bool = sl.state(False)
-    _holder_id: int | None = sl.state(None)
-    _holder_build: AppNode | None = sl.state(None, opaque=True)
+class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
+    _records: widgets.Browser[RecordSearchHit, ComponentsV2Target, AppRequest] = ui.state(opaque=True)
+    _load_records: Callable[[], Awaitable[tuple[RecordSearchHit, ...]]] | None = ui.state(None, opaque=True)
+    _show_records: bool = ui.state(False)
+    _holder_id: int | None = ui.state(None)
+    _holder_build: AppNode | None = ui.state(None, opaque=True)
 
     def __init__(
         self,
@@ -270,15 +270,15 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
 
     def _record_browser(
         self, records: tuple[RecordSearchHit, ...]
-    ) -> sp.Browser[RecordSearchHit, ComponentsV2Target, AppRequest]:
-        return sp.Browser(
-            sl.sources.list_source(records),
+    ) -> widgets.Browser[RecordSearchHit, ComponentsV2Target, AppRequest]:
+        return widgets.Browser(
+            ui.sources.list_source(records),
             key="search-records",
             identity=lambda record: record.source_id,
             label=lambda record: truncate_display_text(record.catalogue_name.inline, 80),
             summary=_record_line,
             detail=self._record_detail,
-            pagination=sl.pages.auto(size=5),
+            pagination=ui.pages.auto(size=5),
             title=self._records_label,
         )
 
@@ -310,8 +310,8 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
         if self._build_detail is not None:
             return self._build_detail(build_id)
         card = _SearchBuildCard(self.hit, build_id, load_build=self._load_build, render_build=self._render_build)
-        return sl.ErrorBoundary(
-            sl.Suspense(card, sl.note(tr(t"search-grouped-loading-build = Loading build…"))), _build_card_failed
+        return ui.ErrorBoundary(
+            ui.Suspense(card, ui.note(tr(t"search-grouped-loading-build = Loading build…"))), _build_card_failed
         )
 
     @override
@@ -319,8 +319,8 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
         if self._show_records and self._holder_id is None:
             return (
                 self._records,
-                sl.actions(
-                    sl.action(
+                ui.actions(
+                    ui.action(
                         tr(t"search-grouped-build-details = Build details"),
                         self._back_to_build,
                         key="search-build-details",
@@ -333,8 +333,8 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
         if self._holder_id is not None:
             return (
                 node,
-                sl.actions(
-                    sl.action(
+                ui.actions(
+                    ui.action(
                         self._records_label,
                         self._back_to_records,
                         key="search-back-records",
@@ -346,8 +346,8 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
         if self.hit.records:
             return (
                 node,
-                sl.actions(
-                    sl.action(
+                ui.actions(
+                    ui.action(
                         self._records_label,
                         self._back_to_records,
                         key="search-show-records",
@@ -369,32 +369,32 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
             render_line=lambda line: _highlighted(record.evidence.highlight(line, "title", "subtitle")),
             current_holder=int(self.hit.source_id),
             details=(
-                *((sl.paragraph(metrics),) if metrics else ()),
-                sl.action_row(history_action(record.record_id, record.release)),
+                *((ui.paragraph(metrics),) if metrics else ()),
+                ui.action_row(history_action(record.record_id, record.release)),
             ),
         )
 
-    async def _open_holder(self, build_id: int, _event: sl.ActionEvent[AppRequest]) -> None:
+    async def _open_holder(self, build_id: int, _event: ui.ActionEvent[AppRequest]) -> None:
         self._select_holder(build_id)
 
     def _select_holder(self, build_id: int) -> None:
         self._holder_id = build_id
         self._holder_build = self._build_view(build_id)
 
-    async def _back_to_records(self, _event: sl.ActionEvent[AppRequest]) -> None:
+    async def _back_to_records(self, _event: ui.ActionEvent[AppRequest]) -> None:
         await self._expand_records()
         self._holder_id = None
         self._holder_build = None
         self._show_records = True
 
-    async def _back_to_build(self, _event: sl.ActionEvent[AppRequest]) -> None:
+    async def _back_to_build(self, _event: ui.ActionEvent[AppRequest]) -> None:
         self._show_records = False
 
 
-class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
+class SearchScreen(Screen[None, Any, RedstoneSquid]):
     """A resource-backed search workspace that ends when replaced or timed out."""
 
-    policy = sd.ResponseSpec(timeout=180, audience="public", session=sd.SessionSpec("search"))
+    policy = ResponseSpec(timeout=180, audience="public", session=SessionSpec("search"))
 
     def __init__(
         self,
@@ -424,13 +424,13 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
                     common_criterion = next(iter(criteria))
                     title += " · " + RECORD_CRITERIA[common_criterion]
         shared_filters = required_keywords(request.parsed_query or page.query)
-        session = sp.BrowseSession(
+        session = widgets.BrowseSession(
             self._source,
             identity=_hit_identity,
-            pagination=sl.pages.numbered(size=request.page_size, adjustable=True, maximum=MAX_CATALOGUE_PAGE_SIZE),
+            pagination=ui.pages.numbered(size=request.page_size, adjustable=True, maximum=MAX_CATALOGUE_PAGE_SIZE),
             initial=_SearchBatch.from_page(request, page),
         )
-        self._browser = sp.Browser(
+        self._browser = widgets.Browser(
             session,
             key="search",
             label=lambda hit: _result_label(hit, request),
@@ -441,7 +441,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
             overview=self._overview,
             title=title,
             empty=(),
-            copy=sp.LoadingCopy(
+            copy=widgets.LoadingCopy(
                 loading=tr(t"build-search-loading = Loading search results…"),
                 failed=tr(t"build-search-load-failed = Could not load search results."),
             ),
@@ -452,7 +452,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
         hit = self._browser.opened
         if isinstance(hit, BuildSearchHit):
             detail = self._browser.detail_content.status
-            if isinstance(detail, sl.resources.Ready) and isinstance(detail.value, _GroupedBuildDetail):
+            if isinstance(detail, ui.resources.Ready) and isinstance(detail.value, _GroupedBuildDetail):
                 return detail.value.focus
             return SearchFocus(SearchResultAnchor("build", hit.source_id))
         if isinstance(hit, RecordSearchHit):
@@ -512,7 +512,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
         current = self._browser.session.snapshot
         if current is None:
             message = "search browser has no visible batch"
-            raise sl.errors.LayoutInvariantError(message)
+            raise ui.errors.LayoutInvariantError(message)
         assert isinstance(current.loaded.batch, _SearchBatch)
         return current.loaded.batch
 
@@ -522,10 +522,10 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
             and self._open_holder is not None
             and (not hit.build_id or len(hit.holder_build_ids) > 1)
         ):
-            details: list[AppNode] = [sl.paragraph(line) for line in _holder_lines(hit)]
-            details.append(sl.action_row(history_action(hit.record_id, hit.release)))
+            details: list[AppNode] = [ui.paragraph(line) for line in _holder_lines(hit)]
+            details.append(ui.action_row(history_action(hit.record_id, hit.release)))
             if hit.matched_holder_id is not None and hit.metrics:
-                details.insert(0, sl.paragraph(_detail_text(hit)).truncate())
+                details.insert(0, ui.paragraph(_detail_text(hit)).truncate())
             return RecordResults(
                 hit.catalogue_name.formal,
                 RecordCriterion(hit.criterion),
@@ -557,11 +557,11 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
             build_detail=self._build_detail,
         )
 
-    def _overview(self, loaded: sl.sources.LoadedBatch[SearchHit]) -> AppNode | tuple[()]:
+    def _overview(self, loaded: ui.sources.LoadedBatch[SearchHit]) -> AppNode | tuple[()]:
         assert isinstance(loaded.batch, _SearchBatch)
         page = loaded.batch.page
         request = loaded.batch.request
-        notes: list[sl.TextLike] = []
+        notes: list[ui.TextLike] = []
         if page.hits and request.scope is not SearchScope.RECORDS and (request.group_by_build or page.total_is_bounded):
             total = f"{page.total}+" if page.total_is_bounded else page.total
             if request.group_by_build and request.scope is SearchScope.BUILDS:
@@ -584,7 +584,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
         if request.scope is not SearchScope.METADATA and (hint := baseline_search_hint()):
             notes.append(hint)
         notes.extend(f"⚠ {item}" for item in page.warnings)
-        return sl.note(Text.join("\n", notes)) if notes else ()
+        return ui.note(Text.join("\n", notes)) if notes else ()
 
     @override
     def render(self) -> tuple[AppNode, ...]:
@@ -601,15 +601,15 @@ def _build_id(hit: SearchHit) -> int | None:
 
 def _record_heading(hit: RecordSearchHit) -> AppNode:
     """Name the record a result matched above the holder build that it opens."""
-    return sl.section(
-        sl.note(hit.catalogue_name.formal.second_line) if hit.catalogue_name.formal.second_line else None,
-        sl.action_row(history_action(hit.record_id, hit.release)),
-        title=sl.heading(hit.catalogue_name.formal.first_line),
-        accent=sl.Tone.SUCCESS,
+    return ui.section(
+        ui.note(hit.catalogue_name.formal.second_line) if hit.catalogue_name.formal.second_line else None,
+        ui.action_row(history_action(hit.record_id, hit.release)),
+        title=ui.heading(hit.catalogue_name.formal.first_line),
+        accent=ui.Tone.SUCCESS,
     )
 
 
-def _metadata_label(kind: str) -> sl.TextLike:
+def _metadata_label(kind: str) -> ui.TextLike:
     match kind:
         case "restriction":
             return tr(t"bot-submission-search-view-restriction = Restriction")
@@ -754,7 +754,7 @@ def _result_label(hit: SearchHit, request: SearchRequest) -> str:
 
 
 def _highlighted(value: SearchText) -> Text:
-    parts: list[sl.TextLike] = []
+    parts: list[ui.TextLike] = []
     position = 0
     for start, end in value.spans:
         parts.extend((value.text[position:start], strong(value.text[start:end])))
@@ -769,7 +769,7 @@ def _result_description(
     *,
     common_criterion: RecordCriterion | None = None,
     shared_filters: frozenset[tuple[str, str]] = frozenset(),
-) -> sl.TextLike:
+) -> ui.TextLike:
     """Describe a result with the same rows as the catalogue, with matched words in bold."""
     if isinstance(hit, BuildSearchHit):
         if request.group_by_build and request.scope is SearchScope.RECORDS and hit.records:
@@ -788,7 +788,7 @@ def _result_description(
         # A build whose only record repeats its title adds nothing.
         if len(others) == 1 and others[0].catalogue_name.inline == hit.catalogue_name.inline:
             others = ()
-        lines: list[sl.TextLike] = [build]
+        lines: list[ui.TextLike] = [build]
         if note is not None:
             lines.append(note)
         lines.extend(_record_line(record) for record in others[:2])
@@ -802,7 +802,7 @@ def _result_description(
     return Text.join("\n", (_title(hit), *((note,) if note is not None else ()), _metadata_label(hit.metadata_kind)))
 
 
-def _detail_text(hit: SearchHit) -> sl.TextLike:
+def _detail_text(hit: SearchHit) -> ui.TextLike:
     if isinstance(hit, RecordSearchHit):
         tags = ""
         build_title = hit.build_title

@@ -7,10 +7,10 @@ import discord
 import pytest
 from discord.ext.commands import Context
 
-import squid_ui.ext.discord as sd
 from squid.bot.actors import AccountIdCache, DiscordActorResolver
 from squid.bot.app import RedstoneSquid
 from squid.core.errors import AuthorizationError
+from squid_ui.ext.discord import Request
 from tests.support.discord import make_command_interaction
 
 
@@ -47,7 +47,7 @@ async def test_user_install_only_refreshes_authorized_membership(bot: Mock, memb
         user_install=True,
         guild_install=guild_install,
     )
-    request = Mock(spec=sd.Request, user=member, guild=member.guild, interaction=interaction)
+    request = Mock(spec=Request, user=member, guild=member.guild, interaction=interaction)
     for refresh in (False, True):
         actor = await bot.actors.resolve(request, refresh=refresh)
         assert actor.account_id == 42
@@ -58,7 +58,7 @@ async def test_user_install_only_refreshes_authorized_membership(bot: Mock, memb
 
 
 async def test_refresh_replaces_membership_and_account_but_preserves_owner(bot: Mock, member: Mock) -> None:
-    request = Mock(spec=sd.Request, user=member, guild=member.guild)
+    request = Mock(spec=Request, user=member, guild=member.guild)
     previous = await bot.actors.resolve(request)
     current = Mock(spec=discord.Member, id=7, guild=member.guild)
     current.roles = []
@@ -82,7 +82,7 @@ async def test_refresh_replaces_membership_and_account_but_preserves_owner(bot: 
 async def test_failed_refresh_never_falls_back_to_cached_membership(
     bot: Mock, member: Mock, failure: type[discord.HTTPException]
 ) -> None:
-    request = Mock(spec=sd.Request, user=member, guild=member.guild)
+    request = Mock(spec=Request, user=member, guild=member.guild)
     await bot.actors.resolve(request)
     error = failure(Mock(status=404, reason="unavailable"), "unavailable")
     member.guild.fetch_member.side_effect = error
@@ -97,7 +97,7 @@ async def test_failed_refresh_never_falls_back_to_cached_membership(
 async def test_foreign_guild_membership_is_rejected(bot: Mock, member: Mock, kind: str) -> None:
     guild = Mock(spec=discord.Guild, id=200)
     source = (
-        Mock(spec=sd.Request, user=member, guild=guild)
+        Mock(spec=Request, user=member, guild=guild)
         if kind == "request"
         else Mock(spec=Context, interaction=None, author=member, guild=guild)
     )

@@ -17,6 +17,7 @@ from squid.config import BotProcessConfig, DatabaseConfig, DiagnosticsConfig, Di
 from squid.runtime import ApplicationRuntime, BackgroundTaskSupervisor
 from squid_reactivity.topics import LocalTopicBus
 from squid_ui.content.text import Localization
+from squid_ui.ext.discord import Config
 from squid_ui.ext.discord.testing import AsyncCallRecorder, ContextHarness, MessageHarness
 from tests.support.database import TEST_WORKER
 from tests.support.runtime import SchedulingRecorder
@@ -86,7 +87,7 @@ async def test_run_bot_starts_log_capture(mocker: MockerFixture) -> None:
 
 async def test_failed_prefix_command_marks_its_invocation_span(mocker: MockerFixture) -> None:
     bot = bot_app.RedstoneSquid.__new__(bot_app.RedstoneSquid)
-    runtime = sd.install(cast(discord.Client, bot), sd.Config(localization=lambda _source: _localization("en-GB")))
+    runtime = sd.install(cast(discord.Client, bot), Config(localization=lambda _source: _localization("en-GB")))
     bot.ui = cast(Any, runtime)
     context = cast(Context[Any], ContextHarness(message=MessageHarness(), bot=bot, user_id=7).source)
     context.command = mocker.Mock(qualified_name="admin sync")

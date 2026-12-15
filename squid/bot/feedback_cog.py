@@ -10,6 +10,7 @@ import squid_ui.ext.discord as sd
 from squid.bot._types import GuildMessageable
 from squid.bot.ui import render_payload, text_node
 from squid_i18n import mention, tr
+from squid_ui.ext.discord import Cog, Option, Request
 
 if TYPE_CHECKING:
     import squid.bot.app
@@ -33,7 +34,7 @@ async def owner_can_view(channel: discord.abc.Messageable | None, owner_id: int)
     return True
 
 
-class FeedbackCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
+class FeedbackCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     """Accept public bug reports and suggestions without requiring an account."""
 
     @sd.command(
@@ -41,13 +42,13 @@ class FeedbackCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         description=tr(t"command-bug-help = Report a bug with the bot. Your message will be public."),
         defer="private",
         options={
-            "message": sd.Option(
+            "message": Option(
                 name=tr(t"command-bug-message-name = message"),
                 description=tr(t"command-bug-message-help = Describe the bug"),
             )
         },
     )
-    async def bug(self, request: sd.Request[Self, BotT], message: app_commands.Range[str, 1, 3000]) -> None:
+    async def bug(self, request: Request[Self, BotT], message: app_commands.Range[str, 1, 3000]) -> None:
         await self._report(request, "bug", message)
 
     @sd.command(
@@ -55,16 +56,16 @@ class FeedbackCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         description=tr(t"command-suggestion-help = Suggest improvements to the bot. Your message will be public."),
         defer="private",
         options={
-            "message": sd.Option(
+            "message": Option(
                 name=tr(t"command-suggestion-message-name = message"),
                 description=tr(t"command-suggestion-message-help = Describe your suggestion"),
             )
         },
     )
-    async def suggestion(self, request: sd.Request[Self, BotT], message: app_commands.Range[str, 1, 3000]) -> None:
+    async def suggestion(self, request: Request[Self, BotT], message: app_commands.Range[str, 1, 3000]) -> None:
         await self._report(request, "suggestion", message)
 
-    async def _report(self, request: sd.Request[Self, BotT], kind: str, message: str) -> None:
+    async def _report(self, request: Request[Self, BotT], kind: str, message: str) -> None:
         owner_id = self.bot.owner_id
         if owner_id is None:
             await request.respond(

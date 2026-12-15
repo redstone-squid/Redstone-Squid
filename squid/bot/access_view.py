@@ -8,9 +8,8 @@ from typing import Any, override
 
 import discord
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid.bot.app import RedstoneSquid
 from squid.bot.edit_controller import EditController
 from squid.bot.lookup import pick
@@ -65,6 +64,7 @@ from squid.core.permissions.models import (
 )
 from squid.core.suggestions.domain import Suggestion
 from squid_i18n import Text, discord_markup, md_tr, mention
+from squid_ui.ext.discord import ActionEvent, PressEvent, Request, ResponseSpec, Screen, SessionSpec, SubmitEvent
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 type ActorProvider = Callable[[], Awaitable[Actor]]
@@ -92,7 +92,7 @@ class AccessChange:
     operation: str
 
 
-class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
+class AccessScreen(Screen[None, Any, RedstoneSquid]):
     """Browse and administer one subject's access in a guild.
 
     Grants held at open determine which tasks are available. Mutation handlers
@@ -100,25 +100,25 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
     service then enforces role rank, scope, and delegation limits.
     """
 
-    policy = sd.ResponseSpec(nav=sl.nav.jump, timeout=300, session=sd.SessionSpec("access"))
-    _account_id: int | None = sl.state(None)
-    _discord_role_id: int | None = sl.state(None)
-    _subject_label: str = sl.state("")
-    _scope_key: str = sl.state("guild")
-    _selected_pattern: tuple[str, int] | None = sl.state(None)
-    _selected_role: tuple[PermissionRole, int] | None = sl.state(None)
-    _revision: int = sl.state(default=0)
-    _recipients: tuple[sl.entity.EntityRef, ...] = sl.state(())
-    _rank: int = sl.state(0)
-    _role_tools: int | None = sl.state(None)
-    _page: str = sl.state("home")
-    _content: tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...] = sl.state(())
-    _target_chosen: bool = sl.state(True)
-    _member_id: int | None = sl.state(None)
-    _action: str | None = sl.state(None)
-    _decision: sp.ComponentDriver[sp.DecisionState, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = (
-        sl.state(default=None)
-    )
+    policy = ResponseSpec(nav=ui.nav.jump, timeout=300, session=SessionSpec("access"))
+    _account_id: int | None = ui.state(None)
+    _discord_role_id: int | None = ui.state(None)
+    _subject_label: str = ui.state("")
+    _scope_key: str = ui.state("guild")
+    _selected_pattern: tuple[str, int] | None = ui.state(None)
+    _selected_role: tuple[PermissionRole, int] | None = ui.state(None)
+    _revision: int = ui.state(default=0)
+    _recipients: tuple[ui.entity.EntityRef, ...] = ui.state(())
+    _rank: int = ui.state(0)
+    _role_tools: int | None = ui.state(None)
+    _page: str = ui.state("home")
+    _content: tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...] = ui.state(())
+    _target_chosen: bool = ui.state(True)
+    _member_id: int | None = ui.state(None)
+    _action: str | None = ui.state(None)
+    _decision: (
+        widgets.ComponentDriver[widgets.DecisionState, ComponentsV2Target, Request[Any, RedstoneSquid]] | None
+    ) = ui.state(default=None)
 
     def __init__(
         self,
@@ -159,7 +159,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         admin = await self._admin()
         self._revision = await admin.revision()
         page = self._page
-        nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = []
+        nodes: list[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]] = []
         tasks = (
             (
                 "edit",
@@ -177,10 +177,10 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         if page == "home":
             nodes.extend(
                 (
-                    sl.heading(tr(t"access-home = What do you want to do?")),
-                    sl.actions(
+                    ui.heading(tr(t"access-home = What do you want to do?")),
+                    ui.actions(
                         *(
-                            sl.action(label, partial(self._open, key), key=key)
+                            ui.action(label, partial(self._open, key), key=key)
                             for key, label, allowed in tasks
                             if allowed
                         ),
@@ -193,7 +193,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             nodes.extend(self._target_controls())
             if not self._target_chosen:
                 nodes.append(
-                    sl.note(
+                    ui.note(
                         tr(
                             t"access-ui-select-the-member-or-discord-role-whose-access-you-want-to-manage = Select the member or Discord role whose access you want to manage."
                         )
@@ -205,8 +205,8 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 nodes.extend(self._subject_forms())
                 if not self._may_grant and PERM_SUBJECT_INSPECT in self.grants:
                     nodes.append(
-                        sl.actions(
-                            sl.action(tr(t"access-find = Find a bot action"), self._choose_permission, key="action"),
+                        ui.actions(
+                            ui.action(tr(t"access-find = Find a bot action"), self._choose_permission, key="action"),
                             key="find-action",
                             overflow="menu",
                         )
@@ -215,10 +215,10 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             role, revision = self._selected_role
             nodes.extend(
                 (
-                    sl.heading(role.name),
-                    sl.entity_picker(
+                    ui.heading(role.name),
+                    ui.entity_picker(
                         key="recipients",
-                        entity_type=sl.entity.EntityType.MENTIONABLE,
+                        entity_type=ui.entity.EntityType.MENTIONABLE,
                         maximum=25,
                         selection=self._recipients,
                         on_change=self._select_recipients,
@@ -228,9 +228,9 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             )
             if self._recipients:
                 names = self._recipient_names()
-                nodes.append(sl.note(", ".join(names)))
+                nodes.append(ui.note(", ".join(names)))
                 nodes.append(
-                    sl.form_trigger(
+                    ui.form_trigger(
                         tr(t"access-apply-role = Apply role assignment"),
                         self._batch_form(role, names),
                         key="apply-role",
@@ -240,7 +240,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         elif page == "roles":
             self._rank = (await admin.resolve_actor()).require_permission_rank()
             rank = self._rank
-            nodes.append(sl.note(tr(t"access-rank-status = Your management rank: {rank}")))
+            nodes.append(ui.note(tr(t"access-rank-status = Your management rank: {rank}")))
             nodes.extend(self._role_forms())
             nodes.append(
                 self._role_browser(
@@ -253,16 +253,16 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             roles = await admin.roles(filters=GuildListFilters.for_guild(self._guild_id))
             role = next((r for r in roles if r.id == self._role_tools), None)
             if role is None:
-                nodes.append(sl.note(tr(t"access-ui-this-role-has-been-deleted = This role has been deleted.")))
+                nodes.append(ui.note(tr(t"access-ui-this-role-has-been-deleted = This role has been deleted.")))
             elif page == "role-settings":
-                nodes.append(sl.heading(role.name))
+                nodes.append(ui.heading(role.name))
                 nodes.extend(self._role_editor(role, roles))
             else:
                 leaves = admin.resolved_leaves(role, roles)
                 nodes.append(self._catalogue(leaves, role.name))
             nodes.append(
-                sl.actions(
-                    sl.action(
+                ui.actions(
+                    ui.action(
                         tr(t"access-ui-back-to-bot-roles = Back to bot roles"), partial(self._open, "roles"), key="back"
                     ),
                     key="role-back",
@@ -271,32 +271,32 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             )
         elif page == "reference":
             nodes.append(
-                sl.actions(
-                    sl.action(tr(t"access-find = Find a bot action"), self._choose_permission, key="find"),
+                ui.actions(
+                    ui.action(tr(t"access-find = Find a bot action"), self._choose_permission, key="find"),
                     key="find-controls",
                     overflow="menu",
                 )
             )
             if self._action:
-                nodes.append(sl.note(CATALOGUE[self._action].description))
+                nodes.append(ui.note(CATALOGUE[self._action].description))
         elif page == "audit":
             if await self.grants.allows(PERM_AUDIT_VIEW):
                 nodes.append(await self._audit(await admin.audit(guild_id=self._guild_id, limit=50)))
             else:
-                nodes.append(sl.note(_DENIED))
+                nodes.append(ui.note(_DENIED))
         if page in {"edit", "reference"} and (self._selected_role or self._selected_pattern):
             nodes.append(
-                sl.actions(
-                    sl.action(tr(t"access-ui-back = Back"), self._go_back, key="back-selection"),
+                ui.actions(
+                    ui.action(tr(t"access-ui-back = Back"), self._go_back, key="back-selection"),
                     key="back-controls",
                     overflow="menu",
                 )
             )
         if page != "home" and any(allowed and key != page for key, _, allowed in tasks):
             nodes.append(
-                sl.actions(
+                ui.actions(
                     *(
-                        sl.action(label, partial(self._open, key), key="nav-" + key)
+                        ui.action(label, partial(self._open, key), key="nav-" + key)
                         for key, label, allowed in tasks
                         if allowed and key != page
                     ),
@@ -306,10 +306,10 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             )
         self._content = tuple(nodes)
 
-    async def _go_back(self, event: sd.PressEvent) -> None:
+    async def _go_back(self, event: PressEvent) -> None:
         await self._reset_selection()
 
-    async def _open(self, page: str, event: sd.PressEvent) -> None:
+    async def _open(self, page: str, event: PressEvent) -> None:
         self._page = page
         self._role_tools = None
         self._selected_role = None
@@ -319,15 +319,15 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             self._scope_key = "guild"
         await self._refresh()
 
-    async def _result(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
+    async def _result(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
         admin = await self._admin()
         guild = self._bot.get_guild(self._guild_id)
         if guild is None:
-            return (sl.note(tr(t"access-ui-this-server-is-unavailable = This server is unavailable.")),)
+            return (ui.note(tr(t"access-ui-this-server-is-unavailable = This server is unavailable.")),)
         if self._discord_role_id is not None:
             if guild.get_role(self._discord_role_id) is None:
                 return (
-                    sl.note(tr(t"access-ui-that-discord-role-has-been-deleted = That Discord role has been deleted.")),
+                    ui.note(tr(t"access-ui-that-discord-role-has-been-deleted = That Discord role has been deleted.")),
                 )
             actor = RolePermissionSubject(guild_id=guild.id, discord_role_ids=frozenset({self._discord_role_id}))
         else:
@@ -335,7 +335,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             try:
                 member = await guild.fetch_member(self._member_id)
             except discord.NotFound:
-                return (sl.note(tr(t"access-ui-this-member-has-left-the-server = This member has left the server.")),)
+                return (ui.note(tr(t"access-ui-this-member-has-left-the-server = This member has left the server.")),)
             actor = await self._bot.actors.resolve(member, account_id=self._account_id)
         global_admin = await self.grants.allows(PERM_GRANT_GLOBAL, ROLE_DEFINITION_MANAGE)
         visible = tuple(n.name for n in CATALOGUE.values() if global_admin or n.scope is NodeScope.GUILD)
@@ -360,21 +360,21 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         )
         server = self._guild_name
         count = len(allowed)
-        results: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = [
-            sp.Browser(
-                sl.sources.list_source(allowed),
+        results: list[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]] = [
+            widgets.Browser(
+                ui.sources.list_source(allowed),
                 key="privileges",
                 identity=lambda d: d.node,
                 label=lambda d: CATALOGUE[d.node].description,
                 summary=lambda d: self._privilege_summary(d, guild),
-                detail=lambda d: sl.paragraph(_explanation(d, role_only)),
-                pagination=sl.pages.auto(size=5),
+                detail=lambda d: ui.paragraph(_explanation(d, role_only)),
+                pagination=ui.pages.auto(size=5),
                 title=tr(t"access-effective-title = Effective privileges in {server} ({count})"),
                 empty=tr(t"access-effective-empty = No allowed actions in your inspection scope."),
             ),
         ]
         if rows or assignments:
-            authors: dict[int, sl.TextLike] = dict(
+            authors: dict[int, ui.TextLike] = dict(
                 await self._account_names(
                     {r.granted_by_account_id for r in (*rows, *assignments) if r.granted_by_account_id is not None}
                 )
@@ -384,14 +384,14 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 authors[admin_account] = tr(t"access-you = you")
             results.append(self._subject_browser(rows, assignments, authors))
         else:
-            results.append(sl.note(tr(t"access-direct-empty = No directly assigned permissions or bot roles.")))
+            results.append(ui.note(tr(t"access-direct-empty = No directly assigned permissions or bot roles.")))
         selected = next((d for d in decisions if d.node == self._action), None)
         if selected:
-            results.append(sl.paragraph(_explanation(selected, role_only)))
+            results.append(ui.paragraph(_explanation(selected, role_only)))
         return tuple(results)
 
     @staticmethod
-    def _privilege_summary(decision: Decision, guild: discord.Guild) -> sl.TextLike:
+    def _privilege_summary(decision: Decision, guild: discord.Guild) -> ui.TextLike:
         action = CATALOGUE[decision.node].description
         rule = decision.decisive_rule
         if rule is None:
@@ -412,18 +412,18 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
     def _scope_id(self) -> int | None:
         return _scope(self._scope_key, self._guild_id)
 
-    def _target_controls(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
+    def _target_controls(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
         subject = self._subject_label
         server = self._guild_name if self._page != "edit" or self._scope_id is not None else "all servers"
         return (
-            sl.heading(
+            ui.heading(
                 md_tr(t"access-target = {subject} in {server}")
                 if self._target_chosen
                 else tr(t"access-who = Whose access?")
             ),
-            sl.entity_picker(
+            ui.entity_picker(
                 key="access-target",
-                entity_type=sl.entity.EntityType.MENTIONABLE,
+                entity_type=ui.entity.EntityType.MENTIONABLE,
                 on_change=self._change_subject,
                 placeholder=tr(t"access-change-subject = Change member or Discord role")
                 if self._target_chosen
@@ -431,9 +431,9 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             ),
             *(
                 (
-                    sl.choices(
-                        sl.choice(tr(t"access-view-this-server = This server"), key="guild"),
-                        sl.choice(tr(t"access-all-servers = All servers"), key="global"),
+                    ui.choices(
+                        ui.choice(tr(t"access-view-this-server = This server"), key="guild"),
+                        ui.choice(tr(t"access-all-servers = All servers"), key="global"),
                         key="access-scope",
                         selection=(self._scope_key,),
                         on_change=self._change_scope,
@@ -444,12 +444,12 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             ),
         )
 
-    async def _change_subject(self, event: sl.EntityEvent[sd.Request[Any, RedstoneSquid]]) -> None:
+    async def _change_subject(self, event: ui.EntityEvent[Request[Any, RedstoneSquid]]) -> None:
         target = event.selected[0]
         guild = event.context.guild
         if guild is None or not isinstance(target.id, int):
             return
-        if target.kind is sl.entity.EntityKind.ROLE:
+        if target.kind is ui.entity.EntityKind.ROLE:
             role = guild.get_role(target.id)
             if role is None:
                 await event.notice(tr(t"access-role-unavailable = That role is no longer available."))
@@ -472,7 +472,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         else:
             await self._reset_selection()
 
-    async def _change_scope(self, event: sl.ChoiceEvent) -> None:
+    async def _change_scope(self, event: ui.ChoiceEvent) -> None:
         self._scope_key = event.selected[0]
         await self._reset_selection()
 
@@ -493,18 +493,18 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         return ROLE_DEFINITION_MANAGE_GUILD in self.grants or ROLE_DEFINITION_MANAGE in self.grants
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
         if self._decision is not None:
             return (self._decision,)
         return (*self._content, *self.edits.controls())
 
     def _ask(
         self,
-        decision: sp.Decision[ComponentsV2Target, sd.Request[Any, RedstoneSquid]],
-        confirm: Callable[[sd.ActionEvent[RedstoneSquid]], Awaitable[None]],
+        decision: widgets.Decision[ComponentsV2Target, Request[Any, RedstoneSquid]],
+        confirm: Callable[[ActionEvent[RedstoneSquid]], Awaitable[None]],
     ) -> None:
         async def decided(
-            event: sp.TransitionEvent[sp.DecisionState, sd.Request[Any, RedstoneSquid]], choice: str
+            event: widgets.TransitionEvent[widgets.DecisionState, Request[Any, RedstoneSquid]], choice: str
         ) -> None:
             if self._decision is not pending:
                 await event.source.acknowledge()
@@ -526,25 +526,25 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             "unassign": tr(t"access-ui-remove-role = Remove role"),
         }[review.operation]
         where = self._guild_name if review.values.scope_guild_id is not None else "All servers"
-        decision = sp.Decision[ComponentsV2Target, sd.Request[Any, RedstoneSquid]](
+        decision = widgets.Decision[ComponentsV2Target, Request[Any, RedstoneSquid]](
             (
-                sl.heading(tr(t"access-ui-review-access-change = Review access change")),
-                sl.fields(
-                    sl.field(tr(t"access-ui-change = Change"), verb),
-                    sl.field(tr(t"access-ui-for = For"), review.subject),
-                    sl.field(
+                ui.heading(tr(t"access-ui-review-access-change = Review access change")),
+                ui.fields(
+                    ui.field(tr(t"access-ui-change = Change"), verb),
+                    ui.field(tr(t"access-ui-for = For"), review.subject),
+                    ui.field(
                         tr(t"access-ui-action-or-bot-role = Action or bot role"),
                         CATALOGUE[review.item].description
                         if isinstance(review.values, GrantValues) and review.item in CATALOGUE
                         else review.item,
                     ),
-                    sl.field(tr(t"access-ui-where = Where"), where),
-                    sl.field(
+                    ui.field(tr(t"access-ui-where = Where"), where),
+                    ui.field(
                         tr(t"access-ui-reason = Reason"),
                         review.values.reason or tr(t"access-ui-none-given = None given"),
                     ),
                 ),
-                sl.note(
+                ui.note(
                     tr(
                         t"access-ui-removing-a-rule-leaves-any-access-from-other-rules-in-place = Removing a rule leaves any access from other rules in place."
                     )
@@ -559,18 +559,18 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 ),
             ),
             (
-                sp.DecisionOption("confirm", verb),
-                sp.DecisionOption("back", tr(t"access-ui-back = Back")),
+                widgets.DecisionOption("confirm", verb),
+                widgets.DecisionOption("back", tr(t"access-ui-back = Back")),
             ),
             key="review",
             layout=lambda controls: (
                 *controls.prompt,
-                sl.action_row(controls.choose("confirm"), controls.choose("back"), key="review-actions"),
+                ui.action_row(controls.choose("confirm"), controls.choose("back"), key="review-actions"),
             ),
         )
         self._ask(decision, partial(self._confirm_change, review))
 
-    async def _confirm_change(self, review: AccessChange, event: sd.ActionEvent[RedstoneSquid]) -> None:
+    async def _confirm_change(self, review: AccessChange, event: ActionEvent[RedstoneSquid]) -> None:
         rule = isinstance(review.values, GrantValues)
         grants = (
             (PERM_GRANT_GUILD, PERM_GRANT_GLOBAL) if rule else (ROLE_DEFINITION_MANAGE_GUILD, ROLE_DEFINITION_MANAGE)
@@ -600,9 +600,9 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         self,
         rules: tuple[PermissionGrant, ...],
         assignments: tuple[PermissionRoleAssignment, ...],
-        authors: dict[int, sl.TextLike],
-    ) -> sp.Browser[PermissionGrant | PermissionRoleAssignment, ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
-        def scope(row: PermissionGrant | PermissionRoleAssignment) -> sl.TextLike:
+        authors: dict[int, ui.TextLike],
+    ) -> widgets.Browser[PermissionGrant | PermissionRoleAssignment, ComponentsV2Target, Request[Any, RedstoneSquid]]:
+        def scope(row: PermissionGrant | PermissionRoleAssignment) -> ui.TextLike:
             if row.scope_guild_id is None:
                 return tr(t"access-all-servers = All servers")
             if row.scope_guild_id == self._guild_id:
@@ -621,14 +621,14 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             author = authors.get(row.granted_by_account_id or 0, _audit_actor_fallback(row.granted_by_account_id))
             return tr(t"access-subject-rule-summary = {name} · {effect} · {where} · by {author}")
 
-        return sp.Browser(
-            sl.sources.list_source((*rules, *assignments)),
+        return widgets.Browser(
+            ui.sources.list_source((*rules, *assignments)),
             key="subject-access",
             identity=lambda row: f"{type(row).__name__}:{row.id}",
             label=_subject_item_label,
             summary=summary,
             detail=lambda row: _subject_item_detail(row, scope(row)),
-            pagination=sl.pages.auto(size=4),
+            pagination=ui.pages.auto(size=4),
             title=tr(t"access-view-rules-and-assignments = Direct rules and assigned bot roles"),
         )
 
@@ -642,23 +642,23 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             revision=revision,
         )
 
-    def _subject_forms(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
+    def _subject_forms(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
         if not (self._may_grant or self._may_manage_roles):
             return ()
-        nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = [
-            sl.actions(
+        nodes: list[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]] = [
+            ui.actions(
                 self._may_grant
-                and sl.action(
+                and ui.action(
                     tr(t"access-choose-permission = Change one action"),
                     self._choose_permission,
                     key="choose-permission",
                 ),
                 self._may_manage_roles
-                and sl.action(
+                and ui.action(
                     tr(t"access-choose-role = Assign or remove a bot role"), self._choose_role, key="choose-role"
                 ),
                 self._may_grant
-                and sl.form_trigger(
+                and ui.form_trigger(
                     tr(t"access-custom-pattern = Advanced permission pattern"),
                     self._rule_form(),
                     key="custom-pattern",
@@ -675,8 +675,8 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             pattern, revision = self._selected_pattern
             nodes.extend(
                 (
-                    sl.note(CATALOGUE[pattern].description if pattern in CATALOGUE else pattern),
-                    sl.form_trigger(
+                    ui.note(CATALOGUE[pattern].description if pattern in CATALOGUE else pattern),
+                    ui.form_trigger(
                         tr(t"access-view-change-direct-rule = Set or remove this permission"),
                         _without(_RuleForm().spec(), "pattern"),
                         key="rule",
@@ -692,9 +692,9 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             role, revision = self._selected_role
             nodes.extend(
                 (
-                    sl.note(role.name),
-                    sl.actions(
-                        sl.action(
+                    ui.note(role.name),
+                    ui.actions(
+                        ui.action(
                             tr(t"access-bulk-assign = Choose multiple recipients"),
                             partial(self._assign_selected, role),
                             key="multi-assign",
@@ -702,7 +702,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                         key="recipient-actions",
                         overflow="menu",
                     ),
-                    sl.form_trigger(
+                    ui.form_trigger(
                         tr(t"access-view-change-role-assignment = Assign or remove this role"),
                         _without(_AssignmentForm().spec(), "slug"),
                         key="assignment",
@@ -716,10 +716,10 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             )
         return tuple(nodes)
 
-    async def _choose_permission(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _choose_permission(self, event: PressEvent[RedstoneSquid]) -> None:
         revision = self._revision
 
-        async def selected(_event: sd.ActionEvent, item: Suggestion) -> None:
+        async def selected(_event: ActionEvent, item: Suggestion) -> None:
             self._action = item.value
             self._selected_role = None
             self._selected_pattern = (item.value, revision)
@@ -727,10 +727,10 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
 
         await pick(event, "permission_nodes", tr(t"access-find = Find a bot action"), selected)
 
-    async def _choose_role(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _choose_role(self, event: PressEvent[RedstoneSquid]) -> None:
         revision = self._revision
 
-        async def selected(_event: sd.ActionEvent, item: Suggestion) -> None:
+        async def selected(_event: ActionEvent, item: Suggestion) -> None:
             admin = await self._admin()
             role = next(
                 (
@@ -753,29 +753,29 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         await pick(event, "permission_role_ids", tr(t"access-choose-role = Assign or remove a bot role"), selected)
 
     @staticmethod
-    def _rule_form() -> sl.forms.FormSpec[sd.Request[Any, Any]]:
+    def _rule_form() -> ui.forms.FormSpec[Request[Any, Any]]:
         return _RuleForm().spec()
 
     def _role_browser(
         self,
         roles: tuple[PermissionRole, ...],
-    ) -> sp.Browser[PermissionRole, ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
-        return sp.Browser(
-            sl.sources.list_source(roles),
+    ) -> widgets.Browser[PermissionRole, ComponentsV2Target, Request[Any, RedstoneSquid]]:
+        return widgets.Browser(
+            ui.sources.list_source(roles),
             key="roles",
             identity=lambda role: str(role.id),
             label=lambda role: role.name,
             summary=_role_summary,
             detail=lambda role: self._role_editor(role, roles),
-            pagination=sl.pages.auto(size=8),
+            pagination=ui.pages.auto(size=8),
             title=tr(t"access-view-internal-roles = Manage bot roles"),
             empty=tr(t"access-role-list-empty = No internal roles are visible in this server."),
         )
 
-    def _role_forms(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
+    def _role_forms(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
         return (
-            sl.actions(
-                sl.form_trigger(
+            ui.actions(
+                ui.form_trigger(
                     tr(t"access-view-create-internal-role = Create a bot role"),
                     self._create_role_form(),
                     key="create-role",
@@ -788,26 +788,26 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     def _role_editor(
         self, role: PermissionRole, roles: tuple[PermissionRole, ...]
-    ) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
+    ) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
         revision = self._revision
         if self._role_tools != role.id:
             leaves = self._bot.current_application().permission_admin.resolved_leaves(role, roles)
             count = len(leaves)
             return (
-                sl.note(_role_summary(role)),
-                sl.note(tr(t"access-granted-count = {count} actions granted")),
-                sl.actions(
-                    sl.action(
+                ui.note(_role_summary(role)),
+                ui.note(tr(t"access-granted-count = {count} actions granted")),
+                ui.actions(
+                    ui.action(
                         tr(t"access-ui-view-granted-actions = View granted actions"),
                         partial(self._role_actions, role.id),
                         key="view-actions",
                     ),
-                    sl.action(
+                    ui.action(
                         tr(t"access-ui-assign-or-remove-this-role = Assign to members or Discord roles"),
                         partial(self._assign_selected, role),
                         key="assign-selected",
                     ),
-                    sl.action(
+                    ui.action(
                         tr(t"access-ui-edit-role-settings = Edit role settings"),
                         partial(self._show_role_tools, role.id),
                         key="settings",
@@ -819,13 +819,13 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         rank = self._rank
         return (
             _role_detail(role, roles),
-            sl.actions(
-                sl.form_trigger(
+            ui.actions(
+                ui.form_trigger(
                     tr(t"access-view-set-rank = Set rank"),
-                    sl.forms.FormSpec[sd.Request[Any, RedstoneSquid]](
+                    ui.forms.FormSpec[Request[Any, RedstoneSquid]](
                         role.name,
                         (
-                            sl.forms.IntField(
+                            ui.forms.IntField(
                                 key="rank",
                                 label=tr(t"access-view-management-rank = Management rank"),
                                 minimum=0,
@@ -839,20 +839,20 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                     on_submit=partial(self._rank_selected, role.id, revision),
                 ),
                 *(
-                    sl.action(label, partial(self._pick_role_value, role, operation, revision), key=operation)
+                    ui.action(label, partial(self._pick_role_value, role, operation, revision), key=operation)
                     for operation, label in _ROLE_ACTIONS
                     if operation not in {"rank", "delete"}
                 ),
-                sl.action(
+                ui.action(
                     tr(t"access-view-delete-role = Delete role"),
                     partial(self._delete_selected, role, revision),
                     key="delete",
-                    tone=sl.Tone.DANGER,
+                    tone=ui.Tone.DANGER,
                 ),
                 key="role-actions",
                 overflow="menu",
             ),
-            sl.form_trigger(
+            ui.form_trigger(
                 tr(t"access-custom-pattern = Advanced permission pattern"),
                 _RolePatternForm().spec(),
                 key="custom-pattern",
@@ -860,7 +860,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             ),
         )
 
-    async def _assign_selected(self, role: PermissionRole, event: sd.PressEvent) -> None:
+    async def _assign_selected(self, role: PermissionRole, event: PressEvent) -> None:
         self._page = "recipients"
         self._recipients = ()
         self._action = None
@@ -872,7 +872,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         guild = self._bot.get_guild(self._guild_id)
         names = []
         for ref in self._recipients:
-            if ref.kind is sl.entity.EntityKind.ROLE:
+            if ref.kind is ui.entity.EntityKind.ROLE:
                 role = guild.get_role(int(ref.id)) if guild else None
                 names.append(role.name if role else f"<@&{ref.id}>")
             else:
@@ -880,14 +880,14 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 names.append(member.display_name if member else f"<@{ref.id}>")
         return tuple(names)
 
-    async def _select_recipients(self, event: sl.EntityEvent) -> None:
+    async def _select_recipients(self, event: ui.EntityEvent) -> None:
         self._recipients = tuple(event.selected)
         await self._refresh()
 
-    def _batch_form(self, role: PermissionRole, names: tuple[str, ...]) -> sl.forms.FormSpec[sd.Request[Any, Any]]:
+    def _batch_form(self, role: PermissionRole, names: tuple[str, ...]) -> ui.forms.FormSpec[Request[Any, Any]]:
         fields = _AssignmentForm().spec()
         items = tuple(
-            field for field in fields.items if not isinstance(field, sl.forms.FormField) or field.key != "slug"
+            field for field in fields.items if not isinstance(field, ui.forms.FormField) or field.key != "slug"
         )
         if PERM_GRANT_GLOBAL in self.grants:
             items += (_scope_field(),)
@@ -900,8 +900,8 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         self,
         role: PermissionRole,
         revision: int,
-        recipients: tuple[sl.entity.EntityRef, ...],
-        event: sd.SubmitEvent[RedstoneSquid],
+        recipients: tuple[ui.entity.EntityRef, ...],
+        event: SubmitEvent[RedstoneSquid],
     ) -> None:
         guild = event.context.guild
         assert guild is not None and guild.id == self._guild_id
@@ -911,7 +911,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             member_id = int(ref.id)
             role_id = None
             account_id = None
-            if ref.kind is sl.entity.EntityKind.ROLE:
+            if ref.kind is ui.entity.EntityKind.ROLE:
                 if guild.get_role(member_id) is None:
                     await event.notice(
                         tr(
@@ -949,18 +949,18 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         await self._refresh()
         await event.notice(label)
 
-    async def _show_role_tools(self, role_id: int, event: sd.PressEvent) -> None:
+    async def _show_role_tools(self, role_id: int, event: PressEvent) -> None:
         self._role_tools = role_id
         self._page = "role-settings"
         await self._refresh()
 
-    async def _role_actions(self, role_id: int, event: sd.PressEvent) -> None:
+    async def _role_actions(self, role_id: int, event: PressEvent) -> None:
         self._role_tools = role_id
         self._page = "role-actions"
         await self._refresh()
 
     @requires_grant(ROLE_DEFINITION_MANAGE_GUILD, ROLE_DEFINITION_MANAGE, denied=_DENIED)
-    async def _custom_role_pattern(self, role_id: int, revision: int, event: sd.SubmitEvent) -> None:
+    async def _custom_role_pattern(self, role_id: int, revision: int, event: SubmitEvent) -> None:
         form = _RolePatternForm.from_submission(event)
         await self._save(
             PATTERN_EDIT,
@@ -974,7 +974,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         )
 
     @requires_grant(ROLE_DEFINITION_MANAGE_GUILD, ROLE_DEFINITION_MANAGE, denied=_DENIED)
-    async def _rank_selected(self, role_id: int, revision: int, event: sd.SubmitEvent[RedstoneSquid]) -> None:
+    async def _rank_selected(self, role_id: int, revision: int, event: SubmitEvent[RedstoneSquid]) -> None:
         await self._save(
             RANK_EDIT,
             RankValues(role_id=role_id, rank=int(str(event.values["rank"]))),
@@ -983,11 +983,11 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         )
 
     async def _pick_role_value(
-        self, role: PermissionRole, operation: str, revision: int, event: sd.PressEvent[RedstoneSquid]
+        self, role: PermissionRole, operation: str, revision: int, event: PressEvent[RedstoneSquid]
     ) -> None:
         composing = operation in {"compose", "decompose"}
 
-        async def selected(source: sd.ActionEvent, item: Suggestion) -> None:
+        async def selected(source: ActionEvent, item: Suggestion) -> None:
             admin = await self._admin()
             if not await self.grants.confirm(
                 source, ROLE_DEFINITION_MANAGE_GUILD, ROLE_DEFINITION_MANAGE, denied=_DENIED
@@ -1034,40 +1034,40 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             confirm=dict(_ROLE_ACTIONS)[operation],
         )
 
-    async def _delete_selected(self, role: PermissionRole, revision: int, _event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _delete_selected(self, role: PermissionRole, revision: int, _event: PressEvent[RedstoneSquid]) -> None:
         slug = role.slug
-        decision = sp.Decision[ComponentsV2Target, sd.Request[Any, RedstoneSquid]](
+        decision = widgets.Decision[ComponentsV2Target, Request[Any, RedstoneSquid]](
             (
-                sl.section(
-                    sl.paragraph(
+                ui.section(
+                    ui.paragraph(
                         md_tr(t"access-view-delete-and-its-assignments = Delete **{slug}** and its assignments?")
                     ),
-                    title=sl.heading(tr(t"access-view-delete-internal-role = Delete internal role")),
+                    title=ui.heading(tr(t"access-view-delete-internal-role = Delete internal role")),
                 ),
-                sl.note(tr(t"access-role-delete-warning = Deleting an internal role removes every assignment of it.")),
+                ui.note(tr(t"access-role-delete-warning = Deleting an internal role removes every assignment of it.")),
             ),
             (
-                sp.DecisionOption("confirm", tr(t"access-view-delete-role = Delete role"), sl.Tone.DANGER),
-                sp.DecisionOption("cancel", tr(t"access-cancel = Cancel")),
+                widgets.DecisionOption("confirm", tr(t"access-view-delete-role = Delete role"), ui.Tone.DANGER),
+                widgets.DecisionOption("cancel", tr(t"access-cancel = Cancel")),
             ),
             key="delete-role",
         )
         self._ask(decision, partial(self._delete_role, slug, role.id, revision))
 
     @requires_grant(ROLE_DEFINITION_MANAGE_GUILD, ROLE_DEFINITION_MANAGE, denied=_DENIED)
-    async def _delete_role(self, slug: str, identity: int, revision: int, event: sd.ActionEvent[RedstoneSquid]) -> None:
+    async def _delete_role(self, slug: str, identity: int, revision: int, event: ActionEvent[RedstoneSquid]) -> None:
         label = md_tr(t"access-view-deleted-internal-role = Deleted internal role **{slug}**.")
         await self._save(ROLE_DELETE, RoleDeletionValues(role_id=identity), revision, label)
         await event.notice(label)
 
-    def _create_role_form(self) -> sl.forms.FormSpec[sd.Request[Any, Any]]:
+    def _create_role_form(self) -> ui.forms.FormSpec[Request[Any, Any]]:
         form = _CreateRoleForm().spec()
         rank = self._rank
         form = replace(
             form,
             items=tuple(
                 replace(field, description=tr(t"access-rank-limit = Your management rank is {rank}. Use a lower rank."))
-                if isinstance(field, sl.forms.IntField) and field.key == "rank"
+                if isinstance(field, ui.forms.IntField) and field.key == "rank"
                 else field
                 for field in form.items
             ),
@@ -1079,20 +1079,20 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
     @staticmethod
     def _catalogue(
         names: tuple[str, ...], title: str
-    ) -> sp.Browser[Any, ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    ) -> widgets.Browser[Any, ComponentsV2Target, Request[Any, RedstoneSquid]]:
         nodes = tuple(CATALOGUE[name] for name in names)
-        return sp.Browser(
-            sl.sources.list_source(nodes),
+        return widgets.Browser(
+            ui.sources.list_source(nodes),
             key="permission-catalogue",
             identity=lambda node: node.name,
             label=lambda node: node.description,
             summary=lambda node: node.name,
-            detail=lambda node: sl.fields(
-                sl.field(tr(t"access-view-scope = Where this applies"), node.scope.value),
-                sl.field(tr(t"access-view-default = Default"), node.default.value),
-                sl.field(tr(t"access-view-description = Description"), node.description),
+            detail=lambda node: ui.fields(
+                ui.field(tr(t"access-view-scope = Where this applies"), node.scope.value),
+                ui.field(tr(t"access-view-default = Default"), node.default.value),
+                ui.field(tr(t"access-view-description = Description"), node.description),
             ),
-            pagination=sl.pages.auto(size=8),
+            pagination=ui.pages.auto(size=8),
             title=title,
             empty=tr(t"access-permission-catalogue-empty = This role grants no actions."),
         )
@@ -1119,7 +1119,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
     async def _audit(
         self,
         rows: tuple[PermissionAuditEntry, ...],
-    ) -> sp.Browser[PermissionAuditEntry, ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    ) -> widgets.Browser[PermissionAuditEntry, ComponentsV2Target, Request[Any, RedstoneSquid]]:
         admin = await self._admin()
         accounts = await self._account_names(
             {
@@ -1132,7 +1132,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         roles = {role.id: role.name for role in await admin.roles(filters=GuildListFilters.for_guild(self._guild_id))}
         guild = self._bot.get_guild(self._guild_id)
 
-        def subject(row: PermissionAuditEntry) -> sl.TextLike:
+        def subject(row: PermissionAuditEntry) -> ui.TextLike:
             if row.subject_kind == "discord_role" and row.subject_id is not None:
                 role = guild.get_role(row.subject_id) if guild else None
                 return role.name if role else tr(t"access-audit-deleted-discord-role = Deleted Discord role")
@@ -1172,37 +1172,37 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 }}
                 """)
 
-        def audit_actor(row: PermissionAuditEntry) -> sl.TextLike:
+        def audit_actor(row: PermissionAuditEntry) -> ui.TextLike:
             return accounts.get(row.actor_account_id or 0) or _audit_actor_fallback(row.actor_account_id)
 
-        return sp.Browser(
-            sl.sources.list_source(rows),
+        return widgets.Browser(
+            ui.sources.list_source(rows),
             key="permission-audit",
             identity=lambda row: str(row.id),
             label=action,
             summary=lambda row: Text.join(
                 " · ", (action(row), audit_actor(row), discord_markup(f"<t:{row.at.timestamp()}:d>"))
             ),
-            detail=lambda row: sl.fields(
-                sl.field(tr(t"access-audit-change = Change"), action(row)),
-                sl.field(tr(t"access-audit-changed-by = Changed by"), audit_actor(row)),
-                sl.field(tr(t"access-audit-when = When"), discord_markup(f"<t:{row.at.timestamp()}:f>")),
-                sl.field(
+            detail=lambda row: ui.fields(
+                ui.field(tr(t"access-audit-change = Change"), action(row)),
+                ui.field(tr(t"access-audit-changed-by = Changed by"), audit_actor(row)),
+                ui.field(tr(t"access-audit-when = When"), discord_markup(f"<t:{row.at.timestamp()}:f>")),
+                ui.field(
                     tr(t"access-view-reason = Reason"), row.reason or tr(t"access-audit-no-reason = None recorded")
                 ),
-                sl.field(
+                ui.field(
                     tr(t"access-audit-scope = Scope"),
                     self._guild_name
                     if row.scope_guild_id or (not row.subject_kind and row.subject_guild_id)
                     else tr(t"access-all-servers = All servers"),
                 ),
             ),
-            pagination=sl.pages.auto(size=8),
+            pagination=ui.pages.auto(size=8),
             title=tr(t"access-view-permission-audit = Audit log"),
             empty=tr(t"access-audit-empty = No permission changes are recorded for this server."),
         )
 
-    async def _save(self, kind: str, values: PermissionValues, revision: int | None, label: sl.TextLike) -> None:
+    async def _save(self, kind: str, values: PermissionValues, revision: int | None, label: ui.TextLike) -> None:
         await self.edits.bind(kind, PERMISSION_GRAPH, self._revision if revision is None else revision).save(
             values.edit_values(), label
         )
@@ -1210,7 +1210,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
     @requires_grant(PERM_GRANT_GUILD, PERM_GRANT_GLOBAL, denied=_DENIED)
     async def _change_rule[ContextT](
         self,
-        event: sl.SubmitEvent[ContextT],
+        event: ui.SubmitEvent[ContextT],
         *,
         target: AccessTarget,
         pattern: str | None = None,
@@ -1241,7 +1241,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
     @requires_grant(ROLE_DEFINITION_MANAGE_GUILD, ROLE_DEFINITION_MANAGE, denied=_DENIED)
     async def _change_assignment[ContextT](
         self,
-        event: sl.SubmitEvent[ContextT],
+        event: ui.SubmitEvent[ContextT],
         *,
         target: AccessTarget,
         role: PermissionRole | None = None,
@@ -1271,7 +1271,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     @requires_grant(ROLE_DEFINITION_MANAGE_GUILD, ROLE_DEFINITION_MANAGE, denied=_DENIED)
     async def _create_role[ContextT](
-        self, event: sl.SubmitEvent[ContextT], *, base_revision: int | None = None
+        self, event: ui.SubmitEvent[ContextT], *, base_revision: int | None = None
     ) -> None:
         admin = await self._admin()
         form = _CreateRoleForm.from_submission(event)
@@ -1336,7 +1336,7 @@ def _explanation(decision: Decision, role_only: bool) -> Text:
         source = {
             "account": tr(t"access-source-member = Direct member rule"),
             "discord": tr(t"access-source-manage-server = Discord Manage Server"),
-        }.get(origin, sl.plain(rule.source))
+        }.get(origin, ui.plain(rule.source))
     if rule.via:
         via = mention(int(rule.via.split(":")[-1]), kind="role")
         source = tr(t"access-source-via = {source} through Discord role {via}")
@@ -1366,22 +1366,22 @@ def _audit_actor_fallback(account_id: int | None) -> Text:
     return tr(t"access-audit-unknown-account = Unknown account")
 
 
-def _without(form: sl.forms.FormSpec[sd.Request[Any, Any]], *keys: str) -> sl.forms.FormSpec[sd.Request[Any, Any]]:
+def _without(form: ui.forms.FormSpec[Request[Any, Any]], *keys: str) -> ui.forms.FormSpec[Request[Any, Any]]:
     return replace(
         form,
-        items=tuple(item for item in form.items if not isinstance(item, sl.forms.FormField) or item.key not in keys),
+        items=tuple(item for item in form.items if not isinstance(item, ui.forms.FormField) or item.key not in keys),
         prefill={key: value for key, value in form.prefill.items() if key not in keys},
     )
 
 
-def _scope_field() -> sl.forms.ChoiceField[str]:
-    return sl.forms.ChoiceField(
+def _scope_field() -> ui.forms.ChoiceField[str]:
+    return ui.forms.ChoiceField(
         key="scope",
         label=tr(t"access-view-scope = Where this applies"),
         default="guild",
         options=(
-            sl.forms.ChoiceOption("guild", tr(t"access-view-this-server = This server"), "guild"),
-            sl.forms.ChoiceOption("global", tr(t"access-view-everywhere = Everywhere"), "global"),
+            ui.forms.ChoiceOption("guild", tr(t"access-view-this-server = This server"), "guild"),
+            ui.forms.ChoiceOption("global", tr(t"access-view-everywhere = Everywhere"), "global"),
         ),
     )
 
@@ -1394,20 +1394,20 @@ def _subject_item_label(row: PermissionGrant | PermissionRoleAssignment) -> str:
     return row.pattern if isinstance(row, PermissionGrant) else row.role_slug
 
 
-def _subject_item_detail(row: PermissionGrant | PermissionRoleAssignment, scope: sl.TextLike) -> sl.semantic.Fields:
+def _subject_item_detail(row: PermissionGrant | PermissionRoleAssignment, scope: ui.TextLike) -> ui.semantic.Fields:
     if isinstance(row, PermissionGrant):
-        return sl.fields(
-            sl.field(tr(t"access-view-effect = Effect"), _effect(row.effect)),
-            sl.field(tr(t"access-view-pattern = Pattern"), row.pattern),
-            sl.field(
+        return ui.fields(
+            ui.field(tr(t"access-view-effect = Effect"), _effect(row.effect)),
+            ui.field(tr(t"access-view-pattern = Pattern"), row.pattern),
+            ui.field(
                 tr(t"access-view-scope = Where this applies"),
                 scope,
             ),
-            sl.field(tr(t"access-view-reason = Reason"), row.reason or "—"),
+            ui.field(tr(t"access-view-reason = Reason"), row.reason or "—"),
         )
-    return sl.fields(
-        sl.field(tr(t"access-view-internal-role = Internal role"), row.role_slug),
-        sl.field(
+    return ui.fields(
+        ui.field(tr(t"access-view-internal-role = Internal role"), row.role_slug),
+        ui.field(
             tr(t"access-view-scope = Where this applies"),
             scope,
         ),
@@ -1415,9 +1415,9 @@ def _subject_item_detail(row: PermissionGrant | PermissionRoleAssignment, scope:
 
 
 def _role_summary(role: PermissionRole) -> Text:
-    name = sl.plain(role.name)
+    name = ui.plain(role.name)
     if role.description:
-        name += sl.plain(f" — {role.description}")
+        name += ui.plain(f" — {role.description}")
     rank = role.rank
     scope = (
         tr(t"access-all-servers = All servers")
@@ -1433,12 +1433,12 @@ def _role_summary(role: PermissionRole) -> Text:
         """)
 
 
-def _role_detail(role: PermissionRole, roles: tuple[PermissionRole, ...]) -> sl.semantic.Fields:
+def _role_detail(role: PermissionRole, roles: tuple[PermissionRole, ...]) -> ui.semantic.Fields:
     by_id = {item.id: item.slug for item in roles}
-    return sl.fields(
-        sl.field(tr(t"access-view-includes = Includes"), ", ".join(role.includes) or "—"),
-        sl.field(tr(t"access-view-excludes = Excludes"), ", ".join(role.excludes) or "—"),
-        sl.field(
+    return ui.fields(
+        ui.field(tr(t"access-view-includes = Includes"), ", ".join(role.includes) or "—"),
+        ui.field(tr(t"access-view-excludes = Excludes"), ", ".join(role.excludes) or "—"),
+        ui.field(
             tr(t"access-view-composed-roles = Also grants these bot roles"),
             ", ".join(by_id[item] for item in role.includes_roles if item in by_id) or "—",
         ),
@@ -1456,49 +1456,49 @@ _ROLE_ACTIONS = (
 )
 
 
-class _RuleForm(sl.forms.Form[sd.Request[Any, Any]]):
+class _RuleForm(ui.forms.Form[Request[Any, Any]]):
     title = tr(t"access-view-change-direct-permission-rule = Change direct permission rule")
 
-    operation = sl.forms.ChoiceField(
+    operation = ui.forms.ChoiceField(
         label=tr(t"access-view-operation = What should change?"),
         options=(
-            sl.forms.ChoiceOption("allow", tr(t"access-view-allow = Allow"), "allow"),
-            sl.forms.ChoiceOption("deny", tr(t"access-view-deny = Deny"), "deny"),
-            sl.forms.ChoiceOption(
+            ui.forms.ChoiceOption("allow", tr(t"access-view-allow = Allow"), "allow"),
+            ui.forms.ChoiceOption("deny", tr(t"access-view-deny = Deny"), "deny"),
+            ui.forms.ChoiceOption(
                 "forbid", tr(t"access-view-forbid = Always deny, even if another rule allows"), "forbid"
             ),
-            sl.forms.ChoiceOption("revoke", tr(t"access-view-revoke = Remove this rule"), "revoke"),
+            ui.forms.ChoiceOption("revoke", tr(t"access-view-revoke = Remove this rule"), "revoke"),
         ),
     )
-    pattern = sl.forms.TextField(label=tr(t"access-view-permission-pattern = Permission pattern"), maximum=200)
-    reason = sl.forms.TextField(label=tr(t"access-view-reason = Reason"), required=False, maximum=500)
+    pattern = ui.forms.TextField(label=tr(t"access-view-permission-pattern = Permission pattern"), maximum=200)
+    reason = ui.forms.TextField(label=tr(t"access-view-reason = Reason"), required=False, maximum=500)
 
 
-class _AssignmentForm(sl.forms.Form[sd.Request[Any, Any]]):
+class _AssignmentForm(ui.forms.Form[Request[Any, Any]]):
     title = tr(t"access-view-change-internal-role-assignment = Change internal role assignment")
 
-    operation = sl.forms.ChoiceField(
+    operation = ui.forms.ChoiceField(
         label=tr(t"access-view-operation = What should change?"),
         options=(
-            sl.forms.ChoiceOption("assign", tr(t"access-view-assign = Assign"), "assign"),
-            sl.forms.ChoiceOption("unassign", tr(t"access-view-unassign = Unassign"), "unassign"),
+            ui.forms.ChoiceOption("assign", tr(t"access-view-assign = Assign"), "assign"),
+            ui.forms.ChoiceOption("unassign", tr(t"access-view-unassign = Unassign"), "unassign"),
         ),
     )
-    slug = sl.forms.TextField(label=tr(t"access-view-internal-role-slug = Internal role slug"), maximum=100)
-    reason = sl.forms.TextField(label=tr(t"access-view-reason = Reason"), required=False, maximum=500)
+    slug = ui.forms.TextField(label=tr(t"access-view-internal-role-slug = Internal role slug"), maximum=100)
+    reason = ui.forms.TextField(label=tr(t"access-view-reason = Reason"), required=False, maximum=500)
 
 
-class _CreateRoleForm(sl.forms.Form[sd.Request[Any, Any]]):
+class _CreateRoleForm(ui.forms.Form[Request[Any, Any]]):
     title = tr(t"access-view-create-internal-role = Create a bot role")
 
-    slug = sl.forms.TextField(
+    slug = ui.forms.TextField(
         label=tr(t"access-view-slug-override = Advanced: slug override"),
         description=tr(t"access-view-slug-help = Leave empty to generate a unique identifier from the display name."),
         required=False,
         maximum=32,
     )
-    name = sl.forms.TextField(label=tr(t"access-view-display-name = Display name"), maximum=100)
-    rank = sl.forms.IntField(
+    name = ui.forms.TextField(label=tr(t"access-view-display-name = Display name"), maximum=100)
+    rank = ui.forms.IntField(
         label=tr(t"access-view-management-rank = Management rank"),
         description=tr(
             t"access-view-rank-help = Higher ranks can manage lower ranks. Rank controls who can manage this role."
@@ -1510,17 +1510,17 @@ class _CreateRoleForm(sl.forms.Form[sd.Request[Any, Any]]):
     scope = _scope_field()
 
 
-class _RolePatternForm(sl.forms.Form[sd.Request[Any, Any]]):
+class _RolePatternForm(ui.forms.Form[Request[Any, Any]]):
     title = tr(t"access-custom-pattern = Advanced permission pattern")
 
-    pattern = sl.forms.TextField(
+    pattern = ui.forms.TextField(
         label=tr(t"access-view-permission-pattern = Permission pattern"),
         description=tr(
             t"access-custom-pattern-help = For example, build.*.view matches view permissions across build resources."
         ),
         maximum=200,
     )
-    operation = sl.forms.ChoiceField(
+    operation = ui.forms.ChoiceField(
         label=tr(t"access-view-operation = What should change?"),
-        options=tuple(sl.forms.ChoiceOption(key, label, key) for key, label in _ROLE_ACTIONS[:3]),
+        options=tuple(ui.forms.ChoiceOption(key, label, key) for key, label in _ROLE_ACTIONS[:3]),
     )

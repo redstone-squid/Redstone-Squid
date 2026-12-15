@@ -6,7 +6,6 @@ from typing import override
 
 import pytest
 
-import squid_ui.ext.discord as sd
 from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.utils.permissions import Grants
 from squid.core.actors import ActingContext, Actor, UserActor, current_acting_context
@@ -22,6 +21,7 @@ from squid.core.records.application import (
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.suggestions.domain import Suggestion
+from squid_ui.ext.discord import Owner
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, delivered_to, message_harness, stage
 from squid_ui.testing import RecordingResponder, labels, press, press_event, render_tree, submit, submit_event
 from tests.support.acting import ActorBound
@@ -135,7 +135,7 @@ async def test_lookup_requests_a_structured_opening() -> None:
     assert screen._tabs is not None
     await press(screen._tabs, "records-tabs.maintenance")
 
-    root = make_layout_bot().ui.mount(screen, access=sd.Owner(7), timeout=300)
+    root = make_layout_bot().ui.mount(screen, access=Owner(7), timeout=300)
     await root.send(delivered_to(message_harness()))
     view = commit_render(root)
     assert_within_limits(view)
@@ -225,7 +225,7 @@ async def test_large_diagnostics_render_within_discord_limits() -> None:
         )
 
     harness.records.gaps = gaps
-    root = make_layout_bot().ui.mount(harness.screen, access=sd.Owner(7), timeout=300)
+    root = make_layout_bot().ui.mount(harness.screen, access=Owner(7), timeout=300)
     await root.send(delivered_to(message_harness()))
     view = commit_render(root)
     assert_within_limits(view)

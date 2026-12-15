@@ -3,8 +3,7 @@
 from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.routes import AppRequest
 from squid.bot.submission.ingestion import admit_candidates
@@ -16,20 +15,21 @@ from squid.core.errors import SquidError
 from squid.core.submissions.application.inference_runs import InferenceCandidate
 from squid.core.submissions.application.inferred_drafts import materialize_candidate
 from squid_i18n import md_tr
+from squid_ui.ext.discord import PressEvent, Request, ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
 
 
-class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
+class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
     """Review retained candidates and choose missing categories before opening a draft."""
 
-    policy = sd.ResponseSpec(audience="personal", timeout=600)
-    selected: str | None = sl.state(None)
-    category: str | None = sl.state(None)
-    opened: str | None = sl.state(None)
-    notice: sl.TextLike = sl.state("")
+    policy = ResponseSpec(audience="personal", timeout=600)
+    selected: str | None = ui.state(None)
+    category: str | None = ui.state(None)
+    opened: str | None = ui.state(None)
+    notice: ui.TextLike = ui.state("")
 
     def __init__(
         self,
@@ -43,28 +43,28 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
         self.awaiting_review = awaiting_review
 
     @override
-    def render(self) -> list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]]:
-        nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = [
-            sl.section(
-                sl.paragraph(
+    def render(self) -> list[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]]:
+        nodes: list[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]] = [
+            ui.section(
+                ui.paragraph(
                     self.notice
                     or tr(
                         t"inference-candidates-hint = Choose a candidate. Missing facts and file assignments "
                         t"require review."
                     )
                 ),
-                title=sl.heading(tr(t"inference-candidates-heading = Inferred candidates")),
+                title=ui.heading(tr(t"inference-candidates-heading = Inferred candidates")),
             )
         ]
-        recovery = [sl.action(tr(t"inference-candidates-retry = Retry retained inference"), self._retry, key="retry")]
+        recovery = [ui.action(tr(t"inference-candidates-retry = Retry retained inference"), self._retry, key="retry")]
         if self.awaiting_review:
             recovery.append(
-                sl.action(tr(t"inference-candidates-reviewed = Mark reviewed"), self._finish_review, key="reviewed")
+                ui.action(tr(t"inference-candidates-reviewed = Mark reviewed"), self._finish_review, key="reviewed")
             )
-        nodes.append(sl.actions(*recovery, key="recovery", overflow="menu"))
+        nodes.append(ui.actions(*recovery, key="recovery", overflow="menu"))
         if not self.candidates:
             nodes.append(
-                sl.note(
+                ui.note(
                     tr(
                         t"inference-candidates-empty = No retained candidates are available yet. "
                         t"Reopen this run to refresh."
@@ -74,9 +74,9 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
             return nodes
         selected = self.selected
         nodes.append(
-            sl.choices(
+            ui.choices(
                 *(
-                    sl.choice(_candidate_label(index, item), key=str(item.id))
+                    ui.choice(_candidate_label(index, item), key=str(item.id))
                     for index, item in enumerate(self.candidates, 1)
                 ),
                 key="candidate",
@@ -85,42 +85,42 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
             ).windowed(initial=selected)
         )
         current = next((item for item in self.candidates if str(item.id) == self.selected), None)
-        details: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = []
+        details: list[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]] = []
         if current is not None:
             if current.spec.category is None:
                 details.append(
-                    sl.choices(
-                        *(sl.choice(item.value, key=item.value) for item in BuildCategory),
+                    ui.choices(
+                        *(ui.choice(item.value, key=item.value) for item in BuildCategory),
                         key="category",
                         selection=(self.category,) if self.category else (),
                         on_change=self._category,
                     )
                 )
             details.append(
-                sl.actions(
-                    sl.action(tr(t"inference-candidates-open = Open candidate draft"), self._open, key="open"),
+                ui.actions(
+                    ui.action(tr(t"inference-candidates-open = Open candidate draft"), self._open, key="open"),
                     key="actions",
                     overflow="menu",
                 )
             )
 
         def visible_details(
-            ctx: sl.LayoutContext,
-        ) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
+            ctx: ui.LayoutContext,
+        ) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
             if selected is None:
                 return ()
-            locations = ctx.locate(sl.element_ref(sl.semantic.Choice, "candidate", selected))
+            locations = ctx.locate(ui.element_ref(ui.semantic.Choice, "candidate", selected))
             return tuple(details) if any(fragment.visible for fragment in locations.fragments) else ()
 
-        nodes.append(sl.context(visible_details, key="candidate-details"))
+        nodes.append(ui.context(visible_details, key="candidate-details"))
         if self.opened:
             nodes.append(
-                sl.cluster(
-                    sl.paragraph(
+                ui.cluster(
+                    ui.paragraph(
                         tr(t"inference-candidates-saved = Draft saved. Open it to review facts and supplied files.")
                     ),
-                    sl.action_row(
-                        sl.routed_action(
+                    ui.action_row(
+                        ui.routed_action(
                             tr(t"inference-candidates-open-draft = Open draft"),
                             DraftEditorScreen.open_draft.custom_id(draft_id=UUID(self.opened)),
                             key="open-draft",
@@ -130,7 +130,7 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
             )
         return nodes
 
-    async def _retry(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _retry(self, event: PressEvent[RedstoneSquid]) -> None:
         event.context.client.command_limits.check(event.context.user.id, cost=4)
         await event.acknowledge()
         actor = await event.context.client.actors.resolve(event.context)
@@ -146,7 +146,7 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
         except SquidError as error:
             self.notice = error.public_text()
 
-    async def _finish_review(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _finish_review(self, event: PressEvent[RedstoneSquid]) -> None:
         actor = await event.context.client.actors.resolve(event.context)
         try:
             await event.context.client.application_for(actor).submission_inference.finish_review(self.run_id)
@@ -159,15 +159,15 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
                 t"These candidates leave the staff inbox and expire in a week."
             )
 
-    async def _select(self, event: sl.ChoiceEvent) -> None:
+    async def _select(self, event: ui.ChoiceEvent) -> None:
         self.selected = event.selected[0]
         self.category = None
         self.opened = None
 
-    async def _category(self, event: sl.ChoiceEvent) -> None:
+    async def _category(self, event: ui.ChoiceEvent) -> None:
         self.category = event.selected[0]
 
-    async def _open(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _open(self, event: PressEvent[RedstoneSquid]) -> None:
         actor = await event.context.client.actors.resolve(event.context)
         application = event.context.client.application_for(actor)
         retained = await application.submission_inference.get(self.run_id)
@@ -187,7 +187,7 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
             self.opened = str(draft.snapshot.id)
 
 
-def _candidate_label(number: int, candidate: InferenceCandidate) -> sl.TextLike:
+def _candidate_label(number: int, candidate: InferenceCandidate) -> ui.TextLike:
     if candidate.spec.category is None:
         return md_tr(t"inference-candidate-uncategorized = Candidate {number}: choose a build kind")
     category = candidate.spec.category.value

@@ -21,7 +21,7 @@ when changing presentation. Only visible controls get live bindings.
 
 ## Alternatives
 
-[`sl.presentations.alternatives`](../../../../packages/squid-ui/src/squid_ui/authoring/presentations.py)
+[`ui.presentations.alternatives`](../../../../packages/squid-ui/src/squid_ui/authoring/presentations.py)
 uses `content` as the reference for every choice. The reference itself
 may be unsuitable for the target. Each choice must account for its source
 items by key, by explicit `corresponds` mappings, or by declaring the

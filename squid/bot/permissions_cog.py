@@ -21,6 +21,7 @@ from squid.core.permissions.domain.catalogue import (
     ROLE_DEFINITION_MANAGE_GUILD,
 )
 from squid_i18n import tr
+from squid_ui.ext.discord import Cog, Option, Request
 
 if TYPE_CHECKING:
     import squid.bot.app
@@ -37,7 +38,7 @@ ACCESS_NODES = (
 )
 
 
-class PermissionCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="Permissions"):
+class PermissionCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="Permissions"):
     """Open one capability-aware access workspace per administrator and guild."""
 
     def __init__(self, bot: BotT) -> None:
@@ -47,11 +48,11 @@ class PermissionCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="Permi
         name=tr(t"command-access-name = access"),
         description=tr(t"command-access-help = Inspect and manage this server's access controls"),
         options={
-            "user": sd.Option(
+            "user": Option(
                 name=tr(t"command-access-user-name = user"),
                 description=tr(t"command-access-user-help = Start with this member selected."),
             ),
-            "role": sd.Option(
+            "role": Option(
                 name=tr(t"command-access-role-name = role"),
                 description=tr(
                     t"command-access-role-help = Discord role whose access to inspect. Choose either a member or a role."
@@ -63,7 +64,7 @@ class PermissionCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="Permi
     @hide_unless(manage_guild=True)
     async def access(
         self,
-        request: sd.Request[Self, BotT],
+        request: Request[Self, BotT],
         user: discord.Member | None = None,
         role: discord.Role | None = None,
     ) -> AccessScreen:

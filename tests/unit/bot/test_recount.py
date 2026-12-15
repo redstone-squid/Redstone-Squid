@@ -97,7 +97,7 @@ class Harness:
             application=bot_application(votes=Votes(snapshot), posts=Posts(mirror_of), starboards=Starboards()),
             get_or_fetch_message=get_or_fetch_message,
         )
-        # Skip sd.Cog.__init__, which needs a running UI; the command logic reads only these.
+        # Skip Cog.__init__, which needs a running UI; the command logic reads only these.
         self.cog = cast(Any, RecountCog).__new__(RecountCog)
         self.cog.bot = bot
         self.cog._votes = self.reactions

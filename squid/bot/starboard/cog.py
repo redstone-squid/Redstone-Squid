@@ -29,6 +29,7 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.posts.domain import StarboardEntryKey
 from squid.core.starboard.models import OriginMessage
+from squid_ui.ext.discord import Cog, Request
 from squid_ui.ext.discord.commands import to_locale_str
 
 if TYPE_CHECKING:
@@ -51,7 +52,7 @@ able to reach the group that contains it.
 """
 
 
-class StarboardCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
+class StarboardCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     """Mirror messages after their weighted reactions cross configured thresholds."""
 
     reaction_filter: ClassVar[ReactionFilter] = ReactionFilter(guild_only=True)
@@ -104,17 +105,17 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             await self.bot.current_application().starboards.clear_votes(event.payload.message_id, event.emoji)
         )
 
-    @sd.Cog.listener()
+    @Cog.listener()
     async def on_raw_message_edit(self, payload: discord.RawMessageUpdateEvent) -> None:
         self._schedule(await self.bot.current_application().starboards.refresh(payload.message_id, force=True))
 
-    @sd.Cog.listener()
+    @Cog.listener()
     async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent) -> None:
         # A deleted *post* is tombstoned by the shared message listener and repaired by
         # the reconciler, so only the origin's disappearance is starboard business.
         self._schedule(await self.bot.current_application().starboards.mark_origin_deleted(payload.message_id))
 
-    @sd.Cog.listener()
+    @Cog.listener()
     async def on_raw_bulk_message_delete(self, payload: discord.RawBulkMessageDeleteEvent) -> None:
         # A channel purge arrives only as this event, never as individual deletes.
         self._schedule(await self.bot.current_application().starboards.mark_origins_deleted(payload.message_ids))
@@ -204,7 +205,7 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     )
     @app_commands.guild_only()
     @hide_unless(manage_guild=True)
-    async def starboard(self, request: sd.Request[Self, BotT]) -> StarboardScreen:
+    async def starboard(self, request: Request[Self, BotT]) -> StarboardScreen:
         """Open capability-aware starboard configuration."""
         await enforce(request, *STARBOARD_CAPABILITIES, mode="any")
         guild = request.guild

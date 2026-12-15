@@ -11,6 +11,7 @@ from squid.bot.catalogue.schematics.tools import SchematicTools
 from squid.core.actors import ActingContext, UserActor
 from squid.core.schematics.application.services import SchematicService
 from squid.core.schematics.application.video_service import SchematicVideoService, VideoStatus
+from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.testing import InteractionHarness
 from tests.support.discord import FakeClient
 from tests.support.grants import grants
@@ -28,7 +29,7 @@ def delivery() -> tuple[SchematicTools, Mock, Mock]:
     client = FakeClient.serving(bot_application(schematics=schematics))
     client.open = Mock(wraps=client.open)  # type: ignore[method-assign]
     component = SchematicTools(7, client=client, grants=grants())
-    request = Mock(spec=sd.Request)
+    request = Mock(spec=Request)
     request.interaction = Mock(filesize_limit=100)
     request.interaction.is_expired.return_value = False
     request.respond = AsyncMock()

@@ -8,7 +8,7 @@ import anyio
 import discord
 from discord import app_commands
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot._types import GuildMessageable
 from squid.bot.i18n import localization_for, resolve_locale
@@ -20,6 +20,7 @@ from squid.core.community.domain import RedstonerDecisionKind, RedstonerPolicy
 from squid.core.permissions.domain.catalogue import REDSTONER_PANEL_MANAGE, REDSTONER_ROLE_RESYNC
 from squid_i18n import md_tr
 from squid_ui.content.text import localization_scope
+from squid_ui.ext.discord import Cog, CommandResult, Request, Response, ResponseSpec, ScopeKind, Screen, SessionSpec
 from squid_ui.ext.discord.commands import to_locale_str
 from squid_ui.ext.discord.delivery import send_to
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -85,10 +86,10 @@ async def remove_own_redstoner_role(request: AppRequest) -> None:
 type PanelPublisher = Callable[[], Awaitable[None]]
 
 
-class RedstonerScreen(sd.Screen):
+class RedstonerScreen(Screen):
     """A Redstoner deployment screen that ends when replaced or timed out."""
 
-    policy = sd.ResponseSpec(timeout=300, session=sd.SessionSpec("redstoner", scope=sd.ScopeKind.USER_GUILD))
+    policy = ResponseSpec(timeout=300, session=SessionSpec("redstoner", scope=ScopeKind.USER_GUILD))
 
     def __init__(
         self,
@@ -105,46 +106,46 @@ class RedstonerScreen(sd.Screen):
         self.grants = grants
         self._publish_panel = publish_panel
 
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
-        role_mention = sl.mention(self._role_id, kind="role")
-        source_channel_mention = sl.mention(self._source_channel_id, kind="channel")
-        actions: list[sl.semantic.Action] = []
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
+        role_mention = ui.mention(self._role_id, kind="role")
+        source_channel_mention = ui.mention(self._source_channel_id, kind="channel")
+        actions: list[ui.semantic.Action] = []
         if REDSTONER_PANEL_MANAGE in self.grants:
             actions.append(
-                sl.action(tr(t"give-redstoner-deploy-role-controls = Deploy role controls"), self._deploy, key="deploy")
+                ui.action(tr(t"give-redstoner-deploy-role-controls = Deploy role controls"), self._deploy, key="deploy")
             )
         return (
-            sl.section(
-                sl.fields(
-                    sl.field(
+            ui.section(
+                ui.fields(
+                    ui.field(
                         tr(t"give-redstoner-role = Role"),
                         md_tr(t"give-redstoner-value = {role_mention}"),
                     ),
-                    sl.field(
+                    ui.field(
                         tr(t"give-redstoner-source-channel = Source channel"),
                         md_tr(t"give-redstoner-value-2 = {source_channel_mention}"),
                     ),
-                    sl.field(tr(t"give-redstoner-server = Server"), str(self._guild_id)),
+                    ui.field(tr(t"give-redstoner-server = Server"), str(self._guild_id)),
                 ),
-                title=sl.heading(tr(t"give-redstoner-redstoner-automation = Redstoner automation")),
+                title=ui.heading(tr(t"give-redstoner-redstoner-automation = Redstoner automation")),
             ),
-            sl.actions(*actions, key="redstoner-admin-actions", overflow="menu"),
+            ui.actions(*actions, key="redstoner-admin-actions", overflow="menu"),
         )
 
     @requires_grant(
         REDSTONER_PANEL_MANAGE,
         denied=tr(t"redstoner-deploy-forbidden = You are no longer allowed to deploy Redstoner controls."),
     )
-    async def _deploy(self, event: sl.PressEvent) -> None:
+    async def _deploy(self, event: ui.PressEvent) -> None:
         await self._publish_panel()
         await event.notice(tr(t"give-redstoner-redstoner-role-controls = Redstoner role controls deployed."))
 
 
-class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
+class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     def __init__(self, bot: BotT):
         super().__init__(bot)
 
-    @sd.Cog.listener("on_message")
+    @Cog.listener("on_message")
     async def give_redstoner(self, message: discord.Message):
         await self.give_redstoner_from_message(message)
 
@@ -154,12 +155,12 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     )
     @app_commands.guild_only()
     @hide_unless(manage_roles=True)
-    async def redstoner(self, request: sd.Request[Self, BotT]) -> sd.CommandResult:
+    async def redstoner(self, request: Request[Self, BotT]) -> CommandResult:
         """Open deployment status for the configured owner server."""
         await enforce(request, REDSTONER_PANEL_MANAGE, REDSTONER_ROLE_RESYNC, mode="any")
         guild = request.guild
         if guild is None or guild.id != self.bot.owner_server_id:
-            return sd.Response(
+            return Response(
                 text_node(tr(t"redstoner-control-bot-only = This is only available in the bot's home server.")),
                 audience="personal",
             )
@@ -170,13 +171,13 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             await send_to(channel)(
                 render_payload(
                     [
-                        sl.paragraph(tr(t"redstoner-panel-title = Redstoner role controls")),
-                        sl.actions(
-                            sl.routed_action(
+                        ui.paragraph(tr(t"redstoner-panel-title = Redstoner role controls")),
+                        ui.actions(
+                            ui.routed_action(
                                 tr(t"redstoner-panel-remove = I'm not a redstoner"),
                                 remove_own_redstoner_role.custom_id(),
                                 key="remove-redstoner",
-                                tone=sl.Tone.DANGER,
+                                tone=ui.Tone.DANGER,
                             ),
                             key="redstoner-actions",
                             overflow="menu",
@@ -219,8 +220,8 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
 
         locale = await resolve_locale(message, self.bot)
         if decision.kind is RedstonerDecisionKind.MALFORMED:
-            reason = sl.plain(decision.reason)
-            url = sl.text_link(message.jump_url, message.jump_url)
+            reason = ui.plain(decision.reason)
+            url = ui.text_link(message.jump_url, message.jump_url)
             with localization_scope(localization_for(locale)):
                 payload = render_payload([text_node(md_tr(t"give-redstoner-in = {reason} in {url}"))])
             await send_to(message.channel)(payload)
@@ -246,7 +247,7 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         with localization_scope(localization_for(locale)):
             url = decision.source_message_url
             presentation = render_payload(
-                [sl.paragraph(_role_award_notice(member.id, redstoner_role.id, url))],
+                [ui.paragraph(_role_award_notice(member.id, redstoner_role.id, url))],
                 locale=locale,
             )
         await send_to(
@@ -255,26 +256,26 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         )(presentation)
 
 
-def _removed_role_notice(owner_id: int, member_id: int) -> sl.TextLike:
-    owner = sl.mention(owner_id)
-    member = sl.mention(member_id)
+def _removed_role_notice(owner_id: int, member_id: int) -> ui.TextLike:
+    owner = ui.mention(owner_id)
+    member = ui.mention(member_id)
     return md_tr(t"redstoner-role-self-removed = {owner}, {member} has removed their own redstoner role.")
 
 
-def _restored_role_notice(member_id: int) -> sl.TextLike:
-    member = sl.mention(member_id)
+def _restored_role_notice(member_id: int) -> ui.TextLike:
+    member = ui.mention(member_id)
     return md_tr(t"redstoner-role-restored = {member} — just kidding, here is your role back.")
 
 
-def _role_granted_notice(member_id: int) -> sl.TextLike:
-    member = sl.mention(member_id)
+def _role_granted_notice(member_id: int) -> ui.TextLike:
+    member = ui.mention(member_id)
     return md_tr(t"give-redstoner-gave-the-redstoner-role = Gave {member} the redstoner role.")
 
 
-def _role_award_notice(member_id: int, role_id: int, destination: str) -> sl.TextLike:
-    member = sl.mention(member_id)
-    role = sl.mention(role_id, kind="role")
-    url = sl.text_link(destination, destination)
+def _role_award_notice(member_id: int, role_id: int, destination: str) -> ui.TextLike:
+    member = ui.mention(member_id)
+    role = ui.mention(role_id, kind="role")
+    url = ui.text_link(destination, destination)
     return md_tr(
         t"redstoner-role-earned = Hi {member}, you received the {role} role after reaching 15 upvotes in {url}.",
     )

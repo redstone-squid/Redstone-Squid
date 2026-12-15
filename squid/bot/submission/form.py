@@ -8,8 +8,7 @@ from uuid import uuid4, uuid7
 
 import discord
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.build_label import build_label
@@ -31,38 +30,39 @@ from squid.core.submissions.domain import DraftChange, DraftChangeKey, FieldOper
 from squid.core.submissions.domain.identity import discord_uuid7
 from squid.core.versions.domain import MinecraftVersion
 from squid_i18n import md_tr, tr
+from squid_ui.ext.discord import Request, ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
 
 
-class VariationScreen(sd.Screen[None, Any, RedstoneSquid]):
-    policy = sd.ResponseSpec(audience="personal", timeout=600)
-    created: bool = sl.state(False)
+class VariationScreen(Screen[None, Any, RedstoneSquid]):
+    policy = ResponseSpec(audience="personal", timeout=600)
+    created: bool = ui.state(False)
 
     def __init__(self, build: Build) -> None:
         self.build = build
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         if self.created:
-            return (sl.note(tr(t"variation-created = Draft created. Reopen it with /build drafts.")),)
+            return (ui.note(tr(t"variation-created = Draft created. Reopen it with /build drafts.")),)
         label = build_label(self.build)
         identifier = self.build.id
         title = tr(t"variation-describe = Describe your changes")
         return (
-            sl.heading(tr(t"variation-title = Variation of #{identifier!s} · {label}")),
-            sl.paragraph(
+            ui.heading(tr(t"variation-title = Variation of #{identifier!s} · {label}")),
+            ui.paragraph(
                 tr(
                     t"variation-details = Review the copied measurements and credits in your new draft. Add your own evidence and completion date."
                 )
             ),
-            sl.form_trigger(
+            ui.form_trigger(
                 title,
-                sl.forms.FormSpec(
+                ui.forms.FormSpec(
                     title,
                     (
-                        sl.forms.TextAreaField(
+                        ui.forms.TextAreaField(
                             key="changes",
                             label=tr(t"variation-note = What changed from the original?"),
                             maximum=500,
@@ -74,7 +74,7 @@ class VariationScreen(sd.Screen[None, Any, RedstoneSquid]):
             ),
         )
 
-    async def _create(self, event: sl.SubmitEvent[AppRequest]) -> None:
+    async def _create(self, event: ui.SubmitEvent[AppRequest]) -> None:
         request = event.context
         await ensure_account(request)
         actor = await request.client.actors.resolve(request, refresh=True)
@@ -123,7 +123,7 @@ async def open_submission_form(
     file_2: discord.Attachment | None = None,
     file_3: discord.Attachment | None = None,
     file_4: discord.Attachment | None = None,
-) -> DraftEditorScreen | sl.LayoutNode[ComponentsV2Target, sd.Request] | None:
+) -> DraftEditorScreen | ui.LayoutNode[ComponentsV2Target, Request] | None:
     """Submit a build. Every option is optional; fill in the rest in the form that opens."""
     uploader_account_id = await ensure_account(request)
 
@@ -249,7 +249,7 @@ async def open_submission_form(
     )
 
 
-def _unused_values_notice(field_ids: Sequence[str], manifest: FormManifest, category: str) -> sl.TextLike:
+def _unused_values_notice(field_ids: Sequence[str], manifest: FormManifest, category: str) -> ui.TextLike:
     """Name the command options whose values the form could not accept, or return empty text.
 
     Prefill drops values the form rejects, such as a "5 wide" door whose height and depth are

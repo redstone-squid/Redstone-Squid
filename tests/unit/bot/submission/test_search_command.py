@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.search.entry import SearchTarget
 from squid.bot.catalogue.search.results import SearchScreen
@@ -187,8 +187,8 @@ async def test_grouped_record_and_holder_navigation_preserves_the_search_page() 
         loaded.append(build_id)
         return Door(id=build_id, submission_status=BuildStatus.APPROVED)
 
-    def render(build: Build) -> sl.LayoutNode:
-        return sl.paragraph(f"Build card #{build.id}")
+    def render(build: Build) -> ui.LayoutNode:
+        return ui.paragraph(f"Build card #{build.id}")
 
     screen = SearchScreen(
         FakeClient.serving(bot_application(search=RecordingSearch())),
@@ -197,19 +197,19 @@ async def test_grouped_record_and_holder_navigation_preserves_the_search_page() 
         load_build=load,
         render_build=render,
     )
-    async with stage(screen) as ui:
-        assert ui.has_text("Lumnos → **Luminos**")
-        assert ui.has_text("2x2**无缝**门")
-        await ui.select("search.open", ["build:42"])
-        assert "Build card #42" in ui.texts()
-        await ui.press("search-show-records")
-        await ui.select("search-records.open", ["record:1"])
-        await ui.press("holder-57")
-        assert "Build card #57" in ui.texts()
-        await ui.press("search-back-records")
-        assert ui.has_text("Smallest **2x2** Door")
-        await ui.press("search.back")
+    async with stage(screen) as staged:
+        assert staged.has_text("Lumnos → **Luminos**")
+        assert staged.has_text("2x2**无缝**门")
+        await staged.select("search.open", ["build:42"])
+        assert "Build card #42" in staged.texts()
+        await staged.press("search-show-records")
+        await staged.select("search-records.open", ["record:1"])
+        await staged.press("holder-57")
+        assert "Build card #57" in staged.texts()
+        await staged.press("search-back-records")
+        assert staged.has_text("Smallest **2x2** Door")
+        await staged.press("search.back")
         assert screen.request.offset == 10
         assert screen.hits == (hit,)
         assert loaded == [42, 57]
-        ui.assert_within_limits()
+        staged.assert_within_limits()

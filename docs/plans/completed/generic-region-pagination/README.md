@@ -1,6 +1,6 @@
 # How Squid UI paginates a document
 
-Use `sl.paginated(..., key="results")` for a region that can turn pages
+Use `ui.paginated(..., key="results")` for a region that can turn pages
 independently. Give its children stable keys so the reader can return to
 the same item after an edit. The [screen lifecycle](../../../public/squid-ui-architecture.md)
 explains when a plan becomes visible.

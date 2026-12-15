@@ -56,8 +56,8 @@ and opens the fields when pressed.
 
 | Layout | Visible button rows |
 | --- | --- |
-| `sl.stack(sl.action_row(edit_form), sl.action_row(preview, cancel))` | `[Edit]`<br>`[Preview] [Cancel]` |
-| `sl.action_row(edit_form, preview, cancel)` | `[Edit] [Preview] [Cancel]` |
+| `ui.stack(ui.action_row(edit_form), ui.action_row(preview, cancel))` | `[Edit]`<br>`[Preview] [Cancel]` |
+| `ui.action_row(edit_form, preview, cancel)` | `[Edit] [Preview] [Cancel]` |
 
 Use `actions(..., overflow="wrap")` for more than one row or
 `actions(..., overflow="menu")` to let eligible commands fold into a select menu.
@@ -74,7 +74,7 @@ Use `actions(..., overflow="wrap")` for more than one row or
 - Editors keep Undo and Redo for staged changes. Settings save immediately.
   Offer `EditController.refresh_controls()` if a refresh fails. Show each value once.
 - Keep Previous and Next in place at either end of the list and hide both for
-  a single page. Set `chronology=sl.sources.Chronology.NEWEST_FIRST` or
+  a single page. Set `chronology=ui.sources.Chronology.NEWEST_FIRST` or
   `OLDEST_FIRST` only when the query sorts by time. The labels become Newer and Older.
 
 ## Keeping screens within Discord limits
@@ -84,9 +84,9 @@ preview's budget and payload when a crowded screen fails.
 
 | Need | Use |
 | --- | --- |
-| Two equivalent layouts | `sl.fallback(primary, compact)`. Keep every necessary action reachable. |
+| Two equivalent layouts | `ui.fallback(primary, compact)`. Keep every necessary action reachable. |
 | Page a long document | `Document(..., key="screen")`. Allow room for navigation. |
-| Several independent pagers | `sl.paginated` regions. Keep item actions with their item and screen actions outside the list. Legacy fitters cannot mix root and local pages. |
+| Several independent pagers | `ui.paginated` regions. Keep item actions with their item and screen actions outside the list. Legacy fitters cannot mix root and local pages. |
 | Show both parts at once | `ResponseSpec(max_messages=2)` allows a follow-up when needed. Durable sessions restore only the first message. |
 | Keep a heading with its content | Call `.keep_with_next()` on the heading. |
 
@@ -128,7 +128,7 @@ Persistent button IDs have a 100-character limit including `ui:`. In extension
 setup call `bot.ui_router.mount(__name__, *endpoints)`. In teardown call
 `bot.ui_router.unmount(__name__)`. These registrations also serve `/open`.
 
-Implement `sl.Focusable[Target]` to expose locations inside a screen.
+Implement `ui.Focusable[Target]` to expose locations inside a screen.
 For example, the account opener calls `focus(tab)` before delivery. The
 workspace can remember the tab until loading finishes. It raises `ValueError`
 for unavailable targets, which the opener translates to `ScreenUnavailable`.

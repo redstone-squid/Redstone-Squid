@@ -3,8 +3,7 @@
 from collections.abc import Awaitable, Callable
 from typing import override
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.catalogue.build_label import build_count
 from squid.bot.ui import tr
 from squid.core.accounts.domain import (
@@ -14,9 +13,23 @@ from squid.core.accounts.domain import (
     PrivacyNoticeReceipt,
 )
 from squid_i18n import md_tr
+from squid_ui.ext.discord import (
+    ActionEvent,
+    AdmissionSpec,
+    Cancelled,
+    Completed,
+    Presented,
+    PressEvent,
+    Reject,
+    Request,
+    ResponseSpec,
+    Screen,
+    ScreenResultEvent,
+    SessionSpec,
+)
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
-type LinkContinuation = Callable[[sd.ActionEvent, PrivacyNoticeReceipt | None], Awaitable[None]]
+type LinkContinuation = Callable[[ActionEvent, PrivacyNoticeReceipt | None], Awaitable[None]]
 """What to do once the reader accepts, run with fresh parent action authority.
 
 The awaiting form is only safe where the caller owns the wait. Inside a mounted action
@@ -29,14 +42,14 @@ accepts, so the press that opened it has already finished.
 LINK_CONFIRMATION_TIMEOUT_SECONDS = 120.0
 
 
-class LinkConfirmation(sd.Screen[PrivacyNoticeReceipt]):
+class LinkConfirmation(Screen[PrivacyNoticeReceipt]):
     """A user-owned notice that publishes consent only after the accepting action commits."""
 
-    policy = sd.ResponseSpec(
-        session=sd.SessionSpec(
+    policy = ResponseSpec(
+        session=SessionSpec(
             "link-confirmation",
-            admission=sd.AdmissionSpec(
-                collision=sd.Reject(
+            admission=AdmissionSpec(
+                collision=Reject(
                     notice=tr(t"consent-prompt-already-open = Finish the account confirmation you already have open.")
                 )
             ),
@@ -48,10 +61,10 @@ class LinkConfirmation(sd.Screen[PrivacyNoticeReceipt]):
         self,
         *,
         user_id: int,
-        title: sl.TextLike,
-        summary: sl.TextLike,
-        fields: tuple[sl.semantic.Field, ...],
-        accept_label: sl.TextLike,
+        title: ui.TextLike,
+        summary: ui.TextLike,
+        fields: tuple[ui.semantic.Field, ...],
+        accept_label: ui.TextLike,
     ) -> None:
         self.user_id = user_id
         self._title = title
@@ -68,7 +81,7 @@ class LinkConfirmation(sd.Screen[PrivacyNoticeReceipt]):
     ) -> LinkConfirmation:
         """Build the exact notice shown before an account or identity is stored."""
         version = PRIVACY_NOTICE_VERSION
-        user_mention = sl.mention(user_id)
+        user_mention = ui.mention(user_id)
         username = preview.username
         uuid = preview.java_uuid
         return cls(
@@ -79,7 +92,7 @@ class LinkConfirmation(sd.Screen[PrivacyNoticeReceipt]):
                 t"Minecraft username so builds credited to that name can be associated with your account."
             ),
             fields=(
-                sl.field(
+                ui.field(
                     tr(t"consent-minecraft-account = Minecraft account"),
                     md_tr(
                         t"""
@@ -89,14 +102,14 @@ class LinkConfirmation(sd.Screen[PrivacyNoticeReceipt]):
                         """,
                     ),
                 ),
-                sl.field(
+                ui.field(
                     tr(t"consent-discord-account = Discord account"),
                     md_tr(
                         t"consent-value-2 = {user_mention} (`{user_id!s}`)",
                     ),
                 ),
-                sl.field(tr(t"consent-build-credit = Build credit"), _link_credit_value(preview)),
-                sl.field(
+                ui.field(tr(t"consent-build-credit = Build credit"), _link_credit_value(preview)),
+                ui.field(
                     tr(t"consent-consent-recorded = Privacy notice version"),
                     md_tr(t"consent-notice-versioning = Notice {version}, timed at the moment you agree."),
                 ),
@@ -107,45 +120,45 @@ class LinkConfirmation(sd.Screen[PrivacyNoticeReceipt]):
     @property
     def consent(self) -> PrivacyNoticeReceipt | None:
         outcome = self.outcome
-        return outcome.value if isinstance(outcome, sd.Completed) else None
+        return outcome.value if isinstance(outcome, Completed) else None
 
     @property
     def notice_version(self) -> str:
         return PRIVACY_NOTICE_VERSION
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         return (
-            sl.section(
-                sl.paragraph(self._summary).truncate(),
-                bool(self._fields) and sl.fields(*self._fields),
-                title=sl.heading(self._title),
+            ui.section(
+                ui.paragraph(self._summary).truncate(),
+                bool(self._fields) and ui.fields(*self._fields),
+                title=ui.heading(self._title),
             ),
-            sl.actions(
-                sl.action(
+            ui.actions(
+                ui.action(
                     self._accept_label,
                     self._accept,
                     key="accept",
-                    tone=sl.Tone.SUCCESS,
+                    tone=ui.Tone.SUCCESS,
                 ),
-                sl.action(tr(t"consent-cancel = Cancel"), self._cancel, key="cancel"),
-                sl.action(tr(t"consent-privacy-notice = Privacy notice"), self._privacy, key="privacy"),
+                ui.action(tr(t"consent-cancel = Cancel"), self._cancel, key="cancel"),
+                ui.action(tr(t"consent-privacy-notice = Privacy notice"), self._privacy, key="privacy"),
                 key="consent-actions",
                 overflow="menu",
             ),
         )
 
-    async def _accept(self, event: sd.PressEvent) -> None:
+    async def _accept(self, event: PressEvent) -> None:
         self.complete(event, PrivacyNoticeReceipt.grant_current())
 
-    async def _cancel(self, event: sd.PressEvent) -> None:
+    async def _cancel(self, event: PressEvent) -> None:
         self.cancel(event)
 
-    async def _privacy(self, event: sd.PressEvent) -> None:
+    async def _privacy(self, event: PressEvent) -> None:
         await event.notice(PRIVACY_NOTICE)
 
 
-def _link_credit_value(preview: LinkPreview) -> sl.TextLike:
+def _link_credit_value(preview: LinkPreview) -> ui.TextLike:
     credit = preview.credit
     if credit is None:
         username = preview.username
@@ -164,7 +177,7 @@ def _link_credit_value(preview: LinkPreview) -> sl.TextLike:
 
 
 async def request_link_confirmation(
-    event: sd.ActionEvent,
+    event: ActionEvent,
     *,
     user_id: int,
     on_answer: LinkContinuation,
@@ -179,17 +192,17 @@ async def request_link_confirmation(
     the caller retains responsibility for releasing any reservation in that case.
     """
     root = event.context.root
-    assert root is not None and isinstance(root.component, sd.Screen), "consent actions require a parent Screen"
+    assert root is not None and isinstance(root.component, Screen), "consent actions require a parent Screen"
     prompt = LinkConfirmation.from_preview(user_id=user_id, preview=preview)
     opened = False
 
-    async def answered(result: sd.ScreenResultEvent[PrivacyNoticeReceipt]) -> None:
+    async def answered(result: ScreenResultEvent[PrivacyNoticeReceipt]) -> None:
         await on_answer(result, result.value)
 
-    async def abandoned(_outcome: sd.Cancelled) -> None:
+    async def abandoned(_outcome: Cancelled) -> None:
         if opened and on_abandon is not None:
             await on_abandon()
 
     outcome = await root.component.open_child(event, prompt, on_result=answered, on_cancel=abandoned, timeout=timeout)
-    opened = isinstance(outcome, sd.Presented)
+    opened = isinstance(outcome, Presented)
     return opened

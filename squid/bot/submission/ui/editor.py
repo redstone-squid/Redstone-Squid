@@ -9,10 +9,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import partial
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.submission.ui.sections import AnswerWorkspace, SectionEditorScreen, modal_chunks, present_chunk_form
 from squid.core.i18n import tr
+from squid_ui.ext.discord import PressEvent, Screen, ScreenNode, ScreenResultEvent
 
 
 @dataclass(frozen=True)
@@ -20,10 +20,10 @@ class EditorSection:
     """A stable section key and its formatted heading and current values."""
 
     key: str
-    text: sl.TextLike
+    text: ui.TextLike
 
 
-class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](sd.Screen[ResultT]):
+class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](Screen[ResultT]):
     """Keep all sections visible while editing one section at a time."""
 
     workspace: WorkspaceT
@@ -31,12 +31,12 @@ class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](sd.Screen[ResultT]
     def __init__(self, workspace: WorkspaceT) -> None:
         self.workspace = workspace
 
-    def section_overview(self, sections: Sequence[EditorSection]) -> list[sd.ScreenNode]:
+    def section_overview(self, sections: Sequence[EditorSection]) -> list[ScreenNode]:
         return [
-            sl.cluster(
-                sl.paragraph(section.text),
-                sl.action_row(
-                    sl.action(
+            ui.cluster(
+                ui.paragraph(section.text),
+                ui.action_row(
+                    ui.action(
                         tr(t"draft-editor-edit = Edit"),
                         partial(self._edit_section, section.key),
                         key="edit",
@@ -47,7 +47,7 @@ class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](sd.Screen[ResultT]
             for section in sections
         ]
 
-    async def _edit_section(self, section_id: str, event: sd.PressEvent) -> None:
+    async def _edit_section(self, section_id: str, event: PressEvent) -> None:
         """Open the section's modal, or its own editor message if a modal cannot hold it."""
         section = self.workspace.section(section_id)
         if section is None:
@@ -59,9 +59,9 @@ class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](sd.Screen[ResultT]
         await self.workspace.load_options(section.fields)
         await self.open_tool(event, SectionEditorScreen(self.workspace, section_id))
 
-    async def open_tool(self, event: sd.PressEvent, tool: sd.Screen[None]) -> None:
+    async def open_tool(self, event: PressEvent, tool: Screen[None]) -> None:
         """Attach a child that works directly with the open editor."""
         await self.open_child(event, tool, on_result=self._child_closed)
 
-    async def _child_closed(self, event: sd.ScreenResultEvent[None]) -> None:
+    async def _child_closed(self, event: ScreenResultEvent[None]) -> None:
         """Child editors share state with the overview; closing needs no additional save."""

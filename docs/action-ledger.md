@@ -9,22 +9,22 @@ open [DevTools](#inspect-an-action).
 ## Add Undo and Redo to a component
 
 ```python
-import squid_ui as sl
+import squid_ui as ui
 
 
-class Counter(sl.Component):
-    history = sl.runtime.history(limit=20)
-    count: int = sl.state(0)
+class Counter(ui.Component):
+    history = ui.runtime.history(limit=20)
+    count: int = ui.state(0)
 
-    async def increment(self, event: sl.PressEvent) -> None:
+    async def increment(self, event: ui.PressEvent) -> None:
         self.count += 1
 
-    def render(self) -> sl.LayoutNode:
-        return sl.section(
-            sl.paragraph(str(self.count)),
-            sl.actions(
-                sl.action("Add one", self.increment, key="add", record=self.history),
-                *sl.history_actions(self.history),
+    def render(self) -> ui.LayoutNode:
+        return ui.section(
+            ui.paragraph(str(self.count)),
+            ui.actions(
+                ui.action("Add one", self.increment, key="add", record=self.history),
+                *ui.history_actions(self.history),
                 key="controls",
                 overflow="menu",
             ),
@@ -33,14 +33,14 @@ class Counter(sl.Component):
 
 `record=` captures the whole successful transaction. A failed action adds
 nothing. A new entry clears redo and evicts the oldest entry above the limit.
-For a modal, `record=` on `sl.form_trigger` records the accepted submission.
+For a modal, `record=` on `ui.form_trigger` records the accepted submission.
 For a custom control, pass a [command](../packages/squid-ui/README.md#passing-interactions-to-components)
-such as `sl.command(self.rename, record=self.history, label="Rename")`.
+such as `ui.command(self.rename, record=self.history, label="Rename")`.
 
-`sl.history_actions` disables unavailable buttons by default. Pass
+`ui.history_actions` disables unavailable buttons by default. Pass
 `hide_unavailable=True` to omit them or `describe` to label the edit.
 The [build workbench](../squid/bot/showcase/workbench.py) passes
-`sl.HistoryControls(self.history, on_result=self._report)` to receive
+`ui.HistoryControls(self.history, on_result=self._report)` to receive
 the result. See [composable undo and redo](plans/squid-ui-history.md)
 for custom toolbars and recording just the values an editor changes.
 

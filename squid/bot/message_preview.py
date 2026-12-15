@@ -2,32 +2,32 @@
 
 from collections.abc import Sequence
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid_i18n import Text
+from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
 def message_preview(
     *,
-    content: sl.TextLike | None = None,
-    author: sl.TextLike | None = None,
+    content: ui.TextLike | None = None,
+    author: ui.TextLike | None = None,
     avatar_url: str | None = None,
-    reply: sl.TextLike | None = None,
+    reply: ui.TextLike | None = None,
     media: Sequence[str] = (),
     jump_url: str | None = None,
-    jump_label: sl.TextLike = "Original Discord message",
-) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    jump_label: ui.TextLike = "Original Discord message",
+) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
     """Compose a preview from source details the destination is allowed to show."""
-    children: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = []
+    children: list[ui.LayoutNode[ComponentsV2Target, Request]] = []
     if author is not None or content is not None:
         body = Text.join("\n", (part for part in (author, content) if part is not None))
-        body_node = sl.paragraph(body).truncate()
-        children.append(sl.cluster(body_node, sl.figure(avatar_url)).unbreakable() if avatar_url else body_node)
+        body_node = ui.paragraph(body).truncate()
+        children.append(ui.cluster(body_node, ui.figure(avatar_url)).unbreakable() if avatar_url else body_node)
     if reply is not None:
-        children.append(sl.paragraph(reply).truncate())
+        children.append(ui.paragraph(reply).truncate())
     if media:
-        children.append(sl.media(*media[:10], key="preview-attachments", display=sl.semantic.MediaDisplay.COLLECTION))
+        children.append(ui.media(*media[:10], key="preview-attachments", display=ui.semantic.MediaDisplay.COLLECTION))
     if jump_url is not None:
-        children.append(sl.action_row(sl.link(jump_label, jump_url, key="preview-jump")))
+        children.append(ui.action_row(ui.link(jump_label, jump_url, key="preview-jump")))
     return tuple(children)

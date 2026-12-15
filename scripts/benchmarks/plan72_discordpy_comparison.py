@@ -18,7 +18,7 @@ from typing import override
 
 import discord
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui import scene
 from squid_ui.ext.discord import DISCORD_V2_DPY27, Everyone, MessageRoot
 from squid_ui.ext.discord import scene as discord_scene
@@ -156,8 +156,8 @@ def _normalized(view: discord.ui.LayoutView) -> list[dict[str, object]]:
     return view.to_components()
 
 
-class _ButtonRow(sl.Component[ComponentsV2Target]):
-    alternate: bool = sl.state(False)
+class _ButtonRow(ui.Component[ComponentsV2Target]):
+    alternate: bool = ui.state(False)
 
     def __init__(self, offset: int, size: int) -> None:
         self.offset = offset
@@ -178,7 +178,7 @@ class _ButtonRow(sl.Component[ComponentsV2Target]):
         )
 
 
-class _ButtonRoot(sl.Component[ComponentsV2Target]):
+class _ButtonRoot(ui.Component[ComponentsV2Target]):
     def __init__(self, controls: int) -> None:
         offset = 0
         rows: list[_ButtonRow] = []

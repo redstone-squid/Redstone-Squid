@@ -9,12 +9,13 @@ from squid.bot.settings.personal import PersonalSettings, open_server_settings
 from squid.bot.settings.screen import SettingsPanel
 from squid.bot.utils.permissions import hide_unless
 from squid_i18n import tr
+from squid_ui.ext.discord import Cog, Request
 
 if TYPE_CHECKING:
     import squid.bot.app
 
 
-class SettingsCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="Settings"):
+class SettingsCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="Settings"):
     @app_commands.allowed_installs(guilds=True, users=True)
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
@@ -22,7 +23,7 @@ class SettingsCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="Setting
         description=tr(t"command-settings-help = Choose your language, catalogue titles, and notifications"),
         defer="private",
     )
-    async def settings(self, request: sd.Request[Self, BotT]) -> PersonalSettings:
+    async def settings(self, request: Request[Self, BotT]) -> PersonalSettings:
         return await PersonalSettings.open(request)
 
     @sd.command(
@@ -32,7 +33,7 @@ class SettingsCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="Setting
     )
     @app_commands.guild_only()
     @hide_unless(manage_guild=True)
-    async def server_settings(self, request: sd.Request[Self, BotT]) -> SettingsPanel:
+    async def server_settings(self, request: Request[Self, BotT]) -> SettingsPanel:
         return await open_server_settings(request)
 
 

@@ -10,6 +10,7 @@ import pytest
 import squid.bot.routes
 import squid_ui.ext.discord as sd
 from squid.bot.routes import AppRequest, deliver
+from squid_ui.ext.discord import Response, ResponseSpec, Screen
 from squid_ui.ext.discord.testing import InteractionHarness
 from squid_ui.routing import MountedRouter, Router
 from tests.support.discord import make_layout_bot
@@ -21,9 +22,9 @@ async def test_button_and_direct_call_dispatch_the_same_endpoint() -> None:
     seen: list[tuple[int, int]] = []
 
     @router.route("/vote/{build_id}")
-    async def vote(request: AppRequest, build_id: int) -> sd.Response:
+    async def vote(request: AppRequest, build_id: int) -> Response:
         seen.append((request.user.id, build_id))
-        return sd.Response("Recorded.")
+        return Response("Recorded.")
 
     routes = MountedRouter[AppRequest]()
     bot = make_layout_bot(routes=routes, add_dynamic_items=MagicMock(), remove_dynamic_items=MagicMock())
@@ -46,7 +47,7 @@ async def test_screen_endpoint_is_delivered_without_a_forwarding_route() -> None
     router = Router[AppRequest]()
     router.add_middleware(deliver)
 
-    class Screen(sd.Screen):
+    class RoutedScreen(Screen):
         @override
         def render(self) -> tuple[()]:
             return ()
@@ -58,10 +59,10 @@ async def test_screen_endpoint_is_delivered_without_a_forwarding_route() -> None
 
     routes = MountedRouter[AppRequest]()
     bot = make_layout_bot(routes=routes, add_dynamic_items=MagicMock(), remove_dynamic_items=MagicMock())
-    routes.mount("screens", Screen.open)
+    routes.mount("screens", RoutedScreen.open)
     dispatch_type = bot.add_dynamic_items.call_args.args[0]
     clicked = InteractionHarness(user_id=77, client=bot)
-    await dispatch_type(discord.ui.Button(custom_id=Screen.open.custom_id())).callback(clicked.source)
+    await dispatch_type(discord.ui.Button(custom_id=RoutedScreen.open.custom_id())).callback(clicked.source)
     clicked.response.send_message.assert_awaited_once()
     assert len(router.endpoints()) == 1
 
@@ -84,11 +85,11 @@ async def test_watchdog_uses_endpoint_policy_before_delivery(
     router = Router[AppRequest]()
     router.add_middleware(deliver)
 
-    @router.route("/slow", policy=sd.ResponseSpec(audience=audience))
-    async def slow(request: AppRequest) -> sd.Response:
+    @router.route("/slow", policy=ResponseSpec(audience=audience))
+    async def slow(request: AppRequest) -> Response:
         while not clicked.response.is_done():
             await anyio.lowlevel.checkpoint()
-        return sd.Response("Done.")
+        return Response("Done.")
 
     with anyio.fail_after(2):
         await slow(cast(AppRequest, await sd.request(clicked.source)))

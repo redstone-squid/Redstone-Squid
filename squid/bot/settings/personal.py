@@ -3,9 +3,8 @@
 from functools import partial
 from typing import Any, Literal, Self, override
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.actors import user_install_only
 from squid.bot.app import RedstoneSquid
@@ -16,6 +15,7 @@ from squid.bot.utils.permissions import Grants, enforce
 from squid.core.catalogue.domain.baseline import BaselinePreferences
 from squid.core.i18n import localization_for, tr
 from squid.core.permissions.domain.catalogue import SETTINGS_SERVER_EDIT, SETTINGS_SERVER_VIEW, SETTINGS_VOTING_EDIT
+from squid_ui.ext.discord import ChoiceEvent, PressEvent, ResponseSpec, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
@@ -23,10 +23,10 @@ SERVER_GRANTS = (SETTINGS_SERVER_VIEW, SETTINGS_SERVER_EDIT, SETTINGS_VOTING_EDI
 type SettingsTab = Literal["display", "notifications"]
 
 
-class PersonalSettings(sd.Screen[None, Any, RedstoneSquid]):
+class PersonalSettings(Screen[None, Any, RedstoneSquid]):
     """Display preferences work before account creation. Notifications need an account."""
 
-    policy = sd.ResponseSpec(audience="personal", timeout=300, session=sd.SessionSpec("personal-settings"))
+    policy = ResponseSpec(audience="personal", timeout=300, session=SessionSpec("personal-settings"))
 
     def __init__(
         self,
@@ -37,10 +37,10 @@ class PersonalSettings(sd.Screen[None, Any, RedstoneSquid]):
         tab: SettingsTab,
     ) -> None:
         self.show_server = show_server
-        self.tabs = sp.Tabs[ComponentsV2Target, AppRequest](
+        self.tabs = widgets.Tabs[ComponentsV2Target, AppRequest](
             (
-                sp.Tab("display", tr(t"personal-display = Display"), DisplayPreferences(request)),
-                sp.Tab(
+                widgets.Tab("display", tr(t"personal-display = Display"), DisplayPreferences(request)),
+                widgets.Tab(
                     "notifications",
                     tr(t"account-workspace-notifications = Notifications"),
                     PersonalNotifications(request, account_id),
@@ -59,13 +59,13 @@ class PersonalSettings(sd.Screen[None, Any, RedstoneSquid]):
         return cls(request, account_id=actor.account_id, show_server=show_server, tab=tab or "display")
 
     @override
-    def render(self) -> sl.DocumentLike[ComponentsV2Target, AppRequest]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
         if not self.show_server:
             return (self.tabs,)
         return (
             self.tabs,
-            sl.actions(
-                sl.routed_action(
+            ui.actions(
+                ui.routed_action(
                     tr(t"bot-settings-view-server-settings = Server settings"),
                     open_server_settings.custom_id(),
                     key="server-settings",
@@ -76,9 +76,9 @@ class PersonalSettings(sd.Screen[None, Any, RedstoneSquid]):
         )
 
 
-class DisplayPreferences(sl.Component[ComponentsV2Target, AppRequest]):
-    locale: str | None = sl.state(None)
-    titles: BaselinePreferences | None = sl.state(None, opaque=True)
+class DisplayPreferences(ui.Component[ComponentsV2Target, AppRequest]):
+    locale: str | None = ui.state(None)
+    titles: BaselinePreferences | None = ui.state(None, opaque=True)
 
     def __init__(self, request: AppRequest) -> None:
         self.request = request
@@ -91,31 +91,31 @@ class DisplayPreferences(sl.Component[ComponentsV2Target, AppRequest]):
         self.titles = await settings.baseline_preferences()
 
     @override
-    def render(self) -> sl.DocumentLike[ComponentsV2Target, AppRequest]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
         if self.titles is None:
             return ()
         default = self.titles.resolve(None)
         names = ", ".join(item.name for item in default.restrictions) if default else ""
         options = [
-            sl.choice(tr(t"personal-title-default = Use catalogue default"), key="default"),
-            sl.choice(tr(t"personal-title-full = Show all restrictions"), key="full"),
+            ui.choice(tr(t"personal-title-default = Use catalogue default"), key="default"),
+            ui.choice(tr(t"personal-title-full = Show all restrictions"), key="full"),
         ]
         selected = "default" if self.titles.selection is None else "full"
         if self.titles.selection:
             selected = "custom"
-            options.append(sl.choice(tr(t"personal-title-custom = Custom selection"), key=selected))
+            options.append(ui.choice(tr(t"personal-title-custom = Custom selection"), key=selected))
         return (
-            sl.heading(tr(t"personal-language = Language for private replies")),
-            sl.choices(
-                sl.choice(tr(t"bot-settings-view-follow-discord = Follow Discord"), key=FOLLOW_DISCORD),
-                sl.choice("English", key="en"),
-                sl.choice("简体中文", key="zh-CN"),
+            ui.heading(tr(t"personal-language = Language for private replies")),
+            ui.choices(
+                ui.choice(tr(t"bot-settings-view-follow-discord = Follow Discord"), key=FOLLOW_DISCORD),
+                ui.choice("English", key="en"),
+                ui.choice("简体中文", key="zh-CN"),
                 key="language",
                 selection=(self.locale or FOLLOW_DISCORD,),
                 on_change=self._language,
             ),
-            sl.heading(tr(t"personal-titles = Catalogue titles")),
-            sl.paragraph(
+            ui.heading(tr(t"personal-titles = Catalogue titles")),
+            ui.paragraph(
                 tr(
                     t"personal-title-omitted = By default, titles omit {names}. This choice applies to private searches."
                 )
@@ -124,10 +124,10 @@ class DisplayPreferences(sl.Component[ComponentsV2Target, AppRequest]):
                     t"personal-title-ordinary = The catalogue currently shows all restrictions. This choice applies to private searches."
                 )
             ),
-            sl.choices(*options, key="titles", selection=(selected,), on_change=self._titles),
+            ui.choices(*options, key="titles", selection=(selected,), on_change=self._titles),
         )
 
-    async def _language(self, event: sd.ChoiceEvent[RedstoneSquid]) -> None:
+    async def _language(self, event: ChoiceEvent[RedstoneSquid]) -> None:
         request = event.context
         assert request.root is not None and request.interaction is not None
         locale = None if event.selected[0] == FOLLOW_DISCORD else event.selected[0]
@@ -135,7 +135,7 @@ class DisplayPreferences(sl.Component[ComponentsV2Target, AppRequest]):
         self.locale = locale
         request.root.localize(localization_for(locale or str(request.interaction.locale)))
 
-    async def _titles(self, event: sd.ChoiceEvent[RedstoneSquid]) -> None:
+    async def _titles(self, event: ChoiceEvent[RedstoneSquid]) -> None:
         if event.selected[0] == "custom":
             return
         request = event.context
@@ -145,8 +145,8 @@ class DisplayPreferences(sl.Component[ComponentsV2Target, AppRequest]):
         self.titles = await settings.baseline_preferences()
 
 
-class PersonalNotifications(sl.Component[ComponentsV2Target, AppRequest]):
-    panel: NotificationPanel | None = sl.state(None, opaque=True)
+class PersonalNotifications(ui.Component[ComponentsV2Target, AppRequest]):
+    panel: NotificationPanel | None = ui.state(None, opaque=True)
 
     def __init__(self, request: AppRequest, account_id: int | None) -> None:
         self.client = request.client
@@ -155,17 +155,17 @@ class PersonalNotifications(sl.Component[ComponentsV2Target, AppRequest]):
             self.panel = NotificationPanel(client=self.client, actor=self.actor, account_id=account_id)
 
     @override
-    def render(self) -> sl.DocumentLike[ComponentsV2Target, AppRequest]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
         if self.panel is not None:
             return (self.panel,)
         return (
-            sl.paragraph(
+            ui.paragraph(
                 tr(
                     t"account-workspace-notifications-setup-help = Create an account to access your inbox, follows, and delivery settings."
                 )
             ),
-            sl.actions(
-                sl.action(
+            ui.actions(
+                ui.action(
                     tr(t"account-workspace-review-privacy-notice = Create account"), self._create, key="create-account"
                 ),
                 key="account-setup",
@@ -173,7 +173,7 @@ class PersonalNotifications(sl.Component[ComponentsV2Target, AppRequest]):
             ),
         )
 
-    async def _create(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _create(self, event: PressEvent[RedstoneSquid]) -> None:
         account_id = await ensure_account(event.context)
         self.panel = NotificationPanel(client=self.client, actor=self.actor, account_id=account_id)
 

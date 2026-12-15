@@ -6,8 +6,7 @@ from math import ceil
 from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.accounts.identity import with_account
 from squid.bot.accounts.profile_render import present_claimant
 from squid.bot.ui import CHROME, tr
@@ -18,6 +17,7 @@ from squid.core.actors import Actor
 from squid.core.errors import AuthorizationError
 from squid.core.permissions.domain.catalogue import ACCOUNT_CLAIM_APPROVE, ACCOUNT_CLAIM_REJECT
 from squid_i18n import md_tr
+from squid_ui.ext.discord import ActionEvent, ChoiceEvent, PressEvent, Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
@@ -27,20 +27,20 @@ REVIEW_SECONDS = 300
 CLAIMS_PER_PAGE = 5
 
 
-class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
+class ClaimReviewComponent(ui.Component[ComponentsV2Target, Request]):
     """Review selected creator-credit claims with authorization checks before decisions.
 
     An approval that conflicts with an existing owner arms a second approval for
     that claim. Changing selection clears that confirmation state.
     """
 
-    _page: int = sl.state(1)
-    selected_id: int | None = sl.state(None)
-    included: tuple[str, ...] | None = sl.state(None)
-    reassign_armed: int | None = sl.state(None)
+    _page: int = ui.state(1)
+    selected_id: int | None = ui.state(None)
+    included: tuple[str, ...] | None = ui.state(None)
+    reassign_armed: int | None = ui.state(None)
     # Pending claims as last fetched from the account service. A decision reloads them inside
     # its action, so they must be state to roll back with it and to trigger the repaint.
-    _claims: tuple[AliasClaim, ...] = sl.state(())
+    _claims: tuple[AliasClaim, ...] = ui.state(())
 
     def __init__(
         self,
@@ -68,14 +68,14 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
         return next((claim for claim in self._claims if claim.id == self.selected_id), None)
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
-        heading = sl.heading(tr(t"claims-review-heading = Creator credit claims awaiting review"))
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
+        heading = ui.heading(tr(t"claims-review-heading = Creator credit claims awaiting review"))
         if not self._claims:
             return (
-                sl.section(
+                ui.section(
                     heading,
-                    sl.paragraph(tr(t"claims-review-empty = No creator credit claims are awaiting review.")),
-                    accent=sl.AccentRole.BRAND,
+                    ui.paragraph(tr(t"claims-review-empty = No creator credit claims are awaiting review.")),
+                    accent=ui.AccentRole.BRAND,
                 ),
             )
         total = len(self._claims)
@@ -83,10 +83,10 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
         pages = ceil(total / CLAIMS_PER_PAGE)
         start = (page - 1) * CLAIMS_PER_PAGE
         shown = self._claims[start : start + CLAIMS_PER_PAGE]
-        entries = sl.lines(*(sl.paragraph(_claim_entry(claim), key=str(claim.id)) for claim in shown), separator="\n\n")
-        choices = sl.choices(
+        entries = ui.lines(*(ui.paragraph(_claim_entry(claim), key=str(claim.id)) for claim in shown), separator="\n\n")
+        choices = ui.choices(
             *(
-                sl.choice(_claim_label(claim), key=str(claim.id), description=present_claimant(claim, mention=False))
+                ui.choice(_claim_label(claim), key=str(claim.id), description=present_claimant(claim, mention=False))
                 for claim in shown
             ),
             key="claim",
@@ -98,12 +98,12 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
         navigation = ()
         if pages > 1:
             navigation = (
-                sl.note(md_tr(t"claims-view-page-of-in-total = Page {page} of {pages} — {total} in total")),
-                sl.action_row(
-                    sl.action(
+                ui.note(md_tr(t"claims-view-page-of-in-total = Page {page} of {pages} — {total} in total")),
+                ui.action_row(
+                    ui.action(
                         CHROME.previous, partial(self._show_page, page - 1), key="claims-previous", available=page > 1
                     ),
-                    sl.action(
+                    ui.action(
                         CHROME.next, partial(self._show_page, page + 1), key="claims-next", available=page < pages
                     ),
                 ),
@@ -111,9 +111,9 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
         credits = None
         if self.selected is not None and self.selected.selected_credits:
             targets = self.selected.selected_credits
-            credits = sl.choices(
+            credits = ui.choices(
                 *(
-                    sl.choice(f"Build #{target['build_id']}", key=key, description=key)
+                    ui.choice(f"Build #{target['build_id']}", key=key, description=key)
                     for key, target in targets.items()
                 ),
                 key="selected-credits",
@@ -122,60 +122,60 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
                 minimum=0,
                 maximum=len(targets),
             ).windowed()
-        buttons: list[sl.semantic.Action[sd.Request]] = []
+        buttons: list[ui.semantic.Action[Request]] = []
         if ACCOUNT_CLAIM_APPROVE in self.grants:
             buttons.append(
-                sl.action(
+                ui.action(
                     tr(t"claims-view-take-the-name = Reassign credits")
                     if self.selected_id is not None and self.reassign_armed == self.selected_id
                     else tr(t"claims-view-approve = Approve"),
                     self._approve,
                     key="approve",
-                    tone=sl.Tone.DANGER if self.reassign_armed == self.selected_id else sl.Tone.SUCCESS,
+                    tone=ui.Tone.DANGER if self.reassign_armed == self.selected_id else ui.Tone.SUCCESS,
                     available=self.selected is not None and self.included != (),
                 )
             )
         if ACCOUNT_CLAIM_REJECT in self.grants:
             buttons.append(
-                sl.action(
+                ui.action(
                     tr(t"claims-view-reject = Reject"),
                     self._reject,
                     key="reject",
                     available=self.selected is not None,
                 )
             )
-        panel = sl.section(
+        panel = ui.section(
             heading,
             entries,
             choices,
             *navigation,
             credits,
-            accent=sl.AccentRole.BRAND,
+            accent=ui.AccentRole.BRAND,
         )
-        return (panel, sl.actions(*buttons, key="claim-actions", overflow="menu"))
+        return (panel, ui.actions(*buttons, key="claim-actions", overflow="menu"))
 
-    async def _show_page(self, page: int, _event: sd.PressEvent) -> None:
+    async def _show_page(self, page: int, _event: PressEvent) -> None:
         self._page = page
         self.included = None
         self.selected_id = None
         self.reassign_armed = None
 
-    async def _select_claim(self, event: sd.ChoiceEvent) -> None:
+    async def _select_claim(self, event: ChoiceEvent) -> None:
         self.included = None
         self.selected_id = int(event.selected[0])
         self.reassign_armed = None
 
-    async def _select_credits(self, event: sd.ChoiceEvent) -> None:
+    async def _select_credits(self, event: ChoiceEvent) -> None:
         self.included = event.selected
         self.reassign_armed = None
 
-    async def _approve(self, event: sd.PressEvent) -> None:
+    async def _approve(self, event: PressEvent) -> None:
         await self._decide(event, approve=True)
 
-    async def _reject(self, event: sd.PressEvent) -> None:
+    async def _reject(self, event: PressEvent) -> None:
         await self._decide(event, approve=False)
 
-    async def _decide(self, event: sd.PressEvent, *, approve: bool) -> None:
+    async def _decide(self, event: PressEvent, *, approve: bool) -> None:
         claim = self.selected
         if claim is None:
             return
@@ -184,14 +184,14 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
         if not await self.grants.confirm(event, node, denied=denied):
             return
 
-        async def resolve(live: sd.ActionEvent, staff_account_id: int) -> None:
+        async def resolve(live: ActionEvent, staff_account_id: int) -> None:
             await self._resolve(live, claim, staff_account_id, approve=approve)
 
         await with_account(event, resolve)
 
     async def _resolve(
         self,
-        event: sl.ActionEvent[Any],
+        event: ui.ActionEvent[Any],
         claim: AliasClaim,
         staff_account_id: int,
         *,
@@ -213,7 +213,7 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
                 resolved = await accounts.reject_alias_claim(claim.id)
         except AliasAlreadyClaimedError as conflict:
             self.reassign_armed = claim.id
-            await event.notice(_conflict_text(conflict), visibility=sl.interactions.Visibility.PUBLIC)
+            await event.notice(_conflict_text(conflict), visibility=ui.interactions.Visibility.PUBLIC)
             return
         await self._reload()
         name = resolved.alias_name
@@ -225,7 +225,7 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
                 t"claims-closed-uncredited = Closed {claimant}'s claim on **{name}** without crediting it.",
             )
         )
-        await event.notice(message, visibility=sl.interactions.Visibility.PUBLIC)
+        await event.notice(message, visibility=ui.interactions.Visibility.PUBLIC)
 
     async def _reload(self) -> None:
         self._claims = tuple(
@@ -237,12 +237,12 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
         self.reassign_armed = None
 
 
-def _claim_entry(claim: AliasClaim) -> sl.TextLike:
+def _claim_entry(claim: AliasClaim) -> ui.TextLike:
     claim_id = claim.id
     name = claim.alias_name
     heading = md_tr(t"claims-view-claim = Claim #{claim_id!s} — {name}")
     claimant = present_claimant(claim)
-    age = sl.text.Text(t"{sl.timestamp(claim.created_at.to_stdlib(), style=sl.semantic.TimeStyle.RELATIVE)}")
+    age = ui.text.Text(t"{ui.timestamp(claim.created_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)}")
     detail = md_tr(t"claims-view-opened = {claimant} — opened {age}")
     return md_tr(
         t"""
@@ -253,13 +253,13 @@ def _claim_entry(claim: AliasClaim) -> sl.TextLike:
     )
 
 
-def _claim_label(claim: AliasClaim) -> sl.text.Text:
+def _claim_label(claim: AliasClaim) -> ui.text.Text:
     claim_id = claim.id
     name = claim.alias_name
     return md_tr(t"claims-view-claim = Claim #{claim_id!s} — {name}")
 
 
-def _conflict_text(conflict: AliasAlreadyClaimedError) -> sl.TextLike:
+def _conflict_text(conflict: AliasAlreadyClaimedError) -> ui.TextLike:
     """Explain the second deliberate approval click."""
     warning = tr(t"claims-reapproval-warning = Approving again reassigns the selected credits from them.")
-    return sl.text.Text(t"{conflict.message} {warning}")
+    return ui.text.Text(t"{conflict.message} {warning}")

@@ -5,14 +5,14 @@ from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING, Literal, cast
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.i18n import tr
 from squid.core.versions.domain import Edition, MinecraftVersion, ReleaseRange
 from squid.core.versions.errors import InvalidVersionError
 from squid_i18n import Text
 from squid_ui.content.text import md
+from squid_ui.ext.discord import PressEvent, Request, ScreenNode
 
 if TYPE_CHECKING:
     from squid.bot.submission.ui.sections import AnswerWorkspace
@@ -46,12 +46,12 @@ class CompatibilityEditor:
     def declaration(self) -> BuildCompatibility:
         return BuildCompatibility.from_json(self.workspace.answers["compatibility"])
 
-    def render(self) -> list[sd.ScreenNode]:
+    def render(self) -> list[ScreenNode]:
         editions = self.declaration.editions
-        nodes: list[sd.ScreenNode] = [
-            sl.choices(
-                sl.choice("Java", key="Java"),
-                sl.choice("Bedrock", key="Bedrock"),
+        nodes: list[ScreenNode] = [
+            ui.choices(
+                ui.choice("Java", key="Java"),
+                ui.choice("Bedrock", key="Bedrock"),
                 selection=tuple(entry.edition for entry in editions),
                 key="editions",
                 minimum=1,
@@ -61,10 +61,10 @@ class CompatibilityEditor:
             )
         ]
         for entry in editions:
-            nodes.append(sl.paragraph(md(t"{summary(BuildCompatibility((entry,)))}")).truncate())
+            nodes.append(ui.paragraph(md(t"{summary(BuildCompatibility((entry,)))}")).truncate())
             nodes.append(
-                sl.action_row(
-                    sl.action(
+                ui.action_row(
+                    ui.action(
                         tr(t"build-edit-add-range = Add release or range"),
                         partial(self._add, entry),
                         key=f"add_{entry.edition}",
@@ -73,8 +73,8 @@ class CompatibilityEditor:
             )
             if entry.claims:
                 nodes.append(
-                    sl.choices(
-                        *(sl.choice(_label(claim)[:100], key=str(index)) for index, claim in enumerate(entry.claims)),
+                    ui.choices(
+                        *(ui.choice(_label(claim)[:100], key=str(index)) for index, claim in enumerate(entry.claims)),
                         placeholder=tr(t"build-edit-remove-range = Remove release or range…"),
                         key=f"remove_{entry.edition}",
                         on_change=partial(self._remove, entry),
@@ -82,12 +82,12 @@ class CompatibilityEditor:
                 )
         return nodes
 
-    async def _select_editions(self, event: sl.ChoiceEvent) -> None:
+    async def _select_editions(self, event: ui.ChoiceEvent) -> None:
         current = {entry.edition: entry for entry in self.declaration.editions}
         entries = tuple(current.get(name, EditionClaims(name)) for name in cast(tuple[Edition, ...], event.selected))
         await self.workspace.save_values(event.transaction, {"compatibility": BuildCompatibility(entries).to_json()})
 
-    async def _remove(self, entry: EditionClaims, event: sl.ChoiceEvent) -> None:
+    async def _remove(self, entry: EditionClaims, event: ui.ChoiceEvent) -> None:
         index = int(event.selected[0])
         entries = tuple(
             replace(each, claims=entry.claims[:index] + entry.claims[index + 1 :]) if each == entry else each
@@ -95,7 +95,7 @@ class CompatibilityEditor:
         )
         await self.workspace.save_values(event.transaction, {"compatibility": BuildCompatibility(entries).to_json()})
 
-    async def _add(self, entry: EditionClaims, event: sd.PressEvent) -> None:
+    async def _add(self, entry: EditionClaims, event: PressEvent) -> None:
         declaration = self.declaration
         revision = self.workspace.revision
         releases = [
@@ -117,52 +117,52 @@ class CompatibilityEditor:
                 )
             )
 
-        def validate(values: Mapping[str, object]) -> tuple[sl.forms.FormError, ...]:
+        def validate(values: Mapping[str, object]) -> tuple[ui.forms.FormError, ...]:
             try:
                 updated(values).resolve(releases)
             except InvalidVersionError as error:
-                return (sl.forms.FormError(str(error)),)
+                return (ui.forms.FormError(str(error)),)
             return ()
 
-        async def submit(event: sl.SubmitEvent) -> None:
+        async def submit(event: ui.SubmitEvent) -> None:
             await self.workspace.save_values(
                 event.transaction, {"compatibility": updated(event.values).to_json()}, base_revision=revision
             )
 
         await event.present_form(
-            sl.forms.FormSpec[sd.Request](
+            ui.forms.FormSpec[Request](
                 entry.edition,
                 (
-                    sl.forms.ChoiceField(
+                    ui.forms.ChoiceField(
                         key="kind",
                         label=tr(t"build-edit-release-range = Release range"),
                         default="exact",
                         options=(
-                            sl.forms.ChoiceOption("exact", tr(t"build-edit-release-exact = Exact release"), "exact"),
-                            sl.forms.ChoiceOption(
+                            ui.forms.ChoiceOption("exact", tr(t"build-edit-release-exact = Exact release"), "exact"),
+                            ui.forms.ChoiceOption(
                                 "from", tr(t"build-edit-release-onward = From release onward"), "from"
                             ),
-                            sl.forms.ChoiceOption(
+                            ui.forms.ChoiceOption(
                                 "between", tr(t"build-edit-release-between = Between releases"), "between"
                             ),
                         ),
                     ),
-                    sl.forms.TextField(
+                    ui.forms.TextField(
                         key="first", label=tr(t"build-edit-first-release = Starting release"), maximum=80
                     ),
-                    sl.forms.TextField(
+                    ui.forms.TextField(
                         key="last",
                         label=tr(t"build-edit-last-release = Ending release (for a closed range)"),
                         maximum=80,
                         required=False,
                     ),
-                    sl.forms.ChoiceField(
+                    ui.forms.ChoiceField(
                         key="exclude",
                         label=tr(t"build-edit-include-exclude = Include or exclude"),
                         default=False,
                         options=(
-                            sl.forms.ChoiceOption("include", tr(t"build-edit-include = Include"), value=False),
-                            sl.forms.ChoiceOption("exclude", tr(t"build-edit-exclude = Exclude"), value=True),
+                            ui.forms.ChoiceOption("include", tr(t"build-edit-include = Include"), value=False),
+                            ui.forms.ChoiceOption("exclude", tr(t"build-edit-exclude = Exclude"), value=True),
                         ),
                     ),
                 ),

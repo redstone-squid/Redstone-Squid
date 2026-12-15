@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from statistics import median
 from time import perf_counter
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.pages import PagePosition
@@ -16,22 +16,22 @@ from squid_ui.presentation_state import PresentationState
 class Receiver:
     revision: int
 
-    async def handle(self, event: sl.PressEvent) -> None:
+    async def handle(self, event: ui.PressEvent) -> None:
         pass
 
 
 def run(scenario: str, enabled: bool, count: int = 60) -> tuple[float, int, int, int]:
     session = PresentationState()
     snapshot = ExactPlanCache[discord_scene.ComponentsV2](reuse=enabled)
-    paragraphs = tuple(sl.paragraph(f"Item {index}", key=str(index)) for index in range(12))
+    paragraphs = tuple(ui.paragraph(f"Item {index}", key=str(index)) for index in range(12))
     handler = Receiver(0).handle
     samples: list[float] = []
     evaluations = 0
     options = CompositionOptions(automatic=True, partitions={OccurrenceId(("root", "r")): (6, 12)})
-    document = sl.Document(
+    document = ui.Document(
         (
-            sl.paginated(*paragraphs, key="r", title="Region"),
-            sl.actions(sl.action("Run", handler, key="run"), key="actions", overflow="menu"),
+            ui.paginated(*paragraphs, key="r", title="Region"),
+            ui.actions(ui.action("Run", handler, key="run"), key="actions", overflow="menu"),
         )
     )
     for index in range(count + 1):
@@ -41,11 +41,11 @@ def run(scenario: str, enabled: bool, count: int = 60) -> tuple[float, int, int,
         if scenario in ("callbacks", "leaf-edit"):
             children = paragraphs
             if scenario == "leaf-edit":
-                children = (*paragraphs[:-1], sl.paragraph(f"Edited {index}", key="11"))
-            document = sl.Document(
+                children = (*paragraphs[:-1], ui.paragraph(f"Edited {index}", key="11"))
+            document = ui.Document(
                 (
-                    sl.paginated(*children, key="r", title="Region"),
-                    sl.actions(sl.action("Run", Receiver(index).handle, key="run"), key="actions", overflow="menu"),
+                    ui.paginated(*children, key="r", title="Region"),
+                    ui.actions(ui.action("Run", Receiver(index).handle, key="run"), key="actions", overflow="menu"),
                 )
             )
         positions = {"$/r": PagePosition(page=index % 2)} if scenario == "page-turn" else None

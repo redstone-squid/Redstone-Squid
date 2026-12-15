@@ -19,6 +19,7 @@ from squid.core.worker_context import worker_execution
 from squid.runtime import JobHandle
 from squid_i18n import discord_text, md_tr, resolve_text
 from squid_ui.content.text import localization_scope
+from squid_ui.ext.discord import Cog, Request
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +31,7 @@ if TYPE_CHECKING:
     import squid.bot.app
 
 
-class NotificationCog(sd.Cog["squid.bot.app.RedstoneSquid"]):
+class NotificationCog(Cog["squid.bot.app.RedstoneSquid"]):
     """Manage notification state and deliver queued DMs without prefix commands."""
 
     def __init__(self, bot: squid.bot.app.RedstoneSquid) -> None:
@@ -59,7 +60,7 @@ class NotificationCog(sd.Cog["squid.bot.app.RedstoneSquid"]):
             tr(t"notifications-channel-preferences = Open your inbox, follows, and delivery preferences")
         ),
     )
-    async def notifications(self, request: sd.Request[Self, squid.bot.app.RedstoneSquid]) -> PersonalSettings:
+    async def notifications(self, request: Request[Self, squid.bot.app.RedstoneSquid]) -> PersonalSettings:
         """Open the Notifications tab of personal settings."""
         return await PersonalSettings.open(request, tab="notifications")
 

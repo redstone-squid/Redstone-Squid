@@ -6,9 +6,8 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, cast, override
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid.bot.edit_history import history_actions
 from squid.bot.ui import tr
 from squid.bot.voting.poll_display import poll_choices, poll_question
@@ -24,12 +23,13 @@ from squid.core.voting.domain import (
 )
 from squid.core.voting.errors import InvalidVoteConfigurationError
 from squid_i18n import Text, md_tr
+from squid_ui.ext.discord import PressEvent, RenewEphemeral, Request, ResponseSpec, ScopeKind, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 _DURATION = re.compile(r"(\d+)\s*(days?|d|hours?|h|minutes?|mins?|m|seconds?|secs?|s)", re.IGNORECASE)
 _DURATION_UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 
-DURATION_PRESETS: tuple[tuple[sl.TextLike, int], ...] = (
+DURATION_PRESETS: tuple[tuple[ui.TextLike, int], ...] = (
     (tr(t"bot-voting-poll-wizard-hour = 1 hour"), 3600),
     (tr(t"bot-voting-poll-wizard-hours = 6 hours"), 6 * 3600),
     (tr(t"bot-voting-poll-wizard-hours-2 = 12 hours"), 12 * 3600),
@@ -80,7 +80,7 @@ def parse_poll_duration(value: str) -> int:
     return seconds
 
 
-def format_duration(seconds: int) -> sl.TextLike:
+def format_duration(seconds: int) -> ui.TextLike:
     """Render a duration the way the presets are labelled."""
     for label, preset in DURATION_PRESETS:
         if preset == seconds:
@@ -199,7 +199,7 @@ class PollDraft:
         object.__setattr__(self, "question", self.question.replace("\\n", "\n").strip())
 
     @classmethod
-    def from_answers(cls, answers: sp.WizardAnswers) -> PollDraft:
+    def from_answers(cls, answers: widgets.WizardAnswers) -> PollDraft:
         """Construct the draft from the completed wizard steps."""
         content = answers["content"]
         settings = answers["settings"]
@@ -249,18 +249,18 @@ def parse_poll_choices(value: str) -> tuple[str, ...]:
     return tuple(choice.strip() for choice in choices)
 
 
-def poll_form(draft: PollDraft | None = None) -> sl.forms.FormSpec[sd.Request[Any, Any]]:
+def poll_form(draft: PollDraft | None = None) -> ui.forms.FormSpec[Request[Any, Any]]:
     """Describe the poll's free-text input through the portable form API."""
-    return sl.forms.FormSpec[sd.Request[Any, Any]](
+    return ui.forms.FormSpec[Request[Any, Any]](
         tr(t"bot-voting-poll-wizard-create-a-poll = Create a poll"),
         (
-            sl.forms.TextAreaField(
+            ui.forms.TextAreaField(
                 key="question",
                 label=tr(t"bot-voting-poll-wizard-question = Question"),
                 default="" if draft is None else draft.question,
                 maximum=300,
             ),
-            sl.forms.TextAreaField(
+            ui.forms.TextAreaField(
                 key="options",
                 label=tr(t"bot-voting-poll-wizard-options-one-per-line = Choices (commas or one per line)"),
                 default=DEFAULT_POLL_CHOICES if draft is None else draft.options_text,
@@ -276,23 +276,23 @@ type ResolveOptions = Callable[[tuple[str, ...]], Awaitable[VoteMenu]]
 type PublishPoll = Callable[[PollDraft, VoteMenu], Awaitable[str]]
 
 
-def _settings_form(allow_network: bool) -> sl.forms.FormSpec[sd.Request[Any, Any]]:
-    fields: list[sl.forms.FormField[object]] = [
+def _settings_form(allow_network: bool) -> ui.forms.FormSpec[Request[Any, Any]]:
+    fields: list[ui.forms.FormField[object]] = [
         cast(
-            sl.forms.FormField[object],
-            sl.forms.ChoiceField(
+            ui.forms.FormField[object],
+            ui.forms.ChoiceField(
                 key="visibility",
                 label=tr(t"bot-voting-poll-wizard-visibility = Visibility"),
                 default=VoteVisibility.ANONYMOUS_LIVE,
                 options=tuple(
-                    sl.forms.ChoiceOption(value.value, label, value, description)
+                    ui.forms.ChoiceOption(value.value, label, value, description)
                     for value, label, description in VISIBILITY_CHOICES
                 ),
             ),
         ),
         cast(
-            sl.forms.FormField[object],
-            sl.forms.DurationField(
+            ui.forms.FormField[object],
+            ui.forms.DurationField(
                 key="duration",
                 label=tr(t"bot-voting-poll-wizard-duration = Duration"),
                 default=24 * 3600,
@@ -306,31 +306,31 @@ def _settings_form(allow_network: bool) -> sl.forms.FormSpec[sd.Request[Any, Any
     if allow_network:
         fields.append(
             cast(
-                sl.forms.FormField[object],
-                sl.forms.ChoiceField(
+                ui.forms.FormField[object],
+                ui.forms.ChoiceField(
                     key="scope",
                     label=tr(t"bot-voting-poll-wizard-reach = Reach"),
                     default=PollScope.GUILD,
                     options=tuple(
-                        sl.forms.ChoiceOption(value.value, label, value, description)
+                        ui.forms.ChoiceOption(value.value, label, value, description)
                         for value, label, description in SCOPE_CHOICES
                     ),
                 ),
             )
         )
-    return sl.forms.FormSpec[sd.Request[Any, Any]](
+    return ui.forms.FormSpec[Request[Any, Any]](
         tr(t"bot-voting-poll-wizard-poll-settings = Poll settings"), tuple(fields)
     )
 
 
 def _poll_steps(
     allow_network: bool, draft: PollDraft | None
-) -> tuple[sp.WizardStep[ComponentsV2Target, sd.Request], ...]:
+) -> tuple[widgets.WizardStep[ComponentsV2Target, Request], ...]:
     return (
-        sp.WizardStep(
+        widgets.WizardStep(
             "content", tr(t"bot-voting-poll-wizard-question-and-options = Question and options"), poll_form(draft)
         ),
-        sp.WizardStep(
+        widgets.WizardStep(
             "settings",
             tr(t"bot-voting-poll-wizard-visibility-and-duration = Visibility and duration"),
             _settings_form(allow_network),
@@ -338,23 +338,23 @@ def _poll_steps(
     )
 
 
-def _review(answers: sp.WizardAnswers) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
+def _review(answers: widgets.WizardAnswers) -> ui.LayoutNode[ComponentsV2Target, Request]:
     draft = PollDraft.from_answers(answers)
     try:
         draft.validate()
         options = draft.option_lines
     except InvalidVoteConfigurationError as error:
-        return sl.status(error.message, tone=sl.Tone.DANGER)
+        return ui.status(error.message, tone=ui.Tone.DANGER)
     fields = [
-        sl.field(
+        ui.field(
             tr(t"bot-voting-poll-wizard-visibility = Visibility"),
             next(label for value, label, _ in VISIBILITY_CHOICES if value is draft.visibility),
         ),
-        sl.field(tr(t"bot-voting-poll-wizard-closes-after = Closes after"), format_duration(draft.duration_seconds)),
+        ui.field(tr(t"bot-voting-poll-wizard-closes-after = Closes after"), format_duration(draft.duration_seconds)),
     ]
     if draft.scope is PollScope.NETWORK:
         fields.append(
-            sl.field(
+            ui.field(
                 tr(t"bot-voting-poll-wizard-reaches = Reaches"),
                 tr(t"bot-voting-poll-wizard-every-server = Every server"),
             )
@@ -363,24 +363,24 @@ def _review(answers: sp.WizardAnswers) -> sl.LayoutNode[ComponentsV2Target, sd.R
         (str(index), label, emoji or "")
         for index, (emoji, label) in enumerate(map(_split_option_line, options), start=1)
     )
-    return sl.section(choices, sl.fields(*fields), title=poll_question(draft.question))
+    return ui.section(choices, ui.fields(*fields), title=poll_question(draft.question))
 
 
-class PollScreen(sd.Screen[str]):
+class PollScreen(Screen[str]):
     """Compose a poll and complete with its published message URL."""
 
-    policy = sd.ResponseSpec(
+    policy = ResponseSpec(
         timeout=900,
-        expiry=sd.RenewEphemeral(),
+        expiry=RenewEphemeral(),
         live_updates=True,
-        session=sd.SessionSpec("poll-wizard", scope=sd.ScopeKind.USER_GUILD),
+        session=SessionSpec("poll-wizard", scope=ScopeKind.USER_GUILD),
     )
 
-    history = sl.runtime.history(limit=20)
+    history = ui.runtime.history(limit=20)
 
-    published_url: str | None = sl.state(None)
-    cancelled: bool = sl.state(False)
-    editing_options: bool = sl.state(False)
+    published_url: str | None = ui.state(None)
+    cancelled: bool = ui.state(False)
+    editing_options: bool = ui.state(False)
 
     def __init__(
         self,
@@ -390,13 +390,13 @@ class PollScreen(sd.Screen[str]):
         allow_network: bool = False,
         draft: PollDraft | None = None,
     ) -> None:
-        self.option_editor = sp.CollectionEditor(
+        self.option_editor = widgets.CollectionEditor(
             tr(t"poll-choice-rows-title = Poll choices"),
-            create=sl.forms.FormSpec(
+            create=ui.forms.FormSpec(
                 tr(t"poll-choice-row-title = Poll choice"),
                 (
-                    sl.forms.TextField(key="label", label=tr(t"poll-choice-row-label = Label"), maximum=100),
-                    sl.forms.TextField(
+                    ui.forms.TextField(key="label", label=tr(t"poll-choice-row-label = Label"), maximum=100),
+                    ui.forms.TextField(
                         key="emoji", label=tr(t"poll-choice-row-emoji = Emoji (optional)"), required=False, maximum=100
                     ),
                 ),
@@ -411,26 +411,26 @@ class PollScreen(sd.Screen[str]):
         initial_state = None
         if draft is not None:
             answers = [
-                sp.WizardAnswer(
+                widgets.WizardAnswer(
                     "settings",
                     (("visibility", draft.visibility), ("duration", draft.duration_seconds), ("scope", draft.scope)),
                 ),
             ]
             if draft.question:
                 answers.insert(
-                    0, sp.WizardAnswer("content", (("question", draft.question), ("options", draft.options_text)))
+                    0, widgets.WizardAnswer("content", (("question", draft.question), ("options", draft.options_text)))
                 )
-            initial_state = sp.WizardState(
-                current=sp.REVIEW_STEP if draft.question else "content",
+            initial_state = widgets.WizardState(
+                current=widgets.REVIEW_STEP if draft.question else "content",
                 answers=tuple(answers),
                 reviewing=bool(draft.question),
             )
-        wizard = sp.Wizard[ComponentsV2Target, sd.Request](
+        wizard = widgets.Wizard[ComponentsV2Target, Request](
             tr(t"bot-voting-poll-wizard-create-a-poll = Create a poll"),
             _poll_steps(allow_network, draft),
             key="poll",
             initial_state=initial_state,
-            review=sp.WizardReview(
+            review=widgets.WizardReview(
                 label=tr(t"bot-voting-poll-wizard-review-poll = Review poll"),
                 summarize=_review,
                 note=tr(
@@ -452,29 +452,29 @@ class PollScreen(sd.Screen[str]):
         )
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         if self.published_url is not None:
-            published_url = sl.text_link(self.published_url, self.published_url)
+            published_url = ui.text_link(self.published_url, self.published_url)
             return (
-                sl.status(
+                ui.status(
                     md_tr(t"poll-created-in-channel = Poll created in {published_url}"),
-                    tone=sl.Tone.SUCCESS,
+                    tone=ui.Tone.SUCCESS,
                 ),
             )
         if self.cancelled:
-            return (sl.status(tr(t"bot-voting-poll-wizard-poll-cancelled = Poll cancelled.")),)
+            return (ui.status(tr(t"bot-voting-poll-wizard-poll-cancelled = Poll cancelled.")),)
         if self.editing_options:
             return (
                 self.option_driver,
-                sl.actions(
-                    sl.action(
+                ui.actions(
+                    ui.action(
                         tr(t"poll-choice-rows-save = Use choices"),
                         self._save_options,
                         key="save-options",
                         record=self._answers,
                         available=not self.option_editor.errors(self.option_driver.machine_state),
                     ),
-                    sl.action(tr(t"poll-choice-rows-cancel = Cancel"), self._cancel_options, key="cancel-options"),
+                    ui.action(tr(t"poll-choice-rows-cancel = Cancel"), self._cancel_options, key="cancel-options"),
                     key="option-actions",
                     overflow="menu",
                 ),
@@ -482,27 +482,27 @@ class PollScreen(sd.Screen[str]):
         return (self.driver,)
 
     def _wizard_layout(
-        self, view: sp.WizardControls[ComponentsV2Target, sd.Request]
-    ) -> sl.DocumentLike[ComponentsV2Target, sd.Request]:
+        self, view: widgets.WizardControls[ComponentsV2Target, Request]
+    ) -> ui.DocumentLike[ComponentsV2Target, Request]:
         back = view.back()
         history = history_actions(self.history)
         # Review has room for the choice editor even with both history directions.
         show_choices = "content" in view.answers and (back is None or len(history) < 2)
         return view.render(
-            footer=sl.action_row(
+            footer=ui.action_row(
                 view.primary(),
                 back,
                 *history,
                 show_choices
-                and sl.action(tr(t"poll-choice-rows-edit = Edit choice rows"), self._edit_options, key="option-rows"),
-                sl.action(
-                    tr(t"bot-voting-poll-wizard-cancel = Cancel"), self._cancel, key="cancel", tone=sl.Tone.DANGER
+                and ui.action(tr(t"poll-choice-rows-edit = Edit choice rows"), self._edit_options, key="option-rows"),
+                ui.action(
+                    tr(t"bot-voting-poll-wizard-cancel = Cancel"), self._cancel, key="cancel", tone=ui.Tone.DANGER
                 ),
                 key="poll.chrome",
             )
         )
 
-    async def _edit_options(self, _event: sd.PressEvent) -> None:
+    async def _edit_options(self, _event: PressEvent) -> None:
         content = next(answer for answer in self.driver.machine_state.answers if answer.step == "content")
         lines = parse_poll_choices(str(dict(content.values)["options"]))
         rows = []
@@ -512,10 +512,10 @@ class PollScreen(sd.Screen[str]):
         self.option_driver.machine_state = self.option_editor.initial_from(rows)
         self.editing_options = True
 
-    async def _cancel_options(self, _event: sd.PressEvent) -> None:
+    async def _cancel_options(self, _event: PressEvent) -> None:
         self.editing_options = False
 
-    async def _save_options(self, _event: sd.PressEvent) -> None:
+    async def _save_options(self, _event: PressEvent) -> None:
         if self.option_editor.errors(self.option_driver.machine_state):
             return
         lines = []
@@ -535,8 +535,8 @@ class PollScreen(sd.Screen[str]):
 
     async def _finish(
         self,
-        event: sp.TransitionEvent[sp.WizardState, sd.Request],
-        answers: sp.WizardAnswers,
+        event: widgets.TransitionEvent[widgets.WizardState, Request],
+        answers: widgets.WizardAnswers,
     ) -> None:
         draft = PollDraft.from_answers(answers)
         try:
@@ -550,7 +550,7 @@ class PollScreen(sd.Screen[str]):
         self.history.clear()
         self.complete(event.source, self.published_url)
 
-    async def _cancel(self, event: sd.PressEvent) -> None:
+    async def _cancel(self, event: PressEvent) -> None:
         self.cancelled = True
         self.cancel(event)
         event.transaction.after_commit(lambda _: self.history.clear())

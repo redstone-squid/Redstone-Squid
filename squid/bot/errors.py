@@ -15,7 +15,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.actors import user_install_only
 from squid.bot.limits import CommandLimits
@@ -37,13 +37,14 @@ from squid.core.observability import (
 from squid_i18n import NUMBER, Markup, Text, current_localization, md, md_tr, resolve_text
 from squid_ui.content.text import NEUTRAL, TextLike, localization_scope
 from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
+from squid_ui.ext.discord import DiscordUIRuntimeMissing, ErrorPolicy, Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 logger = logging.getLogger(__name__)
 
 _PRESENTED_ATTRIBUTE = "_squid_error_presented"
 _CORRELATION_ATTRIBUTE = "_squid_error_correlation_id"
-type ErrorResponder = Callable[[sl.LayoutNode[ComponentsV2Target, sd.Request]], Awaitable[None]]
+type ErrorResponder = Callable[[ui.LayoutNode[ComponentsV2Target, Request]], Awaitable[None]]
 
 
 def _reports_from(client: object) -> ErrorReportService | None:
@@ -69,7 +70,7 @@ class ErrorNotice:
     ID, while a moderator looking one up will be quoting whatever the card showed.
     """
 
-    def to_node(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
+    def to_node(self) -> ui.LayoutNode[ComponentsV2Target, Request]:
         """Build the composable Components V2 node for this error."""
         return error_node(self.title, self.detail)
 
@@ -337,14 +338,14 @@ async def _handle_discord_error(
         mark_error_presented(original)
 
 
-def _error_responder(request: sd.Request[Any]) -> ErrorResponder:
+def _error_responder(request: Request[Any]) -> ErrorResponder:
     """Answer privately unless a managed defer already fixed the audience.
 
     A public "thinking" placeholder can only be completed publicly; an ephemeral follow-up
     would leave it spinning forever.
     """
 
-    async def respond(node: sl.LayoutNode[ComponentsV2Target, sd.Request]) -> None:
+    async def respond(node: ui.LayoutNode[ComponentsV2Target, Request]) -> None:
         if request.deferred is None:
             await request.respond(node, audience="personal")
         else:
@@ -353,13 +354,13 @@ def _error_responder(request: sd.Request[Any]) -> ErrorResponder:
     return respond
 
 
-def render_request_error(request: sd.Request[Any], error: Exception) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
+def render_request_error(request: Request[Any], error: Exception) -> ui.LayoutNode[ComponentsV2Target, Request]:
     """Render a failed command or component's notice in the request's locale."""
     return build_error_notice(error, request.localization.locale).to_node()
 
 
 async def observe_request_error(
-    request: sd.Request[Any], error: Exception, delivery: sd.delivery.DeliveryResult | None
+    request: Request[Any], error: Exception, delivery: sd.delivery.DeliveryResult | None
 ) -> None:
     """Record a failed command or component after attempting to present its notice."""
     await record_operation_error(
@@ -372,7 +373,7 @@ async def observe_request_error(
     )
 
 
-UI_ERRORS = sd.ErrorPolicy(render=render_request_error, observe=observe_request_error)
+UI_ERRORS = ErrorPolicy(render=render_request_error, observe=observe_request_error)
 
 
 async def handle_context_error[BotT: commands.Bot](
@@ -428,7 +429,7 @@ async def record_operation_error(
     result: sd.delivery.DeliveryResult | None,
     presented: bool,
     reports: ErrorReportService | None = None,
-    request: sd.Request[Any] | None = None,
+    request: Request[Any] | None = None,
 ) -> None:
     """Capture an operation failure and mark it only when its card reached Discord."""
     if is_error_presented(error):
@@ -511,7 +512,7 @@ class SquidCommandTree[ClientT: discord.Client](app_commands.CommandTree[ClientT
         ):
             try:
                 localization = (await sd.request(interaction)).localization
-            except sd.DiscordUIRuntimeMissing:
+            except DiscordUIRuntimeMissing:
                 localization = NEUTRAL
             with localization_scope(localization):
                 try:

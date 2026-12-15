@@ -9,8 +9,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any, override
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.ui import tr
 from squid.core.builds.domain import ShowcaseTag, read_showcase_tags
 from squid.core.builds.form import ChoiceOption, FormField
@@ -19,6 +18,7 @@ from squid.core.tags.domain import TagValueType
 from squid.core.tags.domain.values import assignment_value, coerce_assignment_value
 from squid_i18n import Text, md_tr
 from squid_ui.content.text import md
+from squid_ui.ext.discord import Request, ScreenNode
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
@@ -54,7 +54,7 @@ def tags_text(tags: Sequence[ShowcaseTag], options: Mapping[str, ChoiceOption]) 
     return Text.join(", ", parts)
 
 
-class ShowcaseTagEditor(sl.Component[ComponentsV2Target, sd.Request]):
+class ShowcaseTagEditor(ui.Component[ComponentsV2Target, Request]):
     """The chosen tags of one showcase tag field, and a menu to set the value of tags that take one."""
 
     def __init__(self, workspace: AnswerWorkspace, field: FormField) -> None:
@@ -66,20 +66,20 @@ class ShowcaseTagEditor(sl.Component[ComponentsV2Target, sd.Request]):
         return {option.value: option for option in self.workspace.option_sets.get(self.field.option_source or "", ())}
 
     @override
-    def render(self) -> tuple[sd.ScreenNode, ...]:
+    def render(self) -> tuple[ScreenNode, ...]:
         tags = read_answer(self.workspace.answers.get(self.field.id))
         options = self.options
         valued = [tag for tag in tags if (option := options.get(tag.key)) is not None and option.value_type]
         valued_keys = {tag.key for tag in valued}
         plain = [tag for tag in tags if tag.key not in valued_keys]
         lines = [*((tags_text(plain, options),) if plain else ()), *(tags_text((tag,), options) for tag in valued)]
-        nodes: list[sd.ScreenNode] = [sl.paragraph(Text.join("\n", lines)).truncate()]
+        nodes: list[ScreenNode] = [ui.paragraph(Text.join("\n", lines)).truncate()]
         if valued:
             valued.sort(key=lambda tag: tag.value is not None)
             nodes.append(
-                sl.choices(
+                ui.choices(
                     *(
-                        sl.choice(
+                        ui.choice(
                             options[tag.key].label[:100],
                             key=tag.key,
                             description=tr(t"showcase-tags-needs-value-short = Needs a value")
@@ -95,7 +95,7 @@ class ShowcaseTagEditor(sl.Component[ComponentsV2Target, sd.Request]):
             )
         return tuple(nodes)
 
-    async def _open_value_form(self, event: sl.ChoiceEvent) -> None:
+    async def _open_value_form(self, event: ui.ChoiceEvent) -> None:
         key = event.selected[0]
         tags = read_answer(self.workspace.answers.get(self.field.id))
         tag = next((tag for tag in tags if tag.key == key), None)
@@ -103,12 +103,12 @@ class ShowcaseTagEditor(sl.Component[ComponentsV2Target, sd.Request]):
         if tag is None or option is None or option.value_type is None:
             return
         await event.present_form(
-            sl.forms.FormSpec[sd.Request[Any, Any]](option.label[:45], (_value_field(option, tag.value),)),
+            ui.forms.FormSpec[Request[Any, Any]](option.label[:45], (_value_field(option, tag.value),)),
             key=f"showcase-value-{key}",
             on_submit=partial(self._set_value, tags, key, self.workspace.revision),
         )
 
-    async def _set_value(self, tags: tuple[ShowcaseTag, ...], key: str, revision: int, event: sl.SubmitEvent) -> None:
+    async def _set_value(self, tags: tuple[ShowcaseTag, ...], key: str, revision: int, event: ui.SubmitEvent) -> None:
         value = str(event.values["value"])
         changed = [ShowcaseTag(key, value) if tag.key == key else tag for tag in tags]
         await self.workspace.save_values(
@@ -116,16 +116,16 @@ class ShowcaseTagEditor(sl.Component[ComponentsV2Target, sd.Request]):
         )
 
 
-def _value_field(option: ChoiceOption, value: str | None) -> sl.forms.FormField[Any, Any]:
+def _value_field(option: ChoiceOption, value: str | None) -> ui.forms.FormField[Any, Any]:
     label = tr(t"showcase-tags-value = Value")
     if option.value_type == TagValueType.BOOLEAN:
-        return sl.forms.ChoiceField[str, Any](
+        return ui.forms.ChoiceField[str, Any](
             key="value",
             label=label,
             default=value,
             options=(
-                sl.forms.ChoiceOption("true", tr(t"draft-editor-yes = Yes"), "true"),
-                sl.forms.ChoiceOption("false", tr(t"draft-editor-no = No"), "false"),
+                ui.forms.ChoiceOption("true", tr(t"draft-editor-yes = Yes"), "true"),
+                ui.forms.ChoiceOption("false", tr(t"draft-editor-no = No"), "false"),
             ),
         )
     numeric = option.value_type == TagValueType.NUMERIC
@@ -141,7 +141,7 @@ def _value_field(option: ChoiceOption, value: str | None) -> sl.forms.FormField[
 
 
 @dataclass(frozen=True, slots=True)
-class _TagValueField(sl.forms.TextField[Any]):
+class _TagValueField(ui.forms.TextField[Any]):
     """A text or numeric tag value, checked the way the tag will read it.
 
     It carries the tag's name and value type, so it can stand in for the tag definition.
@@ -156,4 +156,4 @@ class _TagValueField(sl.forms.TextField[Any]):
         try:
             return assignment_value(coerce_assignment_value(self.display_name, self.value_type, text))
         except ValidationError as error:
-            raise sl.forms.FormValueError(error.public_text()) from error
+            raise ui.forms.FormValueError(error.public_text()) from error

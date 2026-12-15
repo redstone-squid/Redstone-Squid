@@ -3,8 +3,8 @@
 from collections.abc import Awaitable, Callable
 from functools import partial
 
-import squid_ui as sl
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid.bot.routes import AppRequest
 from squid.bot.ui import tr
 from squid.core.builds.domain import BuildCategory
@@ -55,8 +55,8 @@ def search_help(
     *,
     records: bool,
     hint: Text | None,
-    apply_example: Callable[[str, sl.PressEvent[AppRequest]], Awaitable[None]],
-) -> sp.Tabs[ComponentsV2Target, AppRequest]:
+    apply_example: Callable[[str, ui.PressEvent[AppRequest]], Awaitable[None]],
+) -> widgets.Tabs[ComponentsV2Target, AppRequest]:
     """Build the tabbed search reference shown above the catalogue's active view."""
     if records:
         criteria = ", ".join(title.value for title in RecordCriterion)
@@ -100,7 +100,7 @@ def search_help(
                 tr(t"search-reference-label-title = Title words"),
                 md_tr(t"search-reference-record-title = `title:door`"),
             ),
-            sl.paragraph(
+            ui.paragraph(
                 tr(
                     t"search-reference-record-types = The Smallest, Fastest and First buttons match records of any "
                     t"selected type, together with your query."
@@ -110,7 +110,7 @@ def search_help(
     else:
         categories = ", ".join(kind.value for kind in BuildCategory)
         fields = (
-            sl.paragraph(
+            ui.paragraph(
                 md_tr(
                     t"search-reference-intro = Type words to match titles and descriptions. Add filter lists every "
                     t"field and its known values, or type filters yourself, like `width<=5`."
@@ -147,36 +147,36 @@ def search_help(
             ),
         )
     if hint is not None:
-        fields += (sl.paragraph(hint),)
+        fields += (ui.paragraph(hint),)
     examples = RECORD_EXAMPLES if records else BUILD_EXAMPLES
     example_nodes = (
-        sl.paragraph(
+        ui.paragraph(
             Text.join(
                 "\n\n",
                 (md_tr(t"search-reference-example-description = **{title}** — `{query}`") for title, query in examples),
             )
         ),
-        sl.actions(
+        ui.actions(
             *(
-                sl.action(title, partial(apply_example, query), key=f"example-{index}")
+                ui.action(title, partial(apply_example, query), key=f"example-{index}")
                 for index, (title, query) in enumerate(examples)
             ),
             key="example-actions",
             overflow="menu",
         ),
     )
-    return sp.Tabs(
+    return widgets.Tabs(
         (
-            sp.Tab(
+            widgets.Tab(
                 "fields",
                 tr(t"search-reference-fields = What you can search"),
-                sl.section(_reference(fields), title=sl.heading(tr(t"search-reference-fields = What you can search"))),
+                ui.section(_reference(fields), title=ui.heading(tr(t"search-reference-fields = What you can search"))),
             ),
-            sp.Tab(
+            widgets.Tab(
                 "examples",
                 tr(t"search-reference-examples = Examples"),
                 (
-                    sl.note(
+                    ui.note(
                         tr(
                             t"search-reference-example-reset = Running an example replaces your current query, "
                             t"type buttons and sort."
@@ -185,11 +185,11 @@ def search_help(
                     *example_nodes,
                 ),
             ),
-            sp.Tab(
+            widgets.Tab(
                 "syntax",
                 tr(t"search-reference-syntax = Combining filters"),
-                sl.section(
-                    sl.paragraph(
+                ui.section(
+                    ui.paragraph(
                         Text.join(
                             "\n",
                             (
@@ -221,7 +221,7 @@ def search_help(
                             ),
                         )
                     ),
-                    title=sl.heading(tr(t"search-reference-syntax = Combining filters")),
+                    title=ui.heading(tr(t"search-reference-syntax = Combining filters")),
                 ),
             ),
         ),
@@ -230,26 +230,26 @@ def search_help(
     )
 
 
-def _entry(label: sl.TextLike, value: sl.TextLike) -> Fields:
-    return sl.fields(sl.field(label, value))
+def _entry(label: ui.TextLike, value: ui.TextLike) -> Fields:
+    return ui.fields(ui.field(label, value))
 
 
-def _reference(entries: tuple[Fields | Paragraph, ...]) -> sl.LayoutNode[ComponentsV2Target]:
-    lines: list[sl.TextLike] = []
+def _reference(entries: tuple[Fields | Paragraph, ...]) -> ui.LayoutNode[ComponentsV2Target]:
+    lines: list[ui.TextLike] = []
     for entry in entries:
         if isinstance(entry, Paragraph):
             lines.append(entry.content)
         else:
             lines.extend(Text(t"{field.label}: {field.value}") for field in entry.fields)
-    source = sl.stack(*entries, key="entries")
-    return sl.presentations.alternatives(
-        sl.presentations.alternative(source, key="fields", fidelity=sl.presentations.equivalent()),
-        sl.presentations.alternative(
-            sl.paragraph(Text.join("\n\n", lines), key="compact"),
+    source = ui.stack(*entries, key="entries")
+    return ui.presentations.alternatives(
+        ui.presentations.alternative(source, key="fields", fidelity=ui.presentations.equivalent()),
+        ui.presentations.alternative(
+            ui.paragraph(Text.join("\n\n", lines), key="compact"),
             key="compact",
-            fidelity=sl.presentations.equivalent(),
+            fidelity=ui.presentations.equivalent(),
             preference=1,
-            correspondence=(sl.presentations.corresponds("compact", "entries"),),
+            correspondence=(ui.presentations.corresponds("compact", "entries"),),
         ),
         content=source,
         key="reference",

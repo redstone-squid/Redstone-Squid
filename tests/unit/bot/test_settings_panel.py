@@ -8,8 +8,7 @@ import discord
 import pytest
 
 import squid.bot.settings.screen as settings_view
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.settings.personal import PersonalSettings
 from squid.bot.settings.screen import SettingsPanel
 from squid.bot.utils.permissions import Grants
@@ -34,6 +33,7 @@ from squid.core.voting.application import VoteService
 from squid.core.voting.domain import EmojiPreset, RoleWeight, VoteKind, VoteMenu, VoteOption
 from squid.core.voting.domain.models import VoteConfiguration
 from squid_reactivity import transaction
+from squid_ui.ext.discord import DiscordUIRuntime, MessageRoot, Owner
 from squid_ui.ext.discord.testing import commit_render, delivered_to, interaction_harness, message_harness
 from tests.support.acting import ActorBound
 from tests.support.discord import FakeClient, make_layout_bot
@@ -155,7 +155,7 @@ def make_component_panel(
     *,
     stored: dict[str, int | None] | None = None,
     channels: dict[int, str] | None = None,
-) -> tuple[SettingsPanel, FakeSettingsService, sd.MessageRoot]:
+) -> tuple[SettingsPanel, FakeSettingsService, MessageRoot]:
     """The mounted panel and the settings service behind it."""
     settings = FakeSettingsService(stored)
     votes = settings.votes
@@ -208,7 +208,7 @@ def make_component_panel(
         grants=grants(*EVERYTHING),
     )
     bot = make_layout_bot()
-    message_root = sd.DiscordUIRuntime.of(bot).defaults.mount(panel, access=sd.Owner(1), timeout=300)
+    message_root = DiscordUIRuntime.of(bot).defaults.mount(panel, access=Owner(1), timeout=300)
     return panel, settings, message_root
 
 
@@ -239,7 +239,7 @@ async def test_changing_language_relocalizes_the_live_root(monkeypatch: pytest.M
     monkeypatch.setattr(
         settings_view,
         "localization_for",
-        lambda locale: sl.text.Localization(
+        lambda locale: ui.text.Localization(
             locale, ("bot-settings-view-server-settings = Paramètres du serveur\nbot-settings-view-voting = Votes",)
         ),
     )

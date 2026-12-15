@@ -3,7 +3,6 @@
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-import squid_ui.ext.discord as sd
 from squid.bot.submission.build_card import BuildCard
 from squid.bot.submission.ui.build_edit import BuildEditScreen, BuildEditWorkspace
 from squid.bot.ui import error_node, tr
@@ -12,13 +11,14 @@ from squid.core.builds.domain import EditAccess
 from squid.core.builds.form import ChoiceOption
 from squid.core.builds.models import Build
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT
+from squid_ui.ext.discord import Presented, Request, SessionKey
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
 
 
 async def prepare_build_editor(
-    request: sd.Request[Any, RedstoneSquid],
+    request: Request[Any, RedstoneSquid],
     build: Build,
     *,
     recovered: bool = False,
@@ -90,7 +90,7 @@ async def prepare_build_editor(
     return prepared
 
 
-async def show_build_editor(request: sd.Request[Any, RedstoneSquid], screen: BuildEditScreen) -> BuildEditScreen | None:
+async def show_build_editor(request: Request[Any, RedstoneSquid], screen: BuildEditScreen) -> BuildEditScreen | None:
     """Authorize and show a prepared editor under its user/build key."""
     if not await screen.may_edit():
         await request.respond(
@@ -105,15 +105,15 @@ async def show_build_editor(request: sd.Request[Any, RedstoneSquid], screen: Bui
         )
         return None
     identity = (request.user.id, screen.build.id)
-    key = sd.SessionKey.custom(
+    key = SessionKey.custom(
         "build-edit", identity if screen.session_id is None else (*identity, str(screen.session_id))
     )
     outcome = await request.respond(screen, session_key=key)
-    return screen if isinstance(outcome, sd.Presented) else None
+    return screen if isinstance(outcome, Presented) else None
 
 
 async def open_build_editor(
-    request: sd.Request[Any, RedstoneSquid],
+    request: Request[Any, RedstoneSquid],
     build: Build,
     *,
     recovered: bool = False,

@@ -8,14 +8,15 @@ from unittest.mock import AsyncMock, MagicMock
 import discord
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
-import squid_ui_widgets as sp
+import squid_ui_widgets as widgets
 from squid.bot.voting.cog import VoteCog
 from squid.bot.voting.poll_wizard import PollDraft, PollScreen, parse_option_lines
 from squid.bot.voting.publisher import DiscordPollPublisher
 from squid.core.actors import UserActor
 from squid.core.voting.domain import PollScope, VoteVisibility
+from squid_ui.ext.discord import CommandResult, Completed
 from tests.support.discord import FakeClient
 from tests.support.voting import GENERIC_MENU
 
@@ -46,7 +47,7 @@ def poll_context() -> tuple[Any, Any]:
     return cog, request
 
 
-async def invoke(cog: Any, request: Any, **kwargs: object) -> sd.CommandResult:
+async def invoke(cog: Any, request: Any, **kwargs: object) -> CommandResult:
     # Exercise the application handler; transport deferral belongs to sd.command.
     return await inspect.unwrap(cog.poll.callback)(cog, request, **kwargs)
 
@@ -62,21 +63,21 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
     }
     screen = await invoke(cog, request, **arguments, preview=True)
     assert isinstance(screen, PollScreen)
-    assert screen.driver.machine_state.current == sp.REVIEW_STEP
+    assert screen.driver.machine_state.current == widgets.REVIEW_STEP
     cog.publisher.create_and_publish.assert_not_awaited()
 
-    async with sd.testing.stage(screen) as ui:
+    async with sd.testing.stage(screen) as staged:
         original = screen.driver.machine_state
-        await ui.press("option-rows")
-        await ui.select("collection.select", ["1"])
-        await ui.press("collection.down")
-        await ui.press("save-options")
+        await staged.press("option-rows")
+        await staged.select("collection.select", ["1"])
+        await staged.press("collection.down")
+        await staged.press("save-options")
         assert len(screen.history.entries) == 1
-        await ui.press("local-undo")
+        await staged.press("local-undo")
         assert screen.driver.machine_state == original
         assert not screen.editing_options
-        await ui.press("poll.finish")
-        assert isinstance(screen.outcome, sd.Completed)
+        await staged.press("poll.finish")
+        assert isinstance(screen.outcome, Completed)
         assert screen.published_url == "https://discord.com/channels/10/20"
     from_preview = cog.publisher.create_and_publish.call_args
     assert from_preview.kwargs["question"] == "Best door?\nChoose one"
@@ -101,7 +102,7 @@ async def test_no_question_opens_editor_and_preserves_other_arguments(poll_conte
     assert content is not None
     assert (
         next(
-            field for field in content.items if isinstance(field, sl.forms.FormField) and field.key == "options"
+            field for field in content.items if isinstance(field, ui.forms.FormField) and field.key == "options"
         ).default
         == "Red, Blue"
     )
@@ -114,8 +115,8 @@ async def test_network_permission_is_rechecked_at_publish(poll_context: tuple[An
     assert isinstance(screen, PollScreen)
     cog.bot.application.permissions.check.return_value = SimpleNamespace(allowed=False)
 
-    async with sd.testing.stage(screen) as ui:
-        await ui.press("poll.finish")
+    async with sd.testing.stage(screen) as staged:
+        await staged.press("poll.finish")
         assert screen.outcome is None
         assert not screen.driver.machine_state.complete
     cog.publisher.create_and_publish.assert_not_awaited()

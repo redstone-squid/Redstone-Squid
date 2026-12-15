@@ -18,6 +18,7 @@ from squid.bot.chrome import CHROME
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.i18n import tr
 from squid_i18n import NEUTRAL, Text, resolve_text
+from squid_ui.ext.discord import MessageRootDefaults, Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 
@@ -80,7 +81,7 @@ PALETTES = ui.PaletteRegistry(
 
 
 def render_item(
-    node: ui.LayoutNode[ComponentsV2Target, sd.Request],
+    node: ui.LayoutNode[ComponentsV2Target, Request],
     *,
     localization: ui.text.Localization = ui.text.NEUTRAL,
     reservation: ResourceCost = EMPTY_COST,
@@ -96,7 +97,7 @@ def render_item(
 
 
 def render_payload(
-    nodes: ui.DocumentLike[ComponentsV2Target, sd.Request],
+    nodes: ui.DocumentLike[ComponentsV2Target, Request],
     *,
     localization: ui.text.Localization = ui.text.NEUTRAL,
     strict: bool = False,
@@ -120,7 +121,7 @@ def user_inline_text(content: str) -> Text:
     return ui.plain(" ".join(content.split()))
 
 
-def user_markdown_paragraph(content: str) -> ui.LayoutNode[ComponentsV2Target, sd.Request]:
+def user_markdown_paragraph(content: str) -> ui.LayoutNode[ComponentsV2Target, Request]:
     """Render user Markdown in its own Discord text component.
 
     Parse the fragment independently so unmatched delimiters are rendered as
@@ -143,7 +144,7 @@ def truncate_display_text(content: str, limit: int) -> str:
     return content[: limit - 1].rstrip() + "\u2026"
 
 
-HOST_DEFAULTS = sd.MessageRootDefaults(
+HOST_DEFAULTS = MessageRootDefaults(
     chrome=CHROME, palette=PALETTES.resolve(), presentation_variables=(display_baseline,)
 )
 """Shared chrome and palette defaults; `sd.install` supplies runtime services and challenge handling."""
@@ -157,7 +158,7 @@ def card_node(
     fields: Sequence[ui.semantic.Field] = (),
     footer: ui.TextLike | None = None,
     media: Sequence[str] = (),
-) -> ui.LayoutNode[ComponentsV2Target, sd.Request]:
+) -> ui.LayoutNode[ComponentsV2Target, Request]:
     """Build a semantic card that can be composed inside a component render."""
     extra_media = media[1:]
     return ui.section(
@@ -174,19 +175,17 @@ def card_node(
     )
 
 
-def text_node(
-    content: ui.TextLike, *, accent_colour: ui.Accent = None
-) -> ui.LayoutNode[ComponentsV2Target, sd.Request]:
+def text_node(content: ui.TextLike, *, accent_colour: ui.Accent = None) -> ui.LayoutNode[ComponentsV2Target, Request]:
     """Build a truncating text response for composition inside a component render."""
     # Truncate-wrapped rather than bare: a plain paragraph lowers to Never, which *raises*
     # on an overlong message. This is the bot's most-used reply path, so it clips.
-    node: ui.LayoutNode[ComponentsV2Target, sd.Request] = ui.paragraph(content).truncate()
+    node: ui.LayoutNode[ComponentsV2Target, Request] = ui.paragraph(content).truncate()
     if accent_colour is not None:
         node = ui.section(node, accent=accent_colour)
     return node
 
 
-def error_node(title: ui.TextLike, description: ui.TextLike | None) -> ui.LayoutNode[ComponentsV2Target, sd.Request]:
+def error_node(title: ui.TextLike, description: ui.TextLike | None) -> ui.LayoutNode[ComponentsV2Target, Request]:
     """Build an error card for composition inside a component render."""
     return card_node(
         title,
@@ -195,7 +194,7 @@ def error_node(title: ui.TextLike, description: ui.TextLike | None) -> ui.Layout
     )
 
 
-def info_node(title: ui.TextLike, description: ui.TextLike | None) -> ui.LayoutNode[ComponentsV2Target, sd.Request]:
+def info_node(title: ui.TextLike, description: ui.TextLike | None) -> ui.LayoutNode[ComponentsV2Target, Request]:
     """Build an informational card for composition inside a component render."""
     return card_node(title, description, accent_colour=ui.Tone.SUCCESS)
 
@@ -206,7 +205,7 @@ def link_node(
     *,
     description: ui.TextLike | None = None,
     label: ui.TextLike = _OPEN_LINK,
-) -> ui.LayoutNode[ComponentsV2Target, sd.Request]:
+) -> ui.LayoutNode[ComponentsV2Target, Request]:
     """Build a link card for composition inside a component render."""
     return ui.section(
         ui.heading(title),

@@ -3,13 +3,13 @@
 from dataclasses import dataclass, replace
 from typing import Any, Literal, override
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.showcase.inspector import InspectablePanel
 from squid.bot.showcase.workbench import history_outcome
 from squid.bot.ui import tr
 from squid_reactivity import transaction
 from squid_reactivity.transactions import Transaction, TransactionCommit
+from squid_ui.ext.discord import Everyone, MessageRoot, Presented, Request, ResponseSpec, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
@@ -19,21 +19,21 @@ class Review:
     comment: str = ""
 
 
-class Reviewer(sl.Reactive):
+class Reviewer(ui.Reactive):
     """A separate cell per seat keeps one reviewer's undo away from another's work."""
 
-    review: Review = sl.state(Review())
-    name: str = sl.state("")
+    review: Review = ui.state(Review())
+    name: str = ui.state("")
 
     def __init__(self, user_id: int, name: str) -> None:
         self.user_id = user_id
         self.name = name
 
 
-class ReviewRoom(sl.Reactive):
-    seats: tuple[Reviewer, ...] = sl.state(())
-    closed: bool = sl.state(False)
-    activity: tuple[str, ...] = sl.state(())
+class ReviewRoom(ui.Reactive):
+    seats: tuple[Reviewer, ...] = ui.state(())
+    closed: bool = ui.state(False)
+    activity: tuple[str, ...] = ui.state(())
 
     def log(self, line: str) -> None:
         self.activity = (*self.activity[-5:], line)
@@ -44,18 +44,18 @@ class ReviewRoom(sl.Reactive):
         return f"{approved} approved · {changes} requested changes · {len(self.seats)} reviewers"
 
 
-class ReviewForm(sl.forms.Form[sd.Request[Any, Any]]):
+class ReviewForm(ui.forms.Form[Request[Any, Any]]):
     title = tr(t"layout-review-review-sample-build = Review sample build")
-    decision = sl.forms.ChoiceField(
+    decision = ui.forms.ChoiceField(
         label=tr(t"layout-review-decision = Decision"),
         options=(
-            sl.forms.ChoiceOption("approve", tr(t"layout-review-approve = Approve"), "Approved"),
-            sl.forms.ChoiceOption(
+            ui.forms.ChoiceOption("approve", tr(t"layout-review-approve = Approve"), "Approved"),
+            ui.forms.ChoiceOption(
                 "changes", tr(t"layout-review-request-changes = Request changes"), "Changes requested"
             ),
         ),
     )
-    comment = sl.forms.TextAreaField(label=tr(t"layout-review-comment = Comment"), required=False, maximum=400)
+    comment = ui.forms.TextAreaField(label=tr(t"layout-review-comment = Comment"), required=False, maximum=400)
 
     def __init__(self, panel: ReviewerPanel) -> None:
         review = panel.seat.review
@@ -65,10 +65,10 @@ class ReviewForm(sl.forms.Form[sd.Request[Any, Any]]):
         self.panel = panel
 
     @override
-    def validate(self) -> tuple[sl.forms.FormIssue, ...]:
+    def validate(self) -> tuple[ui.forms.FormIssue, ...]:
         if self.decision == "Changes requested" and not self.comment:
             return (
-                sl.forms.FieldError(
+                ui.forms.FieldError(
                     ReviewForm.comment,
                     message=tr(t"layout-review-describe-the-change-you-want = Describe the change you want."),
                 ),
@@ -76,7 +76,7 @@ class ReviewForm(sl.forms.Form[sd.Request[Any, Any]]):
         return ()
 
     @override
-    async def on_submit[ContextT](self, event: sl.SubmitEvent[ContextT]) -> None:
+    async def on_submit[ContextT](self, event: ui.SubmitEvent[ContextT]) -> None:
         # The room can close while a modal is open, after the opening guard ran.
         if self.panel.room.closed:
             await event.notice(tr(t"layout-review-this-review-room-has-closed = This review room has closed."))
@@ -87,10 +87,10 @@ class ReviewForm(sl.forms.Form[sd.Request[Any, Any]]):
 
 
 class ReviewerPanel(InspectablePanel):
-    policy = InspectablePanel.policy.overlay(sd.ResponseSpec(session=sd.SessionSpec("layout-reviewer")))
+    policy = InspectablePanel.policy.overlay(ResponseSpec(session=SessionSpec("layout-reviewer")))
 
-    history = sl.runtime.history(limit=10)
-    notice: str = sl.state("Submit a review, then undo it. The other reviewer's contribution stays.")
+    history = ui.runtime.history(limit=10)
+    notice: str = ui.state("Submit a review, then undo it. The other reviewer's contribution stays.")
 
     def __init__(self, room: ReviewRoom, seat: Reviewer, *, simulated: bool) -> None:
         self.room = room
@@ -98,31 +98,31 @@ class ReviewerPanel(InspectablePanel):
         self.simulated = simulated
 
     @override
-    def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
+    def render(self) -> ui.LayoutNode[ComponentsV2Target, Request]:
         review = self.seat.review
-        controls = sl.HistoryControls(self.history, enabled=lambda: not self.room.closed, on_result=self._report)
-        heading = sl.heading(f"{self.seat.name} · {'simulated reviewer' if self.simulated else 'reviewer'}")
-        children: tuple[sl.ChildLike[ComponentsV2Target, sd.Request], ...] = (
-            sl.paragraph(self.room.totals()),
-            sl.fields(
-                sl.field(tr(t"layout-review-your-decision = Your decision"), review.decision),
-                sl.field(tr(t"layout-review-your-comment = Your comment"), review.comment or "—"),
+        controls = ui.HistoryControls(self.history, enabled=lambda: not self.room.closed, on_result=self._report)
+        heading = ui.heading(f"{self.seat.name} · {'simulated reviewer' if self.simulated else 'reviewer'}")
+        children: tuple[ui.ChildLike[ComponentsV2Target, Request], ...] = (
+            ui.paragraph(self.room.totals()),
+            ui.fields(
+                ui.field(tr(t"layout-review-your-decision = Your decision"), review.decision),
+                ui.field(tr(t"layout-review-your-comment = Your comment"), review.comment or "—"),
             ),
-            sl.form_trigger(tr(t"layout-review-write-review = Write review"), ReviewForm(self), key="review"),
-            sl.actions(
-                sl.action(
+            ui.form_trigger(tr(t"layout-review-write-review = Write review"), ReviewForm(self), key="review"),
+            ui.actions(
+                ui.action(
                     tr(t"layout-review-approve = Approve"),
                     self._approve,
                     key="approve",
                     available=not self.room.closed,
                 ),
-                sl.action(
+                ui.action(
                     tr(t"layout-review-undo-mine = Undo mine"),
                     controls.undo,
                     key="undo",
                     available=controls.undo.available,
                 ),
-                sl.action(
+                ui.action(
                     tr(t"layout-review-redo-mine = Redo mine"),
                     controls.redo,
                     key="redo",
@@ -131,10 +131,10 @@ class ReviewerPanel(InspectablePanel):
                 key="review-actions",
                 overflow="menu",
             ),
-            sl.note(self.notice),
+            ui.note(self.notice),
             self.inspector(),
         )
-        return sl.section(*children, title=heading, accent=sl.Tone.SUCCESS)
+        return ui.section(*children, title=heading, accent=ui.Tone.SUCCESS)
 
     @override
     def inspection_state(self) -> str:
@@ -153,41 +153,39 @@ class ReviewerPanel(InspectablePanel):
 
         action_transaction.after_commit(committed)
 
-    async def _approve(self, event: sl.PressEvent[sd.Request]) -> None:
+    async def _approve(self, event: ui.PressEvent[Request]) -> None:
         if self.room.closed:
             return
         self.seat.review = replace(self.seat.review, decision="Approved")
         self.history.record(event.transaction, tr(t"layout-review-approve-build = Approve build"))
         self.record_activity(event.transaction, f"{self.seat.name}: Approved")
 
-    async def _report(self, event: sl.HistoryEvent[sd.Request]) -> None:
+    async def _report(self, event: ui.HistoryEvent[Request]) -> None:
         self.notice = history_outcome(event.direction.capitalize(), event.result)
         if event.result.applied:
             self.record_activity(event.transaction, f"{self.seat.name}: {self.notice}")
 
 
 class ReviewSummary(InspectablePanel):
-    policy = InspectablePanel.policy.overlay(
-        sd.ResponseSpec(access=sd.Everyone(), session=sd.SessionSpec("layout-review"))
-    )
+    policy = InspectablePanel.policy.overlay(ResponseSpec(access=Everyone(), session=SessionSpec("layout-review")))
 
     def __init__(self, room: ReviewRoom, host_id: int, mode: Literal["simulated", "live"]) -> None:
         self.room = room
         self.host_id = host_id
         self.mode = mode
-        self.panels: dict[int, sd.MessageRoot] = {}
+        self.panels: dict[int, MessageRoot] = {}
 
     @override
-    def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
-        heading = sl.heading(tr(t"layout-review-review-room-flush-piston-door = Review room · Flush piston door"))
-        children: tuple[sl.ChildLike[ComponentsV2Target, sd.Request], ...] = (
-            sl.paragraph(
+    def render(self) -> ui.LayoutNode[ComponentsV2Target, Request]:
+        heading = ui.heading(tr(t"layout-review-review-room-flush-piston-door = Review room · Flush piston door"))
+        children: tuple[ui.ChildLike[ComponentsV2Target, Request], ...] = (
+            ui.paragraph(
                 tr(
                     t"layout-review-demo-description = Disposable reviews of a 4x4x3 "
                     t"door opening in 16 ticks. This does not create a production vote."
                 )
             ),
-            sl.note(
+            ui.note(
                 tr(t"layout-review-undo-example = Approve as Alice and Bob, then undo Alice. Bob's approval stays.")
                 if self.mode == "simulated"
                 else tr(
@@ -195,22 +193,22 @@ class ReviewSummary(InspectablePanel):
                     t"reviewer panel. Invite someone else to review too."
                 )
             ),
-            sl.paragraph(self.room.totals()),
-            sl.bullets(
+            ui.paragraph(self.room.totals()),
+            ui.bullets(
                 *(f"{seat.name}: {seat.review.decision}" for seat in self.room.seats), key="reviewers", page_size=5
             )
             if self.room.seats
-            else sl.note(tr(t"layout-review-waiting-for-reviewers = Waiting for reviewers.")),
-            sl.heading(tr(t"layout-review-recent-activity = Recent activity")),
-            sl.paragraph("\n".join(self.room.activity) or "No reviews yet."),
-            sl.actions(
-                sl.action(
+            else ui.note(tr(t"layout-review-waiting-for-reviewers = Waiting for reviewers.")),
+            ui.heading(tr(t"layout-review-recent-activity = Recent activity")),
+            ui.paragraph("\n".join(self.room.activity) or "No reviews yet."),
+            ui.actions(
+                ui.action(
                     tr(t"layout-review-join-review = Join review"),
                     self._join,
                     key="join",
                     available=self.mode == "live" and not self.room.closed,
                 ),
-                sl.action(
+                ui.action(
                     tr(t"layout-review-close-room-host-only = Close room · host only"),
                     self._close,
                     key="close",
@@ -221,7 +219,7 @@ class ReviewSummary(InspectablePanel):
             ),
             self.inspector(),
         )
-        return sl.section(*children, title=heading, accent=sl.AccentRole.BRAND)
+        return ui.section(*children, title=heading, accent=ui.AccentRole.BRAND)
 
     @override
     def inspection_state(self) -> str:
@@ -230,7 +228,7 @@ class ReviewSummary(InspectablePanel):
             "Totals are derived from reviewer cells. These messages share local state, not network replicas."
         )
 
-    async def _join(self, event: sl.PressEvent[sd.Request]) -> None:
+    async def _join(self, event: ui.PressEvent[Request]) -> None:
         if self.mode != "live" or self.room.closed:
             return
         user_id = int(event.actor.id)
@@ -246,12 +244,12 @@ class ReviewSummary(InspectablePanel):
             ReviewerPanel(self.room, seat, simulated=False),
             parent=event.context.root,
         )
-        if isinstance(result, sd.Presented):
+        if isinstance(result, Presented):
             self.panels[user_id] = result.root
             if seat not in self.room.seats:
                 self.room.seats = (*self.room.seats, seat)
 
-    async def _close(self, event: sl.PressEvent[sd.Request]) -> None:
+    async def _close(self, event: ui.PressEvent[Request]) -> None:
         if int(event.actor.id) != self.host_id:
             await event.notice(tr(t"layout-review-close-forbidden = Only the host can close this room."))
             return

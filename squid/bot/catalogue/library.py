@@ -4,8 +4,7 @@ from functools import partial
 from typing import Any, Self, override
 from uuid import UUID
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.discovery import build_entry
@@ -25,17 +24,18 @@ from squid.core.errors import ValidationError
 from squid.core.pagination import FIRST_PAGE, Page, PageAnchor, PageSelector, offset_page
 from squid.runtime import BotApplication
 from squid_i18n import Text
+from squid_ui.ext.discord import ActionEvent, PressEvent, ResponseSpec, Screen, ScreenNode, SubmitEvent
 
 router = AppRoutes()
 
 
-class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
-    policy = sd.ResponseSpec(audience="personal", timeout=900)
-    searches: tuple[tuple[int, str], ...] = sl.state(())
-    bookmarked: bool = sl.state(False)
-    collections: bool = sl.state(False)
-    detail: CollectionDetail | None = sl.state(None, opaque=True)
-    page: Page[CollectionSummary] | Page[PublicBuildSummary] = sl.state(Page((), 0, None, None), opaque=True)
+class LibraryScreen(Screen[None, Any, RedstoneSquid]):
+    policy = ResponseSpec(audience="personal", timeout=900)
+    searches: tuple[tuple[int, str], ...] = ui.state(())
+    bookmarked: bool = ui.state(False)
+    collections: bool = ui.state(False)
+    detail: CollectionDetail | None = ui.state(None, opaque=True)
+    page: Page[CollectionSummary] | Page[PublicBuildSummary] = ui.state(Page((), 0, None, None), opaque=True)
 
     def __init__(self, account_id: int, site: str | None, build_id: int | None):
         self.account_id = account_id
@@ -67,7 +67,7 @@ class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
         await screen._load(app)
         return screen
 
-    async def _acting(self, event: sd.ActionEvent[RedstoneSquid]) -> BotApplication:
+    async def _acting(self, event: ActionEvent[RedstoneSquid]) -> BotApplication:
         request = event.context
         actor = await request.client.actors.resolve(request, refresh=True)
         if actor.require_account_id() != self.account_id:
@@ -86,21 +86,21 @@ class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
                 (row.id, row.search_query) for row in await app.notifications.subscriptions() if row.search_query
             )
 
-    async def _turn(self, anchor: PageAnchor | None, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _turn(self, anchor: PageAnchor | None, event: PressEvent[RedstoneSquid]) -> None:
         if anchor:
             app = await self._acting(event)
             if self.detail:
                 self.detail = await app.collections.get(self.detail.id, include_private=True)
             await self._load(app, anchor.selector())
 
-    async def _switch(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _switch(self, event: PressEvent[RedstoneSquid]) -> None:
         if self.detail:
             self.detail = None
         else:
             self.collections = not self.collections
         await self._load(await self._acting(event))
 
-    async def _bookmark(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _bookmark(self, event: PressEvent[RedstoneSquid]) -> None:
         assert self.target is not None
         service = (await self._acting(event)).favourites
         if self.bookmarked:
@@ -109,7 +109,7 @@ class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
             await service.save(self.target.id)
         self.bookmarked = not self.bookmarked
 
-    async def _choose(self, item: CollectionSummary, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _choose(self, item: CollectionSummary, event: PressEvent[RedstoneSquid]) -> None:
         app = await self._acting(event)
         if self.target:
             change = RemoveEntry(item.entry_id) if item.entry_id else AddEntry(target=self.target)
@@ -118,7 +118,7 @@ class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
             self.detail = await app.collections.get(item.id, include_private=True)
         await self._load(app)
 
-    async def _create(self, event: sd.SubmitEvent[RedstoneSquid]) -> None:
+    async def _create(self, event: SubmitEvent[RedstoneSquid]) -> None:
         app = await self._acting(event)
         settings = CollectionCreate(
             title=str(event.values["title"]),
@@ -132,16 +132,16 @@ class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
         await self._load(app)
 
     @override
-    def render(self) -> tuple[sd.ScreenNode[RedstoneSquid], ...]:
-        nodes: list[sd.ScreenNode[RedstoneSquid]] = []
+    def render(self) -> tuple[ScreenNode[RedstoneSquid], ...]:
+        nodes: list[ScreenNode[RedstoneSquid]] = []
         if self.detail:
             collection_id = self.detail.id
-            nodes.append(sl.heading(Text(self.detail.title)))
+            nodes.append(ui.heading(Text(self.detail.title)))
             if self.detail.visibility != CollectionVisibility.PRIVATE:
                 if self.site:
                     nodes.append(
-                        sl.action_row(
-                            sl.link(
+                        ui.action_row(
+                            ui.link(
                                 tr(t"library-share = Share link"),
                                 f"{self.site}/collections/{self.detail.id}",
                                 key="share",
@@ -149,13 +149,13 @@ class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
                         )
                     )
                 else:
-                    nodes.append(sl.paragraph(tr(t"library-code = Collection ID · {collection_id!s}")))
+                    nodes.append(ui.paragraph(tr(t"library-code = Collection ID · {collection_id!s}")))
         elif self.target:
             build_id = self.target.id
-            nodes.append(sl.heading(tr(t"library-save = Save build #{build_id!s}")))
+            nodes.append(ui.heading(tr(t"library-save = Save build #{build_id!s}")))
             nodes.append(
-                sl.action_row(
-                    sl.action(
+                ui.action_row(
+                    ui.action(
                         tr(t"library-unsave = Remove bookmark")
                         if self.bookmarked
                         else tr(t"library-bookmark = Bookmark"),
@@ -166,7 +166,7 @@ class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
             )
         else:
             nodes.append(
-                sl.heading(
+                ui.heading(
                     tr(t"library-collections = Collections") if self.collections else tr(t"library-saved = Bookmarks")
                 )
             )
@@ -180,29 +180,29 @@ class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
                 label = (
                     tr(t"library-remove = Remove from {name}") if item.entry_id else tr(t"library-add = Add to {name}")
                 )
-            nodes.append(sl.action_row(sl.action(label, partial(self._choose, item), key=f"collection-{item.id}")))
+            nodes.append(ui.action_row(ui.action(label, partial(self._choose, item), key=f"collection-{item.id}")))
         if not self.page.items and (self.detail or not self.collections):
-            nodes.append(sl.paragraph(tr(t"library-empty = No builds saved here yet.")))
+            nodes.append(ui.paragraph(tr(t"library-empty = No builds saved here yet.")))
         if self.page.prev or self.page.next:
             nodes.append(
-                sl.action_row(
-                    sl.action(
+                ui.action_row(
+                    ui.action(
                         CHROME.previous,
                         partial(self._turn, self.page.prev),
                         available=bool(self.page.prev),
                         key="previous",
                     ),
-                    sl.action(
+                    ui.action(
                         CHROME.next, partial(self._turn, self.page.next), available=bool(self.page.next), key="next"
                     ),
                 )
             )
         if self.searches and not self.collections:
             nodes.append(
-                sl.paginated(
+                ui.paginated(
                     *(
-                        sl.action_row(
-                            sl.routed_action(
+                        ui.action_row(
+                            ui.routed_action(
                                 truncate_display_text(query, 75),
                                 f"ui:/saved-search/{identifier}",
                                 key=f"search-{identifier}",
@@ -215,28 +215,28 @@ class LibraryScreen(sd.Screen[None, Any, RedstoneSquid]):
                     page_size=4,
                 )
             )
-        create = sl.forms.FormSpec[AppRequest](
+        create = ui.forms.FormSpec[AppRequest](
             tr(t"library-new = New collection"),
             (
-                sl.forms.TextField(key="title", label=tr(t"library-title = Name"), maximum=80),
-                sl.forms.ChoiceField(
+                ui.forms.TextField(key="title", label=tr(t"library-title = Name"), maximum=80),
+                ui.forms.ChoiceField(
                     key="sharing",
                     label=tr(t"library-sharing = Who can open it?"),
                     required=False,
                     options=(
-                        sl.forms.ChoiceOption("private", tr(t"library-private = Only me"), "private"),
-                        sl.forms.ChoiceOption("link", tr(t"library-link = Anyone with the link"), "link"),
+                        ui.forms.ChoiceOption("private", tr(t"library-private = Only me"), "private"),
+                        ui.forms.ChoiceOption("link", tr(t"library-link = Anyone with the link"), "link"),
                     ),
                 ),
             ),
         )
         nodes.append(
-            sl.action_row(
+            ui.action_row(
                 self.collections
                 and not self.detail
-                and sl.form_trigger(create.title, create, key="new", on_submit=self._create),
+                and ui.form_trigger(create.title, create, key="new", on_submit=self._create),
                 (self.detail is not None or not self.target)
-                and sl.action(
+                and ui.action(
                     tr(t"library-back = Back")
                     if self.detail
                     else tr(t"library-saved = Bookmarks")

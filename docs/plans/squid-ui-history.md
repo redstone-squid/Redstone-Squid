@@ -7,8 +7,8 @@ what an edit means and gives each child a recorder or a set of controls.
 
 ## Choose what to record
 
-Use `sl.history(limit=20)` on a component class for a stack per instance.
-Create an `sl.History()` directly to share a stack.
+Use `ui.history(limit=20)` on a component class for a stack per instance.
+Create an `ui.History()` directly to share a stack.
 
 | What should Undo restore? | Recording | Conflict check |
 | --- | --- | --- |
@@ -16,8 +16,8 @@ Create an `sl.History()` directly to share a stack.
 | Selected local values | A recorder from `project` or `track` | Current values match the recorded result |
 | A saved edit | `history.accept_committed(...)` | Application checks authority and revisions |
 
-A stack and a projection both implement `sl.runtime.HistoryRecorder`.
-Pass one to `sl.action`, `sl.form_trigger` or a [command](../../packages/squid-ui/README.md#passing-interactions-to-components).
+A stack and a projection both implement `ui.runtime.HistoryRecorder`.
+Pass one to `ui.action`, `ui.form_trigger` or a [command](../../packages/squid-ui/README.md#passing-interactions-to-components).
 A form records the accepted submission. Opening it or asking the user to
 retry leaves history alone. Reserve at most one entry per stack per action.
 
@@ -65,7 +65,7 @@ self.answers = wizard.track(
 )
 
 # In the choice editor's layout
-sl.action("Use choices", self.save_options, key="save-options", record=self.answers)
+ui.action("Use choices", self.save_options, key="save-options", record=self.answers)
 ```
 
 Restoration assigns state directly and skips transition callbacks.
@@ -82,28 +82,28 @@ successful UI action, use `event.transaction.after_commit(lambda _: self.history
 
 ## Bind a toolbar
 
-Use `sl.history_actions(self.history)` for the default pair. Build
-`sl.HistoryControls` during render for custom buttons, availability,
+Use `ui.history_actions(self.history)` for the default pair. Build
+`ui.HistoryControls` during render for custom buttons, availability,
 serialization or feedback.
 
 ```python
 def render(self):
-    controls = sl.HistoryControls(
+    controls = ui.HistoryControls(
         self.history,
         enabled=lambda: not self.room.closed,
         on_result=self.report_review,
     )
-    return sl.action_row(
-        sl.action("Undo mine", controls.undo, key="undo", available=controls.undo.available),
-        sl.action("Redo mine", controls.redo, key="redo", available=controls.redo.available),
+    return ui.action_row(
+        ui.action("Undo mine", controls.undo, key="undo", available=controls.undo.available),
+        ui.action("Redo mine", controls.redo, key="redo", available=controls.redo.available),
         key="review",
     )
 ```
 
-Each direction exposes `label` and `available` and accepts an `sl.ActionEvent`.
+Each direction exposes `label` and `available` and accepts an `ui.ActionEvent`.
 A menu can call `await controls.undo(event)` directly. Pass the same binding
-to `sl.history_actions(controls, hide_unavailable=True)` to use stock buttons.
-`on_result` receives an `sl.HistoryEvent` with the original interaction,
+to `ui.history_actions(controls, hide_unavailable=True)` to use stock buttons.
+`on_result` receives an `ui.HistoryEvent` with the original interaction,
 `direction` and `result`. The [review panel](../../squid/bot/showcase/review.py)
 logs only applied changes.
 

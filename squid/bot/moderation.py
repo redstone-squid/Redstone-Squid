@@ -3,7 +3,7 @@
 from functools import partial
 from typing import Any, Self, override
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.actors import invocation_context
@@ -25,10 +25,11 @@ from squid.core.permissions.domain.catalogue import (
     REPORT_LIST,
 )
 from squid_i18n import Text
+from squid_ui.ext.discord import ChoiceEvent, Cog, CommandResult, Option, PressEvent, Request, ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
-type Node = sl.LayoutNode[ComponentsV2Target, AppRequest]
+type Node = ui.LayoutNode[ComponentsV2Target, AppRequest]
 
 QUEUES = {
     Queue.PENDING: tr(t"moderation-pending = Pending builds"),
@@ -62,14 +63,14 @@ def issues(item: ReviewItem) -> Text:
         notes.append(tr(t"moderation-match = Possible match with {ids}"))
     if build.submission_time:
         notes.insert(
-            0, Text(t"{sl.timestamp(build.submission_time.to_stdlib(), style=sl.semantic.TimeStyle.RELATIVE)}")
+            0, Text(t"{ui.timestamp(build.submission_time.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)}")
         )
     return Text.join(" · ", notes)
 
 
-class ReviewInbox(sd.Screen[None, Any, RedstoneSquid]):
-    policy = sd.ResponseSpec(audience="personal", timeout=900)
-    inbox: Inbox = sl.state(opaque=True)
+class ReviewInbox(Screen[None, Any, RedstoneSquid]):
+    policy = ResponseSpec(audience="personal", timeout=900)
+    inbox: Inbox = ui.state(opaque=True)
 
     def __init__(self, inbox: Inbox, grants: Grants):
         self.inbox = inbox
@@ -85,11 +86,11 @@ class ReviewInbox(sd.Screen[None, Any, RedstoneSquid]):
         actor = await request.client.actors.resolve(request)
         return cls(await request.client.application_for(actor).build_moderation.inbox(category), grants)
 
-    async def _change(self, event: sd.ChoiceEvent[RedstoneSquid]) -> None:
+    async def _change(self, event: ChoiceEvent[RedstoneSquid]) -> None:
         actor = await event.context.client.actors.resolve(event.context, refresh=True)
         self.inbox = await event.context.client.application_for(actor).build_moderation.inbox(Queue(event.selected[0]))
 
-    async def _move(self, step: int, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _move(self, step: int, event: PressEvent[RedstoneSquid]) -> None:
         actor = await event.context.client.actors.resolve(event.context, refresh=True)
         self.inbox = await event.context.client.application_for(actor).build_moderation.inbox(
             self.inbox.category, self.inbox.offset + step * PAGE_SIZE
@@ -103,11 +104,11 @@ class ReviewInbox(sd.Screen[None, Any, RedstoneSquid]):
             for q in Queue
             if (BUILD_SUBMISSION_VIEW_PENDING if q == Queue.PENDING else BUILD_SUBMISSION_EDIT) in self.grants
         ]
-        nodes: list[Node] = [sl.heading(Text(t"{QUEUES[inbox.category]} · {inbox.total}"))]
+        nodes: list[Node] = [ui.heading(Text(t"{QUEUES[inbox.category]} · {inbox.total}"))]
         if len(options) > 1:
             nodes.append(
-                sl.choices(
-                    *(sl.choice(QUEUES[q], key=q.value) for q in options),
+                ui.choices(
+                    *(ui.choice(QUEUES[q], key=q.value) for q in options),
                     selection=(inbox.category.value,),
                     key="queue",
                     on_change=self._change,
@@ -120,12 +121,12 @@ class ReviewInbox(sd.Screen[None, Any, RedstoneSquid]):
             subtitle = build_subtitle(build)
             if subtitle:
                 label += "\n" + truncate_display_text(subtitle.resolve(), 165)
-            nodes.append(sl.paragraph(f"#{key} · {label}"))
-            nodes.append(sl.note(issues(item)))
+            nodes.append(ui.paragraph(f"#{key} · {label}"))
+            nodes.append(ui.note(issues(item)))
             can_edit = BUILD_SUBMISSION_EDIT in self.grants and inbox.category != Queue.DUPLICATE
             nodes.append(
-                sl.action_row(
-                    sl.routed_action(
+                ui.action_row(
+                    ui.routed_action(
                         tr(t"moderation-open = Review")
                         if inbox.category == Queue.PENDING
                         else tr(t"moderation-view = Open build"),
@@ -133,18 +134,18 @@ class ReviewInbox(sd.Screen[None, Any, RedstoneSquid]):
                         key=f"view-{key}",
                     ),
                     can_edit
-                    and sl.routed_action(
+                    and ui.routed_action(
                         tr(t"moderation-edit = Edit"), edit_build.custom_id(build_id=key), key=f"edit-{key}"
                     ),
                     can_edit
                     and bool(build.extra_info.get("attachment_failures"))
-                    and sl.routed_action(
+                    and ui.routed_action(
                         tr(t"moderation-media-fix = Fix attachments"),
                         review_attachments.custom_id(build_id=key),
                         key=f"files-{key}",
                     ),
                     *(
-                        sl.routed_action(
+                        ui.routed_action(
                             tr(t"moderation-compare = Compare #{other}"),
                             MergePreview.open.custom_id(keep=other, duplicate=key),
                             key=f"compare-{key}-{other}",
@@ -155,19 +156,19 @@ class ReviewInbox(sd.Screen[None, Any, RedstoneSquid]):
                 )
             )
         if not inbox.items:
-            nodes.append(sl.note(tr(t"moderation-empty = Nothing to review here.")))
+            nodes.append(ui.note(tr(t"moderation-empty = Nothing to review here.")))
         paging = inbox.total > PAGE_SIZE
         nodes.append(
-            sl.action_row(
+            ui.action_row(
                 paging
-                and sl.action(CHROME.previous, partial(self._move, -1), key="previous", available=inbox.offset > 0),
+                and ui.action(CHROME.previous, partial(self._move, -1), key="previous", available=inbox.offset > 0),
                 paging
-                and sl.action(
+                and ui.action(
                     CHROME.next, partial(self._move, 1), key="next", available=inbox.offset + PAGE_SIZE < inbox.total
                 ),
-                sl.action(tr(t"moderation-refresh = Refresh"), partial(self._move, 0), key="refresh"),
+                ui.action(tr(t"moderation-refresh = Refresh"), partial(self._move, 0), key="refresh"),
                 REPORT_LIST in self.grants
-                and sl.routed_action(
+                and ui.routed_action(
                     tr(t"moderation-reports = Reports"), ReportInboxScreen.open.custom_id(), key="reports"
                 ),
             )
@@ -175,11 +176,11 @@ class ReviewInbox(sd.Screen[None, Any, RedstoneSquid]):
         return tuple(nodes)
 
 
-class MergePreview(sd.Screen[None, Any, RedstoneSquid]):
-    policy = sd.ResponseSpec(audience="personal", timeout=300)
-    pair: DuplicatePair = sl.state(opaque=True)
-    done: bool = sl.state(False)
-    cancelled: bool = sl.state(False)
+class MergePreview(Screen[None, Any, RedstoneSquid]):
+    policy = ResponseSpec(audience="personal", timeout=300)
+    pair: DuplicatePair = ui.state(opaque=True)
+    done: bool = ui.state(False)
+    cancelled: bool = ui.state(False)
 
     def __init__(self, pair: DuplicatePair):
         self.pair = pair
@@ -191,13 +192,13 @@ class MergePreview(sd.Screen[None, Any, RedstoneSquid]):
         actor = await request.client.actors.resolve(request, refresh=True)
         return cls(await request.client.application_for(actor).build_moderation.preview(keep, duplicate))
 
-    async def _swap(self, _event: sl.PressEvent[AppRequest]) -> None:
+    async def _swap(self, _event: ui.PressEvent[AppRequest]) -> None:
         self.pair = DuplicatePair(self.pair.duplicate, self.pair.keep)
 
-    async def _cancel(self, _event: sl.PressEvent[AppRequest]) -> None:
+    async def _cancel(self, _event: ui.PressEvent[AppRequest]) -> None:
         self.cancelled = True
 
-    async def _merge(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _merge(self, event: PressEvent[RedstoneSquid]) -> None:
         request = event.context
         await ensure_account(request)
         actor = await request.client.actors.resolve(request, refresh=True)
@@ -211,57 +212,57 @@ class MergePreview(sd.Screen[None, Any, RedstoneSquid]):
             labels.append(truncate_display_text(subtitle.resolve(), 180))
         if build.credits:
             labels.append(truncate_display_text(", ".join(c.name for c in build.credits), 450))
-        return sl.stack(sl.heading(heading, level=3), sl.paragraph("\n".join(labels)))
+        return ui.stack(ui.heading(heading, level=3), ui.paragraph("\n".join(labels)))
 
     @override
     def render(self) -> tuple[Node, ...]:
         keep, duplicate = self.pair.keep.id, self.pair.duplicate.id
         if self.cancelled:
-            return (sl.note(tr(t"moderation-cancelled = Merge cancelled.")),)
-        view = sl.routed_action(
+            return (ui.note(tr(t"moderation-cancelled = Merge cancelled.")),)
+        view = ui.routed_action(
             tr(t"moderation-inspect = Open #{keep}"),
             BuildBrowseScreen.open_detail.custom_id(build_id=keep),
             key="inspect",
         )
         if self.done:
             return (
-                sl.status(tr(t"moderation-merged = Merged #{duplicate} into #{keep}."), tone=sl.Tone.SUCCESS),
-                sl.action_row(view),
+                ui.status(tr(t"moderation-merged = Merged #{duplicate} into #{keep}."), tone=ui.Tone.SUCCESS),
+                ui.action_row(view),
             )
         return (
-            sl.heading(tr(t"moderation-pair = Compare builds")),
+            ui.heading(tr(t"moderation-pair = Compare builds")),
             self._summary(self.pair.keep, tr(t"moderation-keep = Keep #{keep}")),
             self._summary(self.pair.duplicate, tr(t"moderation-remove = Withdraw #{duplicate}")),
-            sl.action_row(
+            ui.action_row(
                 view,
-                sl.routed_action(
+                ui.routed_action(
                     tr(t"moderation-duplicate-open = Open #{duplicate}"),
                     BuildBrowseScreen.open_detail.custom_id(build_id=duplicate),
                     key="inspect-duplicate",
                 ),
             ),
-            sl.note(
+            ui.note(
                 tr(
                     t"moderation-warning = Copies credits to #{keep}, including creator edit access. Files and history stay on each build."
                 )
             ),
-            sl.action_row(
-                sl.action(
-                    tr(t"moderation-confirm = Merge into #{keep}"), self._merge, tone=sl.Tone.DANGER, key="merge"
+            ui.action_row(
+                ui.action(
+                    tr(t"moderation-confirm = Merge into #{keep}"), self._merge, tone=ui.Tone.DANGER, key="merge"
                 ),
-                sl.action(tr(t"moderation-swap = Swap builds"), self._swap, key="swap"),
-                sl.action(tr(t"moderation-cancel = Cancel"), self._cancel, key="cancel"),
+                ui.action(tr(t"moderation-swap = Swap builds"), self._swap, key="swap"),
+                ui.action(tr(t"moderation-cancel = Cancel"), self._cancel, key="cancel"),
             ),
         )
 
 
-class Moderation(sd.Cog[RedstoneSquid]):
+class Moderation(Cog[RedstoneSquid]):
     @sd.command(
         name=tr(t"command-review-name = review"),
         description=tr(t"command-review-help = Review pending builds and catalogue issues"),
         defer="private",
     )
-    async def review(self, request: sd.Request[Self, RedstoneSquid]) -> sd.CommandResult:
+    async def review(self, request: Request[Self, RedstoneSquid]) -> CommandResult:
         return await ReviewInbox.open(request)
 
     @sd.command(
@@ -269,16 +270,16 @@ class Moderation(sd.Cog[RedstoneSquid]):
         description=tr(t"command-merge-help = Compare published builds before merging a duplicate"),
         defer="private",
         options={
-            "keep": sd.Option(
+            "keep": Option(
                 name=tr(t"command-merge-keep = keep"), description=tr(t"command-merge-keep-help = Build ID to keep")
             ),
-            "duplicate": sd.Option(
+            "duplicate": Option(
                 name=tr(t"command-merge-duplicate = duplicate"),
                 description=tr(t"command-merge-duplicate-help = Build ID to withdraw"),
             ),
         },
     )
-    async def merge(self, request: sd.Request[Self, RedstoneSquid], keep: int, duplicate: int) -> sd.CommandResult:
+    async def merge(self, request: Request[Self, RedstoneSquid], keep: int, duplicate: int) -> CommandResult:
         return await MergePreview.open(request, keep=keep, duplicate=duplicate)
 
 

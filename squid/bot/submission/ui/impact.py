@@ -5,7 +5,7 @@ from functools import partial
 from typing import Any, override
 from uuid import UUID
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.catalogue.build_records import BuildRecords
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
@@ -13,6 +13,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.i18n import tr
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_APPROVE
 from squid.core.records.application.preview import BuildProposal, RecordPreview
+from squid_ui.ext.discord import PressEvent, ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
@@ -25,17 +26,17 @@ class RecordImpact:
 
     def __init__(
         self,
-        open_tool: Callable[[sd.PressEvent, ImpactScreen], Awaitable[None]],
+        open_tool: Callable[[PressEvent, ImpactScreen], Awaitable[None]],
         load: Callable[[], Awaitable[RecordPreview]],
         *,
-        authorize: Callable[[sd.PressEvent], Awaitable[bool]] | None = None,
+        authorize: Callable[[PressEvent], Awaitable[bool]] | None = None,
     ) -> None:
         self.open_tool = open_tool
         self.load = load
         self.authorize = authorize
-        self.action = sl.action(self.label, sd.on_press(self.open), key="impact")
+        self.action = ui.action(self.label, sd.on_press(self.open), key="impact")
 
-    async def open(self, event: sd.PressEvent) -> None:
+    async def open(self, event: PressEvent) -> None:
         if self.authorize is not None and not await self.authorize(event):
             return
         await self.open_tool(event, ImpactScreen(self.load))
@@ -43,36 +44,36 @@ class RecordImpact:
     @classmethod
     def review_action(
         cls, build_id: int, *, submission: UUID | None = None, vote: int | None = None
-    ) -> sl.semantic.RoutedAction:
-        return sl.routed_action(
+    ) -> ui.semantic.RoutedAction:
+        return ui.routed_action(
             cls.label,
             review_impact.custom_id(build_id=build_id, submission=submission, vote=vote),
             key="impact",
         )
 
 
-class ImpactScreen(sd.Screen[None, Any, Any]):
+class ImpactScreen(Screen[None, Any, Any]):
     """Recompute while the associated draft or staged answers change."""
 
-    policy = sd.ResponseSpec(audience="personal", timeout=600, live_updates=True, max_messages=2)
+    policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, max_messages=2)
 
     def __init__(self, load: Callable[[], Awaitable[RecordPreview]]) -> None:
         self.load = load
 
-    @sl.resource
+    @ui.resource
     async def comparison(self) -> BuildRecords:
         return BuildRecords(await self.load())
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
-        heading = sl.heading(tr(t"record-impact-heading = If approved"))
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+        heading = ui.heading(tr(t"record-impact-heading = If approved"))
         match self.comparison.status:
-            case sl.resources.Ready(value=results):
+            case ui.resources.Ready(value=results):
                 return heading, results
-            case sl.resources.Failed():
-                return heading, sl.note(tr(t"record-impact-failed = Could not compare records. Reopen to retry."))
+            case ui.resources.Failed():
+                return heading, ui.note(tr(t"record-impact-failed = Could not compare records. Reopen to retry."))
             case _:
-                return heading, sl.status(tr(t"record-impact-loading = Comparing records…"))
+                return heading, ui.status(tr(t"record-impact-loading = Comparing records…"))
 
 
 @router.route("/impact/{build_id}")

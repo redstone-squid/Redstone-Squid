@@ -34,6 +34,7 @@ from squid.core.i18n import tr
 from squid.core.permissions.domain.catalogue import STARBOARD_BOARD_RECOUNT
 from squid_i18n import md_tr
 from squid_ui.content.text import Text
+from squid_ui.ext.discord import Cog, CommandResult, Option, Request
 
 if TYPE_CHECKING:
     import squid.bot.app
@@ -46,7 +47,7 @@ _MESSAGE_LINK = re.compile(
 )
 
 
-class RecountCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
+class RecountCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     """Recount the reactions on one vote card or starboard source message."""
 
     def __init__(self, bot: BotT, *, votes: VoteRecount, starboards: StarboardRecount) -> None:
@@ -62,7 +63,7 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         defer="private",
         description=tr(t"command-recount-help = Count the reactions on a vote or starboard message again."),
         options={
-            "message": sd.Option(
+            "message": Option(
                 name=tr(t"command-recount-message-name = message"),
                 description=tr(
                     t"command-recount-message-help = Link to a vote card, a starboard post, or the message it shows"
@@ -71,11 +72,11 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         },
     )
     @app_commands.guild_only()
-    async def recount(self, request: sd.Request[Self, BotT], message: str) -> sd.CommandResult:
+    async def recount(self, request: Request[Self, BotT], message: str) -> CommandResult:
         """Count the reactions on a vote or starboard message again."""
         return await self._recount(request, message)
 
-    async def _recount(self, request: sd.Request[Self, BotT], message: str) -> sd.CommandResult:
+    async def _recount(self, request: Request[Self, BotT], message: str) -> CommandResult:
         guild = request.guild
         assert guild is not None
 
@@ -88,7 +89,7 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
 
     @sd.context_menu(name=to_locale_str(tr(t"command-recount-context = Recount reactions")), defer="private")
     @app_commands.guild_only()
-    async def recount_message(self, request: sd.Request[Self, BotT], message: discord.Message) -> sd.CommandResult:
+    async def recount_message(self, request: Request[Self, BotT], message: discord.Message) -> CommandResult:
         """Recount the selected message through the same authorization and rate limits."""
         return await self._recount(request, message.jump_url)
 

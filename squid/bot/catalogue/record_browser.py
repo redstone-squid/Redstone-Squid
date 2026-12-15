@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING, override
 
 from discord.utils import format_dt
 
-import squid_ui as sl
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.build_records import history_action
 from squid.bot.catalogue.record_display import BuildOpener, RecordResults, record_result_line
@@ -27,31 +27,31 @@ if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
 
 
-class RecordSource(sl.sources.OffsetSource[PublicRecordSummary]):
+class RecordSource(ui.sources.OffsetSource[PublicRecordSummary]):
     def __init__(self, client: RedstoneSquid, version_scope: RecordVersionShortcut) -> None:
         self._client = client
         self._filters = RecordListFilters(version_scope=version_scope)
 
     async def locate(
         self, key: str, identity: Callable[[PublicRecordSummary], str], size: int
-    ) -> sl.sources.Position | None:
+    ) -> ui.sources.Position | None:
         offset = await self._client.current_application().public_records.catalogue_offset(
             int(key), filters=self._filters
         )
-        return None if offset is None else sl.sources.Position(offset=offset // size * size)
+        return None if offset is None else ui.sources.Position(offset=offset // size * size)
 
     @override
-    async def read(self, offset: int, limit: int) -> sl.sources.Slice[PublicRecordSummary]:
+    async def read(self, offset: int, limit: int) -> ui.sources.Slice[PublicRecordSummary]:
         page = await self._client.current_application().public_records.list_page(
             selector=PageSelector(offset=offset),
             page_size=limit,
             sort=RecordListSort.CATALOGUE,
             filters=self._filters,
         )
-        return sl.sources.Slice(page.items, page.total)
+        return ui.sources.Slice(page.items, page.total)
 
 
-class RecordSession(sp.BrowseSession[PublicRecordSummary]):
+class RecordSession(widgets.BrowseSession[PublicRecordSummary]):
     @computed
     def labels(self) -> dict[int, str]:
         """Keep qualifiers visible and identify ambiguous names on this page."""
@@ -82,18 +82,18 @@ def record_browser(
     open_build: BuildOpener,
     *,
     version_scope: RecordVersionShortcut,
-) -> sp.Browser[PublicRecordSummary, ComponentsV2Target, AppRequest]:
+) -> widgets.Browser[PublicRecordSummary, ComponentsV2Target, AppRequest]:
     """Keep the selected record available while its holder is opened in the catalogue."""
 
     def detail(record: PublicRecordSummary) -> AppNode:
         details: list[AppNode] = []
         if record.metrics or record.holders:
-            details.append(sl.paragraph(record_result_line(record)).truncate())
+            details.append(ui.paragraph(record_result_line(record)).truncate())
         if record.changed_at is not None:
             changed_at = format_dt(record.changed_at, style="R")
-            details.append(sl.note(md_tr(t"record-browse-changed = Changed {changed_at}")))
+            details.append(ui.note(md_tr(t"record-browse-changed = Changed {changed_at}")))
         if record.refresh_pending:
-            details.append(sl.note(tr(t"record-browse-pending = Newer inputs are waiting to be checked.")))
+            details.append(ui.note(tr(t"record-browse-pending = Newer inputs are waiting to be checked.")))
         return RecordResults(
             record.catalogue_name.formal,
             record.criterion,
@@ -103,7 +103,7 @@ def record_browser(
             release=record.release.name(record.edition) if record.release else None,
             details=(
                 *details,
-                sl.actions(
+                ui.actions(
                     history_action(record.record_id, record.release),
                     follow_control(
                         SubscriptionTarget(
@@ -119,15 +119,15 @@ def record_browser(
     session = RecordSession(
         RecordSource(client, version_scope),
         identity=lambda record: str(record.record_id),
-        pagination=sl.pages.numbered(size=CATALOGUE_PAGE_SIZE, adjustable=True, maximum=MAX_CATALOGUE_PAGE_SIZE),
+        pagination=ui.pages.numbered(size=CATALOGUE_PAGE_SIZE, adjustable=True, maximum=MAX_CATALOGUE_PAGE_SIZE),
     )
-    return sp.Browser(
+    return widgets.Browser(
         session,
         key="records",
         label=session.label,
         summary=lambda record: catalogue_row(session.label(record), record_result_line(record)),
         detail=detail,
-        overflow=sp.PageOverflow.KEEP,
+        overflow=widgets.PageOverflow.KEEP,
         title=tr(t"record-browse-title = Records"),
         empty=tr(t"record-browse-empty = No published records are available."),
     )

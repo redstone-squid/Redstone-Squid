@@ -33,13 +33,14 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.settings.application.edits import RUNTIME_EDIT, RUNTIME_TARGET
 from squid_i18n import Text, TextLike, md_tr
+from squid_ui.ext.discord import Cog, CommandResult, Option, Request
 from squid_ui.ext.discord.commands import to_locale_str
 
 if TYPE_CHECKING:
     import squid.bot.app
 
 
-class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
+class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     """Cog for admin commands."""
 
     def __init__(self, bot: BotT):
@@ -52,7 +53,7 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         name=tr(t"command-tags-name = tags"),
         description=tr(t"command-tags-help = Browse, propose, and moderate build tags"),
     )
-    async def tags_workspace(self, request: sd.Request[Self, BotT]) -> TagsScreen:
+    async def tags_workspace(self, request: Request[Self, BotT]) -> TagsScreen:
         """Open the tag library, with the moderation and alias tabs the user's grants allow."""
         nodes = (
             TAG_PROPOSAL_LIST,
@@ -87,9 +88,7 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         defer="private",
         default_permissions=discord.Permissions(manage_messages=True),
     )
-    async def archive_message_context(
-        self, request: sd.Request[Self, BotT], message: discord.Message
-    ) -> sd.CommandResult:
+    async def archive_message_context(self, request: Request[Self, BotT], message: discord.Message) -> CommandResult:
         """Select a message to move with /paste in another channel."""
         await enforce(request, MESSAGE_ARCHIVE_CREATE)
         if request.guild is None or message.guild != request.guild:
@@ -106,7 +105,7 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     )
     @app_commands.default_permissions(manage_messages=True)
     @app_commands.guild_only()
-    async def paste(self, request: sd.Request[Self, BotT]) -> sd.CommandResult:
+    async def paste(self, request: Request[Self, BotT]) -> CommandResult:
         """Move the caller's selected message within the same server.
 
         Selections last until used, replaced, or the bot restarts.
@@ -185,20 +184,20 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         description=tr(t"command-runtime-settings-help = View or change global runtime settings"),
         defer="private",
         options={
-            "setting": sd.Option(
+            "setting": Option(
                 name=tr(t"command-runtime-settings-setting-name = setting"),
                 description=tr(
                     t"command-runtime-settings-setting-help = Choose a setting by name. Omit to list settings and current values."
                 ),
                 autocomplete=suggests("runtime_setting_names"),
             ),
-            "value": sd.Option(
+            "value": Option(
                 name=tr(t"command-runtime-settings-value-name = value"),
                 description=tr(
                     t"command-runtime-settings-value-help = New JSON value, such as true or 0.25. Omit to inspect the setting."
                 ),
             ),
-            "revision": sd.Option(
+            "revision": Option(
                 name=tr(t"command-runtime-settings-revision-name = revision"),
                 description=tr(
                     t"command-runtime-settings-revision-help = Optional revision from the settings snapshot to prevent overwriting newer changes."
@@ -208,34 +207,34 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     )
     async def runtime_settings_slash(
         self,
-        request: sd.Request[Self, BotT],
+        request: Request[Self, BotT],
         setting: str | None = None,
         value: str | None = None,
         revision: int | None = None,
-    ) -> sd.CommandResult:
+    ) -> CommandResult:
         return await self._runtime_settings(request, setting, value=value, revision=revision)
 
     @sd.prefix_command(name="runtime-settings")
     @requires(SETTINGS_RUNTIME_VIEW, SETTINGS_RUNTIME_EDIT, mode="any")
     async def runtime_settings(
         self,
-        request: sd.Request[Self, BotT],
+        request: Request[Self, BotT],
         setting: str | None = None,
         *,
         value: str | None = None,
         revision: int | None = None,
-    ) -> sd.CommandResult:
+    ) -> CommandResult:
         """View or change global runtime settings with JSON values."""
         return await self._runtime_settings(request, setting, value=value, revision=revision)
 
     async def _runtime_settings(
         self,
-        request: sd.Request[Self, BotT],
+        request: Request[Self, BotT],
         setting: str | None = None,
         *,
         value: str | None = None,
         revision: int | None = None,
-    ) -> sd.CommandResult:
+    ) -> CommandResult:
         """Inspect settings or change one using a JSON value, e.g. welcome_forward_chance 0.25.
 
         Booleans use true/false; build_log_channel_ids accepts an array of IDs.
@@ -307,7 +306,7 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
 
     @sd.prefix_command(name="s", hidden=True)
     @commands.is_owner()
-    async def sync(self, request: sd.Request[Self, BotT], guilds: Greedy[discord.Object], spec: Literal["~", "*", "^"] | None = None) -> sd.CommandResult:  # fmt: skip
+    async def sync(self, request: Request[Self, BotT], guilds: Greedy[discord.Object], spec: Literal["~", "*", "^"] | None = None) -> CommandResult:  # fmt: skip
         """Sync application commands; see docs/operator-commands.md for scope flags."""
         tree = self.bot.tree
         if not guilds:
@@ -349,7 +348,7 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
 
     @sd.prefix_command(name="gdb", hidden=True)
     @commands.is_owner()
-    async def get_sheets_link(self, request: sd.Request[Self, BotT]) -> sd.CommandResult:
+    async def get_sheets_link(self, request: Request[Self, BotT]) -> CommandResult:
         """Sends the google sheets link"""
         return link_node(
             tr(t"admin-build-spreadsheet = Build spreadsheet"),

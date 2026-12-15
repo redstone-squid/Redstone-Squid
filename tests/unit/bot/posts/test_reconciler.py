@@ -11,7 +11,7 @@ from typing import Any, cast, override
 import discord
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.app import MessageLookup
 from squid.bot.posts.reconciler import PostReconciler
@@ -157,7 +157,7 @@ class FakeRenderer:
                 channel_id=channel.id,
                 guild_id=GUILD,
                 surface="build_card",
-                payload=sd.rendering.render_static([sl.paragraph("card")]),
+                payload=sd.rendering.render_static([ui.paragraph("card")]),
             )
             for channel in self.channels
         ]

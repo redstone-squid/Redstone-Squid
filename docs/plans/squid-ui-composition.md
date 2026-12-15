@@ -13,11 +13,11 @@ keeps the editor body and puts its own actions beside Save or Back.
 ```python
 def layout(self, view):
     return view.render(
-        footer=sl.action_row(
+        footer=ui.action_row(
             view.save(),
             view.back(),
-            *sl.history_actions(self.history, hide_unavailable=True),
-            sl.action("Cancel", self.cancel, key="cancel"),
+            *ui.history_actions(self.history, hide_unavailable=True),
+            ui.action("Cancel", self.cancel, key="cancel"),
             key="draft",
         )
     )
@@ -25,10 +25,10 @@ def layout(self, view):
 
 | Widget | Read | Build |
 | --- | --- | --- |
-| `sp.Tabs` | `current.key` and `content` | `select(key)`, `menu()` or the adaptive `render()` |
-| `sp.Decision`, `sp.confirm` | `prompt`, keyed `options` and `selected` | `choose(key)` for each option |
-| `sp.Editor` | `values`, `dirty_sections` and `issues` | `edit(key)`, `save()`, `back()` or `render(footer=...)` |
-| `sp.Wizard` | `steps`, `current`, live `answers` and `answered` | `primary()`, `back()`, `goto(key)`, `finish()` or `render(footer=...)` |
+| `widgets.Tabs` | `current.key` and `content` | `select(key)`, `menu()` or the adaptive `render()` |
+| `widgets.Decision`, `widgets.confirm` | `prompt`, keyed `options` and `selected` | `choose(key)` for each option |
+| `widgets.Editor` | `values`, `dirty_sections` and `issues` | `edit(key)`, `save()`, `back()` or `render(footer=...)` |
+| `widgets.Wizard` | `steps`, `current`, live `answers` and `answered` | `primary()`, `back()`, `goto(key)`, `finish()` or `render(footer=...)` |
 
 Use these builders for machine actions. They preserve key scopes, form
 prefill and route encoding. A `RouteDriver` layout must use routable
@@ -41,7 +41,7 @@ Cancel button above in mounted layouts.
 - [Access management](../../squid/bot/access_view.py) and [starboard](../../squid/bot/starboard/screen.py)
   keep one pending decision with the target and expected revision. A
   decision accepts one verdict. Check authority and revisions at the write.
-  For a private challenge before an action, use `sp.guards.confirm`.
+  For a private challenge before an action, use `widgets.guards.confirm`.
 - An editor offers Save for a dirty draft in explicit commit mode. Issues
   disable it. An open nested section offers Back. Absent controls return
   `None` and an action row omits them.
@@ -51,20 +51,20 @@ Cancel button above in mounted layouts.
 
 ## Share a selection
 
-Keep an `sp.Selection` or use `picker.selection` from `sp.SearchPicker`.
+Keep an `widgets.Selection` or use `picker.selection` from `widgets.SearchPicker`.
 For example, a row of shortcuts can edit the same ordered picks as a menu.
 
 ```python
 def shortcuts(self, items):
     controls = self.picker.selection.controls(items, revision=lambda: self.results_version)
-    return sl.actions(
-        *(sl.action(item.name, controls.toggle(key), key=key) for key, item in controls.visible.items()),
+    return ui.actions(
+        *(ui.action(item.name, controls.toggle(key), key=key) for key, item in controls.visible.items()),
         key="shortcuts",
         overflow="menu",
     )
 ```
 
-For a controlled `sl.choices` menu, pass `selection=controls.selected` and
+For a controlled `ui.choices` menu, pass `selection=controls.selected` and
 `on_change=controls.change`. Take minimum and maximum from `controls.bounds`
 and omit the menu at zero capacity. A change replaces visible picks and
 keeps picks on other pages. A single selection replaces globally.
@@ -79,15 +79,15 @@ also checks the option window and owns staging, rival groups and validation.
 
 ## Browse a collection
 
-Supply `toolbar=` on `sp.Browser` to replace detail navigation. The
+Supply `toolbar=` on `widgets.Browser` to replace detail navigation. The
 [catalogue](../../squid/bot/catalogue/browse.py) takes Back to the parent
 screen. To return to the overview, bind `back` directly.
 
 ```python
 def toolbar(view):
-    return sl.action_row(
+    return ui.action_row(
         *view.item_steps(),
-        sl.action("All records", view.back, key="overview"),
+        ui.action("All records", view.back, key="overview"),
         key="detail",
     )
 ```
@@ -101,7 +101,7 @@ ignores superseded commands. Check `view.current` before your own side effects.
 
 ## Pass behavior to a child
 
-Use [`sl.command`](../../packages/squid-ui/README.md#passing-interactions-to-components)
+Use [`ui.command`](../../packages/squid-ui/README.md#passing-interactions-to-components)
 to package admission, concurrency, feedback and recording with a callback.
 The child chooses the label, key and placement. To share undo and redo
 between a widget and a separate child, give both the same

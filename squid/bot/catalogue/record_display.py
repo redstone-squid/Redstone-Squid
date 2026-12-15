@@ -5,7 +5,7 @@ from dataclasses import KW_ONLY, dataclass
 from functools import partial
 from typing import override
 
-import squid_ui as sl
+import squid_ui as ui
 from squid.bot.catalogue.build_label import build_label
 from squid.bot.catalogue.build_records import HOLDER_LIMIT
 from squid.bot.routes import AppNode, AppRequest
@@ -19,7 +19,7 @@ from squid.core.vocabulary import BUILD_KINDS, VERSION_SCOPES
 from squid_i18n import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
-type BuildOpener = Callable[[int, sl.PressEvent[AppRequest]], Awaitable[None]]
+type BuildOpener = Callable[[int, ui.PressEvent[AppRequest]], Awaitable[None]]
 
 
 def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> Text:
@@ -34,7 +34,7 @@ def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> Text:
         RecordCriterion.FASTEST_SMALLEST: (volume, timing),
         RecordCriterion.SMALLEST_FASTEST: (timing, volume),
     }
-    parts: list[sl.TextLike] = [m.display for m in measures.get(record.criterion, ()) if m is not None]
+    parts: list[ui.TextLike] = [m.display for m in measures.get(record.criterion, ()) if m is not None]
     holders = record.holders
     ids = record.holder_build_ids
     if len(ids) > 1:
@@ -58,7 +58,7 @@ def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> Text:
 
 
 @dataclass(frozen=True, slots=True)
-class RecordResults(sl.StatelessComponent[ComponentsV2Target, AppRequest]):
+class RecordResults(ui.StatelessComponent[ComponentsV2Target, AppRequest]):
     """Record details shared by published records and search results."""
 
     heading: FormalHeading
@@ -66,7 +66,7 @@ class RecordResults(sl.StatelessComponent[ComponentsV2Target, AppRequest]):
     holders: Sequence[int]
     open_build: BuildOpener
     _: KW_ONLY
-    render_line: Callable[[str], sl.TextLike] = sl.plain
+    render_line: Callable[[str], ui.TextLike] = ui.plain
     build_kind: BuildKind | None = None
     release: str | None = None
     current_holder: int | None = None
@@ -75,24 +75,24 @@ class RecordResults(sl.StatelessComponent[ComponentsV2Target, AppRequest]):
     @override
     def render(self) -> AppNode:
         scope = self.release or VERSION_SCOPES[RecordVersionShortcut.ALL_TIME]
-        return sl.section(
-            sl.paragraph(self.render_line(self.heading.second_line)) if self.heading.second_line else None,
-            sl.note(Text(t"{BUILD_KINDS[self.build_kind]} · {scope}") if self.build_kind else scope),
-            sl.paragraph(_comparison_rule(self.criterion)),
+        return ui.section(
+            ui.paragraph(self.render_line(self.heading.second_line)) if self.heading.second_line else None,
+            ui.note(Text(t"{BUILD_KINDS[self.build_kind]} · {scope}") if self.build_kind else scope),
+            ui.paragraph(_comparison_rule(self.criterion)),
             *self.details,
             *self._holder_controls(),
-            title=sl.heading(self.render_line(self.heading.first_line)),
+            title=ui.heading(self.render_line(self.heading.first_line)),
         )
 
     def _holder_controls(self) -> list[AppNode]:
         if not self.holders:
-            return [sl.note(tr(t"record-browse-no-holders = No build holds this record yet."))]
+            return [ui.note(tr(t"record-browse-no-holders = No build holds this record yet."))]
 
         nodes: list[AppNode] = []
         if len(self.holders) > 1 and self.criterion is not RecordCriterion.FRONTIER:
-            nodes.append(sl.note(tr(t"search-grouped-tied-holders = Builds sharing this record")))
+            nodes.append(ui.note(tr(t"search-grouped-tied-holders = Builds sharing this record")))
         actions = [
-            sl.action(
+            ui.action(
                 tr(t"record-browse-open-holder = Open build #{build_id!s}"),
                 partial(self.open_build, build_id),
                 key=f"holder-{build_id}",
@@ -101,11 +101,11 @@ class RecordResults(sl.StatelessComponent[ComponentsV2Target, AppRequest]):
             if build_id != self.current_holder
         ]
         if actions:
-            nodes.append(sl.actions(*actions, key="record-holders", overflow="menu"))
+            nodes.append(ui.actions(*actions, key="record-holders", overflow="menu"))
         return nodes
 
 
-def _comparison_rule(criterion: RecordCriterion) -> sl.TextLike:
+def _comparison_rule(criterion: RecordCriterion) -> ui.TextLike:
     match criterion:
         case RecordCriterion.FRONTIER:
             return tr(

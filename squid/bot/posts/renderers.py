@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, final, override
 
 import discord
 
-import squid_ui as sl
+import squid_ui as ui
 from squid.bot.i18n import publication_localization
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.bot.submission.build_card import render_build_card
@@ -49,19 +49,19 @@ class BuildCardRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         from squid.bot.catalogue.browse import BuildCreatorsScreen
         from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
 
-        actions = sl.actions(
+        actions = ui.actions(
             bool(build.credits)
-            and sl.routed_action(
+            and ui.routed_action(
                 tr(t"build-post-creators = Creators"),
                 BuildCreatorsScreen.open.custom_id(build_id=build.id),
                 key="creators",
             ),
-            sl.routed_action(
+            ui.routed_action(
                 tr(t"build-post-versions = Versions"),
                 BuildVersionsScreen.open.custom_id(build_id=build.id),
                 key="versions",
             ),
-            sl.routed_action(
+            ui.routed_action(
                 tr(t"build-post-report = Report"),
                 BuildReportScreen.open.custom_id(build_id=build.id),
                 key="report",

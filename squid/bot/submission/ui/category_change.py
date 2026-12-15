@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable, Mapping
 from typing import TYPE_CHECKING, Literal, Self, override
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.edit_controller import EditController
 from squid.bot.routes import AppRequest, AppRoutes
@@ -19,6 +19,7 @@ from squid.core.edits.domain import EditValues, RevisionConflictError
 from squid.core.i18n import tr
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECLASSIFY
 from squid_i18n import Text
+from squid_ui.ext.discord import PressEvent, ResponseSpec, Screen, ScreenNode, SessionSpec
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
@@ -26,12 +27,12 @@ if TYPE_CHECKING:
 router = AppRoutes()
 
 
-class BuildCategoryEditor(sd.Screen[int]):
+class BuildCategoryEditor(Screen[int]):
     """Choose a destination, enter any known subtype facts, then confirm."""
 
-    policy = sd.ResponseSpec(audience="personal", timeout=600, session=sd.SessionSpec("build-category"))
-    change: BuildCategoryChange | None = sl.state(None)
-    conflict: bool = sl.state(False)
+    policy = ResponseSpec(audience="personal", timeout=600, session=SessionSpec("build-category"))
+    change: BuildCategoryChange | None = ui.state(None)
+    conflict: bool = ui.state(False)
 
     def __init__(
         self,
@@ -62,31 +63,31 @@ class BuildCategoryEditor(sd.Screen[int]):
         return cls(build, client, actor, refresh)
 
     @override
-    def render(self) -> tuple[sd.ScreenNode, ...]:
+    def render(self) -> tuple[ScreenNode, ...]:
         if self.outcome is not None:
-            return (sl.status(tr(t"build-category-saved = Build kind changed.")),)
+            return (ui.status(tr(t"build-category-saved = Build kind changed.")),)
         current = self.build.category.value
         build_id = self.build.id
         change = self.change
         saved = Text.join("\n", (tr(t"build-category-current = Current build kind: {current}"), *_facts(self.build)))
-        nodes: list[sd.ScreenNode] = [
-            sl.heading(tr(t"build-category-heading = Change build kind for build #{build_id}")),
-            sl.paragraph(saved),
+        nodes: list[ScreenNode] = [
+            ui.heading(tr(t"build-category-heading = Change build kind for build #{build_id}")),
+            ui.paragraph(saved),
         ]
         if self.conflict:
             nodes.append(
-                sl.status(
+                ui.status(
                     tr(
                         t"build-category-conflict = This build changed. Open the build kind editor again to review the latest build."
                     ),
-                    tone=sl.Tone.WARNING,
+                    tone=ui.Tone.WARNING,
                 )
             )
-            return (sl.section(*nodes, accent=None),)
+            return (ui.section(*nodes, accent=None),)
         nodes.append(
-            sl.choices(
+            ui.choices(
                 *(
-                    sl.choice(category.value, key=category.value)
+                    ui.choice(category.value, key=category.value)
                     for category in BuildCategory
                     if category is not self.build.category
                 ),
@@ -100,7 +101,7 @@ class BuildCategoryEditor(sd.Screen[int]):
             destination = change.category.value
             staged = change.target(self.build)
             nodes.append(
-                sl.paragraph(
+                ui.paragraph(
                     Text.join(
                         "\n",
                         (
@@ -111,7 +112,7 @@ class BuildCategoryEditor(sd.Screen[int]):
                 )
             )
             nodes.append(
-                sl.paragraph(
+                ui.paragraph(
                     tr(
                         t"build-category-preserved = The build ID, credits, links, overall dimensions, and tags carry over. "
                         t"Facts specific to the old build kind stay in edit history."
@@ -121,35 +122,35 @@ class BuildCategoryEditor(sd.Screen[int]):
             controls = []
             if isinstance(staged, Door | Extender):
                 controls.append(
-                    sl.action(
+                    ui.action(
                         tr(t"build-category-edit-details = Edit new details"), sd.on_press(self._details), key="details"
                     )
                 )
             if isinstance(staged, Door):
                 controls.append(
-                    sl.action(
+                    ui.action(
                         tr(t"build-category-edit-timings = Edit door timings"),
                         sd.on_press(self._timings),
                         key="timings",
                     )
                 )
             controls.append(
-                sl.action(
+                ui.action(
                     tr(t"build-category-confirm = Change build kind"),
                     sd.on_press(self._apply),
                     key="confirm",
-                    tone=sl.Tone.WARNING,
+                    tone=ui.Tone.WARNING,
                 )
             )
-            nodes.append(sl.actions(*controls, key="category-actions", overflow="menu"))
-        return (sl.section(*nodes, accent=None),)
+            nodes.append(ui.actions(*controls, key="category-actions", overflow="menu"))
+        return (ui.section(*nodes, accent=None),)
 
-    async def _choose(self, event: sl.ChoiceEvent) -> None:
+    async def _choose(self, event: ui.ChoiceEvent) -> None:
         category = BuildCategory(event.selected[0])
         if category is not self.build.category and (self.change is None or self.change.category is not category):
             self.change = BuildCategoryChange(category=category)
 
-    async def _details(self, event: sd.PressEvent) -> None:
+    async def _details(self, event: PressEvent) -> None:
         base = self.change
         if base is None:
             return
@@ -159,13 +160,13 @@ class BuildCategoryEditor(sd.Screen[int]):
             assert isinstance(staged, Door)
             width, height, depth = staged.door_dimensions
             fields = (
-                sl.forms.ChoiceField(
+                ui.forms.ChoiceField(
                     key="orientation",
                     label=tr(t"submissions-application-forms-door-orientation = Door type"),
                     required=False,
                     default=door.orientation,
                     options=tuple(
-                        sl.forms.ChoiceOption(value, value, value) for value in ("Door", "Skydoor", "Trapdoor")
+                        ui.forms.ChoiceOption(value, value, value) for value in ("Door", "Skydoor", "Trapdoor")
                     ),
                 ),
                 _size_field("width", tr(t"expandable-size-width = Opening width"), width),
@@ -173,7 +174,7 @@ class BuildCategoryEditor(sd.Screen[int]):
                 _size_field("depth", tr(t"expandable-size-depth = Opening depth"), depth),
             )
 
-            async def submitted(event: sl.SubmitEvent) -> None:
+            async def submitted(event: ui.SubmitEvent) -> None:
                 if self.change != base:
                     return
                 values = event.values
@@ -192,13 +193,13 @@ class BuildCategoryEditor(sd.Screen[int]):
         elif base.category is BuildCategory.EXTENDER:
             extender = base.extender or ExtenderChanges()
             fields = (
-                sl.forms.ChoiceField(
+                ui.forms.ChoiceField(
                     key="orientation",
                     label=tr(t"submissions-application-forms-movement-orientation = Direction"),
                     required=False,
                     default=extender.orientation,
                     options=tuple(
-                        sl.forms.ChoiceOption(value, value, value) for value in ("Horizontal", "Upward", "Downward")
+                        ui.forms.ChoiceOption(value, value, value) for value in ("Horizontal", "Upward", "Downward")
                     ),
                 ),
                 _size_field(
@@ -218,7 +219,7 @@ class BuildCategoryEditor(sd.Screen[int]):
                 ),
             )
 
-            async def submitted(event: sl.SubmitEvent) -> None:
+            async def submitted(event: ui.SubmitEvent) -> None:
                 if self.change == base:
                     self.change = BuildCategoryChange(
                         category=base.category, extender=ExtenderChanges.model_validate(event.values)
@@ -227,12 +228,12 @@ class BuildCategoryEditor(sd.Screen[int]):
         else:
             return
         await event.present_form(
-            sl.forms.FormSpec(tr(t"build-category-new-details = New build kind details"), fields),
+            ui.forms.FormSpec(tr(t"build-category-new-details = New build kind details"), fields),
             key="category-details",
             on_submit=submitted,
         )
 
-    async def _timings(self, event: sd.PressEvent) -> None:
+    async def _timings(self, event: PressEvent) -> None:
         base = self.change
         if base is None or base.category is not BuildCategory.DOOR:
             return
@@ -244,7 +245,7 @@ class BuildCategoryEditor(sd.Screen[int]):
             "visible_closing_time": tr(t"build-category-visible-closing-ticks = Visible closing time (game ticks)"),
         }
 
-        async def submitted(event: sl.SubmitEvent) -> None:
+        async def submitted(event: ui.SubmitEvent) -> None:
             if self.change == base:
                 self.change = BuildCategoryChange(
                     category=base.category,
@@ -253,12 +254,12 @@ class BuildCategoryEditor(sd.Screen[int]):
 
         fields = tuple(_tick_field(key, label, getattr(door, key)) for key, label in labels.items())
         await event.present_form(
-            sl.forms.FormSpec(tr(t"build-category-door-timings = Door timings"), fields),
+            ui.forms.FormSpec(tr(t"build-category-door-timings = Door timings"), fields),
             key="category-timings",
             on_submit=submitted,
         )
 
-    async def _apply(self, event: sd.PressEvent) -> None:
+    async def _apply(self, event: PressEvent) -> None:
         if self.conflict or self.change is None:
             return
         await event.acknowledge()
@@ -274,12 +275,12 @@ class BuildCategoryEditor(sd.Screen[int]):
         self.complete(event, build_id)
 
 
-def _size_field(key: str, label: Text, value: int | None) -> sl.forms.IntField[Literal[False]]:
-    return sl.forms.IntField(key=key, label=label, required=False, minimum=1, maximum=512, default=value)
+def _size_field(key: str, label: Text, value: int | None) -> ui.forms.IntField[Literal[False]]:
+    return ui.forms.IntField(key=key, label=label, required=False, minimum=1, maximum=512, default=value)
 
 
-def _tick_field(key: str, label: Text, value: int | None) -> sl.forms.IntField[Literal[False]]:
-    return sl.forms.IntField(key=key, label=label, required=False, minimum=0, maximum=2**63 - 1, default=value)
+def _tick_field(key: str, label: Text, value: int | None) -> ui.forms.IntField[Literal[False]]:
+    return ui.forms.IntField(key=key, label=label, required=False, minimum=0, maximum=2**63 - 1, default=value)
 
 
 def _facts(build: Build) -> tuple[Text, ...]:

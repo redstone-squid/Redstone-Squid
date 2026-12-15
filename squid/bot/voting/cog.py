@@ -42,13 +42,14 @@ from squid.core.permissions.domain.catalogue import (
 from squid.core.voting.domain import PollScope, VoteMenu, Voter, VoteStatus, VoteVisibility
 from squid.core.voting.errors import InvalidVoteConfigurationError
 from squid_i18n import md_tr
+from squid_ui.ext.discord import Choice, Cog, CommandResult, Option, Request, Response
 from squid_ui.ext.discord.commands import to_locale_str
 
 if TYPE_CHECKING:
     import squid.bot.app
 
 
-class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
+class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     """Expose voting commands and own voting's reaction and domain-event handlers."""
 
     def __init__(self, bot: BotT, domain_events: DomainEventSubscriptions) -> None:
@@ -77,24 +78,24 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             self._detach_domain_events = None
         await self.reactions.close()
 
-    @sd.Cog.listener()
+    @Cog.listener()
     async def on_guild_available(self, guild: discord.Guild) -> None:
         await self.members.reconcile(guild)
 
-    @sd.Cog.listener()
+    @Cog.listener()
     async def on_member_join(self, member: discord.Member) -> None:
         await self.members.record((member,))
 
-    @sd.Cog.listener()
+    @Cog.listener()
     async def on_member_update(self, before: discord.Member, after: discord.Member) -> None:
         if before.roles != after.roles or has_manage_server(before) != has_manage_server(after):
             await self.members.record((after,))
 
-    @sd.Cog.listener()
+    @Cog.listener()
     async def on_raw_member_remove(self, payload: discord.RawMemberRemoveEvent) -> None:
         await self.members.forget(payload.guild_id, payload.user.id)
 
-    @sd.Cog.listener()
+    @Cog.listener()
     async def on_member_ban(self, guild: discord.Guild, user: discord.User | discord.Member) -> None:
         """Void the banned member's ballots in the sessions this guild weighs."""
         account_id = await self.bot.account_ids.resolve(lambda: self.bot.current_application().accounts, user.id)
@@ -108,29 +109,29 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         description=to_locale_str(tr(t"command-poll-help = Create a poll from options or open the poll editor.")),
         defer="private",
         options={
-            "question": sd.Option(
+            "question": Option(
                 name=tr(t"poll-command-question-name = question"),
                 description=tr(t"poll-command-question = Poll question; omit to open the editor."),
             ),
-            "choices": sd.Option(
+            "choices": Option(
                 name=tr(t"poll-command-choices-name = choices"),
                 description=tr(t"poll-command-choices = 2-10 choices, separated by commas or \\n; default: Yes, No."),
             ),
-            "duration": sd.Option(
+            "duration": Option(
                 name=tr(t"poll-command-duration-name = duration"),
                 description=tr(t"poll-command-duration = How long to vote: 2h15m, 2 days, etc. Default: 24h."),
             ),
-            "visibility": sd.Option(
+            "visibility": Option(
                 name=tr(t"poll-command-visibility-name = visibility"),
                 description=tr(t"poll-command-visibility = Who can see votes and when results are shown."),
-                choices=[sd.Choice(value.value, label) for value, label, _ in VISIBILITY_CHOICES],
+                choices=[Choice(value.value, label) for value, label, _ in VISIBILITY_CHOICES],
             ),
-            "scope": sd.Option(
+            "scope": Option(
                 name=tr(t"poll-command-scope-name = scope"),
                 description=tr(t"poll-command-scope = This server, or every server if you have permission."),
-                choices=[sd.Choice(value.value, label) for value, label, _ in SCOPE_CHOICES],
+                choices=[Choice(value.value, label) for value, label, _ in SCOPE_CHOICES],
             ),
-            "preview": sd.Option(
+            "preview": Option(
                 name=tr(t"poll-command-preview-name = preview"),
                 description=tr(
                     t"poll-command-preview = Review and edit before publishing. Default: publish immediately."
@@ -141,14 +142,14 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     @app_commands.guild_only()
     async def poll(
         self,
-        request: sd.Request[Self, BotT],
+        request: Request[Self, BotT],
         question: str | None = None,
         choices: str | None = None,
         duration: str = "24h",
         visibility: str = VoteVisibility.ANONYMOUS_LIVE,
         scope: str = PollScope.GUILD,
         preview: bool = False,
-    ) -> sd.CommandResult:
+    ) -> CommandResult:
         """Publish supplied poll content, or open an editor with the supplied defaults."""
         actor = request.user
         account_id = await ensure_account(request)
@@ -197,7 +198,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                 scope=PollScope(scope),
             )
             if draft.scope is PollScope.NETWORK and not allow_network:
-                return sd.Response(
+                return Response(
                     text_node(
                         tr(t"poll-command-network-denied = You do not have permission to publish to every server.")
                     ),
@@ -208,12 +209,12 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                 menu = await resolve_options(draft.option_lines)
                 if not preview:
                     published_url = await publish(draft, menu)
-                    return sd.Response(
+                    return Response(
                         text_node(md_tr(t"poll-created-in-channel = Poll created in {published_url}")),
                         audience="personal",
                     )
         except InvalidVoteConfigurationError as error:
-            return sd.Response(text_node(error.message), audience="personal")
+            return Response(text_node(error.message), audience="personal")
         return PollScreen(resolve_options, publish, allow_network=allow_network, draft=draft)
 
     @sd.command(
@@ -221,30 +222,30 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         description=tr(t"command-poll-review-help = Inspect a paused poll or confirm a review decision."),
         defer="private",
         options={
-            "poll_id": sd.Option(
+            "poll_id": Option(
                 name=tr(t"poll-review-poll-id-name = poll_id"),
                 description=tr(t"poll-review-poll-id-help = Poll to review. Omit to list paused polls."),
             ),
-            "action": sd.Option(
+            "action": Option(
                 name=tr(t"poll-review-action-name = action"),
                 description=tr(t"poll-review-action-help = Review decision to inspect or confirm."),
                 choices=[
-                    sd.Choice("inspect", tr(t"poll-review-action-inspect = Inspect")),
-                    sd.Choice("retry", tr(t"poll-review-action-retry = Retry")),
-                    sd.Choice("finalize", tr(t"poll-review-action-finalize = Finalize")),
-                    sd.Choice("reopen", tr(t"poll-review-action-reopen = Reopen")),
-                    sd.Choice("void", tr(t"poll-review-action-void = Void")),
+                    Choice("inspect", tr(t"poll-review-action-inspect = Inspect")),
+                    Choice("retry", tr(t"poll-review-action-retry = Retry")),
+                    Choice("finalize", tr(t"poll-review-action-finalize = Finalize")),
+                    Choice("reopen", tr(t"poll-review-action-reopen = Reopen")),
+                    Choice("void", tr(t"poll-review-action-void = Void")),
                 ],
             ),
-            "revision": sd.Option(
+            "revision": Option(
                 name=tr(t"poll-review-revision-name = revision"),
                 description=tr(t"poll-review-revision-help = Count revision shown by the inspection."),
             ),
-            "reason": sd.Option(
+            "reason": Option(
                 name=tr(t"poll-review-reason-name = reason"),
                 description=tr(t"poll-review-reason-help = Reason for finalizing, reopening, or voiding the poll."),
             ),
-            "duration": sd.Option(
+            "duration": Option(
                 name=tr(t"poll-review-duration-name = duration"),
                 description=tr(t"poll-review-duration-help = Voting time to add when reopening the poll."),
             ),
@@ -253,13 +254,13 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     @app_commands.guild_only()
     async def poll_review(
         self,
-        request: sd.Request[Self, BotT],
+        request: Request[Self, BotT],
         poll_id: int | None = None,
         action: Literal["inspect", "retry", "finalize", "reopen", "void"] = "inspect",
         revision: int | None = None,
         reason: str = "",
         duration: str = "",
-    ) -> sd.CommandResult:
+    ) -> CommandResult:
         if not isinstance(request.user, discord.Member):
             return text_node(tr(t"poll-review-server-required = Use this command in the poll's server."))
         account = await self.bot.account_ids.resolve(lambda: self.bot.current_application().accounts, request.user.id)
@@ -344,9 +345,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         )
 
     @sd.context_menu(name=to_locale_str(tr(t"command-vote-to-delete-name = Vote to Delete")), defer="private")
-    async def delete_vote_context_menu(
-        self, request: sd.Request[Self, BotT], message: discord.Message
-    ) -> sd.CommandResult:
+    async def delete_vote_context_menu(self, request: Request[Self, BotT], message: discord.Message) -> CommandResult:
         """Open a vote on deleting the message that was right-clicked."""
         if request.guild is None or message.guild != request.guild:
             return error_node(

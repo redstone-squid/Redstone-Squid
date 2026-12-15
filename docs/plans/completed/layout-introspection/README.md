@@ -25,15 +25,15 @@ hydration, or a state change.
 A fetched batch does not promise to fit. Ten items can require several rendered
 pages. Message continuations are delivery surfaces, not collection positions.
 
-`sl.bullets(..., page_size=10)` limits items per fragment and permits smaller cuts.
+`ui.bullets(..., page_size=10)` limits items per fragment and permits smaller cuts.
 `group_size=10` declares fixed groups: the planner neither splits nor merges them.
 An oversized group must adapt through an authored alternative or fail certification.
 The empty flow has zero content pages and a known-absent selection.
 
-`sl.region(..., page_size=N)` caps breakable content units; an unbreakable row
+`ui.region(..., page_size=N)` caps breakable content units; an unbreakable row
 counts as one unit. Screens can declare all control windows and leave their selection
-to the runtime. `InitialPage(anchor=sl.element_ref(NodeType, "key"))` chooses where a region first opens.
-Actions use `event.reveal(sl.element_ref(NodeType, "key"))` to navigate again, without
+to the runtime. `InitialPage(anchor=ui.element_ref(NodeType, "key"))` chooses where a region first opens.
+Actions use `event.reveal(ui.element_ref(NodeType, "key"))` to navigate again, without
 storing request tokens. References resolve in the interaction placement and its ancestors.
 Requests survive failed delivery and are consumed after successful delivery; action rollback
 discards them. Later requests win when destinations conflict within one region.
@@ -48,28 +48,28 @@ groups, and rendered pages.
 ## Contextual API
 
 ```python
-results = sl.region_ref("results")
+results = ui.region_ref("results")
 
 
-def footer(ctx: sl.LayoutContext) -> sl.LayoutNode:
+def footer(ctx: ui.LayoutContext) -> ui.LayoutNode:
     region = ctx.region(results)
     selection = region.selection.require()
     if selection is None:
-        return sl.paragraph("No results")
+        return ui.paragraph("No results")
     number = selection.number
     total = region.page_count
-    if isinstance(number, sl.Known) and isinstance(total, sl.Known):
-        return sl.paragraph(f"Page {number.value} of {total.value}")
-    return sl.paragraph("More results")
+    if isinstance(number, ui.Known) and isinstance(total, ui.Known):
+        return ui.paragraph(f"Page {number.value} of {total.value}")
+    return ui.paragraph("More results")
 
 
-document = sl.stack(
-    sl.bullets(*items, key="results", page_size=10),
-    sl.context(footer, key="footer"),
+document = ui.stack(
+    ui.bullets(*items, key="results", page_size=10),
+    ui.context(footer, key="footer"),
 )
 ```
 
-`sl.context(callback, *, key, initial=(), components=())` returns ordinary semantic
+`ui.context(callback, *, key, initial=(), components=())` returns ordinary semantic
 content. Its generic parameters preserve target and event-context types; the actual
 signatures are exercised in `packages/squid-ui/tests/typing_contextual.py`.
 
@@ -79,7 +79,7 @@ sample live reactive state, write it, construct components, or perform I/O. Quer
 not start loading. Arbitrary application objects must remain unchanged during an attempt;
 the runtime cannot preempt an infinite synchronous Python callback.
 
-Built-in pagination chrome is also a `sl.context` declaration. Certification evaluates
+Built-in pagination chrome is also a `ui.context` declaration. Certification evaluates
 it for each candidate view before measuring the target, using the same effect guard
 and fact types as authored callbacks. This adds no outer feedback rounds for ordinary
 pagination. `ctx.region().navigation` exposes available movements and their bindings;
@@ -144,7 +144,7 @@ Declare keyed component slots before planning:
 ```python
 editor = self.editor.keyed("editor")
 shown = self.shown
-return sl.context(
+return ui.context(
     lambda ctx: editor if shown else (),
     key="conditional-editor",
     components=(editor,),

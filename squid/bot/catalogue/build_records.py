@@ -5,8 +5,7 @@ from functools import partial
 from itertools import batched
 from typing import Any, Self, override
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.catalogue.discovery import open_build
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
@@ -21,26 +20,27 @@ from squid.core.records.application.read_models import PublicRecordDetail
 from squid.core.records.domain import RecordCriterion, RecordRelease, RecordVersionShortcut
 from squid.core.vocabulary import RECORD_FACTS, SEARCH_FIELDS, VERSION_SCOPES
 from squid_i18n import Text
+from squid_ui.ext.discord import ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
-type Node = sl.LayoutNode[ComponentsV2Target, AppRequest]
+type Node = ui.LayoutNode[ComponentsV2Target, AppRequest]
 HOLDER_LIMIT = 6
 
 
-def history_action(record_id: int, release: RecordRelease | None) -> sl.semantic.RoutedAction:
-    return sl.routed_action(
+def history_action(record_id: int, release: RecordRelease | None) -> ui.semantic.RoutedAction:
+    return ui.routed_action(
         tr(t"record-history-action = Record history"),
         HistoryScreen.open.custom_id(record_id=record_id, release_id=release.version_id if release else None),
         key="record-history",
     )
 
 
-class HistoryScreen(sd.Screen[None, Any, Any]):
+class HistoryScreen(Screen[None, Any, Any]):
     """Move through holder periods without losing the originating search or build."""
 
-    policy = sd.ResponseSpec(audience="personal", timeout=600)
-    index: int = sl.state(0)
+    policy = ResponseSpec(audience="personal", timeout=600)
+    index: int = ui.state(0)
 
     def __init__(self, record: PublicRecordDetail) -> None:
         self.record = record
@@ -62,7 +62,7 @@ class HistoryScreen(sd.Screen[None, Any, Any]):
             raise ScreenUnavailable(tr(t"record-history-unavailable = This record is unavailable."))
         return cls(record)
 
-    async def _move(self, step: int, _event: sl.PressEvent) -> None:
+    async def _move(self, step: int, _event: ui.PressEvent) -> None:
         self.index += step
 
     @override
@@ -73,11 +73,11 @@ class HistoryScreen(sd.Screen[None, Any, Any]):
             if record.release
             else Text.join(" · ", (record.edition, VERSION_SCOPES[RecordVersionShortcut.ALL_TIME]))
         )
-        nodes: list[Node] = [sl.heading(record.catalogue_name.inline), sl.note(scope)]
+        nodes: list[Node] = [ui.heading(record.catalogue_name.inline), ui.note(scope)]
         if record.refresh_pending:
-            nodes.append(sl.note(tr(t"record-browse-pending = Newer inputs are waiting to be checked.")))
+            nodes.append(ui.note(tr(t"record-browse-pending = Newer inputs are waiting to be checked.")))
         if not self.periods:
-            return (*nodes, sl.note(tr(t"record-history-empty = No holder history is available.")))
+            return (*nodes, ui.note(tr(t"record-history-empty = No holder history is available.")))
         period = self.periods[self.index]
         if period is None:
             holders = tuple(RecordHolderSummary.from_build(h) for h in record.holder_builds)
@@ -92,17 +92,17 @@ class HistoryScreen(sd.Screen[None, Any, Any]):
                 else tr(t"record-history-since = Since {start}")
             )
             metrics = period.metrics
-        nodes.append(sl.heading(dates))
+        nodes.append(ui.heading(dates))
         if metrics and record.criterion != RecordCriterion.FRONTIER:
             nodes.append(
-                sl.paragraph(
+                ui.paragraph(
                     Text.join(
                         " · ", [Text(t"{SEARCH_FIELDS[key]} {metric.display}") for key, metric in metrics.items()]
                     )
                 )
             )
         if not holders:
-            nodes.append(sl.note(tr(t"record-history-hidden = No public build is available for this period.")))
+            nodes.append(ui.note(tr(t"record-history-hidden = No public build is available for this period.")))
         pages: list[Node] = []
         for start_index in range(0, len(holders), HOLDER_LIMIT):
             group = holders[start_index : start_index + HOLDER_LIMIT]
@@ -113,11 +113,11 @@ class HistoryScreen(sd.Screen[None, Any, Any]):
                 name = f"#{holder.build_id} {label}" + (f" · {creators}" if creators else "")
                 lines.append(truncate_display_text(name, 240))
             pages.append(
-                sl.stack(
-                    sl.paragraph("\n".join(lines)),
-                    sl.actions(
+                ui.stack(
+                    ui.paragraph("\n".join(lines)),
+                    ui.actions(
                         *(
-                            sl.action(
+                            ui.action(
                                 tr(t"record-browse-open-holder = Open build #{build_id!s}"),
                                 partial(open_build, build_id),
                                 key=f"history-holder-{build_id}",
@@ -130,17 +130,17 @@ class HistoryScreen(sd.Screen[None, Any, Any]):
                 ).unbreakable()
             )
         if pages:
-            nodes.append(pages[0] if len(pages) == 1 else sl.paginated(*pages, key="holders", title="", page_size=1))
+            nodes.append(pages[0] if len(pages) == 1 else ui.paginated(*pages, key="holders", title="", page_size=1))
         if len(self.periods) > 1:
             nodes.append(
-                sl.action_row(
-                    sl.action(
+                ui.action_row(
+                    ui.action(
                         tr(t"record-history-newer = Newer"),
                         partial(self._move, -1),
                         key="newer",
                         available=self.index > 0,
                     ),
-                    sl.action(
+                    ui.action(
                         tr(t"record-history-older = Older"),
                         partial(self._move, 1),
                         key="older",
@@ -151,9 +151,9 @@ class HistoryScreen(sd.Screen[None, Any, Any]):
         return tuple(nodes)
 
 
-class _CompareForm(sl.forms.Form[AppRequest]):
+class _CompareForm(ui.forms.Form[AppRequest]):
     title = tr(t"record-result-compare-other = Compare by ID")
-    id = sl.forms.IntField(label=tr(t"bot-submission-build-browse-build-id = Build ID"), minimum=1, maximum=2147483647)
+    id = ui.forms.IntField(label=tr(t"bot-submission-build-browse-build-id = Build ID"), minimum=1, maximum=2147483647)
 
 
 _OUTCOMES = {
@@ -194,11 +194,11 @@ def _measurements(record: PreviewRecord, deltas: tuple[MetricDelta, ...], *, sam
     return Text.join("\n", lines)
 
 
-class BuildRecords(sl.Component[ComponentsV2Target, AppRequest]):
+class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
     """Show one category at a time for an approved build or a submission preview."""
 
-    index: int = sl.state(0)
-    comparison: tuple[PublicBuildSummary, PublicBuildSummary] | None = sl.state(None, opaque=True)
+    index: int = ui.state(0)
+    comparison: tuple[PublicBuildSummary, PublicBuildSummary] | None = ui.state(None, opaque=True)
 
     def __init__(self, preview: RecordPreview, build_id: int | None = None) -> None:
         self.preview = preview
@@ -217,10 +217,10 @@ class BuildRecords(sl.Component[ComponentsV2Target, AppRequest]):
             return Text.join(" → ", (before, outcome))
         return outcome
 
-    async def _select(self, event: sl.ChoiceEvent[AppRequest]) -> None:
+    async def _select(self, event: ui.ChoiceEvent[AppRequest]) -> None:
         self.index = int(event.selected[0])
 
-    async def _compare(self, other_id: int, event: sl.ActionEvent[AppRequest]) -> None:
+    async def _compare(self, other_id: int, event: ui.ActionEvent[AppRequest]) -> None:
         assert self.build_id is not None
         if self.build_id == other_id:
             await event.notice(tr(t"record-result-choose-another = Choose a different build."))
@@ -232,23 +232,23 @@ class BuildRecords(sl.Component[ComponentsV2Target, AppRequest]):
         except BuildNotFoundError:
             await event.notice(tr(t"navigation-build-unavailable = That build is unavailable."))
 
-    async def _choose_holder(self, event: sl.ChoiceEvent[AppRequest]) -> None:
+    async def _choose_holder(self, event: ui.ChoiceEvent[AppRequest]) -> None:
         action, identifier = event.selected[0].split("-")
         if action == "compare":
             await self._compare(int(identifier), event)
         else:
             await event.context.client.ui_router.dispatch(event.context, f"/builds/{identifier}")
 
-    async def _submit(self, event: sl.SubmitEvent[AppRequest]) -> None:
+    async def _submit(self, event: ui.SubmitEvent[AppRequest]) -> None:
         await self._compare(_CompareForm.from_submission(event).id, event)
 
-    async def _back(self, _event: sl.PressEvent[AppRequest]) -> None:
+    async def _back(self, _event: ui.PressEvent[AppRequest]) -> None:
         self.comparison = None
 
     @override
     def render(self) -> tuple[Node, ...]:
         compare = (
-            sl.form_trigger(_CompareForm.title, _CompareForm().spec(), key="compare-id", on_submit=self._submit)
+            ui.form_trigger(_CompareForm.title, _CompareForm().spec(), key="compare-id", on_submit=self._submit)
             if self.build_id is not None
             else None
         )
@@ -257,14 +257,14 @@ class BuildRecords(sl.Component[ComponentsV2Target, AppRequest]):
             build_id = right.id
             return (
                 _BuildComparison(left, right),
-                sl.action_row(
-                    sl.action(
+                ui.action_row(
+                    ui.action(
                         tr(t"record-browse-open-holder = Open build #{build_id!s}"),
                         partial(open_build, build_id),
                         key="other",
                     ),
                     compare,
-                    sl.action(tr(t"record-result-back = Back"), self._back, key="back"),
+                    ui.action(tr(t"record-result-back = Back"), self._back, key="back"),
                 ),
             )
         nodes: list[Node] = []
@@ -272,12 +272,12 @@ class BuildRecords(sl.Component[ComponentsV2Target, AppRequest]):
             fields = ", ".join(
                 SEARCH_FIELDS.get(key, Text(key.replace("_", " "))).resolve() for key in self.preview.missing_fields
             )
-            nodes.append(sl.note(tr(t"record-result-missing = Missing {fields}")))
+            nodes.append(ui.note(tr(t"record-result-missing = Missing {fields}")))
         if not self.records:
             if not nodes:
-                nodes.append(sl.note(tr(t"record-result-none = No matching record category.")))
+                nodes.append(ui.note(tr(t"record-result-none = No matching record category.")))
             if compare:
-                nodes.append(sl.action_row(compare))
+                nodes.append(ui.action_row(compare))
             return tuple(nodes)
         record = self.records[self.index]
         scope = (
@@ -285,15 +285,15 @@ class BuildRecords(sl.Component[ComponentsV2Target, AppRequest]):
             if record.release
             else Text.join(" · ", (record.edition, VERSION_SCOPES[RecordVersionShortcut.ALL_TIME]))
         )
-        nodes.append(sl.heading(record.catalogue_name.inline))
-        nodes.append(sl.paragraph(Text.join(" · ", (self._outcome(self.index), scope))))
+        nodes.append(ui.heading(record.catalogue_name.inline))
+        nodes.append(ui.paragraph(Text.join(" · ", (self._outcome(self.index), scope))))
         if record.missing:
             missing = []
             for gap in record.missing:
                 field = RECORD_FACTS[gap.fact].resolve()
                 missing.append(f"#{gap.build_id} {field}" if gap.build_id else field)
             fields = ", ".join(missing)
-            nodes.append(sl.note(tr(t"record-result-missing = Missing {fields}")).truncate())
+            nodes.append(ui.note(tr(t"record-result-missing = Missing {fields}")).truncate())
         pages: list[Node] = []
         for page, holders in enumerate(batched(record.current_holders, HOLDER_LIMIT, strict=False)):
             rows: list[Node] = []
@@ -304,67 +304,67 @@ class BuildRecords(sl.Component[ComponentsV2Target, AppRequest]):
             if shared:
                 same = any(holder.build_id == self.build_id for holder in holders)
                 if not same:
-                    rows.append(sl.note(tr(t"record-result-coholders = {candidate} / Current holders")))
-                rows.append(sl.paragraph(_measurements(record, deltas, same=same)))
+                    rows.append(ui.note(tr(t"record-result-coholders = {candidate} / Current holders")))
+                rows.append(ui.paragraph(_measurements(record, deltas, same=same)))
             for holder in holders:
                 build_id = holder.build_id
                 same = build_id == self.build_id
                 label = holder.given_name or (holder.catalogue_name.inline if holder.catalogue_name else "")
                 name = truncate_display_text(f"#{build_id} {label}", 200)
-                lines: list[sl.TextLike] = [tr(t"record-result-holder = Holder {name}")]
+                lines: list[ui.TextLike] = [tr(t"record-result-holder = Holder {name}")]
                 if holder.deltas and not shared:
                     if not same:
                         lines.append(Text(t"{candidate} / #{build_id!s}"))
                     lines.append(_measurements(record, holder.deltas, same=same))
-                rows.append(sl.paragraph(Text.join("\n", lines)))
+                rows.append(ui.paragraph(Text.join("\n", lines)))
                 if same:
                     continue
                 open_label = tr(t"record-browse-open-holder = Open build #{build_id!s}")
                 if len(holders) == 1:
                     rows.append(
-                        sl.action_row(
-                            sl.action(
+                        ui.action_row(
+                            ui.action(
                                 tr(t"record-result-compare = Compare builds"),
                                 partial(self._compare, build_id),
                                 key=f"compare-{build_id}",
                             )
                             if self.build_id
                             else None,
-                            sl.action(open_label, partial(open_build, build_id), key=f"holder-{build_id}"),
+                            ui.action(open_label, partial(open_build, build_id), key=f"holder-{build_id}"),
                         )
                     )
                 else:
                     description = truncate_display_text(label, 95) or None
                     if self.build_id:
                         options.append(
-                            sl.choice(
+                            ui.choice(
                                 tr(t"record-result-compare-holder = Compare with #{build_id!s}"),
                                 key=f"compare-{build_id}",
                                 description=description,
                             )
                         )
-                    options.append(sl.choice(open_label, key=f"open-{build_id}", description=description))
+                    options.append(ui.choice(open_label, key=f"open-{build_id}", description=description))
             if options:
                 rows.append(
-                    sl.choices(
+                    ui.choices(
                         *options,
                         key=f"holder-actions-{page}",
                         on_change=self._choose_holder,
                         placeholder=tr(t"record-result-holder-choice = Choose a holder"),
                     )
                 )
-            pages.append(sl.stack(*rows).unbreakable())
+            pages.append(ui.stack(*rows).unbreakable())
         if pages:
             nodes.append(
                 pages[0]
                 if len(pages) == 1
-                else sl.paginated(*pages, key=f"holders-{self.index}", title="", page_size=1)
+                else ui.paginated(*pages, key=f"holders-{self.index}", title="", page_size=1)
             )
         if len(self.records) > 1:
             nodes.append(
-                sl.choices(
+                ui.choices(
                     *(
-                        sl.choice(
+                        ui.choice(
                             truncate_display_text(row.catalogue_name.inline, 100),
                             key=str(i),
                             description=Text.join(
@@ -380,12 +380,12 @@ class BuildRecords(sl.Component[ComponentsV2Target, AppRequest]):
             )
         history = history_action(record.record_id, record.release) if record.record_id else None
         if history or compare:
-            nodes.append(sl.action_row(history, compare))
+            nodes.append(ui.action_row(history, compare))
         return tuple(nodes)
 
 
-class BuildRecordsScreen(sd.Screen[None, Any, Any]):
-    policy = sd.ResponseSpec(audience="personal", timeout=600)
+class BuildRecordsScreen(Screen[None, Any, Any]):
+    policy = ResponseSpec(audience="personal", timeout=600)
 
     def __init__(self, preview: RecordPreview, build_id: int) -> None:
         self.content = BuildRecords(preview, build_id)
@@ -404,11 +404,11 @@ class BuildRecordsScreen(sd.Screen[None, Any, Any]):
             return (self.content,)
         preview = self.content.preview
         name = preview.catalogue_name.inline if preview.catalogue_name else ""
-        return (sl.heading(f"#{self.content.build_id} {name}"), self.content)
+        return (ui.heading(f"#{self.content.build_id} {name}"), self.content)
 
 
 @dataclass(frozen=True, slots=True)
-class _BuildComparison(sl.StatelessComponent[ComponentsV2Target, AppRequest]):
+class _BuildComparison(ui.StatelessComponent[ComponentsV2Target, AppRequest]):
     left: PublicBuildSummary
     right: PublicBuildSummary
 
@@ -416,21 +416,21 @@ class _BuildComparison(sl.StatelessComponent[ComponentsV2Target, AppRequest]):
     def render(self) -> list[Node]:
         nodes: list[Node] = []
         for build in (self.left, self.right):
-            nodes.append(sl.heading(Text(t"#{build.id!s} {build_label(build, formal=True)}")))
+            nodes.append(ui.heading(Text(t"#{build.id!s} {build_label(build, formal=True)}")))
             if subtitle := build_subtitle(build):
-                nodes.append(sl.note(truncate_display_text(subtitle.resolve(), 240)))
+                nodes.append(ui.note(truncate_display_text(subtitle.resolve(), 240)))
             if build.creators:
-                nodes.append(sl.note(truncate_display_text(", ".join(c.name for c in build.creators), 180)))
+                nodes.append(ui.note(truncate_display_text(", ".join(c.name for c in build.creators), 180)))
 
         if lines := self._measurements():
-            nodes.append(sl.paragraph(Text.join("\n", [Text(f"#{self.left.id} / #{self.right.id}"), *lines])))
+            nodes.append(ui.paragraph(Text.join("\n", [Text(f"#{self.left.id} / #{self.right.id}"), *lines])))
 
         for build in (self.left, self.right):
             releases = ", ".join(map(str, build.version_ranges)) or build.version_spec
             tags = ", ".join(tag.name for tag in build.tags)
             details = " · ".join(item for item in (releases, tags) if item)
             if details:
-                nodes.append(sl.note(truncate_display_text(f"#{build.id} {details}", 500)))
+                nodes.append(ui.note(truncate_display_text(f"#{build.id} {details}", 500)))
         return nodes
 
     def _measurements(self) -> list[Text]:

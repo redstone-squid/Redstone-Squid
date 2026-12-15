@@ -10,8 +10,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import discord
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.submission.ui.impact import RecordImpact
 from squid.bot.ui import text_node
@@ -28,6 +27,7 @@ from squid.core.voting.domain import (
     VoteSessionSnapshot,
 )
 from squid_i18n import md_tr
+from squid_ui.ext.discord import Request
 
 router = AppRoutes()
 
@@ -57,7 +57,7 @@ CHOICE_VERBS = {
 """What approving and denying mean on each kind of threshold vote, as cards word them."""
 
 
-def vote_controls(snapshot: VoteSessionSnapshot) -> tuple[sl.semantic.Actions, ...]:
+def vote_controls(snapshot: VoteSessionSnapshot) -> tuple[ui.semantic.Actions, ...]:
     """The control row an open vote card ends with, or nothing when it has none.
 
     Anonymous cards remove each reaction once counted, so My vote is the only place a
@@ -65,23 +65,23 @@ def vote_controls(snapshot: VoteSessionSnapshot) -> tuple[sl.semantic.Actions, .
     """
     controls = []
     if snapshot.is_open and snapshot.is_anonymous:
-        controls.append(sl.routed_action(tr(t"vote-controls-mine = My vote"), my_vote.custom_id(), key="mine"))
+        controls.append(ui.routed_action(tr(t"vote-controls-mine = My vote"), my_vote.custom_id(), key="mine"))
     target = snapshot.target
     if snapshot.is_open and isinstance(target, BuildVoteTarget | BuildEditVoteTarget) and target.submission_id:
         controls.append(RecordImpact.review_action(target.build_id, submission=target.submission_id, vote=snapshot.id))
     if snapshot.is_open and snapshot.poll is not None:
         controls.append(
-            sl.routed_action(
+            ui.routed_action(
                 tr(t"bot-voting-controls-close-poll = Close poll"),
                 close_poll.custom_id(),
                 key="close",
-                tone=sl.Tone.DANGER,
+                tone=ui.Tone.DANGER,
             )
         )
-    return (sl.actions(*controls, key="vote.controls", overflow="menu"),) if controls else ()
+    return (ui.actions(*controls, key="vote.controls", overflow="menu"),) if controls else ()
 
 
-def option_name(snapshot: VoteSessionSnapshot, option_id: str) -> sl.TextLike:
+def option_name(snapshot: VoteSessionSnapshot, option_id: str) -> ui.TextLike:
     """How cards name an option: its label, or what choosing it does on a threshold vote."""
     option = snapshot.menu.option(option_id)
     if option is None:
@@ -105,19 +105,19 @@ async def my_vote(request: AppRequest) -> None:
             audience="personal",
         )
         return
-    emoji = sl.emoji_text(selection.emoji) if selection.emoji else ""
+    emoji = ui.emoji_text(selection.emoji) if selection.emoji else ""
     choice = option_name(snapshot, selection.option_id)
-    withdraw = sl.routed_action(
+    withdraw = ui.routed_action(
         tr(t"vote-mine-withdraw = Withdraw vote"),
         withdraw_vote.custom_id(vote_session_id=snapshot.id),
         key="withdraw",
-        tone=sl.Tone.DANGER,
+        tone=ui.Tone.DANGER,
     )
     await request.respond(
-        sl.stack(
-            sl.paragraph(md_tr(t"vote-mine-cast = You voted {emoji} **{choice}**.")),
-            sl.note(tr(t"vote-mine-change = React with another option to change your vote.")),
-            sl.actions(withdraw, key="actions", overflow="menu"),
+        ui.stack(
+            ui.paragraph(md_tr(t"vote-mine-cast = You voted {emoji} **{choice}**.")),
+            ui.note(tr(t"vote-mine-change = React with another option to change your vote.")),
+            ui.actions(withdraw, key="actions", overflow="menu"),
         ),
         audience="personal",
     )
@@ -174,7 +174,7 @@ async def close_poll(request: AppRequest) -> None:
 
 
 async def _authorize(
-    request: sd.Request[Any, squid.bot.app.RedstoneSquid],
+    request: Request[Any, squid.bot.app.RedstoneSquid],
 ) -> tuple[VoteSessionSnapshot, Actor] | None:
     """The session and actor behind a click, or `None` once the click has been refused."""
     interaction = request.interaction
@@ -199,7 +199,7 @@ async def _authorize(
     return snapshot, actor
 
 
-async def _refuse(request: sd.Request[Any, Any], rejection: VoteRejection) -> None:
+async def _refuse(request: Request[Any, Any], rejection: VoteRejection) -> None:
     await request.respond(
         text_node(describe_rejection(rejection)),
         audience="personal",

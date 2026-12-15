@@ -14,6 +14,7 @@ from discord.ext.commands import Context
 import squid_ui.ext.discord as sd
 from squid.bot.ui import text_node
 from squid.core.settings.application import SettingsService
+from squid_ui.ext.discord import Private
 from squid_ui.ext.discord.testing import AsyncCallRecorder, ContextHarness, InteractionHarness, MessageHarness
 from tests.support.discord import make_layout_bot
 from tests.support.services import bot_application
@@ -80,7 +81,7 @@ async def test_a_closed_dm_delivers_nothing_rather_than_falling_back() -> None:
     with pytest.raises(sd.delivery.DeliveryAbandoned):
         await request.respond(
             text_node("secret"),
-            audience=sd.Private("Because it is a credential."),
+            audience=Private("Because it is a credential."),
         )
 
     assert "secret" not in _rendered(ctx.send.await_args)
@@ -94,7 +95,7 @@ async def test_a_direct_message_context_answers_where_it_was_asked() -> None:
     request = await sd.request(cast(Context[Any], ctx))
     await request.respond(
         text_node("secret"),
-        audience=sd.Private("Because it is a credential."),
+        audience=Private("Because it is a credential."),
     )
 
     ctx.author.send.assert_not_awaited()

@@ -4,8 +4,7 @@ from functools import partial
 from typing import Any, Protocol, Self, override
 from uuid import UUID
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.app import RedstoneSquid
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
@@ -20,6 +19,7 @@ from squid.core.submissions.domain import (
 )
 from squid_i18n import Text, md_tr
 from squid_ui.content.text import md
+from squid_ui.ext.discord import ActionEvent, NavigateEvent, PressEvent, Screen, ScreenNode
 
 router = AppRoutes()
 
@@ -32,14 +32,14 @@ class _PageQuery[T](Protocol):
     async def __call__(self, *, selector: PageSelector, page_size: int) -> Page[T]: ...
 
 
-class SavedDraftsScreen(sd.Screen[None, Any, RedstoneSquid]):
+class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
     """Browse accessible drafts and build-log candidates one service page at a time."""
 
-    drafts: Page[StoredDraft] = sl.state(Page((), 0, None, None), opaque=True)
-    runs: Page[UUID] = sl.state(Page((), 0, None, None), opaque=True)
-    showing_runs: bool = sl.state(False)
-    draft_selector: PageSelector = sl.state(FIRST_PAGE)
-    run_selector: PageSelector = sl.state(FIRST_PAGE)
+    drafts: Page[StoredDraft] = ui.state(Page((), 0, None, None), opaque=True)
+    runs: Page[UUID] = ui.state(Page((), 0, None, None), opaque=True)
+    showing_runs: bool = ui.state(False)
+    draft_selector: PageSelector = ui.state(FIRST_PAGE)
+    run_selector: PageSelector = ui.state(FIRST_PAGE)
 
     def __init__(self, account_id: int, *, inbox: bool) -> None:
         self.account_id = account_id
@@ -62,21 +62,21 @@ class SavedDraftsScreen(sd.Screen[None, Any, RedstoneSquid]):
             return screen
         raise ScreenUnavailable(screen._empty())
 
-    def _empty(self) -> sl.TextLike:
+    def _empty(self) -> ui.TextLike:
         if self.inbox:
             return tr(t"build-drafts-inbox-empty = No drafts are waiting for staff correction.")
         return md_tr(t"build-drafts-empty = You have no drafts in progress. Start one with `/build submit`.")
 
-    async def _tab(self, event: sd.NavigateEvent[RedstoneSquid]) -> None:
+    async def _tab(self, event: NavigateEvent[RedstoneSquid]) -> None:
         runs = event.destination == "runs"
         if runs != self.showing_runs:
             await self._load(event, runs, self.run_selector if runs else self.draft_selector)
 
-    async def _page(self, anchor: PageAnchor | None, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _page(self, anchor: PageAnchor | None, event: PressEvent[RedstoneSquid]) -> None:
         if anchor is not None:
             await self._load(event, self.showing_runs, anchor.selector())
 
-    async def _load(self, event: sd.ActionEvent[RedstoneSquid], runs: bool, selector: PageSelector) -> None:
+    async def _load(self, event: ActionEvent[RedstoneSquid], runs: bool, selector: PageSelector) -> None:
         await event.acknowledge()
         request = event.context
         actor = await request.client.actors.resolve(request, refresh=True)
@@ -113,52 +113,52 @@ class SavedDraftsScreen(sd.Screen[None, Any, RedstoneSquid]):
         return page, selector
 
     @override
-    def render(self) -> tuple[sd.ScreenNode[RedstoneSquid], ...]:
+    def render(self) -> tuple[ScreenNode[RedstoneSquid], ...]:
         if not self.runs.items and not self.drafts.items:
-            return (sl.paragraph(self._empty()),)
-        nodes: list[sd.ScreenNode[RedstoneSquid]] = []
+            return (ui.paragraph(self._empty()),)
+        nodes: list[ScreenNode[RedstoneSquid]] = []
         if self.drafts.items and self.runs.items:
             nodes.append(
-                sl.navigation(
-                    sl.nav_option(tr(t"build-drafts-list = Saved drafts"), key="drafts"),
-                    sl.nav_option(tr(t"build-drafts-build-log = Build-log posts"), key="runs"),
+                ui.navigation(
+                    ui.nav_option(tr(t"build-drafts-list = Saved drafts"), key="drafts"),
+                    ui.nav_option(tr(t"build-drafts-build-log = Build-log posts"), key="runs"),
                     current="runs" if self.showing_runs else "drafts",
                     on_change=self._tab,
                     key="listing",
-                    display=sl.semantic.NavigationDisplay.INDIVIDUAL,
+                    display=ui.semantic.NavigationDisplay.INDIVIDUAL,
                 )
             )
         nodes.extend(self._candidates() if self.showing_runs else self._drafts())
         page = self.runs if self.showing_runs else self.drafts
         if page.prev or page.next:
             nodes.append(
-                sl.action_row(
-                    sl.action(
+                ui.action_row(
+                    ui.action(
                         CHROME.previous, partial(self._page, page.prev), key="previous", available=page.prev is not None
                     ),
-                    sl.action(CHROME.next, partial(self._page, page.next), key="next", available=page.next is not None),
+                    ui.action(CHROME.next, partial(self._page, page.next), key="next", available=page.next is not None),
                 )
             )
         return tuple(nodes)
 
-    def _drafts(self) -> tuple[sd.ScreenNode[RedstoneSquid], ...]:
+    def _drafts(self) -> tuple[ScreenNode[RedstoneSquid], ...]:
         return tuple(
-            sl.cluster(
-                sl.paragraph(_draft_line(draft)),
-                sl.action_row(
-                    sl.routed_action(
+            ui.cluster(
+                ui.paragraph(_draft_line(draft)),
+                ui.action_row(
+                    ui.routed_action(
                         tr(t"build-drafts-open = Open"),
                         draft_ui.DraftEditorScreen.open_draft.custom_id(draft_id=draft.snapshot.id),
                         key=f"open-draft-{draft.snapshot.id}",
                     ),
-                    sl.routed_action(
+                    ui.routed_action(
                         tr(t"draft-recovery-help = Get help"),
                         draft_ui.DraftRecoveryScreen.open.custom_id(draft_id=draft.snapshot.id, mode="help"),
                         key=f"help-{draft.snapshot.id}",
                     ),
                     *(
                         (
-                            sl.routed_action(
+                            ui.routed_action(
                                 tr(t"draft-recovery-delete = Delete draft"),
                                 draft_ui.DraftRecoveryScreen.open.custom_id(draft_id=draft.snapshot.id, mode="delete"),
                                 key=f"delete-{draft.snapshot.id}",
@@ -172,16 +172,16 @@ class SavedDraftsScreen(sd.Screen[None, Any, RedstoneSquid]):
             for draft in self.drafts.items
         )
 
-    def _candidates(self) -> tuple[sd.ScreenNode[RedstoneSquid], ...]:
+    def _candidates(self) -> tuple[ScreenNode[RedstoneSquid], ...]:
         return tuple(
-            sl.cluster(
-                sl.paragraph(
+            ui.cluster(
+                ui.paragraph(
                     md_tr(t"build-drafts-uncategorized = **Build-log post with a build that needs a build kind**")
                     if self.inbox
                     else md_tr(t"build-drafts-detected = **Builds found in your build-log posts**")
                 ),
-                sl.action_row(
-                    sl.routed_action(
+                ui.action_row(
+                    ui.routed_action(
                         tr(t"build-drafts-review = Review"),
                         reopen_inference.custom_id(run_id=run_id),
                         key=f"review-inference-{run_id}",

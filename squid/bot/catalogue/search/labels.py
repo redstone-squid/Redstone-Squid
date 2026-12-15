@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from datetime import date, datetime
 from decimal import Decimal
 
-import squid_ui as sl
+import squid_ui as ui
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.search.domain.fields import FieldDefinition, FieldType
 from squid.core.search.domain.query import (
@@ -53,7 +53,7 @@ def value_label(value: ScalarValue | date | datetime) -> str:
     return truncate_display_text(text, _VALUE_LIMIT)
 
 
-def filter_label(clause: QueryExpression, creators: Mapping[str, str] | None = None) -> sl.TextLike:
+def filter_label(clause: QueryExpression, creators: Mapping[str, str] | None = None) -> ui.TextLike:
     """Describe one editable filter.
 
     Accepts the leaves returned by `query_leaves`: a field comparison, keywords, or
@@ -83,7 +83,7 @@ def filter_label(clause: QueryExpression, creators: Mapping[str, str] | None = N
 
 def _comparison_label(
     field: FieldDefinition, operator: ComparisonOperator, value: ScalarValue | RangeValue
-) -> sl.TextLike:
+) -> ui.TextLike:
     name = field.display_name
     if isinstance(value, RangeValue):
         lower = value_label(value.lower)

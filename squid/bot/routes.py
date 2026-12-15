@@ -2,13 +2,13 @@
 
 from typing import TYPE_CHECKING, Any, cast
 
-import squid_ui.ext.discord as sd
 from squid.bot.actors import user_install_only
 from squid.bot.ui import text_node
 from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.observability import TraceSurface, correlation_scope, trace_span
 from squid_i18n import TextLike
 from squid_ui.content.text import localization_scope
+from squid_ui.ext.discord import Audience, Request, Response, ResponseSpec, Screen, ScreenNode
 from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.routing import Endpoint, Proceed, RouteMatch, Router
 
@@ -18,8 +18,8 @@ if TYPE_CHECKING:
 
 ACKNOWLEDGEMENT_DELAY_SECONDS = 1.0
 
-type AppRequest = sd.Request[Any, RedstoneSquid]
-type AppNode = sd.ScreenNode[RedstoneSquid]
+type AppRequest = Request[Any, RedstoneSquid]
+type AppNode = ScreenNode[RedstoneSquid]
 
 
 class ScreenUnavailable(Exception):
@@ -30,12 +30,12 @@ class ScreenUnavailable(Exception):
         self.message = message
 
 
-def response_policy(endpoint: Endpoint[AppRequest, ...]) -> sd.ResponseSpec:
-    if isinstance(endpoint.policy, sd.ResponseSpec):
-        return sd.ResponseSpec(audience="personal").overlay(endpoint.policy)
-    if endpoint.owner is not None and issubclass(endpoint.owner, sd.Screen):
+def response_policy(endpoint: Endpoint[AppRequest, ...]) -> ResponseSpec:
+    if isinstance(endpoint.policy, ResponseSpec):
+        return ResponseSpec(audience="personal").overlay(endpoint.policy)
+    if endpoint.owner is not None and issubclass(endpoint.owner, Screen):
         return endpoint.owner.__response_spec__
-    return sd.ResponseSpec(audience="personal")
+    return ResponseSpec(audience="personal")
 
 
 async def deliver(request: AppRequest, match: RouteMatch[AppRequest], proceed: Proceed) -> Any:
@@ -74,11 +74,11 @@ async def deliver(request: AppRequest, match: RouteMatch[AppRequest], proceed: P
             try:
                 result: Any = await proceed()
             except ScreenUnavailable as error:
-                result = sd.Response[Any](text_node(error.message))
-            if isinstance(result, sd.Screen):
+                result = Response[Any](text_node(error.message))
+            if isinstance(result, Screen):
                 return await request.respond(result)
-            if isinstance(result, sd.Response):
-                audience = cast(sd.Audience, request.audience or policy.audience)
+            if isinstance(result, Response):
+                audience = cast(Audience, request.audience or policy.audience)
                 return await request.respond(result, audience=audience)
             return result
 

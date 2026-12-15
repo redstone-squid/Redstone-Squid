@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, Literal, cast, get_args, override
 
 from pydantic import ValidationError
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.core.builds.domain.expandable_size import (
     OPENING_AXES,
@@ -39,6 +39,7 @@ from squid.core.errors import JSONValue
 from squid.core.i18n import tr
 from squid_i18n import Text
 from squid_ui.content.text import md
+from squid_ui.ext.discord import PressEvent, ResponseSpec, Screen, ScreenNode, SessionSpec
 
 if TYPE_CHECKING:
     from squid.bot.submission.ui.sections import AnswerWorkspace
@@ -97,11 +98,11 @@ def review_lines(ws: AnswerWorkspace, expansion: DoorParameterization) -> list[T
     return lines
 
 
-class ExpansionScreen(sd.Screen[None]):
+class ExpansionScreen(Screen[None]):
     """Edit the expansion answer one layer at a time; every change saves at once."""
 
-    policy = sd.ResponseSpec(audience="personal", timeout=600, live_updates=True, session=sd.SessionSpec("expansion"))
-    variant: int = sl.state(0)
+    policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, session=SessionSpec("expansion"))
+    variant: int = ui.state(0)
 
     def __init__(self, workspace: AnswerWorkspace) -> None:
         self.workspace = workspace
@@ -111,25 +112,25 @@ class ExpansionScreen(sd.Screen[None]):
         return read_expansion(self.workspace.answers.get(FIELD_ID))
 
     @override
-    def render(self) -> tuple[sd.ScreenNode, ...]:
+    def render(self) -> tuple[ScreenNode, ...]:
         ws = self.workspace
         if self.outcome is not None:
-            return (sl.status(tr(t"editor-detail-closed = Done. You can dismiss this message.")),)
+            return (ui.status(tr(t"editor-detail-closed = Done. You can dismiss this message.")),)
         expansion = self.expansion
-        children: list[Any] = [sl.heading(tr(t"expansion-heading = Other sizes"))]
+        children: list[Any] = [ui.heading(tr(t"expansion-heading = Other sizes"))]
         if ws.notice:
-            children.append(sl.paragraph(t"⚠️ {ws.notice}"))
+            children.append(ui.paragraph(t"⚠️ {ws.notice}"))
         axes = [
             Text(t"{_AXIS_LABELS[axis]}: {_axis_text(read_axis(expansion, axis), editing=True)}")
             for axis in OPENING_AXES
         ]
-        children.append(sl.paragraph(Text.join("\n", axes)))
+        children.append(ui.paragraph(Text.join("\n", axes)))
         if expansion is not None and (lines := review_lines(ws, expansion)):
-            children.append(sl.paragraph(Text.join("\n", lines)))
+            children.append(ui.paragraph(Text.join("\n", lines)))
         children.append(
-            sl.action_row(
+            ui.action_row(
                 *(
-                    sl.action(_AXIS_LABELS[axis], partial(self._edit_axis, axis), key=f"axis_{axis}")
+                    ui.action(_AXIS_LABELS[axis], partial(self._edit_axis, axis), key=f"axis_{axis}")
                     for axis in OPENING_AXES
                 )
             )
@@ -139,25 +140,25 @@ class ExpansionScreen(sd.Screen[None]):
             children.extend(self._parameter_nodes(expansion))
             if source := expansion.raw_description:
                 excerpt = source if len(source) <= 300 else source[:299].rstrip() + "…"
-                children.append(sl.paragraph(md(t"-# {tr(t'expansion-source = From the original post')}\n> {excerpt}")))
+                children.append(ui.paragraph(md(t"-# {tr(t'expansion-source = From the original post')}\n> {excerpt}")))
         children.append(
-            sl.actions(
-                sl.action(
+            ui.actions(
+                ui.action(
                     tr(t"draft-editor-done = Done"),
                     sd.on_press(self._done),
                     key="done",
-                    emphasis=sl.semantic.Emphasis.STRONG,
+                    emphasis=ui.semantic.Emphasis.STRONG,
                 ),
                 None
                 if expansion is None
-                else sl.action(
-                    tr(t"expansion-clear = Build at one size only"), self._clear, key="clear", tone=sl.Tone.DANGER
+                else ui.action(
+                    tr(t"expansion-clear = Build at one size only"), self._clear, key="clear", tone=ui.Tone.DANGER
                 ),
                 key="expansion-actions",
                 overflow="menu",
             )
         )
-        return (sl.section(*children, accent=sl.AccentRole.BRAND), *ws.history_controls())
+        return (ui.section(*children, accent=ui.AccentRole.BRAND), *ws.history_controls())
 
     def _variant_nodes(self, expansion: DoorParameterization) -> list[Any]:
         branches = expansion.branches
@@ -165,9 +166,9 @@ class ExpansionScreen(sd.Screen[None]):
         nodes: list[Any] = []
         if len(branches) > 1:
             nodes.append(
-                sl.choices(
+                ui.choices(
                     *(
-                        sl.choice(_variant_name(branch, number)[:100], key=str(number))
+                        ui.choice(_variant_name(branch, number)[:100], key=str(number))
                         for number, branch in enumerate(branches)
                     ),
                     selection=(str(index),),
@@ -177,20 +178,20 @@ class ExpansionScreen(sd.Screen[None]):
                 ).windowed(initial=str(index))
             )
         branch = branches[index] if branches else ExpansionBranch()
-        nodes.append(sl.paragraph(_branch_text(branch, index, several=len(branches) > 1)))
+        nodes.append(ui.paragraph(_branch_text(branch, index, several=len(branches) > 1)))
         nodes.append(
-            sl.action_row(
-                sl.action(tr(t"expansion-formulas = Formulas"), partial(self._edit_formulas, index), key="formulas"),
-                sl.action(tr(t"expansion-size = Size and volume"), partial(self._edit_size, index), key="size"),
-                sl.action(tr(t"expansion-timings = Timings"), partial(self._edit_timings, index), key="timings"),
-                sl.action(tr(t"expansion-add-variant = Add variant"), partial(self._add_variant, index), key="add"),
+            ui.action_row(
+                ui.action(tr(t"expansion-formulas = Formulas"), partial(self._edit_formulas, index), key="formulas"),
+                ui.action(tr(t"expansion-size = Size and volume"), partial(self._edit_size, index), key="size"),
+                ui.action(tr(t"expansion-timings = Timings"), partial(self._edit_timings, index), key="timings"),
+                ui.action(tr(t"expansion-add-variant = Add variant"), partial(self._add_variant, index), key="add"),
                 None
                 if len(branches) < 2
-                else sl.action(
+                else ui.action(
                     tr(t"expansion-remove-variant = Remove variant"),
                     partial(self._remove_variant, index),
                     key="remove",
-                    tone=sl.Tone.DANGER,
+                    tone=ui.Tone.DANGER,
                 ),
             )
         )
@@ -204,29 +205,29 @@ class ExpansionScreen(sd.Screen[None]):
         nodes: list[Any] = []
         if others:
             lines = [Text(t"`{parameter.name}` {_parameter_text(parameter)}") for parameter in others]
-            nodes.append(sl.paragraph(Text.join("\n", (tr(t"expansion-other-parameters = Other parameters"), *lines))))
+            nodes.append(ui.paragraph(Text.join("\n", (tr(t"expansion-other-parameters = Other parameters"), *lines))))
             nodes.append(
-                sl.choices(
-                    *(sl.choice(parameter.name, key=parameter.name) for parameter in others),
+                ui.choices(
+                    *(ui.choice(parameter.name, key=parameter.name) for parameter in others),
                     key="parameter",
                     placeholder=tr(t"expansion-edit-parameter = Edit a parameter…"),
                     on_change=self._pick_parameter,
                 ).windowed()
             )
         nodes.append(
-            sl.action_row(
-                sl.action(tr(t"expansion-add-parameter = Add parameter"), self._add_parameter, key="add_parameter")
+            ui.action_row(
+                ui.action(tr(t"expansion-add-parameter = Add parameter"), self._add_parameter, key="add_parameter")
             )
         )
         return nodes
 
     async def _save(
-        self, event: sl.ActionEventView | sl.SubmitEvent, expansion: DoorParameterization | None, *, base: int
+        self, event: ui.ActionEventView | ui.SubmitEvent, expansion: DoorParameterization | None, *, base: int
     ) -> None:
         value = expansion.model_dump(mode="json", exclude_defaults=True) if expansion is not None else None
         await self.workspace.save_values(event.transaction, {FIELD_ID: value}, base_revision=base)
 
-    async def _edit_axis(self, axis: OpeningAxis, event: sl.ActionEventView) -> None:
+    async def _edit_axis(self, axis: OpeningAxis, event: ui.ActionEventView) -> None:
         current = read_axis(self.expansion, axis)
         base = self.workspace.revision
         measured = self.workspace.answers.get(f"opening_{axis}")
@@ -246,16 +247,16 @@ class ExpansionScreen(sd.Screen[None]):
             else "no limit"
         )
         fields = (
-            sl.forms.ChoiceField(
+            ui.forms.ChoiceField(
                 key="kind",
                 label=tr(t"expansion-axis-kind = This size is"),
                 default="adjustable" if adjustable else "fixed",
                 options=(
-                    sl.forms.ChoiceOption("fixed", tr(t"expansion-fixed = Fixed"), "fixed"),
-                    sl.forms.ChoiceOption("adjustable", tr(t"expansion-adjustable = Adjustable"), "adjustable"),
+                    ui.forms.ChoiceOption("fixed", tr(t"expansion-fixed = Fixed"), "fixed"),
+                    ui.forms.ChoiceOption("adjustable", tr(t"expansion-adjustable = Adjustable"), "adjustable"),
                 ),
             ),
-            sl.forms.IntField(
+            ui.forms.IntField(
                 key="start",
                 label=tr(t"expansion-start = Size, or smallest size (blocks)"),
                 description=tr(t"expansion-start-help = Leave blank if the source doesn't say."),
@@ -263,7 +264,7 @@ class ExpansionScreen(sd.Screen[None]):
                 minimum=1,
                 default=start,
             ),
-            sl.forms.TextField(
+            ui.forms.TextField(
                 key="largest",
                 label=tr(t"expansion-largest = Largest size (blocks)"),
                 description=tr(t"expansion-largest-help = Leave blank if unknown, or write: no limit"),
@@ -271,7 +272,7 @@ class ExpansionScreen(sd.Screen[None]):
                 maximum=20,
                 default=largest or None,
             ),
-            sl.forms.IntField(
+            ui.forms.IntField(
                 key="step",
                 label=tr(t"expansion-step = Grows in steps of (blocks)"),
                 description=tr(t"expansion-step-help = Leave blank if the source doesn't say."),
@@ -282,7 +283,7 @@ class ExpansionScreen(sd.Screen[None]):
         )
         if isinstance(current, FormulaAxis):
             note = tr(t"expansion-axis-formula-note = This size follows a formula. Saving here replaces it.")
-            items: tuple[Any, ...] = (sl.forms.FormText(note), *fields)
+            items: tuple[Any, ...] = (ui.forms.FormText(note), *fields)
         else:
             items = fields
 
@@ -300,24 +301,24 @@ class ExpansionScreen(sd.Screen[None]):
                 step=cast(int | None, values.get("step")),
             )
 
-        def validate(values: Mapping[str, object]) -> tuple[sl.forms.FormError, ...]:
+        def validate(values: Mapping[str, object]) -> tuple[ui.forms.FormError, ...]:
             try:
                 size(values)
             except (ValidationError, ValueError) as error:
-                return (sl.forms.FormError(_first_error(error)),)
+                return (ui.forms.FormError(_first_error(error)),)
             return ()
 
-        async def submitted(event: sl.SubmitEvent) -> None:
+        async def submitted(event: ui.SubmitEvent) -> None:
             edited = with_axis(self.expansion, axis, size(event.values), _sample(self.workspace.answers))
             await self._save(event, edited, base=base)
 
         await event.present_form(
-            sl.forms.FormSpec(_AXIS_LABELS[axis], items, validator=validate),
+            ui.forms.FormSpec(_AXIS_LABELS[axis], items, validator=validate),
             key=f"expansion-axis-{axis}",
             on_submit=submitted,
         )
 
-    async def _edit_formulas(self, index: int, event: sl.ActionEventView) -> None:
+    async def _edit_formulas(self, index: int, event: ui.ActionEventView) -> None:
         branch = self._branch(index)
         fields = (
             _text("label", tr(t"expansion-variant-name = Variant name"), branch.label, maximum=100),
@@ -333,7 +334,7 @@ class ExpansionScreen(sd.Screen[None]):
         )
         await self._branch_form(index, tr(t"expansion-formulas = Formulas"), fields, event)
 
-    async def _edit_size(self, index: int, event: sl.ActionEventView) -> None:
+    async def _edit_size(self, index: int, event: ui.ActionEventView) -> None:
         branch = self._branch(index)
         dimensions = branch.reported_build_dimensions()
         # Older imports kept a "Size" triple in the volume; it shows as the build size instead.
@@ -354,18 +355,18 @@ class ExpansionScreen(sd.Screen[None]):
         )
         await self._branch_form(index, tr(t"expansion-size = Size and volume"), fields, event)
 
-    async def _edit_timings(self, index: int, event: sl.ActionEventView) -> None:
+    async def _edit_timings(self, index: int, event: ui.ActionEventView) -> None:
         branch = self._branch(index)
         text = "\n".join(_timing_line(timing) for timing in branch.timings)
         fields = (
-            sl.forms.FormText(
+            ui.forms.FormText(
                 tr(
                     t"expansion-timings-help = One per line, such as `opening: 2w+3 gt`. "
                     t"Kinds: opening, opening visible, opening reset, closing, closing visible, closing reset. "
                     t"Units: gt, rt or s."
                 )
             ),
-            sl.forms.TextAreaField(
+            ui.forms.TextAreaField(
                 key="timings",
                 label=tr(t"expansion-timings = Timings"),
                 required=False,
@@ -375,7 +376,7 @@ class ExpansionScreen(sd.Screen[None]):
         )
         await self._branch_form(index, tr(t"expansion-timings = Timings"), fields, event)
 
-    async def _branch_form(self, index: int, title: Text, items: tuple[Any, ...], event: sl.ActionEventView) -> None:
+    async def _branch_form(self, index: int, title: Text, items: tuple[Any, ...], event: ui.ActionEventView) -> None:
         base = self.workspace.revision
 
         def updated(values: Mapping[str, object]) -> DoorParameterization:
@@ -399,21 +400,21 @@ class ExpansionScreen(sd.Screen[None]):
             branches[index] = ExpansionBranch.model_validate(branch.model_dump() | changes)
             return DoorParameterization.model_validate(current.model_dump() | {"branches": branches})
 
-        def validate(values: Mapping[str, object]) -> tuple[sl.forms.FormError, ...]:
+        def validate(values: Mapping[str, object]) -> tuple[ui.forms.FormError, ...]:
             try:
                 updated(values)
             except (ValidationError, ValueError) as error:
-                return (sl.forms.FormError(_first_error(error)),)
+                return (ui.forms.FormError(_first_error(error)),)
             return ()
 
-        async def submitted(event: sl.SubmitEvent) -> None:
+        async def submitted(event: ui.SubmitEvent) -> None:
             await self._save(event, updated(event.values), base=base)
 
         await event.present_form(
-            sl.forms.FormSpec(title, items, validator=validate), key=f"expansion-variant-{index}", on_submit=submitted
+            ui.forms.FormSpec(title, items, validator=validate), key=f"expansion-variant-{index}", on_submit=submitted
         )
 
-    async def _add_variant(self, index: int, event: sl.ActionEventView) -> None:
+    async def _add_variant(self, index: int, event: ui.ActionEventView) -> None:
         current = self.expansion or DoorParameterization()
         branches = list(current.branches or (ExpansionBranch(),))
         # A new variant starts as a copy of its sizes and formulas, without the source's evidence.
@@ -422,7 +423,7 @@ class ExpansionScreen(sd.Screen[None]):
         self.variant = len(branches) - 1
         await self._save(event, current.model_copy(update={"branches": tuple(branches)}), base=self.workspace.revision)
 
-    async def _remove_variant(self, index: int, event: sl.ActionEventView) -> None:
+    async def _remove_variant(self, index: int, event: ui.ActionEventView) -> None:
         current = self.expansion
         if current is None or len(current.branches) < 2:
             return
@@ -430,16 +431,16 @@ class ExpansionScreen(sd.Screen[None]):
         self.variant = max(index - 1, 0)
         await self._save(event, current.model_copy(update={"branches": branches}), base=self.workspace.revision)
 
-    async def _pick_variant(self, event: sl.ChoiceEvent) -> None:
+    async def _pick_variant(self, event: ui.ChoiceEvent) -> None:
         self.variant = int(event.selected[0])
 
-    async def _pick_parameter(self, event: sl.ChoiceEvent) -> None:
+    async def _pick_parameter(self, event: ui.ChoiceEvent) -> None:
         await self._parameter_form(event, event.selected[0])
 
-    async def _add_parameter(self, event: sl.ActionEventView) -> None:
+    async def _add_parameter(self, event: ui.ActionEventView) -> None:
         await self._parameter_form(event, None)
 
-    async def _parameter_form(self, event: sl.ActionEventView, name: str | None) -> None:
+    async def _parameter_form(self, event: ui.ActionEventView, name: str | None) -> None:
         current = self.expansion or DoorParameterization()
         parameter = next((item for item in current.parameters if item.name == name), None)
         base = self.workspace.revision
@@ -455,7 +456,7 @@ class ExpansionScreen(sd.Screen[None]):
             *(
                 ()
                 if parameter is not None
-                else (sl.forms.TextField(key="name", label=tr(t"expansion-parameter-name = Name"), maximum=64),)
+                else (ui.forms.TextField(key="name", label=tr(t"expansion-parameter-name = Name"), maximum=64),)
             ),
             _text(
                 "meaning",
@@ -463,14 +464,14 @@ class ExpansionScreen(sd.Screen[None]):
                 parameter.meaning if parameter else None,
                 maximum=200,
             ),
-            sl.forms.IntField(
+            ui.forms.IntField(
                 key="minimum",
                 label=tr(t"expansion-parameter-minimum = Smallest value"),
                 required=False,
                 minimum=0,
                 default=parameter.minimum if parameter else None,
             ),
-            sl.forms.TextField(
+            ui.forms.TextField(
                 key="largest",
                 label=tr(t"expansion-parameter-largest = Largest value"),
                 description=tr(t"expansion-largest-help = Leave blank if unknown, or write: no limit"),
@@ -478,7 +479,7 @@ class ExpansionScreen(sd.Screen[None]):
                 maximum=20,
                 default=largest or None,
             ),
-            sl.forms.TextField(
+            ui.forms.TextField(
                 key="steps",
                 label=tr(t"expansion-parameter-steps = Steps"),
                 description=tr(
@@ -522,19 +523,19 @@ class ExpansionScreen(sd.Screen[None]):
                 parameters.append(edited)
             return DoorParameterization.model_validate(current.model_dump() | {"parameters": parameters})
 
-        def validate(values: Mapping[str, object]) -> tuple[sl.forms.FormError, ...]:
+        def validate(values: Mapping[str, object]) -> tuple[ui.forms.FormError, ...]:
             try:
                 updated(values)
             except (ValidationError, ValueError) as error:
-                return (sl.forms.FormError(_first_error(error)),)
+                return (ui.forms.FormError(_first_error(error)),)
             return ()
 
-        async def submitted(event: sl.SubmitEvent) -> None:
+        async def submitted(event: ui.SubmitEvent) -> None:
             await self._save(event, updated(event.values), base=base)
 
         title = Text(t"`{name}`") if name else tr(t"expansion-add-parameter = Add parameter")
         await event.present_form(
-            sl.forms.FormSpec(title, items, validator=validate), key="expansion-parameter", on_submit=submitted
+            ui.forms.FormSpec(title, items, validator=validate), key="expansion-parameter", on_submit=submitted
         )
 
     def _branch(self, index: int) -> ExpansionBranch:
@@ -542,10 +543,10 @@ class ExpansionScreen(sd.Screen[None]):
         branches = expansion.branches if expansion is not None else ()
         return branches[index] if index < len(branches) else ExpansionBranch()
 
-    async def _clear(self, event: sl.ActionEventView) -> None:
+    async def _clear(self, event: ui.ActionEventView) -> None:
         await self._save(event, None, base=self.workspace.revision)
 
-    async def _done(self, event: sd.PressEvent) -> None:
+    async def _done(self, event: PressEvent) -> None:
         self.complete(event, None)
 
 
@@ -687,8 +688,8 @@ def _path_text(path: str) -> Text:
 
 def _text(
     key: str, label: Text, value: str | None, *, maximum: int = 500, hint: Text | None = None
-) -> sl.forms.TextField[Literal[False]]:
-    return sl.forms.TextField(key=key, label=label, description=hint, required=False, maximum=maximum, default=value)
+) -> ui.forms.TextField[Literal[False]]:
+    return ui.forms.TextField(key=key, label=label, description=hint, required=False, maximum=maximum, default=value)
 
 
 def _blank(value: object) -> str | None:

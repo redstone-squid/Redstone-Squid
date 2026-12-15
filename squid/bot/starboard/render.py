@@ -2,7 +2,7 @@
 
 import discord
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.i18n import localization_for
 from squid.bot.message_preview import message_preview
@@ -38,12 +38,12 @@ def starboard_layout(
         jump_url=message.jump_url if config.jump_to_message else None,
         jump_label=tr(t"bot-starboard-render-original-message = Original message"),
     )
-    footer: list[sl.TextLike] = [Text(t"{emoji_text(config.display_emoji)} {entry.score:g}")]
+    footer: list[ui.TextLike] = [Text(t"{emoji_text(config.display_emoji)} {entry.score:g}")]
     if entry.raw_count != entry.score:
         count = entry.raw_count
         footer.append(md_tr(t'bot-starboard-render-reactions = {{ " " }}({count} reactions)'))
     footer.append(Text(t" · {mention(message.channel.id, kind='channel')}"))
     return render_payload(
-        [sl.section(*preview, sl.note(Text.join("", footer)), accent=config.colour)],
+        [ui.section(*preview, ui.note(Text.join("", footer)), accent=config.colour)],
         localization=localization_for(locale),
     )

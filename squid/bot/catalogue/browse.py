@@ -6,9 +6,8 @@ from typing import Any, Literal, Self, cast, override
 from urllib.parse import urlencode
 from uuid import UUID
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE, build
 from squid.bot.catalogue.build_feedback import feedback_actions
@@ -71,6 +70,7 @@ from squid.core.search.domain.query import (
 from squid.core.vocabulary import RECORD_CRITERIA, VERSION_SCOPES
 from squid_i18n import Text, inline_code
 from squid_reactivity.topics import Topic, TopicBus
+from squid_ui.ext.discord import ChoiceEvent, ResponseSpec, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 type RefreshPosts = Callable[[int], Awaitable[None]]
@@ -78,7 +78,7 @@ type RefreshPosts = Callable[[int], Awaitable[None]]
 router = AppRoutes()
 
 
-class _BuildSource(sl.sources.OffsetSource[CatalogueBuildRow]):
+class _BuildSource(ui.sources.OffsetSource[CatalogueBuildRow]):
     def __init__(
         self, client: RedstoneSquid, statuses: frozenset[BuildStatus], actor: Callable[[], Awaitable[Actor]]
     ) -> None:
@@ -87,7 +87,7 @@ class _BuildSource(sl.sources.OffsetSource[CatalogueBuildRow]):
         self._statuses = statuses
 
     @override
-    async def read(self, offset: int, limit: int) -> sl.sources.Slice[CatalogueBuildRow]:
+    async def read(self, offset: int, limit: int) -> ui.sources.Slice[CatalogueBuildRow]:
         application = (
             self._client.application_for(await self._actor())
             if BuildStatus.PENDING in self._statuses
@@ -98,38 +98,38 @@ class _BuildSource(sl.sources.OffsetSource[CatalogueBuildRow]):
             selector=PageSelector(offset=offset),
             page_size=limit,
         )
-        return sl.sources.Slice(page.items, page.total)
+        return ui.sources.Slice(page.items, page.total)
 
 
 class _NeighbourBuildSource:
     """An ID-addressed build context for direct links and related-build screens."""
 
-    capabilities = sl.sources.SourceCapabilities(backward=True)
+    capabilities = ui.sources.SourceCapabilities(backward=True)
 
     def __init__(self, client: RedstoneSquid, statuses: frozenset[BuildStatus]) -> None:
         self._client = client
         self.statuses = statuses
 
-    def initial(self, build: Build) -> sl.sources.Batch[Build]:
+    def initial(self, build: Build) -> ui.sources.Batch[Build]:
         key = str(build.id)
-        return sl.sources.Batch(
-            sl.sources.Position(key),
+        return ui.sources.Batch(
+            ui.sources.Position(key),
             (build,),
-            previous=sl.sources.Position(key, direction=sl.sources.Direction.BACKWARD),
-            next=sl.sources.Position(key, direction=sl.sources.Direction.FORWARD),
+            previous=ui.sources.Position(key, direction=ui.sources.Direction.BACKWARD),
+            next=ui.sources.Position(key, direction=ui.sources.Direction.FORWARD),
         )
 
-    async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[Build]:
+    async def fetch(self, position: ui.sources.Position, fetch_size: int) -> ui.sources.Batch[Build]:
         assert position.anchor is not None
         build_id = int(position.anchor)
         queries = self._client.current_application().build_queries
-        if position.direction is sl.sources.Direction.AROUND:
+        if position.direction is ui.sources.Direction.AROUND:
             build = await queries.get(build_id)
             if build is None or build.submission_status not in self.statuses:
-                return sl.sources.Batch(sl.sources.Position(), ())
+                return ui.sources.Batch(ui.sources.Position(), ())
             return self.initial(build)
         # Under the ID sort a build's ID is its sort key, so positions can stay plain build IDs.
-        backward = position.direction is sl.sources.Direction.BACKWARD
+        backward = position.direction is ui.sources.Direction.BACKWARD
         page = await queries.list_page(
             statuses=self.statuses,
             sort=BuildListSort.ID,
@@ -138,43 +138,43 @@ class _NeighbourBuildSource:
         )
         prev = page.prev.cursor if page.prev is not None else None
         next_ = page.next.cursor if page.next is not None else None
-        return sl.sources.Batch(
-            sl.sources.Position(str(page.items[0].id) if page.items else None),
+        return ui.sources.Batch(
+            ui.sources.Position(str(page.items[0].id) if page.items else None),
             page.items,
             previous=None
             if prev is None
-            else sl.sources.Position(str(prev.id), direction=sl.sources.Direction.BACKWARD),
-            next=None if next_ is None else sl.sources.Position(str(next_.id), direction=sl.sources.Direction.FORWARD),
+            else ui.sources.Position(str(prev.id), direction=ui.sources.Direction.BACKWARD),
+            next=None if next_ is None else ui.sources.Position(str(next_.id), direction=ui.sources.Direction.FORWARD),
         )
 
 
 def _catalogue_actions(view: build.View) -> Iterator[build.Action]:
     if not view.approved:
         return
-    yield sl.routed_action(
+    yield ui.routed_action(
         tr(t"build-records-action = Records"),
         BuildRecordsScreen.open.custom_id(build_id=view.id),
         key="records",
     )
-    yield sl.routed_action(
+    yield ui.routed_action(
         tr(t"build-save-action = Save"),
         LibraryScreen.for_build.custom_id(build_id=view.id),
         key="save",
     )
-    yield sl.routed_action(
+    yield ui.routed_action(
         tr(t"build-similar-action = Similar"),
         similar_builds.custom_id(build_id=view.id),
         key="similar",
     )
 
 
-class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
+class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
     """Show one build and refresh its card when the build topic changes.
 
     Given only an ID, load the build on first render. A supplied build appears immediately.
     """
 
-    _more_actions: bool = sl.state(False)
+    _more_actions: bool = ui.state(False)
 
     def __init__(
         self,
@@ -215,7 +215,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
         self.contribute(build.actions, feedback_actions)
         self.contribute(build.actions, self._web_link)
 
-    @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
+    @ui.resource(pending=ui.resources.PendingMode.ATOMIC)
     async def projection(self) -> build.View | None:
         self._changes.watch()
         model, self._seed = self._seed, None
@@ -235,42 +235,42 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
         return build.View(model, self._render_build(model), has_schematic, owners)
 
     @override
-    def render(self) -> sl.DocumentLike[ComponentsV2Target, AppRequest]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
         projection = self.projection.latest_ready
         if projection is None:
-            return (sl.note(tr(t"search-build-load-failed = Could not load this build.")),)
+            return (ui.note(tr(t"search-build-load-failed = Could not load this build.")),)
         if projection.value is None:
-            return (sl.note(tr(t"build-search-build-unavailable = That build is no longer available.")),)
+            return (ui.note(tr(t"build-search-build-unavailable = That build is no longer available.")),)
         view = projection.value
-        review = sl.use(self.review)
+        review = ui.use(self.review)
         if review.decision is not None:
             return (view.card, review.decision)
         nodes: list[AppNode] = [view.card]
         if view.build.credits:
             nodes.append(credit_choices(view.build.credits, view.owners))
-        actions = [action for group in sl.use(build.shortcuts) for action in group(view)]
+        actions = [action for group in ui.use(build.shortcuts) for action in group(view)]
         if view.approved:
             actions.append(
-                sl.action(
+                ui.action(
                     tr(t"build-actions-less = Less") if self._more_actions else tr(t"build-actions-more = More"),
                     self._toggle_actions,
                     key="more-actions",
                 )
             )
         if not view.approved or self._more_actions:
-            actions.extend(action for group in sl.use(build.actions) for action in group(view))
+            actions.extend(action for group in ui.use(build.actions) for action in group(view))
         if actions:
-            nodes.append(sl.actions(*actions, key="build-actions", overflow=sl.semantic.ControlOverflow.WRAP))
+            nodes.append(ui.actions(*actions, key="build-actions", overflow=ui.semantic.ControlOverflow.WRAP))
         nodes.extend(review.edits.controls())
-        nodes.extend(content for section in sl.use(build.sections) if (content := section(view)) is not None)
+        nodes.extend(content for section in ui.use(build.sections) if (content := section(view)) is not None)
         return nodes
 
-    async def _toggle_actions(self, _event: sl.PressEvent[AppRequest]) -> None:
+    async def _toggle_actions(self, _event: ui.PressEvent[AppRequest]) -> None:
         self._more_actions = not self._more_actions
 
-    def _web_link(self, view: build.View) -> Iterator[sl.semantic.Link]:
+    def _web_link(self, view: build.View) -> Iterator[ui.semantic.Link]:
         if view.approved and self._client.notification_site_url:
-            yield sl.link(
+            yield ui.link(
                 tr(t"build-browse-view-web = View build on web"),
                 f"{self._client.notification_site_url}/builds/{view.id}",
                 key="view-web",
@@ -281,26 +281,26 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
         await self._refresh_posts(self._build_id)
 
 
-class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
+class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
     """A live build workspace that ends when replaced or timed out."""
 
     # Expanded filters, a populated build with tools, and search help can each
     # need their own message. Keep all three available while browsing.
-    policy = sd.ResponseSpec(
+    policy = ResponseSpec(
         audience="personal",
         timeout=300,
         live_updates=True,
-        session=sd.SessionSpec("build-browse"),
+        session=SessionSpec("build-browse"),
         max_messages=3,
     )
 
-    _results: SearchScreen | None = sl.state(None, opaque=True)
-    _show_search_help: bool = sl.state(False)
-    _search_fields: FieldRegistry = sl.state(DEFAULT_FIELD_REGISTRY, opaque=True)
-    _query_on_entry: CatalogueQuery = sl.state()
-    _guided: GuidedSearch | None = sl.state(None, opaque=True)
-    _mode: Literal["builds", "records", "tools"] = sl.state("builds")
-    _selected: sp.Browser[Build, ComponentsV2Target, AppRequest] | None = sl.state(None, opaque=True)
+    _results: SearchScreen | None = ui.state(None, opaque=True)
+    _show_search_help: bool = ui.state(False)
+    _search_fields: FieldRegistry = ui.state(DEFAULT_FIELD_REGISTRY, opaque=True)
+    _query_on_entry: CatalogueQuery = ui.state()
+    _guided: GuidedSearch | None = ui.state(None, opaque=True)
+    _mode: Literal["builds", "records", "tools"] = ui.state("builds")
+    _selected: widgets.Browser[Build, ComponentsV2Target, AppRequest] | None = ui.state(None, opaque=True)
 
     def __init__(
         self,
@@ -319,7 +319,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     ) -> None:
         # Capture the viewer's baseline while the catalogue is being opened.
         self._baseline_hint = baseline_search_hint()
-        self._help_panels: dict[SearchScope, sp.Tabs[ComponentsV2Target, AppRequest]] = {}
+        self._help_panels: dict[SearchScope, widgets.Tabs[ComponentsV2Target, AppRequest]] = {}
         self._client = client
         self._mode = "records" if initial_records else "builds"
         self._searches = {
@@ -346,7 +346,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         if personal and BUILD_SUBMISSION_VIEW_PENDING in grants:
             statuses.add(BuildStatus.PENDING)
         self._statuses = frozenset(statuses)
-        self._browser = sp.Browser(
+        self._browser = widgets.Browser(
             _BuildSource(client, self._statuses, actor),
             key="builds",
             identity=lambda build: str(build.id),
@@ -354,11 +354,11 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             summary=_build_summary,
             detail=self._detail,
             refresh_on_back=True,
-            pagination=sl.pages.numbered(size=CATALOGUE_PAGE_SIZE, adjustable=True, maximum=MAX_CATALOGUE_PAGE_SIZE),
+            pagination=ui.pages.numbered(size=CATALOGUE_PAGE_SIZE, adjustable=True, maximum=MAX_CATALOGUE_PAGE_SIZE),
             title=tr(t"bot-submission-build-browse-build-catalogue = Build catalogue"),
             empty=tr(t"build-list-empty = No builds are available."),
             # `_BuildSource` uses the default listing order: highest, so newest, build ID first.
-            chronology=sl.sources.Chronology.NEWEST_FIRST,
+            chronology=ui.sources.Chronology.NEWEST_FIRST,
         )
 
     @classmethod
@@ -525,8 +525,8 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         if self._show_search_help:
             nodes.append(self._help_panels[self._search_scope])
             nodes.append(
-                sl.actions(
-                    sl.action(
+                ui.actions(
+                    ui.action(
                         tr(t"catalogue-search-help-close = Close help"), self._toggle_search_help, key="close-help"
                     ),
                     key="help-actions",
@@ -548,7 +548,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             )
 
     @property
-    def _record_browser(self) -> sp.Browser[PublicRecordSummary, ComponentsV2Target, AppRequest] | None:
+    def _record_browser(self) -> widgets.Browser[PublicRecordSummary, ComponentsV2Target, AppRequest] | None:
         if self._mode != "records":
             return None
         expression = self._search.query.parsed.expression
@@ -571,21 +571,21 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 path = f"/search?{query}"
             browse_url = self._client.notification_site_url + path
 
-        def tab(mode: Literal["builds", "records", "tools"], label: Text, key: str) -> sl.semantic.Action[AppRequest]:
-            return sl.action(
+        def tab(mode: Literal["builds", "records", "tools"], label: Text, key: str) -> ui.semantic.Action[AppRequest]:
+            return ui.action(
                 label,
                 partial(self._switch, mode),
                 key=key,
-                emphasis=sl.semantic.Emphasis.STRONG if self._mode == mode else sl.semantic.Emphasis.NORMAL,
+                emphasis=ui.semantic.Emphasis.STRONG if self._mode == mode else ui.semantic.Emphasis.NORMAL,
                 available=self._mode != mode,
             )
 
-        return sl.actions(
+        return ui.actions(
             tab("builds", tr(t"build-browse-all-builds = Builds"), "all-builds"),
             tab("records", tr(t"build-browse-records = Records"), "all-records"),
             self._record_tools is not None
             and tab("tools", tr(t"build-browse-record-tools = Record tools"), "record-tools"),
-            sl.form_trigger(
+            ui.form_trigger(
                 tr(t"bot-submission-build-browse-open-by-id = Open by ID"),
                 _OpenBuildForm().spec(),
                 key="open-id",
@@ -600,12 +600,12 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             ),
             browse_url is not None
             and len(browse_url) <= 512
-            and sl.link(tr(t"build-browse-web = Browse on web"), browse_url, key="browse-web"),
+            and ui.link(tr(t"build-browse-web = Browse on web"), browse_url, key="browse-web"),
             key="catalogue-views",
-            overflow=sl.semantic.ControlOverflow.WRAP,
+            overflow=ui.semantic.ControlOverflow.WRAP,
         )
 
-    async def _switch(self, mode: Literal["builds", "records", "tools"], event: sl.ActionEventView) -> None:
+    async def _switch(self, mode: Literal["builds", "records", "tools"], event: ui.ActionEventView) -> None:
         if mode == self._mode:
             return
         # Visiting or sorting a tab must leave the other tab's saved filters intact.
@@ -628,7 +628,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 await self._open_search_editor()
         self._browser.session.back(revision=self._browser.session.revision)
 
-    async def _open_holder(self, build_id: int, event: sl.ActionEvent[AppRequest]) -> None:
+    async def _open_holder(self, build_id: int, event: ui.ActionEvent[AppRequest]) -> None:
         if not await self._select(build_id):
             await event.notice(tr(t"build-id-not-visible = No visible build has that ID."))
 
@@ -637,20 +637,20 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         query = _query_summary(self._search.query, records=self._mode == "records", creators=self._search.creators)
         sort = self._search_fields.sort_label(self._search.sort)
         nodes.append(
-            sl.cluster(
-                sl.paragraph(
+            ui.cluster(
+                ui.paragraph(
                     query
                     if self._mode == "records" and (not self._search.sort)
                     else tr(t"browse-query-summary = {query} · {sort}")
                 ),
-                sl.action_row(
-                    sl.action(
+                ui.action_row(
+                    ui.action(
                         tr(t"build-browser-close-search = Done")
                         if self._guided is not None
                         else tr(t"build-browser-edit-search = Edit search"),
                         self._guided_search,
                         key="guided-search",
-                        tone=sl.Tone.SUCCESS if self._guided is not None else sl.Tone.NEUTRAL,
+                        tone=ui.Tone.SUCCESS if self._guided is not None else ui.Tone.NEUTRAL,
                     )
                 ),
             ).unbreakable()
@@ -661,14 +661,14 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             titles = self._search.query.record_titles
             nodes.extend(
                 (
-                    sl.actions(
+                    ui.actions(
                         *(
                             # Buttons rather than toggles: a toggle labels itself "Smallest: Off".
-                            sl.action(
+                            ui.action(
                                 label,
                                 partial(self._toggle_record_category, category),
                                 key=category,
-                                tone=sl.Tone.SUCCESS if titles and category in titles else sl.Tone.NEUTRAL,
+                                tone=ui.Tone.SUCCESS if titles and category in titles else ui.Tone.NEUTRAL,
                                 available=titles is not None,
                             )
                             for category, label in (
@@ -680,46 +680,46 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                                 )
                             )
                         ),
-                        sl.action(
+                        ui.action(
                             tr(t"record-browser-all = All criteria"),
                             partial(self._toggle_record_category, None),
                             key="all-criteria",
-                            tone=sl.Tone.SUCCESS if titles == frozenset() else sl.Tone.NEUTRAL,
+                            tone=ui.Tone.SUCCESS if titles == frozenset() else ui.Tone.NEUTRAL,
                             available=titles is not None,
                         ),
                         key="record-categories",
-                        overflow=sl.semantic.ControlOverflow.WRAP,
+                        overflow=ui.semantic.ControlOverflow.WRAP,
                     ),
                 )
             )
             versions = self._search.query.record_versions
             nodes.append(
-                sl.actions(
+                ui.actions(
                     *(
-                        sl.action(
+                        ui.action(
                             label,
                             partial(self._select_record_version, version),
                             key=version.value,
-                            tone=sl.Tone.SUCCESS if versions and version in versions else sl.Tone.NEUTRAL,
+                            tone=ui.Tone.SUCCESS if versions and version in versions else ui.Tone.NEUTRAL,
                             available=versions is not None,
                         )
                         for version, label in VERSION_SCOPES.items()
                     ),
                     key="record-versions",
-                    overflow=sl.semantic.ControlOverflow.WRAP,
+                    overflow=ui.semantic.ControlOverflow.WRAP,
                 )
             )
         return nodes
 
-    def _search_actions(self) -> tuple[sl.semantic.Action[AppRequest], ...]:
+    def _search_actions(self) -> tuple[ui.semantic.Action[AppRequest], ...]:
         return (
-            sl.action(
+            ui.action(
                 tr(t"catalogue-search-help = Search help"),
                 self._toggle_search_help,
                 key="search-help",
-                tone=sl.Tone.SUCCESS if self._show_search_help else sl.Tone.NEUTRAL,
+                tone=ui.Tone.SUCCESS if self._show_search_help else ui.Tone.NEUTRAL,
             ),
-            sl.action(
+            ui.action(
                 tr(t"guided-search-reset = Reset"),
                 self._reset_search,
                 key="reset",
@@ -727,7 +727,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             ),
         )
 
-    async def _toggle_search_help(self, _event: sl.ActionEventView) -> None:
+    async def _toggle_search_help(self, _event: ui.ActionEventView) -> None:
         self._show_search_help = not self._show_search_help
         self._prepare_search_help()
 
@@ -735,7 +735,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         await self._run_search(query, sort)
         await self._save_preferences()
 
-    async def _apply_search_example(self, query: str, _event: sl.PressEvent[AppRequest]) -> None:
+    async def _apply_search_example(self, query: str, _event: ui.PressEvent[AppRequest]) -> None:
         await self._apply_search(CatalogueQuery.from_text(self._search_parser, query, typed=False), "")
         if self._guided is not None:
             self._guided.close_panels()
@@ -765,16 +765,16 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     async def _show_build(self, build: Build) -> None:
         source = _NeighbourBuildSource(self._client, self._statuses)
-        session = sp.BrowseSession(
-            source, identity=lambda item: str(item.id), pagination=sl.pages.auto(size=1), initial=source.initial(build)
+        session = widgets.BrowseSession(
+            source, identity=lambda item: str(item.id), pagination=ui.pages.auto(size=1), initial=source.initial(build)
         )
         session.open(str(build.id), revision=session.revision)
-        browser = sp.Browser(
+        browser = widgets.Browser(
             session,
             key="linked-build",
             label=_build_label,
             detail=self._detail,
-            chronology=sl.sources.Chronology.NEWEST_FIRST,
+            chronology=ui.sources.Chronology.NEWEST_FIRST,
             toolbar=self._linked_toolbar,
         )
         # Prepare the detail before a modal switches views. The parent keeps its own
@@ -784,7 +784,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         await detail.projection.resolve()
         self._selected = browser
 
-    async def _open_id[ContextT](self, event: sl.SubmitEvent[ContextT]) -> None:
+    async def _open_id[ContextT](self, event: ui.SubmitEvent[ContextT]) -> None:
         form = _OpenBuildForm.from_submission(event)
         build_id = form.id
         if not await self._select(build_id):
@@ -794,7 +794,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             await self._switch("builds", event)
             self._selected = selected
 
-    async def _guided_search(self, event: sl.PressEvent[AppRequest]) -> None:
+    async def _guided_search(self, event: ui.PressEvent[AppRequest]) -> None:
         if self._guided is not None:
             self._guided = None
             return
@@ -822,11 +822,11 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         return SearchQueryParser(self._search_fields, scope=self._search_scope)
 
     async def _toggle_record_category(
-        self, category: RecordCriterion | None, _event: sl.PressEvent[AppRequest]
+        self, category: RecordCriterion | None, _event: ui.PressEvent[AppRequest]
     ) -> None:
         await self._apply_record_filter(self._search.query.toggle_record_title(self._search_parser, category))
 
-    async def _select_record_version(self, version: RecordVersionShortcut, _event: sl.PressEvent[AppRequest]) -> None:
+    async def _select_record_version(self, version: RecordVersionShortcut, _event: ui.PressEvent[AppRequest]) -> None:
         await self._apply_record_filter(self._search.query.select_record_version(self._search_parser, version))
 
     async def _apply_record_filter(self, query: CatalogueQuery | None) -> None:
@@ -841,7 +841,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             self._selected = None
         await self._save_preferences()
 
-    async def _reset_search(self, _event: sl.ActionEventView) -> None:
+    async def _reset_search(self, _event: ui.ActionEventView) -> None:
         self._search.apply(CatalogueQuery.from_text(self._search_parser, "", typed=False), "")
         self._results = None
         self._selected = None
@@ -946,15 +946,15 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         # A new search shows its results, so help gives way to them.
         self._show_search_help = False
 
-    def _linked_toolbar(self, controls: sp.BrowseControls[Build]) -> AppNode:
+    def _linked_toolbar(self, controls: widgets.BrowseControls[Build]) -> AppNode:
         """Back returns to the originating list or record, bypassing the single-build overview."""
-        return sl.action_row(
+        return ui.action_row(
             *controls.item_steps(),
-            sl.action(controls.chrome.back, partial(self._back, controls), key=f"{controls.key}.back"),
+            ui.action(controls.chrome.back, partial(self._back, controls), key=f"{controls.key}.back"),
             key=f"{controls.key}.detail-navigation",
         )
 
-    async def _back(self, controls: sp.BrowseControls[Build], _event: sl.ActionEventView) -> None:
+    async def _back(self, controls: widgets.BrowseControls[Build], _event: ui.ActionEventView) -> None:
         if self._selected is None or self._selected.session is not controls.session or not controls.current:
             return
         self._selected = None
@@ -963,10 +963,10 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             session.refresh()
 
 
-class BuildCreatorsScreen(sd.Screen[None, Any, RedstoneSquid]):
+class BuildCreatorsScreen(Screen[None, Any, RedstoneSquid]):
     """The creators of one approved build, opened from its published post."""
 
-    policy = sd.ResponseSpec(audience="personal", timeout=300)
+    policy = ResponseSpec(audience="personal", timeout=300)
 
     def __init__(self, build: Build, owners: Mapping[int, UUID]) -> None:
         self.build = build
@@ -985,7 +985,7 @@ class BuildCreatorsScreen(sd.Screen[None, Any, RedstoneSquid]):
     def render(self) -> tuple[AppNode, ...]:
         title = build_label(self.build).resolve()
         return (
-            sl.heading(tr(t"build-creators-heading = Creators of {title}")),
+            ui.heading(tr(t"build-creators-heading = Creators of {title}")),
             credit_choices(self.build.credits, self.owners),
         )
 
@@ -995,9 +995,9 @@ def credit_choices(credits: Sequence[Credit], owners: Mapping[int, UUID]) -> App
 
     `owners` maps credit positions to the public creator IDs they belong to.
     """
-    return sl.choices(
+    return ui.choices(
         *(
-            sl.choice(
+            ui.choice(
                 truncate_display_text(
                     credit.name if credit.role is CreditRole.CREATOR else f"{credit.name} ({credit.role.value})", 95
                 ),
@@ -1017,7 +1017,7 @@ def credit_choices(credits: Sequence[Credit], owners: Mapping[int, UUID]) -> App
 
 
 async def _open_credit(
-    credits: Sequence[Credit], owners: Mapping[int, UUID], event: sd.ChoiceEvent[RedstoneSquid]
+    credits: Sequence[Credit], owners: Mapping[int, UUID], event: ChoiceEvent[RedstoneSquid]
 ) -> None:
     position = int(event.selected[0])
     request = event.context
@@ -1032,7 +1032,7 @@ async def _open_credit(
     await request.respond(await BuildBrowseScreen.create_search(request, query=query, typed=False))
 
 
-def _query_summary(query: CatalogueQuery, *, records: bool, creators: Mapping[str, str]) -> sl.TextLike:
+def _query_summary(query: CatalogueQuery, *, records: bool, creators: Mapping[str, str]) -> ui.TextLike:
     """Describe the active query as its filters, or as everything when it is empty.
 
     Typed queries keep their spelling. A query with OR keeps its syntax to show the grouping.
@@ -1063,7 +1063,7 @@ def _build_label(build: Build | CatalogueBuildRow) -> str:
     return truncate_display_text(f"#{build.id} {name}", 100)
 
 
-def _build_summary(build: CatalogueBuildRow) -> sl.TextLike:
+def _build_summary(build: CatalogueBuildRow) -> ui.TextLike:
     """A compact list entry; the full card is reserved for an opened build."""
     size = build.dimensions
     row = build_row(build.id, build_label(build), (size.width, size.height, size.depth))
@@ -1071,7 +1071,7 @@ def _build_summary(build: CatalogueBuildRow) -> sl.TextLike:
     return Text.join("\n", (row, subtitle)) if subtitle else row
 
 
-class _OpenBuildForm(sl.forms.Form[AppRequest]):
+class _OpenBuildForm(ui.forms.Form[AppRequest]):
     title = tr(t"bot-submission-build-browse-open-build = Open build")
 
-    id = sl.forms.IntField(label=tr(t"bot-submission-build-browse-build-id = Build ID"), minimum=1)
+    id = ui.forms.IntField(label=tr(t"bot-submission-build-browse-build-id = Build ID"), minimum=1)

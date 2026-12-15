@@ -8,8 +8,7 @@ import discord
 import pytest
 from discord.ext.commands import Context
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.actors import AccountIdCache, DiscordActorResolver
 from squid.bot.app import RedstoneSquid
 from squid.bot.utils.permissions import (
@@ -25,6 +24,7 @@ from squid.core.permissions.domain import BUILTIN_ROLES_BY_KEY
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT
 from squid.core.permissions.models import PermissionGrant, PermissionRole, PermissionRoleAssignment
 from squid.runtime import BotApplication
+from squid_ui.ext.discord import Request
 from squid_ui.testing import RecordingResponder, press_event
 from tests.support.discord import serve
 from tests.support.grants import grants
@@ -182,7 +182,7 @@ async def test_editor_actor_refreshes_discord_roles_and_bypasses_identity_cache(
     live_guild = Mock(spec=discord.Guild)
     live_guild.id = guild.id
     live_guild.fetch_member = AsyncMock(return_value=current_member)
-    request = Mock(spec=sd.Request)
+    request = Mock(spec=Request)
     request.client = bot
     request.guild = live_guild
     request.user = old_member
@@ -202,7 +202,7 @@ class _GuardedScreen:
         self.ran: list[int] = []
 
     @requires_grant(BUILD_SUBMISSION_EDIT, denied="No editing.")
-    async def edit(self, revision: int, event: sl.PressEvent) -> None:
+    async def edit(self, revision: int, event: ui.PressEvent) -> None:
         self.ran.append(revision)
 
 

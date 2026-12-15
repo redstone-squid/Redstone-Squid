@@ -6,8 +6,7 @@ from typing import Any, Literal, override
 
 import anyio
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.showcase.catalogue import CataloguePreview
 from squid.bot.showcase.review import Reviewer, ReviewerPanel, ReviewRoom
 from squid.bot.submission.ui.build_edit import BuildEditScreen
@@ -15,6 +14,7 @@ from squid.bot.submission.ui.impact import ImpactScreen
 from squid.core.builds.domain import BuildStatus
 from squid.core.records.application.preview import BuildProposal, PreviewRecord, RecordPreview, RecordPreviews
 from squid.core.records.domain import RecordCriterion
+from squid_ui.ext.discord import Screen
 from tests.support.build_editor import BuildEditor, example_door
 from tests.support.catalogue import catalogue_name
 
@@ -56,18 +56,18 @@ def editor(*, submitter: bool = False, staged: bool = False, conflict: bool = Fa
     return screen
 
 
-class Counter(sd.Screen):
-    count: int = sl.state(0)
+class Counter(Screen):
+    count: int = ui.state(0)
 
     @override
-    def render(self) -> sl.LayoutNode:
-        return sl.section(
-            sl.paragraph(str(self.count)),
-            sl.actions(sl.action("Add", self.add, key="add"), key="counter-actions", overflow="menu"),
-            title=sl.heading("Counter"),
+    def render(self) -> ui.LayoutNode:
+        return ui.section(
+            ui.paragraph(str(self.count)),
+            ui.actions(ui.action("Add", self.add, key="add"), key="counter-actions", overflow="menu"),
+            title=ui.heading("Counter"),
         )
 
-    async def add(self, _event: sl.PressEvent) -> None:
+    async def add(self, _event: ui.PressEvent) -> None:
         self.count += 1
 
 
@@ -78,7 +78,7 @@ def reviewer_panel() -> ReviewerPanel:
     return ReviewerPanel(room, alice, simulated=True)
 
 
-type PreviewScreen = sd.Screen[Any, Any, Any]
+type PreviewScreen = Screen[Any, Any, Any]
 
 SCREENS: dict[str, dict[str, Callable[[], PreviewScreen]]] = {
     "BuildEditScreen": {

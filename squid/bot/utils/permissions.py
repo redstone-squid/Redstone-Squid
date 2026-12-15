@@ -14,13 +14,13 @@ from typing import TYPE_CHECKING, Any, Concatenate, Protocol, Self
 from discord import app_commands
 from discord.ext.commands import CheckFailure, Context, NoPrivateMessage, check
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.core.actors import UserActor
 from squid.core.i18n import tr
 from squid.core.permissions.domain import CATALOGUE, CheckMode, PermissionNode
 from squid.core.permissions.errors import PermissionDeniedError, require_check
 from squid_ui.content.text import TextLike
+from squid_ui.ext.discord import Request
 
 if TYPE_CHECKING:
     from discord.ext.commands._types import Check
@@ -32,7 +32,7 @@ class PermissionNodeRequired(PermissionDeniedError, CheckFailure):
     """Discord command-check form of the shared ACL denial."""
 
 
-async def allows(caller: sd.Request[Any, squid.bot.app.RedstoneSquid], node: PermissionNode | str) -> bool:
+async def allows(caller: Request[Any, squid.bot.app.RedstoneSquid], node: PermissionNode | str) -> bool:
     """Whether the user behind `caller` holds `node`."""
     subject = await caller.client.actors.resolve(caller)
     return (await caller.client.current_application().permissions.check(subject, node)).allowed
@@ -54,7 +54,7 @@ class Grants:
     @classmethod
     async def load(
         cls,
-        caller: sd.Request[Any, squid.bot.app.RedstoneSquid],
+        caller: Request[Any, squid.bot.app.RedstoneSquid],
         *nodes: PermissionNode,
         subject: UserActor | None = None,
     ) -> Self:
@@ -82,7 +82,7 @@ class Grants:
         return False
 
     async def confirm(
-        self, event: sl.interactions.ActionResponder, *nodes: PermissionNode, denied: TextLike | None = None
+        self, event: ui.interactions.ActionResponder, *nodes: PermissionNode, denied: TextLike | None = None
     ) -> bool:
         """Like `allows`, but tell the viewer when they no longer hold any of `nodes`.
 
@@ -114,7 +114,7 @@ def requires_grant[OwnerT: _HasGrants, **P](
     ) -> Callable[Concatenate[OwnerT, P], Awaitable[None]]:
         @wraps(handler)
         async def guarded(owner: OwnerT, *args: P.args, **kwargs: P.kwargs) -> None:
-            event = next(arg for arg in (*args, *kwargs.values()) if isinstance(arg, sl.ActionEvent))
+            event = next(arg for arg in (*args, *kwargs.values()) if isinstance(arg, ui.ActionEvent))
             if await owner.grants.confirm(event, *nodes, denied=denied):
                 await handler(owner, *args, **kwargs)
 
@@ -124,7 +124,7 @@ def requires_grant[OwnerT: _HasGrants, **P](
 
 
 async def enforce(
-    caller: sd.Request[Any, squid.bot.app.RedstoneSquid],
+    caller: Request[Any, squid.bot.app.RedstoneSquid],
     *nodes: PermissionNode | str,
     mode: CheckMode = "all",
 ) -> None:

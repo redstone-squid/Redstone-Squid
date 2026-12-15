@@ -6,17 +6,19 @@ from typing import TYPE_CHECKING, Any, Protocol, Self, cast, override
 import discord
 from discord import app_commands
 from discord.ext import commands
-from discord.ext.commands import Cog, Command, Group
+from discord.ext.commands import Cog as DiscordCog
+from discord.ext.commands import Command, Group
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
-import squid_ui_widgets as sp
+import squid_ui_widgets as widgets
 from squid.bot.actors import user_install_only
 from squid.bot.ui import tr
 from squid.bot.utils.autocomplete import AUTOCOMPLETE_CHOICE_LIMIT
 from squid.core.suggestions.application import Candidate, rank
 from squid_i18n import Text, md, md_tr
 from squid_ui.content.text import TextLike
+from squid_ui.ext.discord import Cog, Option, Request, ResponseSpec, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
@@ -94,25 +96,25 @@ class HelpClient(Protocol):
     def user(self) -> discord.ClientUser | None: ...
 
 
-class HelpScreen(sd.Screen):
+class HelpScreen(Screen):
     """A command browser that ends when replaced or timed out."""
 
-    policy = sd.ResponseSpec(timeout=300, audience="public", session=sd.SessionSpec("help"))
+    policy = ResponseSpec(timeout=300, audience="public", session=SessionSpec("help"))
 
-    _path: tuple[str, ...] = sl.state(())
+    _path: tuple[str, ...] = ui.state(())
 
     def __init__(self, bot: HelpClient, commands_: Sequence[AnyCommand], command: str | None) -> None:
         self._bot = bot
         self._commands = tuple(_public_commands(commands_))
         self._path = (command,) if command is not None else ()
-        self._browser = sp.Browser(
-            sl.sources.list_source(item for item in self._commands if item.parent is None),
+        self._browser = widgets.Browser(
+            ui.sources.list_source(item for item in self._commands if item.parent is None),
             key="commands",
             identity=lambda item: item.qualified_name,
             label=lambda item: f"/{item.qualified_name}",
             summary=lambda item: md(t"`/{item.qualified_name}` — {_description(item)}"),
             detail=self._detail,
-            pagination=sl.pages.auto(size=10),
+            pagination=ui.pages.auto(size=10),
             title=tr(t"help-redstone-squid-help = Redstone Squid help"),
             empty=tr(t"help-no-commands-are-available = No commands are available."),
         )
@@ -123,7 +125,7 @@ class HelpScreen(sd.Screen):
         folded = needle.casefold().removeprefix("/")
         return next((item for item in self._commands if item.qualified_name.casefold() == folded), None)
 
-    def _detail(self, command: AnyCommand) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
+    def _detail(self, command: AnyCommand) -> ui.LayoutNode[ComponentsV2Target, Request]:
         signature = getattr(command, "signature", "")
         qualified_name = command.qualified_name
         heading = f"/{qualified_name}{f' {signature}' if signature else ''}"
@@ -134,12 +136,12 @@ class HelpScreen(sd.Screen):
             if isinstance(item.parent, Command | app_commands.Group)
             and item.parent.qualified_name == command.qualified_name
         )
-        return sl.section(
-            sl.paginated(
-                sl.paragraph(description, key="description"),
+        return ui.section(
+            ui.paginated(
+                ui.paragraph(description, key="description"),
                 bool(children)
-                and sl.choices(
-                    *(sl.choice(f"/{child.qualified_name}", key=child.qualified_name) for child in children),
+                and ui.choices(
+                    *(ui.choice(f"/{child.qualified_name}", key=child.qualified_name) for child in children),
                     key="subcommands",
                     placeholder=tr(t"help-choose-subcommand = Choose a subcommand"),
                     on_change=self._open_child_help,
@@ -147,44 +149,44 @@ class HelpScreen(sd.Screen):
                 key=f"help:{qualified_name}",
                 title=heading,
             ),
-            title=sl.heading(heading),
+            title=ui.heading(heading),
         )
 
-    async def _open_child_help(self, event: sl.ChoiceEvent) -> None:
+    async def _open_child_help(self, event: ui.ChoiceEvent) -> None:
         if event.selected:
             self._path = (*self._path, event.selected[0])
 
-    async def _back(self, _event: sl.PressEvent) -> None:
+    async def _back(self, _event: ui.PressEvent) -> None:
         self._path = self._path[:-1]
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         needle = self._path[-1] if self._path else None
         focused = self._find(needle)
         if needle is not None and focused is None:
-            body: sl.LayoutNode[ComponentsV2Target, sd.Request] = sl.section(
-                sl.paragraph(md_tr(t"help-command-unavailable = No command named `{needle}` is available.")),
-                title=sl.heading(tr(t"help-command-not-found = Command not found")),
+            body: ui.LayoutNode[ComponentsV2Target, Request] = ui.section(
+                ui.paragraph(md_tr(t"help-command-unavailable = No command named `{needle}` is available.")),
+                title=ui.heading(tr(t"help-command-not-found = Command not found")),
             )
         elif focused is not None:
             body = self._detail(focused)
         else:
             body = self._browser
         project_url = self._bot.source_code_url or PROJECT_URL
-        links: list[sl.semantic.Link] = [
-            sl.link(tr(t"help-source = Source"), project_url, key="source"),
-            sl.link(tr(t"help-submission-form = Submission form"), SUBMISSION_FORM_URL, key="form"),
-            sl.link(
+        links: list[ui.semantic.Link] = [
+            ui.link(tr(t"help-source = Source"), project_url, key="source"),
+            ui.link(tr(t"help-submission-form = Submission form"), SUBMISSION_FORM_URL, key="form"),
+            ui.link(
                 tr(t"help-documentation = Documentation"),
                 f"{project_url}/blob/master/docs/public/index.md",
                 key="docs",
             ),
-            sl.link(tr(t"help-regulations = Regulations"), REGULATIONS_URL, key="regulations"),
+            ui.link(tr(t"help-regulations = Regulations"), REGULATIONS_URL, key="regulations"),
         ]
         if self._bot.user is not None:
             links.insert(
                 0,
-                sl.link(
+                ui.link(
                     tr(t"help-invite = Invite"),
                     f"https://discord.com/oauth2/authorize?client_id={self._bot.user.id}",
                     key="invite",
@@ -192,8 +194,8 @@ class HelpScreen(sd.Screen):
             )
         return (
             body,
-            *((sl.action_row(sl.action(tr(t"bot-ui-back = Back"), self._back, key="back")),) if self._path else ()),
-            sl.actions(*links, key="help-links", overflow="menu"),
+            *((ui.action_row(ui.action(tr(t"bot-ui-back = Back"), self._back, key="back")),) if self._path else ()),
+            ui.actions(*links, key="help-links", overflow="menu"),
         )
 
 
@@ -210,7 +212,7 @@ def _description(command: AnyCommand, *, detailed: bool = False) -> TextLike:
     return prefix_help or getattr(command, "description", "") or tr(t"help-no-details-provided = No details provided")
 
 
-class HelpCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
+class HelpCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     """Show help for a command or a group of commands."""
 
     def __init__(self, bot: BotT):
@@ -226,13 +228,13 @@ class HelpCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         description=tr(t"command-help-help = Show a grouped command directory or focused command details."),
         name=tr(t"command-help-name = help"),
         options={
-            "command": sd.Option(
+            "command": Option(
                 name=tr(t"command-help-command-name = command"),
                 description=tr(t"help-the-command-to-get-help-for = The command to get help for."),
             )
         },
     )
-    async def help(self, request: sd.Request[Self, BotT], command: str | None) -> HelpScreen:
+    async def help(self, request: Request[Self, BotT], command: str | None) -> HelpScreen:
         """Show a grouped command directory or focused command details."""
         if user_install_only(request.interaction):
             await request.defer("private")
@@ -311,7 +313,7 @@ class Help(commands.HelpCommand):
         await self._show(command)
 
     @override
-    async def send_bot_help(self, mapping: Mapping[Cog | None, list[Command[Any, ..., Any]]], /) -> None:
+    async def send_bot_help(self, mapping: Mapping[DiscordCog | None, list[Command[Any, ..., Any]]], /) -> None:
         await self._show()
 
     @override
@@ -323,7 +325,7 @@ class Help(commands.HelpCommand):
         await self._show(group.qualified_name)
 
     @override
-    async def send_cog_help(self, cog: Cog, /) -> None:
+    async def send_cog_help(self, cog: DiscordCog, /) -> None:
         await self._show(commands_=[*cog.walk_commands(), *cog.walk_app_commands()])
 
 

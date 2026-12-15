@@ -2,7 +2,7 @@
 
 from typing import Any
 
-import squid_ui as sl
+import squid_ui as ui
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.models import Door
@@ -48,7 +48,7 @@ async def test_an_invalid_value_stages_nothing_and_says_why() -> None:
         await workspace.save_values(tx, {"display_name": "x" * 500})
 
     assert workspace.changes() == {}
-    assert "Too long" in sl.text.source_text(workspace.notice)
+    assert "Too long" in ui.text.source_text(workspace.notice)
 
 
 async def test_review_lists_only_changed_fields_including_cleared_ones() -> None:

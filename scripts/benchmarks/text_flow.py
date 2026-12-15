@@ -4,7 +4,7 @@ import tracemalloc
 from dataclasses import replace
 from time import perf_counter
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
 from squid_ui.ext.discord.planning.discord import components_v2_target
@@ -20,22 +20,22 @@ class WholeCandidateRules(V2CompositionRules[RenderTarget]):
 
 def main() -> None:
     base = components_v2_target(AdapterProfile(DiscordAdapter, "benchmark", "1"))
-    plan(sl.paragraph("warm up imports"), target=base)
+    plan(ui.paragraph("warm up imports"), target=base)
     print("siblings,search,completion,evaluations,peak_width,ms,peak_KiB")
     for count in (2, 4, 8, 16):
         target = replace(base, limits=V2Limits(total_text=6 * count))
-        source = sl.paragraph("x" * 9, key="text")
+        source = ui.paragraph("x" * 9, key="text")
         variants = tuple(
-            sl.presentations.alternative(
-                sl.paragraph("x" * size, key="text"),
+            ui.presentations.alternative(
+                ui.paragraph("x" * size, key="text"),
                 key=str(size),
                 preference=rank,
-                fidelity=sl.presentations.equivalent(),
+                fidelity=ui.presentations.equivalent(),
             )
             for rank, size in enumerate((9, 6, 3))
         )
-        document = sl.stack(
-            *(sl.presentations.alternatives(*variants, content=source, key=str(i)) for i in range(count))
+        document = ui.stack(
+            *(ui.presentations.alternatives(*variants, content=source, key=str(i)) for i in range(count))
         )
         for rules in (V2CompositionRules(target.limits), WholeCandidateRules(target.limits)):
             composition = AutomaticComposition(rules, CompositionOptions(automatic=True, work_limit=200_000))

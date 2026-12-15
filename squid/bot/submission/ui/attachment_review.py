@@ -13,8 +13,7 @@ from uuid import UUID
 
 import discord
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.catalogue.build_label import build_label
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.attachment_display import attachment_issue_line
@@ -24,6 +23,7 @@ from squid.config import attachment_review_archive_root
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT
+from squid_ui.ext.discord import PressEvent, Request, ResponseSpec, Screen, ScreenNode
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
@@ -74,10 +74,10 @@ def retained_bytes(identity: str, filename: str) -> bytes:
     raise ValueError(msg)
 
 
-class AttachmentReview(sd.Screen[None]):
-    policy = sd.ResponseSpec(audience="personal", timeout=900)
-    build: Build | None = sl.state(None, opaque=True)
-    index: int = sl.state(0)
+class AttachmentReview(Screen[None]):
+    policy = ResponseSpec(audience="personal", timeout=900)
+    build: Build | None = ui.state(None, opaque=True)
+    index: int = ui.state(0)
 
     def __init__(self, request: AppRequest) -> None:
         self.request = request
@@ -99,69 +99,69 @@ class AttachmentReview(sd.Screen[None]):
         return screen
 
     @override
-    def render(self) -> sl.DocumentLike[ComponentsV2Target, sd.Request]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
         build = self.build
         if build is None:
             return (
-                sl.note(tr(t"attachment-review-end = End of the attachment queue. Open /build issues to start again.")),
+                ui.note(tr(t"attachment-review-end = End of the attachment queue. Open /build issues to start again.")),
             )
         failures = build.extra_info.get("attachment_failures", [])
         build_id = build.id
         label = build_label(build)
-        nodes: list[sd.ScreenNode] = [
-            sl.heading(tr(t"attachment-review-heading = Attachment review · #{build_id!s} {label}"))
+        nodes: list[ScreenNode] = [
+            ui.heading(tr(t"attachment-review-heading = Attachment review · #{build_id!s} {label}"))
         ]
         if failures:
             item = failures[self.index]
             issue = attachment_issue_line(item)
-            nodes.append(sl.paragraph(f"{self.index + 1}/{len(failures)} · {issue}").truncate())
+            nodes.append(ui.paragraph(f"{self.index + 1}/{len(failures)} · {issue}").truncate())
             links = []
             for message in build.source_messages:
                 if message.guild_id and message.link:
                     message_id = message.id
                     links.append(
-                        sl.link(
+                        ui.link(
                             tr(t"attachment-review-source = Source {message_id!s}"),
                             message.link,
                             key=f"source-{message_id}",
                         )
                     )
             if links:
-                nodes.append(sl.actions(*links, key="sources", overflow="menu"))
+                nodes.append(ui.actions(*links, key="sources", overflow="menu"))
             nodes.append(
-                sl.actions(
-                    sl.action(
+                ui.actions(
+                    ui.action(
                         tr(t"attachment-review-preview = Preview original"),
                         partial(self._review, build, self.index, "preview", ""),
                         key="preview",
                     ),
-                    sl.form_trigger(
+                    ui.form_trigger(
                         tr(t"attachment-review-exclude = Exclude from this build"),
                         ExcludeAttachment(self, build, self.index),
                         key="exclude",
                     ),
-                    sl.action(
+                    ui.action(
                         tr(t"attachment-review-other = Other candidate"),
                         partial(self._candidate, item["attachment_id"]),
                         key="candidate",
                     ),
                     len(failures) > 1
-                    and sl.action(tr(t"attachment-review-next-item = Next attachment"), self._advance, key="advance"),
+                    and ui.action(tr(t"attachment-review-next-item = Next attachment"), self._advance, key="advance"),
                     key="review-actions",
                     overflow="menu",
                 )
             )
         else:
-            nodes.append(sl.note(tr(t"attachment-review-complete = All attachments on this build have been reviewed.")))
+            nodes.append(ui.note(tr(t"attachment-review-complete = All attachments on this build have been reviewed.")))
         decisions = build.extra_info.get("attachment_resolutions", [])
         if decisions:
             last = decisions[-1]
             decision = attachment_issue_line(last["issue"], resolution=last["reason"])
             nodes.extend(
                 (
-                    sl.note(tr(t"attachment-review-last-decision = Last decision · {decision}")),
-                    sl.actions(
-                        sl.action(
+                    ui.note(tr(t"attachment-review-last-decision = Last decision · {decision}")),
+                    ui.actions(
+                        ui.action(
                             tr(t"attachment-review-reopen = Reopen last decision"),
                             partial(self._review, build, -1, "reopen", ""),
                             key="reopen",
@@ -172,15 +172,15 @@ class AttachmentReview(sd.Screen[None]):
                 )
             )
         nodes.append(
-            sl.actions(
-                sl.action(tr(t"attachment-review-next-build = Next build"), self._next, key="next"),
+            ui.actions(
+                ui.action(tr(t"attachment-review-next-build = Next build"), self._next, key="next"),
                 key="queue",
                 overflow="menu",
             )
         )
         return nodes
 
-    async def _candidate(self, attachment_id: str, event: sd.PressEvent) -> None:
+    async def _candidate(self, attachment_id: str, event: PressEvent) -> None:
         if not await allows(self.request, BUILD_SUBMISSION_EDIT):
             await event.notice(tr(t"attachment-review-permission = Build edit permission is required."))
             return
@@ -205,12 +205,12 @@ class AttachmentReview(sd.Screen[None]):
             )
         )
 
-    async def _advance(self, event: sl.ActionEventView) -> None:
+    async def _advance(self, event: ui.ActionEventView) -> None:
         assert self.build is not None
         assert "attachment_failures" in self.build.extra_info
         self.index = (self.index + 1) % len(self.build.extra_info["attachment_failures"])
 
-    async def _next(self, event: sl.PressEvent) -> None:
+    async def _next(self, event: ui.PressEvent) -> None:
         if not await allows(self.request, BUILD_SUBMISSION_EDIT):
             await event.notice(tr(t"attachment-review-permission = Build edit permission is required."))
             return
@@ -225,7 +225,7 @@ class AttachmentReview(sd.Screen[None]):
         index: int,
         action: Literal["preview", "exclude", "reopen"],
         reason: str,
-        event: sl.ActionEvent[sd.Request],
+        event: ui.ActionEvent[Request],
     ) -> None:
         request = self.request
         if not await allows(request, BUILD_SUBMISSION_EDIT):
@@ -294,9 +294,9 @@ class AttachmentReview(sd.Screen[None]):
         await request.client.refresh_posts("build", str(self.build.id))
 
 
-class ExcludeAttachment(sl.forms.Form[sd.Request]):
+class ExcludeAttachment(ui.forms.Form[Request]):
     title = tr(t"attachment-review-form = Exclude attachment")
-    reason = sl.forms.TextAreaField(
+    reason = ui.forms.TextAreaField(
         label=tr(t"attachment-review-reason = Why does this file belong elsewhere?"), required=True, maximum=400
     )
 
@@ -307,7 +307,7 @@ class ExcludeAttachment(sl.forms.Form[sd.Request]):
         self.index = index
 
     @override
-    async def on_submit(self, event: sl.SubmitEvent[sd.Request]) -> None:
+    async def on_submit(self, event: ui.SubmitEvent[Request]) -> None:
         await self.panel._review(self.build, self.index, "exclude", self.reason or "", event)
 
 

@@ -5,7 +5,6 @@ from uuid import UUID
 
 import discord
 
-import squid_ui.ext.discord as sd
 from squid.bot.app import RedstoneSquid
 from squid.bot.i18n import to_locale_str
 from squid.bot.submission.ui.controls import edit_build
@@ -13,30 +12,31 @@ from squid.bot.submission.ui.drafts import DraftEditorScreen
 from squid.bot.ui import text_node
 from squid.core.errors import AuthorizationError, ValidationError
 from squid_i18n import tr
+from squid_ui.ext.discord import Cog, CommandResult, Group, Option, Request
 
-_MEMBER = sd.Option(
+_MEMBER = Option(
     name=tr(t"impersonation-option-member = member"),
     description=tr(t"impersonation-option-member-help = Member whose Squid account to use"),
 )
-_REASON = sd.Option(
+_REASON = Option(
     name=tr(t"impersonation-option-reason = reason"),
     description=tr(t"impersonation-option-reason-help = Reason for debugging this account"),
 )
-_SESSION = sd.Option(
+_SESSION = Option(
     name=tr(t"impersonation-option-session = session"),
     description=tr(t"impersonation-option-session-help = Debugging session UUID"),
 )
-_DRAFT = sd.Option(
+_DRAFT = Option(
     name=tr(t"impersonation-option-draft = draft"),
     description=tr(t"impersonation-option-draft-help = Submission draft UUID"),
 )
-_BUILD = sd.Option(
+_BUILD = Option(
     name=tr(t"impersonation-option-build = build"), description=tr(t"impersonation-option-build-help = Build ID")
 )
 
 
-class ImpersonationCommands(sd.Cog[RedstoneSquid]):
-    group = sd.Group(
+class ImpersonationCommands(Cog[RedstoneSquid]):
+    group = Group(
         name=to_locale_str(tr(t"impersonation-group-name = impersonate")),
         description=to_locale_str(tr(t"impersonation-group-description = Manage account debugging sessions")),
     )
@@ -47,7 +47,7 @@ class ImpersonationCommands(sd.Cog[RedstoneSquid]):
         defer="private",
         options={"member": _MEMBER, "reason": _REASON},
     )
-    async def start(self, request: sd.Request[Self, RedstoneSquid], member: discord.Member, reason: str) -> None:
+    async def start(self, request: Request[Self, RedstoneSquid], member: discord.Member, reason: str) -> None:
         if request.guild is None or member.guild.id != request.guild.id:
             raise AuthorizationError
         operator = await request.client.actors.resolve(request, refresh=True)
@@ -70,7 +70,7 @@ class ImpersonationCommands(sd.Cog[RedstoneSquid]):
         defer="private",
         options={"session": _SESSION},
     )
-    async def inspect(self, request: sd.Request[Self, RedstoneSquid], session: str) -> None:
+    async def inspect(self, request: Request[Self, RedstoneSquid], session: str) -> None:
         if request.guild is None:
             raise AuthorizationError
         operator = await request.client.actors.resolve(request, refresh=True)
@@ -90,7 +90,7 @@ class ImpersonationCommands(sd.Cog[RedstoneSquid]):
         defer="private",
         options={"session": _SESSION},
     )
-    async def stop(self, request: sd.Request[Self, RedstoneSquid], session: str) -> None:
+    async def stop(self, request: Request[Self, RedstoneSquid], session: str) -> None:
         if request.guild is None:
             raise AuthorizationError
         operator = await request.client.actors.resolve(request, refresh=True)
@@ -105,7 +105,7 @@ class ImpersonationCommands(sd.Cog[RedstoneSquid]):
         defer="private",
         options={"session": _SESSION, "draft": _DRAFT},
     )
-    async def draft(self, request: sd.Request[Self, RedstoneSquid], session: str, draft: str) -> sd.CommandResult:
+    async def draft(self, request: Request[Self, RedstoneSquid], session: str, draft: str) -> CommandResult:
         return await DraftEditorScreen.open_draft(request, _uuid(draft), session=_uuid(session))
 
     @group.command(
@@ -114,7 +114,7 @@ class ImpersonationCommands(sd.Cog[RedstoneSquid]):
         defer="private",
         options={"session": _SESSION, "build": _BUILD},
     )
-    async def build(self, request: sd.Request[Self, RedstoneSquid], session: str, build: int) -> None:
+    async def build(self, request: Request[Self, RedstoneSquid], session: str, build: int) -> None:
         await edit_build(request, build, session=_uuid(session))
 
 

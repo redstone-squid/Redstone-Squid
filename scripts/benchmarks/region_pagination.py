@@ -3,7 +3,7 @@
 from dataclasses import replace
 from time import perf_counter
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.discord import components_v2_target
 from squid_ui.ext.discord.target_types import DiscordAdapter
@@ -14,8 +14,8 @@ from squid_ui.planning.target import AdapterProfile
 from squid_ui.presentation_state import PresentationState
 
 
-def region(key: str, count: int) -> sl.semantic.Paginated:
-    return sl.paginated(*(sl.paragraph("x" * 80, key=str(i)) for i in range(count)), key=key, title=key)
+def region(key: str, count: int) -> ui.semantic.Paginated:
+    return ui.paginated(*(ui.paragraph("x" * 80, key=str(i)) for i in range(count)), key=key, title=key)
 
 
 def main() -> None:
@@ -27,11 +27,11 @@ def main() -> None:
         ("many-items", region("r", 100), {r: tuple(range(10, 101, 10))}),
         (
             "nested",
-            sl.paginated(region("r", 20), sl.paragraph("tail", key="tail"), key="outer", title="Outer"),
+            ui.paginated(region("r", 20), ui.paragraph("tail", key="tail"), key="outer", title="Outer"),
             {outer: (1, 2), inner: (5, 10, 15, 20)},
         ),
         ("competing-limits", region("r", 12), {}),
-        ("long-text", sl.paginated(sl.paragraph("word " * 1500, key="text"), key="r", title="Text"), {}),
+        ("long-text", ui.paginated(ui.paragraph("word " * 1500, key="text"), key="r", title="Text"), {}),
     )
     print("scenario,cold_ms,hinted_ms,turn_ms,cold_work,hinted_work,completion")
     for name, document, partitions in scenarios:
@@ -50,7 +50,7 @@ def main() -> None:
         warm = plan(document, target=effective, composition=options, cache=cache, session=session, nav=default_nav)
         warm_ms = (perf_counter() - start) * 1000
         session.apply_updates(warm.session_updates)
-        assert warm.certificate is sl.planning.CertificateScope.FAMILY
+        assert warm.certificate is ui.planning.CertificateScope.FAMILY
         start = perf_counter()
         for index in range(50):
             options = replace(

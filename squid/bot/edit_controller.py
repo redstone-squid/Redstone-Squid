@@ -6,8 +6,7 @@ from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.edit_history import history_controls
 from squid.core.actors import Actor
 from squid.core.edits.domain import (
@@ -22,6 +21,7 @@ from squid.core.edits.domain import (
 from squid.core.i18n import tr
 from squid_reactivity import ReactiveWriteError, Signal, current_transaction
 from squid_ui.content.text import TextLike
+from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
@@ -98,7 +98,7 @@ class EditController:
         self._client = client
         self._actor = actor
         self._refresh = refresh
-        self._history = sl.runtime.History(limit=limit)
+        self._history = ui.runtime.History(limit=limit)
         self._heads: dict[EditTarget, int] = {}
         self._lock = asyncio.Lock()
         self._refresh_failed = False
@@ -116,12 +116,12 @@ class EditController:
         return BoundEdit(self, kind, expected)
 
     @property
-    def undoable(self) -> tuple[sl.runtime.HistoryEntry, ...]:
+    def undoable(self) -> tuple[ui.runtime.HistoryEntry, ...]:
         """Saved edits that undo can reverse, oldest first."""
         return self._history.entries
 
     @property
-    def redoable(self) -> tuple[sl.runtime.HistoryEntry, ...]:
+    def redoable(self) -> tuple[ui.runtime.HistoryEntry, ...]:
         """Undone edits that redo can apply again, the next one last."""
         return self._history.redoable
 
@@ -165,16 +165,16 @@ class EditController:
             await self.refresh()
             return result
 
-    async def undo(self) -> sl.runtime.HistoryEntry | None:
+    async def undo(self) -> ui.runtime.HistoryEntry | None:
         return (await self._step("undo")).unwrap()
 
-    async def redo(self) -> sl.runtime.HistoryEntry | None:
+    async def redo(self) -> ui.runtime.HistoryEntry | None:
         return (await self._step("redo")).unwrap()
 
-    async def _step(self, request: sl.runtime.HistoryRequest | Literal["undo", "redo"]) -> sl.runtime.HistoryResult:
+    async def _step(self, request: ui.runtime.HistoryRequest | Literal["undo", "redo"]) -> ui.runtime.HistoryResult:
         _require_writable_action()
         async with self._lock:
-            if isinstance(request, sl.runtime.HistoryRequest):
+            if isinstance(request, ui.runtime.HistoryRequest):
                 result = await request.run()
             else:
                 result = await self._history.redo() if request == "redo" else await self._history.undo()
@@ -207,14 +207,14 @@ class EditController:
             self._refresh_failed = False
         self._signal.notify()
 
-    def controls(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def controls(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         """Render Undo and Redo for editors, followed by `refresh_controls`."""
         return (
             *history_controls(self._history, perform=self._step, describe=self.refresh_failed),
             *self.refresh_controls(),
         )
 
-    def refresh_controls(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def refresh_controls(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         """Render a refresh button if reloading saved values after a save failed.
 
         Settings screens use this without Undo and Redo, because using a toggle or form again
@@ -224,12 +224,12 @@ class EditController:
         if not self.refresh_failed:
             return ()
 
-        async def refresh(event: sl.PressEvent) -> None:
+        async def refresh(event: ui.PressEvent) -> None:
             await self.refresh()
 
         return (
-            sl.actions(
-                sl.action(tr(t"edits-refresh = Refresh saved values"), refresh, key="refresh-saved"),
+            ui.actions(
+                ui.action(tr(t"edits-refresh = Refresh saved values"), refresh, key="refresh-saved"),
                 key="edit-refresh",
                 overflow="menu",
             ),

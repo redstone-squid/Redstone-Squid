@@ -7,7 +7,7 @@ keep independent controls.
 
 ## Authoring
 
-Use `sl.pages.numbered(size=15, adjustable=True, maximum=25)` for the
+Use `ui.pages.numbered(size=15, adjustable=True, maximum=25)` for the
 catalogue. Windows follow source links. Automatic pagination uses the source
 contract. Never issue a count query to decorate a button. Explicitly requesting
 numbered pages requires random access and complete groups.
@@ -16,7 +16,7 @@ The session is a reactive navigator. Commands describe a destination in the
 current transaction. The renderer receives controls bound to the displayed
 revision. Use the nearest navigator from context for descendants, or retain
 the session to address a particular collection. Component controls override
-inherited controls. An explicit `sl.nav.auto` restores automatic selection.
+inherited controls. An explicit `ui.nav.auto` restores automatic selection.
 
 Show Previous, an interactive position such as 5 / 100, and Next. The position
 opens one form with page and optionally size. Interpret a changed page using

@@ -12,8 +12,7 @@ from itertools import batched
 from typing import TYPE_CHECKING, Self, override
 from urllib.parse import urlsplit
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.catalogue.build_label import build_label
 from squid.bot.catalogue.schematics.presentation import schematic_caption
 from squid.bot.submission.attachment_display import attachment_issue_line
@@ -37,6 +36,7 @@ from squid.core.observability import add_counter
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
 from squid.core.vocabulary import TIMING_LABELS
 from squid_i18n import Text, md_tr
+from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -45,12 +45,12 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-type CardRenderer = Callable[[Build], sl.LayoutNode[ComponentsV2Target, sd.Request]]
+type CardRenderer = Callable[[Build], ui.LayoutNode[ComponentsV2Target, Request]]
 """Draw a build's card for an interactive screen."""
 
-PENDING = sl.Role("build.pending", base=sl.Tone.WARNING, marker="⏳ ")
-APPROVED = sl.Role("build.approved", base=sl.Tone.SUCCESS)
-REJECTED = sl.Role("build.rejected", base=sl.Tone.DANGER)
+PENDING = ui.Role("build.pending", base=ui.Tone.WARNING, marker="⏳ ")
+APPROVED = ui.Role("build.approved", base=ui.Tone.SUCCESS)
+REJECTED = ui.Role("build.rejected", base=ui.Tone.DANGER)
 
 _SPONSOR_CREDIT_MAX_CHARACTERS = 255
 _SPONSOR_WEBSITE_MAX_CHARACTERS = 512
@@ -104,7 +104,7 @@ def _attachment_failure_summary(failures: Sequence[AttachmentFailureInfo]) -> st
     return truncate_display_text("\n".join(lines), _EVIDENCE_FIELD_MAX_CHARACTERS)
 
 
-def _status_tone(status: BuildStatus | None, *, build_id: int | None) -> sl.Tone | sl.Role:
+def _status_tone(status: BuildStatus | None, *, build_id: int | None) -> ui.Tone | ui.Role:
     """Return an exhaustive build-status accent, reporting invalid persisted state."""
     match status:
         case BuildStatus.PENDING:
@@ -124,7 +124,7 @@ def _status_tone(status: BuildStatus | None, *, build_id: int | None) -> sl.Tone
                 "squid.build.invalid_submission_status",
                 attributes={"squid.build.status": raw_status},
             )
-            return sl.Tone.NEUTRAL
+            return ui.Tone.NEUTRAL
 
 
 async def render_build_card(
@@ -133,7 +133,7 @@ async def render_build_card(
     *,
     schematic_summaries: BuildSchematicSummaryProvider | None = None,
     published_media: PublishedBuildMedia | None = None,
-) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
+) -> ui.LayoutNode[ComponentsV2Target, Request]:
     """Resolve media and the public schematic summary before composing the card."""
     summary = None
     if (
@@ -157,7 +157,7 @@ async def render_build_card(
     return build_card(build, thumbnail=thumbnail, media=media, schematic=summary)
 
 
-class BuildCard(sl.Component[ComponentsV2Target, sd.Request]):
+class BuildCard(ui.Component[ComponentsV2Target, Request]):
     """A build card that appears at once and gains its media and schematic summary when they load.
 
     Until they load, or if loading them fails, it shows the card without them.
@@ -176,7 +176,7 @@ class BuildCard(sl.Component[ComponentsV2Target, sd.Request]):
         resolved = _ResolvedBuildCard(
             build, media_previews, schematic_summaries=schematic_summaries, published_media=published_media
         )
-        self._card = sl.ErrorBoundary(sl.Suspense(resolved, text_only), lambda _: text_only)
+        self._card = ui.ErrorBoundary(ui.Suspense(resolved, text_only), lambda _: text_only)
 
     @classmethod
     def for_invocation(cls, client: RedstoneSquid, build: Build) -> Self:
@@ -190,12 +190,12 @@ class BuildCard(sl.Component[ComponentsV2Target, sd.Request]):
         )
 
     @override
-    def render(self) -> sl.ErrorBoundary[ComponentsV2Target, sd.Request]:
+    def render(self) -> ui.ErrorBoundary[ComponentsV2Target, Request]:
         return self._card
 
 
-class _ResolvedBuildCard(sl.Component[ComponentsV2Target, sd.Request]):
-    _node: sl.LayoutNode[ComponentsV2Target, sd.Request] | None = sl.state(None, opaque=True)
+class _ResolvedBuildCard(ui.Component[ComponentsV2Target, Request]):
+    _node: ui.LayoutNode[ComponentsV2Target, Request] | None = ui.state(None, opaque=True)
 
     def __init__(
         self,
@@ -220,7 +220,7 @@ class _ResolvedBuildCard(sl.Component[ComponentsV2Target, sd.Request]):
         )
 
     @override
-    def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
+    def render(self) -> ui.LayoutNode[ComponentsV2Target, Request]:
         assert self._node is not None
         return self._node
 
@@ -231,7 +231,7 @@ def build_card(
     thumbnail: str | None = None,
     media: Sequence[str] = (),
     schematic: BuildSchematicSummary | None = None,
-) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
+) -> ui.LayoutNode[ComponentsV2Target, Request]:
     """Compose the full card from a build and its resolved resources."""
     name = build.catalogue_name
     heading = name.formal
@@ -256,16 +256,16 @@ def build_card(
     description = build.description
     predecessor_id = build.predecessor_id
     iteration_note = user_inline_text(str(build.iteration_note))
-    return sl.section(
+    return ui.section(
         # A creator's name heads the card, so the whole catalogue name moves under it.
-        sl.note(user_inline_text(name.inline))
+        ui.note(user_inline_text(name.inline))
         if name.distinct(build.display_name)
-        else sl.note(user_inline_text(heading.second_line))
+        else ui.note(user_inline_text(heading.second_line))
         if heading.second_line
         else None,
-        restrictions and sl.paragraph(restrictions),
+        restrictions and ui.paragraph(restrictions),
         description and user_markdown_paragraph(description),
-        sl.paragraph(tr(t"build-card-predecessor = Based on #{predecessor_id!s} · {iteration_note}"))
+        ui.paragraph(tr(t"build-card-predecessor = Based on #{predecessor_id!s} · {iteration_note}"))
         if build.predecessor_id
         else None,
         _field_section(tr(t"build-card-review-warnings = Review warnings"), *_review_warnings(build)),
@@ -273,16 +273,16 @@ def build_card(
         _field_section(tr(t"build-card-size-performance = Size & performance"), *_performance(build)),
         _field_section(
             tr(t"build-card-compatibility = Compatibility"),
-            sl.field(tr(t"build-card-field-versions = Versions"), versions),
+            ui.field(tr(t"build-card-field-versions = Versions"), versions),
         ),
-        _field_section(tags, sl.field(tags, ", ".join(showcase))) if showcase else None,
+        _field_section(tags, ui.field(tags, ", ".join(showcase))) if showcase else None,
         _field_section(tr(t"build-card-credits = Credits"), *_credits(build)),
         _field_section(tr(t"build-card-resources = Resources"), *_resources(build, schematic)),
         *(
-            sl.media(*items, key=f"media-{index}")
+            ui.media(*items, key=f"media-{index}")
             for index, items in enumerate(batched(media, V2Limits().gallery_items, strict=False))
         ),
-        sl.note(
+        ui.note(
             tr(
                 t"build-import-needs-verification = 🤖 A language model imported these build details. Verification is pending."
             )
@@ -290,39 +290,39 @@ def build_card(
         if build.ai_generated
         else None,
         *_build_source(build),
-        title=sl.heading(build_label(build, formal=True, render_name=user_inline_text)),
+        title=ui.heading(build_label(build, formal=True, render_name=user_inline_text)),
         accent=_status_tone(build.submission_status, build_id=build.id),
         thumbnail=thumbnail,
     )
 
 
-def _field_section(title: Text, *fields: sl.semantic.Field) -> sl.LayoutNode[ComponentsV2Target, sd.Request] | None:
-    return sl.section(sl.fields(*fields), title=sl.heading(title)) if fields else None
+def _field_section(title: Text, *fields: ui.semantic.Field) -> ui.LayoutNode[ComponentsV2Target, Request] | None:
+    return ui.section(ui.fields(*fields), title=ui.heading(title)) if fields else None
 
 
-def _review_warnings(build: Build) -> Iterator[sl.semantic.Field]:
+def _review_warnings(build: Build) -> Iterator[ui.semantic.Field]:
     if build.volume_conflict:
         calculated = build.calculated_volume
         submitted = build.reported_volume
-        yield sl.field(
+        yield ui.field(
             tr(t"build-card-field-volume-discrepancy = ⚠ Volume discrepancy"),
             tr(
                 t"build-volume-discrepancy = Dimensions imply {calculated} blocks. Submitted volume is {submitted} blocks."
             ),
         )
     if duplicates := build.extra_info.get("schematic_duplicates"):
-        yield sl.field(tr(t"build-card-field-duplicate = ⚠ Possible duplicate"), _duplicate_summary(duplicates))
+        yield ui.field(tr(t"build-card-field-duplicate = ⚠ Possible duplicate"), _duplicate_summary(duplicates))
     if failures := build.extra_info.get("attachment_failures"):
-        yield sl.field(
+        yield ui.field(
             tr(t"build-card-field-attachment-issues = ⚠ Attachment issues"), _attachment_failure_summary(failures)
         )
 
 
-def _performance(build: Build) -> Iterator[sl.semantic.Field]:
+def _performance(build: Build) -> Iterator[ui.semantic.Field]:
     parameterized = isinstance(build, Door) and build.parameterization is not None
     if any(axis is not None for axis in build.dimensions) or (not parameterized and build.reported_volume is None):
         dimensions = f"{build.width or '?'} x {build.height or '?'} x {build.depth or '?'}"
-        yield sl.field(
+        yield ui.field(
             tr(t"build-card-field-sample-dimensions = Sample dimensions")
             if parameterized
             else tr(t"build-card-field-dimensions = Build dimensions"),
@@ -330,7 +330,7 @@ def _performance(build: Build) -> Iterator[sl.semantic.Field]:
         )
     volume, approximate = build.catalogue_volume
     if volume is not None:
-        yield sl.field(
+        yield ui.field(
             tr(t"build-card-field-sample-volume = Sample volume")
             if parameterized
             else tr(t"build-card-field-volume = Volume"),
@@ -358,18 +358,18 @@ def _performance(build: Build) -> Iterator[sl.semantic.Field]:
             if branch.volume:
                 volumes.append(prefix + branch.volume)
         if reported:
-            yield sl.field(tr(t"build-card-field-reported-dimensions = Reported dimensions"), "\n".join(reported))
+            yield ui.field(tr(t"build-card-field-reported-dimensions = Reported dimensions"), "\n".join(reported))
         if volumes:
-            yield sl.field(tr(t"build-card-field-configuration-volumes = Configuration volumes"), "\n".join(volumes))
+            yield ui.field(tr(t"build-card-field-configuration-volumes = Configuration volumes"), "\n".join(volumes))
 
     timings = tuple(build.timings())
     unit = TimeUnit.for_timings(ticks for _, ticks, _ in timings)
     for name, ticks, approximate in timings:
         value = unit.text(ticks)
-        yield sl.field(TIMING_LABELS[name], "≈" + value if approximate else value)
+        yield ui.field(TIMING_LABELS[name], "≈" + value if approximate else value)
 
 
-def _credits(build: Build) -> Iterator[sl.semantic.Field]:
+def _credits(build: Build) -> Iterator[ui.semantic.Field]:
     if build.credits:
         credits = ", ".join(
             credit.name if credit.role.value == "creator" else f"{credit.name} ({credit.role.value})"
@@ -377,24 +377,24 @@ def _credits(build: Build) -> Iterator[sl.semantic.Field]:
         )
         creators = sorted(build.creators_ign)
         short = (f"{creators[0]} and {len(creators) - 1} others",) if len(creators) > 3 else ()
-        yield sl.field(tr(t"build-card-field-creators = Creators"), credits, fallbacks=short)
+        yield ui.field(tr(t"build-card-field-creators = Creators"), credits, fallbacks=short)
 
     completion = build.completion_time
     if not completion and build.completion_at is not None:
         completion = build.completion_at.to_stdlib().date().isoformat()
     if completion:
-        yield sl.field(tr(t"build-card-field-completion = Date Of Completion"), completion)
+        yield ui.field(tr(t"build-card-field-completion = Date Of Completion"), completion)
     if sponsor := build.sponsor:
         credit = (
             sponsor.display_name or sponsor.address or tr(t"build-card-paper-server = Public Paper server").resolve()
         )
-        yield sl.field(
+        yield ui.field(
             tr(t"build-card-field-sponsor = Sponsoring Server"),
             truncate_display_text(credit, _SPONSOR_CREDIT_MAX_CHARACTERS),
         )
 
 
-def _resources(build: Build, schematic: BuildSchematicSummary | None) -> Iterator[sl.semantic.Field]:
+def _resources(build: Build, schematic: BuildSchematicSummary | None) -> Iterator[ui.semantic.Field]:
     schematic_label = tr(t"build-card-field-schematic = Schematic")
     if schematic is not None:
         caption, download = schematic_caption(
@@ -404,19 +404,19 @@ def _resources(build: Build, schematic: BuildSchematicSummary | None) -> Iterato
             filename=schematic.filename if schematic.multiple_files or len(build.schematic_urls) > 1 else None,
             download_url=schematic.download_url,
         )
-        yield sl.field(schematic_label, caption, fallbacks=(download,))
+        yield ui.field(schematic_label, caption, fallbacks=(download,))
         schematic_label = tr(t"build-card-field-submitted-schematics = Submitted schematic links")
     if build.sponsor and build.sponsor.website_url is not None:
-        yield sl.field(
+        yield ui.field(
             tr(t"build-card-field-sponsor-site = Sponsor Website"),
             truncate_display_text(build.sponsor.website_url, _SPONSOR_WEBSITE_MAX_CHARACTERS),
         )
     if build.server_address:
-        yield sl.field(tr(t"build-card-field-server = Server"), build.server_address)
+        yield ui.field(tr(t"build-card-field-server = Server"), build.server_address)
         if build.server_coordinates:
-            yield sl.field(tr(t"build-card-field-coordinates = Coordinates"), build.server_coordinates)
+            yield ui.field(tr(t"build-card-field-coordinates = Coordinates"), build.server_coordinates)
         if build.server_command:
-            yield sl.field(tr(t"build-card-field-command = Command"), build.server_command)
+            yield ui.field(tr(t"build-card-field-command = Command"), build.server_command)
 
     # Keep URLs whole when Discord needs a shorter field.
     for label, urls in (
@@ -427,15 +427,15 @@ def _resources(build: Build, schematic: BuildSchematicSummary | None) -> Iterato
     ):
         if urls:
             short = (f"{len(urls)} links — first: {urls[0]}", f"{len(urls)} links") if len(urls) > 1 else ()
-            yield sl.field(label, ", ".join(urls), fallbacks=short)
+            yield ui.field(label, ", ".join(urls), fallbacks=short)
 
 
-def _attachment_review_action(build: Build) -> sl.LayoutNode[ComponentsV2Target, sd.Request] | None:
+def _attachment_review_action(build: Build) -> ui.LayoutNode[ComponentsV2Target, Request] | None:
     if build.submission_status is BuildStatus.APPROVED and (
         build.extra_info.get("attachment_failures") or build.extra_info.get("attachment_resolutions")
     ):
-        return sl.actions(
-            sl.routed_action(
+        return ui.actions(
+            ui.routed_action(
                 tr(t"attachment-review-open = Review attachments"),
                 review_attachments.custom_id(build_id=build.id),
                 key="review",
@@ -446,7 +446,7 @@ def _attachment_review_action(build: Build) -> sl.LayoutNode[ComponentsV2Target,
     return None
 
 
-def _build_source(build: Build) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+def _build_source(build: Build) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
     # A draft preview renders an unsaved build, which has no ID yet.
     footer = (
         f"Submission ID: {build.id}"
@@ -455,18 +455,18 @@ def _build_source(build: Build) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Re
     )
     if build.edited_time is not None:
         footer += f" • Updated <t:{build.edited_time.timestamp()}:R>"
-    note = sl.note(sl.plain(footer))
+    note = ui.note(ui.plain(footer))
     for source in build.source_messages:
         if source.channel_id is not None and source.guild_id is not None and (jump_url := source.link):
             return (
                 note,
-                sl.actions(
-                    sl.routed_action(
+                ui.actions(
+                    ui.routed_action(
                         tr(t"build-source-open = Preview original"),
                         preview_build_source.custom_id(channel_id=source.channel_id, message_id=source.id),
                         key="preview",
                     ),
-                    sl.link(tr(t"build-source-link = Original Discord message"), jump_url, key="jump"),
+                    ui.link(tr(t"build-source-link = Original Discord message"), jump_url, key="jump"),
                     key="source-actions",
                     overflow="menu",
                 ),
@@ -515,7 +515,7 @@ async def _get_media_urls(
 
 def _build_restrictions(build: Build) -> Text | None:
     """Describe locational and directional restrictions when present."""
-    desc: list[sl.TextLike] = []
+    desc: list[ui.TextLike] = []
 
     restrictions = {name.casefold() for name in build.miscellaneous_restrictions}
     if "locational with fixes" in restrictions:

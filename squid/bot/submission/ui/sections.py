@@ -20,8 +20,7 @@ from decimal import Decimal
 from functools import cached_property, partial
 from typing import Any, Protocol, cast, override
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.submission.parse import format_dimensions, parse_dimensions
 from squid.bot.submission.ui.compatibility import CompatibilityEditor, summary
 from squid.bot.submission.ui.credits import CreditEditor
@@ -44,6 +43,16 @@ from squid.core.submissions.domain.finalization import (
 from squid_i18n import Text, md_tr
 from squid_reactivity.transactions import Transaction
 from squid_ui.content.text import TextLike, md
+from squid_ui.ext.discord import (
+    PressEvent,
+    Request,
+    ResponseSpec,
+    Screen,
+    ScreenNode,
+    ScreenResultEvent,
+    SessionSpec,
+    SubmitEvent,
+)
 from squid_ui.interactions import PressHandler
 
 _parse_edit_ticks = partial(parse_build_ticks, allow_negative=True)
@@ -86,7 +95,7 @@ DIMENSION_GROUPS = (
 )
 
 
-DETAIL_SESSION = sd.SessionSpec("draft-detail")
+DETAIL_SESSION = SessionSpec("draft-detail")
 """Section and file editors share one session, so opening one closes the editor message already open."""
 
 
@@ -155,7 +164,7 @@ class AnswerWorkspace(Protocol):
 
     def section(self, section_id: str) -> FormSection | None: ...
 
-    def history_controls(self) -> tuple[sd.ScreenNode, ...]:
+    def history_controls(self) -> tuple[ScreenNode, ...]:
         """Undo and Redo for the changes made in this editor."""
         ...
 
@@ -168,7 +177,7 @@ class AnswerWorkspace(Protocol):
         ...
 
 
-class SectionEditorScreen(sd.Screen[None]):
+class SectionEditorScreen(Screen[None]):
     """A private message for one section whose catalogue fields need paged selects.
 
     Typed fields in the section still use modals, from Edit buttons beside their values. Credits
@@ -176,8 +185,8 @@ class SectionEditorScreen(sd.Screen[None]):
     this message.
     """
 
-    policy = sd.ResponseSpec(audience="personal", timeout=600, live_updates=True, session=DETAIL_SESSION)
-    picker_queries: Mapping[str, str] = sl.state({})
+    policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, session=DETAIL_SESSION)
+    picker_queries: Mapping[str, str] = ui.state({})
 
     def __init__(self, workspace: AnswerWorkspace, section_id: str) -> None:
         self.workspace = workspace
@@ -195,18 +204,18 @@ class SectionEditorScreen(sd.Screen[None]):
         }
 
     @override
-    def render(self) -> tuple[sd.ScreenNode, ...]:
+    def render(self) -> tuple[ScreenNode, ...]:
         ws = self.workspace
         section = ws.section(self.section_id)
         if (closed := closed_detail(self, ws)) is not None:
             return closed
         if section is None:
-            return (sl.status(tr(t"draft-editor-section-gone = This section is no longer part of the form.")),)
+            return (ui.status(tr(t"draft-editor-section-gone = This section is no longer part of the form.")),)
         section_answers = SectionAnswers(ws)
         answers = section_answers.answers
-        children: list[Any] = [sl.heading(md(t"{section.title}"))]
+        children: list[Any] = [ui.heading(md(t"{section.title}"))]
         if ws.notice:
-            children.append(sl.paragraph(t"⚠️ {ws.notice}"))
+            children.append(ui.paragraph(t"⚠️ {ws.notice}"))
         # Follow the form's field order: a picker where its field is, and each modal group where it starts.
         chunks = {chunk.fields[0].id: chunk for chunk in modal_chunks(section)}
         for field in section.fields:
@@ -217,14 +226,14 @@ class SectionEditorScreen(sd.Screen[None]):
                 header = Text.join(" ", (md(t"**{field.label}:**"), expansion_summary(expansion)))
                 lines = [header, *(review_lines(ws, expansion) if expansion is not None else ())]
                 children.append(
-                    sl.cluster(
-                        sl.paragraph(Text.join("\n", lines)),
-                        sl.action_row(
-                            sl.action(
+                    ui.cluster(
+                        ui.paragraph(Text.join("\n", lines)),
+                        ui.action_row(
+                            ui.action(
                                 tr(t"expansion-edit = Edit other sizes"), self._edit_expansion, key="edit_expansion"
                             ),
                             expansion is None
-                            and sl.action(tr(t"volume-action = Measure volume"), self._measure, key="volume"),
+                            and ui.action(tr(t"volume-action = Measure volume"), self._measure, key="volume"),
                         ),
                         key="expansion",
                     ).unbreakable()
@@ -243,10 +252,10 @@ class SectionEditorScreen(sd.Screen[None]):
                 children.append(self.credits[field.id])
             elif (chunk := chunks.get(field.id)) is not None:
                 children.append(
-                    sl.cluster(
-                        sl.paragraph(Text.join("\n", section_answers.lines(chunk.fields, show_empty=True))),
-                        sl.action_row(
-                            sl.action(
+                    ui.cluster(
+                        ui.paragraph(Text.join("\n", section_answers.lines(chunk.fields, show_empty=True))),
+                        ui.action_row(
+                            ui.action(
                                 tr(t"draft-editor-edit = Edit"),
                                 partial(self._edit_form, chunk.id),
                                 key=f"form_{chunk.id}",
@@ -255,8 +264,8 @@ class SectionEditorScreen(sd.Screen[None]):
                         key=f"chunk_{chunk.id}",
                     ).unbreakable()
                 )
-        children.extend((sl.divider().keep_with_next(), done_row(self._done)))
-        return (sl.section(*children, accent=sl.AccentRole.BRAND), *self.workspace.history_controls())
+        children.extend((ui.divider().keep_with_next(), done_row(self._done)))
+        return (ui.section(*children, accent=ui.AccentRole.BRAND), *self.workspace.history_controls())
 
     def _picker(self, field: FormField, value: JSONValue, chosen: ShowcaseTagEditor | None = None) -> list[Any]:
         """A catalogue field's current choice and its option menus.
@@ -278,8 +287,8 @@ class SectionEditorScreen(sd.Screen[None]):
             lines.append(md_tr(t"draft-editor-nothing-chosen = *Nothing chosen yet.*"))
         elif chosen is None:
             lines.append(_value_text(self.workspace, field, value))
-        header: list[sd.ScreenNode] = [
-            sl.paragraph(Text.join("\n", lines)).truncate(),
+        header: list[ScreenNode] = [
+            ui.paragraph(Text.join("\n", lines)).truncate(),
             *((chosen,) if chosen is not None and selected else ()),
         ]
         if (
@@ -290,19 +299,19 @@ class SectionEditorScreen(sd.Screen[None]):
             )
         ):
             header.append(
-                sl.action_row(
-                    sl.action(
+                ui.action_row(
+                    ui.action(
                         tr(t"draft-options-remove-server = Remove server"), self._remove_server, key="remove_server"
                     )
                 )
             )
         query = self.picker_queries.get(field.id, "")
-        search = sl.form_trigger(
+        search = ui.form_trigger(
             tr(t"draft-options-search = Search choices"),
-            sl.forms.FormSpec[sd.Request](
+            ui.forms.FormSpec[Request](
                 field.label,
                 (
-                    sl.forms.TextField(
+                    ui.forms.TextField(
                         key="query",
                         label=tr(t"draft-options-name = Name contains"),
                         required=False,
@@ -315,10 +324,10 @@ class SectionEditorScreen(sd.Screen[None]):
             on_submit=partial(self._search_options, field.id),
         )
         options = self._matching_options(field, selected)
-        controls = sl.action_row(
+        controls = ui.action_row(
             search,
             bool(query)
-            and sl.action(
+            and ui.action(
                 tr(t"draft-options-clear = Clear search"),
                 partial(self._clear_search, field.id),
                 key=f"clear_{field.id}",
@@ -330,14 +339,14 @@ class SectionEditorScreen(sd.Screen[None]):
                 if query
                 else tr(t"draft-options-unavailable = No choices are available.")
             )
-            return [*header, sl.paragraph(message, key=f"pick_{field.id}"), *([controls] if query else [])]
+            return [*header, ui.paragraph(message, key=f"pick_{field.id}"), *([controls] if query else [])]
         multiple = field.value_kind in {ValueKind.STRING_LIST, ValueKind.SHOWCASE_TAG_LIST}
         first = next((option.value for option in options if option.value in selected), None)
         return [
             *header,
             controls,
-            sl.choices(
-                *(sl.choice(option.label[:100], key=option.value, description=option.edition) for option in options),
+            ui.choices(
+                *(ui.choice(option.label[:100], key=option.value, description=option.edition) for option in options),
                 on_change=partial(self._select_value, field.id),
                 selection=tuple(selected),
                 key=f"pick_{field.id}",
@@ -360,25 +369,25 @@ class SectionEditorScreen(sd.Screen[None]):
             if not query or query in option.label.casefold() or query in option.value.casefold()
         )
 
-    async def _remove_server(self, event: sd.PressEvent) -> None:
+    async def _remove_server(self, event: PressEvent) -> None:
         await self.workspace.save_values(event.transaction, {"tested_server": None})
 
-    async def _search_options(self, field_id: str, event: sd.SubmitEvent) -> None:
+    async def _search_options(self, field_id: str, event: SubmitEvent) -> None:
         self.picker_queries = {**self.picker_queries, field_id: str(event.values.get("query") or "").strip()}
         # The first result is either a menu or the empty-state paragraph.
-        event.reveal(sl.element_ref(object, f"pick_{field_id}"))
+        event.reveal(ui.element_ref(object, f"pick_{field_id}"))
 
-    async def _clear_search(self, field_id: str, event: sl.ActionEventView) -> None:
+    async def _clear_search(self, field_id: str, event: ui.ActionEventView) -> None:
         self.picker_queries = {**self.picker_queries, field_id: ""}
-        event.reveal(sl.element_ref(object, f"pick_{field_id}"))
+        event.reveal(ui.element_ref(object, f"pick_{field_id}"))
 
-    async def _edit_form(self, chunk_id: str, event: sd.PressEvent) -> None:
+    async def _edit_form(self, chunk_id: str, event: PressEvent) -> None:
         section = self.workspace.section(self.section_id)
         chunk = next((chunk for chunk in modal_chunks(section) if chunk.id == chunk_id), None) if section else None
         if chunk is not None:
             await present_chunk_form(self.workspace, chunk, event)
 
-    async def _select_value(self, field_id: str, event: sl.ChoiceEvent) -> None:
+    async def _select_value(self, field_id: str, event: ui.ChoiceEvent) -> None:
         ws = self.workspace
         field = next(field for field in ws.fields if field.id == field_id)
         value: JSONValue
@@ -392,35 +401,33 @@ class SectionEditorScreen(sd.Screen[None]):
             value = event.selected[0] if event.selected else None
         await ws.save_values(event.transaction, {field.id: value})
 
-    async def _measure(self, event: sd.PressEvent) -> None:
+    async def _measure(self, event: PressEvent) -> None:
         await self.open_child(event, VolumeScreen(self.workspace), on_result=self._measurement_closed)
 
-    async def _edit_expansion(self, event: sd.PressEvent) -> None:
+    async def _edit_expansion(self, event: PressEvent) -> None:
         await self.open_child(event, ExpansionScreen(self.workspace), on_result=self._measurement_closed)
 
-    async def _measurement_closed(self, event: sd.ScreenResultEvent[None]) -> None:
+    async def _measurement_closed(self, event: ScreenResultEvent[None]) -> None:
         """Measurement screens save through the shared workspace."""
 
-    async def _done(self, event: sd.PressEvent) -> None:
+    async def _done(self, event: PressEvent) -> None:
         self.complete(event, None)
 
 
-def closed_detail(screen: sd.Screen[None], ws: AnswerWorkspace) -> tuple[sd.ScreenNode, ...] | None:
+def closed_detail(screen: Screen[None], ws: AnswerWorkspace) -> tuple[ScreenNode, ...] | None:
     """The final view of an editor message once it is closed, or once its answers can no longer change."""
     if screen.outcome is not None:
-        return (sl.status(tr(t"editor-detail-closed = Done. You can dismiss this message.")),)
+        return (ui.status(tr(t"editor-detail-closed = Done. You can dismiss this message.")),)
     if not ws.editable:
-        return (sl.status(tr(t"editor-detail-locked = These answers can no longer be edited here.")),)
+        return (ui.status(tr(t"editor-detail-locked = These answers can no longer be edited here.")),)
     return None
 
 
-def done_row(
-    on_done: PressHandler[sd.Request], *before: sl.semantic.Action[sd.Request]
-) -> sl.semantic.Actions[sd.Request]:
+def done_row(on_done: PressHandler[Request], *before: ui.semantic.Action[Request]) -> ui.semantic.Actions[Request]:
     """The closing controls of an editor message: any `before` actions, then a highlighted Done."""
-    return sl.actions(
+    return ui.actions(
         *before,
-        sl.action(tr(t"draft-editor-done = Done"), on_done, key="done", emphasis=sl.semantic.Emphasis.STRONG),
+        ui.action(tr(t"draft-editor-done = Done"), on_done, key="done", emphasis=ui.semantic.Emphasis.STRONG),
         key="done-row",
         overflow="menu",
     )
@@ -535,7 +542,7 @@ def _value_text(ws: AnswerWorkspace, field: FormField, value: JSONValue) -> Text
     return md(t"{text}")
 
 
-async def present_chunk_form(ws: AnswerWorkspace, chunk: FormSection, event: sd.PressEvent) -> None:
+async def present_chunk_form(ws: AnswerWorkspace, chunk: FormSection, event: PressEvent) -> None:
     """Show a modal for up to five typed fields and save them together."""
     # Save against the revision the modal showed, so a stale modal cannot overwrite a newer edit.
     base_revision = ws.revision
@@ -543,7 +550,7 @@ async def present_chunk_form(ws: AnswerWorkspace, chunk: FormSection, event: sd.
     groups = dimension_groups(chunk.fields)
     grouped = {field_id for group in groups for field_id in group.field_ids}
 
-    async def submitted(event: sl.SubmitEvent) -> None:
+    async def submitted(event: ui.SubmitEvent) -> None:
         # A Discord prefill can be shorter than the saved text. Keep the original
         # whenever Discord returns the displayed input verbatim.
         unchanged = {entry.key for entry in entries if event.attempted.get(entry.key) == entry.format(entry.default)}
@@ -566,7 +573,7 @@ async def present_chunk_form(ws: AnswerWorkspace, chunk: FormSection, event: sd.
                 values[field.id] = cast(JSONValue, raw)
         await ws.save_values(event.transaction, values, base_revision=base_revision)
 
-    entries: list[sl.forms.FormField[Any, Any]] = []
+    entries: list[ui.forms.FormField[Any, Any]] = []
     for field in chunk.fields:
         group = next((group for group in groups if group.field_ids[0] == field.id), None)
         if group is not None:
@@ -574,22 +581,22 @@ async def present_chunk_form(ws: AnswerWorkspace, chunk: FormSection, event: sd.
         elif field.id not in grouped:
             entries.append(_form_entry(field, answers.get(field.id), editing=ws.editing_saved_build))
     await event.present_form(
-        sl.forms.FormSpec[sd.Request[Any, Any]](chunk.title[:45], tuple(entries)),
+        ui.forms.FormSpec[Request[Any, Any]](chunk.title[:45], tuple(entries)),
         key=f"draft-{chunk.id}",
         on_submit=submitted,
     )
 
 
 @dataclass(frozen=True, slots=True)
-class _TicksField(sl.forms.DurationField[Any]):
+class _TicksField(ui.forms.DurationField[Any]):
     """A timing entered as game ticks, redstone ticks, or seconds and stored as game ticks."""
 
     @override
-    def format(self, value: object) -> sl.forms.PrefillValue:
+    def format(self, value: object) -> ui.forms.PrefillValue:
         return _seconds(value) if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) -> sl.forms.FormField[Any, Any]:
+def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) -> ui.forms.FormField[Any, Any]:
     """Build the modal input for one manifest field, prefilled with its saved value.
 
     Discord marks required inputs itself, so labels carry no "(required)" suffix.
@@ -599,22 +606,22 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
     help_text = field.help_text or (field.label if len(field.label) > 45 else None)
     description = help_text[:100] if help_text else None
     if field.options or field.value_kind is ValueKind.BOOLEAN:
-        options: tuple[sl.forms.ChoiceOption[JSONValue], ...] = (
-            tuple(sl.forms.ChoiceOption(option.value, option.label[:100], option.value) for option in field.options)
+        options: tuple[ui.forms.ChoiceOption[JSONValue], ...] = (
+            tuple(ui.forms.ChoiceOption(option.value, option.label[:100], option.value) for option in field.options)
             if field.options
             else (
-                sl.forms.ChoiceOption("true", tr(t"draft-editor-yes = Yes"), value=True),
-                sl.forms.ChoiceOption("false", tr(t"draft-editor-no = No"), value=False),
+                ui.forms.ChoiceOption("true", tr(t"draft-editor-yes = Yes"), value=True),
+                ui.forms.ChoiceOption("false", tr(t"draft-editor-no = No"), value=False),
             )
         )
         if editing and isinstance(value, str) and value and all(option.value != value for option in options):
-            options += (sl.forms.ChoiceOption[JSONValue]("__saved__", value[:100], value),)
-        return sl.forms.ChoiceField[JSONValue, Any](
+            options += (ui.forms.ChoiceOption[JSONValue]("__saved__", value[:100], value),)
+        return ui.forms.ChoiceField[JSONValue, Any](
             key=field.id, label=label, description=description, required=required, default=value, options=options
         )
     if field.value_kind is ValueKind.LINK_LIST:
         urls = "\n".join(link.url for link in _links(value))
-        return sl.forms.TextAreaField[Any](
+        return ui.forms.TextAreaField[Any](
             key=field.id,
             label=label,
             description=description,
@@ -634,7 +641,7 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
             parser=_parse_edit_ticks if editing else parse_build_ticks,
         )
     if field.value_kind is ValueKind.INTEGER:
-        return sl.forms.IntField[Any](
+        return ui.forms.IntField[Any](
             key=field.id,
             label=label,
             description=description,
@@ -644,7 +651,7 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
             maximum=None if editing else cast(int | None, field.constraints.maximum),
         )
     if field.value_kind is ValueKind.NUMBER:
-        return sl.forms.FloatField[Any](
+        return ui.forms.FloatField[Any](
             key=field.id,
             label=label,
             description=description,
@@ -654,7 +661,7 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
             maximum=None if editing else field.constraints.maximum,
         )
     if field.repeatable:
-        return sl.forms.TextAreaField[Any](
+        return ui.forms.TextAreaField[Any](
             key=field.id,
             label=label,
             description=description,
@@ -666,7 +673,7 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
     maximum = 4000 if editing else min(4000, field.constraints.max_length or 4000)
     # Short answers such as a name fit on one line; longer ones get a multi-line box.
     text_field = (
-        sl.forms.TextField[Any] if (field.constraints.max_length or 4000) <= 200 else sl.forms.TextAreaField[Any]
+        ui.forms.TextField[Any] if (field.constraints.max_length or 4000) <= 200 else ui.forms.TextAreaField[Any]
     )
     return text_field(
         key=field.id,
@@ -679,7 +686,7 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
 
 
 @dataclass(frozen=True, slots=True)
-class _DimensionsField(sl.forms.TextField[Any]):
+class _DimensionsField(ui.forms.TextField[Any]):
     """A size typed as "5x7x4"; parsing only checks the format and keeps the text."""
 
     @override
@@ -694,7 +701,7 @@ class _DimensionsField(sl.forms.TextField[Any]):
                 t"draft-editor-size-format = Enter the size as width x height x depth, such as 5x7x4. "
                 t"Use ? for a value you don't know."
             )
-            raise sl.forms.FormValueError(message) from error
+            raise ui.forms.FormValueError(message) from error
         return text
 
 
@@ -706,7 +713,7 @@ def dimension_groups(fields: Sequence[FormField]) -> tuple[DimensionGroup, ...]:
 
 def _dimensions_entry(
     group: DimensionGroup, fields: Sequence[FormField], answers: Mapping[str, JSONValue], *, editing: bool = False
-) -> sl.forms.FormField[Any, Any]:
+) -> ui.forms.FormField[Any, Any]:
     """Build the single modal input for a size, prefilled as "5 x 7 x ?"."""
     values = tuple(answers.get(field_id) for field_id in group.field_ids)
     return _DimensionsField(

@@ -11,7 +11,7 @@ from uuid import UUID
 import pytest
 from whenever import Instant
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.accounts.link_confirmation import (
@@ -28,7 +28,19 @@ from squid.core.accounts.domain import (
 )
 from squid.core.accounts.models import Account, AccountIdentity
 from squid_ui.content.text import NEUTRAL, resolve_text
-from squid_ui.ext.discord import SessionKey, primitives
+from squid_ui.ext.discord import (
+    ActionEvent,
+    Cancelled,
+    MessageRoot,
+    PressEvent,
+    Request,
+    ResponseSpec,
+    Screen,
+    ScreenCancelReason,
+    SessionKey,
+    SessionSpec,
+    primitives,
+)
 from squid_ui.ext.discord.testing import (
     ContextHarness,
     MessageHarness,
@@ -88,19 +100,19 @@ def make_context(accounts: AccountRecorder | None = None) -> Any:
     return ContextHarness(message=MessageHarness(message_id=1), bot=bot, user_id=USER_ID).source
 
 
-async def gate(source: Any) -> sd.Request[Any]:
+async def gate(source: Any) -> Request[Any]:
     """The request a command hands the gate."""
     return await sd.request(source)
 
 
 async def test_cancel_and_privacy_never_record_consent() -> None:
     cancel_prompt = LinkConfirmation.from_preview(user_id=USER_ID, preview=LinkPreview(JAVA_UUID, "Notch"))
-    async with sd.testing.stage(cancel_prompt, user_id=USER_ID) as ui:
-        await ui.press("cancel")
+    async with sd.testing.stage(cancel_prompt, user_id=USER_ID) as staged:
+        await staged.press("cancel")
         outcome = await cancel_prompt.wait()
-        assert outcome == sd.Cancelled(sd.ScreenCancelReason.USER)
+        assert outcome == Cancelled(ScreenCancelReason.USER)
         assert cancel_prompt.consent is None
-        assert ui.root.finished
+        assert staged.root.finished
 
     privacy_prompt = LinkConfirmation.from_preview(user_id=USER_ID, preview=LinkPreview(JAVA_UUID, "Notch"))
     privacy_responder = RecordingResponder()
@@ -109,7 +121,7 @@ async def test_cancel_and_privacy_never_record_consent() -> None:
     assert privacy_prompt.consent is None
     assert privacy_prompt.outcome is None
     assert privacy_responder.notices == [
-        (resolve_text(PRIVACY_NOTICE, NEUTRAL).content, sl.interactions.Visibility.PRIVATE)
+        (resolve_text(PRIVACY_NOTICE, NEUTRAL).content, ui.interactions.Visibility.PRIVATE)
     ]
 
 
@@ -121,14 +133,14 @@ async def test_requested_operation_creates_account_without_prompting() -> None:
     ctx.send.assert_not_awaited()
 
 
-class _Gate(sd.Screen):
+class _Gate(Screen):
     """A panel that asks for consent and keeps answering presses while the notice is up."""
 
-    policy = sd.ResponseSpec(session=sd.SessionSpec("gate"), timeout=None)
+    policy = ResponseSpec(session=SessionSpec("gate"), timeout=None)
 
-    presses: int = sl.state(default=0)
-    granted: bool = sl.state(False)
-    abandoned: int = sl.state(default=0)
+    presses: int = ui.state(default=0)
+    granted: bool = ui.state(False)
+    abandoned: int = ui.state(default=0)
 
     @override
     def render(self) -> Any:
@@ -142,7 +154,7 @@ class _Gate(sd.Screen):
             ),
         ]
 
-    async def _ask(self, event: sd.PressEvent) -> None:
+    async def _ask(self, event: PressEvent) -> None:
         opened = await request_link_confirmation(
             event,
             user_id=USER_ID,
@@ -153,11 +165,11 @@ class _Gate(sd.Screen):
         if not opened:
             await self._abandoned()
 
-    async def _count(self, event: sd.PressEvent) -> None:
+    async def _count(self, event: PressEvent) -> None:
         del event
         self.presses += 1
 
-    async def _answered(self, event: sd.ActionEvent, consent: PrivacyNoticeReceipt | None) -> None:
+    async def _answered(self, event: ActionEvent, consent: PrivacyNoticeReceipt | None) -> None:
         self.granted = consent is not None
 
     async def _abandoned(self) -> None:
@@ -171,7 +183,7 @@ def _clicked(client: Any, *, message_id: int) -> Any:
     return interaction
 
 
-def _prompt_of(panel: _Gate) -> sd.MessageRoot | None:
+def _prompt_of(panel: _Gate) -> MessageRoot | None:
     """A consent child has its own admission key and the parent's owned lifetime."""
     assert panel.opening is not None
     sessions = panel.opening.runtime.sessions.get(SessionKey.user("link-confirmation", USER_ID))
@@ -181,16 +193,16 @@ def _prompt_of(panel: _Gate) -> sd.MessageRoot | None:
 @pytest.mark.parametrize("cause", ["closure", "cancel", "timeout", "parent-close"])
 async def test_an_uncompleted_prompt_runs_cleanup_once(cause: str) -> None:
     panel = _Gate()
-    async with sd.testing.stage(panel, user_id=USER_ID) as ui:
-        await ui.press("ask")
+    async with sd.testing.stage(panel, user_id=USER_ID) as staged:
+        await staged.press("ask")
         prompt = _prompt_of(panel)
         assert prompt is not None
         if cause == "cancel":
-            await prompt.dispatch("cancel", _clicked(ui.interaction.client, message_id=3))
+            await prompt.dispatch("cancel", _clicked(staged.interaction.client, message_id=3))
         elif cause == "timeout":
             await prompt.handle_timeout()
         elif cause == "parent-close":
-            await ui.root.finish()
+            await staged.root.finish()
         else:
             await prompt.finish()
         await prompt.finish()

@@ -26,10 +26,10 @@ today aren't buried under ones already settled elsewhere. Each bullet carries a
   **Revisited again 2026-08-22**: 40 covers one narrow case the bus
   provably cannot — view state that outlives a mount *and* still rolls back with the action
   that wrote it, which the bus cannot carry (payload-free) and a shared service cannot
-  either (outside `transaction()`, so `sl.history()` needs a hand-written inverse for state
+  either (outside `transaction()`, so `ui.history()` needs a hand-written inverse for state
   the framework should own). It does not overturn this rejection: 40 has no store. A shared
   namespace is an object, shared by being passed, and what it adds is that its writes join
-  the transaction and its changes reach the bus and `sl.history()` unaided. No dispatch,
+  the transaction and its changes reach the bus and `ui.history()` unaided. No dispatch,
   reducers, middleware or global singleton; addresses still travel the bus and subscribers
   still re-read; and `Controlled`/`Managed` still owns domain truth, with 40 §3 making a
   namespace an unsuitable home for anything durable.
@@ -43,9 +43,9 @@ today aren't buried under ones already settled elsewhere. Each bullet carries a
   host-side event bus, not a store in the package") applied to durable data instead of events. The
   test that keeps both honest: neither *store* is reachable from a `squid_ui` import.
   **Amended 2026-08-24** alongside 59's rewrite, which sharpened that last sentence. `SharedPool`
-  is re-exported as `sl.runtime.SharedPool`, so a keyed lifetime owner *is* reachable from a
+  is re-exported as `ui.runtime.SharedPool`, so a keyed lifetime owner *is* reachable from a
   `squid_ui` import and always was going to be — what stays unreachable is a store, a global,
-  and any way to obtain a namespace nobody handed you. 59 also dropped the `sl.discord.scopes`
+  and any way to obtain a namespace nobody handed you. 59 also dropped the `ui.discord.scopes`
   module this note's "scope vocabulary" referred to; the tags it adopts is now reached through
   `screens.py`'s existing `Opener`/`Scope`, which strengthens rather than weakens the point, since
   no new surface was added at all.
@@ -57,7 +57,7 @@ today aren't buried under ones already settled elsewhere. Each bullet carries a
   message — stays rejected. *Fragment composition* — the host stays the sole owner while
   Squid measures it and contributes a sessionless, fully planned region to what is left —
   is 35, and is the supported incremental boundary.
-  `sl.discord.contribute(document, to=view)` is the shipped spelling; `into=` remains
+  `ui.discord.contribute(document, to=view)` is the shipped spelling; `into=` remains
   rejected because it names the wrong relationship.
   **Revisited again 2026-08-23**: 53 splits the surviving half on one
   fact — whether the view has been *sent*. A live view owns a message and will edit it, and
@@ -81,7 +81,7 @@ today aren't buried under ones already settled elsewhere. Each bullet carries a
   reusable components, require a stable name through the `session_name` class keyword or an explicit `SessionSpec`,
   and remain overridable. This is the
   narrow common-case repetition the earlier decision did not address.
-- **A separate application-layer package** *(still rejected as a package — a fourth layer above `sl.discord`; individual pieces landed elsewhere, including the reachability half in plan 70, see below)* — (`squid-ui`: a `UIRuntime` composition root, a
+- **A separate application-layer package** *(still rejected as a package — a fourth layer above `ui.discord`; individual pieces landed elsewhere, including the reachability half in plan 70, see below)* — (`squid-ui`: a `UIRuntime` composition root, a
   `Screen` recipe, `Projection` objects for cross-screen reactivity, named policy presets
   like `private_panel`) — proposed externally 2026-08-23 and rejected as a *package*, though
   one of its three ideas survived as 51. Recorded because the proposal was
@@ -89,7 +89,7 @@ today aren't buried under ones already settled elsewhere. Each bullet carries a
   already settled:
   `UIRuntime` is 43's `MountDefaults` plus a host facade — 43 quotes
   the same motivating snippet;
-  `Projection` is 47 phase 2's `sl.watch`, reaching the same conclusion
+  `Projection` is 47 phase 2's `ui.watch`, reaching the same conclusion
   ("give the engine a reactive address, do not cache domain state") by a worse route, since
   tracked reads mean the dependency graph is not maintained by hand at all — and it
   contradicted itself, forbidding a store and then proposing a keyed loader-plus-cache with
@@ -97,12 +97,12 @@ today aren't buried under ones already settled elsewhere. Each bullet carries a
   the policy presets are the class-body surface 43 rejected, for the reason 43 gives (the same
   component opens under different policies two lines apart, `squid/bot/consent.py:528-539`).
   The package boundary itself runs against the productization decision: plans 24–28 moved
-  host-side helpers *into* `sl.discord` rather than out of it, and a fourth layer would
+  host-side helpers *into* `ui.discord` rather than out of it, and a fourth layer would
   re-split what that round deliberately joined. What was worth keeping — that per-open session
-  policy is spread across call sites — is 51, landing in `sl.discord` as a value.
+  policy is spread across call sites — is 51, landing in `ui.discord` as a value.
   **Revisited 2026-08-23**: 63 adds a package and this entry does not
-  forbid it. What was rejected was a *fourth UI layer above* `sl.discord`, re-splitting what the
-  productization round deliberately joined and re-deriving `MountDefaults`, `sl.watch` and the
+  forbid it. What was rejected was a *fourth UI layer above* `ui.discord`, re-splitting what the
+  productization round deliberately joined and re-deriving `MountDefaults`, `ui.watch` and the
   class-body policy surface under new names. 63 is the opposite direction: durable application
   data, below the UI library and never importing it, answering a question the series has
   consistently said is *not* the UI library's (`docs/squid-ui-architecture.md:268`). The
@@ -121,10 +121,10 @@ today aren't buried under ones already settled elsewhere. Each bullet carries a
   presenter needs one. A client-keyed lookup is what that global is a bad substitute for, and the
   package already has the pattern in `routing._INSTALLED`/`routers(client)`. What this entry
   actually protects is untouched: 70 adds no policy surface, no presets, no `Projection`, no
-  package, and lands inside `sl.discord` rather than above it. The half it leaves alone is the half
+  package, and lands inside `ui.discord` rather than above it. The half it leaves alone is the half
   this entry and 65 both hold back —
   named audience policy, which stays in the host's `Visibility`/`Private` vocabulary.
-  70 landed on 2026-08-25 as `sl.discord.install`/`LayoutHost`; the policy half is still deferred.
+  70 landed on 2026-08-25 as `ui.discord.install`/`LayoutHost`; the policy half is still deferred.
 - **Context-manager render DSL** *(still rejected)* — (dominate-style) — fights `render()`-returns-a-value
   purity; the factory layer (plan 03) is the chosen ergonomics fix.
 - **Python 3.10 backport / PyPI packaging** *(still rejected — the 3.10 backport; actual PyPI publication is a separate, still-unmade call, not a rejection)* — irrelevant to this repo (3.14 target).
@@ -134,7 +134,7 @@ today aren't buried under ones already settled elsewhere. Each bullet carries a
   consumers. Actual PyPI publication remains a separate, still-unmade call; the 3.10
   backport stays rejected.
 - **A generic `action.status` (`Idle | Pending | Failed`) in the reactive layer** *(still rejected)* — proposed
-  2026-08-24 by an external review, on the correct observation that `sl.Feedback` is fixed
+  2026-08-24 by an external review, on the correct observation that `ui.Feedback` is fixed
   policy: `_BusyPaint.show` relabels the pressed control and disables the panel, and label text
   plus `restore_on_error` are the only knobs. The need for author-controlled pending UI is real;
   this is the wrong place for it, on two grounds. It has nowhere to live — an `Action` is a frozen
@@ -163,8 +163,8 @@ today aren't buried under ones already settled elsewhere. Each bullet carries a
 - **A fixed set of suffixes that encodes lifetime in nouns** *(still rejected)* — (plan 67, 2026-08-24) — designed
   as a 17-row table (`Key`/`Address` never end, `Handle`/`Token` expire, `Registry`/`Pool`/
   `Runtime`/`Store` end explicitly, `Snapshot`/`Report`/`Result` end immediately, `Record`/
-  `State` outlive the process) and rejected on measurement. The public surface across `sl`,
-  `sl.discord`, its twenty sub-namespaces, `squid_reactivity` and `squid_storage` has **93
+  `State` outlive the process) and rejected on measurement. The public surface across `ui`,
+  `ui.discord`, its twenty sub-namespaces, `squid_reactivity` and `squid_storage` has **93
   distinct class-name suffixes, 60 of them used exactly once**; only 15 recur three times or
   more. A closed table would have to reject `Component`, `Mount`, `Screen`, `Destination`,
   `Composition`, `Target` and `Work`, or grow until it was not a table. Record the numbers,
@@ -222,7 +222,7 @@ today aren't buried under ones already settled elsewhere. Each bullet carries a
   capability surface against its actual requirements.
   **Revisited 2026-08-22**: partially superseded by 31 — the
   portable admission surface is `Guard`/`GuardDecision`; frontend facts still enter through
-  plan 02's native access (`requires_role` lives in `sl.discord.guards`).
+  plan 02's native access (`requires_role` lives in `ui.discord.guards`).
 - **Statically checking a route handler's parameters against its route** *(still deferred — blocked on a pyrefly limitation, not on a missing consumer)* — (plan 16 stage 2)
   — unavailable, and the spike is done, so do not repeat it. `Router.route` uses
   `ParamSpec`, which preserves the decorated signature but cannot constrain it: `P` is
@@ -259,7 +259,7 @@ today aren't buried under ones already settled elsewhere. Each bullet carries a
   (*Branching* — a click spawns an additional message — was bundled with this originally
   and is not deferred: it shipped as the consent pattern, `account_view.py` mounting
   `prompt_for_consent` as its own ephemeral message, with `open(..., parent=)` from plan 12
-  as the lifecycle piece and `sl.discord.responder(event).mount` already handing a handler
+  as the lifecycle piece and `ui.discord.responder(event).mount` already handing a handler
   its own mount for `parent=` to use.)
   **Shipped 2026-11-14**, once generic region pagination made the planner able to cut a
   document: `planning/spread.py` plans an oversized document as consecutive messages, and a
@@ -287,7 +287,7 @@ today aren't buried under ones already settled elsewhere. Each bullet carries a
   condition. `squid-reactivity` supplies the seam — a `LoadScope` protocol and
   `abandon_superseded_loads`, read when a load *starts* rather than when the resource is
   constructed, so one installation covers a whole settle group — and `_new_generation` cancels
-  through it; `sl.discord` installs the `anyio.CancelScope` that makes it real. Uninstalled it is
+  through it; `ui.discord` installs the `anyio.CancelScope` that makes it real. Uninstalled it is
   inert and a loader still runs to completion, so the contract this entry protects is unchanged
   and no loader is required to be cancel-safe. The dependency argument was right and is what
   chose the shape. [91](91-prior-art.md) §2 records why Dioxus's stronger rule — computations may
@@ -358,14 +358,14 @@ today aren't buried under ones already settled elsewhere. Each bullet carries a
   grid, `Agreement`) shipped under 32 on 2026-08-24; this entry is closed.
 - **Grid / matrix interaction** *(closed — shipped as batch D of plan 32)* — (added 2026-08-21) — content grids are a `Table`
   display strategy (`MATRIX`), not a new node; interactive grids start as an
-  `sl.discord.button_grid` factory desugaring to `Row`s, whose exact-structure contract makes
+  `ui.discord.button_grid` factory desugaring to `Row`s, whose exact-structure contract makes
   non-degradability free. The degradation ladder (button grid → text grid +
   coordinate select → paged select) is the semantic-node promotion, and it waits for
   a real consumer.
   **Revisited 2026-08-22**: promoted by 32; the recorded three-tier
   shape was adopted and shipped on 2026-08-24 with a variadic cell API; this entry is closed.
-  **Superseded 2026-12-05**: `Grid` and `button_grid` became `sl.choices` with `sl.choice_row` rows.
-- **`sl.resource` descriptor** *(resolved — shipped as plan 33)* — resolved 2026-08-22 by 33. Explicit
+  **Superseded 2026-12-05**: `Grid` and `button_grid` became `ui.choices` with `ui.choice_row` rows.
+- **`ui.resource` descriptor** *(resolved — shipped as plan 33)* — resolved 2026-08-22 by 33. Explicit
   `depends=(kind,)` state descriptors provide the missing dependency model; render-observed
   resources stay lazy; monotonic tokens reject stale completions; and `replace()` supplies
   the optimistic set the motivating `SettingsPanel` case required. Visible and awaited

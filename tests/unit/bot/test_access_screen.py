@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 import discord
 import pytest
 
-import squid_ui as sl
+import squid_ui as ui
 from squid.bot.access_view import AccessScreen
 from squid.bot.app import RedstoneSquid
 from squid.bot.permissions_cog import ACCESS_NODES
@@ -43,7 +43,7 @@ from tests.support.grants import grants
 from tests.support.services import bot_application
 
 
-def submission(**values: object) -> sl.SubmitEvent[Any]:
+def submission(**values: object) -> ui.SubmitEvent[Any]:
     defaults = {"operation": "allow", "pattern": "squid.perm.node.view", "scope": "guild", "reason": ""}
     return submit_event(values or defaults)
 
@@ -149,12 +149,12 @@ async def test_revoked_grant_cannot_confirm_review() -> None:
         grants=grants(PERM_GRANT_GUILD),
         actor=admin_actor,
     )
-    async with stage(screen) as ui:
-        form = await ui.press("custom-pattern", expect="form")
+    async with stage(screen) as staged:
+        form = await staged.press("custom-pattern", expect="form")
         await form.submit({"operation": "allow", "pattern": "squid.perm.node.view"})
-        assert "## Review access change" in ui.texts()
-        assert ui.has_text("Alex")
+        assert "## Review access change" in staged.texts()
+        assert staged.has_text("Alex")
         screen.grants = grants(PERM_GRANT_GUILD, current=False)
-        await ui.press("review.confirm")
-        assert not ui.has_text("Review access change")
+        await staged.press("review.confirm")
+        assert not staged.has_text("Review access change")
     assert not edits.commands

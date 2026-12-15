@@ -7,13 +7,13 @@ from uuid import UUID
 
 import discord
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.routes import AppRequest
 from squid.bot.ui import tr
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole, read_credits
 from squid.core.suggestions.domain import SuggestionRequest
 from squid_reactivity.transactions import Transaction
+from squid_ui.ext.discord import PressEvent, Request, ScreenNode, SubmitEvent
 from squid_ui.ext.discord.form_fields import EntityField
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -21,12 +21,12 @@ if TYPE_CHECKING:
     from squid.bot.submission.ui.sections import AnswerWorkspace
 
 
-def role_field(default: CreditRole = CreditRole.CREATOR) -> sl.forms.ChoiceField[CreditRole]:
-    return sl.forms.ChoiceField(
+def role_field(default: CreditRole = CreditRole.CREATOR) -> ui.forms.ChoiceField[CreditRole]:
+    return ui.forms.ChoiceField(
         key="role",
         label=tr(t"credits-role = Contribution"),
         default=default,
-        options=tuple(sl.forms.ChoiceOption(role.value, role.value.title(), role) for role in CreditRole),
+        options=tuple(ui.forms.ChoiceOption(role.value, role.value.title(), role) for role in CreditRole),
     )
 
 
@@ -34,37 +34,37 @@ def edit_credit(credit: Credit, name: str, role: CreditRole) -> Credit:
     return replace(credit, name=name, role=role)
 
 
-class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
-    matches: tuple[tuple[Credit, str], ...] = sl.state(())
-    match_revision: int = sl.state(0)
+class CreditEditor(ui.Component[ComponentsV2Target, Request]):
+    matches: tuple[tuple[Credit, str], ...] = ui.state(())
+    match_revision: int = ui.state(0)
 
     def __init__(self, workspace: AnswerWorkspace, field_id: str) -> None:
         self.workspace = workspace
         self.field_id = field_id
 
     @override
-    def render(self) -> tuple[sd.ScreenNode, ...]:
+    def render(self) -> tuple[ScreenNode, ...]:
         credits = tuple(read_credits(self.workspace.answers.get(self.field_id, [])))
         revision = self.workspace.revision
-        nodes: list[sd.ScreenNode] = [sl.heading(tr(t"credits-title = Credits"))]
-        rows: list[sd.ScreenNode] = []
+        nodes: list[ScreenNode] = [ui.heading(tr(t"credits-title = Credits"))]
+        rows: list[ScreenNode] = []
         for index, credit in enumerate(credits):
             profile_id = credit.proposed_account_id
             rows.append(
-                sl.stack(
-                    sl.paragraph(f"{credit.name} · {credit.kind.value.replace('_', ' ')} · {credit.role.value}"),
+                ui.stack(
+                    ui.paragraph(f"{credit.name} · {credit.kind.value.replace('_', ' ')} · {credit.role.value}"),
                     *(
-                        [sl.note(tr(t"credits-proposed-account = Proposed profile: {profile_id!s}"))]
+                        [ui.note(tr(t"credits-proposed-account = Proposed profile: {profile_id!s}"))]
                         if credit.proposed_account_id
                         else []
                     ),
-                    sl.actions(
-                        sl.form_trigger(
+                    ui.actions(
+                        ui.form_trigger(
                             tr(t"credits-edit = Edit credit"),
-                            sl.forms.FormSpec[sd.Request](
+                            ui.forms.FormSpec[Request](
                                 credit.name[:45],
                                 (
-                                    sl.forms.TextField(
+                                    ui.forms.TextField(
                                         key="name",
                                         label=tr(t"credits-name = Display name"),
                                         default=credit.name,
@@ -73,13 +73,13 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
                                     role_field(credit.role),
                                     *(
                                         (
-                                            sl.forms.ChoiceField(
+                                            ui.forms.ChoiceField(
                                                 key="profile",
                                                 label=tr(t"credits-profile = Profile"),
                                                 default="keep",
                                                 options=(
-                                                    sl.forms.ChoiceOption("keep", "Keep profile", "keep"),
-                                                    sl.forms.ChoiceOption("clear", "Clear profile", "clear"),
+                                                    ui.forms.ChoiceOption("keep", "Keep profile", "keep"),
+                                                    ui.forms.ChoiceOption("clear", "Clear profile", "clear"),
                                                 ),
                                             ),
                                         )
@@ -91,7 +91,7 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
                             key=f"edit-{index}",
                             on_submit=partial(self._edit, credits, index, revision),
                         ),
-                        sl.action(
+                        ui.action(
                             tr(t"credits-remove = Remove credit"),
                             partial(self._remove, credits, index, revision),
                             key=f"remove-{index}",
@@ -102,20 +102,20 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
                 ).unbreakable()
             )
         if rows:
-            nodes.append(sl.paginated(*rows, key="credits", title="", page_size=5))
+            nodes.append(ui.paginated(*rows, key="credits", title="", page_size=5))
         nodes.append(
-            sl.actions(
-                sl.form_trigger(
+            ui.actions(
+                ui.form_trigger(
                     tr(t"credits-add-name = Add name or Minecraft player"),
-                    sl.forms.FormSpec[sd.Request](
+                    ui.forms.FormSpec[Request](
                         tr(t"credits-add = Add credit"),
                         (
-                            sl.forms.ChoiceField(
+                            ui.forms.ChoiceField(
                                 key="kind",
                                 label=tr(t"credits-kind = Name type"),
                                 default=CreditKind.NAME,
                                 options=tuple(
-                                    sl.forms.ChoiceOption(kind.value, label, kind)
+                                    ui.forms.ChoiceOption(kind.value, label, kind)
                                     for kind, label in (
                                         (CreditKind.NAME, "Name"),
                                         (CreditKind.MINECRAFT_JAVA, "Minecraft Java"),
@@ -123,12 +123,12 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
                                     )
                                 ),
                             ),
-                            sl.forms.TextField(
+                            ui.forms.TextField(
                                 key="name", label=tr(t"credits-player-name = Name or username"), maximum=120
                             ),
                             *(
                                 (
-                                    sl.forms.TextField(
+                                    ui.forms.TextField(
                                         key="profile_query",
                                         label=tr(t"credits-nominate = Credit a public account (optional)"),
                                         placeholder=tr(t"credits-profile-query = Search by name or public account ID"),
@@ -145,15 +145,15 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
                     key="add-name",
                     on_submit=partial(self._add, credits, revision),
                 ),
-                sl.form_trigger(
+                ui.form_trigger(
                     tr(t"credits-add-discord = Choose Discord user"),
-                    sl.forms.FormSpec[sd.Request](
+                    ui.forms.FormSpec[Request](
                         tr(t"credits-add = Add credit"),
                         (
                             EntityField(
                                 key="user",
                                 label=tr(t"credits-discord-user = Discord user"),
-                                entity_type=sl.entity.EntityType.USER,
+                                entity_type=ui.entity.EntityType.USER,
                             ),
                             role_field(),
                         ),
@@ -161,7 +161,7 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
                     key="add-discord",
                     on_submit=partial(self._add_discord, credits, revision),
                 ),
-                sl.form_trigger(
+                ui.form_trigger(
                     tr(t"credits-add-reference = Add identity reference"),
                     _IdentityReferenceForm().spec(),
                     key="identity-reference",
@@ -173,9 +173,9 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
         )
         if self.matches and revision == self.match_revision:
             nodes.append(
-                sl.choices(
+                ui.choices(
                     *(
-                        sl.choice(
+                        ui.choice(
                             label[:100],
                             key=str(index),
                             description=(
@@ -193,7 +193,7 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
             )
         return tuple(nodes)
 
-    async def _pick(self, event: sl.ChoiceEvent) -> None:
+    async def _pick(self, event: ui.ChoiceEvent) -> None:
         credit, _ = self.matches[int(event.selected[0])]
         credits = tuple(read_credits(self.workspace.answers.get(self.field_id, [])))
         await self._save(event.transaction, (*credits, credit), self.match_revision)
@@ -204,16 +204,16 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
             transaction, {self.field_id: [credit.to_json() for credit in credits]}, base_revision=revision
         )
 
-    async def _edit(self, credits: tuple[Credit, ...], index: int, revision: int, event: sd.SubmitEvent) -> None:
+    async def _edit(self, credits: tuple[Credit, ...], index: int, revision: int, event: SubmitEvent) -> None:
         changed = edit_credit(credits[index], str(event.values["name"]), cast(CreditRole, event.values["role"]))
         if event.values.get("profile") == "clear":
             changed = replace(changed, proposed_account_id=None)
         await self._save(event.transaction, (*credits[:index], changed, *credits[index + 1 :]), revision)
 
-    async def _remove(self, credits: tuple[Credit, ...], index: int, revision: int, event: sd.PressEvent) -> None:
+    async def _remove(self, credits: tuple[Credit, ...], index: int, revision: int, event: PressEvent) -> None:
         await self._save(event.transaction, (*credits[:index], *credits[index + 1 :]), revision)
 
-    async def _add(self, credits: tuple[Credit, ...], revision: int, event: sd.SubmitEvent) -> None:
+    async def _add(self, credits: tuple[Credit, ...], revision: int, event: SubmitEvent) -> None:
         kind = cast(CreditKind, event.values["kind"])
         name = str(event.values["name"])
         credit = Credit(
@@ -247,7 +247,7 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
                 return
         await self._save(event.transaction, (*credits, credit), revision)
 
-    async def _add_discord(self, credits: tuple[Credit, ...], revision: int, event: sd.SubmitEvent) -> None:
+    async def _add_discord(self, credits: tuple[Credit, ...], revision: int, event: SubmitEvent) -> None:
         user = cast(discord.User | discord.Member, event.values["user"])
         credit = Credit(
             kind=CreditKind.DISCORD,
@@ -258,7 +258,7 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
         )
         await self._save(event.transaction, (*credits, credit), revision)
 
-    async def _add_reference(self, credits: tuple[Credit, ...], revision: int, event: sd.SubmitEvent) -> None:
+    async def _add_reference(self, credits: tuple[Credit, ...], revision: int, event: SubmitEvent) -> None:
         form = _IdentityReferenceForm.from_submission(event)
         username = form.kind == "discord_username"
         credit = Credit(
@@ -271,28 +271,28 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
         await self._save(event.transaction, (*credits, credit), revision)
 
 
-class _IdentityReferenceForm(sl.forms.Form[sd.Request[Any, Any]]):
+class _IdentityReferenceForm(ui.forms.Form[Request[Any, Any]]):
     title = tr(t"credits-add-reference = Add identity reference")
 
-    kind = sl.forms.ChoiceField(
+    kind = ui.forms.ChoiceField(
         label=tr(t"credits-reference-type = Identity type"),
         options=(
-            sl.forms.ChoiceOption("discord", tr(t"credits-reference-discord = Discord user ID"), "discord"),
-            sl.forms.ChoiceOption(
+            ui.forms.ChoiceOption("discord", tr(t"credits-reference-discord = Discord user ID"), "discord"),
+            ui.forms.ChoiceOption(
                 "discord_username", tr(t"credits-reference-discord-name = Discord username"), "discord_username"
             ),
-            sl.forms.ChoiceOption(
+            ui.forms.ChoiceOption(
                 "minecraft_java", tr(t"credits-reference-java = Minecraft Java UUID"), "minecraft_java"
             ),
-            sl.forms.ChoiceOption(
+            ui.forms.ChoiceOption(
                 "minecraft_bedrock", tr(t"credits-reference-bedrock = Minecraft Bedrock XUID"), "minecraft_bedrock"
             ),
         ),
     )
-    reference = sl.forms.TextField(
+    reference = ui.forms.TextField(
         label=tr(t"credits-reference = Identity reference"),
         description=tr(t"credits-reference-help = Paste the ID or username for the identity type you chose."),
         maximum=100,
     )
-    name = sl.forms.TextField(label=tr(t"credits-name = Display name"), maximum=120)
+    name = ui.forms.TextField(label=tr(t"credits-name = Display name"), maximum=120)
     role = role_field()

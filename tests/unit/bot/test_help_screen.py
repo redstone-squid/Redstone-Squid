@@ -12,6 +12,7 @@ from discord.ext import commands
 
 import squid_ui.ext.discord as sd
 from squid.bot.help_cog import HelpCog, HelpScreen
+from squid_ui.ext.discord import Cog, DiscordUIRuntime
 from squid_ui.testing import texts
 from tests.support.discord import make_command_interaction
 
@@ -48,7 +49,7 @@ async def _must_not_check_permissions(_context: Any) -> bool:
     pytest.fail("Help discovery must not run command permission checks")
 
 
-class DiscoveryCommands(sd.Cog[commands.Bot]):
+class DiscoveryCommands(Cog[commands.Bot]):
     @commands.group()
     @commands.check(_must_not_check_permissions)
     async def build(self, ctx: commands.Context) -> None:
@@ -88,7 +89,7 @@ class DiscoveryCommands(sd.Cog[commands.Bot]):
 
 
 @asynccontextmanager
-async def discovery_runtime() -> AsyncGenerator[sd.DiscordUIRuntime[commands.Bot]]:
+async def discovery_runtime() -> AsyncGenerator[DiscordUIRuntime[commands.Bot]]:
     bot = commands.Bot(command_prefix="!", intents=discord.Intents.none(), owner_id=42)
     cast(Any, bot).source_code_url = None
     runtime = sd.install(bot)

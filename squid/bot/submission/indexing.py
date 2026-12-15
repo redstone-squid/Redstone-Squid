@@ -4,7 +4,7 @@ from typing import override
 
 from discord import TextChannel
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.ui import render_payload, text_node, tr
@@ -44,10 +44,10 @@ async def open_indexing_settings(request: AppRequest) -> None:
     )
     enabled = account is not None and account.discord_build_indexing_enabled
     await request.respond(
-        sl.stack(
-            sl.paragraph(_DESCRIPTION),
-            sl.actions(
-                sl.routed_action(
+        ui.stack(
+            ui.paragraph(_DESCRIPTION),
+            ui.actions(
+                ui.routed_action(
                     tr(t"discord-indexing-disable = Turn off automatic indexing")
                     if enabled
                     else tr(t"discord-indexing-enable = Turn on automatic indexing"),
@@ -67,20 +67,20 @@ class BuildIndexingStickyMessage(StickyMessage):
     async def render(self, channel: TextChannel) -> sd.messages.payload.MessagePayload:
         return render_payload(
             [
-                sl.section(
-                    sl.paragraph(_DESCRIPTION),
-                    title=sl.heading(tr(t"discord-indexing-heading = Automatically index my Discord builds")),
+                ui.section(
+                    ui.paragraph(_DESCRIPTION),
+                    title=ui.heading(tr(t"discord-indexing-heading = Automatically index my Discord builds")),
                 ),
-                sl.actions(
-                    sl.routed_action(
+                ui.actions(
+                    ui.routed_action(
                         tr(t"discord-indexing-manage = Manage automatic indexing"),
                         open_indexing_settings.custom_id(),
                         key="manage",
-                        tone=sl.Tone.INFO,
+                        tone=ui.Tone.INFO,
                     ),
                     key="actions",
                     overflow="menu",
                 ),
             ],
-            composition=sl.planning.CompositionOptions(),
+            composition=ui.planning.CompositionOptions(),
         )

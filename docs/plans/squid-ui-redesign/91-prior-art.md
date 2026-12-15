@@ -119,7 +119,7 @@ high-durability; a paginating cursor is not.
 **Decision: file, do not build.** The cliff is real but unmeasured, and the fix would change the
 hottest path in the package. The removal condition is a measurement, not a consumer: profile a
 settle pass under many live mounts — 37's counters, reachable through
-`sl.discord.devtools`' `ui metrics`, already carry the data — and act if source-walking shows up.
+`ui.discord.devtools`' `ui metrics`, already carry the data — and act if source-walking shows up.
 Recorded now so that when it does show up, the answer is not re-derived from first principles.
 
 ### 3.2 `merge=` on plain in-process `state()`
@@ -173,7 +173,7 @@ explicit refusal with a semantics question at every `with`.
 | Action | Where |
 |---|---|
 | **Do:** add a glitch-freedom test — two computeds over one cell, asserted consistent across a commit that moves it, and across a rollback | `packages/squid-reactivity/tests/` |
-| **Do:** fix 90's stale entry — "abandoning a superseded resource load" shipped in `34d56b52`, exactly as that entry predicted (seam in `squid-reactivity`, cancellation installed by `sl.discord`) | [90-deferred.md](90-deferred.md) |
+| **Do:** fix 90's stale entry — "abandoning a superseded resource load" shipped in `34d56b52`, exactly as that entry predicted (seam in `squid-reactivity`, cancellation installed by `ui.discord`) | [90-deferred.md](90-deferred.md) |
 | **File:** durability tiers, with the measurement as the removal condition | §3.1 |
 | **File:** differential dataflow over collections, with the condition | §3.3 |
 | **Reject:** `merge=` on `state()`, nested transactions, and "dropped at any await" as a contract | §2, §3.2, §3.4 |

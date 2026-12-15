@@ -1,6 +1,6 @@
 # Who keeps the page?
 
-Use [`sl.paginated`](../../../packages/squid-ui/src/squid_ui/factories/containers.py)
+Use [`ui.paginated`](../../../packages/squid-ui/src/squid_ui/factories/containers.py)
 when the planner has all the items. It fits as many as it can up to
 `page_size`, leaving room for the header, footer and navigation. The
 application still owns database queries and the selection rules for a

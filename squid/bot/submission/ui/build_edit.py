@@ -22,7 +22,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.edit_controller import EditController
 from squid.bot.edit_history import history_controls
@@ -49,6 +49,16 @@ from squid_i18n import Text
 from squid_reactivity.topics import Topic
 from squid_reactivity.transactions import Transaction
 from squid_ui.content.text import TextLike, md
+from squid_ui.ext.discord import (
+    PressEvent,
+    Request,
+    ResponseSpec,
+    Screen,
+    ScreenNode,
+    ScreenResultEvent,
+    SessionSpec,
+    SubmitEvent,
+)
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
@@ -60,7 +70,7 @@ type OptionLoader = Callable[[str], Awaitable[tuple[ChoiceOption, ...]]]
 _CATEGORY_CHANGED = tr(t"build-editor-category-changed = This build's kind changed. Open a new editor.")
 
 
-class BuildEditWorkspace(sl.Reactive):
+class BuildEditWorkspace(ui.Reactive):
     """A saved build's answers while they are being edited, shared by every message the editor opens.
 
     The workspace keeps the answers the build had when it was loaded (`saved`) and the edited
@@ -71,17 +81,17 @@ class BuildEditWorkspace(sl.Reactive):
     submitter may change once their build is no longer pending.
     """
 
-    can_nominate_accounts: bool = sl.state()
-    reported_versions: tuple[str, ...] = sl.state()
-    saved: BuildAnswers = sl.state()
-    saved_state: BuildState = sl.state()
-    staged: Mapping[str, JSONValue] = sl.state({})
+    can_nominate_accounts: bool = ui.state()
+    reported_versions: tuple[str, ...] = ui.state()
+    saved: BuildAnswers = ui.state()
+    saved_state: BuildState = ui.state()
+    staged: Mapping[str, JSONValue] = ui.state({})
     """Edited answers keyed by field ID; a field the build has no value for holds None or []."""
-    notice: sl.TextLike = sl.state("")
-    option_sets: Mapping[str, tuple[ChoiceOption, ...]] = sl.state({})
-    revision: int = sl.state(0)
+    notice: ui.TextLike = ui.state("")
+    option_sets: Mapping[str, tuple[ChoiceOption, ...]] = ui.state({})
+    revision: int = ui.state(0)
     """Counts changes; a section modal compares it to notice that it was opened before an undo."""
-    history = sl.runtime.history(limit=20)
+    history = ui.runtime.history(limit=20)
 
     def __init__(
         self,
@@ -131,7 +141,7 @@ class BuildEditWorkspace(sl.Reactive):
         """Return a fresh shallow copy of the normalized answers."""
         return dict(self._normalized_answers)
 
-    @sl.computed
+    @ui.computed
     def _normalized_answers(self) -> Mapping[str, JSONValue]:
         return MappingProxyType(self.manifest.apply_defaults(self.category, self.staged, origin=self.origin))
 
@@ -139,7 +149,7 @@ class BuildEditWorkspace(sl.Reactive):
     def stored_answers(self) -> Mapping[str, JSONValue]:
         return self.staged
 
-    @sl.computed
+    @ui.computed
     def fields(self) -> tuple[FormField, ...]:
         answers = self._normalized_answers
         return tuple(
@@ -150,7 +160,7 @@ class BuildEditWorkspace(sl.Reactive):
             and (self.is_moderator or field.id != "credits")
         )
 
-    @sl.computed
+    @ui.computed
     def sections(self) -> tuple[FormSection, ...]:
         return form_sections(self.manifest, self.category, self.fields)
 
@@ -161,7 +171,7 @@ class BuildEditWorkspace(sl.Reactive):
     def editable(self) -> bool:
         return True
 
-    def history_controls(self) -> tuple[sd.ScreenNode, ...]:
+    def history_controls(self) -> tuple[ScreenNode, ...]:
         return history_controls(self.history)
 
     async def load_options(self, fields: Iterable[FormField]) -> None:
@@ -237,15 +247,15 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
     cancels the screen; closing after a save completes it with the build ID.
     """
 
-    policy = sd.ResponseSpec(
-        timeout=900, live_updates=True, retain_routed_on_timeout=True, session=sd.SessionSpec("build-edit")
+    policy = ResponseSpec(
+        timeout=900, live_updates=True, retain_routed_on_timeout=True, session=SessionSpec("build-edit")
     )
 
-    _base_revision: int = sl.state(0)
-    comment: str = sl.state("")
-    confirming: bool = sl.state(False)
-    saved: bool = sl.state(False)
-    conflict: bool = sl.state(False)
+    _base_revision: int = ui.state(0)
+    comment: str = ui.state("")
+    confirming: bool = ui.state(False)
+    saved: bool = ui.state(False)
+    conflict: bool = ui.state(False)
     """The build changed after the staged answers were loaded, so they cannot be saved."""
 
     def __init__(
@@ -254,7 +264,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         client: RedstoneSquid,
         workspace: BuildEditWorkspace,
         *,
-        node: sd.ScreenNode | None = None,
+        node: ScreenNode | None = None,
         authorize: Callable[[], Awaitable[bool]],
         actor: Callable[[], Awaitable[Actor]],
         render_build: CardRenderer,
@@ -267,7 +277,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         if build.id is None:  # pyright: ignore[reportUnnecessaryComparison]
             message = "only saved builds can be edited"
             raise ValueError(message)
-        self._seed: tuple[Build, sd.ScreenNode | None] | None = (build, node)
+        self._seed: tuple[Build, ScreenNode | None] | None = (build, node)
         self._changes = changes
         self._build_id: int = build.id
         self._base_revision = build.revision
@@ -281,8 +291,8 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         self.impact = partial(RecordImpact, self.open_tool, self._record_preview, authorize=self._may_event)
         self.install(self.impact)
 
-    @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
-    async def projection(self) -> tuple[Build, sd.ScreenNode | None]:
+    @ui.resource(pending=ui.resources.PendingMode.ATOMIC)
+    async def projection(self) -> tuple[Build, ScreenNode | None]:
         """Load the edited build and keep its preview current with the build topic."""
         if self._changes is not None:
             self._changes.watch()
@@ -302,14 +312,14 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         if (projection := self.projection.latest_ready) is not None:
             return projection.value[0]
         message = "this editor has not loaded a build yet"
-        raise sl.resources.ResourceNotReadyError(message)
+        raise ui.resources.ResourceNotReadyError(message)
 
     async def may_edit(self) -> bool:
         """Recheck whether the actor may currently edit this build."""
         return await self._authorize()
 
     @override
-    def render(self) -> sl.DocumentLike[ComponentsV2Target, sd.Request]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
         if self.expired:
             return self._restart(tr(t"build-editor-expired = This editor expired. Unsaved changes were discarded."))
         if self.projection.latest_ready is None and self._seed is None:
@@ -317,15 +327,15 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         ws = self.workspace
         if self.build.category.value.lower() != ws.category:
             return self._restart(_CATEGORY_CHANGED)
-        nodes: list[sd.ScreenNode] = []
+        nodes: list[ScreenNode] = []
         if self._recovered:
             nodes.append(
-                sl.status(
+                ui.status(
                     tr(
                         t"build-editor-reloaded-discarded-changes = Fresh "
                         t"editor loaded. Unsaved changes from the previous editor were discarded."
                     ),
-                    tone=sl.Tone.WARNING,
+                    tone=ui.Tone.WARNING,
                 )
             )
         has_changes = bool(ws.changes())
@@ -346,26 +356,26 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                 t"build-editor-staging-hint = Edit each section, then review and save. Changes are not saved yet."
             )
         children: list[Any] = [
-            sl.heading(
+            ui.heading(
                 tr(t"build-editor-edit-tags = Edit tags")
                 if ws.showcase_only
                 else tr(t"bot-submission-ui-views-edit-build = Edit build")
             ),
-            sl.paragraph(description),
-            sl.divider().keep_with_next(),
+            ui.paragraph(description),
+            ui.divider().keep_with_next(),
             *self.section_overview(self._review_sections() if self.confirming else self._sections()),
         ]
         if self.confirming:
             label = tr(t"build-edit-comment = Public edit comment (optional)")
             if self.comment:
-                children.append(sl.paragraph(md(t"{self.comment}")))
+                children.append(ui.paragraph(md(t"{self.comment}")))
             children.append(
-                sl.form_trigger(
+                ui.form_trigger(
                     label,
-                    sl.forms.FormSpec[sd.Request](
+                    ui.forms.FormSpec[Request](
                         label,
                         (
-                            sl.forms.TextAreaField(
+                            ui.forms.TextAreaField(
                                 key="comment", label=label, required=False, maximum=1000, default=self.comment
                             ),
                         ),
@@ -376,26 +386,26 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             )
         children.extend(
             (
-                sl.divider().keep_with_next(),
-                sl.action_row(*self._actions(has_changes), key="build-edit-actions"),
+                ui.divider().keep_with_next(),
+                ui.action_row(*self._actions(has_changes), key="build-edit-actions"),
             )
         )
         nodes.append(
-            sl.section(*children, accent=sl.Tone.WARNING if self.conflict or ws.notice else sl.AccentRole.BRAND)
+            ui.section(*children, accent=ui.Tone.WARNING if self.conflict or ws.notice else ui.AccentRole.BRAND)
         )
         nodes.extend(ws.history_controls())
         if self.controller.refresh_failed or (not has_changes and not ws.history.can_redo):
             nodes.extend(self.controller.controls())
         return nodes
 
-    def _restart(self, reason: TextLike) -> tuple[sd.ScreenNode, ...]:
+    def _restart(self, reason: TextLike) -> tuple[ScreenNode, ...]:
         # Route registration imports the editor through opening.py, so resolve the route here.
         from squid.bot.submission.ui import controls as build_controls
 
         return (
-            sl.status(reason, tone=sl.Tone.WARNING),
-            sl.actions(
-                sl.routed_action(
+            ui.status(reason, tone=ui.Tone.WARNING),
+            ui.actions(
+                ui.routed_action(
                     tr(t"build-editor-open-new-editor = Open new editor"),
                     build_controls.recover_build_editor.custom_id(build_id=self._build_id, session=self.session_id),
                     key="restart",
@@ -420,9 +430,9 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             if (fields := tuple(field for field in section.fields if field.id in changed))
         ]
 
-    def _actions(self, has_changes: bool) -> list[sl.semantic.Action]:
+    def _actions(self, has_changes: bool) -> list[ui.semantic.Action]:
         """The last row: the main step first, then Preview, then the ways out."""
-        actions: list[sl.semantic.Action] = []
+        actions: list[ui.semantic.Action] = []
         if self.confirming:
             fields = {name for name, _, _ in self.workspace.saved_state.changes_to(self.workspace.edited())}
             decision = decide_build_edit(
@@ -433,52 +443,52 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             )
             actions.extend(
                 (
-                    sl.action(
+                    ui.action(
                         tr(t"build-edit-submit-for-review = Submit for review")
                         if decision is BuildEditDecision.REVIEW
                         else tr(t"bot-submission-ui-views-apply-changes = Apply changes"),
                         sd.on_press(self._apply),
                         key="apply",
                         available=has_changes and decision is not BuildEditDecision.DENY,
-                        tone=sl.Tone.SUCCESS,
+                        tone=ui.Tone.SUCCESS,
                     ),
-                    sl.use(self.impact).action,
-                    sl.action(tr(t"bot-submission-ui-views-back = Back"), self._unconfirm, key="unconfirm"),
+                    ui.use(self.impact).action,
+                    ui.action(tr(t"bot-submission-ui-views-back = Back"), self._unconfirm, key="unconfirm"),
                 )
             )
         else:
             actions.append(
-                sl.action(
+                ui.action(
                     tr(t"bot-submission-ui-views-review-changes = Review changes"),
                     self._review,
                     key="review",
-                    tone=sl.Tone.SUCCESS,
+                    tone=ui.Tone.SUCCESS,
                     available=has_changes and not self.conflict,
                 )
             )
             if not self.conflict and self.workspace.section("patterns") is not None:
                 actions.append(
-                    sl.action(
+                    ui.action(
                         tr(t"build-edit-search-patterns = Search patterns"),
                         sd.on_press(self._search_patterns),
                         key="search-patterns",
                     )
                 )
-        actions.append(sl.action(tr(t"draft-editor-preview = Preview"), sd.on_press(self._preview), key="preview"))
+        actions.append(ui.action(tr(t"draft-editor-preview = Preview"), sd.on_press(self._preview), key="preview"))
         if self.conflict:
             actions.append(
-                sl.action(tr(t"bot-submission-ui-views-reload-latest = Reload latest"), self._reload, key="reload")
+                ui.action(tr(t"bot-submission-ui-views-reload-latest = Reload latest"), self._reload, key="reload")
             )
-        actions.append(sl.action(tr(t"bot-submission-ui-views-cancel = Cancel"), sd.on_press(self._close), key="close"))
+        actions.append(ui.action(tr(t"bot-submission-ui-views-cancel = Cancel"), sd.on_press(self._close), key="close"))
         return actions
 
     @override
-    async def _edit_section(self, section_id: str, event: sd.PressEvent) -> None:
+    async def _edit_section(self, section_id: str, event: PressEvent) -> None:
         if not await self._may_event(event):
             return
         await super()._edit_section(section_id, event)
 
-    async def _search_patterns(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _search_patterns(self, event: PressEvent[RedstoneSquid]) -> None:
         if not await self._may_event(event) or self.confirming or self.conflict:
             return
         request = event.context
@@ -491,7 +501,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             self._add_search_pattern,
         )
 
-    async def _add_search_pattern(self, event: sd.ScreenResultEvent[Suggestion]) -> None:
+    async def _add_search_pattern(self, event: ScreenResultEvent[Suggestion]) -> None:
         if not await self._may_event(event):
             return
         ws = self.workspace
@@ -520,7 +530,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         proposal = BuildProposal(self._build_id, self._base_revision, self.workspace.changes())
         return await (await self.controller.application()).record_previews.proposal(proposal)
 
-    async def _preview(self, event: sd.PressEvent) -> None:
+    async def _preview(self, event: PressEvent) -> None:
         preview = self.build.copy_for_edit()
         staged = self.workspace.edited().spec
         preview.apply_spec(staged)
@@ -528,20 +538,20 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             preview.effective_version_names = list(self.build.reported_versions)
         await self.open_tool(event, BuildEditPreview(self._render_build(preview)))
 
-    async def _review(self, event: sl.ActionEventView) -> None:
+    async def _review(self, event: ui.ActionEventView) -> None:
         if not await self._may_event(event):
             return
         if not self.workspace.changes():
             return
         self.confirming = True
 
-    async def _unconfirm(self, event: sl.ActionEventView) -> None:
+    async def _unconfirm(self, event: ui.ActionEventView) -> None:
         self.confirming = False
 
-    async def _set_comment(self, event: sd.SubmitEvent) -> None:
+    async def _set_comment(self, event: SubmitEvent) -> None:
         self.comment = str(event.values.get("comment") or "").strip()
 
-    async def _apply(self, event: sd.PressEvent) -> None:
+    async def _apply(self, event: PressEvent) -> None:
         if not await self._may_event(event):
             return
         changes = self.workspace.changes()
@@ -590,13 +600,13 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             self.projection.replace((current, node))
         await self._refresh_posts(self._build_id)
 
-    async def _close(self, event: sd.PressEvent) -> None:
+    async def _close(self, event: PressEvent) -> None:
         if self.saved:
             self.complete(event, self._build_id)
         else:
             self.cancel(event)
 
-    async def _reload(self, event: sl.ActionEventView) -> None:
+    async def _reload(self, event: ui.ActionEventView) -> None:
         await self.projection.reload()
         if not await self._may_event(event):
             return
@@ -604,7 +614,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         self.controller.forget({build_target(self._build_id).identity})
         await self.controller.refresh()
 
-    async def _may_event(self, event: sl.interactions.ActionResponder) -> bool:
+    async def _may_event(self, event: ui.interactions.ActionResponder) -> bool:
         if self.build.category.value.lower() != self.workspace.category:
             await event.notice(_CATEGORY_CHANGED)
             return False
@@ -619,24 +629,24 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         return True
 
 
-class BuildEditPreview(sd.Screen[None]):
+class BuildEditPreview(Screen[None]):
     """Show the build card with the staged changes, without saving them."""
 
-    policy = sd.ResponseSpec(audience="personal", timeout=600, session=sd.SessionSpec("build-preview"))
+    policy = ResponseSpec(audience="personal", timeout=600, session=SessionSpec("build-preview"))
 
-    def __init__(self, node: sd.ScreenNode) -> None:
+    def __init__(self, node: ScreenNode) -> None:
         self.node = node
 
     @override
-    def render(self) -> tuple[sd.ScreenNode, ...]:
+    def render(self) -> tuple[ScreenNode, ...]:
         return (
             self.node,
-            sl.actions(
-                sl.action(tr(t"draft-editor-done = Done"), self._done, key="done"),
+            ui.actions(
+                ui.action(tr(t"draft-editor-done = Done"), self._done, key="done"),
                 key="preview-actions",
                 overflow="menu",
             ),
         )
 
-    async def _done(self, event: sd.PressEvent) -> None:
+    async def _done(self, event: PressEvent) -> None:
         self.complete(event, None)

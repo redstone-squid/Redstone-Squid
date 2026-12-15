@@ -6,12 +6,12 @@ from typing import override
 
 import discord
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid.core.settings.domain.guild import CHANNEL_FIELDS, GuildSettings
 from squid.core.starboard.models import StarboardConfig
 from squid_i18n import Text, tr
+from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
@@ -22,7 +22,7 @@ class PermissionFinding:
     detail: Text
 
 
-class GuildPermissionDiagnostics(sl.Component[ComponentsV2Target, sd.Request]):
+class GuildPermissionDiagnostics(ui.Component[ComponentsV2Target, Request]):
     """Show a snapshot of effective permissions, with bounded pages of findings."""
 
     def __init__(
@@ -51,14 +51,14 @@ class GuildPermissionDiagnostics(sl.Component[ComponentsV2Target, sd.Request]):
         if redstoner_role_id is not None:
             findings.append(self.role(redstoner_role_id))
         self.findings = tuple(findings)
-        self.browser = sp.Browser[PermissionFinding, ComponentsV2Target, sd.Request](
-            sl.sources.list_source(self.findings),
+        self.browser = widgets.Browser[PermissionFinding, ComponentsV2Target, Request](
+            ui.sources.list_source(self.findings),
             key="permission-findings",
             identity=lambda finding: finding.key,
             label=lambda finding: finding.title,
             summary=lambda finding: Text.join(" — ", (finding.title, finding.detail)),
-            detail=lambda finding: (sl.heading(finding.title), sl.paragraph(finding.detail)),
-            pagination=sl.pages.auto(size=5),
+            detail=lambda finding: (ui.heading(finding.title), ui.paragraph(finding.detail)),
+            pagination=ui.pages.auto(size=5),
             title=tr(t"permission-diagnostics-heading = Discord permissions"),
         )
 
@@ -113,9 +113,9 @@ class GuildPermissionDiagnostics(sl.Component[ComponentsV2Target, sd.Request]):
         return PermissionFinding("redstoner-role", title, detail)
 
     @override
-    def render(self) -> sl.DocumentLike[ComponentsV2Target, sd.Request]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
         return (
-            sl.note(
+            ui.note(
                 tr(
                     t"permission-diagnostics-snapshot = Open Diagnostics again after changing roles or channel overrides. Source-channel access and individual member hierarchy may impose additional restrictions."
                 )

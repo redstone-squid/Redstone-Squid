@@ -6,8 +6,7 @@ from uuid import uuid7
 
 import discord
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.routes import AppRequest
 from squid.bot.submission.indexing import BuildIndexingStickyMessage
 from squid.bot.submission.ingestion import ingest_message_bundle
@@ -22,6 +21,7 @@ from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECALC
 from squid.core.submissions.domain.identity import discord_uuid7
 from squid.core.submissions.errors import DraftCapacityExceededError
 from squid_i18n import md_tr
+from squid_ui.ext.discord import CommandResult
 
 if TYPE_CHECKING:
     import squid.bot.app
@@ -93,7 +93,7 @@ class BuildMessageIntake[BotT: squid.bot.app.RedstoneSquid]:
             return
         await self.bot.refresh_posts("inference_run", str(run_id))
 
-    async def recalculate(self, request: AppRequest, message: discord.Message) -> sd.CommandResult:
+    async def recalculate(self, request: AppRequest, message: discord.Message) -> CommandResult:
         """Review proposed build corrections inferred from this message."""
         await enforce(request, BUILD_SUBMISSION_RECALC)
         if not await self._is_build_log_message(message):
@@ -123,7 +123,7 @@ class BuildMessageIntake[BotT: squid.bot.app.RedstoneSquid]:
                 tr(t"submit-author-indexing-off = Automatic indexing is off"),
                 md_tr(
                     t"submit-author-indexing-required = The author of this "
-                    t"message ({(user_mention := sl.mention(user_id))}) has automatic indexing turned off. They can enable it before "  # noqa: F841 - captured text identifier
+                    t"message ({(user_mention := ui.mention(user_id))}) has automatic indexing turned off. They can enable it before "  # noqa: F841 - captured text identifier
                     t"this build can be ingested.",
                 ),
             )
@@ -136,7 +136,7 @@ class BuildMessageIntake[BotT: squid.bot.app.RedstoneSquid]:
         message: discord.Message,
         *,
         owner_account_id: int,
-    ) -> sd.CommandResult:
+    ) -> CommandResult:
         """Retain inferred candidates and return review controls without submitting builds."""
         application = request.client.application_for(await request.client.actors.resolve(request))
         run_id = (
@@ -168,14 +168,14 @@ class BuildMessageIntake[BotT: squid.bot.app.RedstoneSquid]:
                 tr(t"build-recalculation-empty = No build candidates were inferred. Existing builds were preserved.")
             )
         return tuple(
-            sl.cluster(
-                sl.paragraph(
+            ui.cluster(
+                ui.paragraph(
                     tr(
                         t"build-recalculation-candidate = Recalculation candidate {number}: review and choose its target build."
                     )
                 ),
-                sl.action_row(
-                    sl.routed_action(
+                ui.action_row(
+                    ui.routed_action(
                         tr(t"build-recalculation-review = Review changes"),
                         build_controls.reopen_revision.custom_id(proposal_id=proposal.id),
                         key=f"review-{proposal.id}",

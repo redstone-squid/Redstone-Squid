@@ -11,15 +11,15 @@ from typing import Any, Protocol, override
 
 import discord
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid.bot.diagnostics.refresh import ErrorReportRefresh
 from squid.bot.ui import CHROME, tr
 from squid.core.diagnostics.domain import EVERY_REPORT, ErrorReportFilters
 from squid.core.diagnostics.models import ErrorReport
 from squid.core.pagination import Page
 from squid_i18n import md_tr
+from squid_ui.ext.discord import Private, Request, ResponseSpec, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 SESSION_SECONDS = 300
@@ -36,7 +36,7 @@ class ErrorReportOperations(Protocol):
     async def clear_all(self) -> int: ...
 
 
-def _traceback_footer(ctx: sl.LayoutContext) -> sl.TextLike:
+def _traceback_footer(ctx: ui.LayoutContext) -> ui.TextLike:
     region = ctx.region()
     selection = region.selection.require()
     assert selection is not None
@@ -56,7 +56,7 @@ ERROR_CHROME = dataclasses.replace(
 )
 
 
-class _ReportUpdates(sl.Component[ComponentsV2Target, sd.Request]):
+class _ReportUpdates(ui.Component[ComponentsV2Target, Request]):
     """Check for report changes without replacing the browser the reader is using."""
 
     def __init__(
@@ -65,7 +65,7 @@ class _ReportUpdates(sl.Component[ComponentsV2Target, sd.Request]):
         shown: tuple[ErrorReport, ...],
         *,
         work_lost_only: bool,
-        refresh: Callable[[sl.PressEvent], Awaitable[None]],
+        refresh: Callable[[ui.PressEvent], Awaitable[None]],
         list_actions: Callable[[], tuple[_ListAction, ...]],
     ) -> None:
         self._open_reports = open_reports
@@ -84,32 +84,32 @@ class _ReportUpdates(sl.Component[ComponentsV2Target, sd.Request]):
         return tuple(report.id for report in page.items) != self._shown
 
     @override
-    def render(self) -> list[sl.LayoutNode[ComponentsV2Target, sd.Request]]:
+    def render(self) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
         status = self._monitor.changes.status
         changed = (
             status.value
-            if isinstance(status, sl.resources.Ready)
+            if isinstance(status, ui.resources.Ready)
             else (status.previous.value if status.previous is not None else False)
         )
-        nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = []
-        if isinstance(status, sl.resources.Failed):
+        nodes: list[ui.LayoutNode[ComponentsV2Target, Request]] = []
+        if isinstance(status, ui.resources.Failed):
             nodes.append(
-                sl.note(
+                ui.note(
                     tr(t"diagnostics-update-check-failed = Could not check for updates. You can still refresh reports.")
                 )
             )
         elif changed:
             nodes.append(
-                sl.note(tr(t"diagnostics-report-list-stale = The report list has changed. Refresh when you are ready."))
+                ui.note(tr(t"diagnostics-report-list-stale = The report list has changed. Refresh when you are ready."))
             )
         # Keep manual refresh available even when the automatic check failed.
         nodes.append(
-            sl.actions(
-                sl.action(
+            ui.actions(
+                ui.action(
                     tr(t"diagnostics-view-refresh-reports = Refresh reports"),
                     self._refresh,
                     key="refresh",
-                    tone=sl.Tone.INFO if isinstance(status, sl.resources.Ready) and changed else sl.Tone.NEUTRAL,
+                    tone=ui.Tone.INFO if isinstance(status, ui.resources.Ready) and changed else ui.Tone.NEUTRAL,
                 ),
                 *self._list_actions(),
                 key="report-updates",
@@ -119,56 +119,56 @@ class _ReportUpdates(sl.Component[ComponentsV2Target, sd.Request]):
         return nodes
 
 
-type _ListAction = sl.semantic.Action | sl.semantic.Toggle
+type _ListAction = ui.semantic.Action | ui.semantic.Toggle
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
-class _ReportDetail(sl.StatelessComponent[ComponentsV2Target, sd.Request]):
+class _ReportDetail(ui.StatelessComponent[ComponentsV2Target, Request]):
     """Show the same report from the browser or a reference lookup."""
 
     report: ErrorReport
     matches: int = 1
 
     @override
-    def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
+    def render(self) -> ui.LayoutNode[ComponentsV2Target, Request]:
         report = self.report
-        identifier = sl.inline_code(report.correlation_id)
-        traceback_text: sl.TextLike = report.traceback.strip() or tr(
+        identifier = ui.inline_code(report.correlation_id)
+        traceback_text: ui.TextLike = report.traceback.strip() or tr(
             t"diagnostics-view-no-traceback-was-recorded = No traceback was recorded."
         )
-        children: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
-            sl.heading(md_tr(t"diagnostics-view-error = Error {identifier}")),
+        children: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
+            ui.heading(md_tr(t"diagnostics-view-error = Error {identifier}")),
             # Opens at the end because the failing frame is the last one.
-            sl.code(traceback_text).paged(key="traceback", page=-1, footer=_traceback_footer),
+            ui.code(traceback_text).paged(key="traceback", page=-1, footer=_traceback_footer),
         ]
         if report.log_tail:
             # The run-up to the failure: its last lines matter most, so it trims from the
             # front; the attachment carries all of it.
             children.append(
-                sl.heading(
-                    tr(t"diagnostics-view-log-tail = Log tail"), level=3, importance=sl.adaptations.Importance.NORMAL
+                ui.heading(
+                    tr(t"diagnostics-view-log-tail = Log tail"), level=3, importance=ui.adaptations.Importance.NORMAL
                 )
             )
             children.append(
-                sl.code("\n".join(report.log_tail), importance=sl.adaptations.Importance.LOW).truncate(keep="tail")
+                ui.code("\n".join(report.log_tail), importance=ui.adaptations.Importance.LOW).truncate(keep="tail")
             )
-        children.append(sl.fields(*self._summary_fields()))
-        children.append(sl.download(report_asset(report), label="", key="full-report"))
-        return sl.stack(*children)
+        children.append(ui.fields(*self._summary_fields()))
+        children.append(ui.download(report_asset(report), label="", key="full-report"))
+        return ui.stack(*children)
 
-    def _summary_fields(self) -> list[sl.semantic.Field]:
+    def _summary_fields(self) -> list[ui.semantic.Field]:
         report = self.report
         entries = [
-            sl.field(
+            ui.field(
                 tr(t"diagnostics-view-when = When"),
-                sl.text.Text(t"{report.occurred_at.to_stdlib()}"),
+                ui.text.Text(t"{report.occurred_at.to_stdlib()}"),
             ),
-            sl.field(tr(t"diagnostics-view-where = Where"), sl.text.Text(t"{report.surface} — {report.origin or '—'}")),
-            sl.field(tr(t"diagnostics-view-exception = Exception"), sl.md(t"{report.exception_type}")),
+            ui.field(tr(t"diagnostics-view-where = Where"), ui.text.Text(t"{report.surface} — {report.origin or '—'}")),
+            ui.field(tr(t"diagnostics-view-exception = Exception"), ui.md(t"{report.exception_type}")),
         ]
         if report.work_lost:
             entries.append(
-                sl.field(
+                ui.field(
                     tr(t"diagnostics-view-work-lost = Work lost"),
                     tr(t"diagnostics-abandoned-job-note = This job was abandoned; nothing will retry it."),
                 )
@@ -176,7 +176,7 @@ class _ReportDetail(sl.StatelessComponent[ComponentsV2Target, sd.Request]):
         if self.matches > 1:
             count = self.matches
             entries.append(
-                sl.field(
+                ui.field(
                     tr(t"diagnostics-view-ambiguous = Ambiguous"),
                     md_tr(
                         t"diagnostics-shared-reference-note = {count} reports match this reference; this is the newest.",
@@ -186,32 +186,32 @@ class _ReportDetail(sl.StatelessComponent[ComponentsV2Target, sd.Request]):
         return entries
 
 
-class ErrorReportScreen(sd.Screen[int]):
+class ErrorReportScreen(Screen[int]):
     """Browse reports and complete with the number removed when clearing them."""
 
-    policy = sd.ResponseSpec(
-        nav=sl.nav.jump,
+    policy = ResponseSpec(
+        nav=ui.nav.jump,
         timeout=SESSION_SECONDS,
-        audience=sd.Private(
+        audience=Private(
             tr(
                 t"diagnostics-path-privacy-warning = An error report names "
                 t"internal paths, so it is never posted in a channel."
             )
         ),
         chrome=ERROR_CHROME,
-        session=sd.SessionSpec("errors"),
+        session=SessionSpec("errors"),
         # The report monitor checks for new errors in the background; its notice needs a redraw.
         live_updates=True,
     )
 
-    work_lost_only: bool = sl.state(False)
-    cleared_count: int | None = sl.state(None)
-    _clear_decision: sp.ComponentDriver[sp.DecisionState, ComponentsV2Target, sd.Request] | None = sl.state(
+    work_lost_only: bool = ui.state(False)
+    cleared_count: int | None = ui.state(None)
+    _clear_decision: widgets.ComponentDriver[widgets.DecisionState, ComponentsV2Target, Request] | None = ui.state(
         None, opaque=True
     )
-    _reports: tuple[ErrorReport, ...] = sl.state((), opaque=True)
-    _updates: _ReportUpdates | None = sl.state(None, opaque=True)
-    _browser: sp.Browser[ErrorReport, ComponentsV2Target, sd.Request] | None = sl.state(None, opaque=True)
+    _reports: tuple[ErrorReport, ...] = ui.state((), opaque=True)
+    _updates: _ReportUpdates | None = ui.state(None, opaque=True)
+    _browser: widgets.Browser[ErrorReport, ComponentsV2Target, Request] | None = ui.state(None, opaque=True)
 
     def __init__(
         self,
@@ -251,17 +251,17 @@ class ErrorReportScreen(sd.Screen[int]):
             refresh=self._refresh_reports,
             list_actions=self._list_actions,
         )
-        self._browser = sp.Browser(
-            sl.sources.list_source(self._reports),
+        self._browser = widgets.Browser(
+            ui.sources.list_source(self._reports),
             key="error-reports",
             identity=lambda report: str(report.id),
             label=lambda report: report.reference,
             summary=_list_line,
             detail=_ReportDetail,
-            pagination=sl.pages.auto(size=10),
+            pagination=ui.pages.auto(size=10),
             title=tr(t"diagnostics-view-recent-errors = Recent errors"),
             empty=tr(t"diagnostics-no-recent-errors = Nothing has failed within the retention window."),
-            chronology=sl.sources.Chronology.NEWEST_FIRST,
+            chronology=ui.sources.Chronology.NEWEST_FIRST,
         )
 
     @property
@@ -270,32 +270,32 @@ class ErrorReportScreen(sd.Screen[int]):
         return self._reports
 
     @override
-    def render(self) -> sl.Document[ComponentsV2Target, sd.Request]:
+    def render(self) -> ui.Document[ComponentsV2Target, Request]:
         if self.cleared_count is not None:
             count = self.cleared_count
-            return sl.Document(
+            return ui.Document(
                 (
-                    sl.section(
-                        sl.paragraph(
+                    ui.section(
+                        ui.paragraph(
                             md_tr(
                                 t"diagnostics-view-deleted-stored-error-reports = Deleted {count} stored error reports.",
                             )
                         ),
-                        title=sl.heading(tr(t"diagnostics-view-errors-cleared = Errors cleared")),
+                        title=ui.heading(tr(t"diagnostics-view-errors-cleared = Errors cleared")),
                     ),
                 )
             )
         if self._clear_decision is not None:
-            return sl.Document((self._clear_decision,))
+            return ui.Document((self._clear_decision,))
         if self._detail is not None:
-            return sl.Document((_ReportDetail(self._detail, self._matches),))
+            return ui.Document((_ReportDetail(self._detail, self._matches),))
         if self._browser is None:
-            return sl.Document((sl.status(tr(t"diagnostics-view-loading-error-reports = Loading error reports.")),))
+            return ui.Document((ui.status(tr(t"diagnostics-view-loading-error-reports = Loading error reports.")),))
         assert self._updates is not None
-        return sl.Document((self._browser, self._updates))
+        return ui.Document((self._browser, self._updates))
 
     def _list_actions(self) -> tuple[_ListAction, ...]:
-        filter_toggle = sl.toggle(
+        filter_toggle = ui.toggle(
             tr(t"diagnostics-view-work-lost-only = Work lost only"),
             key="filter",
             on=self.work_lost_only,
@@ -305,28 +305,28 @@ class ErrorReportScreen(sd.Screen[int]):
             return (filter_toggle,)
         return (
             filter_toggle,
-            sl.action(
-                tr(t"diagnostics-view-clear-all = Clear all"), self._confirm_clear, key="clear", tone=sl.Tone.DANGER
+            ui.action(
+                tr(t"diagnostics-view-clear-all = Clear all"), self._confirm_clear, key="clear", tone=ui.Tone.DANGER
             ),
         )
 
-    async def _refresh_reports(self, event: sl.PressEvent) -> None:
+    async def _refresh_reports(self, event: ui.PressEvent) -> None:
         await event.acknowledge()
         await self._load_recent()
 
-    async def _toggle_filter(self, event: sl.ActionEvent[Any]) -> None:
+    async def _toggle_filter(self, event: ui.ActionEvent[Any]) -> None:
         await event.acknowledge()
         self.work_lost_only = not self.work_lost_only
         await self._load_recent()
 
-    async def _confirm_clear(self, _event: sl.PressEvent) -> None:
-        prompt: sl.LayoutNode[ComponentsV2Target, sd.Request] = sl.section(
-            sl.paragraph(
+    async def _confirm_clear(self, _event: ui.PressEvent) -> None:
+        prompt: ui.LayoutNode[ComponentsV2Target, Request] = ui.section(
+            ui.paragraph(
                 tr(t"diagnostics-delete-warning = This permanently deletes reports that have not expired yet.")
             ),
-            title=sl.heading(tr(t"diagnostics-view-clear-every-error-report = Clear every error report?")),
+            title=ui.heading(tr(t"diagnostics-view-clear-every-error-report = Clear every error report?")),
         )
-        self._clear_decision = sp.confirm(
+        self._clear_decision = widgets.confirm(
             prompt,
             key="clear-errors",
             on_confirm=self._clear,
@@ -334,7 +334,7 @@ class ErrorReportScreen(sd.Screen[int]):
             confirm_label=tr(t"diagnostics-view-delete-reports = Delete reports"),
         )
 
-    async def _clear(self, event: sp.TransitionEvent[sp.DecisionState, sd.Request]) -> None:
+    async def _clear(self, event: widgets.TransitionEvent[widgets.DecisionState, Request]) -> None:
         if self._authorize_clear is None or not await self._authorize_clear():
             self._clear_decision = None
             await event.source.notice(
@@ -346,18 +346,18 @@ class ErrorReportScreen(sd.Screen[int]):
         self._clear_decision = None
         self.complete(event.source, self.cleared_count)
 
-    async def _cancel_clear(self, _event: sp.TransitionEvent[sp.DecisionState, sd.Request]) -> None:
+    async def _cancel_clear(self, _event: widgets.TransitionEvent[widgets.DecisionState, Request]) -> None:
         self._clear_decision = None
 
 
 def report_attachment(report: ErrorReport) -> discord.File:
     """Bundle the traceback and the log tail, for reading outside Discord."""
     asset = report_asset(report)
-    assert isinstance(asset.source, sl.assets.InlineAsset)
+    assert isinstance(asset.source, ui.assets.InlineAsset)
     return discord.File(io.BytesIO(asset.source.data), filename=asset.name)
 
 
-def report_asset(report: ErrorReport) -> sl.assets.Asset:
+def report_asset(report: ErrorReport) -> ui.assets.Asset:
     """Describe the full report as a portable inline text asset."""
     lines = [
         f"reference: {report.reference}",
@@ -377,14 +377,14 @@ def report_asset(report: ErrorReport) -> sl.assets.Asset:
         "log tail:",
         *report.log_tail,
     ]
-    return sl.assets.Asset(
+    return ui.assets.Asset(
         key="full-report",
         name=f"error-{report.reference}.txt",
         media_type="text/plain",
-        source=sl.assets.InlineAsset("\n".join(lines).encode()),
+        source=ui.assets.InlineAsset("\n".join(lines).encode()),
     )
 
 
-def _list_line(report: ErrorReport) -> sl.TextLike:
+def _list_line(report: ErrorReport) -> ui.TextLike:
     marker = ":warning: " if report.work_lost else ""
-    return sl.md(t"{marker}`{report.reference}` — {report.exception_type} in {report.origin or report.surface}")
+    return ui.md(t"{marker}`{report.reference}` — {report.exception_type} in {report.origin or report.surface}")

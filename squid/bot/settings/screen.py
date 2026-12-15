@@ -6,8 +6,7 @@ from typing import TYPE_CHECKING, Any, cast, override
 
 import discord
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.diagnostics.permissions import GuildPermissionDiagnostics
 from squid.bot.edit_controller import EditController
 from squid.bot.i18n import localization_for
@@ -39,6 +38,17 @@ from squid.core.voting.domain import (
 from squid.core.voting.domain.models import VoteConfiguration
 from squid.core.voting.errors import InvalidVoteConfigurationError
 from squid_i18n import NUMBER, Text, emoji_text, md_tr
+from squid_ui.ext.discord import (
+    ChoiceEvent,
+    MessageRoot,
+    PressEvent,
+    Request,
+    ResponseSpec,
+    ScopeKind,
+    Screen,
+    ScreenResultEvent,
+    SessionSpec,
+)
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
@@ -53,13 +63,13 @@ CHANNEL_SETTINGS: tuple[ScalarChannelSetting, ...] = ("Smallest", "Fastest", "Fi
 """Every channel setting, in the order the panel offers them."""
 
 CONVERSATION_TYPES = (
-    sl.entity.ConversationType.GUILD_TEXT,
-    sl.entity.ConversationType.GUILD_ANNOUNCEMENT,
-    sl.entity.ConversationType.GUILD_VOICE,
-    sl.entity.ConversationType.GUILD_STAGE_VOICE,
-    sl.entity.ConversationType.GUILD_PUBLIC_THREAD,
-    sl.entity.ConversationType.GUILD_PRIVATE_THREAD,
-    sl.entity.ConversationType.GUILD_ANNOUNCEMENT_THREAD,
+    ui.entity.ConversationType.GUILD_TEXT,
+    ui.entity.ConversationType.GUILD_ANNOUNCEMENT,
+    ui.entity.ConversationType.GUILD_VOICE,
+    ui.entity.ConversationType.GUILD_STAGE_VOICE,
+    ui.entity.ConversationType.GUILD_PUBLIC_THREAD,
+    ui.entity.ConversationType.GUILD_PRIVATE_THREAD,
+    ui.entity.ConversationType.GUILD_ANNOUNCEMENT_THREAD,
 )
 """What `GuildMessageable` admits, as channel types a picker can offer."""
 
@@ -83,16 +93,16 @@ KIND_LABELS: dict[VoteKind, Text] = {
 @dataclass(slots=True)
 class _SettingsLocalization:
     # Keep the mounted root binding even when a later render rolls back UI values.
-    root: sd.MessageRoot | None = None
+    root: MessageRoot | None = None
     fallback: str | None = None
 
 
-class SettingsPanel(sd.Screen):
+class SettingsPanel(Screen):
     """Compose server and voting editors with one guild revision and edit history."""
 
-    policy = sd.ResponseSpec(timeout=SESSION_SECONDS, session=sd.SessionSpec("settings", scope=sd.ScopeKind.USER_GUILD))
-    page: str = sl.state("server")
-    diagnostics: GuildPermissionDiagnostics | None = sl.state(None, opaque=True)
+    policy = ResponseSpec(timeout=SESSION_SECONDS, session=SessionSpec("settings", scope=ScopeKind.USER_GUILD))
+    page: str = ui.state("server")
+    diagnostics: GuildPermissionDiagnostics | None = ui.state(None, opaque=True)
 
     def __init__(
         self,
@@ -146,15 +156,15 @@ class SettingsPanel(sd.Screen):
         self.page = "voting"
 
     @override
-    def render(self) -> Sequence[sl.LayoutNode[ComponentsV2Target, sd.Request]]:
-        navigation = sl.navigation(
-            self.shows_server and sl.nav_option(tr(t"settings-tab-server = Server"), key="server"),
-            self.shows_voting and sl.nav_option(tr(t"bot-settings-view-voting = Voting"), key="voting"),
-            self.shows_server and sl.nav_option(tr(t"settings-tab-diagnostics = Diagnostics"), key="diagnostics"),
+    def render(self) -> Sequence[ui.LayoutNode[ComponentsV2Target, Request]]:
+        navigation = ui.navigation(
+            self.shows_server and ui.nav_option(tr(t"settings-tab-server = Server"), key="server"),
+            self.shows_voting and ui.nav_option(tr(t"bot-settings-view-voting = Voting"), key="voting"),
+            self.shows_server and ui.nav_option(tr(t"settings-tab-diagnostics = Diagnostics"), key="diagnostics"),
             key="settings-navigation",
             current=self.page,
             on_change=self._navigate,
-            display=sl.semantic.NavigationDisplay.INDIVIDUAL,
+            display=ui.semantic.NavigationDisplay.INDIVIDUAL,
         )
         if self.page == "diagnostics" and self.diagnostics is not None:
             content = self.diagnostics
@@ -166,8 +176,8 @@ class SettingsPanel(sd.Screen):
             navigation,
             content,
             *self.edits.refresh_controls(),
-            sl.actions(
-                sl.routed_action(
+            ui.actions(
+                ui.routed_action(
                     tr(t"personal-settings = Personal settings"), self._personal_settings_id, key="personal-settings"
                 ),
                 key="switch-settings",
@@ -175,7 +185,7 @@ class SettingsPanel(sd.Screen):
             ),
         )
 
-    async def _navigate(self, event: sl.NavigateEvent) -> None:
+    async def _navigate(self, event: ui.NavigateEvent) -> None:
         if event.destination == self.page:
             return
         match event.destination:
@@ -187,7 +197,7 @@ class SettingsPanel(sd.Screen):
                 await self._show_diagnostics(event)
 
     @requires_grant(SETTINGS_SERVER_VIEW, SETTINGS_SERVER_EDIT)
-    async def _show_diagnostics(self, event: sl.NavigateEvent) -> None:
+    async def _show_diagnostics(self, event: ui.NavigateEvent) -> None:
         await self.settings.refresh()
         snapshot = self.settings.snapshot
         assert snapshot is not None
@@ -204,11 +214,11 @@ class SettingsPanel(sd.Screen):
         self.page = "diagnostics"
 
 
-class SettingsEditor(sl.Reactive):
+class SettingsEditor(ui.Reactive):
     """Own the guild snapshot and revision shared by both settings pages."""
 
-    snapshot: GuildSettings | None = sl.state(None)
-    revision: int = sl.state(0)
+    snapshot: GuildSettings | None = ui.state(None)
+    revision: int = ui.state(0)
 
     def __init__(
         self,
@@ -229,13 +239,13 @@ class SettingsEditor(sl.Reactive):
         if self.localization.root is not None:
             self.localization.root.localize(localization_for(self.snapshot.locale or self.localization.fallback))
 
-    async def save(self, values: EditValues, label: sl.TextLike) -> None:
+    async def save(self, values: EditValues, label: ui.TextLike) -> None:
         if self.snapshot is None:
             await self.refresh()
         await self.edits.bind(GUILD_EDIT, guild_target(self._guild_id), self.revision).save(values, label)
 
 
-class ServerSettings(sl.Component[ComponentsV2Target, sd.Request]):
+class ServerSettings(ui.Component[ComponentsV2Target, Request]):
     """Edit publication channels and language from the shared guild snapshot."""
 
     def __init__(self, settings: SettingsEditor, guild: discord.Guild, *, editable: bool) -> None:
@@ -256,7 +266,7 @@ class ServerSettings(sl.Component[ComponentsV2Target, sd.Request]):
         return None if snapshot is None else getattr(snapshot, CHANNEL_FIELDS[setting])
 
     @override
-    def render(self) -> Sequence[sl.LayoutNode[ComponentsV2Target, sd.Request]]:
+    def render(self) -> Sequence[ui.LayoutNode[ComponentsV2Target, Request]]:
         description = (
             tr(
                 t"bot-settings-view-change-as-many-as-you-like-an = Change as many as you like; an emptied "
@@ -265,27 +275,27 @@ class ServerSettings(sl.Component[ComponentsV2Target, sd.Request]):
             if self._editable
             else None
         )
-        children: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
-            sl.section(
-                description and sl.paragraph(description).truncate(),
-                sl.fields(*self._server_fields()),
-                title=sl.heading(tr(t"bot-settings-view-server-settings = Server settings")),
+        children: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
+            ui.section(
+                description and ui.paragraph(description).truncate(),
+                ui.fields(*self._server_fields()),
+                title=ui.heading(tr(t"bot-settings-view-server-settings = Server settings")),
             )
         ]
         if self._editable:
             for setting in CHANNEL_SETTINGS:
                 selected = self.channel_id(setting)
 
-                async def change(event: sl.EntityEvent, current: ScalarChannelSetting = setting) -> None:
+                async def change(event: ui.EntityEvent, current: ScalarChannelSetting = setting) -> None:
                     await self._channel_changed(event, current)
 
                 children.append(
-                    sl.entity_picker(
+                    ui.entity_picker(
                         key=f"channel-{setting}",
-                        entity_type=sl.entity.EntityType.CONVERSATION,
+                        entity_type=ui.entity.EntityType.CONVERSATION,
                         selection=()
                         if selected is None
-                        else (sl.entity.EntityRef(sl.entity.EntityKind.CONVERSATION, selected),),
+                        else (ui.entity.EntityRef(ui.entity.EntityKind.CONVERSATION, selected),),
                         on_change=change,
                         minimum=0,
                         maximum=1,
@@ -294,9 +304,9 @@ class ServerSettings(sl.Component[ComponentsV2Target, sd.Request]):
                     )
                 )
             children.append(
-                sl.choices(
+                ui.choices(
                     *(
-                        sl.choice(
+                        ui.choice(
                             tr(t"bot-settings-view-follow-discord = Follow Discord") if tag == FOLLOW_DISCORD else tag,
                             key=tag,
                         )
@@ -310,7 +320,7 @@ class ServerSettings(sl.Component[ComponentsV2Target, sd.Request]):
         return children
 
     @requires_grant(SETTINGS_SERVER_EDIT)
-    async def _channel_changed(self, event: sl.EntityEvent, setting: ScalarChannelSetting) -> None:
+    async def _channel_changed(self, event: ui.EntityEvent, setting: ScalarChannelSetting) -> None:
         channel_id = event.selected[0].id if event.selected else None
         if channel_id is not None and not isinstance(channel_id, int):
             await event.notice(tr(t"settings-channel-invalid = That channel selection is invalid."))
@@ -318,7 +328,7 @@ class ServerSettings(sl.Component[ComponentsV2Target, sd.Request]):
         await self.set_channel(setting, channel_id)
 
     @requires_grant(SETTINGS_SERVER_EDIT)
-    async def _locale_changed(self, event: sd.ChoiceEvent) -> None:
+    async def _locale_changed(self, event: ChoiceEvent) -> None:
         request = event.context
         assert request.root is not None
         await self.set_locale(
@@ -333,7 +343,7 @@ class ServerSettings(sl.Component[ComponentsV2Target, sd.Request]):
             md_tr(t"bot-settings-view-changed = Changed {setting_label}"),
         )
 
-    async def set_locale(self, locale: str | None, *, message_root: sd.MessageRoot) -> None:
+    async def set_locale(self, locale: str | None, *, message_root: MessageRoot) -> None:
         if self._settings.localization.root is None:
             self._settings.localization.fallback = message_root.localization.locale
         self._settings.localization.root = message_root
@@ -342,9 +352,9 @@ class ServerSettings(sl.Component[ComponentsV2Target, sd.Request]):
             tr(t"bot-settings-view-changed-the-bot-language = Changed the bot language"),
         )
 
-    def _server_fields(self) -> list[sl.semantic.Field]:
+    def _server_fields(self) -> list[ui.semantic.Field]:
         fields = [
-            sl.field(SETTING_LABELS[setting], self._channel_display(self.channel_id(setting)))
+            ui.field(SETTING_LABELS[setting], self._channel_display(self.channel_id(setting)))
             for setting in CHANNEL_SETTINGS
         ]
         language = (
@@ -352,24 +362,24 @@ class ServerSettings(sl.Component[ComponentsV2Target, sd.Request]):
             if self.locale_override is not None
             else tr(t"settings-follow-server-language = Following this server's Discord language")
         )
-        fields.append(sl.field(tr(t"bot-settings-view-bot-language = Bot language"), language))
+        fields.append(ui.field(tr(t"bot-settings-view-bot-language = Bot language"), language))
         return fields
 
-    def _channel_display(self, channel_id: int | None) -> sl.TextLike:
+    def _channel_display(self, channel_id: int | None) -> ui.TextLike:
         if channel_id is None:
             return md_tr(t"bot-settings-view-not-set = _Not set_")
         if self._guild.get_channel_or_thread(channel_id) is None:
             return md_tr(
                 t"bot-settings-view-not-found = _Not found_ ({channel_id!s})",
             )
-        return sl.mention(channel_id, kind="channel")
+        return ui.mention(channel_id, kind="channel")
 
 
-class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
+class VotingSettings(ui.Component[ComponentsV2Target, Request]):
     """Own voting kind selection, configuration forms, and reset confirmation."""
 
-    kind: VoteKind = sl.state(VoteKind.BUILD)
-    confirming_reset: bool = sl.state(False)
+    kind: VoteKind = ui.state(VoteKind.BUILD)
+    confirming_reset: bool = ui.state(False)
 
     def __init__(
         self,
@@ -394,17 +404,17 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
         return VoteConfiguration(None, ()) if snapshot is None else snapshot.voting[self.kind]
 
     @override
-    def render(self) -> Sequence[sl.LayoutNode[ComponentsV2Target, sd.Request]]:
+    def render(self) -> Sequence[ui.LayoutNode[ComponentsV2Target, Request]]:
         scope_note = self._scope_note()
         kind_label = KIND_LABELS[self.kind]
-        children: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
-            sl.section(
-                sl.fields(*self._voting_fields()),
-                scope_note and sl.note(scope_note),
-                title=sl.heading(md_tr(t"bot-settings-view-voting-2 = Voting — {kind_label}")),
+        children: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
+            ui.section(
+                ui.fields(*self._voting_fields()),
+                scope_note and ui.note(scope_note),
+                title=ui.heading(md_tr(t"bot-settings-view-voting-2 = Voting — {kind_label}")),
             ),
-            sl.choices(
-                *(sl.choice(label, key=kind.value) for kind, label in KIND_LABELS.items()),
+            ui.choices(
+                *(ui.choice(label, key=kind.value) for kind, label in KIND_LABELS.items()),
                 key="vote-kind",
                 selection=(self.kind.value,),
                 on_change=self._kind_changed,
@@ -412,36 +422,36 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
         ]
         if self._editable:
             children.append(
-                sl.entity_picker(
+                ui.entity_picker(
                     key="role-weight",
-                    entity_type=sl.entity.EntityType.ROLE,
+                    entity_type=ui.entity.EntityType.ROLE,
                     on_change=self._role_changed,
                     minimum=1,
                     maximum=1,
                     placeholder=tr(t"bot-settings-view-choose-a-role = Choose a role"),
                 )
             )
-        actions: list[sl.semantic.Action] = []
+        actions: list[ui.semantic.Action] = []
         if self._editable:
             actions.extend(
                 (
-                    sl.action(
+                    ui.action(
                         tr(t"bot-settings-view-edit-emojis = Edit emojis"),
                         self._edit_emojis,
                         key="edit-emojis",
-                        emphasis=sl.semantic.Emphasis.STRONG,
+                        emphasis=ui.semantic.Emphasis.STRONG,
                     ),
-                    sl.action(
+                    ui.action(
                         tr(t"bot-settings-view-confirm-reset = Confirm reset")
                         if self.confirming_reset
                         else tr(t"bot-settings-view-reset = Reset"),
                         self._reset,
                         key="reset",
-                        tone=sl.Tone.DANGER if self.confirming_reset else sl.Tone.NEUTRAL,
+                        tone=ui.Tone.DANGER if self.confirming_reset else ui.Tone.NEUTRAL,
                     ),
                 )
             )
-        children.append(sl.actions(*actions, key="voting-actions", overflow="menu"))
+        children.append(ui.actions(*actions, key="voting-actions", overflow="menu"))
         return children
 
     def emoji_preset_text(self) -> str:
@@ -457,7 +467,7 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
         return next((weight.multiplier for weight in self.configuration.weights if weight.role_id == role_id), None)
 
     @requires_grant(SETTINGS_VOTING_EDIT)
-    async def _role_changed(self, event: sl.EntityEvent) -> None:
+    async def _role_changed(self, event: ui.EntityEvent) -> None:
         role_id = event.selected[0].id
         if not isinstance(role_id, int):
             await event.notice(
@@ -481,7 +491,7 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
         )
 
     @requires_grant(SETTINGS_VOTING_EDIT)
-    async def _edit_emojis(self, event: sl.PressEvent) -> None:
+    async def _edit_emojis(self, event: ui.PressEvent) -> None:
         snapshot = self._settings.snapshot
         assert snapshot is not None
         revision, kind = self._settings.revision, self.kind
@@ -498,12 +508,12 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
                 else None
             )
         )
-        source = cast(sd.PressEvent, event)
+        source = cast(PressEvent, event)
         assert source.context.root is not None
         parent = source.context.root.component
-        assert isinstance(parent, sd.Screen)
+        assert isinstance(parent, Screen)
 
-        async def selected(result: sd.ScreenResultEvent[VoteMenu]) -> None:
+        async def selected(result: ScreenResultEvent[VoteMenu]) -> None:
             if not await self.grants.confirm(result, SETTINGS_VOTING_EDIT):
                 return
             after = replace(before, preset=EmojiPreset(self._guild.id, kind, result.value))
@@ -515,7 +525,7 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
         await parent.open_child(source, VoteEmojiEditor(self._guild, kind, menu), on_result=selected)
 
     @requires_grant(SETTINGS_VOTING_EDIT)
-    async def _role_weight_submitted(self, event: sl.SubmitEvent, role_id: int) -> None:
+    async def _role_weight_submitted(self, event: ui.SubmitEvent, role_id: int) -> None:
         form = _VoteWeightForm.from_submission(event)
         text = (form.multiplier or "").strip()
         try:
@@ -526,7 +536,7 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
             )
 
     @requires_grant(SETTINGS_VOTING_EDIT)
-    async def _emoji_form_submitted(self, event: sl.SubmitEvent) -> None:
+    async def _emoji_form_submitted(self, event: ui.SubmitEvent) -> None:
         form = _VoteEmojisForm.from_submission(event)
         text = form.aliases
         rows: list[tuple[VoteOption, VoteAlias]] = []
@@ -569,7 +579,7 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
             await event.notice(str(error))
 
     @requires_grant(SETTINGS_VOTING_EDIT)
-    async def _reset(self, event: sl.PressEvent) -> None:
+    async def _reset(self, event: ui.PressEvent) -> None:
         if self.confirming_reset:
             await self.reset_voting()
         else:
@@ -610,7 +620,7 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
     async def reset_voting(self) -> None:
         await self._save_voting(VoteConfiguration(None, ()))
 
-    def _voting_fields(self) -> list[sl.semantic.Field]:
+    def _voting_fields(self) -> list[ui.semantic.Field]:
         preset = self.configuration.preset
         emojis = (
             Text.join(
@@ -630,13 +640,13 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
                     t"{NUMBER(multiplier, use_grouping=False, maximum_significant_digits=6)}x",
                 )
             )
-        weights = sl.text.Text.join("\n", weight_lines) if weight_lines else md_tr(t"bot-settings-view-none = _None_")
+        weights = ui.text.Text.join("\n", weight_lines) if weight_lines else md_tr(t"bot-settings-view-none = _None_")
         return [
-            sl.field(tr(t"bot-settings-view-emojis = Emojis"), emojis),
-            sl.field(tr(t"bot-settings-view-role-multipliers = Role multipliers"), weights),
+            ui.field(tr(t"bot-settings-view-emojis = Emojis"), emojis),
+            ui.field(tr(t"bot-settings-view-role-multipliers = Role multipliers"), weights),
         ]
 
-    def _role_display(self, role_id: int) -> sl.TextLike:
+    def _role_display(self, role_id: int) -> ui.TextLike:
         role = self._guild.get_role(role_id)
         if role is None:
             return md_tr(
@@ -644,7 +654,7 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
             )
         return role.name
 
-    def _scope_note(self) -> sl.TextLike | None:
+    def _scope_note(self) -> ui.TextLike | None:
         if self.kind not in {VoteKind.BUILD, VoteKind.BUILD_EDIT} or self._owner_guild_id in (None, self._guild.id):
             return None
         return tr(
@@ -652,14 +662,14 @@ class VotingSettings(sl.Component[ComponentsV2Target, sd.Request]):
             t"the network's own server, so these multipliers do not apply here."
         )
 
-    async def _kind_changed(self, event: sl.ChoiceEvent) -> None:
+    async def _kind_changed(self, event: ui.ChoiceEvent) -> None:
         self.kind = VoteKind(event.selected[0])
         await self._settings.refresh()
         self.confirming_reset = False
 
 
-class _VoteWeightForm(sl.forms.Form[sd.Request[Any, Any]]):
-    multiplier = sl.forms.TextField(
+class _VoteWeightForm(ui.forms.Form[Request[Any, Any]]):
+    multiplier = ui.forms.TextField(
         label=tr(t"settings-role-multiplier-help = Multiplier; leave empty to remove this role's weight"),
         placeholder="1.5",
         required=False,
@@ -667,8 +677,8 @@ class _VoteWeightForm(sl.forms.Form[sd.Request[Any, Any]]):
     )
 
 
-class _VoteEmojisForm(sl.forms.Form[sd.Request[Any, Any]]):
-    aliases = sl.forms.TextAreaField(
+class _VoteEmojisForm(ui.forms.Form[Request[Any, Any]]):
+    aliases = ui.forms.TextAreaField(
         label=md_tr(t"bot-settings-view-one-choice-emoji-per-line = One `choice | emoji` per line"),
         placeholder="approve | ✅\ndeny | ❌",
         minimum=1,

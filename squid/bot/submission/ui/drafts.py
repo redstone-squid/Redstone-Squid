@@ -35,7 +35,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any, Literal, Self, cast, override
 from uuid import UUID
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.chrome import CHROME
@@ -88,6 +88,7 @@ from squid_i18n import NUMBER, Text, md_tr
 from squid_reactivity.topics import Topic
 from squid_reactivity.transactions import Transaction
 from squid_ui.content.text import TextLike, md
+from squid_ui.ext.discord import PressEvent, Request, ResponseSpec, Screen, ScreenNode, SessionKey, SessionSpec
 from squid_ui.ext.discord.modal import FileField
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -133,7 +134,7 @@ _PROCESSING_REASONS = frozenset(
 )
 
 
-class DraftWorkspace(sl.Reactive):
+class DraftWorkspace(ui.Reactive):
     """One open draft, shared by the panel and the editor and preview messages it opens.
 
     The workspace loads the draft, its files, and its finalization result, and reloads them
@@ -143,11 +144,11 @@ class DraftWorkspace(sl.Reactive):
     every service call. An account ID alone cannot carry Discord roles or bot ownership.
     """
 
-    notice: sl.TextLike = sl.state("")
+    notice: ui.TextLike = ui.state("")
     """An error from the last action, shown until the next action replaces it."""
-    hallway_report: sl.assets.Asset | None = sl.state(None, opaque=True)
+    hallway_report: ui.assets.Asset | None = ui.state(None, opaque=True)
     """Block coordinates for the inference result in the current notice."""
-    option_sets: Mapping[str, tuple[ChoiceOption, ...]] = sl.state({})
+    option_sets: Mapping[str, tuple[ChoiceOption, ...]] = ui.state({})
     """Catalogue options keyed by option source, used for labels and select menus."""
 
     def __init__(
@@ -171,7 +172,7 @@ class DraftWorkspace(sl.Reactive):
         self._changes = changes
         self._seed: DraftProjection | None = DraftProjection(draft, viewer_account_id)
 
-    @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
+    @ui.resource(pending=ui.resources.PendingMode.ATOMIC)
     async def projection(self) -> DraftProjection:
         """Reload the draft when durable submission reconciliation publishes a change."""
         self._changes.watch()
@@ -188,7 +189,7 @@ class DraftWorkspace(sl.Reactive):
         if (projection := self.projection.latest_ready) is not None:
             return projection.value
         message = "This draft has not loaded yet."
-        raise sl.resources.ResourceNotReadyError(message)
+        raise ui.resources.ResourceNotReadyError(message)
 
     @property
     def draft(self) -> StoredDraft:
@@ -261,7 +262,7 @@ class DraftWorkspace(sl.Reactive):
     def editable(self) -> bool:
         return self.loaded and self.phase in EDITABLE_PHASES
 
-    def history_controls(self) -> tuple[sd.ScreenNode, ...]:
+    def history_controls(self) -> tuple[ScreenNode, ...]:
         return self.edits.controls()
 
     @property
@@ -403,7 +404,7 @@ class DraftWorkspace(sl.Reactive):
         if account_id != draft_actor_id(actor):
             await self.reload()
 
-    async def add_files(self, files: Sequence[sl.forms.UploadedFile], *, base_revision: int | None = None) -> None:
+    async def add_files(self, files: Sequence[ui.forms.UploadedFile], *, base_revision: int | None = None) -> None:
         revision = self.draft.snapshot.revision if base_revision is None else base_revision
         failed = await self.uploads.add(files, revision, tr(t"draft-history-add-files = Add submission files"))
         self.notice = (
@@ -467,7 +468,7 @@ class DraftWorkspace(sl.Reactive):
             )
             door = result.door
             if door is not None and door.candidates:
-                self.hallway_report = sl.file(
+                self.hallway_report = ui.file(
                     json.dumps(asdict(door), separators=(",", ":")).encode(),
                     filename=f"hallways-{result.upload_id}.json",
                 )
@@ -512,7 +513,7 @@ class DraftWorkspace(sl.Reactive):
         )
 
     async def replace_file(
-        self, file_id: UUID, source: sl.forms.UploadedFile, *, base_revision: int | None = None
+        self, file_id: UUID, source: ui.forms.UploadedFile, *, base_revision: int | None = None
     ) -> UUID | None:
         """Register hidden replacement bytes, then atomically swap the two references."""
         revision = self.draft.snapshot.revision if base_revision is None else base_revision
@@ -528,12 +529,12 @@ class DraftWorkspace(sl.Reactive):
         return replacement
 
 
-class DraftRecoveryScreen(sd.Screen[None, Any, "RedstoneSquid"]):
+class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
     """Offer recovery without loading the form or its attachments."""
 
-    policy = sd.ResponseSpec(audience="personal")
-    mode: str = sl.state("retry")
-    notice: sl.TextLike = sl.state("")
+    policy = ResponseSpec(audience="personal")
+    mode: str = ui.state("retry")
+    notice: ui.TextLike = ui.state("")
 
     def __init__(self, draft_id: UUID, draft: StoredDraft | None, account_id: int, mode: str) -> None:
         self.draft_id = draft_id
@@ -565,29 +566,29 @@ class DraftRecoveryScreen(sd.Screen[None, Any, "RedstoneSquid"]):
         return cls(draft_id, draft, draft_actor_id(actor), mode)
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         name, identifier = self.name, str(self.draft_id)
         # The list also links back into this editor.
         from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
 
-        drafts = sl.routed_action(
+        drafts = ui.routed_action(
             tr(t"draft-recovery-list = My drafts"), SavedDraftsScreen.open_drafts.custom_id(), key="drafts"
         )
         if self.mode == "done":
-            return (sl.status(tr(t"draft-recovery-deleted = Draft deleted.")), sl.action_row(drafts))
-        retry = sl.routed_action(
+            return (ui.status(tr(t"draft-recovery-deleted = Draft deleted.")), ui.action_row(drafts))
+        retry = ui.routed_action(
             tr(t"draft-recovery-retry = Try again"),
             DraftEditorScreen.open_draft.custom_id(draft_id=self.draft_id),
             key="retry",
         )
-        help_action = sl.action(tr(t"draft-recovery-help = Get help"), self._help, key="help")
+        help_action = ui.action(tr(t"draft-recovery-help = Get help"), self._help, key="help")
         if self.mode == "help":
             return (
-                sl.paragraph(
+                ui.paragraph(
                     md_tr(t"draft-recovery-request = I need help with {name} on Discord. Draft ID: {identifier}")
                 ),
-                sl.action_row(
-                    sl.link(
+                ui.action_row(
+                    ui.link(
                         tr(t"draft-recovery-community = Open community Discord"),
                         "https://discord.gg/redstone",
                         key="community",
@@ -598,41 +599,41 @@ class DraftRecoveryScreen(sd.Screen[None, Any, "RedstoneSquid"]):
         delete = tr(t"draft-recovery-delete = Delete draft")
         if self.mode == "delete" and self.can_delete:
             return (
-                sl.paragraph(md_tr(t"draft-recovery-confirm = Permanently delete the answers and files in {name}?")),
+                ui.paragraph(md_tr(t"draft-recovery-confirm = Permanently delete the answers and files in {name}?")),
                 *(
-                    (sl.paragraph(tr(t"draft-recovery-published = Your published build will stay in the catalogue.")),)
+                    (ui.paragraph(tr(t"draft-recovery-published = Your published build will stay in the catalogue.")),)
                     if self.edit
                     else ()
                 ),
-                sl.status(self.notice)
+                ui.status(self.notice)
                 if self.notice
-                else sl.paragraph(tr(t"draft-recovery-final = This cannot be undone.")),
-                sl.action_row(
-                    sl.action(tr(t"draft-recovery-keep = Keep draft"), self._back, key="keep"),
-                    sl.action(delete, self._delete, key="confirm"),
+                else ui.paragraph(tr(t"draft-recovery-final = This cannot be undone.")),
+                ui.action_row(
+                    ui.action(tr(t"draft-recovery-keep = Keep draft"), self._back, key="keep"),
+                    ui.action(delete, self._delete, key="confirm"),
                     help_action,
                 ),
             )
         return (
-            sl.paragraph(md_tr(t"draft-recovery-failed = Could not open {name}.")),
-            sl.action_row(
+            ui.paragraph(md_tr(t"draft-recovery-failed = Could not open {name}.")),
+            ui.action_row(
                 retry,
                 help_action,
-                *((sl.action(delete, self._confirm, key="delete"),) if self.can_delete else ()),
+                *((ui.action(delete, self._confirm, key="delete"),) if self.can_delete else ()),
                 drafts,
             ),
         )
 
-    async def _help(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _help(self, event: PressEvent[RedstoneSquid]) -> None:
         self.mode = "help"
 
-    async def _back(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _back(self, event: PressEvent[RedstoneSquid]) -> None:
         self.mode = "retry"
 
-    async def _confirm(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _confirm(self, event: PressEvent[RedstoneSquid]) -> None:
         self.mode = "delete"
 
-    async def _delete(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _delete(self, event: PressEvent[RedstoneSquid]) -> None:
         await event.acknowledge()
         actor = await event.context.client.actors.resolve(event.context, refresh=True)
         try:
@@ -655,12 +656,12 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
 
     # live_updates redraws the panel for changes made elsewhere: editor messages, or finalization
     # through the draft's topic. retain_routed_on_timeout keeps Reopen usable after it expires.
-    policy = sd.ResponseSpec(
+    policy = ResponseSpec(
         audience="personal",
         timeout=600,
         live_updates=True,
         retain_routed_on_timeout=True,
-        session=sd.SessionSpec("draft"),
+        session=SessionSpec("draft"),
     )
 
     def __init__(self, workspace: DraftWorkspace) -> None:
@@ -680,7 +681,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         changes: Topic,
         render_card: CardRenderer | None = None,
         resolve_actor: Callable[[], Awaitable[Actor]],
-        notice: sl.TextLike = "",
+        notice: ui.TextLike = "",
     ) -> Self:
         """Open the saved answers in the current editor.
 
@@ -744,11 +745,11 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             return await DraftRecoveryScreen.load(request, draft_id, "retry")
         screen.session_id = session
         key = (request.user.id, str(draft_id))
-        screen.session_key = sd.SessionKey.custom("draft", key if session is None else (*key, str(session)))
+        screen.session_key = SessionKey.custom("draft", key if session is None else (*key, str(session)))
         return screen
 
     @override
-    def render(self) -> tuple[sd.ScreenNode, ...]:
+    def render(self) -> tuple[ScreenNode, ...]:
         ws = self.workspace
         if self.expired or not ws.loaded:
             message = (
@@ -757,9 +758,9 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 else tr(t"draft-editor-load-failed = Could not load your draft.")
             )
             return (
-                sl.status(message),
-                sl.actions(
-                    sl.routed_action(
+                ui.status(message),
+                ui.actions(
+                    ui.routed_action(
                         tr(t"draft-editor-reopen = Reopen draft"),
                         DraftEditorScreen.open_draft.custom_id(draft_id=ws.draft_id, session=self.session_id),
                         key="reopen",
@@ -769,17 +770,17 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 ),
             )
         phase = ws.phase
-        children: list[Any] = [_header(ws, phase), sl.divider().keep_with_next()]
+        children: list[Any] = [_header(ws, phase), ui.divider().keep_with_next()]
         children.extend(self._overview(phase) if phase in EDITABLE_PHASES else self._summary(phase))
         accent = {
-            Phase.EDITING: sl.AccentRole.BRAND,
-            Phase.WAITING_FOR_FILES: sl.AccentRole.BRAND,
-            Phase.NEEDS_CHANGES: sl.Tone.WARNING,
-            Phase.CREATING: sl.AccentRole.BRAND,
-            Phase.DONE: sl.Tone.SUCCESS,
-            Phase.EXPIRED: sl.Tone.DANGER,
+            Phase.EDITING: ui.AccentRole.BRAND,
+            Phase.WAITING_FOR_FILES: ui.AccentRole.BRAND,
+            Phase.NEEDS_CHANGES: ui.Tone.WARNING,
+            Phase.CREATING: ui.AccentRole.BRAND,
+            Phase.DONE: ui.Tone.SUCCESS,
+            Phase.EXPIRED: ui.Tone.DANGER,
         }[phase]
-        return (sl.section(*children, accent=accent), *ws.edits.controls())
+        return (ui.section(*children, accent=accent), *ws.edits.controls())
 
     def _proof_checks(self) -> Iterator[TextLike]:
         ws = self.workspace
@@ -810,26 +811,26 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         if (count := len(attachments) - 5) > 0:
             file_summary = Text.join("\n", (file_summary, CHROME.and_n_more(count)))
         files: list[Any] = [
-            sl.cluster(
-                sl.paragraph(file_summary).truncate(),
-                sl.action_row(
-                    sl.action(tr(t"draft-editor-edit = Edit"), self._open_files, key="edit_files")
+            ui.cluster(
+                ui.paragraph(file_summary).truncate(),
+                ui.action_row(
+                    ui.action(tr(t"draft-editor-edit = Edit"), self._open_files, key="edit_files")
                     if ws.attachments
-                    else sl.action(tr(t"draft-editor-add-files = Add files"), self._add_files, key="add_files")
+                    else ui.action(tr(t"draft-editor-add-files = Add files"), self._add_files, key="add_files")
                 ),
                 key="draft-files",
             ).unbreakable()
         ]
-        for tools in sl.use(draft.file_tools):
+        for tools in ui.use(draft.file_tools):
             files.extend(tools())
         children: list[Any] = [
-            sl.paginated(*sections, sl.stack(*files).unbreakable(), key="draft-sections", title=""),
+            ui.paginated(*sections, ui.stack(*files).unbreakable(), key="draft-sections", title=""),
         ]
-        preview = ws.render_card is not None and sl.action(
+        preview = ws.render_card is not None and ui.action(
             tr(t"draft-editor-preview = Preview"), sd.on_press(self._preview), key="preview"
         )
         site_url = ws.client.notification_site_url
-        web_link = site_url is not None and sl.link(
+        web_link = site_url is not None and ui.link(
             tr(t"draft-editor-web = Continue draft on web"),
             f"{site_url}/drafts/{ws.draft.snapshot.id}",
             key="continue-web",
@@ -837,10 +838,10 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         if phase is Phase.WAITING_FOR_FILES:
             children.extend(
                 (
-                    sl.paragraph(tr(t"draft-editor-waiting-hint = This message updates when your files are ready.")),
-                    sl.actions(
+                    ui.paragraph(tr(t"draft-editor-waiting-hint = This message updates when your files are ready.")),
+                    ui.actions(
                         preview,
-                        sl.action(tr(t"draft-editor-refresh = Refresh"), sd.on_press(self._refresh), key="refresh"),
+                        ui.action(tr(t"draft-editor-refresh = Refresh"), sd.on_press(self._refresh), key="refresh"),
                         web_link,
                         key="draft-waiting-actions",
                         overflow="menu",
@@ -871,23 +872,23 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             footer = tr(t"draft-editor-owner-submits = Ready. Only the draft's owner can submit it.")
         else:
             footer = tr(t"draft-editor-ready = Ready to submit.")
-        checks = [line for check in sl.use(draft.checks) for line in check()]
+        checks = [line for check in ui.use(draft.checks) for line in check()]
         children.extend(
             (
-                sl.paragraph(Text.join("\n", (*checks, footer))),
-                sl.actions(
+                ui.paragraph(Text.join("\n", (*checks, footer))),
+                ui.actions(
                     not owner_submits
-                    and sl.action(
+                    and ui.action(
                         tr(t"draft-editor-submit = Submit draft"),
                         sd.on_press(self._submit),
                         key="submit",
-                        tone=sl.Tone.SUCCESS,
+                        tone=ui.Tone.SUCCESS,
                         available=not missing,
                     ),
                     preview,
-                    ws.category in {"door", "extender", "entrance", "utility"} and sl.use(self.impact).action,
+                    ws.category in {"door", "extender", "entrance", "utility"} and ui.use(self.impact).action,
                     ws.draft.edit_source is None
-                    and sl.action(
+                    and ui.action(
                         tr(t"draft-editor-editors = Editors"), sd.on_press(self._open_editors), key="editors"
                     ),
                     web_link,
@@ -902,14 +903,14 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         """Read-only answers for phases where the draft can no longer be edited."""
         ws = self.workspace
         answers = SectionAnswers(ws)
-        children: list[Any] = [sl.paragraph(answers.text(section)).truncate() for section in ws.sections]
-        children.append(sl.paragraph(_files_text(ws)).truncate())
+        children: list[Any] = [ui.paragraph(answers.text(section)).truncate() for section in ws.sections]
+        children.append(ui.paragraph(_files_text(ws)).truncate())
         if phase is Phase.CREATING:
             children.extend(
                 (
-                    sl.divider().keep_with_next(),
-                    sl.actions(
-                        sl.action(tr(t"draft-editor-refresh = Refresh"), self._refresh, key="refresh"),
+                    ui.divider().keep_with_next(),
+                    ui.actions(
+                        ui.action(tr(t"draft-editor-refresh = Refresh"), self._refresh, key="refresh"),
                         key="draft-creating-actions",
                         overflow="menu",
                     ),
@@ -918,9 +919,9 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         elif phase is Phase.DONE and ws.result is not None and ws.result.result is not None:
             children.extend(
                 (
-                    sl.divider().keep_with_next(),
-                    sl.actions(
-                        sl.routed_action(
+                    ui.divider().keep_with_next(),
+                    ui.actions(
+                        ui.routed_action(
                             tr(t"draft-editor-edit-build = Edit build"),
                             build_controls.edit_build.custom_id(
                                 build_id=ws.result.result.build_id, session=self.session_id
@@ -934,70 +935,70 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             )
         return children
 
-    async def _open_files(self, event: sd.PressEvent) -> None:
+    async def _open_files(self, event: PressEvent) -> None:
         await self.open_tool(event, FilesEditorScreen(self.workspace))
 
-    async def _add_files(self, event: sd.PressEvent) -> None:
+    async def _add_files(self, event: PressEvent) -> None:
         await present_add_files(self.workspace, event)
 
     async def _record_preview(self) -> RecordPreview:
         ws = self.workspace
         return await (await ws.application()).record_previews.draft(ws.draft.snapshot.id)
 
-    async def _preview(self, event: sd.PressEvent) -> None:
+    async def _preview(self, event: PressEvent) -> None:
         await self.open_tool(event, BuildPreviewScreen(self.workspace))
 
-    async def _open_editors(self, event: sd.PressEvent) -> None:
+    async def _open_editors(self, event: PressEvent) -> None:
         screen = DraftEditorsScreen(self.workspace)
         await screen.load_names()
         await self.open_tool(event, screen)
 
-    async def _refresh(self, event: sd.PressEvent) -> None:
+    async def _refresh(self, event: PressEvent) -> None:
         await self.workspace.reload()
 
-    async def _submit(self, event: sd.PressEvent) -> None:
+    async def _submit(self, event: PressEvent) -> None:
         await event.acknowledge()
         await self.workspace.submit()
 
 
-class FilesEditorScreen(sd.Screen[None]):
+class FilesEditorScreen(Screen[None]):
     """A private message for adding, replacing, and removing the draft's files."""
 
-    policy = sd.ResponseSpec(audience="personal", timeout=600, live_updates=True, session=DETAIL_SESSION)
-    selected_file: str | None = sl.state(None)
+    policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, session=DETAIL_SESSION)
+    selected_file: str | None = ui.state(None)
 
     def __init__(self, workspace: DraftWorkspace) -> None:
         self.session_id: UUID | None = None
         self.workspace = workspace
 
     @override
-    def render(self) -> tuple[sd.ScreenNode, ...]:
+    def render(self) -> tuple[ScreenNode, ...]:
         ws = self.workspace
         if (closed := closed_detail(self, ws)) is not None:
             return closed
         files = ws.attachments
         selected = next((item for item in files if str(item.id) == self.selected_file), None)
-        children: list[Any] = [sl.heading(tr(t"draft-editor-files-heading = Files"))]
+        children: list[Any] = [ui.heading(tr(t"draft-editor-files-heading = Files"))]
         if ws.notice:
-            children.append(sl.paragraph(t"⚠️ {ws.notice}"))
+            children.append(ui.paragraph(t"⚠️ {ws.notice}"))
         schematic_count = sum(item.kind == "schematic" for item in files)
         if schematic_count > 1:
             children.append(
-                sl.paragraph(
+                ui.paragraph(
                     tr(
                         t"draft-editor-main-schematic-help = Choose which schematic to use for this build's preview and schematic tools. Select that file below, then choose Use as main schematic."
                     )
                 )
             )
         if files:
-            pages: list[sd.ScreenNode] = []
+            pages: list[ScreenNode] = []
             for start in range(0, len(files), 5):
                 shown = files[start : start + 5]
                 active = selected if selected in shown else None
-                content: list[sd.ScreenNode] = [
-                    sl.paragraph(_files_text(ws, files=shown, heading=False)),
-                    sl.choices(
-                        *(sl.choice(item.filename[:100], key=str(item.id)) for item in shown),
+                content: list[ScreenNode] = [
+                    ui.paragraph(_files_text(ws, files=shown, heading=False)),
+                    ui.choices(
+                        *(ui.choice(item.filename[:100], key=str(item.id)) for item in shown),
                         on_change=self._select_file,
                         selection=(str(active.id),) if active is not None else (),
                         key=f"file-{start}",
@@ -1006,37 +1007,37 @@ class FilesEditorScreen(sd.Screen[None]):
                 ]
                 if active is not None:
                     content.append(self._file_actions(active, schematic_count))
-                pages.append(sl.stack(*content).unbreakable())
-            children.append(sl.paginated(*pages, key="files", page_size=1))
+                pages.append(ui.stack(*content).unbreakable())
+            children.append(ui.paginated(*pages, key="files", page_size=1))
         else:
-            children.append(sl.paragraph(_files_text(ws, heading=False)))
+            children.append(ui.paragraph(_files_text(ws, heading=False)))
         children.extend(
             (
-                sl.divider().keep_with_next(),
+                ui.divider().keep_with_next(),
                 done_row(
                     self._done,
-                    sl.action(tr(t"draft-editor-add-files = Add files"), self._add_files, key="add_files"),
+                    ui.action(tr(t"draft-editor-add-files = Add files"), self._add_files, key="add_files"),
                 ),
             )
         )
-        return (sl.section(*children, accent=sl.AccentRole.BRAND), *self.workspace.edits.controls())
+        return (ui.section(*children, accent=ui.AccentRole.BRAND), *self.workspace.edits.controls())
 
-    def _file_actions(self, selected: SuppliedAttachment, schematic_count: int) -> sd.ScreenNode:
-        return sl.actions(
+    def _file_actions(self, selected: SuppliedAttachment, schematic_count: int) -> ScreenNode:
+        return ui.actions(
             selected.source is not None
             and selected.status is IntakeStatus.PENDING
-            and sl.action(tr(t"draft-editor-use-file = Use this file"), self._use_file, key="use_file"),
-            sl.action(tr(t"draft-editor-replace-file = Replace"), self._replace_file, key="replace_file"),
-            sl.action(
+            and ui.action(tr(t"draft-editor-use-file = Use this file"), self._use_file, key="use_file"),
+            ui.action(tr(t"draft-editor-replace-file = Replace"), self._replace_file, key="replace_file"),
+            ui.action(
                 tr(t"draft-editor-remove-file = Remove"),
                 self._remove_file,
                 key="remove_file",
-                tone=sl.Tone.DANGER,
+                tone=ui.Tone.DANGER,
             ),
             selected.kind == "schematic"
             and selected.status is IntakeStatus.READY
             and schematic_count > 1
-            and sl.action(
+            and ui.action(
                 tr(t"draft-editor-main-schematic = Use as main schematic"),
                 self._make_main_schematic,
                 key="main_schematic",
@@ -1051,42 +1052,42 @@ class FilesEditorScreen(sd.Screen[None]):
             return UUID(cast(str, self.selected_file))
         return None
 
-    async def _select_file(self, event: sl.ChoiceEvent) -> None:
+    async def _select_file(self, event: ui.ChoiceEvent) -> None:
         self.selected_file = event.selected[0] if event.selected else None
 
-    async def _add_files(self, event: sd.PressEvent) -> None:
+    async def _add_files(self, event: PressEvent) -> None:
         await present_add_files(self.workspace, event)
 
-    async def _remove_file(self, event: sd.PressEvent) -> None:
+    async def _remove_file(self, event: PressEvent) -> None:
         if (file_id := self._selected_id()) is not None:
             await self.workspace.remove_file(file_id)
             self.selected_file = None
 
-    async def _use_file(self, event: sd.PressEvent) -> None:
+    async def _use_file(self, event: PressEvent) -> None:
         if (file_id := self._selected_id()) is not None:
             await event.acknowledge()
             await self.workspace.use_file(file_id)
 
-    async def _make_main_schematic(self, event: sd.PressEvent) -> None:
+    async def _make_main_schematic(self, event: PressEvent) -> None:
         if (file_id := self._selected_id()) is not None:
             await self.workspace.make_main_schematic(file_id)
 
-    async def _replace_file(self, event: sd.PressEvent) -> None:
+    async def _replace_file(self, event: PressEvent) -> None:
         file_id = self._selected_id()
         if file_id is None:
             return
 
         revision = self.workspace.draft.snapshot.revision
 
-        async def supplied(event: sl.SubmitEvent) -> None:
+        async def supplied(event: ui.SubmitEvent) -> None:
             source = event.values.get("file")
-            if isinstance(source, sl.forms.UploadedFile):
+            if isinstance(source, ui.forms.UploadedFile):
                 new_id = await self.workspace.replace_file(file_id, source, base_revision=revision)
                 if new_id is not None:
                     self.selected_file = str(new_id)
 
         await event.present_form(
-            sl.forms.FormSpec[sd.Request[Any, Any]](
+            ui.forms.FormSpec[Request[Any, Any]](
                 tr(t"draft-editor-replace-title = Replace file"),
                 (FileField(key="file", label=tr(t"draft-editor-replacement-label = New file"), minimum=1, maximum=1),),
             ),
@@ -1094,16 +1095,16 @@ class FilesEditorScreen(sd.Screen[None]):
             on_submit=supplied,
         )
 
-    async def _done(self, event: sd.PressEvent) -> None:
+    async def _done(self, event: PressEvent) -> None:
         self.complete(event, None)
 
 
-class DraftEditorsScreen(sd.Screen[None]):
+class DraftEditorsScreen(Screen[None]):
     """A private message listing who can edit the draft, where the owner invites and removes editors."""
 
-    policy = sd.ResponseSpec(audience="personal", timeout=600, live_updates=True, session=DETAIL_SESSION)
-    names: Mapping[int, TextLike] = sl.state({})
-    left: bool = sl.state(False)
+    policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, session=DETAIL_SESSION)
+    names: Mapping[int, TextLike] = ui.state({})
+    left: bool = ui.state(False)
 
     def __init__(self, workspace: DraftWorkspace) -> None:
         self.session_id: UUID | None = None
@@ -1118,22 +1119,22 @@ class DraftEditorsScreen(sd.Screen[None]):
         for account_id, account in accounts.items():
             discord = account.identities_for(IdentityProvider.DISCORD)
             shown = next((identity.display_name for identity in account.identities if identity.display_name), None)
-            names[account_id] = sl.mention(int(discord[0].subject)) if discord else (shown or "?")
+            names[account_id] = ui.mention(int(discord[0].subject)) if discord else (shown or "?")
         self.names = names
 
     @override
-    def render(self) -> tuple[sd.ScreenNode, ...]:
+    def render(self) -> tuple[ScreenNode, ...]:
         ws = self.workspace
         if self.left:
-            return (sl.status(tr(t"draft-editors-left = You left this draft. You can dismiss this message.")),)
+            return (ui.status(tr(t"draft-editors-left = You left this draft. You can dismiss this message.")),)
         if (closed := closed_detail(self, ws)) is not None:
             return closed
         draft = ws.draft
         manages = ws.role is not DraftRole.EDITOR
         owner = self.names.get(draft.snapshot.owner_account_id, "?")
         children: list[Any] = [
-            sl.heading(tr(t"draft-editors-heading = Editors")),
-            sl.paragraph(
+            ui.heading(tr(t"draft-editors-heading = Editors")),
+            ui.paragraph(
                 md_tr(
                     t"draft-editors-help = Editors can change answers and files. Only the owner, {owner}, "
                     t"can submit or discard the draft. Editors lose access once it is submitted."
@@ -1141,17 +1142,17 @@ class DraftEditorsScreen(sd.Screen[None]):
             ),
         ]
         if ws.notice:
-            children.append(sl.paragraph(t"⚠️ {ws.notice}"))
+            children.append(ui.paragraph(t"⚠️ {ws.notice}"))
         editors = sorted(draft.editor_account_ids)
         if not editors:
-            children.append(sl.paragraph(tr(t"draft-editors-none = Nobody else can edit this draft yet.")))
+            children.append(ui.paragraph(tr(t"draft-editors-none = Nobody else can edit this draft yet.")))
         for account_id in editors:
             name = self.names.get(account_id, "?")
             children.append(
-                sl.cluster(
-                    sl.paragraph(name),
-                    sl.action_row(
-                        sl.action(
+                ui.cluster(
+                    ui.paragraph(name),
+                    ui.action_row(
+                        ui.action(
                             tr(t"draft-editors-remove = Remove"),
                             partial(self._remove, account_id),
                             key=f"remove-{account_id}",
@@ -1159,54 +1160,54 @@ class DraftEditorsScreen(sd.Screen[None]):
                     ),
                 ).unbreakable()
                 if manages
-                else sl.paragraph(name)
+                else ui.paragraph(name)
             )
         if manages and len(editors) < MAX_DRAFT_EDITORS:
             children.append(
-                sl.entity_picker(
+                ui.entity_picker(
                     key="draft-editor-invite",
-                    entity_type=sl.entity.EntityType.USER,
+                    entity_type=ui.entity.EntityType.USER,
                     on_change=self._invite,
                     placeholder=tr(t"draft-editors-invite = Invite a Discord user to edit…"),
                 )
             )
         children.extend(
             (
-                sl.divider().keep_with_next(),
+                ui.divider().keep_with_next(),
                 done_row(
                     self._done,
                     *(
                         ()
                         if manages
                         else (
-                            sl.action(
-                                tr(t"draft-editors-leave = Leave draft"), self._leave, key="leave", tone=sl.Tone.DANGER
+                            ui.action(
+                                tr(t"draft-editors-leave = Leave draft"), self._leave, key="leave", tone=ui.Tone.DANGER
                             ),
                         )
                     ),
                 ),
             )
         )
-        return (sl.section(*children, accent=sl.AccentRole.BRAND),)
+        return (ui.section(*children, accent=ui.AccentRole.BRAND),)
 
-    async def _invite(self, event: sl.EntityEvent[sd.Request]) -> None:
+    async def _invite(self, event: ui.EntityEvent[Request]) -> None:
         target = event.selected[0]
         if isinstance(target.id, int):
             await self.workspace.add_editor(target.id)
             await self.load_names()
 
-    async def _remove(self, account_id: int, event: sd.PressEvent) -> None:
+    async def _remove(self, account_id: int, event: PressEvent) -> None:
         await self.workspace.remove_editor(account_id)
 
-    async def _leave(self, event: sd.PressEvent) -> None:
+    async def _leave(self, event: PressEvent) -> None:
         await self.workspace.remove_editor(self.workspace._current().viewer_account_id)
         self.left = not self.workspace.notice
 
-    async def _done(self, event: sd.PressEvent) -> None:
+    async def _done(self, event: PressEvent) -> None:
         self.complete(event, None)
 
 
-class BuildPreviewScreen(sd.Screen[None]):
+class BuildPreviewScreen(Screen[None]):
     """A private message showing the card other people will see once the draft is submitted.
 
     The card is drawn by the same renderer as posted builds, from preview_build, and redraws
@@ -1214,16 +1215,14 @@ class BuildPreviewScreen(sd.Screen[None]):
     only when it is created.
     """
 
-    policy = sd.ResponseSpec(
-        audience="personal", timeout=600, live_updates=True, session=sd.SessionSpec("draft-preview")
-    )
+    policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, session=SessionSpec("draft-preview"))
 
     def __init__(self, workspace: DraftWorkspace) -> None:
         self.session_id: UUID | None = None
         self.workspace = workspace
 
-    @sl.resource
-    async def card(self) -> sd.ScreenNode | None:
+    @ui.resource
+    async def card(self) -> ScreenNode | None:
         """The rendered card, or None while the answers its title needs are missing."""
         ws = self.workspace
         answers = ws.manifest.visible_answers(ws.category, ws.draft.snapshot.answers, origin=ws.draft.origin)
@@ -1238,28 +1237,28 @@ class BuildPreviewScreen(sd.Screen[None]):
         return ws.render_card(build.copy_for_edit(source_messages=ws.draft.source_messages))
 
     @override
-    def render(self) -> tuple[sd.ScreenNode, ...]:
-        intro = sl.paragraph(
+    def render(self) -> tuple[ScreenNode, ...]:
+        intro = ui.paragraph(
             md_tr(
                 t"draft-editor-preview-intro = **Preview** · This is the card others will see once you submit. "
                 t"It updates as you edit; images and schematics appear after submission.",
             )
         )
         latest = self.card.latest_ready
-        if isinstance(self.card.status, sl.resources.Failed):
+        if isinstance(self.card.status, ui.resources.Failed):
             if latest is not None and latest.value is not None:
                 return (
                     intro,
-                    sl.note(
+                    ui.note(
                         tr(t"draft-editor-preview-stale = Could not refresh the preview. Showing the previous card.")
                     ),
                     latest.value,
                 )
-            return (intro, sl.paragraph(tr(t"draft-editor-preview-failed = The preview could not be drawn.")))
+            return (intro, ui.paragraph(tr(t"draft-editor-preview-failed = The preview could not be drawn.")))
         if latest is None:
-            return (intro, sl.status(tr(t"draft-editor-preview-loading = Drawing the preview…")))
+            return (intro, ui.status(tr(t"draft-editor-preview-loading = Drawing the preview…")))
         if latest.value is None:
-            return (intro, sl.note(tr(t"draft-editor-preview-empty = No preview is available yet.")))
+            return (intro, ui.note(tr(t"draft-editor-preview-empty = No preview is available yet.")))
         return (intro, latest.value)
 
 
@@ -1337,7 +1336,7 @@ def _header(ws: DraftWorkspace, phase: Phase) -> Any:
         lines.extend(Text(t"- {_issue_text(issue, labels)}") for issue in issues)
     if ws.notice:
         lines.append(Text(t"⚠️ {ws.notice}"))
-    return sl.paragraph(Text.join("\n", lines)).truncate()
+    return ui.paragraph(Text.join("\n", lines)).truncate()
 
 
 def _files_text(ws: DraftWorkspace, *, files: Sequence[SuppliedAttachment] | None = None, heading: bool = True) -> Text:
@@ -1397,20 +1396,20 @@ def field_names(manifest: FormManifest, category: str, field_ids: Iterable[str])
 # Modals
 
 
-async def present_add_files(ws: DraftWorkspace, event: sd.PressEvent) -> None:
+async def present_add_files(ws: DraftWorkspace, event: PressEvent) -> None:
     """Show a modal accepting up to MAX_FILES_PER_UPLOAD files and attach them to the draft."""
 
     revision = ws.draft.snapshot.revision
 
-    async def supplied(event: sl.SubmitEvent) -> None:
+    async def supplied(event: ui.SubmitEvent) -> None:
         uploaded = event.values.get("files")
         files = uploaded if isinstance(uploaded, tuple) else (uploaded,) if uploaded is not None else ()
         await ws.add_files(
-            tuple(item for item in files if isinstance(item, sl.forms.UploadedFile)), base_revision=revision
+            tuple(item for item in files if isinstance(item, ui.forms.UploadedFile)), base_revision=revision
         )
 
     await event.present_form(
-        sl.forms.FormSpec[sd.Request[Any, Any]](
+        ui.forms.FormSpec[Request[Any, Any]](
             tr(t"draft-editor-add-files = Add files"),
             (
                 FileField(

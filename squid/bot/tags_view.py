@@ -9,9 +9,8 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any, Literal, override
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid.bot.app import RedstoneSquid
 from squid.bot.edit_controller import EditController
 from squid.bot.lookup import pick
@@ -42,13 +41,14 @@ from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagValueTy
 from squid.core.tags.models import TagDefinition
 from squid.core.versions.domain import Edition
 from squid_i18n import Text, md_tr
+from squid_ui.ext.discord import ActionEvent, PressEvent, Request, ResponseSpec, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 type ModerationRequest = Callable[[TagDefinition, str], Awaitable[None]]
 
 
 @dataclass(frozen=True, slots=True)
-class _TagDetail(sl.StatelessComponent[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]):
+class _TagDetail(ui.StatelessComponent[ComponentsV2Target, Request[Any, RedstoneSquid]]):
     """Show the tag and any moderation actions available to this viewer."""
 
     tag: TagDefinition
@@ -56,26 +56,26 @@ class _TagDetail(sl.StatelessComponent[ComponentsV2Target, sd.Request[Any, Redst
     request: ModerationRequest
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
         tag = self.tag
-        fields = sl.fields(
-            sl.field(tr(t"bot-tags-view-id = ID"), str(tag.id)),
-            sl.field(tr(t"bot-tags-view-kind = Kind"), tag.semantic_kind.value),
-            *((sl.field(tr(t"bot-version-tracking-edition = Edition"), tag.edition),) if tag.edition else ()),
-            sl.field(tr(t"bot-tags-view-value = Value"), tag.value_type.value),
-            sl.field(tr(t"bot-tags-view-query-field = Query field"), tag.query_name or "—"),
+        fields = ui.fields(
+            ui.field(tr(t"bot-tags-view-id = ID"), str(tag.id)),
+            ui.field(tr(t"bot-tags-view-kind = Kind"), tag.semantic_kind.value),
+            *((ui.field(tr(t"bot-version-tracking-edition = Edition"), tag.edition),) if tag.edition else ()),
+            ui.field(tr(t"bot-tags-view-value = Value"), tag.value_type.value),
+            ui.field(tr(t"bot-tags-view-query-field = Query field"), tag.query_name or "—"),
         )
         if not self.actions:
             return (fields,)
         return (
             fields,
-            sl.actions(
+            ui.actions(
                 *(
-                    sl.action(
+                    ui.action(
                         _action_label(action),
                         lambda _event, selected=action: self.request(tag, selected),
                         key=action,
-                        tone=sl.Tone.DANGER if action in {"reject", "archive"} else sl.Tone.SUCCESS,
+                        tone=ui.Tone.DANGER if action in {"reject", "archive"} else ui.Tone.SUCCESS,
                     )
                     for action in self.actions
                 ),
@@ -85,28 +85,28 @@ class _TagDetail(sl.StatelessComponent[ComponentsV2Target, sd.Request[Any, Redst
         )
 
 
-class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
+class TagsScreen(Screen[None, Any, RedstoneSquid]):
     """A tag workspace that ends when replaced or timed out."""
 
-    _restriction: tuple[Suggestion, Revision] | None = sl.state(None)
-    _catalogue: sp.Browser[TagDefinition, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(
+    _restriction: tuple[Suggestion, Revision] | None = ui.state(None)
+    _catalogue: widgets.Browser[TagDefinition, ComponentsV2Target, Request[Any, RedstoneSquid]] | None = ui.state(
         default=None
     )
-    _pending: sp.Browser[TagDefinition, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(
+    _pending: widgets.Browser[TagDefinition, ComponentsV2Target, Request[Any, RedstoneSquid]] | None = ui.state(
         default=None
     )
-    _tabs: sp.ComponentDriver[sp.TabsState, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(
-        default=None
+    _tabs: widgets.ComponentDriver[widgets.TabsState, ComponentsV2Target, Request[Any, RedstoneSquid]] | None = (
+        ui.state(default=None)
     )
-    _decision: sp.ComponentDriver[sp.DecisionState, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = (
-        sl.state(default=None)
-    )
-    _pending_action: tuple[TagDefinition, str] | None = sl.state(default=None)
-    _unofficial: sp.Browser[UnofficialName, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(
+    _decision: (
+        widgets.ComponentDriver[widgets.DecisionState, ComponentsV2Target, Request[Any, RedstoneSquid]] | None
+    ) = ui.state(default=None)
+    _pending_action: tuple[TagDefinition, str] | None = ui.state(default=None)
+    _unofficial: widgets.Browser[UnofficialName, ComponentsV2Target, Request[Any, RedstoneSquid]] | None = ui.state(
         default=None
     )
 
-    policy = sd.ResponseSpec(nav=sl.nav.jump, timeout=300, session=sd.SessionSpec("tags"))
+    policy = ResponseSpec(nav=ui.nav.jump, timeout=300, session=SessionSpec("tags"))
 
     def __init__(
         self,
@@ -130,14 +130,14 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             item, _ = self._restriction
             self._restriction = (item, await application.restrictions.alias_revision(item.value))
         definitions = tuple(await application.tags.public_definitions())
-        self._catalogue = sp.Browser(
-            sl.sources.list_source(definitions),
+        self._catalogue = widgets.Browser(
+            ui.sources.list_source(definitions),
             key="tag-catalogue",
             identity=lambda tag: str(tag.id),
             label=lambda tag: tag.display_name,
             summary=_tag_summary,
             detail=self._tag_detail,
-            pagination=sl.pages.auto(size=15),
+            pagination=ui.pages.auto(size=15),
             title=tr(t"bot-tags-view-published-build-tags = Published build tags"),
             empty=tr(t"bot-tags-view-no-public-build-tags-are-available = No public build tags are available."),
         )
@@ -151,27 +151,27 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
                 )
                 if node in self.grants
             )
-            self._pending = sp.Browser(
-                sl.sources.list_source(pending),
+            self._pending = widgets.Browser(
+                ui.sources.list_source(pending),
                 key="pending-tags",
                 identity=lambda tag: str(tag.id),
                 label=lambda tag: tag.display_name,
                 summary=_tag_summary,
                 detail=lambda tag: _TagDetail(tag, actions, self._request_moderation),
-                pagination=sl.pages.auto(size=15),
+                pagination=ui.pages.auto(size=15),
                 title=tr(t"bot-tags-view-tag-proposals-awaiting-review = Tag proposals awaiting review"),
                 empty=tr(t"tags-no-proposals-awaiting-review = No tag proposals are awaiting review."),
             )
         if TAG_PROPOSAL_APPROVE in self.grants:
             names = tuple(await application.tag_review.names())
-            self._unofficial = sp.Browser(
-                sl.sources.list_source(names),
+            self._unofficial = widgets.Browser(
+                ui.sources.list_source(names),
                 key="unofficial-tags",
                 identity=lambda item: f"{item.kind}:{item.name}",
                 label=lambda item: item.name,
                 summary=_unofficial_summary,
                 detail=self._unofficial_detail,
-                pagination=sl.pages.auto(size=15),
+                pagination=ui.pages.auto(size=15),
                 title=tr(t"bot-tags-view-unofficial-title = Names that match no official tag"),
                 empty=tr(t"bot-tags-view-unofficial-empty = Every build tag name matches an official tag."),
             )
@@ -179,30 +179,32 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     def _build_tabs(self) -> None:
         assert self._catalogue is not None
-        tabs = [sp.Tab("catalogue", tr(t"bot-tags-view-catalogue = Catalogue"), self._catalogue)]
-        tabs.append(sp.Tab("contribute", tr(t"bot-tags-view-propose = Propose"), self._contribution_nodes()))
+        tabs = [widgets.Tab("catalogue", tr(t"bot-tags-view-catalogue = Catalogue"), self._catalogue)]
+        tabs.append(widgets.Tab("contribute", tr(t"bot-tags-view-propose = Propose"), self._contribution_nodes()))
         if self._pending is not None:
-            tabs.append(sp.Tab("moderation", tr(t"bot-tags-view-moderation = Moderation"), self._pending))
+            tabs.append(widgets.Tab("moderation", tr(t"bot-tags-view-moderation = Moderation"), self._pending))
         if self._unofficial is not None:
-            tabs.append(sp.Tab("unofficial", tr(t"bot-tags-view-unofficial = Unofficial names"), self._unofficial))
+            tabs.append(widgets.Tab("unofficial", tr(t"bot-tags-view-unofficial = Unofficial names"), self._unofficial))
         if RESTRICTION_ALIAS_CREATE in self.grants:
             tabs.append(
-                sp.Tab("aliases", tr(t"bot-tags-view-restriction-aliases = Restriction aliases"), self._alias_nodes())
+                widgets.Tab(
+                    "aliases", tr(t"bot-tags-view-restriction-aliases = Restriction aliases"), self._alias_nodes()
+                )
             )
-        self._tabs = sp.Tabs(
+        self._tabs = widgets.Tabs(
             tabs,
             key="tag-tabs",
             initial_state=None if self._tabs is None else self._tabs.machine_state,
         )
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
         if self._pending_action is not None and self._decision is not None:
             tag, action = self._pending_action
             tag_name = tag.display_name
             return (
-                sl.section(
-                    sl.paragraph(
+                ui.section(
+                    ui.paragraph(
                         md_tr(t"""
                         bot-tags-view-confirm-action = {{ {action} ->
                             [approve] Approve **{tag_name}**?
@@ -211,30 +213,30 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
                         }}
                         """)
                     ),
-                    title=sl.heading(tr(t"bot-tags-view-confirm-tag-moderation = Confirm tag moderation")),
+                    title=ui.heading(tr(t"bot-tags-view-confirm-tag-moderation = Confirm tag moderation")),
                 ),
                 self._decision,
             )
         if self._tabs is None:
-            return (sl.status(tr(t"bot-tags-view-loading-tags = Loading tags.")),)
+            return (ui.status(tr(t"bot-tags-view-loading-tags = Loading tags.")),)
         return (
-            sl.section(
-                sl.paragraph(
+            ui.section(
+                ui.paragraph(
                     md_tr(
                         t"tags-workspace-help = Browse the tag library and propose new tags. "
                         t"To tag one of your builds, open the build and choose **Edit**."
                     )
                 ),
-                title=sl.heading(tr(t"tags-workspace-heading = Tags")),
+                title=ui.heading(tr(t"tags-workspace-heading = Tags")),
             ),
             self._tabs,
             *self.edits.refresh_controls(),
         )
 
-    def _contribution_nodes(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
+    def _contribution_nodes(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
         if self._actor_account_id is None:
             return (
-                sl.note(
+                ui.note(
                     md_tr(
                         t"tags-link-account-instructions = Link and consent an account in "
                         t"`/account` before proposing tags.",
@@ -242,8 +244,8 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
                 ),
             )
         return (
-            sl.actions(
-                sl.form_trigger(
+            ui.actions(
+                ui.form_trigger(
                     tr(t"bot-tags-view-propose-tag = Propose tag"),
                     self._proposal_form(),
                     key="propose",
@@ -259,13 +261,13 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
         return _TagDetail(tag, ("archive",) if can_archive else (), self._request_moderation)
 
     @staticmethod
-    def _proposal_form() -> sl.forms.FormSpec[sd.Request[Any, Any]]:
+    def _proposal_form() -> ui.forms.FormSpec[Request[Any, Any]]:
         return _ProposalForm().spec()
 
-    def _alias_nodes(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
-        nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = [
-            sl.actions(
-                sl.action(
+    def _alias_nodes(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
+        nodes: list[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]] = [
+            ui.actions(
+                ui.action(
                     tr(t"tags-choose-restriction = Choose restriction"),
                     self._choose_restriction,
                     key="choose-restriction",
@@ -276,14 +278,14 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
         ]
         if self._restriction is not None:
             item, revision = self._restriction
-            nodes.append(sl.note(item.label))
+            nodes.append(ui.note(item.label))
             nodes.append(
-                sl.form_trigger(
+                ui.form_trigger(
                     tr(t"bot-tags-view-add-restriction-alias = Add restriction alias"),
-                    sl.forms.FormSpec[sd.Request[Any, RedstoneSquid]](
+                    ui.forms.FormSpec[Request[Any, RedstoneSquid]](
                         item.label,
                         (
-                            sl.forms.TextField(
+                            ui.forms.TextField(
                                 key="alias", label=tr(t"bot-tags-view-new-alias = New alias"), maximum=100
                             ),
                         ),
@@ -296,28 +298,28 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     def _unofficial_detail(
         self, item: UnofficialName
-    ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+    ) -> ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]:
         count = item.builds
-        return sl.section(
-            sl.paragraph(
+        return ui.section(
+            ui.paragraph(
                 tr(
                     t"bot-tags-view-unofficial-help = Map this name to an official tag to give its {count} builds "
                     t"that tag instead. Each build gets an edit in its history."
                 )
             ),
-            sl.actions(
-                sl.action(
+            ui.actions(
+                ui.action(
                     tr(t"bot-tags-view-map-unofficial = Map to official tag…"),
                     partial(self._choose_mapping, item),
                     key="map-unofficial",
                 ),
                 *(
                     (
-                        sl.action(
+                        ui.action(
                             tr(t"bot-tags-view-drop-unofficial = Remove from builds"),
                             partial(self._drop_unofficial, item),
                             key="drop-unofficial",
-                            tone=sl.Tone.DANGER,
+                            tone=ui.Tone.DANGER,
                         ),
                     )
                     if TAG_PROPOSAL_REJECT in self.grants
@@ -328,7 +330,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             ),
         )
 
-    async def _choose_mapping(self, item: UnofficialName, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _choose_mapping(self, item: UnofficialName, event: PressEvent[RedstoneSquid]) -> None:
         count = item.builds
         await pick(
             event,
@@ -338,7 +340,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             confirm=tr(t"bot-tags-view-confirm-mapping = Map {count} builds to this tag"),
         )
 
-    async def _map_unofficial(self, item: UnofficialName, event: sl.ActionEventView, tag: Suggestion) -> None:
+    async def _map_unofficial(self, item: UnofficialName, event: ui.ActionEventView, tag: Suggestion) -> None:
         if not await self.grants.confirm(event, TAG_PROPOSAL_APPROVE):
             return
         result = await (await self.edits.application()).tag_review.map(item.kind, item.name, tag.value)
@@ -355,7 +357,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
         else:
             await event.notice(md_tr(t"bot-tags-view-mapped = Mapped **{name}** to **{tag_name}** on {mapped} builds."))
 
-    async def _drop_unofficial(self, item: UnofficialName, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _drop_unofficial(self, item: UnofficialName, event: PressEvent[RedstoneSquid]) -> None:
         if not await self.grants.confirm(event, TAG_PROPOSAL_REJECT):
             return
         result = await (await self.edits.application()).tag_review.drop(item.kind, item.name)
@@ -372,7 +374,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
         else:
             await event.notice(md_tr(t"bot-tags-view-dropped = Removed **{name}** from {removed} builds."))
 
-    async def _choose_restriction(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _choose_restriction(self, event: PressEvent[RedstoneSquid]) -> None:
         await pick(
             event,
             "approved_restrictions",
@@ -380,12 +382,12 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             self._restriction_picked,
         )
 
-    async def _restriction_picked(self, _event: sd.ActionEvent, item: Suggestion) -> None:
+    async def _restriction_picked(self, _event: ActionEvent, item: Suggestion) -> None:
         self._restriction = (item, await (await self.edits.application()).restrictions.alias_revision(item.value))
         self._build_tabs()
 
     @requires_grant(RESTRICTION_ALIAS_CREATE)
-    async def _add_selected_alias[ContextT](self, revision: Revision, event: sl.SubmitEvent[ContextT]) -> None:
+    async def _add_selected_alias[ContextT](self, revision: Revision, event: ui.SubmitEvent[ContextT]) -> None:
         try:
             await self.edits.bind_many(ALIAS_EDIT, (revision,)).save(
                 AliasValues(alias=str(event.values["alias"])).edit_values(),
@@ -396,7 +398,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             return
         await event.notice(tr(t"bot-tags-view-restriction-alias-added = Restriction alias added."))
 
-    async def _propose[ContextT](self, event: sl.SubmitEvent[ContextT]) -> None:
+    async def _propose[ContextT](self, event: ui.SubmitEvent[ContextT]) -> None:
         account_id = self._actor_account_id
         if account_id is None:
             await event.notice(tr(t"tags-account-consent-required = A linked, consented account is required."))
@@ -428,17 +430,17 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
         action: str,
     ) -> None:
         self._pending_action = (tag, action)
-        self._decision = sp.Decision[ComponentsV2Target, sd.Request[Any, RedstoneSquid]](
+        self._decision = widgets.Decision[ComponentsV2Target, Request[Any, RedstoneSquid]](
             tr(t"tags-public-catalogue-warning = This changes the public tag catalogue and cannot be undone here."),
             (
-                sp.DecisionOption("confirm", tr(t"bot-tags-view-confirm = Confirm"), sl.Tone.DANGER),
-                sp.DecisionOption("cancel", tr(t"bot-tags-view-cancel = Cancel")),
+                widgets.DecisionOption("confirm", tr(t"bot-tags-view-confirm = Confirm"), ui.Tone.DANGER),
+                widgets.DecisionOption("cancel", tr(t"bot-tags-view-cancel = Cancel")),
             ),
             key="tag-moderation",
         ).build_component(on_decide=self._decide)
 
     async def _decide(
-        self, event: sp.TransitionEvent[sp.DecisionState, sd.Request[Any, RedstoneSquid]], choice: str
+        self, event: widgets.TransitionEvent[widgets.DecisionState, Request[Any, RedstoneSquid]], choice: str
     ) -> None:
         pending = self._pending_action
         if pending is None or choice == "cancel":
@@ -510,7 +512,7 @@ def _tag_summary(tag: TagDefinition) -> str:
     return f"{tag.display_name} · {tag.semantic_kind.value} · {tag.value_type.value}"
 
 
-def _action_label(action: str) -> sl.TextLike:
+def _action_label(action: str) -> ui.TextLike:
     return {
         "approve": tr(t"bot-tags-view-approve = Approve"),
         "reject": tr(t"bot-tags-view-reject = Reject"),
@@ -518,26 +520,26 @@ def _action_label(action: str) -> sl.TextLike:
     }[action]
 
 
-class _ProposalForm(sl.forms.Form[sd.Request[Any, Any]]):
+class _ProposalForm(ui.forms.Form[Request[Any, Any]]):
     title = tr(t"bot-tags-view-propose-showcase-tag = Propose showcase tag")
 
-    name = sl.forms.TextField(label=tr(t"bot-tags-view-display-name = Display name"), maximum=80)
-    value_type = sl.forms.ChoiceField(
+    name = ui.forms.TextField(label=tr(t"bot-tags-view-display-name = Display name"), maximum=80)
+    value_type = ui.forms.ChoiceField(
         label=tr(t"bot-tags-view-value-type = Value type"),
         default=TagValueType.NONE,
-        options=tuple(sl.forms.ChoiceOption(kind.value, kind.value.title(), kind) for kind in TagValueType),
+        options=tuple(ui.forms.ChoiceOption(kind.value, kind.value.title(), kind) for kind in TagValueType),
     )
-    edition = sl.forms.ChoiceField[Edition | None, Literal[False]](
+    edition = ui.forms.ChoiceField[Edition | None, Literal[False]](
         required=False,
         label=tr(t"bot-version-tracking-edition = Edition"),
         options=(
-            sl.forms.ChoiceOption("all", tr(t"tags-all-editions = All editions"), None),
-            sl.forms.ChoiceOption("java", "Java", "Java"),
-            sl.forms.ChoiceOption("bedrock", "Bedrock", "Bedrock"),
+            ui.forms.ChoiceOption("all", tr(t"tags-all-editions = All editions"), None),
+            ui.forms.ChoiceOption("java", "Java", "Java"),
+            ui.forms.ChoiceOption("bedrock", "Bedrock", "Bedrock"),
         ),
         default=None,
     )
-    query_name = sl.forms.TextField(
+    query_name = ui.forms.TextField(
         label=tr(t"bot-tags-view-query-field-override = Advanced: query field"),
         description=tr(
             t"bot-tags-view-query-field-help = Used in search expressions. Leave empty to derive it from the name."

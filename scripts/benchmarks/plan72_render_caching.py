@@ -12,7 +12,7 @@ import time
 from dataclasses import asdict, dataclass
 from typing import Any, cast, override
 
-import squid_ui as sl
+import squid_ui as ui
 from squid_ui import Component, computed, state
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.messages.reconciliation import _DeliveryReport
@@ -311,7 +311,7 @@ class _ResourceLeaf(Component[ComponentsV2Target]):
         self.loads = 0
         self.renders = 0
 
-    @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
+    @ui.resource(pending=ui.resources.PendingMode.ATOMIC)
     async def value(self) -> str:
         self.loads += 1
         return f"resource:{self.key}"
@@ -320,7 +320,7 @@ class _ResourceLeaf(Component[ComponentsV2Target]):
     def render(self) -> Text:
         self.renders += 1
         status = self.value.status
-        assert isinstance(status, sl.resources.Ready)
+        assert isinstance(status, ui.resources.Ready)
         return Text(status.value)
 
 

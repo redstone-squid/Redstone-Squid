@@ -7,8 +7,7 @@ from unittest.mock import AsyncMock, Mock
 import discord
 import pytest
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.build_feedback import BuildReportScreen
 from squid.bot.catalogue.records import RecordsScreen
@@ -37,6 +36,7 @@ from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
 from squid.core.search.application.results import BuildSearchHit, RecordSearchHit, SearchPage
 from squid.core.search.domain import BuildQuery, RecordQuery, SearchMode, SearchScope
 from squid_reactivity.topics import LocalTopicBus
+from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import stage
 from tests.support.catalogue import catalogue_name
@@ -111,8 +111,8 @@ def _screen(
 
     schematics.featured_for_build.return_value = Mock() if schematic_attached else None
 
-    def render_build(build: Build) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
-        return sl.paragraph(f"Build #{build.id}")
+    def render_build(build: Build) -> ui.LayoutNode[ComponentsV2Target, Request]:
+        return ui.paragraph(f"Build #{build.id}")
 
     async def refresh_posts(_build_id: int) -> None:
         pass
@@ -144,9 +144,9 @@ def _screen(
 
 
 async def test_public_detail_rechecks_visibility_before_rendering() -> None:
-    async with stage(_screen(status=BuildStatus.PENDING, personal=False)) as ui:
-        assert "Build #7" not in ui.texts()
-        assert "-# That build is no longer available." in ui.texts()
+    async with stage(_screen(status=BuildStatus.PENDING, personal=False)) as staged:
+        assert "Build #7" not in staged.texts()
+        assert "-# That build is no longer available." in staged.texts()
 
 
 @pytest.mark.parametrize("records", [False, True], ids=["build", "record"])
@@ -161,41 +161,41 @@ async def test_search_opens_full_build_and_preserves_results(records: bool) -> N
     )
     service = cast(AsyncMock, screen._client.current_application().search)
     service.search.return_value = SearchPage(hits=(hit,), total=1, next=None, prev=None)
-    async with stage(screen) as ui:
-        await ui.press("guided-search")
-        form = await ui.press("advanced", expect="form")
+    async with stage(screen) as staged:
+        await staged.press("guided-search")
+        form = await staged.press("advanced", expect="form")
         await form.submit({"query": "creator:9d10eb8e-3bd0-44d6-a207-a6a4dc564e58"})
-        assert ui.control("edit-0").payload["label"] == "Creator is Alice"
+        assert staged.control("edit-0").payload["label"] == "Creator is Alice"
         # Choosing a result opens the full build in one step.
-        await ui.select("search.open", [f"{hit.resource_kind}:{hit.source_id}"])
+        await staged.select("search.open", [f"{hit.resource_kind}:{hit.source_id}"])
 
-        assert "Build #7" in ui.texts()
-        assert ui.is_visible("schematic-tools")
-        await ui.press("more-actions")
-        report = ui.query('Button[label="Report"]').all()[0].node
+        assert "Build #7" in staged.texts()
+        assert staged.is_visible("schematic-tools")
+        await staged.press("more-actions")
+        report = staged.query('Button[label="Report"]').all()[0].node
         assert isinstance(report, discord.ui.Button)
         assert report.custom_id is not None
         match = BuildReportScreen.open.router.resolve(report.custom_id.removeprefix("ui:"))
         assert match.endpoint is BuildReportScreen.open
         opened = await BuildReportScreen.open.function(
-            BuildReportScreen, Mock(spec=sd.Request, client=screen._client), **match.arguments
+            BuildReportScreen, Mock(spec=Request, client=screen._client), **match.arguments
         )
         async with stage(opened) as feedback:
             await feedback.press("incorrect-data", expect="form")
-        assert ui.is_visible(selector='Button[custom_id="ui:/builds/7/versions"]')
-        assert not ui.is_visible("open-build")
-        ui.assert_within_limits()
+        assert staged.is_visible(selector='Button[custom_id="ui:/builds/7/versions"]')
+        assert not staged.is_visible("open-build")
+        staged.assert_within_limits()
 
-        await ui.press("search.back")
-        assert ui.is_visible("search.open")
+        await staged.press("search.back")
+        assert staged.is_visible("search.open")
         assert service.search.await_count == 1
 
 
 @pytest.mark.parametrize(("submitter_account_id", "editable"), [(1, True), (2, False)])
 async def test_only_the_submitter_or_an_editor_gets_edit(submitter_account_id: int, editable: bool) -> None:
-    async with stage(_screen(submitter_account_id=submitter_account_id)) as ui:
-        await ui.press("more-actions")
-        assert ui.is_visible(selector='Button[custom_id="ui:/builds/7/edit"]') is editable
+    async with stage(_screen(submitter_account_id=submitter_account_id)) as staged:
+        await staged.press("more-actions")
+        assert staged.is_visible(selector='Button[custom_id="ui:/builds/7/edit"]') is editable
 
 
 async def test_records_open_holders_and_preserve_the_selected_record() -> None:
@@ -206,32 +206,32 @@ async def test_records_open_holders_and_preserve_the_selected_record() -> None:
         next=None,
         prev=None,
     )
-    async with stage(_screen(initial_id=None, records=records, initial_records=True)) as ui:
-        ui.assert_within_limits()
-        assert "## Records" in ui.texts()
-        await ui.press("all-criteria")
-        await ui.select("records.open", ["1"])
-        await ui.press("holder-7")
-        assert "Build #7" in ui.texts()
-        await ui.press("linked-build.back")
-        assert "## Smallest 2x2 door" in ui.texts()
-        assert ui.has_text("Lowest volume")
-        assert ui.has_text("Builds sharing this record")
-        assert not any("unresolved" in text or "no_candidate" in text for text in ui.texts())
-        assert ui.is_visible("holder-9")
-        await ui.press("all-builds")
-        assert "## Build catalogue" in ui.texts()
-        ui.assert_within_limits()
+    async with stage(_screen(initial_id=None, records=records, initial_records=True)) as staged:
+        staged.assert_within_limits()
+        assert "## Records" in staged.texts()
+        await staged.press("all-criteria")
+        await staged.select("records.open", ["1"])
+        await staged.press("holder-7")
+        assert "Build #7" in staged.texts()
+        await staged.press("linked-build.back")
+        assert "## Smallest 2x2 door" in staged.texts()
+        assert staged.has_text("Lowest volume")
+        assert staged.has_text("Builds sharing this record")
+        assert not any("unresolved" in text or "no_candidate" in text for text in staged.texts())
+        assert staged.is_visible("holder-9")
+        await staged.press("all-builds")
+        assert "## Build catalogue" in staged.texts()
+        staged.assert_within_limits()
 
 
 async def test_guided_search_keeps_typed_text_across_tabs() -> None:
     service = AsyncMock(spec=SearchService)
     service.fields.return_value = DEFAULT_FIELD_REGISTRY
     service.search.return_value = SearchPage(hits=(), total=0, next=None, prev=None)
-    async with stage(_screen(initial_id=None, search=service)) as ui:
+    async with stage(_screen(initial_id=None, search=service)) as staged:
         typed = "  door   KIND:door  "
-        await ui.press("guided-search")
-        form = await ui.press("advanced", expect="form")
+        await staged.press("guided-search")
+        form = await staged.press("advanced", expect="form")
         await form.submit({"query": typed})
         builds = service.search.call_args.args[0]
         assert builds.mode is SearchMode.LEXICAL
@@ -239,19 +239,19 @@ async def test_guided_search_keeps_typed_text_across_tabs() -> None:
         assert isinstance(builds.parsed_query, BuildQuery)
         assert builds.parsed_query.normalized == "door AND kind:door"
         assert builds.query == typed
-        assert ui.has_text(typed)
+        assert staged.has_text(typed)
 
-        await ui.press("all-records")
+        await staged.press("all-records")
         records = service.search.call_args.args[0]
         assert records.scope is SearchScope.RECORDS
         assert isinstance(records.parsed_query, RecordQuery)
         assert records.parsed_query.normalized == "door AND kind:door AND version_scope:all_time"
         assert records.query == typed
-        assert ui.has_text("## Records")
+        assert staged.has_text("## Records")
 
-        await ui.press("all-builds")
-        assert ui.has_text("## Search results")
-        form = await ui.press("advanced", expect="form")
+        await staged.press("all-builds")
+        assert staged.has_text("## Search results")
+        form = await staged.press("advanced", expect="form")
         query_input = next(item for item in form.modal.walk_children() if isinstance(item, discord.ui.TextInput))
         assert query_input.default == typed
-        ui.assert_within_limits()
+        staged.assert_within_limits()

@@ -6,16 +6,16 @@ from uuid import uuid4
 
 import discord
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.ui import tr
 from squid.core.voting.domain import VoteAlias, VoteChoice, VoteKind, VoteMenu, VoteOption
+from squid_ui.ext.discord import PressEvent, Request, ResponseSpec, Screen, SessionSpec, SubmitEvent
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
-class VoteEmojiEditor(sd.Screen[VoteMenu]):
-    policy = sd.ResponseSpec(timeout=300, session=sd.SessionSpec("vote-emoji-editor"))
-    rows: tuple[tuple[VoteOption, VoteAlias], ...] = sl.state(())
+class VoteEmojiEditor(Screen[VoteMenu]):
+    policy = ResponseSpec(timeout=300, session=SessionSpec("vote-emoji-editor"))
+    rows: tuple[tuple[VoteOption, VoteAlias], ...] = ui.state(())
     """One row per emoji, paired with the option it selects."""
 
     def __init__(self, guild: discord.Guild, kind: VoteKind, menu: VoteMenu | None) -> None:
@@ -23,10 +23,10 @@ class VoteEmojiEditor(sd.Screen[VoteMenu]):
         self.kind = kind
         self.rows = () if menu is None else menu.rows()
 
-    def _form(self, row: tuple[VoteOption, VoteAlias] | None = None) -> sl.forms.FormSpec[sd.Request]:
+    def _form(self, row: tuple[VoteOption, VoteAlias] | None = None) -> ui.forms.FormSpec[Request]:
         option, alias = (None, None) if row is None else row
-        fields: list[sl.forms.FormField[Any, Any]] = [
-            sl.forms.TextField(
+        fields: list[ui.forms.FormField[Any, Any]] = [
+            ui.forms.TextField(
                 key="emoji",
                 label=tr(t"vote-row-emoji = Emoji"),
                 default=None if alias is None else alias.emoji,
@@ -35,7 +35,7 @@ class VoteEmojiEditor(sd.Screen[VoteMenu]):
         ]
         if self.kind is VoteKind.GENERIC:
             fields.append(
-                sl.forms.TextField(
+                ui.forms.TextField(
                     key="label",
                     label=tr(t"vote-row-label = Option label"),
                     default=None if option is None else option.label,
@@ -44,51 +44,51 @@ class VoteEmojiEditor(sd.Screen[VoteMenu]):
             )
         else:
             fields.append(
-                sl.forms.ChoiceField(
+                ui.forms.ChoiceField(
                     key="choice",
                     label=tr(t"vote-row-choice = Choice"),
                     default=VoteChoice.APPROVE if option is None else option.choice,
                     options=(
-                        sl.forms.ChoiceOption("approve", tr(t"vote-row-approve = Approve"), VoteChoice.APPROVE),
-                        sl.forms.ChoiceOption("deny", tr(t"vote-row-deny = Deny"), VoteChoice.DENY),
+                        ui.forms.ChoiceOption("approve", tr(t"vote-row-approve = Approve"), VoteChoice.APPROVE),
+                        ui.forms.ChoiceOption("deny", tr(t"vote-row-deny = Deny"), VoteChoice.DENY),
                     ),
                 )
             )
-        return sl.forms.FormSpec[sd.Request[Any, Any]](tr(t"vote-row-title = Vote emoji"), tuple(fields))
+        return ui.forms.FormSpec[Request[Any, Any]](tr(t"vote-row-title = Vote emoji"), tuple(fields))
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         return (
-            sl.heading(tr(t"vote-rows-title = Vote emojis")),
+            ui.heading(tr(t"vote-rows-title = Vote emojis")),
             *(
-                sl.stack(
-                    sl.paragraph(f"{alias.emoji} — {option.label or option.choice.value}"),
-                    sl.actions(
-                        sl.form_trigger(
+                ui.stack(
+                    ui.paragraph(f"{alias.emoji} — {option.label or option.choice.value}"),
+                    ui.actions(
+                        ui.form_trigger(
                             tr(t"vote-row-edit = Edit"),
                             self._form((option, alias)),
                             key=f"edit-{index}",
                             on_submit=partial(self._edit, index),
                         ),
-                        sl.action(tr(t"vote-row-remove = Remove"), partial(self._remove, index), key=f"remove-{index}"),
+                        ui.action(tr(t"vote-row-remove = Remove"), partial(self._remove, index), key=f"remove-{index}"),
                         key=f"row-{index}",
                         overflow="menu",
                     ),
                 )
                 for index, (option, alias) in enumerate(self.rows)
             ),
-            sl.actions(
-                sl.form_trigger(
+            ui.actions(
+                ui.form_trigger(
                     tr(t"vote-row-add = Add emoji"), self._form(), key="add", on_submit=partial(self._edit, None)
                 ),
-                sl.action(tr(t"vote-rows-save = Save emojis"), self._save, key="save"),
-                sl.action(tr(t"vote-rows-cancel = Cancel"), self._cancel, key="cancel"),
+                ui.action(tr(t"vote-rows-save = Save emojis"), self._save, key="save"),
+                ui.action(tr(t"vote-rows-cancel = Cancel"), self._cancel, key="cancel"),
                 key="actions",
                 overflow="menu",
             ),
         )
 
-    async def _edit(self, index: int | None, event: sd.SubmitEvent) -> None:
+    async def _edit(self, index: int | None, event: SubmitEvent) -> None:
         emoji = str(event.values["emoji"])
         parsed = discord.PartialEmoji.from_str(emoji)
         if parsed.is_custom_emoji():
@@ -109,11 +109,11 @@ class VoteEmojiEditor(sd.Screen[VoteMenu]):
         else:
             self.rows = (*self.rows[:index], row, *self.rows[index + 1 :])
 
-    async def _remove(self, index: int, _event: sd.PressEvent) -> None:
+    async def _remove(self, index: int, _event: PressEvent) -> None:
         self.rows = (*self.rows[:index], *self.rows[index + 1 :])
 
-    async def _save(self, event: sd.PressEvent) -> None:
+    async def _save(self, event: PressEvent) -> None:
         self.complete(event, VoteMenu.of(self.rows).validated(self.kind))
 
-    async def _cancel(self, event: sd.PressEvent) -> None:
+    async def _cancel(self, event: PressEvent) -> None:
         self.cancel(event)

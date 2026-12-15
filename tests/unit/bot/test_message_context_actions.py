@@ -7,12 +7,12 @@ from unittest.mock import Mock
 
 import discord
 
-import squid_ui.ext.discord as sd
 from squid.bot.admin_cog import Admin
 from squid.bot.give_redstoner_cog import RedstonerScreen
 from squid.bot.utils.permissions import Grants
 from squid.core.permissions.domain import PermissionNode
 from squid.core.permissions.domain.catalogue import REDSTONER_PANEL_MANAGE
+from squid_ui.ext.discord import ScopeKind, SessionSpec
 from squid_ui.ext.discord.testing import AsyncCallRecorder
 from squid_ui.testing import RecordingResponder, labels, press, press_event
 
@@ -143,8 +143,8 @@ def make_redstoner_screen(
 def test_redstoner_screen_is_a_private_user_guild_workspace() -> None:
     screen, _, _ = make_redstoner_screen()
 
-    assert isinstance(screen.__response_spec__.session, sd.SessionSpec)
-    assert screen.__response_spec__.session.scope is sd.ScopeKind.USER_GUILD
+    assert isinstance(screen.__response_spec__.session, SessionSpec)
+    assert screen.__response_spec__.session.scope is ScopeKind.USER_GUILD
     assert screen.__response_spec__.audience == "personal"
     assert screen.__response_spec__.timeout == 300
     assert {"Deploy role controls"} <= set(labels(screen.render()))

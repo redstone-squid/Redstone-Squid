@@ -8,8 +8,7 @@ from typing import TYPE_CHECKING, override
 
 import discord
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
+import squid_ui as ui
 from squid.bot.routes import AppRequest
 from squid.bot.ui import text_node, tr
 from squid.bot.utils.autocomplete import (
@@ -22,6 +21,18 @@ from squid.bot.utils.autocomplete import (
 )
 from squid.core.suggestions.domain import Suggestion, SuggestionRequest
 from squid_i18n import Text, discord_markup, discord_text, inline_code, resolve_text, source_text
+from squid_ui.ext.discord import (
+    Cancelled,
+    ChoiceEvent,
+    PressEvent,
+    Request,
+    ResponseSpec,
+    Screen,
+    ScreenCancelReason,
+    ScreenResultEvent,
+    SessionKey,
+    SessionSpec,
+)
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
@@ -43,8 +54,8 @@ _SCOPE_NAME = source_text(SEARCH_SCOPE_NAME, format="plain")
 class _Search:
     parent: BuildEditScreen
     source: str
-    title: sl.TextLike
-    on_pick: Callable[[sd.ScreenResultEvent[Suggestion]], Awaitable[None]]
+    title: ui.TextLike
+    on_pick: Callable[[ScreenResultEvent[Suggestion]], Awaitable[None]]
     autocomplete: AutocompleteCallback
     expires_at: float
     choices: dict[str, str] = field(default_factory=dict)
@@ -80,8 +91,8 @@ class ContextualSearches:
         request: AppRequest,
         parent: BuildEditScreen,
         source: str,
-        title: sl.TextLike,
-        on_pick: Callable[[sd.ScreenResultEvent[Suggestion]], Awaitable[None]],
+        title: ui.TextLike,
+        on_pick: Callable[[ScreenResultEvent[Suggestion]], Awaitable[None]],
     ) -> None:
         interaction = request.interaction
         assert interaction is not None
@@ -200,19 +211,19 @@ class ContextualSearches:
             )
             return
 
-        async def picked(event: sd.ScreenResultEvent[Suggestion]) -> None:
+        async def picked(event: ScreenResultEvent[Suggestion]) -> None:
             if self.active(interaction) is not search:
                 await event.notice(_EXPIRED)
                 return
             await search.on_pick(event)
             event.transaction.after_commit(lambda _: self._discard(interaction, search))
 
-        async def cancelled(outcome: sd.Cancelled) -> None:
-            if outcome.reason is sd.ScreenCancelReason.USER:
+        async def cancelled(outcome: Cancelled) -> None:
+            if outcome.reason is ScreenCancelReason.USER:
                 self._discard(interaction, search)
 
         picker = _SearchResults(search.title, result.items)
-        picker.session_key = sd.SessionKey.custom("contextual-search", (interaction.user.id, interaction.channel_id))
+        picker.session_key = SessionKey.custom("contextual-search", (interaction.user.id, interaction.channel_id))
         await search.parent.present_child(request, picker, on_result=picked, on_cancel=cancelled)
 
 
@@ -225,35 +236,35 @@ async def search_autocomplete(interaction: BotInteraction, current: str) -> list
     )
 
 
-class _SearchResults(sd.Screen[Suggestion]):
-    policy = sd.ResponseSpec(audience="personal", timeout=_SEARCH_SECONDS, session=sd.SessionSpec("contextual-search"))
+class _SearchResults(Screen[Suggestion]):
+    policy = ResponseSpec(audience="personal", timeout=_SEARCH_SECONDS, session=SessionSpec("contextual-search"))
 
-    def __init__(self, title: sl.TextLike, matches: tuple[Suggestion, ...]) -> None:
+    def __init__(self, title: ui.TextLike, matches: tuple[Suggestion, ...]) -> None:
         self.title = title
         self.matches = matches
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         return (
-            sl.heading(self.title),
-            sl.choices(
+            ui.heading(self.title),
+            ui.choices(
                 *(
-                    sl.choice(match.label[:CHOICE_NAME_LIMIT], key=str(index))
+                    ui.choice(match.label[:CHOICE_NAME_LIMIT], key=str(index))
                     for index, match in enumerate(self.matches)
                 ),
                 on_change=self._pick,
                 key="match",
                 placeholder=tr(t"contextual-search-pick = Select a match to add it"),
             ),
-            sl.actions(
-                sl.action(tr(t"contextual-search-cancel = Cancel search"), self._cancel, key="cancel"),
+            ui.actions(
+                ui.action(tr(t"contextual-search-cancel = Cancel search"), self._cancel, key="cancel"),
                 key="search-actions",
                 overflow="menu",
             ),
         )
 
-    async def _pick(self, event: sd.ChoiceEvent) -> None:
+    async def _pick(self, event: ChoiceEvent) -> None:
         self.complete(event, self.matches[int(event.selected[0])])
 
-    async def _cancel(self, event: sd.PressEvent) -> None:
+    async def _cancel(self, event: PressEvent) -> None:
         self.cancel(event)

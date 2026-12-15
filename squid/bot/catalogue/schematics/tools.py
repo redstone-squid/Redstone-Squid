@@ -7,7 +7,7 @@ from uuid import UUID
 
 import anyio
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.actors import invocation_context
 from squid.bot.app import RedstoneSquid
@@ -33,39 +33,40 @@ from squid.core.schematics.domain.models import SchematicFormat
 from squid.core.schematics.errors import SchematicRenderRefusedError
 from squid.core.suggestions.domain import Suggestion
 from squid_i18n import md_tr
+from squid_ui.ext.discord import ActionEvent, PressEvent, ResponseSpec, Screen, ScreenResultEvent
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
-class _PrivateSchematics(sd.Screen[None, Any, RedstoneSquid]):
+class _PrivateSchematics(Screen[None, Any, RedstoneSquid]):
     """Keep downloads and previews off the shared build card."""
 
-    policy = sd.ResponseSpec(audience="personal", timeout=300)
+    policy = ResponseSpec(audience="personal", timeout=300)
 
     def __init__(self, build_id: int, request: AppRequest, grants: Grants) -> None:
         self.tools = SchematicTools(build_id, client=request.client, grants=grants)
 
     @override
-    def render(self) -> sl.DocumentLike[ComponentsV2Target, AppRequest]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
         return (self.tools,)
 
 
-class BuildSchematics(sl.Reactive):
+class BuildSchematics(ui.Reactive):
     """Offer inline tools on personal cards and a private screen on shared cards."""
 
-    expanded: bool = sl.state(False)
+    expanded: bool = ui.state(False)
 
     def __init__(self, build_id: int, *, client: RedstoneSquid, grants: Grants, personal: bool) -> None:
         self.build_id = build_id
-        sl.contribute(build.shortcuts, self.actions)
+        ui.contribute(build.shortcuts, self.actions)
         if personal:
             self.tools = SchematicTools(build_id, client=client, grants=grants, show_details=lambda: self.expanded)
-            sl.contribute(build.sections, self.section)
+            ui.contribute(build.sections, self.section)
         else:
             self.tools = None
 
-    def actions(self, view: build.View) -> Iterator[sl.semantic.Action[AppRequest]]:
+    def actions(self, view: build.View) -> Iterator[ui.semantic.Action[AppRequest]]:
         if view.has_schematic:
-            yield sl.action(
+            yield ui.action(
                 tr(t"build-schematic-tools-hide = Hide schematic tools")
                 if self.expanded
                 else tr(t"build-schematic-tools-show = Schematic tools"),
@@ -76,7 +77,7 @@ class BuildSchematics(sl.Reactive):
     def section(self, view: build.View) -> SchematicTools | None:
         return self.tools if view.has_schematic else None
 
-    async def toggle(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def toggle(self, event: PressEvent[RedstoneSquid]) -> None:
         if self.tools is None:
             request = event.context
             await request.respond(_PrivateSchematics(self.build_id, request, await Grants.load(request)))
@@ -84,14 +85,14 @@ class BuildSchematics(sl.Reactive):
         self.expanded = not self.expanded
 
 
-class SchematicTools(sl.Component[ComponentsV2Target, AppRequest]):
+class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
     """Own schematic actions, permission checks, and the latest generated result."""
 
-    _conversion_version: Suggestion | None = sl.state(None)
-    _schematic_result: sl.TextLike | None = sl.state(None)
-    _asset: sl.assets.Asset | None = sl.state(None, opaque=True)
-    _video_job_id: int | None = sl.state(None)
-    _video_recipe: VideoRenderRequest = sl.state(VideoRenderRequest())
+    _conversion_version: Suggestion | None = ui.state(None)
+    _schematic_result: ui.TextLike | None = ui.state(None)
+    _asset: ui.assets.Asset | None = ui.state(None, opaque=True)
+    _video_job_id: int | None = ui.state(None)
+    _video_recipe: VideoRenderRequest = ui.state(VideoRenderRequest())
 
     def __init__(
         self,
@@ -110,17 +111,17 @@ class SchematicTools(sl.Component[ComponentsV2Target, AppRequest]):
         self._video_recipes: dict[int, VideoRenderRequest] = {}
 
     @override
-    def render(self) -> sl.DocumentLike[ComponentsV2Target, AppRequest]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
         if self._show_details is not None and not self._show_details():
             return ()
         nodes = list(self._schematic_nodes())
         if self._schematic_result is not None:
-            nodes.append(sl.note(self._schematic_result))
+            nodes.append(ui.note(self._schematic_result))
         if self._asset is not None and self._asset.media_type.startswith("image/"):
-            nodes.append(sl.media(self._asset, key="schematic-preview"))
+            nodes.append(ui.media(self._asset, key="schematic-preview"))
         elif self._asset is not None:
             nodes.append(
-                sl.download(
+                ui.download(
                     self._asset,
                     label=tr(t"bot-submission-build-browse-download-result = Download result"),
                     key="build-download",
@@ -128,61 +129,61 @@ class SchematicTools(sl.Component[ComponentsV2Target, AppRequest]):
             )
         if self._conversion_version is not None:
             label = self._conversion_version.label
-            nodes.append(sl.note(tr(t"schematic-convert-selected = Conversion release: {label}")))
+            nodes.append(ui.note(tr(t"schematic-convert-selected = Conversion release: {label}")))
         return nodes
 
-    def _schematic_nodes(self) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+    def _schematic_nodes(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         schematics = self._client.current_application().schematics
         if not schematics.available:
             return ()
         videos_enabled = schematics.videos is not None and schematics.videos.enabled
         return (
-            sl.actions(
-                sl.action(
+            ui.actions(
+                ui.action(
                     tr(t"bot-submission-build-browse-download-schematic = Download"),
                     self._schematic_download,
                     key="schematic-download",
                 ),
-                sl.form_trigger(
+                ui.form_trigger(
                     tr(t"bot-submission-build-browse-convert-schematic = Other format or version"),
                     _ConvertForm().spec(),
                     key="convert",
                     on_submit=self._convert,
                 ),
-                sl.action(
+                ui.action(
                     tr(t"schematic-convert-release = Choose conversion release"),
                     sd.on_press(self._choose_conversion_version),
                     key="convert-version",
                 ),
                 self._conversion_version is not None
-                and sl.action(
+                and ui.action(
                     tr(t"schematic-convert-original = Keep original version"),
                     self._reset_conversion_version,
                     key="source-version",
                 ),
-                sl.form_trigger(
+                ui.form_trigger(
                     tr(t"schematic-conversion-maintenance = Conversion maintenance"),
                     _ConversionMaintenanceForm().spec(),
                     key="conversion-maintenance",
                     on_submit=self._convert_maintenance,
                 ),
-                sl.action(
+                ui.action(
                     tr(t"bot-submission-build-browse-render-schematic = Preview image"),
                     self._schematic_render,
                     key="schematic-render",
                 ),
                 videos_enabled
-                and sl.action(
+                and ui.action(
                     tr(t"schematic-video-action = Render video"), sd.on_press(self._open_video), key="guided-video"
                 ),
                 videos_enabled
                 and self._video_job_id is not None
-                and sl.action(
+                and ui.action(
                     tr(t"schematic-video-refresh = Check video"),
                     sd.on_press(self._refresh_video),
                     key="video-refresh",
                 ),
-                sl.action(
+                ui.action(
                     tr(t"bot-submission-build-browse-schematic-info = Details"),
                     self._schematic_info,
                     key="schematic-info",
@@ -192,7 +193,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, AppRequest]):
             ),
         )
 
-    async def _primary(self, event: sl.ActionEvent[Any], private_access: PermissionNode) -> StoredSchematic | None:
+    async def _primary(self, event: ui.ActionEvent[Any], private_access: PermissionNode) -> StoredSchematic | None:
         """Return the featured schematic if the actor may use it, otherwise tell them why not.
 
         A publicly downloadable schematic is open to everyone. Otherwise the uploader may use it, as
@@ -210,14 +211,14 @@ class SchematicTools(sl.Component[ComponentsV2Target, AppRequest]):
             return None
         return stored
 
-    async def _schematic_info(self, event: sl.PressEvent) -> None:
+    async def _schematic_info(self, event: ui.PressEvent) -> None:
         stored = await self._primary(event, BUILD_SCHEMATIC_VIEW_PRIVATE)
         if stored is None:
             return
         schematics = self._client.current_application().schematics
         self._schematic_result = _describe(stored, render_skip=await schematics.explain_render_skip(stored))
 
-    async def _schematic_download(self, event: sl.PressEvent) -> None:
+    async def _schematic_download(self, event: ui.PressEvent) -> None:
         request = cast(AppRequest, event.context)
         request.client.command_limits.check(request.user.id, cost=4)
         if await self._primary(event, BUILD_SCHEMATIC_DOWNLOAD_PRIVATE) is None:
@@ -227,7 +228,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, AppRequest]):
         )
         self._asset = self._schematic_asset(data, "litematic")
 
-    async def _schematic_render(self, event: sl.PressEvent) -> None:
+    async def _schematic_render(self, event: ui.PressEvent) -> None:
         request = cast(AppRequest, event.context)
         request.client.command_limits.check(request.user.id, cost=4)
         if await self._primary(event, BUILD_SCHEMATIC_VIEW_PRIVATE) is None:
@@ -238,20 +239,20 @@ class SchematicTools(sl.Component[ComponentsV2Target, AppRequest]):
         except SchematicRenderRefusedError as error:
             await event.notice(error.public_text())
             return
-        self._asset = sl.file(rendered.png, filename=f"build-{self._build_id}-render.png")
+        self._asset = ui.file(rendered.png, filename=f"build-{self._build_id}-render.png")
 
-    async def _open_video(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _open_video(self, event: PressEvent[RedstoneSquid]) -> None:
         request = event.context
         assert request.root is not None
         parent = request.root.component
-        assert isinstance(parent, sd.Screen)
+        assert isinstance(parent, Screen)
 
-        async def selected(result: sd.ScreenResultEvent[VideoRenderRequest]) -> None:
+        async def selected(result: ScreenResultEvent[VideoRenderRequest]) -> None:
             await self._submit_recipe(result, result.value)
 
         await parent.open_child(event, VideoEditor(self._video_recipe), on_result=selected)
 
-    async def _submit_recipe(self, event: sd.ActionEvent, recipe: VideoRenderRequest) -> None:
+    async def _submit_recipe(self, event: ActionEvent, recipe: VideoRenderRequest) -> None:
         request = cast(AppRequest, event.context)
         request.client.command_limits.check(request.user.id, cost=4)
         context = invocation_context()
@@ -267,7 +268,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, AppRequest]):
         stored: StoredSchematic,
         context: ActingContext,
         recipe: VideoRenderRequest,
-        event: sl.ActionEvent[Any],
+        event: ui.ActionEvent[Any],
     ) -> None:
         service = self._client.open(context).schematics.videos
         assert service is not None
@@ -290,7 +291,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, AppRequest]):
                     return
                 await anyio.sleep(2)
 
-    async def _refresh_video(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _refresh_video(self, event: PressEvent[RedstoneSquid]) -> None:
         request = event.context
         if self._video_job_id is not None and not await self._deliver_video(
             request, self._video_job_id, repeat=True, session_id=invocation_context().session_id
@@ -330,7 +331,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, AppRequest]):
         if status.status != "succeeded":
             reason = _video_failure_reason(status.error, expired=status.status == "expired")
             await request.respond(
-                sl.paragraph(md_tr(t"schematic-video-failure-detail = Video #{job_id}: {reason}")),
+                ui.paragraph(md_tr(t"schematic-video-failure-detail = Video #{job_id}: {reason}")),
                 audience="personal",
             )
             return True
@@ -341,7 +342,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, AppRequest]):
         if len(content) > interaction.filesize_limit:
             url = f"{service.public_base_url}/v1/schematic-videos/{job_id}/content"
             await request.respond(
-                sl.paragraph(
+                ui.paragraph(
                     md_tr(
                         t"schematic-video-too-large = This video exceeds Discord's attachment limit. Download it while signed in: {url}",
                     )
@@ -351,14 +352,14 @@ class SchematicTools(sl.Component[ComponentsV2Target, AppRequest]):
             return True
         await request.respond(
             (
-                sl.paragraph(tr(t"schematic-video-ready = Your schematic video is ready.")),
-                sl.media(content, filename=f"build-{self._build_id}-simulation.mp4", key="schematic-video-preview"),
+                ui.paragraph(tr(t"schematic-video-ready = Your schematic video is ready.")),
+                ui.media(content, filename=f"build-{self._build_id}-simulation.mp4", key="schematic-video-preview"),
             ),
             audience="personal",
         )
         return True
 
-    async def _choose_conversion_version(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+    async def _choose_conversion_version(self, event: PressEvent[RedstoneSquid]) -> None:
         await pick(
             event,
             "conversion_versions",
@@ -366,13 +367,13 @@ class SchematicTools(sl.Component[ComponentsV2Target, AppRequest]):
             self._conversion_version_picked,
         )
 
-    async def _conversion_version_picked(self, _event: sd.ActionEvent, item: Suggestion) -> None:
+    async def _conversion_version_picked(self, _event: ActionEvent, item: Suggestion) -> None:
         self._conversion_version = item
 
-    async def _reset_conversion_version(self, _event: sl.PressEvent) -> None:
+    async def _reset_conversion_version(self, _event: ui.PressEvent) -> None:
         self._conversion_version = None
 
-    async def _convert(self, event: sl.SubmitEvent) -> None:
+    async def _convert(self, event: ui.SubmitEvent) -> None:
         form = _ConvertForm.from_submission(event)
         await self._convert_output(
             event,
@@ -382,11 +383,11 @@ class SchematicTools(sl.Component[ComponentsV2Target, AppRequest]):
             ),
         )
 
-    async def _convert_maintenance(self, event: sl.SubmitEvent) -> None:
+    async def _convert_maintenance(self, event: ui.SubmitEvent) -> None:
         form = _ConversionMaintenanceForm.from_submission(event)
         await self._convert_output(event, ConvertRequest(target_format=form.format, target_version=form.data_version))
 
-    async def _convert_output(self, event: sl.SubmitEvent, request: ConvertRequest) -> None:
+    async def _convert_output(self, event: ui.SubmitEvent, request: ConvertRequest) -> None:
         source = cast(AppRequest, event.context)
         source.client.command_limits.check(source.user.id, cost=4)
         if await self._primary(event, BUILD_SCHEMATIC_DOWNLOAD_PRIVATE) is None:
@@ -399,21 +400,21 @@ class SchematicTools(sl.Component[ComponentsV2Target, AppRequest]):
             t"bot-submission-build-browse-conversion-report = Conversion report: {loss_summary}"
         )
 
-    def _schematic_asset(self, data: bytes, extension: str) -> sl.assets.Asset:
-        return sl.file(data, filename=f"build-{self._build_id}.{extension}")
+    def _schematic_asset(self, data: bytes, extension: str) -> ui.assets.Asset:
+        return ui.file(data, filename=f"build-{self._build_id}.{extension}")
 
 
-class _ConvertForm(sl.forms.Form):
+class _ConvertForm(ui.forms.Form):
     title = tr(t"bot-submission-build-browse-convert-schematic = Other format or version")
 
-    format = sl.forms.ChoiceField(
+    format = ui.forms.ChoiceField(
         label=tr(t"bot-submission-build-browse-output-format = Output format"),
         description=tr(
             t"schematic-convert-format-help = litematic for Litematica; schem for WorldEdit; mcstructure for Bedrock."
         ),
         default=SchematicFormat.LITEMATIC,
         options=tuple(
-            sl.forms.ChoiceOption(file_format.value, file_format.value, file_format)
+            ui.forms.ChoiceOption(file_format.value, file_format.value, file_format)
             for file_format in WRITABLE_EXTENSIONS
         ),
     )
@@ -422,7 +423,7 @@ class _ConvertForm(sl.forms.Form):
 class _ConversionMaintenanceForm(_ConvertForm):
     title = tr(t"schematic-conversion-maintenance = Conversion maintenance")
 
-    data_version = sl.forms.IntField(
+    data_version = ui.forms.IntField(
         label=tr(t"schematic-world-format-version = World-format data version"),
         description=tr(
             t"schematic-world-format-help = Minecraft world-format number, such as 3953; this is not a database version ID."
@@ -431,7 +432,7 @@ class _ConversionMaintenanceForm(_ConvertForm):
     )
 
 
-def _video_failure_reason(error: str | None, *, expired: bool) -> sl.TextLike:
+def _video_failure_reason(error: str | None, *, expired: bool) -> ui.TextLike:
     if expired:
         return tr(t"schematic-video-expired = The stored video has expired. Request a new render.")
     match error:

@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 import pytest
 from whenever import Instant
 
-import squid_ui as sl
+import squid_ui as ui
 from squid.bot.submission.ui.drafts import (
     DraftEditorScreen,
 )
@@ -315,6 +315,6 @@ async def test_editors_change_answers_but_cannot_submit() -> None:
 
     overview = render_tree(editor)
     assert "The owner submits it." in "\n".join(texts(overview))
-    assert find(render_tree(owner), sl.semantic.Action, key="submit")
-    assert not find_all(overview, sl.semantic.Action, key="submit")
-    assert find(overview, sl.semantic.Action, key="editors")
+    assert find(render_tree(owner), ui.semantic.Action, key="submit")
+    assert not find_all(overview, ui.semantic.Action, key="submit")
+    assert find(overview, ui.semantic.Action, key="editors")

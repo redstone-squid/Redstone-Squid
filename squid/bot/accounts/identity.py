@@ -3,18 +3,18 @@
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-import squid_ui.ext.discord as sd
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import Actor, UserActor
+from squid_ui.ext.discord import ActionEvent, Request
 
 
-async def with_account(event: sd.ActionEvent, work: Callable[[sd.ActionEvent, int], Awaitable[None]]) -> None:
+async def with_account(event: ActionEvent, work: Callable[[ActionEvent, int], Awaitable[None]]) -> None:
     account_id = await ensure_account(event.context)
     await work(event, account_id)
 
 
 async def ensure_account(
-    request: sd.Request[Any, Any], *, resolve_actor: Callable[[], Awaitable[Actor]] | None = None
+    request: Request[Any, Any], *, resolve_actor: Callable[[], Awaitable[Actor]] | None = None
 ) -> int:
     """Resolve the acting Discord user's account for a requested operation."""
     if resolve_actor is None:

@@ -15,7 +15,7 @@ python -m pip install squid-ui-discord==0.1.0a1
 
 A `Screen` is a component that the Discord adapter can open as a message. Its
 `render()` method describes what the message should show using the current state.
-Declare values that can change with `sl.state()`. Each `Counter` gets its own count.
+Declare values that can change with `ui.state()`. Each `Counter` gets its own count.
 
 Save the following as `counter.py`.
 
@@ -26,32 +26,33 @@ import anyio
 import discord
 from discord.ext import commands
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
+from squid_ui.ext.discord import PressEvent, Request, Screen
 
 bot = commands.Bot(command_prefix="!", intents=discord.Intents.default())
 runtime = sd.install(bot)
 
 
-class Counter(sd.Screen):
-    count: int = sl.state(0)
+class Counter(Screen):
+    count: int = ui.state(0)
 
-    def render(self) -> sl.LayoutNode:
-        return sl.section(
-            sl.paragraph(f"Count: {self.count}"),
-            sl.action_row(
-                sl.action("Add", self.add, key="add"),
+    def render(self) -> ui.LayoutNode:
+        return ui.section(
+            ui.paragraph(f"Count: {self.count}"),
+            ui.action_row(
+                ui.action("Add", self.add, key="add"),
                 key="counter-actions",
             ),
             title="Counter",
         )
 
-    async def add(self, event: sd.PressEvent) -> None:
+    async def add(self, event: PressEvent) -> None:
         self.count += 1
 
 
 @sd.command()
-async def counter(request: sd.Request) -> Counter:
+async def counter(request: Request) -> Counter:
     return Counter()
 ```
 

@@ -7,18 +7,18 @@ from discord import app_commands
 from discord.ext import commands
 from discord.ext.commands import Context
 
-import squid_ui.ext.discord as sd
 from squid.bot.showcase.catalogue import CataloguePreview
 from squid.bot.showcase.review import Reviewer, ReviewerPanel, ReviewRoom, ReviewSummary
 from squid.bot.showcase.workbench import BuildInput, BuildPreview, Workbench
 from squid_i18n import tr
+from squid_ui.ext.discord import Cog, Presented
 from squid_ui.ext.discord.commands import to_locale_str
 
 if TYPE_CHECKING:
     import squid.bot.app
 
 
-class LayoutShowcaseCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
+class LayoutShowcaseCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     """Development previews and examples for Discord layouts."""
 
     @commands.hybrid_group(
@@ -54,7 +54,7 @@ class LayoutShowcaseCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             Workbench(draft),
             session_key=uuid.uuid4(),
         )
-        if isinstance(editor, sd.Presented):
+        if isinstance(editor, Presented):
             # The preview shares the editor's session and lifetime; it does not return a result.
             await request.respond(
                 BuildPreview(draft),
@@ -87,7 +87,7 @@ class LayoutShowcaseCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             ReviewSummary(room, ctx.author.id, mode),
             session_key=uuid.uuid4(),
         )
-        if isinstance(summary, sd.Presented):
+        if isinstance(summary, Presented):
             for seat in room.seats:
                 await request.respond(
                     ReviewerPanel(room, seat, simulated=True),

@@ -4,25 +4,25 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, override
 
-import squid_ui as sl
-import squid_ui.ext.discord as sd
-import squid_ui_widgets as sp
+import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import allows
 from squid.core.suggestions.application import Candidate, rank
 from squid.core.suggestions.application.ports import SuggestionAuthorizer
 from squid.core.suggestions.domain import SourceKind, Suggestion, SuggestionRequest
+from squid_ui.ext.discord import ActionEvent, PressEvent, Request, ResponseSpec, Screen, ScreenResultEvent, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
 
 
-type PickHandler = Callable[[sd.ActionEvent, Suggestion], Awaitable[None]]
+type PickHandler = Callable[[ActionEvent, Suggestion], Awaitable[None]]
 
 
 class RequestAuthorizer:
-    def __init__(self, request: sd.Request[Any, RedstoneSquid]) -> None:
+    def __init__(self, request: Request[Any, RedstoneSquid]) -> None:
         self.request = request
 
     async def allows(self, node: str) -> bool:
@@ -32,7 +32,7 @@ class RequestAuthorizer:
 class SuggestionSource:
     """Page a complete enumerable catalogue, or one explicitly bounded search result."""
 
-    capabilities = sl.sources.SourceCapabilities(backward=True, offsets=True, count=sl.sources.CountPrecision.EXACT)
+    capabilities = ui.sources.SourceCapabilities(backward=True, offsets=True, count=ui.sources.CountPrecision.EXACT)
 
     def __init__(
         self,
@@ -45,15 +45,15 @@ class SuggestionSource:
         self.authorizer = authorizer
         registry = client.current_application().suggestions.registry
         self.enumerable = registry.resolve(request.source).kind is SourceKind.ENUMERABLE
-        self._results: sl.sources.ListSource[Suggestion] | None = None
+        self._results: ui.sources.ListSource[Suggestion] | None = None
 
-    async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[Suggestion]:
+    async def fetch(self, position: ui.sources.Position, fetch_size: int) -> ui.sources.Batch[Suggestion]:
         if self._results is None:
             request = replace(self.request, limit=0, query="") if self.enumerable else self.request
             result = await self.client.application_for(request.viewer).suggestions.suggest(
                 request, authorizer=self.authorizer, raise_on_failure=True
             )
-            self._results = sl.sources.ListSource(
+            self._results = ui.sources.ListSource(
                 rank(self.request.query, (Candidate(item) for item in result.items), limit=len(result.items))
                 if self.enumerable
                 else result.items
@@ -61,17 +61,17 @@ class SuggestionSource:
         return self._results.window(position, fetch_size)
 
 
-class LookupScreen(sd.Screen[Suggestion]):
-    policy = sd.ResponseSpec(audience="personal", timeout=300, session=sd.SessionSpec("domain-lookup"))
+class LookupScreen(Screen[Suggestion]):
+    policy = ResponseSpec(audience="personal", timeout=300, session=SessionSpec("domain-lookup"))
 
     def __init__(
         self,
-        title: sl.TextLike,
+        title: ui.TextLike,
         client: RedstoneSquid,
         request: SuggestionRequest,
         authorizer: SuggestionAuthorizer,
         *,
-        confirm: sl.TextLike | None,
+        confirm: ui.TextLike | None,
     ) -> None:
         self.title = title
         self.confirm = confirm
@@ -81,14 +81,14 @@ class LookupScreen(sd.Screen[Suggestion]):
 
         initial = search("")
         self.bounded = not initial.enumerable
-        self.picker = sp.SearchPicker(
+        self.picker = widgets.SearchPicker(
             search,
             key="lookup",
             identity=lambda item: item.value,
             label=lambda item: item.label,
             description=lambda item: item.description,
             on_pick=self._picked,
-            pagination=sl.pages.auto(size=25),
+            pagination=ui.pages.auto(size=25),
             initial_source=initial,
             show_heading=False,
             show_query=True,
@@ -101,32 +101,32 @@ class LookupScreen(sd.Screen[Suggestion]):
         if session is not None and session.operation is not None:
             await session.operation.resolve()
 
-    async def _picked(self, event: sl.ActionEvent[Any], items: tuple[Suggestion, ...]) -> None:
+    async def _picked(self, event: ui.ActionEvent[Any], items: tuple[Suggestion, ...]) -> None:
         if self.confirm is None and items:
             self.complete(event, items[0])
 
-    async def _confirm(self, event: sd.PressEvent) -> None:
+    async def _confirm(self, event: PressEvent) -> None:
         if self.picker.picked:
             self.complete(event, self.picker.picked[0])
 
-    async def _cancel(self, event: sd.PressEvent) -> None:
+    async def _cancel(self, event: PressEvent) -> None:
         self.cancel(event)
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         help_text = (
-            (sl.note(tr(t"lookup-bounded = Up to 25 matches are shown. Search by name to narrow the results.")),)
+            (ui.note(tr(t"lookup-bounded = Up to 25 matches are shown. Search by name to narrow the results.")),)
             if self.bounded
             else ()
         )
         return (
-            sl.heading(self.title),
+            ui.heading(self.title),
             *help_text,
             self.picker,
-            sl.actions(
+            ui.actions(
                 self.confirm is not None
-                and sl.action(self.confirm, self._confirm, key="confirm", available=bool(self.picker.picked)),
-                sl.action(tr(t"lookup-cancel = Cancel"), self._cancel, key="cancel"),
+                and ui.action(self.confirm, self._confirm, key="confirm", available=bool(self.picker.picked)),
+                ui.action(tr(t"lookup-cancel = Cancel"), self._cancel, key="cancel"),
                 key="lookup-actions",
                 overflow="menu",
             ),
@@ -134,19 +134,19 @@ class LookupScreen(sd.Screen[Suggestion]):
 
 
 async def pick(
-    event: sd.ActionEvent[RedstoneSquid],
+    event: ActionEvent[RedstoneSquid],
     source: str,
-    title: sl.TextLike,
+    title: ui.TextLike,
     on_pick: PickHandler,
     *,
-    confirm: sl.TextLike | None = None,
+    confirm: ui.TextLike | None = None,
     context: Mapping[str, str] | None = None,
 ) -> None:
     """Return a choice to its parent. Supply a confirmation label when the choice commits a change."""
     request = event.context
     assert request.root is not None
     parent = request.root.component
-    assert isinstance(parent, sd.Screen)
+    assert isinstance(parent, Screen)
     viewer = await request.client.actors.resolve(request)
     source_context = dict(context or {})
     if viewer.guild_id is not None:
@@ -159,7 +159,7 @@ async def pick(
         confirm=confirm,
     )
 
-    async def selected(result: sd.ScreenResultEvent[Suggestion]) -> None:
+    async def selected(result: ScreenResultEvent[Suggestion]) -> None:
         await on_pick(result, result.value)
 
     await parent.open_child(event, child, on_result=selected)

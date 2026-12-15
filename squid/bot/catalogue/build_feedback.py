@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable, Iterator, Sequence
 from typing import Any, Self, cast, override
 
-import squid_ui as sl
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.app import RedstoneSquid
@@ -18,26 +18,27 @@ from squid.core.builds.models import Build
 from squid.core.reports.domain import ReportKind
 from squid.runtime import BotApplication
 from squid_i18n import Text
+from squid_ui.ext.discord import PressEvent, ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
 
-type _Node = sl.LayoutNode[ComponentsV2Target, AppRequest]
+type _Node = ui.LayoutNode[ComponentsV2Target, AppRequest]
 
 
 type Acting = Callable[[], Awaitable[BotApplication]]
 """Open the application acting as the screen's opener."""
 
 
-def feedback_actions(view: build.View) -> Iterator[sl.semantic.RoutedAction]:
+def feedback_actions(view: build.View) -> Iterator[ui.semantic.RoutedAction]:
     if not view.approved:
         return
-    yield sl.routed_action(
+    yield ui.routed_action(
         tr(t"build-post-versions = Versions"),
         BuildVersionsScreen.open.custom_id(build_id=view.id),
         key="versions",
     )
-    yield sl.routed_action(
+    yield ui.routed_action(
         tr(t"build-post-report = Report"),
         BuildReportScreen.open.custom_id(build_id=view.id),
         key="report",
@@ -61,11 +62,11 @@ async def _approved(queries: BuildQueryService, build_id: int) -> Build:
     return build
 
 
-class BuildReportScreen(sd.Screen[None, Any, RedstoneSquid]):
+class BuildReportScreen(Screen[None, Any, RedstoneSquid]):
     """Report a published build as wrong, opened from its post or catalogue page."""
 
-    policy = sd.ResponseSpec(audience="personal", timeout=600)
-    sent: bool = sl.state(False)
+    policy = ResponseSpec(audience="personal", timeout=600)
+    sent: bool = ui.state(False)
 
     def __init__(self, build: Build, acting: Acting) -> None:
         self.build = build
@@ -80,21 +81,21 @@ class BuildReportScreen(sd.Screen[None, Any, RedstoneSquid]):
     def render(self) -> tuple[_Node, ...]:
         if self.sent:
             return (
-                sl.status(
-                    tr(t"build-report-sent = Thanks. Moderators will look at your report."), tone=sl.Tone.SUCCESS
+                ui.status(
+                    tr(t"build-report-sent = Thanks. Moderators will look at your report."), tone=ui.Tone.SUCCESS
                 ),
             )
         title = build_label(self.build).resolve()
-        note = sl.forms.TextAreaField(
+        note = ui.forms.TextAreaField(
             key="note",
             label=tr(t"build-report-note = Anything moderators should know?"),
             required=False,
             maximum=2000,
         )
-        data = sl.forms.FormSpec(
+        data = ui.forms.FormSpec(
             tr(t"build-report-incorrect-data-title = Report incorrect data"),
             (
-                sl.forms.TextAreaField(
+                ui.forms.TextAreaField(
                     key="note",
                     label=tr(t"build-report-what-is-wrong = What is wrong?"),
                     description=tr(t"build-report-what-is-wrong-help = For example: the door is 3x3, not 2x2."),
@@ -102,14 +103,14 @@ class BuildReportScreen(sd.Screen[None, Any, RedstoneSquid]):
                 ),
             ),
         )
-        category = sl.forms.FormSpec(
+        category = ui.forms.FormSpec(
             tr(t"build-report-wrong-category-title = Report the wrong build kind"),
             (
-                sl.forms.ChoiceField[BuildCategory](
+                ui.forms.ChoiceField[BuildCategory](
                     key="category",
                     label=tr(t"build-report-category = Which build kind does it belong to?"),
                     options=tuple(
-                        sl.forms.ChoiceOption(c.value, c.value, c)
+                        ui.forms.ChoiceOption(c.value, c.value, c)
                         for c in BuildCategory
                         if c is not self.build.category
                     ),
@@ -117,67 +118,67 @@ class BuildReportScreen(sd.Screen[None, Any, RedstoneSquid]):
                 note,
             ),
         )
-        invalid = sl.forms.FormSpec(tr(t"build-report-invalid-title = Report a build that isn't real"), (note,))
+        invalid = ui.forms.FormSpec(tr(t"build-report-invalid-title = Report a build that isn't real"), (note,))
         return (
-            sl.heading(tr(t"build-report-heading = Report {title}")),
-            sl.paragraph(
+            ui.heading(tr(t"build-report-heading = Report {title}")),
+            ui.paragraph(
                 tr(
                     t"build-report-intro = What is wrong with this build? To say whether it works in a "
                     t"Minecraft release, use Versions instead."
                 )
             ),
-            sl.actions(
-                sl.form_trigger(
+            ui.actions(
+                ui.form_trigger(
                     tr(t"build-report-incorrect-data = Incorrect data"),
                     data,
                     key="incorrect-data",
                     on_submit=self._incorrect_data,
                 ),
-                sl.form_trigger(
+                ui.form_trigger(
                     tr(t"build-report-wrong-category = Wrong build kind"),
                     category,
                     key="wrong-category",
                     on_submit=self._wrong_category,
                 ),
-                sl.form_trigger(
+                ui.form_trigger(
                     tr(t"build-report-invalid = Not a real build"),
                     invalid,
                     key="invalid",
                     on_submit=self._invalid,
-                    tone=sl.Tone.DANGER,
+                    tone=ui.Tone.DANGER,
                 ),
                 key="report-kinds",
                 overflow="wrap",
             ),
         )
 
-    async def _incorrect_data(self, event: sl.SubmitEvent[Any]) -> None:
+    async def _incorrect_data(self, event: ui.SubmitEvent[Any]) -> None:
         await self._send(event, ReportKind.INCORRECT_DATA)
 
-    async def _wrong_category(self, event: sl.SubmitEvent[Any]) -> None:
+    async def _wrong_category(self, event: ui.SubmitEvent[Any]) -> None:
         await self._send(event, ReportKind.WRONG_CATEGORY, BuildCategory(str(event.values["category"])))
 
-    async def _invalid(self, event: sl.SubmitEvent[Any]) -> None:
+    async def _invalid(self, event: ui.SubmitEvent[Any]) -> None:
         await self._send(event, ReportKind.INVALID)
 
-    async def _send(self, event: sl.SubmitEvent[Any], kind: ReportKind, category: BuildCategory | None = None) -> None:
+    async def _send(self, event: ui.SubmitEvent[Any], kind: ReportKind, category: BuildCategory | None = None) -> None:
         assert self.build.id is not None
         reports = (await self.acting()).catalogue_reports
         await reports.submit(self.build.id, kind, note=cast(str | None, event.values.get("note")), category=category)
         self.sent = True
 
 
-class BuildVersionsScreen(sd.Screen[None, Any, RedstoneSquid]):
+class BuildVersionsScreen(Screen[None, Any, RedstoneSquid]):
     """Which releases a published build works in, and members' results waiting for confirmation.
 
     Anyone may add a result. The build's maintainers and moderators also settle waiting results.
     """
 
-    policy = sd.ResponseSpec(audience="personal", timeout=600)
-    build: Build = sl.state(opaque=True)
-    pending: Sequence[PendingVersionResults] = sl.state(opaque=True)
-    deciding: str | None = sl.state(None)
-    notice: Text | None = sl.state(None)
+    policy = ResponseSpec(audience="personal", timeout=600)
+    build: Build = ui.state(opaque=True)
+    pending: Sequence[PendingVersionResults] = ui.state(opaque=True)
+    deciding: str | None = ui.state(None)
+    notice: Text | None = ui.state(None)
 
     def __init__(
         self,
@@ -226,62 +227,62 @@ class BuildVersionsScreen(sd.Screen[None, Any, RedstoneSquid]):
         if fails:
             lines.append(tr(t"build-versions-fails = Does not work in: {fails}"))
         nodes: list[_Node] = [
-            sl.heading(tr(t"build-versions-heading = Versions of {title}")),
-            sl.paragraph(Text.join("\n", lines)),
+            ui.heading(tr(t"build-versions-heading = Versions of {title}")),
+            ui.paragraph(Text.join("\n", lines)),
         ]
         if self.notice is not None:
-            nodes.append(sl.status(self.notice))
+            nodes.append(ui.status(self.notice))
         if self.deciding is not None:
             selected = next((result for result in self.pending if result.version == self.deciding), None)
             if selected is not None:
-                nodes.append(sl.paragraph(_tally(selected)))
+                nodes.append(ui.paragraph(_tally(selected)))
             nodes.append(self._decision(self.deciding))
             return tuple(nodes)
         if self.pending:
-            tallies = sl.bullets(
-                *(sl.bullet(_tally(result), key=result.version) for result in self.pending),
+            tallies = ui.bullets(
+                *(ui.bullet(_tally(result), key=result.version) for result in self.pending),
                 key="pending",
             )
             nodes.append(
-                sl.section(
-                    sl.choices(
-                        *(sl.choice(result.version, key=result.version) for result in self.pending),
+                ui.section(
+                    ui.choices(
+                        *(ui.choice(result.version, key=result.version) for result in self.pending),
                         on_change=self._choose,
                         key="decide",
                         placeholder=tr(t"build-versions-choose = Confirm or reject results for a release"),
                     ).windowed(tallies)
                     if self.may_decide
                     else tallies,
-                    title=sl.heading(tr(t"build-versions-waiting = Waiting for confirmation")),
+                    title=ui.heading(tr(t"build-versions-waiting = Waiting for confirmation")),
                 )
             )
-        result = sl.forms.FormSpec(
+        result = ui.forms.FormSpec(
             tr(t"build-versions-add-title = Add a result"),
             (
-                sl.forms.TextField(
+                ui.forms.TextField(
                     key="version",
                     label=tr(t"build-versions-release = Minecraft release"),
                     description=tr(t"build-versions-release-help = For example 1.21.4, or Bedrock 1.21.50."),
                     maximum=80,
                 ),
-                sl.forms.ChoiceField[bool](
+                ui.forms.ChoiceField[bool](
                     key="works",
                     label=tr(t"build-versions-result = Does the build work there?"),
                     options=(
-                        sl.forms.ChoiceOption("works", tr(t"build-compatibility-works = Works"), value=True),
-                        sl.forms.ChoiceOption("fails", tr(t"build-compatibility-fails = Does not work"), value=False),
+                        ui.forms.ChoiceOption("works", tr(t"build-compatibility-works = Works"), value=True),
+                        ui.forms.ChoiceOption("fails", tr(t"build-compatibility-fails = Does not work"), value=False),
                     ),
                 ),
             ),
         )
         nodes.append(
-            sl.actions(
-                sl.form_trigger(
+            ui.actions(
+                ui.form_trigger(
                     tr(t"build-versions-add = Add a result"),
                     result,
                     key="add",
                     on_submit=self._add,
-                    emphasis=sl.semantic.Emphasis.STRONG,
+                    emphasis=ui.semantic.Emphasis.STRONG,
                 ),
                 key="version-actions",
                 overflow="wrap",
@@ -290,44 +291,44 @@ class BuildVersionsScreen(sd.Screen[None, Any, RedstoneSquid]):
         return tuple(nodes)
 
     def _decision(self, version: str) -> _Node:
-        def decide(*, compatible: bool | None) -> sl.semantic.Action:
-            async def pressed(_event: sd.PressEvent[RedstoneSquid]) -> None:
+        def decide(*, compatible: bool | None) -> ui.semantic.Action:
+            async def pressed(_event: PressEvent[RedstoneSquid]) -> None:
                 await self._settle(version, compatible)
 
             match compatible:
                 case True:
-                    label, key, tone = tr(t"build-versions-confirm-works = It works"), "works", sl.Tone.SUCCESS
+                    label, key, tone = tr(t"build-versions-confirm-works = It works"), "works", ui.Tone.SUCCESS
                 case False:
-                    label, key, tone = tr(t"build-versions-confirm-fails = It does not work"), "fails", sl.Tone.DANGER
+                    label, key, tone = tr(t"build-versions-confirm-fails = It does not work"), "fails", ui.Tone.DANGER
                 case None:
-                    label, key, tone = tr(t"build-versions-reject = Reject all"), "reject", sl.Tone.NEUTRAL
-            return sl.action(label, sd.on_press(pressed), key=key, tone=tone)
+                    label, key, tone = tr(t"build-versions-reject = Reject all"), "reject", ui.Tone.NEUTRAL
+            return ui.action(label, sd.on_press(pressed), key=key, tone=tone)
 
-        return sl.stack(
-            sl.paragraph(
+        return ui.stack(
+            ui.paragraph(
                 tr(
                     t"build-versions-decide = What is true for {version}? Results that agree are confirmed "
                     t"and the rest are rejected."
                 )
             ),
-            sl.actions(
+            ui.actions(
                 decide(compatible=True),
                 decide(compatible=False),
                 decide(compatible=None),
-                sl.action(tr(t"build-versions-cancel = Cancel"), self._cancel, key="cancel"),
+                ui.action(tr(t"build-versions-cancel = Cancel"), self._cancel, key="cancel"),
                 key="decision",
                 overflow="wrap",
             ),
         )
 
-    async def _choose(self, event: sl.ChoiceEvent) -> None:
+    async def _choose(self, event: ui.ChoiceEvent) -> None:
         self.deciding = event.selected[0]
         self.notice = None
 
-    async def _cancel(self, _event: sl.PressEvent) -> None:
+    async def _cancel(self, _event: ui.PressEvent) -> None:
         self.deciding = None
 
-    async def _add(self, event: sl.SubmitEvent[Any]) -> None:
+    async def _add(self, event: ui.SubmitEvent[Any]) -> None:
         assert self.build.id is not None
         counted = await (await self.acting()).build_compatibility.report(
             self.build.id, str(event.values["version"]), compatible=event.values["works"] is True
