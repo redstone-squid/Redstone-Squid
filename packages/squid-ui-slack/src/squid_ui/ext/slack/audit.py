@@ -5,6 +5,7 @@ offer whose blocks caused it, validation rejects a built body that has any, and 
 renderers refuse to draw one. The audit reports problems and repairs nothing.
 """
 
+import hashlib
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, time
@@ -42,6 +43,25 @@ class InvalidShape:
 
 
 type Problem = LimitExceeded | InvalidShape
+
+
+def action_id(value: scene.SlackElement, index: int = 0) -> str:
+    """Resolve the identifier Slack receives, including buttons without a callback."""
+    if isinstance(value, scene.SlackButton | scene.SlackSelect):
+        if value.action is not None:
+            return value.action.action
+        if value.route is not None:
+            return value.route.route_id
+    if isinstance(value, scene.SlackButton):
+        if value.url is not None:
+            prefix, destination = "url", value.url
+        else:
+            assert value.asset is not None
+            prefix, destination = "asset", value.asset.key
+        digest = hashlib.blake2s(destination.encode(), digest_size=12).hexdigest()
+        return f"squid:{prefix}:{digest}:{index}"
+    assert value.action_id is not None
+    return value.action_id
 
 
 class BlockAudit:
@@ -91,7 +111,15 @@ class BlockAudit:
         self.length("option.value", value.value, components.option_value, required=True)
         self.plain("option.description", value.description, components.option_description)
 
-    def element(self, value: scene.SlackElement) -> None:
+    def actions(self, elements: Iterable[scene.SlackElement]) -> None:
+        identifiers: set[str] = set()
+        for index, value in enumerate(elements):
+            identifier = self.element(value, index)
+            if identifier in identifiers:
+                self.shape(f"Slack action ID {identifier!r} occurs twice in one block")
+            identifiers.add(identifier)
+
+    def element(self, value: scene.SlackElement, index: int = 0) -> str:
         components = self.limits.components
         match value:
             case scene.SlackButton():
@@ -102,13 +130,6 @@ class BlockAudit:
                     self.length("button.url", value.url, components.url)
                     if http_url(value.url) is None:
                         self.shape("Slack URL buttons require an absolute HTTP or HTTPS URL")
-                identifier = (
-                    value.action.action
-                    if value.action is not None
-                    else value.route.route_id
-                    if value.route is not None
-                    else None
-                )
             case scene.SlackSelect():
                 self.plain("select.placeholder", value.placeholder, components.placeholder)
                 if value.minimum < 0 or value.maximum < max(1, value.minimum):
@@ -121,17 +142,9 @@ class BlockAudit:
                 self.count("select.options", len(value.options), components.select_options)
                 if value.kind is scene.SlackSelectKind.STATIC:
                     self.choices(value.options, value.initial_values)
-                identifier = (
-                    value.action.action
-                    if value.action is not None
-                    else value.route.route_id
-                    if value.route is not None
-                    else value.action_id
-                )
             case scene.SlackTextInput() | scene.SlackNumberInput() | scene.SlackDatePicker() | scene.SlackTimePicker():
                 self.plain("input.placeholder", value.placeholder, components.placeholder)
                 self.input_value(value)
-                identifier = value.action_id
             case scene.SlackCheckboxes() | scene.SlackRadioButtons():
                 if not value.options:
                     self.shape("Slack checkbox and radio groups need an option")
@@ -142,9 +155,9 @@ class BlockAudit:
                     else (() if value.initial_value is None else (value.initial_value,))
                 )
                 self.choices(value.options, selected)
-                identifier = value.action_id
-        if identifier is not None:
-            self.length("action.id", identifier, components.action_id, required=True)
+        identifier = action_id(value, index)
+        self.length("action.id", identifier, components.action_id, required=True)
+        return identifier
 
     def input_value(
         self, value: scene.SlackTextInput | scene.SlackNumberInput | scene.SlackDatePicker | scene.SlackTimePicker
@@ -213,8 +226,7 @@ class BlockAudit:
                 self.count("actions.elements", len(elements), components.actions_elements)
                 if block_id is not None:
                     self.length("block.id", block_id, components.block_id, required=True)
-                for element in elements:
-                    self.element(element)
+                self.actions(elements)
             case scene.SlackInput(block_id=block_id, label=label, element=element, hint=hint):
                 self.length("block.id", block_id, components.block_id, required=True)
                 self.plain("input.label", label, INPUT_TEXT_LIMIT)
@@ -241,8 +253,7 @@ class BlockAudit:
                     self.length("card.title", title.content, components.card_title)
                 if description is not None:
                     self.length("card.body", description.content, components.card_body)
-                for action in actions:
-                    self.element(action)
+                self.actions(actions)
             case scene.SlackCarousel(cards=cards):
                 if not cards:
                     self.shape("Slack carousel needs a card")

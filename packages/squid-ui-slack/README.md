@@ -27,5 +27,5 @@ await client.chat_postMessage(channel=channel_id, **payload.to_kwargs())
 ```
 
 `ModalRenderer` and `HomeRenderer` return `slack_sdk.models.views.View` objects suitable for
-`views_open` and `views_publish`. Public asset URLs come from an injected resolver; this package
-never uploads files.
+`views_open` and `views_publish`. For downloads, all three renderers try `asset_resolver` first,
+then a `StoredAsset` in the supplied plan. Supply public HTTPS URLs. This package never uploads files.

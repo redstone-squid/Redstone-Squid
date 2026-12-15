@@ -9,7 +9,6 @@ Asset URLs must already be published by the host. Resolution checks URL syntax,
 not public reachability, and does not upload asset bytes.
 """
 
-import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, TypedDict, override
@@ -61,6 +60,7 @@ from squid_ui.ext.slack.adapter import (
     SlackSdkProfile,
     require_slack_sdk_capability,
 )
+from squid_ui.ext.slack.audit import action_id
 from squid_ui.ext.slack.surfaces import HomeSurface, MessageSurface, ModalSurface, SlackSurface
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AssetResolver, Renderer
@@ -105,12 +105,6 @@ def _text(value: scene.SlackText) -> SdkText:
 def _plain(value: scene.SlackText) -> PlainTextObject:
     """Draw text for a Slack field restricted to ``plain_text``."""
     return PlainTextObject(text=value.content, emoji=value.emoji)
-
-
-def _generated_action_id(prefix: str, value: str, index: int) -> str:
-    """Distinguish repeated destinations within a block without changing callback IDs."""
-    digest = hashlib.blake2s(value.encode(), digest_size=12).hexdigest()
-    return f"squid:{prefix}:{digest}:{index}"
 
 
 class _Drawer:
@@ -280,19 +274,11 @@ class _Drawer:
 
     def button(self, value: scene.SlackButton, index: int) -> ButtonElement:
         """Draw one button and resolve its external destination if present."""
-        action_id = _action_id(value)
-        url: str | None = None
-        if action_id is None and value.url is not None:
-            action_id = _generated_action_id("url", value.url, index)
-            url = value.url
-        elif action_id is None:
-            assert value.asset is not None
-            action_id = _generated_action_id("asset", value.asset.key, index)
-            url = self.resolve_asset(value.asset)
+        url = value.url if value.asset is None else self.resolve_asset(value.asset)
         style = None if value.style is scene.SlackButtonStyle.DEFAULT else value.style.value
         return ButtonElement(
             text=_plain(value.label),
-            action_id=action_id,
+            action_id=action_id(value, index),
             url=url,
             value=value.value,
             style=style,
@@ -300,14 +286,13 @@ class _Drawer:
 
     def select(self, value: scene.SlackSelect) -> InputInteractiveElement:
         """Draw one static, user, or conversation selector."""
-        action_id = _action_id(value)
-        assert action_id is not None
+        identifier = action_id(value)
         placeholder = None if value.placeholder is None else _plain(value.placeholder)
         if value.kind is scene.SlackSelectKind.STATIC:
-            return self._static_select(value, action_id, placeholder)
+            return self._static_select(value, identifier, placeholder)
         if value.kind is scene.SlackSelectKind.USERS:
-            return self._user_select(value, action_id, placeholder)
-        return self._conversation_select(value, action_id, placeholder)
+            return self._user_select(value, identifier, placeholder)
+        return self._conversation_select(value, identifier, placeholder)
 
     def _static_select(
         self, value: scene.SlackSelect, action_id: str, placeholder: PlainTextObject | None
@@ -453,15 +438,6 @@ def _validate_sdk(value: Block | View) -> None:
     except (SlackObjectFormationError, TypeError, ValueError) as error:
         message = f"Slack SDK rejected planned Block Kit: {error}"
         raise DrawInvariantError(message) from error
-
-
-def _action_id(value: scene.SlackButton | scene.SlackSelect) -> str | None:
-    """Return the portable action identity carried by a control, if any."""
-    if value.action is not None:
-        return value.action.action
-    if value.route is not None:
-        return value.route.route_id
-    return value.action_id if isinstance(value, scene.SlackSelect) else None
 
 
 def _audit[BodyT: scene.SlackBody](surface: SlackSurface[BodyT], body: BodyT) -> None:

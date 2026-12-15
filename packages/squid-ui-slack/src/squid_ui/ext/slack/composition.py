@@ -12,7 +12,7 @@ from squid_ui.content.entity import ConversationType, EntityType
 from squid_ui.content.text import resolve_text
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.slack import scene
-from squid_ui.ext.slack.audit import BlockAudit, LimitExceeded, Problem, block_texts
+from squid_ui.ext.slack.audit import BlockAudit, LimitExceeded, Problem, action_id, block_texts
 from squid_ui.ext.slack.limits import SlackAxis
 from squid_ui.ext.slack.surfaces import SlackSurface
 from squid_ui.palette import ActionStyle
@@ -391,25 +391,34 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                     start = len(prepared_blocks)
                     packed: list[scene.SlackBlock] = []
                     pending: list[scene.SlackButton | scene.SlackSelect] = []
+                    identifiers: set[str] = set()
                     size = limits.components.actions_elements
 
                     def flush() -> None:
                         if pending:
                             packed.append(scene.SlackActions(tuple(pending)))
                             pending.clear()
+                            identifiers.clear()
 
                     for child in part.children:
                         before = len(prepared_blocks)
                         visit(child)
-                        if isinstance(child.offer.payload, ControlRealization):
-                            for block in prepared_blocks[before:]:
-                                if isinstance(block, scene.SlackActions):
-                                    pending.extend(block.elements)
-                            if len(pending) == size:
+                        for block in prepared_blocks[before:]:
+                            if not isinstance(child.offer.payload, ControlRealization) or not isinstance(
+                                block, scene.SlackActions
+                            ):
                                 flush()
-                        else:
-                            flush()
-                            packed.extend(prepared_blocks[before:])
+                                packed.append(block)
+                                continue
+                            for element in block.elements:
+                                identifier = action_id(element, len(pending))
+                                if identifier in identifiers:
+                                    flush()
+                                    identifier = action_id(element)
+                                identifiers.add(identifier)
+                                pending.append(element)
+                                if len(pending) == size:
+                                    flush()
                     flush()
                     prepared_blocks[start:] = packed
                 case RowRealization():
@@ -419,26 +428,17 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                     group = prepared_blocks[start:]
                     if any(not isinstance(block, scene.SlackActions) for block in group):
                         violations.append(UnsupportedCapability(identity, "non-button Slack action group"))
-                    else:
+                    elif group:
                         elements = tuple(
                             element
                             for block in group
                             if isinstance(block, scene.SlackActions)
                             for element in block.elements
                         )
-                        # A row must stay one row; plain actions may wrap.
-                        if (
-                            isinstance(part.offer.payload, RowRealization)
-                            and len(elements) > limits.components.actions_elements
-                        ):
-                            violations.append(
-                                LocalCapacityExceeded(
-                                    identity, "actions.elements", len(elements), limits.components.actions_elements
-                                )
-                            )
-                        size = max(1, limits.components.actions_elements)
-                        packed = [scene.SlackActions(elements[i : i + size]) for i in range(0, len(elements), size)]
-                        prepared_blocks[start:] = packed
+                        # A fixed row cannot wrap. Audit the combined block as well as each control.
+                        row = scene.SlackActions(elements)
+                        violations.extend(_attributed(identity, BlockAudit(limits).blocks((row,))))
+                        prepared_blocks[start:] = [row]
                 case DownloadRealization() as download:
                     label = text(download.label or resolve_text(context.chrome.download, context.localization).nodes)
                     if download.spoiler:
