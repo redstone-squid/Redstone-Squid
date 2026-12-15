@@ -21,7 +21,35 @@ function searchResults(): SearchResultPage {
     prev: null,
     counts: { all: 3, builds: 1, records: 1, metadata: 1 },
     items: [
-      { score: 1, build },
+      {
+        score: 1,
+        build,
+        evidence: [
+          {
+            field: "creator",
+            text: "红石猫",
+            spans: [[0, 2]],
+            query_term: "红石",
+            method: "substring",
+          },
+          {
+            field: "title",
+            text: "🤖 ５×５无缝活塞门",
+            spans: [[7, 10]],
+            query_term: "活塞门",
+            method: "substring",
+            locale: "zh-CN",
+          },
+          {
+            field: "restriction",
+            text: "Seamless",
+            spans: [[0, 8]],
+            query_term: "seemless",
+            method: "fuzzy",
+            close: true,
+          },
+        ],
+      },
       {
         score: 1,
         record: { ...record, build_id: build.id, metrics: record.metrics ?? {} },
@@ -54,6 +82,15 @@ it("changes search scope, keeps the query and drops the old page", () => {
   render(SearchPage, { ...props, results: searchResults() });
   const list = screen.getByRole("list", { name: m.searchResults() });
   expect(list.children).toHaveLength(3);
+  const [build] = within(list).getAllByRole("listitem");
+  if (!build) throw new Error("Missing build search result.");
+  expect(
+    within(build)
+      .getAllByRole("mark")
+      .map((mark) => mark.textContent),
+  ).toEqual(["红石", "活塞门", "Seamless"]);
+  expect(within(build).getByText("活塞门").closest("[lang]")).toHaveAttribute("lang", "zh-CN");
+  expect(build).toHaveTextContent("seemless → Seamless");
   expect(within(list).getByRole("link", { name: "Seamless" })).toHaveAttribute(
     "href",
     "/tags/seamless",

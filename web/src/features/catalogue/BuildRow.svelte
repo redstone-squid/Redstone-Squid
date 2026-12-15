@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import BuildLabel from "./BuildLabel.svelte";
   import type { PublicBuildSummary } from "@/generated/types.gen";
   import { durationText } from "@/locales/durations";
@@ -18,10 +19,12 @@
    */
   type Props = {
     build: PublicBuildSummary;
+    highlight?: Snippet<[string, string]>;
+    children?: Snippet;
     missingFacts?: string[];
     density?: "comfortable" | "compact";
   };
-  let { build, missingFacts = [], density = "comfortable" }: Props = $props();
+  let { build, missingFacts = [], density = "comfortable", highlight, children }: Props = $props();
   const volume = $derived(catalogueVolume(build));
   const facts = $derived([
     ...(Object.values(build.dimensions).some((axis) => axis !== null)
@@ -40,7 +43,7 @@
 </script>
 
 <ListItem href={buildHref(build.id)} {density}>
-  {#snippet title()}<BuildLabel {build} />{/snippet}
+  {#snippet title()}<BuildLabel {build} {highlight} />{/snippet}
   {#snippet leading()}
     <BuildPreview
       href={buildHref(build.id)}
@@ -49,9 +52,10 @@
       class={density === "compact" ? "size-10 rounded-xs" : "w-24 rounded-xs"}
     />
   {/snippet}
-  {#if build.creators.length > 0}<CreatorLinks creators={build.creators} />{/if}
+  {#if build.creators.length > 0}<CreatorLinks creators={build.creators} {highlight} />{/if}
   {#if density === "comfortable"}<MetaList size="xs" items={facts} />{/if}
   {#if missingFacts.length > 0}
     <Text size="sm" tone="warning">{m.buildMissingFacts({ facts: formatList(missingFacts) })}</Text>
   {/if}
+  {@render children?.()}
 </ListItem>

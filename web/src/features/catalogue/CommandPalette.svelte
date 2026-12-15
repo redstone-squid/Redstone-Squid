@@ -5,11 +5,9 @@
   import { Debounced } from "runed";
   import { unwrap } from "@/api-client/api-error";
   import { BrowserApi } from "@/api-client/mutation";
-  import BuildRow from "./BuildRow.svelte";
-  import RecordRow from "./RecordRow.svelte";
+  import SearchResultRow from "./SearchResultRow.svelte";
   import { metadataHref, recordHref } from "./presentation";
   import { searchExecute } from "@/generated/sdk.gen";
-  import ListItem from "@/ui/data/ListItem.svelte";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Link from "@/ui/content/Link.svelte";
@@ -141,13 +139,7 @@
       {#if showHits}
         <List label={m.searchTitle()} surface={false}>
           {#each hits as hit ("build" in hit ? `build:${hit.build.id}` : "record" in hit ? recordHref(hit.record) : hit.metadata.id)}
-            {#if "build" in hit}
-              <BuildRow build={hit.build} density="compact" />
-            {:else if "record" in hit}
-              <RecordRow record={hit.record} />
-            {:else}
-              <ListItem href={metadataHref(hit.metadata)} title={hit.metadata.title} />
-            {/if}
+            <SearchResultRow {hit} compact />
           {/each}
         </List>
         <Link href={seeAllHref}>{m.commandPaletteSeeAll({ query: query.current })}</Link>

@@ -1,15 +1,23 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import type {
     CatalogueName,
     RecordCriterion,
     RecordHolderSummary,
     RecordMetric,
   } from "@/generated/types.gen";
-  import { formatList } from "@/locales/format";
+  import * as m from "@/locales/messages.gen";
+  import Text from "@/ui/content/Text.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
   import BuildPreview from "./BuildPreview.svelte";
-  import { buildName, holderBuild, recordHref, recordMeasurements } from "./presentation";
+  import {
+    buildName,
+    HOLDER_LIMIT,
+    holderBuild,
+    recordHref,
+    recordMeasurements,
+  } from "./presentation";
   import type { Edition } from "./records-route";
 
   /**
@@ -17,6 +25,8 @@
    * names, and the headline number when there are metrics.
    */
   type Props = {
+    highlight?: Snippet<[string, string, number?]>;
+    children?: Snippet;
     record: {
       record_id: number;
       catalogue_name: CatalogueName;
@@ -28,15 +38,12 @@
       release?: { version_id: number } | null;
     };
   };
-  let { record }: Props = $props();
+  let { record, highlight, children }: Props = $props();
   const holders = $derived(record.holders ?? []);
   const measurements = $derived(
     record.criterion === undefined
       ? []
       : recordMeasurements({ criterion: record.criterion, metrics: record.metrics }).slice(0, 1),
-  );
-  const description = $derived(
-    holders.length > 0 ? formatList(holders.map((holder) => buildName(holder))) : undefined,
   );
 </script>
 
@@ -50,9 +57,27 @@
 {/snippet}
 
 <ListItem
-  title={record.catalogue_name.inline}
   href={recordHref(record)}
-  {description}
   leading={holders.length > 0 ? thumbnail : undefined}
   trailing={measurements.length > 0 ? headline : undefined}
-/>
+>
+  {#snippet title()}
+    {#if highlight}{@render highlight(record.catalogue_name.inline, "title")}{:else}{record
+        .catalogue_name.inline}{/if}
+  {/snippet}
+  {#each holders.slice(0, HOLDER_LIMIT) as holder (holder.build_id)}
+    <Text size="sm" tone="muted">
+      {#if highlight}{@render highlight(
+          buildName(holder),
+          "holder_title",
+          holder.build_id,
+        )}{:else}{buildName(holder)}{/if}
+    </Text>
+  {/each}
+  {#if holders.length > HOLDER_LIMIT}
+    <Text size="sm" tone="muted"
+      >{m.recordMoreHolders({ count: holders.length - HOLDER_LIMIT })}</Text
+    >
+  {/if}
+  {@render children?.()}
+</ListItem>

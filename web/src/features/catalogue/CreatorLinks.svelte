@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import type { PublicBuildCreator } from "@/generated/types.gen";
   import { formatListParts } from "@/locales/format";
   import Link from "@/ui/content/Link.svelte";
@@ -10,8 +11,9 @@
     creators: Pick<PublicBuildCreator, "name" | "account_id">[];
     as?: "p" | "span";
     size?: "xs" | "sm";
+    highlight?: Snippet<[string, string]>;
   };
-  let { creators, as = "p", size = "sm" }: Props = $props();
+  let { creators, as = "p", size = "sm", highlight }: Props = $props();
   const parts = $derived.by(() => {
     let next = 0;
     return formatListParts(creators.map((creator) => creator.name)).map((part) =>
@@ -26,6 +28,7 @@
   {#each parts as part, index (index)}{#if part.creator}<Link
         href={creatorHref(part.creator)}
         hoverCard={linkPreview.creator(part.creator)}
-        variant="subtle">{part.value}</Link
+        variant="subtle"
+        >{#if highlight}{@render highlight(part.value, "creator")}{:else}{part.value}{/if}</Link
       >{:else}{part.value}{/if}{/each}
 </Text>

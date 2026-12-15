@@ -668,8 +668,8 @@ def _match_note(hit: SearchHit, shared_filters: frozenset[tuple[str, str]]) -> T
     ):
         visible.add(("base_title", hit.criterion.value))
 
-    def preference(match: FieldMatch) -> tuple[bool, bool, bool]:
-        return match.close, (match.field, match.text) not in visible, match.holder_build_id is None
+    def preference(match: FieldMatch) -> tuple[float, bool, bool]:
+        return -match.quality, (match.field, match.text) not in visible, match.holder_build_id is None
 
     # A translated label, its full title and the original title may all match one clue.
     selected: dict[str, FieldMatch] = {}

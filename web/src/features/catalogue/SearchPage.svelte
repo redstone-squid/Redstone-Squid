@@ -1,16 +1,12 @@
 <script lang="ts">
   import Search from "@lucide/svelte/icons/search";
   import SearchX from "@lucide/svelte/icons/search-x";
-  import BuildRow from "./BuildRow.svelte";
-  import RecordRow from "./RecordRow.svelte";
-  import { metadataHref, recordHref } from "./presentation";
+  import SearchResultRow from "./SearchResultRow.svelte";
+  import { recordHref } from "./presentation";
   import type { BaselineRestriction, SearchResultPage } from "@/generated/types.gen";
-  import { searchFieldLabel } from "@/locales/vocabulary.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
-  import Text from "@/ui/content/Text.svelte";
   import List from "@/ui/data/List.svelte";
-  import ListItem from "@/ui/data/ListItem.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Pagination from "@/ui/navigation/Pagination.svelte";
@@ -45,9 +41,6 @@
     builds: m.navBuilds,
     records: m.navRecords,
   } satisfies Record<SearchPageScope, () => string>;
-  // A tag, creator, or version hit is labelled with the field that filters by it. Showcase
-  // tags are queried as `tag:`.
-  const metadataKind = (kind: string) => searchFieldLabel(kind === "showcase" ? "tag" : kind);
   const tabs = $derived(
     SEARCH_SCOPES.map((value) => {
       const count = results?.counts?.[value];
@@ -84,20 +77,7 @@
         {#snippet cards()}
           <List label={m.searchResults()}>
             {#each results.items as item ("build" in item ? `build:${item.build.id}` : "record" in item ? recordHref(item.record) : item.metadata.id)}
-              {#if "build" in item}
-                <BuildRow build={item.build} />
-              {:else if "record" in item}
-                <RecordRow record={item.record} />
-              {:else}
-                {@const kind = metadataKind(item.metadata.metadata_kind)}
-                <ListItem
-                  href={metadataHref(item.metadata)}
-                  title={item.metadata.title}
-                  description={item.metadata.description ?? undefined}
-                >
-                  {#if kind !== undefined}<Text size="xs" tone="muted">{kind}</Text>{/if}
-                </ListItem>
-              {/if}
+              <SearchResultRow hit={item} />
             {/each}
           </List>
         {/snippet}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import * as m from "@/locales/messages.gen";
   import { buildLabelParts } from "./presentation";
 
@@ -10,18 +11,23 @@
     build,
     formal = false,
     subtitle = true,
+    highlight,
   }: {
     build: Parameters<typeof buildLabelParts>[0];
     formal?: boolean;
     subtitle?: boolean;
+    highlight?: Snippet<[string, string]>;
   } = $props();
   const label = $derived(buildLabelParts(build, formal));
 </script>
 
-{label.title}{#if label.needsVerification}&nbsp;<span
+{#if highlight}{@render highlight(
+    label.title,
+    build.given_name == null ? "title" : "name",
+  )}{:else}{label.title}{/if}{#if label.needsVerification}&nbsp;<span
     role="img"
     aria-label={m.buildImportNeedsVerification()}
     title={m.buildImportNeedsVerification()}>🤖</span
   >{/if}{#if subtitle && label.subtitle}<span class="block text-sm font-normal text-fg-muted"
-    >{label.subtitle}</span
+    >{#if highlight}{@render highlight(label.subtitle, "title")}{:else}{label.subtitle}{/if}</span
   >{/if}
