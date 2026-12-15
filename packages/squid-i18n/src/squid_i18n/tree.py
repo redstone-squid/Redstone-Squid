@@ -94,7 +94,9 @@ def _parse(parts: tuple[str | Node, ...]) -> tuple[Node, ...]:
                 )
                 roots = parent
                 continue
-            if token.type == "text":
+            # Older markdown-it-py leaves decoded entities and escapes as
+            # text_special tokens inside image descriptions.
+            if token.type in {"text", "text_special"}:
                 roots.extend(substitute(token.content))
             else:
                 children = freeze(token.children) if token.children is not None else ()
@@ -143,6 +145,14 @@ def _destination_nodes(
 ) -> tuple[Node, ...]:
     result: list[Node] = []
     for node in nodes:
+        if node.kind == "image":
+            # mdformat's image renderer drops code spans and hard breaks,
+            # and leaves literal brackets unescaped. An image is a link
+            # prefixed with !, so use the ordinary link renderer for its label.
+            attrs = dict(node.attrs)
+            attrs["href"] = attrs.pop("src")
+            result.append(Node("html_inline", "!"))
+            node = Node("link", children=node.children, tag="a", attrs=tuple(attrs.items()))
         if node.kind == "mention":
             prefix = {"user": "@", "role": "@&", "channel": "#"}[dict(node.attrs)["kind"]]
             node = Node("html_inline", f"<{prefix}{node.content}>") if discord else literal(plain(node))
