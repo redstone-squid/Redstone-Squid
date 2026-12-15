@@ -7,7 +7,7 @@ from squid_ui.authoring.semantic import Action, Status
 from squid_ui_widgets import testing as wt
 
 
-def _decision() -> sp.Decision:
+def _decision(*, layout: sp.DecisionLayout | None = None) -> sp.Decision:
     return sp.Decision(
         sl.paragraph("Delete this build?"),
         (
@@ -15,6 +15,7 @@ def _decision() -> sp.Decision:
             sp.DecisionOption("keep", "Keep"),
         ),
         key="delete-build",
+        layout=layout,
     )
 
 
@@ -31,13 +32,23 @@ def test_choosing_settles_the_decision_and_later_transitions_are_noops() -> None
 async def test_the_handler_receives_the_chosen_option_and_the_finish_action_ends_the_shell() -> None:
     seen: list[tuple[str, sp.DecisionState]] = []
 
+    def layout(controls: sp.DecisionControls) -> sl.DocumentLike:
+        if controls.selected is not None:
+            return sl.paragraph(controls.selected.label)
+        return sl.action_row(controls.choose("keep"), controls.choose("delete"))
+
     async def decided(event: sp.TransitionEvent[sp.DecisionState], key: str) -> None:
         seen.append((key, event.state))
 
-    harness = wt.driving(_decision().build_component(on_decide=decided, finish_on={"delete"}))
+    harness = wt.driving(_decision(layout=layout).build_component(on_decide=decided, finish_on={"delete"}))
+    assert harness.labels() == ["Keep", "Delete"]
+    late = harness.control("delete-build.keep")
 
     await harness.press("delete-build.delete")
+    await late.on_trigger(engine.press_event(responder=harness.responder))
 
+    assert harness.responder.acknowledged == 1
+    assert harness.texts() == ["Delete"]
     assert harness.state == sp.DecisionState("delete")
     assert seen == [("delete", sp.DecisionState("delete"))]
     assert harness.finished

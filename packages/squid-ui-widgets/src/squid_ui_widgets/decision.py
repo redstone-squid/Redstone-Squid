@@ -1,10 +1,11 @@
 """Choose one terminal option, with a helper for Confirm/Cancel prompts."""
 
-from collections.abc import Awaitable, Callable, Collection, Iterable
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import override
 
-from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, Emphasis, Tone
+from squid_ui.authoring.semantic import Action, ControlOverflow, DocumentLike, Emphasis, LayoutNode, RoutedAction, Tone
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import stack, status
@@ -34,6 +35,34 @@ class DecisionState:
 type DecisionHandler[ContextT = object] = Callable[[TransitionEvent[DecisionState, ContextT], str], Awaitable[None]]
 
 
+@dataclass(frozen=True, slots=True)
+class DecisionControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
+    """A prompt, its localized options and the verdict for this render."""
+
+    key: str
+    prompt: tuple[LayoutNode[RenderTargetT, ContextT], ...]
+    options: Mapping[str, DecisionOption]
+    selected: DecisionOption | None
+    _driver: MachineControls[RenderTargetT, ContextT]
+
+    def choose(self, key: str) -> Action[ContextT] | RoutedAction:
+        """Build one option through this decision's mounted or routed driver."""
+        option = self.options[key]
+        return self._driver.action(
+            option.label,
+            f"choose:{key}",
+            key=f"{self.key}.{key}",
+            tone=option.tone,
+            emphasis=option.emphasis,
+            available=self.selected is None,
+        )
+
+
+type DecisionLayout[RenderTargetT: RenderTarget = RenderTarget, ContextT = object] = Callable[
+    [DecisionControls[RenderTargetT, ContextT]], DocumentLike[RenderTargetT, ContextT]
+]
+
+
 class Decision[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
     """A pending prompt that becomes immutable after one valid choice."""
 
@@ -43,10 +72,12 @@ class Decision[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         options: Iterable[DecisionOption],
         *,
         key: str = "decision",
+        layout: DecisionLayout[RenderTargetT, ContextT] | None = None,
     ) -> None:
         self.key = require_key(key, name="Decision.key")
         self.prompt = normalize_content(prompt, name="Decision.prompt")
         self.options = tuple(options)
+        self.layout = layout
         keys = [option.key for option in self.options]
         if not self.options:
             message = "Decision needs at least one option"
@@ -102,33 +133,33 @@ class Decision[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         key = action.removeprefix("choose:")
         return DecisionState(key) if key in {option.key for option in self.options} else state
 
+    def controls(
+        self, state: DecisionState, controls: MachineControls[RenderTargetT, ContextT]
+    ) -> DecisionControls[RenderTargetT, ContextT]:
+        """Bind the current verdict and options to the supplied driver."""
+        options = MappingProxyType({option.key: option for option in self._options(controls)})
+        selected = options.get(state.decided) if state.decided is not None else None
+        if state.decided is not None and selected is None:
+            message = f"Unknown decision option {state.decided!r}"
+            raise ValueError(message)
+        return DecisionControls(self.key, controls.content(self.prompt), options, selected, controls)
+
     def render(
         self, state: DecisionState, controls: MachineControls[RenderTargetT, ContextT]
     ) -> DocumentLike[RenderTargetT, ContextT]:
-        """Replace the options with the verdict once the choice is final."""
-        options = self._options(controls)
-        if state.decided is not None:
-            selected = next((option for option in options if option.key == state.decided), None)
-            if selected is None:
-                message = f"Unknown decision option {state.decided!r}"
-                raise ValueError(message)
+        """Replace the options with the verdict unless a custom layout handles it."""
+        decision = self.controls(state, controls)
+        if self.layout is not None:
+            return self.layout(decision)
+        if (selected := decision.selected) is not None:
             return stack(
-                *controls.content(self.prompt),
+                *decision.prompt,
                 status(controls.chrome.decided(selected.label), tone=selected.tone),
             )
         return stack(
-            *controls.content(self.prompt),
+            *decision.prompt,
             build_actions(
-                *(
-                    controls.action(
-                        option.label,
-                        f"choose:{option.key}",
-                        key=f"{self.key}.{option.key}",
-                        tone=option.tone,
-                        emphasis=option.emphasis,
-                    )
-                    for option in options
-                ),
+                *(decision.choose(key) for key in decision.options),
                 key=f"{self.key}.options",
                 overflow=ControlOverflow.WRAP,
             ),
@@ -151,6 +182,7 @@ class _Confirmation[RenderTargetT: RenderTarget = RenderTarget, ContextT = objec
         confirm_label: TextLike | None,
         cancel_label: TextLike | None,
         tone: Tone | Role,
+        layout: DecisionLayout[RenderTargetT, ContextT] | None,
     ) -> None:
         confirm_label = None if confirm_label is None else Text(confirm_label)
         cancel_label = None if cancel_label is None else Text(cancel_label)
@@ -161,6 +193,7 @@ class _Confirmation[RenderTargetT: RenderTarget = RenderTarget, ContextT = objec
                 DecisionOption("cancel", cancel_label or "Cancel"),
             ),
             key=key,
+            layout=layout,
         )
         self.confirm_label = confirm_label
         self.cancel_label = cancel_label
@@ -188,6 +221,7 @@ def confirm[RenderTargetT: RenderTarget, ContextT = object](
     confirm_label: TextLike | None = None,
     cancel_label: TextLike | None = None,
     tone: Tone | Role = Tone.DANGER,
+    layout: DecisionLayout[RenderTargetT, ContextT] | None = None,
 ) -> ComponentDriver[DecisionState, RenderTargetT, ContextT]:
     """Build a two-option decision shell with confirm and cancel callbacks.
 
@@ -200,6 +234,7 @@ def confirm[RenderTargetT: RenderTarget, ContextT = object](
         confirm_label=confirm_label,
         cancel_label=cancel_label,
         tone=tone,
+        layout=layout,
     )
 
     async def decided(event: TransitionEvent[DecisionState, ContextT], chosen: str) -> None:

@@ -24,7 +24,15 @@ from squid_ui_widgets.collection import (
     CollectionState,
 )
 from squid_ui_widgets.commit import CommitMode
-from squid_ui_widgets.decision import Decision, DecisionHandler, DecisionOption, DecisionState, confirm
+from squid_ui_widgets.decision import (
+    Decision,
+    DecisionControls,
+    DecisionHandler,
+    DecisionLayout,
+    DecisionOption,
+    DecisionState,
+    confirm,
+)
 from squid_ui_widgets.drivers import (
     ComponentDriver,
     FormValues,
@@ -98,7 +106,9 @@ __all__ = [
     "CommitMode",
     "ComponentDriver",
     "Decision",
+    "DecisionControls",
     "DecisionHandler",
+    "DecisionLayout",
     "DecisionOption",
     "DecisionState",
     "Editor",
