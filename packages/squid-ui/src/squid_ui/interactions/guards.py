@@ -1,16 +1,11 @@
-"""Per-action admission: may *this* press execute right now?
+"""Decide whether a press may run now.
 
-Access policies (`sd.access`) answer who may interact with a message; guards answer
-whether one control may run this instant. They compose, and neither subsumes the other: a
-cooldown, a deadline, or a single privileged button on an otherwise public panel is a guard.
+Access policies govern the whole message. Guards govern individual actions,
+such as a cooldown or a privileged button on a public panel. Guards run only
+on dispatch. Use `available=` for render-time feedback.
 
-Guards never affect rendering. A denial is a private notice, because the framework cannot
-re-render a panel when a cooldown happens to expire; `available=` remains the render-time
-tool and the two are routinely used together.
-
-Admission has a third answer besides yes and no: *not yet — ask the actor*. A guard says
-that by returning a `Challenge`, and the press is dropped rather than parked; approving it
-starts a fresh one. See `docs/plans/squid-ui-redesign/64-challenged-admission.md`.
+Return `ledger.ask(Challenge(...))` to request confirmation. Approval starts
+a fresh admission pass and replays the questions the actor answered.
 """
 
 import asyncio
@@ -18,6 +13,7 @@ import math
 import time
 from bisect import bisect_right
 from collections.abc import Awaitable, Callable, Iterator
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -71,9 +67,8 @@ class ChallengeResolver(Protocol):
 class Challenge:
     """Admission deferred to the actor. Approval re-enters the same press from the top.
 
-    The core names *what to ask*; the frontend owns how it is shown and where the answer
-    runs. A mount with no challenge presenter configured treats a challenge as a programmer
-    error rather than silently admitting.
+    Return `ledger.ask(challenge)` from your guard so a matching approval
+    can be consumed on replay. The frontend must supply a challenge presenter.
     """
 
     ask: Callable[[ChallengeResolver], Component]
@@ -120,17 +115,24 @@ class _Staged:
     earlier cooldowns. Ordinary denials preserve earlier guards' writes.
     """
 
+    actor: str
     approvals: Iterator[Challenge]
+    token: object = field(default_factory=object)
     writes: dict[GuardKey[Any], Any] = field(default_factory=dict)
     cleared: set[GuardKey[Any]] = field(default_factory=set)
     cleared_all: bool = False
+
+
+# Nested checks may use other ledgers. Keep only tokens in inherited task
+# contexts so they cannot retain completed writes or challenge callbacks.
+_ADMISSIONS: ContextVar[tuple[object, ...]] = ContextVar("squid_ui_guard_admissions", default=())
 
 
 @dataclass(slots=True)
 class _LedgerState:
     entries: dict[GuardKey[Any], Any] = field(default_factory=dict)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-    owner: asyncio.Task[Any] | None = None
+    active: _Staged | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,7 +148,11 @@ class GuardLedger:
     action: str = ""
     now: Callable[[], float] = time.monotonic
     _state: _LedgerState = field(default_factory=_LedgerState, repr=False, compare=False)
-    _staged: _Staged | None = field(default=None, repr=False, compare=False)
+
+    @property
+    def _staged(self) -> _Staged | None:
+        active = self._state.active
+        return active if active is not None and active.token in _ADMISSIONS.get() else None
 
     def for_action(self, action: str) -> GuardLedger:
         """A view of this ledger scoped to one action key; the entries are shared."""
@@ -159,17 +165,17 @@ class GuardLedger:
         Release it before the host runs the handler or presents a challenge.
         """
         state = self._state
-        task = asyncio.current_task()
-        if self._staged is not None or (task is not None and task is state.owner):
+        if self._staged is not None:
             message = "an admission pass is already open. Compose guards with guard.admit(event, ledger)"
             raise RuntimeError(message)
         async with state.lock:
-            staged = _Staged(iter(approvals))
-            state.owner = task
+            staged = _Staged(event.actor.id, iter(approvals))
+            state.active = staged
             try:
-                decision = await guard.admit(event, replace(self, _staged=staged))
+                with _ADMISSIONS.set((*_ADMISSIONS.get(), staged.token)):
+                    decision = await guard.admit(event, self)
             finally:
-                state.owner = None
+                state.active = None
             if isinstance(decision, Challenge):
                 return decision
             if staged.cleared_all:
@@ -185,7 +191,7 @@ class GuardLedger:
         Use a stable callable for Challenge.ask so a replay can identify the
         same question even when an earlier predicate takes a different branch.
         """
-        if self._staged is not None and any(previous == challenge for previous in self._staged.approvals):
+        if (staged := self._staged) is not None and any(previous == challenge for previous in staged.approvals):
             return ADMIT
         return challenge
 
@@ -194,11 +200,18 @@ class GuardLedger:
         kind: GuardKind[ValueT],
         *,
         per: GuardScope = GuardScope.ACTOR,
-        actor: str = "",
+        actor: str | None = None,
         key: str | None = None,
     ) -> GuardKey[ValueT]:
-        """Where one guard kind's value lives for this action, scoped as `per` says."""
-        return GuardKey(self.action if key is None else key, kind, actor if per is GuardScope.ACTOR else None)
+        """Address a guard value. Actor scope defaults to the actor being checked."""
+        if per is GuardScope.MOUNT:
+            actor = None
+        elif actor is None:
+            if (staged := self._staged) is None:
+                message = "an actor-scoped bucket needs an explicit actor outside admission"
+                raise ValueError(message)
+            actor = staged.actor
+        return GuardKey(self.action if key is None else key, kind, actor)
 
     # The `None` case comes first because it is the narrower one: `default: ValueT` also admits
     # `None` whenever the key's value type does, which would make this second overload dead.
