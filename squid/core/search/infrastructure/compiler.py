@@ -211,7 +211,7 @@ def _text_predicate(
     return and_(*predicates)
 
 
-def _contains(value: str, expansion: TermExpansion, field: str | None, *, phrase: bool = False) -> ColumnElement[bool]:
+def clue_query(value: str, expansion: TermExpansion, *, phrase: bool = False) -> ColumnElement[object]:
     analysis = analyze(value)
     cjk = any(is_cjk(term) for term in analysis.terms)
     if cjk:
@@ -223,9 +223,20 @@ def _contains(value: str, expansion: TermExpansion, field: str | None, *, phrase
         source = " <-> ".join(f"'{term}'" for term in analysis.terms)
     else:
         source = "(" + " | ".join(f"'{match}'" for match in sorted(expansion.matches(value))) + ")"
-    query = sql_cast(source, TSQUERY)
+    return sql_cast(source, TSQUERY)
+
+
+def clue_lookup(word: str, expansion: TermExpansion) -> ColumnElement[bool]:
+    """Estimate clue coverage from postings, counting a CJK run as one clue."""
+    return SearchDocument.search_vector.bool_op("@@")(clue_query(word, expansion))
+
+
+def _contains(value: str, expansion: TermExpansion, field: str | None, *, phrase: bool = False) -> ColumnElement[bool]:
+    analysis = analyze(value)
+    cjk = any(is_cjk(term) for term in analysis.terms)
+    query = clue_query(value, expansion, phrase=phrase)
     if field is not None:
-        conditions = [SearchValue.term_vector.bool_op("@@")(query)]
+        conditions: list[ColumnElement[bool]] = [SearchValue.term_vector.bool_op("@@")(query)]
         if cjk:
             conditions.append(func.strpos(SearchValue.unit_sequence, analysis.unit_sequence) > 0)
         return _values(field, *conditions).exists()

@@ -1,23 +1,18 @@
-"""Combine ordered search results without depending on database score scales.
-
-A ranking branch is one way of finding candidates: a heading that names the
-query, a record heading with every word, weighted full text, or semantic matching. Each branch supplies its own best-first list.
-Reciprocal rank fusion rewards documents near the top of those lists and adds
-their contributions when several branches find the same document.
-"""
+"""Score the same occurrences that the result will highlight."""
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from math import log1p
 
-from squid.core.errors import ValidationError
-from squid.core.i18n import tr
-from squid_i18n import md_tr
+from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
+from squid.core.search.application.query_analysis import analyze
+from squid.core.search.domain import FreeTextWeight, SearchEvidence
 
 
 class RankingBranch(StrEnum):
-    """Candidate sources fused into the final ranking."""
+    """Where the candidate came from, retained for grouping and record ordering."""
 
     RECORD_TITLE = "record_title"
     EXACT = "exact"
@@ -25,77 +20,81 @@ class RankingBranch(StrEnum):
     SEMANTIC = "semantic"
 
 
-DEFAULT_RRF_WEIGHTS: Mapping[RankingBranch, float] = {
-    RankingBranch.RECORD_TITLE: 4.0,
-    RankingBranch.EXACT: 4.0,
-    RankingBranch.FULL_TEXT: 2.0,
-    RankingBranch.SEMANTIC: 1.5,
+@dataclass(frozen=True, slots=True)
+class RankedCandidate:
+    document_id: int
+    score: float
+    branches: tuple[RankingBranch, ...] = ()
+
+
+# Weight and reference length in positional units. Fixed lengths keep short
+# fields stable when a translation or a long description enters the corpus.
+_FIELD_WEIGHTS = {
+    FreeTextWeight.A: (3.0, 6),
+    FreeTextWeight.B: (2.0, 3),
+    FreeTextWeight.C: (1.8, 2),
+    FreeTextWeight.D: (1.0, 24),
 }
 
 
 @dataclass(frozen=True, slots=True)
-class RankedCandidate:
-    """A search document's ID with its ranking score and the branches that found it.
+class Relevance:
+    """BM25F variant with one contribution per clue and a discount for missing clues.
 
-    In a branch's input list, `score` only marks ties: candidates with the same score
-    share a rank. None ranks by position alone. Fused candidates carry their fused score.
+    Use the best spelling in each field. Translations and repeated aliases of
+    one label cannot increase its frequency. Additional fields corroborate a
+    match but contribute less than finding a different word.
     """
 
-    document_id: int
-    score: float | None = None
-    branches: tuple[RankingBranch, ...] = ()
+    weights: Mapping[str, float]
 
+    @classmethod
+    def from_counts(cls, total: int, frequencies: Mapping[str, int]) -> Relevance:
+        # Count the union of a word's alternatives. A typo with no literal
+        # occurrences shouldn't outweigh every other word in the query.
+        return cls({word: 1 + log1p((total - count + 0.5) / (count + 0.5)) for word, count in frequencies.items()})
 
-def reciprocal_rank_fusion(
-    branches: Mapping[RankingBranch, Sequence[RankedCandidate]],
-    *,
-    weights: Mapping[RankingBranch, float] = DEFAULT_RRF_WEIGHTS,
-    k: int = 60,
-    branch_limit: int = 200,
-) -> tuple[RankedCandidate, ...]:
-    """Combine result lists by weighted reciprocal rank.
-
-    Each branch must already be ordered from best to worst. A document receives
-    `weight / (k + rank)` from each branch that contains it, with ranks starting
-    at one. Candidates with the same score share the better rank, so a tie within
-    a branch does not favor whichever document the database listed first. Scores
-    are otherwise ignored, because the branches use different scales.
-
-    Only the first `branch_limit` entries of each branch are considered. Repeated
-    documents within that window count once and do not consume a rank. The
-    result is ordered best first, with ties in document ID order.
-
-    Raises:
-        ValidationError: If k or branch_limit is not positive, or a used weight
-            is negative.
-    """
-    if k <= 0:
-        raise ValidationError(tr(t"search-k-positive = k must be positive"))
-    if branch_limit <= 0:
-        raise ValidationError(tr(t"search-branch-limit-positive = branch_limit must be positive"))
-    scores: defaultdict[int, float] = defaultdict(float)
-    contributions: defaultdict[int, list[RankingBranch]] = defaultdict(list)
-    for branch, candidates in branches.items():
-        weight = weights.get(branch, 0)
-        if weight < 0:
-            branch_name = branch.value
-            raise ValidationError(md_tr(t"search-weight-negative = weight for {branch_name} cannot be negative"))
-        seen: set[int] = set()
-        rank = 0
-        previous: float | None = None
-        for candidate in candidates[:branch_limit]:
-            key = candidate.document_id
-            if key in seen:
+    def score(self, evidence: SearchEvidence, *, semantic: float = 0.0) -> float:
+        by_word: dict[str, dict[str, float]] = defaultdict(dict)
+        order: dict[tuple[str, str], dict[str, int]] = defaultdict(dict)
+        for match in evidence.matches:
+            if not match.spans:
                 continue
-            seen.add(key)
-            if candidate.score is None or candidate.score != previous:
-                rank = len(seen)
-            previous = candidate.score
-            contributions[key].append(branch)
-            scores[key] += weight / (k + rank)
-    fused = (RankedCandidate(key, scores[key], tuple(found_by)) for key, found_by in contributions.items())
-    return tuple(sorted(fused, key=_ranked_sort_key))
-
-
-def _ranked_sort_key(candidate: RankedCandidate) -> tuple[float, int]:
-    return (-(candidate.score or 0), candidate.document_id)
+            field = DEFAULT_FIELD_REGISTRY.stored(match.field)
+            if field is None or field.free_text is None:
+                continue
+            words = analyze(match.query_term or match.text).clues
+            weight, reference = _FIELD_WEIGHTS[field.free_text]
+            length = len(analyze(match.text).terms)
+            occurrences = len(match.spans) if len(words) == 1 else 1
+            frequency = weight * occurrences / (0.65 + 0.35 * length / reference)
+            whole = match.spans[0] == (0, len(match.text))
+            # Saturate within each field before applying spelling quality.
+            strength = frequency / (1.2 + frequency) * match.quality**2
+            if match.method == "fuzzy":
+                strength *= 0.6
+            elif whole and match.method != "prefix":
+                strength *= 1.25
+            for word in words:
+                if word not in self.weights:
+                    continue
+                group = by_word[word]
+                group[match.field] = max(group.get(match.field, 0.0), strength)
+                if len(self.weights) > 1:
+                    order[match.field, match.text].setdefault(word, match.spans[0][0])
+        score = 0.0
+        for word, fields in by_word.items():
+            best = max(fields.values())
+            support = min(best * 0.15, 0.1 * (sum(fields.values()) - best))
+            score += self.weights[word] * (best + support)
+        total = sum(self.weights.values()) or 1.0
+        coverage = sum(self.weights[word] for word in by_word) / total
+        # A multi-word heading in query order is stronger than scattered mentions.
+        bonus = 0.0
+        for positions in order.values():
+            if len(positions) == len(self.weights):
+                starts = [positions[word] for word in self.weights]
+                if starts == sorted(set(starts)):
+                    bonus = 0.15
+                    break
+        return score / total * coverage**1.5 * (1 + bonus + 0.15 * max(semantic, 0.0))

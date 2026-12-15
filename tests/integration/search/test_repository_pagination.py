@@ -250,7 +250,7 @@ async def test_ranked_offsets_are_stable_across_requests(
     assert first.total == whole.total == 3
 
 
-async def test_exact_and_full_text_ranks_fuse_ahead_of_close_spellings(
+async def test_ranked_matches_preserve_spelling_and_field_evidence(
     search_tables: None,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -274,14 +274,34 @@ async def test_exact_and_full_text_ranks_fuse_ahead_of_close_spellings(
 
     assert page.total == 4
     assert [hit.source_id for hit in page.hits] == ["4", "3", "2", "1"]
-    # Both title matches tie in full text. The exact heading also earns its rank-one
-    # contribution from the exact branch (weight 4 and RRF constant 60).
-    assert page.hits[0].score == pytest.approx(6 / 61)
-    assert page.hits[1].score == pytest.approx(2 / 61)
+    (correction,) = page.hits[-1].evidence.matches
+    assert (correction.text, correction.query_term, correction.method) == ("Pistom", "piston", "fuzzy")
 
     quoted = await search(backend, request('"piston"', page_size=10))
 
     assert [hit.source_id for hit in quoted.hits] == ["4", "3", "2"]
+
+    async with async_session_factory.begin() as session:
+        await _index(
+            session,
+            "build",
+            "6",
+            "3x3 Hipster",
+            status="approved",
+            values=(
+                FieldValue("title", "3x3无缝活塞门", locale="zh-CN"),
+                FieldValue("creator", "Luminos"),
+            ),
+        )
+    mixed = await search(backend, request("lumino 3x3 活塞门 missingword"))
+    (hit,) = mixed.hits
+    assert hit.source_id == "6"
+    assert {(m.query_term, m.method, m.locale) for m in hit.evidence.matches} >= {
+        ("lumino", "prefix", None),
+        ("活塞门", "substring", "zh-CN"),
+    }
+    assert hit.evidence.highlight("3x3无缝活塞门", "title").spans == ((0, 3), (5, 8))
+    assert not (await search(backend, request("lumino 3x3 活塞门 AND missingword"))).hits
 
 
 async def test_width_histogram_counts_each_matching_document_once_per_bin(

@@ -120,6 +120,7 @@ async def test_titles_are_indexed_at_all_time_and_each_alias_target(
         backend = PostgresSearchBackend(lambda: session)
         page = await backend.search(request, SearchQueryParser().parse(request.query))
     assert {hit.source_id for hit in page.hits} == {f"record:{title}@{held.newer_id}" for title in held.titles}
+    assert all(any(m.text == "up_to_date" for m in hit.evidence.matches) for hit in page.hits)
 
 
 async def test_a_result_change_queues_its_title_in_every_scope(

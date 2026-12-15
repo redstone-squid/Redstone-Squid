@@ -11,16 +11,13 @@ from squid.core.search.application.parser import QuerySyntaxError, SearchQueryPa
 from squid.core.search.application.ports import SearchBackend, SearchSlice
 from squid.core.search.application.query_analysis import is_filter_only, positive_text_expressions
 from squid.core.search.application.ranking import (
-    DEFAULT_RRF_WEIGHTS,
     RankedCandidate,
     RankingBranch,
-    reciprocal_rank_fusion,
 )
 from squid.core.search.application.services import SearchFieldRegistryProvider, SearchService
 
 __all__ = [
     "DEFAULT_FIELD_REGISTRY",
-    "DEFAULT_RRF_WEIGHTS",
     "FieldDefinition",
     "FieldRegistry",
     "FieldType",
@@ -38,5 +35,4 @@ __all__ = [
     "SearchSlice",
     "is_filter_only",
     "positive_text_expressions",
-    "reciprocal_rank_fusion",
 ]

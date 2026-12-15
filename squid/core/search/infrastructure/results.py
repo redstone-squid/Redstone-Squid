@@ -19,10 +19,10 @@ from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.selectable import CTE
 
 from squid.core.pagination import MAX_PAGE_OFFSET
-from squid.core.records.infrastructure.reads import RecordCategory
+from squid.core.records.infrastructure.reads import RecordCategory, RecordVersionAlias
 from squid.core.search.application.explanation import explain
 from squid.core.search.application.ports import SearchSlice
-from squid.core.search.application.query_analysis import positive_text_expressions, tag_keywords
+from squid.core.search.application.query_analysis import mentions_field, positive_text_expressions, tag_keywords
 from squid.core.search.application.ranking import RankedCandidate, RankingBranch
 from squid.core.search.application.results import BuildSearchHit, MetadataSearchHit, RecordSearchHit, SearchHit
 from squid.core.search.domain import (
@@ -65,7 +65,7 @@ _HIT_COLUMNS = load_only(
 type ResultOrder = Mapping[int, RankedCandidate] | FieldDefinition | None
 """How result units are ordered.
 
-Relevance candidates by document ID order units by their best fused score and
+Relevance candidates by document ID order units by their best score and
 leave out documents that are not candidates. A field definition sorts by that
 field in the direction of `SearchRequest.sort`. None uses title order.
 """
@@ -91,6 +91,7 @@ class ResultPager:
         self.request = request
         self.query = query
         self.expansion = expansion
+        self._explained: dict[int, SearchEvidence] = {}
         self.holder_filters = has_holder_clauses(query)
         self.statuses = request.visible_statuses if request.visible_statuses is not None else frozenset({"approved"})
 
@@ -297,11 +298,18 @@ class ResultPager:
 
     async def _evidence(self, documents: Iterable[SearchDocument]) -> dict[int, SearchEvidence]:
         """Explain each document with its indexed values; a document that matched only as a holder has none."""
-        kinds = {document.id: document.resource_kind for document in documents}
+        kinds = {doc.id: doc.resource_kind for doc in documents if doc.id not in self._explained}
+        if kinds:
+            await self.explain_candidates(kinds)
+        return self._explained
+
+    async def explain_candidates(self, kinds: Mapping[int, str]) -> dict[int, SearchEvidence]:
+        """Batch candidate values once and retain their evidence through paging."""
         if not kinds:
             return {}
         if self.query.expression is None:
-            return dict.fromkeys(kinds, SearchEvidence())
+            self._explained.update(dict.fromkeys(kinds, SearchEvidence()))
+            return self._explained
         values: dict[int, list[FieldValue]] = {document_id: [] for document_id in kinds}
         rows = await self.session.execute(
             select(
@@ -336,6 +344,25 @@ class ResultPager:
             for document_id, spelling, locale in spellings:
                 values[document_id].append(FieldValue("restriction", spelling, locale=locale))
         inherited: dict[int, tuple[FieldValue, ...]] = {}
+        if "record" in kinds.values() and any(
+            mentions_field(self.query, field) for field in ("version_scope", "record_version")
+        ):
+            # Alias targets move independently of the indexed release. Resolve
+            # them here too, or the explainer will discard valid text matches.
+            aliases: dict[str, list[FieldValue]] = defaultdict(list)
+            for version, alias in await self.session.execute(
+                select(RecordVersionAlias.version_id, RecordVersionAlias.name).where(
+                    RecordVersionAlias.version_id.is_not(None)
+                )
+            ):
+                aliases[str(version)].append(FieldValue("record_version", alias))
+                if alias == "up_to_date":
+                    aliases[str(version)].append(FieldValue("version_scope", alias))
+            for doc_id, fields in values.items():
+                for field in fields:
+                    if field.field == "record_version":
+                        inherited[doc_id] = tuple(aliases.get(str(field.value), ()))
+                        break
         build_ids = [document_id for document_id, kind in kinds.items() if kind == "build"]
         if build_ids and (keywords := tag_keywords(self.query)):
             matched = await self.session.execute(
@@ -347,17 +374,20 @@ class ResultPager:
                 inherited[document_id] = tuple(
                     FieldValue(field, text) for (field, text), match in zip(keywords, matches, strict=True) if match
                 )
-        return {
-            document_id: explain(
-                self.query,
-                document_values,
-                record=kinds[document_id] == "record",
-                expansion=self.expansion,
-                inherited_keywords=inherited.get(document_id, ()),
-            )
-            or SearchEvidence()
-            for document_id, document_values in values.items()
-        }
+        self._explained.update(
+            {
+                document_id: explain(
+                    self.query,
+                    document_values,
+                    record=kinds[document_id] == "record",
+                    expansion=self.expansion,
+                    inherited_keywords=inherited.get(document_id, ()),
+                )
+                or SearchEvidence()
+                for document_id, document_values in values.items()
+            }
+        )
+        return self._explained
 
     def _units(self, predicate: ColumnElement[bool]) -> CTE:
         """Pair each matching document with the unit it contributes to.

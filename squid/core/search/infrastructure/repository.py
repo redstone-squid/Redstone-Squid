@@ -6,7 +6,7 @@ from dataclasses import replace
 from itertools import batched
 from typing import override
 
-from sqlalchemy import BigInteger, Select, func, literal, or_, select, true
+from sqlalchemy import BigInteger, Select, case, func, literal, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession, AsyncSessionTransaction
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
@@ -21,11 +21,11 @@ from squid.core.search.application import (
     SearchSlice,
     is_filter_only,
     positive_text_expressions,
-    reciprocal_rank_fusion,
 )
 from squid.core.search.application.parser import SearchQueryParser
 from squid.core.search.application.ports import QueryEmbedding
 from squid.core.search.application.query_analysis import close_match_terms, mentions_field
+from squid.core.search.application.ranking import Relevance
 from squid.core.search.application.results import RecordSearchHit
 from squid.core.search.domain import (
     FieldDefinition,
@@ -36,8 +36,8 @@ from squid.core.search.domain import (
     TextExpression,
 )
 from squid.core.search.domain.query import expression_applies_to
-from squid.core.search.domain.text import TermExpansion, terms
-from squid.core.search.infrastructure.compiler import compile_holder_query, compile_query, rank_query
+from squid.core.search.domain.text import TermExpansion, clues, terms
+from squid.core.search.infrastructure.compiler import clue_lookup, compile_holder_query, compile_query, rank_query
 from squid.core.search.infrastructure.coverage import missing_current_records, pending_record_requests
 from squid.core.search.infrastructure.fields import PostgresFieldRegistryProvider
 from squid.core.search.infrastructure.results import ResultOrder, ResultPager
@@ -58,8 +58,8 @@ class PostgresSearchBackend(SearchBackend):
     positive text to rank, matches use title order. Otherwise, a heading match and
     a weighted full-text rank each collect a bounded list of candidates, and record
     searches add records whose heading contains every word; semantic mode adds a
-    vector-similarity list. Reciprocal rank fusion combines their positions into a
-    relevance score.
+    vector-similarity list. Score the combined pool from the same field values
+    and occurrences used to explain the page.
 
     Every branch applies the complete query and visibility filters. Ranked totals
     count the combined candidate pool, while sorted and filter-only totals count
@@ -86,9 +86,10 @@ class PostgresSearchBackend(SearchBackend):
         order: ResultOrder = sort_field
         warnings: tuple[str, ...] = ()
         bounded = False
+        pager = ResultPager(session, request, query, expansion)
         if sort_field is None and not is_filter_only(query):
-            order, warnings, bounded = await self._ranked(session, request, query, predicate, query_embedding)
-        page = await ResultPager(session, request, query, expansion).page(predicate, order, warnings=warnings)
+            order, warnings, bounded = await self._ranked(session, request, query, predicate, query_embedding, pager)
+        page = await pager.page(predicate, order, warnings=warnings)
         indexing = False
         if (
             request.include_record_index_health
@@ -259,8 +260,9 @@ class PostgresSearchBackend(SearchBackend):
         query: SearchQuery,
         predicate: ColumnElement[bool],
         query_embedding: QueryEmbedding | None,
+        pager: ResultPager,
     ) -> tuple[dict[int, RankedCandidate], tuple[str, ...], bool]:
-        """Fuse the ranking branches into scored candidates by document ID, with any warnings.
+        """Collect candidates and score the evidence for each distinct document.
 
         Each branch contributes at most `_CANDIDATE_LIMIT` documents. Only these
         candidates are paged, so pagination ends at the documents we actually
@@ -281,11 +283,15 @@ class PostgresSearchBackend(SearchBackend):
                 session, predicate & (SearchDocument.heading_terms == heading_terms), literal(1.0)
             ),
         }
-        # Rank by exact terms; documents matched only through close spellings come last.
+        lookups = {word: clue_lookup(word, pager.expansion) for word in dict.fromkeys(clues(text))}
         if (ranking := rank_query(text)) is not None:
-            branches[RankingBranch.FULL_TEXT] = await self._candidate_rows(
-                session, predicate, func.ts_rank_cd(SearchDocument.search_vector, ranking)
-            )
+            # Give complete matches a chance to enter the pool even when the
+            # rarest word only matched through spelling correction.
+            score = func.ts_rank_cd(SearchDocument.search_vector, ranking, 32)
+            if 1 < len(lookups) <= 16:
+                for hit in lookups.values():
+                    score = score + case((hit, 1.0), else_=0.0)
+            branches[RankingBranch.FULL_TEXT] = await self._candidate_rows(session, predicate, score)
         if record_query and heading_terms:
             # A holder can match the same words as a category. Prefer records whose own
             # heading has every word, and among those the most general category.
@@ -320,8 +326,47 @@ class PostgresSearchBackend(SearchBackend):
                 except Exception:
                     logger.exception("Semantic search candidate lookup failed")
                     warnings = (_SEMANTIC_WARNING,)
-        candidates = {candidate.document_id: candidate for candidate in reciprocal_rank_fusion(branches)}
-        return candidates, warnings, any(len(branch) == _CANDIDATE_LIMIT for branch in branches.values())
+        sources: dict[int, list[RankingBranch]] = {}
+        semantic: dict[int, float] = {}
+        for branch, candidates in branches.items():
+            for candidate in candidates:
+                sources.setdefault(candidate.document_id, []).append(branch)
+                if branch is RankingBranch.SEMANTIC:
+                    semantic[candidate.document_id] = 1 + candidate.score
+        if not sources:
+            return {}, warnings, False
+        kinds = {
+            key: kind
+            for key, kind in await session.execute(
+                select(SearchDocument.id, SearchDocument.resource_kind).where(SearchDocument.id.in_(sources))
+            )
+        }
+        evidence = await pager.explain_candidates(kinds)
+        relevance = await self._relevance(session, request, lookups)
+        ranked = {}
+        for key, found in sources.items():
+            if key not in evidence:
+                continue
+            score = relevance.score(evidence[key], semantic=semantic.get(key, 0.0))
+            if RankingBranch.EXACT in found:
+                score *= 1.25
+            if RankingBranch.RECORD_TITLE in found:
+                score *= 1.12
+            ranked[key] = RankedCandidate(key, score, tuple(found))
+        return ranked, warnings, any(len(branch) == _CANDIDATE_LIMIT for branch in branches.values())
+
+    @staticmethod
+    async def _relevance(
+        session: AsyncSession, request: SearchRequest, lookups: dict[str, ColumnElement[bool]]
+    ) -> Relevance:
+        """Measure document frequency before applying this query's filters or candidate budget."""
+        if len(lookups) <= 1 or len(lookups) > 16:
+            return Relevance(dict.fromkeys(lookups, 1.0))
+        visible = visible_documents(request.scope, statuses=request.visible_statuses)
+        corpus = select(func.count()).select_from(SearchDocument).where(visible)
+        counts = select(corpus.scalar_subquery(), *(corpus.where(hit).scalar_subquery() for hit in lookups.values()))
+        total, *frequencies = (await session.execute(counts)).one()
+        return Relevance.from_counts(total, dict(zip(lookups, frequencies, strict=True)))
 
     async def _candidate_rows(
         self,

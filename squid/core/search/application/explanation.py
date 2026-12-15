@@ -63,12 +63,12 @@ def explain(
         for holder in holders:
             if holder is None:
                 continue
-            truth, matches = _Explainer(values, expansion, registry, on_record=True, holder=holder).evaluate(
-                query.expression
-            )
+            truth, matches = _Explainer(
+                values, expansion, registry, on_record=True, holder=holder, inherited_keywords=inherited_keywords
+            ).evaluate(query.expression)
             if truth is True:
                 return SearchEvidence(matches)
-        explainer = _Explainer(values, expansion, registry, on_record=True)
+        explainer = _Explainer(values, expansion, registry, on_record=True, inherited_keywords=inherited_keywords)
     else:
         explainer = _Explainer(values, expansion, registry, inherited_keywords=inherited_keywords)
     truth, matches = explainer.evaluate(query.expression)
