@@ -72,7 +72,12 @@ def _same_value(left: object, right: object) -> bool:
         )
     if isinstance(left, tuple) and isinstance(right, tuple):
         return len(left) == len(right) and all(_same_value(a, b) for a, b in zip(left, right, strict=True))
-    return type(left) is type(right) and left == right
+    if type(left) is not type(right) or left != right:
+        return False
+    # Loro preserves the sign of zero, which can change displayed text.
+    if isinstance(left, float) and isinstance(right, float) and left == 0.0:
+        return math.copysign(1, left) == math.copysign(1, right)
+    return True
 
 
 def _value_hash(value: object) -> int:
@@ -81,6 +86,8 @@ def _value_hash(value: object) -> int:
         return hash(frozenset((key, _value_hash(item)) for key, item in value.items()))
     if isinstance(value, tuple):
         return hash(tuple(_value_hash(item) for item in value))
+    if isinstance(value, float) and value == 0.0:
+        return hash((float, value, math.copysign(1, value)))
     if isinstance(value, int | float):
         return hash((type(value), value))
     return hash(value)
