@@ -4,7 +4,6 @@ import base64
 import binascii
 import hashlib
 import hmac
-import json
 import uuid
 from dataclasses import dataclass
 
@@ -28,9 +27,15 @@ class _UpdateEnvelope(BaseModel):
     source_replica: str
     update_id: uuid.UUID
 
-    def check_size(self, encoded_size: int, payload_size: int, checkpoint_limit: int) -> None:
-        limit = MAX_UPDATE_BYTES if self.origin_action is not None else checkpoint_limit
-        if payload_size > limit or encoded_size - len(self.payload) > _MAX_ROUTING_BYTES:
+    @staticmethod
+    def check_size(
+        payload_bytes: int,
+        routing_bytes: int,
+        origin_action: uuid.UUID | None,
+        checkpoint_limit: int = MAX_CHECKPOINT_BYTES,
+    ) -> None:
+        limit = MAX_UPDATE_BYTES if origin_action is not None else checkpoint_limit
+        if payload_bytes > limit or routing_bytes > _MAX_ROUTING_BYTES:
             message = "replicated envelope exceeds the maximum encoded size"
             raise ValueError(message)
 
@@ -64,11 +69,24 @@ class ReplicationUpdate:
     ) -> ReplicationUpdate:
         return cls(document_id, backend_id, source_replica_id, uuid.uuid7(), payload, origin_transaction_id)
 
+    @classmethod
+    def validate_route(cls, *, document_id: str, backend_id: str, source_replica_id: str) -> None:
+        """Check that the route fits both committed edits and checkpoints."""
+        # An action UUID takes more space than the null used in a checkpoint.
+        cls(document_id, backend_id, source_replica_id, uuid.NIL, b"", uuid.NIL).encode()
+
     def encode(self) -> bytes:
         """Encode the envelope without interpreting the backend payload."""
-        if self.schema != 1:
+        if type(self.schema) is not int or self.schema != 1:
             message = "replicated envelope has an unsupported schema"
             raise ValueError(message)
+        # Reject oversized input before hashing and Base64 allocation. JSON escaping
+        # and UTF-8 can take more bytes than this lower bound on the routing fields.
+        _UpdateEnvelope.check_size(
+            len(self.payload),
+            len(self.backend_id) + len(self.document_id) + len(self.source_replica_id),
+            self.origin_transaction_id,
+        )
         envelope = _UpdateEnvelope(
             schema=1,
             backend=self.backend_id,
@@ -79,10 +97,8 @@ class ReplicationUpdate:
             source_replica=self.source_replica_id,
             update_id=self.update_id,
         )
-        encoded = json.dumps(
-            envelope.model_dump(mode="json", by_alias=True), sort_keys=True, separators=(",", ":")
-        ).encode()
-        envelope.check_size(len(encoded), len(self.payload), MAX_CHECKPOINT_BYTES)
+        encoded = envelope.model_dump_json(by_alias=True).encode()
+        envelope.check_size(len(self.payload), len(encoded) - len(envelope.payload), envelope.origin_action)
         return encoded
 
     @classmethod
@@ -96,24 +112,30 @@ class ReplicationUpdate:
         try:
             envelope = _UpdateEnvelope.model_validate_json(encoded, strict=True)
         except ValidationError as error:
-            try:
-                body = json.loads(encoded)
-            except UnicodeDecodeError, json.JSONDecodeError:
+            errors = error.errors(include_input=False, include_url=False)
+            if any(item["type"] == "json_invalid" for item in errors):
                 message = "replicated envelope is not valid JSON"
-                raise ValueError(message) from error
-            if not isinstance(body, dict) or any(item["loc"] == ("schema",) for item in error.errors()):
+            elif any(item["loc"] in ((), ("schema",)) for item in errors):
                 message = "replicated envelope has an unsupported schema"
-            elif any(item["loc"] and item["loc"][0] in ("update_id", "origin_action") for item in error.errors()):
+            elif any(item["loc"][0] in ("update_id", "origin_action") for item in errors):
                 message = "replicated envelope has invalid encoded identifiers or payload"
             else:
                 message = "replicated envelope has invalid routing fields"
             raise ValueError(message) from error
+        # Standard Base64 uses four characters per three bytes, with up to two
+        # padding characters. Check the smaller edit budget before decoding.
+        size = len(envelope.payload)
+        padding = int(envelope.payload.endswith("=")) + int(envelope.payload.endswith("=="))
+        expected = 3 * (size // 4) - padding
+        envelope.check_size(expected, len(encoded) - size, envelope.origin_action, limit)
         try:
             payload = base64.b64decode(envelope.payload, validate=True)
         except (binascii.Error, ValueError, TypeError) as error:
             message = "replicated envelope has invalid encoded identifiers or payload"
             raise ValueError(message) from error
-        envelope.check_size(len(encoded), len(payload), limit)
+        if len(payload) != expected:
+            message = "replicated envelope has invalid encoded identifiers or payload"
+            raise ValueError(message)
         if not envelope.hash.isascii() or not hmac.compare_digest(hashlib.sha256(payload).hexdigest(), envelope.hash):
             message = "replicated envelope payload hash does not match"
             raise ValueError(message)

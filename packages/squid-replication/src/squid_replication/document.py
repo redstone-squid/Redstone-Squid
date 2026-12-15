@@ -311,6 +311,9 @@ class ReplicatedDocument(VersionSource):
     def __init__(self, document_id: str, engine: ReplicationEngine[Any]) -> None:
         super().__init__()
         self.document_id = str.__str__(document_id)
+        ReplicationUpdate.validate_route(
+            document_id=self.document_id, backend_id=engine.backend_id, source_replica_id=engine.replica_id
+        )
         self.engine = engine
         self._owner: weakref.ReferenceType[Replica] | None = None
         self.closed = False
@@ -661,7 +664,7 @@ class Replica:
         self.closed = False
 
     def open(self, document_id: str) -> ReplicatedDocument:
-        """Return the cached document, creating its engine on first access."""
+        """Open or reuse a document whose identifiers fit the update envelope."""
         if self.closed:
             message = "replicated scope is closed"
             raise ReplicaClosedError(message)

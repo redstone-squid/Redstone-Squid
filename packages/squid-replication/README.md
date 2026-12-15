@@ -31,9 +31,10 @@ assert document.counter("votes").value == 1
 scope.close()
 ```
 
-`Replica.close()` ends all its documents. Closing one document releases it from
-the cache and retires its ID on this replica. To restart with the same peer ID,
-import its latest checkpoint into a new replica before editing.
+`Replica.open()` checks that the document and replica IDs fit in the update's
+100,000-byte routing budget, including JSON escaping and envelope metadata.
+Closing a document retires its ID on this replica. `Replica.close()` closes all
+documents. To reuse a peer ID, import its latest checkpoint before editing.
 
 For Loro, inject one backend per replica incarnation and persist its `peer_id` with that incarnation:
 
