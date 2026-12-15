@@ -302,7 +302,7 @@ class MultiChoice:
 
     def _modal_bounds(self, state: MultiChoiceState) -> tuple[int, int] | None:
         """Reserve room for picks that the modal cannot change."""
-        if not 1 <= len(self._available) <= 25:
+        if len(state.staged) > self.maximum or not 1 <= len(self._available) <= 25:
             return None
         minimum, maximum = SelectionWindow(frozenset(self._available)).bounds(state.staged, self.minimum, self.maximum)
         return (minimum, maximum) if maximum >= max(1, minimum) else None
