@@ -33,6 +33,7 @@ def __init__(self):
         restore=self.restore_title,
     )
 
+
 def restore_title(self, title: str) -> None:
     self.draft = replace(self.draft, title=title)
 ```

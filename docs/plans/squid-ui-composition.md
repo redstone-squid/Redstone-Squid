@@ -58,8 +58,7 @@ For example, a row of shortcuts can edit the same ordered picks as a menu.
 def shortcuts(self, items):
     controls = self.picker.selection.controls(items, revision=lambda: self.results_version)
     return sl.actions(
-        *(sl.action(item.name, controls.toggle(key), key=key)
-          for key, item in controls.visible.items()),
+        *(sl.action(item.name, controls.toggle(key), key=key) for key, item in controls.visible.items()),
         key="shortcuts",
         overflow="menu",
     )

@@ -111,6 +111,7 @@ allow a plain callback. Forward the value intact to the control factory.
 def toolbar[ContextT](save: sl.CommandLike[sl.PressEvent[ContextT]]):
     return sl.action_row(sl.action("Save draft", save, key="save"), key="draft")
 
+
 def render(self):
     return toolbar(sl.command(self.save, guard=sl.guards.once(), busy=sl.interactions.BusySpec()))
 ```
