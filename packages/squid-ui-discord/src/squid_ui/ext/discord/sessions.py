@@ -742,10 +742,11 @@ class SessionManager:
             message = "Expected a MessageRoot. Use MessageRootDefaults.mount to create one."
             raise TypeError(message)
 
-        async with self._lock_for(key) if key is not None else nullcontext():
+        async with self._admission(key) as retiring:
             return await self._open_locked(
                 message_root,
                 message_destination,
+                retiring=retiring,
                 key=key,
                 admission=admission,
                 actor_id=actor_id,
@@ -783,10 +784,11 @@ class SessionManager:
         Durability uses this to keep the incumbent until promotion and fenced persistence
         both succeed. It is deliberately package-private: ordinary hosts should call `open`.
         """
-        async with self._lock_for(key):
+        async with self._admission(key) as retiring:
             return await self._open_locked(
                 message_root,
                 message_destination,
+                retiring=retiring,
                 key=key,
                 admission=admission,
                 actor_id=actor_id,
@@ -886,11 +888,38 @@ class SessionManager:
         """Yield every live session in registration order."""
         yield from tuple(self._sessions)
 
+    @asynccontextmanager
+    async def _admission(self, key: Hashable | None) -> AsyncGenerator[list[Session]]:
+        """Remove incumbents under the admission lock, then join their shutdown outside it."""
+        retiring: list[Session] = []
+        async with self._lock_for(key) if key is not None else nullcontext():
+            yield retiring
+            if not retiring:
+                return
+            # Transfer all retirements before cancellation can interrupt the opener.
+            with anyio.CancelScope(shield=True):
+                for session in retiring:
+                    if session.root.finished:
+                        continue
+                    try:
+                        await session.finish(wait=False, reason=CloseReason.REPLACED)
+                    except Exception:
+                        logger.exception("failed to retire replaced session %s", session.id)
+
+        # A finish callback can itself open a panel under the same key.
+        for session in retiring:
+            if session.root.finished:
+                try:
+                    await session.wait()
+                except Exception:
+                    logger.exception("cleanup failed for replaced session %s", session.id)
+
     async def _open_locked(
         self,
         message_root: MessageRoot,
         message_destination: MessageDestination,
         *,
+        retiring: list[Session],
         transaction: Transaction | None = None,
         key: Hashable | None,
         admission: AdmissionSpec,
@@ -961,7 +990,7 @@ class SessionManager:
             # rolls back, the opener discards the newcomer and the replaced sessions stay open.
             transaction.after_commit(lambda _commit: host.start_cleanup(partial(self._retire, victims, newcomer)))
         else:
-            await self._retire(victims, newcomer)
+            retiring.extend(victims)
         return Opened(newcomer, result)
 
     async def _retire(self, victims: tuple[Session, ...], newcomer: Session) -> None:
