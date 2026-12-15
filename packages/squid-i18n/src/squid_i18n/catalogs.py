@@ -5,6 +5,7 @@ import re
 import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 from fluent.syntax import ast
@@ -132,8 +133,7 @@ class _Dependencies(Visitor):
 
 def validate(locale: str, resources: tuple[str, ...], declarations: Iterable[Declaration]) -> None:
     """Reject syntax, reference, cycle, function and external-variable errors."""
-    compiled = compile_catalog(locale, resources)
-    del compiled
+    compile_catalog(locale, resources)
     dependencies: dict[str, _Dependencies] = {}
     for resource in resources:
         for entry in parse_resource(resource).body:
@@ -156,11 +156,17 @@ def validate(locale: str, resources: tuple[str, ...], declarations: Iterable[Dec
                         msg = f"{name}: developer options cannot be changed in Fluent: {sorted(forbidden)}"
                         raise CatalogError(msg)
 
-    def variables(key: str, seen: frozenset[str] = frozenset()) -> set[str]:
-        if key in seen or key not in dependencies:
+    # Compilation already rejects reference cycles. Shared messages and
+    # attributes only need their transitive variables computed once per catalog.
+    @cache
+    def variables(key: str) -> set[str]:
+        if key not in dependencies:
             return set()
         dependency = dependencies[key]
-        return dependency.variables | set().union(*(variables(ref, seen | {key}) for ref in dependency.references))
+        names = dependency.variables.copy()
+        for reference in dependency.references:
+            names.update(variables(reference))
+        return names
 
     for declaration in declarations:
         keys = [declaration.identifier] + [declaration.identifier + "." + attr for attr in declaration.attributes]

@@ -1,8 +1,11 @@
 """Generate English Fluent resources and check translations."""
 
 import argparse
+import re
 import tomllib
 from pathlib import Path
+
+from babel import Locale, UnknownLocaleError
 
 from squid_i18n.catalogs import collect, english_catalog, validate
 from squid_i18n.errors import CatalogError
@@ -24,6 +27,17 @@ def distributions(root: Path) -> list[tuple[Path, Path]]:
 
 
 def run(command: str, root: Path, locale: str | None = None, *, fix: bool = False) -> None:
+    target_locale = None
+    if command == "init":
+        if not locale or locale.lower() == "en" or not re.fullmatch(r"[a-zA-Z0-9_-]+", locale):
+            msg = "Choose a translation locale other than en"
+            raise CatalogError(msg)
+        try:
+            Locale.parse(locale.replace("-", "_"))
+        except (UnknownLocaleError, ValueError) as error:
+            msg = f"Unsupported Fluent locale: {locale}"
+            raise CatalogError(msg) from error
+        target_locale = locale
     for source_root, locales in distributions(root):
         found = collect(source_root.rglob("*.py"))
         if not found and not locales.exists():
@@ -38,13 +52,11 @@ def run(command: str, root: Path, locale: str | None = None, *, fix: bool = Fals
                 raise CatalogError(msg)
             english.mkdir(parents=True, exist_ok=True)
             catalog.write_text(source)
-        if command == "init":
-            if locale is None or locale == "en":
-                msg = "Choose a translation locale other than en"
-                raise CatalogError(msg)
-            target = locales / locale
-            target.mkdir(parents=True, exist_ok=True)
-            (target / "messages.ftl").touch(exist_ok=True)
+        if target_locale is not None:
+            catalog = locales / target_locale / "messages.ftl"
+            if not catalog.exists():
+                catalog.parent.mkdir(parents=True, exist_ok=True)
+                catalog.touch()
         for directory in sorted(locales.iterdir()):
             if not directory.is_dir() or directory.name == "en":
                 continue
