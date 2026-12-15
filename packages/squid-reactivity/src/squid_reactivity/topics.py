@@ -149,6 +149,7 @@ class LocalTopicBus(TopicBus):
     def __init__(self, *, on_subscriber_error: SubscriberErrorHandler = _log_subscriber_error) -> None:
         self._on_subscriber_error = on_subscriber_error
         self._addresses: dict[TopicName, _AddressState] = {}
+        self._snapshot_marker: object | None = None
         self._topics: WeakValueDictionary[TopicName, Topic] = WeakValueDictionary()
 
     @override
@@ -170,11 +171,17 @@ class LocalTopicBus(TopicBus):
         if not isinstance(address, TopicName):
             msg = "bus subscriptions require a TopicName"
             raise TypeError(msg)
+        token = object()
         state = self._addresses.get(address)
         if state is None:
-            self._addresses[address] = state = _AddressState({})
-        token = object()
+            state = _AddressState({})
         state.subscriptions[token] = callback
+        # GC can remove the last listener between lookup and insertion.
+        if len(state.subscriptions) == 1:
+            current = self._addresses.setdefault(address, state)
+            if current is not state:
+                current.subscriptions[token] = callback
+        self._snapshot_marker = None
         owner: LocalTopicBus | None = self
 
         def unsubscribe() -> None:
@@ -187,6 +194,7 @@ class LocalTopicBus(TopicBus):
             removed = subscribers.pop(token, None)
             if removed is not None and not subscribers:
                 bus._addresses.pop(address, None)
+            bus._snapshot_marker = None
 
         return unsubscribe
 
@@ -220,17 +228,23 @@ class LocalTopicBus(TopicBus):
                     state.delivered += 1
 
     def snapshot(self) -> TopicBusStats:
-        # Allocating stats can collect a listener and remove its last subscription.
-        topics = tuple(
-            SubscriptionStats(
-                topic=address,
-                subscribers=len(state.subscriptions),
-                delivered=state.delivered,
-                failed=state.failed,
+        # Allocating stats can collect a listener subscribed to many addresses.
+        # Retry if it disappeared halfway through counting its subscriptions.
+        while True:
+            if self._snapshot_marker is None:
+                self._snapshot_marker = object()
+            marker = self._snapshot_marker
+            topics = tuple(
+                SubscriptionStats(
+                    topic=address,
+                    subscribers=len(state.subscriptions),
+                    delivered=state.delivered,
+                    failed=state.failed,
+                )
+                for address, state in self._addresses.copy().items()
             )
-            for address, state in self._addresses.copy().items()
-            if state.subscriptions
-        )
+            if marker is self._snapshot_marker:
+                break
         return TopicBusStats(
             topics=topics,
             delivered=sum(topic.delivered for topic in topics),
