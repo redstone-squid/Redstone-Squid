@@ -14,7 +14,6 @@ import pytest
 from whenever import Instant
 
 import squid_ui as sl
-import squid_ui.ext.discord as sd
 from squid.bot.submission.ui.drafts import (
     DraftEditorScreen,
 )
@@ -52,7 +51,7 @@ from squid.runtime import BotApplication
 from squid_reactivity import transaction
 from squid_reactivity.topics import LocalTopicBus
 from squid_ui.content.text import source_text
-from squid_ui.testing import find, find_all, texts
+from squid_ui.testing import find, find_all, render_tree, texts
 from tests.support.acting import ActorBound
 from tests.support.discord import FakeClient
 from tests.support.draft_edits import DraftEditRecorder
@@ -211,10 +210,6 @@ async def open_editor(
     return editor
 
 
-def rendered_text(screen: sd.Screen[Any]) -> str:
-    return "\n".join(texts(screen.render()))
-
-
 @pytest.mark.parametrize(
     "actor",
     [
@@ -318,8 +313,8 @@ async def test_editors_change_answers_but_cannot_submit() -> None:
     owner = await open_editor(application, drafts)
     editor = await open_editor(application, drafts, actor=8)
 
-    assert "The owner submits it." in rendered_text(editor)
-    assert "Submit draft" not in rendered_text(editor)
-    assert find(owner.render(), sl.semantic.Action, key="submit")
-    assert not find_all(editor.render(), sl.semantic.Action, key="submit")
-    assert find(editor.render(), sl.semantic.Action, key="editors")
+    overview = render_tree(editor)
+    assert "The owner submits it." in "\n".join(texts(overview))
+    assert find(render_tree(owner), sl.semantic.Action, key="submit")
+    assert not find_all(overview, sl.semantic.Action, key="submit")
+    assert find(overview, sl.semantic.Action, key="editors")

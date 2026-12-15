@@ -28,7 +28,7 @@ issues for the submitter to fix; the panel shows which of these happened.
 
 import json
 import logging
-from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from enum import Enum, auto
 from functools import partial
@@ -44,6 +44,7 @@ from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission import draft_intake
 from squid.bot.submission.build_card import BuildCard, CardRenderer
 from squid.bot.submission.ui import controls as build_controls
+from squid.bot.submission.ui.draft_tools import DraftSchematics, draft_checks, draft_file_tools
 from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
 from squid.bot.submission.ui.impact import ImpactScreen
 from squid.bot.submission.ui.sections import (
@@ -205,6 +206,10 @@ class DraftWorkspace(sl.Reactive):
     def attachments(self) -> tuple[SuppliedAttachment, ...]:
         """Files supplied to the draft, excluding discarded ones."""
         return tuple(item for item in self._current().attachments if item.status is not IntakeStatus.DISCARDED)
+
+    @property
+    def evidence(self) -> DraftEvidence | None:
+        return self._current().evidence
 
     @property
     def result(self) -> FinalizationJobSnapshot | None:
@@ -661,6 +666,9 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
     def __init__(self, workspace: DraftWorkspace) -> None:
         self.session_id: UUID | None = None
         super().__init__(workspace)
+        self.contribute(draft_checks, self._proof_checks)
+        self.contribute(draft_checks, self._door_checks)
+        self.install(partial(DraftSchematics, workspace))
 
     @classmethod
     async def load(
@@ -772,52 +780,24 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         }[phase]
         return (sl.section(*children, accent=accent), *ws.edits.controls())
 
-    def _checks(self) -> Text:
+    def _proof_checks(self) -> Iterator[TextLike]:
         ws = self.workspace
-        lines: list[TextLike] = []
         if not ws.attachments and not ws.answers.get("links") and not ws.draft.source_messages:
-            lines.append(
-                tr(t"draft-check-proof = Add a video, screenshot or schematic so reviewers can verify the build.")
-            )
+            yield tr(t"draft-check-proof = Add a video, screenshot or schematic so reviewers can verify the build.")
         if ws.answers.get("completion_date") and not ws.answers.get("completion_evidence"):
-            lines.append(tr(t"draft-check-date = Add a source for the completion date."))
-        answers = ws.answers
-        if ws.category == "door" and not answers.get("door_expansion"):
-            dimensions = [answers.get(field) for field in ("capture_width", "capture_height", "capture_depth")]
-            if (answers.get("dimensions_approximate") or None in dimensions) and (
-                not answers.get("reported_volume") or answers.get("reported_volume_approximate")
-            ):
-                lines.append(
-                    tr(
-                        t"draft-check-volume = For a smallest record, choose Measure volume under Door type and size or provide an exact volume."
-                    )
-                )
-        evidence = ws._current().evidence
-        if evidence is None:
-            lines.append(tr(t"draft-check-failed = Schematic checks unavailable."))
-        else:
-            if evidence.matching_builds:
-                matches = ", ".join(f"#{identifier}" for identifier in evidence.matching_builds)
-                lines.append(tr(t"draft-check-duplicates = Possible duplicate · compare the schematic with {matches}."))
-            lines.extend(
-                tr(t"draft-check-conflict = Check restrictions · {claim} conflicts with {other}.")
-                for claim, other in evidence.conflicts
+            yield tr(t"draft-check-date = Add a source for the completion date.")
+
+    def _door_checks(self) -> Iterator[TextLike]:
+        answers = self.workspace.answers
+        if self.workspace.category != "door" or answers.get("door_expansion"):
+            return
+        dimensions = [answers.get(field) for field in ("capture_width", "capture_height", "capture_depth")]
+        if (answers.get("dimensions_approximate") or None in dimensions) and (
+            not answers.get("reported_volume") or answers.get("reported_volume_approximate")
+        ):
+            yield tr(
+                t"draft-check-volume = For a smallest record, choose Measure volume under Door type and size or provide an exact volume."
             )
-            if metrics := evidence.measurements:
-                size = metrics.dimensions
-                dimensions = f"{size.width} x {size.height} x {size.length}"
-                count = metrics.block_count
-                lines.append(tr(t"draft-check-bounds = Schematic X x Y x Z · {dimensions} · {count} non-air blocks"))
-                if any(
-                    ws.answers.get(key) not in (None, value)
-                    for key, value in (
-                        ("capture_width", size.width),
-                        ("capture_height", size.height),
-                        ("capture_depth", size.length),
-                    )
-                ):
-                    lines.append(tr(t"draft-check-size = Build dimensions differ. Check the selection and axis order."))
-        return Text.join("\n", lines)
 
     def _overview(self, phase: Phase) -> list[Any]:
         """Page through draft sections while keeping submission actions visible."""
@@ -839,26 +819,8 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 key="draft-files",
             ).unbreakable()
         ]
-        if any(file.kind == "schematic" for file in ws.attachments):
-            files.append(
-                sl.actions(
-                    sl.action(
-                        tr(t"draft-inference-action = Infer from schematic"),
-                        self._infer_schematic,
-                        key="infer_schematic",
-                    ),
-                    key="draft-inference-actions",
-                    overflow="menu",
-                )
-            )
-        if ws.notice and ws.hallway_report is not None:
-            files.append(
-                sl.download(
-                    ws.hallway_report,
-                    label=tr(t"draft-hallway-download = Hallway candidates and block coordinates"),
-                    key="hallway-report",
-                )
-            )
+        for tools in sl.use(draft_file_tools):
+            files.extend(tools())
         children: list[Any] = [
             sl.paginated(*sections, sl.stack(*files).unbreakable(), key="draft-sections", title=""),
         ]
@@ -908,9 +870,10 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             footer = tr(t"draft-editor-owner-submits = Ready. Only the draft's owner can submit it.")
         else:
             footer = tr(t"draft-editor-ready = Ready to submit.")
+        checks = [line for check in sl.use(draft_checks) for line in check()]
         children.extend(
             (
-                sl.paragraph(Text.join("\n", (checks, footer)) if (checks := self._checks()) else footer),
+                sl.paragraph(Text.join("\n", (*checks, footer))),
                 sl.actions(
                     not owner_submits
                     and sl.action(
@@ -990,10 +953,6 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         screen = DraftEditorsScreen(self.workspace)
         await screen.load_names()
         await self.open_child(event, screen, on_result=self._child_closed)
-
-    async def _infer_schematic(self, event: sd.PressEvent) -> None:
-        await event.acknowledge()
-        await self.workspace.infer_schematic(event.transaction)
 
     async def _refresh(self, event: sd.PressEvent) -> None:
         await self.workspace.reload()

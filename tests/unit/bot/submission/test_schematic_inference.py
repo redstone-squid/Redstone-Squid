@@ -17,8 +17,8 @@ from squid.core.submissions.application.schematics import DraftEvidence, DraftSc
 from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.submissions.domain.schematics import DraftSchematic, DraftSchematicState
 from squid_reactivity import transaction
-from squid_ui.testing import labels
-from tests.unit.bot.submission.test_draft_editor import Intake, open_editor, rendered_text, setup
+from squid_ui.testing import labels, render_tree, texts
+from tests.unit.bot.submission.test_draft_editor import Intake, open_editor, setup
 from tests.unit.schematics.fakes import make_analysis
 
 
@@ -49,11 +49,13 @@ async def test_submit_panel_infers_missing_values_without_overwriting_command_op
     services = replace(services, submission_schematics=schematics)
     schematics.evidence = AsyncMock(return_value=DraftEvidence(make_analysis().metrics, (17,), ()))
     editor = await open_editor(services, drafts)
-    assert "Possible duplicate" in rendered_text(editor)
-    assert "#17" in rendered_text(editor)
-    assert "non-air blocks" in rendered_text(editor)
-    assert "Record impact" in labels(editor.render())
-    assert "Infer from schematic" in labels(editor.render())
+    overview = render_tree(editor)
+    summary = "\n".join(texts(overview))
+    assert "Possible duplicate" in summary
+    assert "#17" in summary
+    assert "non-air blocks" in summary
+    assert "Record impact" in labels(overview)
+    assert "Infer from schematic" in labels(overview)
     with transaction() as tx:
         await editor.workspace.infer_schematic(tx)
     assert drafts.current.snapshot.answers["display_name"] == "My title"
@@ -62,7 +64,7 @@ async def test_submit_panel_infers_missing_values_without_overwriting_command_op
     report = editor.workspace.hallway_report
     assert report is not None
     assert report.name == f"hallways-{source_id}.json"
-    assert "Hallway candidates and block coordinates" in labels(editor.render())
+    assert "Hallway candidates and block coordinates" in labels(render_tree(editor))
     assert len(editor.workspace.edits.undoable) == 1
     schematics.suggestions.assert_awaited_once_with(drafts.current.snapshot.id, source_id, empty_only=True)
 
