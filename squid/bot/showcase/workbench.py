@@ -341,10 +341,12 @@ class BuildPreview(InspectablePanel):
                         tag,
                         ui.command(
                             partial(self._tag, tag=tag, selected=tag in tags),
-                            record=self.history,
-                            label=md_tr(t"layout-workbench-remove-tag = Remove {tag}")
-                            if tag in tags
-                            else md_tr(t"layout-workbench-add-tag = Add {tag}"),
+                            record=ui.Recording(
+                                self.history,
+                                md_tr(t"layout-workbench-remove-tag = Remove {tag}")
+                                if tag in tags
+                                else md_tr(t"layout-workbench-add-tag = Add {tag}"),
+                            ),
                         ),
                         key=f"tag-{i}",
                         tone=ui.Tone.SUCCESS if tag in tags else ui.Tone.NEUTRAL,

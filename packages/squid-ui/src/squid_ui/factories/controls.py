@@ -72,7 +72,8 @@ def form_trigger[ContextT](
     """Show a control such as “Edit details” that opens the form when pressed.
 
     ``guard`` gates the press that opens the form; the submission that follows completes an
-    already-admitted press and is not checked again.
+    already-admitted press and is not checked again. Pass a history to ``record`` to use
+    the trigger label, or a ``Recording`` to name the edit separately.
     """
     label = Text(label)
     if isinstance(on_submit, Command):
@@ -111,8 +112,8 @@ def action[ContextT = object](
     ``available`` controls the rendered enabled state; ``guard`` checks admission when
     a press arrives. A disabled appearance does not replace an authorization check.
 
-    ``record`` opens the entry for this press, under ``label``, before the handler runs: an
-    action whose whole commit is transactional state needs no `History.record` of its own.
+    ``record`` reserves the edit before the handler runs. A history uses the action
+    label, while a ``Recording`` supplies a separate edit label.
     For an edit with its own inverse, use History.record_operation in the handler.
     Only one entry can be reserved on each history per action.
     """

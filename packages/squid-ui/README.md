@@ -107,6 +107,8 @@ with its own Previous and Next controls.
 Use `ui.command` when a component should place a control and the caller
 should decide when it can run. Accept `ui.CommandLike[EventT]` to also
 allow a plain callback. Forward the value intact to the control factory.
+For a handler shared across controls, use `ui.ActionEvent[ContextT]` to
+preserve the frontend context type.
 
 ```python
 def toolbar[ContextT](save: ui.CommandLike[ui.PressEvent[ContextT]]):
@@ -122,7 +124,8 @@ receives its typed event. Use `ui.guards.when(predicate, reason=...)` to
 explain a denial. One choice set shares a guard ledger. Changing the binding
 expires its pending confirmation.
 
-Pass `record=self.history, label="Rename"` to `ui.command` to record an edit.
+Pass `record=ui.Recording(self.history, "Rename")` to `ui.command` to record an edit.
+`ui.action` and `ui.form_trigger` also accept a bare history to use the control's label.
 `ui.history_actions(self.history)` propagates reversal errors. To handle
 them in the UI, pass `ui.HistoryControls(self.history, on_result=report)`
 instead. See [undo and redo](https://github.com/redstone-squid/Redstone-Squid/blob/master/docs/plans/squid-ui-history.md).

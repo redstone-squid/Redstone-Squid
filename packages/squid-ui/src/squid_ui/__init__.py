@@ -149,7 +149,7 @@ from squid_ui.interactions import (
 from squid_ui.interactions import forms as forms
 from squid_ui.interactions import guards as guards
 from squid_ui.interactions import ownership as ownership
-from squid_ui.interactions.commands import Command, CommandLike, command
+from squid_ui.interactions.commands import Command, CommandLike, Recording, command
 from squid_ui.interactions.handlers import handlers
 from squid_ui.interactions.history import HistoryControls, HistoryEvent
 from squid_ui.layout import (
@@ -233,6 +233,7 @@ __all__ = [
     "PaletteRegistry",
     "PressEvent",
     "Reactive",
+    "Recording",
     "RegionFacts",
     "RegionRef",
     "RenderTarget",

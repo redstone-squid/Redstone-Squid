@@ -31,7 +31,7 @@ class _Panel(Component[ComponentsV2Target]):
 
     @override
     def render(self):
-        go = ui.command(self.go, guard=self.guard, mode=self.mode, record=self.edits, label="Increment")
+        go = ui.command(self.go, guard=self.guard, mode=self.mode, record=ui.Recording(self.edits, "Increment"))
         return ui.actions(
             ui.action("Go", go, key="go"),
             key="panel",

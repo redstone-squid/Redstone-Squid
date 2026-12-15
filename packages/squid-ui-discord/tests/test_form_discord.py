@@ -113,7 +113,7 @@ class DurationPanel(ui.Component[ComponentsV2Target]):
 
     @override
     def render(self) -> ui.LayoutNode:
-        submit = ui.command(self.submitted, record=self.edits, label="Set duration")
+        submit = ui.command(self.submitted, record=ui.Recording(self.edits, "Set duration"))
         return ui.form_trigger("Duration", self.spec, key="duration", on_submit=submit)
 
     async def submitted(self, event: ui.SubmitEvent) -> None:

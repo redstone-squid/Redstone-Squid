@@ -428,7 +428,7 @@ class ActionBinding[EventT: ActionEvent[Any] = Any]:
     label: TextLike = ""
     """Control label also used for framework-created history entries."""
     record: HistoryRecorder | None = None
-    """History this action enters itself into, under `label`, before the handler runs."""
+    """Reserve the action under its label unless the recorder overrides it."""
 
     def routed(self, values: tuple[str, ...]) -> ActionBinding[Any] | None:
         """Resolve a grouped control to its logical action binding."""

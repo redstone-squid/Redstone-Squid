@@ -33,9 +33,12 @@ class Counter(ui.Component):
 
 `record=` captures the whole successful transaction. A failed action adds
 nothing. A new entry clears redo and evicts the oldest entry above the limit.
-For a modal, `record=` on `ui.form_trigger` records the accepted submission.
-For a custom control, pass a [command](../packages/squid-ui/README.md#passing-interactions-to-components)
-such as `ui.command(self.rename, record=self.history, label="Rename")`.
+Buttons and form triggers use their caption as the edit label by default.
+To name a submission independently, use
+`ui.form_trigger("Edit", Rename(), key="edit", record=ui.Recording(self.history, "Rename"))`.
+A [command](../packages/squid-ui/README.md#passing-interactions-to-components)
+always needs an explicit edit label when recorded, as in
+`ui.command(self.rename, record=ui.Recording(self.history, "Rename"))`.
 
 `ui.history_actions` disables unavailable buttons by default. Pass
 `hide_unavailable=True` to omit them or `describe` to label the edit.

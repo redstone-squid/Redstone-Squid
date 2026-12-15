@@ -630,7 +630,7 @@ class FormTrigger[ContextT = object](Adaptable[RenderTarget, ContextT]):
     guard: Guard | None = None
     """Admission for the press that opens the form; the submission is not re-admitted."""
     record: HistoryRecorder | None = None
-    """History the successful submission enters under this trigger's label."""
+    """Reserve the submission under the trigger label unless the recorder overrides it."""
     unavailable: TextLike | None = None
     """Reject a submission with this notice once a newer render has dropped the trigger.
 
@@ -670,7 +670,7 @@ class Action(Generic[ActionContextT]):  # noqa: UP046 - a portable action also a
     busy: BusySpec | None = None
     """Interim presentation requested while a slow handler runs."""
     record: HistoryRecorder | None = None
-    """History this press enters itself into, under `label`, before `on_trigger` runs."""
+    """Reserve the press under the action label unless the recorder overrides it."""
 
 
 @dataclass(frozen=True, slots=True)
