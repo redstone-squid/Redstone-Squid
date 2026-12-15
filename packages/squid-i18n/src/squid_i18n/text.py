@@ -69,6 +69,11 @@ class _Translation:
     markdown: bool
     selected_attribute: str | None = None
 
+    @override
+    def __hash__(self) -> int:
+        # Mapping equality ignores order. Mutable captured values remain unhashable.
+        return hash((self.declaration, frozenset(self.bindings.items()), self.markdown, self.selected_attribute))
+
 
 @dataclass(frozen=True, slots=True)
 class _Markdown:
