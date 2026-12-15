@@ -289,10 +289,9 @@ class Signal(_Version, SubscriptionSource):
         return CellAddress(self, "revision")
 
     track = _Version._track
-    advance = _Version._advance
 
     def notify(self) -> None:
         """Tell readers that tracked this signal that the state behind it changed."""
-        self.advance()
+        self._advance()
         with _runtime.hold():
             self.address.publish()

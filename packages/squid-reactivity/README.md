@@ -286,8 +286,11 @@ For work with side effects, declare an `@operation` from `squid_reactivity.opera
 
 ## Things outside your models
 
-A topic stands for something reactive code depends on but cannot read as a field, such as a
-database row:
+For changes owned by one object, give it a `Signal`. Call `signal.track()` when
+reading its state and `signal.notify()` after changing it. The version advances
+immediately, even if an enclosing transaction later rolls back.
+
+Use a topic when several readers and writers share a name, such as a database row.
 
 ```python
 from squid_reactivity.topics import LocalTopicBus
