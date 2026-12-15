@@ -165,12 +165,23 @@ class MultiChoice:
         if minimum > 1:
             # A group cannot participate if excluding its rivals leaves too few picks.
             spare = len(self._available) - minimum
-            usable = sum(
-                len(options.available)
+            unpaired = {
+                key: len(options.available)
                 for key, options in self._options.items()
-                if sum(len(self._options[rival].available) for rival in self._rivals[key]) <= spare
-            )
-            if usable < minimum:
+                if options.available
+                and sum(len(self._options[rival].available) for rival in self._rivals[key]) <= spare
+            }
+            # Each disjoint rival pair loses at least the smaller group's
+            # capacity. Count each group once to keep a safe upper bound.
+            capacity = sum(unpaired.values())
+            for group in self.groups:
+                if group.key not in unpaired:
+                    continue
+                for rival in group.exclusive_with:
+                    if rival in unpaired:
+                        capacity -= min(unpaired.pop(group.key), unpaired.pop(rival))
+                        break
+            if capacity < minimum:
                 message = "MultiChoice.minimum cannot be met with these exclusive groups"
                 raise ValueError(message)
         self.minimum = minimum
