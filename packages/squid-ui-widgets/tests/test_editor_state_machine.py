@@ -8,6 +8,7 @@ import squid_ui as sl
 import squid_ui_widgets as sp
 from squid_ui import testing as engine
 from squid_ui.authoring.semantic import Action, FormTrigger, RoutedAction
+from squid_ui.runtime.expansion import render_static_document
 from squid_ui.selectors import index_tree, query, select
 
 
@@ -167,8 +168,8 @@ def test_nested_forms_keep_router_shell_parity() -> None:
     rendered = sp.RouteDriver(route).render(editor, state)
 
     assert query(index_tree(rendered), select(RoutedAction).key("editor.links.add")).exists()
-    mounted = editor.build_component(initial=state).render()
-    assert query(index_tree(mounted), select(FormTrigger).key("editor.links.add")).exists()
+    mounted = engine.render_index(editor.build_component(initial=state))
+    assert query(mounted, select(FormTrigger).key("editor.links.add")).exists()
     request = next(route for route in routes if route.action == "section:links:add")
     assert request.phase == "input"
     assert editor.form_for(state, "section:links:add") is not None
@@ -186,8 +187,7 @@ def test_editor_render_shows_unsaved_status_and_gates_save_on_validation() -> No
         submitted={"name": "New", "bio": None},
     )
 
-    rendered = editor.build_component(initial=staged).render()
-    tree = index_tree(rendered)
+    tree = engine.render_index(editor.build_component(initial=staged))
     save = query(tree, select(Action).key("editor.save")).one().node
 
     assert not save.available
@@ -203,7 +203,7 @@ def test_nested_machine_keeps_document_assets_and_key_in_both_drivers(monkeypatc
     editing = editor.transition(editor.initial_state, "edit:links")
 
     for result in (
-        editor.build_component(initial=editing).render(),
+        render_static_document(editor.build_component(initial=editing), sl.text.NEUTRAL),
         sp.RouteDriver(lambda _request: "route").render(editor, editing),
     ):
         document = sl.Document.of(result)

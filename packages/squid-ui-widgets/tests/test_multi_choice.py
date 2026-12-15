@@ -2,6 +2,7 @@
 
 import squid_ui as sl
 import squid_ui_widgets as sp
+from squid_ui import testing as engine
 from squid_ui.authoring.semantic import Action, Choices
 from squid_ui.content.text import NEUTRAL, TextLike, resolve_text
 from squid_ui.selectors import index_tree, query, select
@@ -55,14 +56,13 @@ def test_cardinality_violation_blocks_apply_and_reduces_other_window_capacity() 
     )
     invalid = sp.MultiChoiceState(("left-0", "left-1", "right-0", "right-1"))
     component = pattern.build_component(initial=invalid)
-    rendered = component.render()
-    apply = query(index_tree(rendered), select(Action).key("choices.apply")).one().node
+    apply = query(engine.render_index(component), select(Action).key("choices.apply")).one().node
     assert not apply.available
     assert _english(pattern.errors(invalid)) == ("Select no more than 3 options.",)
 
     staged_elsewhere = sp.MultiChoiceState(("right-0", "right-1"))
-    rendered = pattern.build_component(initial=staged_elsewhere).render()
-    left = query(index_tree(rendered), select(Choices).key("choices.left.select")).one().node
+    tree = engine.render_index(pattern.build_component(initial=staged_elsewhere))
+    left = query(tree, select(Choices).key("choices.left.select")).one().node
     assert left.maximum == 1
 
 
