@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, override
 
 import anyio
 
+from squid_reactivity.subscriptions import Subscriptions
 from squid_reactivity.topics import DependencyAddress, TopicBus
 from squid_ui.ext.discord.messages.contracts import Scheduler
 from squid_ui.profiling import NoOpProfiler, OperationKind, PresentationStatus, Profiler, TraceLink
@@ -115,7 +116,6 @@ class MessageRootScheduler(Scheduler):
         self._redeliver: set[AnyMessageRoot] = set()
         self._queued_causes: weakref.WeakKeyDictionary[AnyMessageRoot, _Causes] = weakref.WeakKeyDictionary()
         self._redelivery_causes: weakref.WeakKeyDictionary[AnyMessageRoot, _Causes] = weakref.WeakKeyDictionary()
-        self._followed: weakref.WeakKeyDictionary[AnyMessageRoot, int] = weakref.WeakKeyDictionary()
         self._watched: weakref.WeakSet[AnyMessageRoot] = weakref.WeakSet()
         self._running = False
         self._scheduled = 0
@@ -237,44 +237,27 @@ class MessageRootScheduler(Scheduler):
             message = "Provide at least one address"
             raise ValueError(message)
 
-        unsubscribers: list[Callable[[], None]] = []
-        active = True
+        def collected(_reference: weakref.ReferenceType[AnyMessageRoot]) -> None:
+            try:
+                subscriptions.close()
+            except Exception:
+                logger.exception("failed to unfollow an abandoned mount")
 
-        def unfollow() -> None:
-            nonlocal active
-            if not active:
-                return
-            active = False
-            for unsubscribe in unsubscribers:
-                unsubscribe()
-            if (current := message_root_ref()) is not None:
-                count = self._followed.get(current, 0)
-                if count <= 1:
-                    self._followed.pop(current, None)
-                else:
-                    self._followed[current] = count - 1
-
-        message_root_ref = weakref.ref(message_root, lambda _: unfollow())
+        message_root_ref = weakref.ref(message_root, collected)
 
         def refresh(topic: DependencyAddress) -> None:
-            if (current := message_root_ref()) is None:
-                unfollow()
-                return
-            self.schedule_reactive(current, topic)
+            if (current := message_root_ref()) is not None:
+                self.schedule_reactive(current, topic)
 
-        try:
-            unsubscribers.extend(address.subscribe(refresh) for address in addresses)
-        except Exception:
-            for unsubscribe in unsubscribers:
-                unsubscribe()
-            raise
-        self._followed[message_root] = self._followed.get(message_root, 0) + 1
+        subscriptions = Subscriptions(refresh)
+        subscriptions.stage(addresses)
+        subscriptions.commit()
 
         async def finish(finished: AnyMessageRoot) -> None:
-            unfollow()
+            subscriptions.close()
 
         message_root.on_finish(finish)
-        return unfollow
+        return subscriptions.close
 
     async def run(self) -> None:
         """Own refresh and expiry workers until host cancellation ends them."""
