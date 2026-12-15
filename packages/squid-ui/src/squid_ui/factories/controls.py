@@ -213,7 +213,7 @@ def download(
 
 
 def link(label: TextLike, url: str, *, key: str, emphasis: Emphasis = Emphasis.NORMAL) -> Link:
-    """Show a link control such as “View documentation” that opens the URL."""
+    """Show a link control such as “View documentation” that opens an absolute HTTP(S) URL."""
     label = Text(label)
     return Link(key, label, url, emphasis)
 

@@ -137,8 +137,10 @@ def media_item(
 ) -> MediaItem:
     """Describe one gallery entry. Use this for per-item metadata in a gallery."""
     description = None if description is None else Text(description)
+    if isinstance(source, str) and filename is None and media_type is None:
+        return MediaItem(key, source, description, spoiler)
     asset = file(source, filename=filename, media_type=media_type)
-    return MediaItem(key, asset.url or asset, description, spoiler)
+    return MediaItem(key, asset, description, spoiler)
 
 
 def media(

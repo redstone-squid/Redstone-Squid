@@ -35,7 +35,7 @@ from squid_ui.authoring.adaptations import (
     Truncated,
     Unbreakable,
 )
-from squid_ui.content.assets import Asset
+from squid_ui.content.assets import Asset, http_url
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import Text, TextLike, timestamp_text
@@ -500,6 +500,15 @@ class MediaItem:
     description: TextLike | None = None
     spoiler: bool = False
 
+    def __post_init__(self) -> None:
+        if isinstance(self.source, Asset):
+            # A hosted file is already a URL. Adapters only upload local assets.
+            if (url := self.source.url) is not None:
+                object.__setattr__(self, "source", url)
+        elif http_url(self.source) is None:
+            message = "MediaItem requires a file asset or an absolute HTTP(S) URL."
+            raise ValueError(message)
+
 
 @dataclass(frozen=True, slots=True)
 class Figure(Adaptable[RenderTarget]):
@@ -670,6 +679,11 @@ class Link:
     label: TextLike
     url: str
     emphasis: Emphasis = Emphasis.NORMAL
+
+    def __post_init__(self) -> None:
+        if http_url(self.url) is None:
+            message = "Link requires an absolute HTTP(S) URL"
+            raise ValueError(message)
 
 
 @dataclass(frozen=True, slots=True)

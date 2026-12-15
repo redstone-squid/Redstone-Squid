@@ -19,7 +19,7 @@ from urllib.parse import unquote, urlsplit
 def http_url(value: str, *, https_only: bool = False) -> str | None:
     """Return a hosted HTTP(S) reference unchanged or None for malformed URLs."""
     # urlsplit removes some control characters and validates ports only on access.
-    if re.search(r"[\s\x00-\x1f\x7f\\]", value):
+    if re.search(r"[\s\x00-\x1f\x7f\ud800-\udfff\\]", value):
         return None
     try:
         parsed = urlsplit(value)
@@ -33,7 +33,7 @@ def http_url(value: str, *, https_only: bool = False) -> str | None:
     # urlsplit accepts delimiters in a hostname, including encoded ones. Check
     # only the host so escaped delimiters in paths and query strings stay valid.
     decoded = unquote(host)
-    if re.search(r'[\s\x00-\x1f\x7f"#/<>?@\[\]\\^`{|}]', decoded):
+    if re.search(r'[\s\x00-\x1f\x7f\ufffd"#/<>?@\[\]\\^`{|}]', decoded):
         return None
     if ":" not in host and (":" in decoded or "%" in decoded):
         return None
@@ -173,8 +173,12 @@ def file(
         msg = "bytes and unnamed streams require filename="
         raise ValueError(msg)
     if name in {".", ".."} or "/" in name or "\\" in name or any(ord(char) < 32 for char in name):
-        msg = "filename must be a basename without control characters"
-        raise ValueError(msg)
+        # A valid hosted path need not decode to a usable local filename.
+        if isinstance(source, str) and filename is None:
+            name = "download"
+        else:
+            msg = "filename must be a basename without control characters"
+            raise ValueError(msg)
     mime = media_type or (source.media_type if isinstance(source, Asset) and filename is None else None)
     mime = mime or mimetypes.guess_file_type(name)[0] or "application/octet-stream"
     if isinstance(source, Asset) and name == source.name and mime == source.media_type:
