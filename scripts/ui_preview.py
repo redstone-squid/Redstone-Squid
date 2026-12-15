@@ -5,7 +5,6 @@ import logging
 import os
 import sys
 from contextlib import suppress
-from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 from weakref import WeakSet
@@ -17,7 +16,8 @@ from scripts.ui_scenarios import SCREENS, PreviewScreen
 from squid import PROJECT_ROOT
 from squid.core.i18n import DEFAULT_LOCALE, SUPPORTED_LOCALES, localization_for
 from squid_i18n import Localization, localization_scope
-from squid_ui.ext.discord import Config, ErrorPolicy, MessageRoot, scene
+from squid_ui.ext.discord import Config, ErrorPolicy, MessageRoot, Presented, scene
+from squid_ui.ext.discord.delivery import DeliveryResult
 from squid_ui.ext.discord.devtools.presentation import component_state, dump, dump_lines, reactivity
 from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.preview import PREVIEW_CSS, DiscordPreviewRenderer
@@ -57,15 +57,17 @@ class PreviewSession:
         self.form: StagedForm | None = None
         self.feedback = feedback
 
-    def current(self) -> StagedUI[PreviewScreen]:
+    def current(self) -> StagedUI[Any]:
         # A section picker, for example, opens a separate private Discord message.
         # Focus the most recent child until it closes, then resume its parent.
         children = [root for root in self.ui.root._lifetime.roots() if not root.finished]
         if not children:
             return self.ui
         root = children[-1]
+        message = root._presenter.publication.first
+        delivery = DeliveryResult(None, root.handle, message_id=message.message_id, ephemeral=root.ephemeral)
         return StagedUI(
-            replace(self.ui.result, root=root, component=root.component),
+            Presented(root.component, root, root._lifetime.session, delivery),
             client=self.ui.interaction.client,
             user_id=self.ui.interaction.user.id,
             interaction=self.ui.interaction,
@@ -115,13 +117,15 @@ class PreviewSession:
                 interaction = await ui.press(action)
         self.capture(interaction, ui)
 
-    def capture(self, interaction: InteractionHarness, ui: StagedUI[PreviewScreen]) -> None:
+    def capture(self, interaction: InteractionHarness, ui: StagedUI[Any]) -> None:
         # A regular callback can open a modal dynamically, as the build editor does.
         if interaction.modals:
             self.form = StagedForm(
                 interaction.modals[-1].args[0],
                 client=interaction.client,
                 user_id=interaction.user.id,
+                message_id=interaction.message_harness.id,
+                ephemeral=interaction.message_harness.flags.ephemeral,
                 check=ui.assert_within_limits,
             )
         if self.current().root is not ui.root:
