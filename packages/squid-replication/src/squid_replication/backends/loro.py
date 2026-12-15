@@ -27,7 +27,7 @@ from squid_reactivity.transactions import ConflictDetail
 if TYPE_CHECKING:
     # `loro` is an optional backend imported lazily inside the engines, so its types are
     # only available to the checker.
-    from loro import DiffBatch, LoroValue
+    from loro import DiffBatch, LoroDoc, LoroValue
 from squid_replication.document import (
     ReplicationBackendIntegrityError,
     ReplicationCorruptUpdateError,
@@ -298,6 +298,7 @@ class LoroDocumentPrepared:
     before: bytes
     after: bytes
     operations: tuple[LoroOperation, ...]
+    replacement: LoroDoc | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -1142,6 +1143,9 @@ class LoroEngine:
         return LoroDocumentBranch(self)
 
     def apply(self, prepared: LoroDocumentPrepared) -> None:
+        if prepared.replacement is not None:
+            self.doc = prepared.replacement
+            return
         try:
             self.doc.import_(prepared.update)
         except BaseException as error:
@@ -1156,8 +1160,20 @@ class LoroEngine:
             raise ValueError(message)
         before = self.version()
         branch = self.doc.fork()
+        replacement = None
         try:
             status = branch.import_(update)
+            if status.pending is not None and not self._retentions:
+                # A shallow snapshot lacks the intermediate operations needed
+                # to merge into an older peer. Replace only a covered prefix.
+                meta = self.doc.decode_import_blob_meta(update, check_checksum=True)
+                if meta.mode == self.module.EncodedBlobMode.ShallowSnapshot:
+                    checkpoint = self.module.LoroDoc()
+                    checkpoint.peer_id = self.peer_id
+                    restored = checkpoint.import_(update)
+                    if restored.pending is None and checkpoint.oplog_vv.includes_vv(self.doc.oplog_vv):
+                        branch = replacement = checkpoint
+                        status = restored
             _snapshot(branch)
         except (AssertionError, TypeError, ValueError) as error:
             message = "Loro update contains invalid replicated state"
@@ -1172,30 +1188,20 @@ class LoroEngine:
             # the whole envelope so its ID stays retryable after a resync.
             message = "Loro update requires earlier changes from the sender"
             raise ReplicationResyncRequiredError(message)
-        return LoroDocumentPrepared(None, update, before, branch.oplog_frontiers.encode(), ())
-
-    def _version_vector(self, version: bytes) -> Any:
-        """Decode frontiers and reject versions unavailable in this document history.
-
-        Keeping this check separate lets export_since preserve the ordinary ValueError
-        for unavailable history while translating native Loro corruption failures.
-        """
-        vv = self.doc.frontiers_to_vv(self.module.Frontiers.decode(version))
-        if vv is None:
-            message = "Loro version is unavailable"
-            raise ValueError(message)
-        return vv
+        return LoroDocumentPrepared(None, update, before, branch.oplog_frontiers.encode(), (), replacement)
 
     def export_since(self, version: object | None = None) -> bytes:
         if version is not None and not isinstance(version, bytes):
             message = "Loro version must be encoded frontiers"
             raise TypeError(message)
         try:
-            mode = (
-                self.module.ExportMode.Snapshot()
-                if version is None
-                else self.module.ExportMode.Updates(self._version_vector(version))
-            )
+            mode = self.module.ExportMode.Snapshot()
+            if version is not None:
+                vv = self.doc.frontiers_to_vv(self.module.Frontiers.decode(version))
+                # Older frontiers can decode to an empty vector even though
+                # the missing operations have already been compacted away.
+                if vv is not None and vv.includes_vv(self.doc.shallow_since_vv):
+                    mode = self.module.ExportMode.Updates(vv)
         except BaseException as error:
             if type(error) is BaseException:
                 message = "Loro version is corrupt"
