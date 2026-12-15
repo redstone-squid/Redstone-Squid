@@ -16,7 +16,6 @@ from collections.abc import Callable, Sequence
 from contextlib import AsyncExitStack
 from functools import cached_property, partial
 from importlib import resources
-from typing import cast
 
 import anyio
 import httpx
@@ -184,7 +183,7 @@ from squid.core.voting.application.recount import BallotRecounter
 from squid.core.voting.infrastructure.discord_cards import DiscordVoteCards
 from squid.core.work_activity import purge_work_activity
 from squid.discord_rest import RestOnlyClient, rest_client
-from squid.runtime import ApiApplication, ApplicationRuntime, BotApplication, WorkerApplication
+from squid.runtime import ApiApplication, ApplicationRuntime, BotApplication, WorkerApplication, WorkerRuntime
 from squid.worker.queue_health import PostgresQueueHealthMonitor
 
 logger = logging.getLogger(__name__)
@@ -641,20 +640,6 @@ class Services:
         return MediaProcessingService(self.infra.media_processor, limits=self.media_jobs.limits)
 
     @cached_property
-    def media_runner(self) -> MediaProcessingJobRunner | None:
-        jobs = self.enabled_media_jobs
-        if jobs is None:
-            return None
-        return MediaProcessingJobRunner(
-            jobs,
-            self.infra.artifacts,
-            self.media_processing,
-            working_directory=self.config.media.working_directory,
-            attempts=lambda attempt: cast(MediaProcessingJobRunner, self.infra.open(attempt).media_runner),
-            actor=self.context.effective,
-        )
-
-    @cached_property
     def schematic_jobs(self) -> SchematicJobService:
         return SchematicJobService(
             uow_factory=self.uow_factory,
@@ -1008,18 +993,48 @@ def create_bot_applications(
     return open_application
 
 
-def create_worker_applications(
-    db: DatabaseEngine, config: RuntimeConfig, resources_stack: AsyncExitStack
-) -> Callable[[ActingContext], WorkerApplication]:
-    """Return an opener for applications with only background jobs' capabilities."""
+def _runtime_resources(config: RuntimeConfig, db: DatabaseEngine | None) -> tuple[DatabaseEngine, AsyncExitStack]:
+    database = db or DatabaseEngine(config.database)
+    resources_stack = AsyncExitStack()
+    # Close adapters before the database so they can finish any in-flight writes.
+    resources_stack.push_async_callback(database.close)
+    return database, resources_stack
+
+
+def create_worker_runtime(config: RuntimeConfig, db: DatabaseEngine | None = None) -> WorkerRuntime:
+    """Bind worker jobs to process capabilities without opening an actor's application."""
+    db, resources_stack = _runtime_resources(config, db)
     infra = Infrastructure(db, config, resources_stack)
     listener_url = config.database.listener_url
     event_wake_listener = None if listener_url is None else DomainEventWakeListener(listener_url)
     job_wake_listener = (
         None if listener_url is None else PostgresWakeListener(listener_url, channel=WORKER_JOBS_CHANNEL)
     )
-    media_base_url = str(config.media.public_base_url or config.schematics.render_public_base_url)
+    media_base_url = config.media.public_base_url or config.schematics.render_public_base_url
     queue_health = PostgresQueueHealthMonitor(db.async_session)
+
+    def media_runner(context: ActingContext) -> MediaProcessingJobRunner:
+        services = infra.open(context)
+        return MediaProcessingJobRunner(
+            services.media_jobs,
+            infra.artifacts,
+            services.media_processing,
+            working_directory=config.media.working_directory,
+            attempts=media_runner,
+            actor=context.effective,
+        )
+
+    def build_media(context: ActingContext) -> BuildMediaWorker:
+        services = infra.open(context)
+        return BuildMediaWorker(
+            services.media_processing,
+            str(media_base_url),
+            artifacts=infra.artifacts,
+            read_embeds=infra.discord_rest_client is not None,
+            fetch=BuildImageSourceFetcher(services.uow_factory, infra.discord_rest_client).fetch_source,
+            previews=infra.media_processor.generate_previews,
+            uow_factory=services.uow_factory,
+        )
 
     def open_application(context: ActingContext) -> WorkerApplication:
         services = infra.open(context)
@@ -1032,19 +1047,6 @@ def create_worker_applications(
                 await uow.commit()
             return removed
 
-        media_worker = (
-            BuildMediaWorker(
-                services.media_processing,
-                media_base_url,
-                artifacts=infra.artifacts,
-                read_embeds=infra.discord_rest_client is not None,
-                fetch=BuildImageSourceFetcher(services.uow_factory, infra.discord_rest_client).fetch_source,
-                previews=infra.media_processor.generate_previews,
-                uow_factory=services.uow_factory,
-            )
-            if services.media_runner and services.published_build_media
-            else None
-        )
         return WorkerApplication(
             builds=services.builds,
             error_reports=services.error_reports,
@@ -1054,30 +1056,34 @@ def create_worker_applications(
             range_publication=services.range_publication,
             records=services.records.computation,
             events=services.domain_events,
-            event_wake_listener=event_wake_listener,
-            job_wake_listener=job_wake_listener,
             notifications=services.notifications,
             schematics=services.schematics,
             schematic_jobs=services.schematic_jobs,
             schematic_renders=SchematicRenderJobService(uow_factory=services.uow_factory, actor=context.effective),
-            mirror_build_image=media_worker.process_links if media_worker else None,
-            preview_retained_image=media_worker.process_retained if media_worker else None,
-            media_runner=services.media_runner,
             media_cleanup=services.media_cleanup,
             submission_finalization=submissions.finalization_worker,
             embeddings=services.build_embeddings,
             search_embeddings=services.search_embeddings,
             refresh_search_index=partial(refresh_search_index, services.uow_factory, actor=context.effective),
-            record_queue_health=queue_health.record,
             purge_idempotency=purge_mutation_outcomes,
             purge_work_activity=partial(purge_work_activity, services.uow_factory, actor=context.effective),
             submission_drafts=submissions.drafts,
             submission_schematics=submissions.draft_schematics,
             submission_inference=submissions.inference,
-            open_topic_bridge=partial(open_topic_bridge, config.database),
         )
 
-    return open_application
+    return WorkerRuntime(
+        open_application,
+        resources_stack.aclose,
+        db.ping,
+        db.check_readiness,
+        record_queue_health=queue_health.record,
+        event_wake_listener=event_wake_listener,
+        job_wake_listener=job_wake_listener,
+        open_topic_bridge=partial(open_topic_bridge, config.database),
+        media_runner=media_runner if config.media.enabled else None,
+        build_media=build_media if config.media.enabled and media_base_url is not None else None,
+    )
 
 
 def _create_runtime[AppT](
@@ -1086,11 +1092,7 @@ def _create_runtime[AppT](
     db: DatabaseEngine | None,
 ) -> ApplicationRuntime[AppT]:
     """Create a runtime that closes its adapters and then its database, including a supplied database."""
-    database = db or DatabaseEngine(config.database)
-    resources_stack = AsyncExitStack()
-    # Registered first so LIFO shutdown keeps the database alive until every adapter
-    # that may finish an in-flight write has closed.
-    resources_stack.push_async_callback(database.close)
+    database, resources_stack = _runtime_resources(config, db)
     open_application = application_factory(database, config, resources_stack)
     return ApplicationRuntime(open_application, resources_stack.aclose, database.ping, database.check_readiness)
 
@@ -1103,10 +1105,3 @@ def create_api_runtime(config: RuntimeConfig, db: DatabaseEngine | None = None) 
 def create_bot_runtime(config: RuntimeConfig, db: DatabaseEngine | None = None) -> ApplicationRuntime[BotApplication]:
     """Create process-owned Discord infrastructure and services."""
     return _create_runtime(config, create_bot_applications, db)
-
-
-def create_worker_runtime(
-    config: RuntimeConfig, db: DatabaseEngine | None = None
-) -> ApplicationRuntime[WorkerApplication]:
-    """Create process-owned worker infrastructure and services."""
-    return _create_runtime(config, create_worker_applications, db)

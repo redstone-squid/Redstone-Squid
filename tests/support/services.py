@@ -159,14 +159,7 @@ def worker_application(**overrides: object) -> WorkerApplication:
     Maintenance callables default to coroutines that fail when awaited.
     """
     defaults: dict[str, Any] = {
-        "event_wake_listener": None,
-        "job_wake_listener": None,
-        "media_runner": None,
-        "mirror_build_image": None,
-        "preview_retained_image": None,
-        "open_topic_bridge": None,
         "refresh_search_index": _unconfigured_job,
-        "record_queue_health": _unconfigured_job,
         "purge_idempotency": _unconfigured_job,
         "purge_work_activity": _unconfigured_job,
     }

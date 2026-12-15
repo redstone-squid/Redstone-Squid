@@ -54,6 +54,7 @@ from squid.core.events.application import DomainEventService
 from squid.core.events.infrastructure.listener import DomainEventWakeListener
 from squid.core.idempotency import IdempotencyService
 from squid.core.media.application.build_media import PublishedBuildMedia
+from squid.core.media.application.image_mirrors import BuildMediaWorker
 from squid.core.media.application.jobs import MediaProcessingJobRunner, MediaProcessingJobService, MediaStorageCleanup
 from squid.core.messages.application import MessageService
 from squid.core.minecraft_auth.application import InstallationCredentialService, PlayerAuthorizationService
@@ -254,13 +255,10 @@ class WorkerApplication:
     range_publication: RangePublicationService
     records: RecordComputationService
     events: DomainEventService
-    event_wake_listener: DomainEventWakeListener | None
-    job_wake_listener: PostgresWakeListener | None
     notifications: NotificationService
     schematics: SchematicService
     schematic_jobs: SchematicJobService
     schematic_renders: SchematicRenderJobService
-    media_runner: MediaProcessingJobRunner | None
     media_cleanup: MediaStorageCleanup
     submission_finalization: SubmissionFinalizationWorker
     submission_drafts: SubmissionDraftService
@@ -269,12 +267,8 @@ class WorkerApplication:
     embeddings: BuildEmbeddingService
     search_embeddings: SearchEmbeddingService
     refresh_search_index: Callable[[], Awaitable[tuple[int, int]]]
-    record_queue_health: Callable[[], Awaitable[None]]
     purge_idempotency: Callable[[], Awaitable[int]]
     purge_work_activity: Callable[[], Awaitable[int]]
-    open_topic_bridge: TopicBridgeFactory | None = None
-    mirror_build_image: Callable[[], Awaitable[None]] | None = None
-    preview_retained_image: Callable[[], Awaitable[None]] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -309,6 +303,18 @@ class ApplicationRuntime[AppT]:
         traceback: TracebackType | None,
     ) -> None:
         await self.close()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class WorkerRuntime(ApplicationRuntime[WorkerApplication]):
+    """Process resources and job factories available before any worker invocation."""
+
+    record_queue_health: Callable[[], Awaitable[None]]
+    event_wake_listener: DomainEventWakeListener | None = None
+    job_wake_listener: PostgresWakeListener | None = None
+    open_topic_bridge: TopicBridgeFactory | None = None
+    media_runner: Callable[[ActingContext], MediaProcessingJobRunner] | None = None
+    build_media: Callable[[ActingContext], BuildMediaWorker] | None = None
 
 
 LOG_CAPTURE_JOB = RuntimeJob.LOG_CAPTURE

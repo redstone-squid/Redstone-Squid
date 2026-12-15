@@ -1,6 +1,6 @@
 """Worker scheduling and readiness parity from one immutable registry."""
 
-from dataclasses import FrozenInstanceError, replace
+from dataclasses import FrozenInstanceError
 from typing import override
 
 import pytest
@@ -8,7 +8,7 @@ import pytest
 from squid.config import WorkerConfig
 from squid.core.actors import ActingContext
 from squid.core.media.application.jobs import MediaProcessingJobRunner
-from squid.worker.app import QUEUED_JOBS, WorkerJobSpec
+from squid.worker.app import WorkerJobSpec
 from squid.worker.rendering import SchematicPreviewWorker
 from tests.support.services import worker_application as checked_worker_application
 from tests.unit.worker.fakes import DraftSchematicsRecorder, SupervisorRecorder, make_worker, worker_application
@@ -37,12 +37,12 @@ class PreviewCleanupRecorder(SchematicPreviewWorker):
 
 @pytest.mark.parametrize("media_enabled", [False, True])
 async def test_worker_scheduling_and_readiness_derive_from_the_same_registry(media_enabled: bool) -> None:
-    application = worker_application()
-    if media_enabled:
-        application = replace(application, media_runner=MediaRunnerRecorder())
+    def media_runner(context: ActingContext) -> MediaProcessingJobRunner:
+        raise AssertionError(f"Unexpected media runner for {context}")
+
     supervisor = SupervisorRecorder()
     worker = make_worker(
-        application,
+        media_runner=media_runner if media_enabled else None,
         config=WorkerConfig(media_job_interval_seconds=5, maintenance_interval_seconds=11),
         supervisor=supervisor,
     )
@@ -54,8 +54,11 @@ async def test_worker_scheduling_and_readiness_derive_from_the_same_registry(med
     registered_names = tuple(spec.name for spec in worker.job_specs)
     assert tuple(job.name for job in supervisor.jobs) == registered_names
     assert ("media-processing" in registered_names) is media_enabled
-    # A queue name missing from the registry would silently lose its wake hints.
-    assert {name for name in QUEUED_JOBS if media_enabled or name != "media-processing"} <= set(registered_names)
+    queued = {"schematic-jobs", "schematic-renders", "submission-finalization"}
+    if media_enabled:
+        queued.add("media-processing")
+    assert {spec.name for spec in worker.job_specs if spec.wake_on == "jobs"} == queued
+    assert {spec.name for spec in worker.job_specs if spec.wake_on == "events"} == {"core-domain-events"}
     supervisor.handles["record-backstop"].finished.set()
     assert worker.is_ready()
     supervisor.handles["record-maintenance"].finished.set()
@@ -72,17 +75,21 @@ def test_worker_job_specs_are_frozen_values() -> None:
         spec.name = "changed"  # type: ignore[misc]
 
 
-async def test_media_job_captures_the_runner_registered_at_construction() -> None:
+async def test_media_job_opens_its_runner_for_the_current_execution() -> None:
     runner = MediaRunnerRecorder()
-    application = replace(worker_application(), media_runner=runner)
-    worker = make_worker(
-        application,
-        config=WorkerConfig(media_job_concurrency=3),
-    )
+    contexts: list[ActingContext] = []
+
+    def media_runner(context: ActingContext) -> MediaProcessingJobRunner:
+        contexts.append(context)
+        return runner
+
+    worker = make_worker(media_runner=media_runner, config=WorkerConfig(media_job_concurrency=3))
     media_job = next(spec for spec in worker.job_specs if spec.name == "media-processing")
 
-    await media_job.operation(ActingContext.worker(media_job.name))
+    context = ActingContext.worker(media_job.name)
+    await media_job.operation(context)
 
+    assert contexts == [context]
     assert runner.limits == [3]
 
 

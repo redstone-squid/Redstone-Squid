@@ -126,9 +126,7 @@ async def test_worker_constructor_failure_releases_topic_pool(mocker: MockerFixt
         {"database": TEST_CONFIG.database, "verification": TEST_CONFIG.verification}
     )
     pool = mocker.Mock(close=mocker.AsyncMock())
-    startup = mocker.Mock(open_topic_bridge=mocker.AsyncMock(return_value=mocker.Mock(pool=pool)))
-    runtime = mocker.Mock()
-    runtime.open.return_value = startup
+    runtime = mocker.Mock(open_topic_bridge=mocker.AsyncMock(return_value=mocker.Mock(pool=pool)))
     mocker.patch.object(worker_app, "create_worker_runtime", return_value=nullcontext(runtime))
     mocker.patch.object(worker_app, "engine_installed", return_value=False)
     mocker.patch.object(worker_app, "DatabaseWorker", side_effect=RuntimeError("startup failed"))
@@ -136,5 +134,6 @@ async def test_worker_constructor_failure_releases_topic_pool(mocker: MockerFixt
     with pytest.raises(RuntimeError, match="startup failed"):
         await worker_app._run_worker(config, stop_event=asyncio.Event())
 
+    runtime.open.assert_not_called()
     pool.close.assert_awaited_once()
     pool.terminate.assert_called_once()

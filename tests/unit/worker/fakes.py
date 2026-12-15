@@ -11,14 +11,14 @@ from squid.config import WorkerConfig
 from squid.core.actors import ActingContext
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.events import DomainEventService
-from squid.core.media.application.jobs import MediaStorageCleanup
+from squid.core.media.application.jobs import MediaProcessingJobRunner, MediaStorageCleanup
 from squid.core.notifications import NotificationService
 from squid.core.schematics.infrastructure.durable import SchematicJobRunner
 from squid.core.schematics.infrastructure.worker import SchematicWorkerPool
 from squid.core.submissions.application.drafts import SubmissionDraftService
 from squid.core.submissions.application.inference_runs import SubmissionInferenceRuns
 from squid.core.submissions.application.schematics import DraftSchematicService
-from squid.runtime import BackgroundTaskSupervisor, JobHandle, WorkerApplication
+from squid.runtime import BackgroundTaskSupervisor, JobHandle, WorkerApplication, WorkerRuntime
 from squid.worker.app import DatabaseWorker
 from squid.worker.rendering import SchematicPreviewWorker
 from tests.support.services import unconfigured
@@ -26,21 +26,26 @@ from tests.support.services import worker_application as checked_worker_services
 
 
 def make_worker(
-    application: WorkerApplication,
+    application: WorkerApplication | None = None,
     *,
     config: WorkerConfig | None = None,
+    media_runner: Callable[[ActingContext], MediaProcessingJobRunner] | None = None,
     supervisor: BackgroundTaskSupervisor | None = None,
     schematic_renders: SchematicPreviewWorker | None = None,
     schematic_pool: SchematicWorkerPool | None = None,
 ) -> DatabaseWorker:
     """Construct a worker with signature-checked defaults for unrelated infrastructure."""
 
-    async def keep_database_active() -> None:
+    async def noop() -> None:
         pass
 
+    def open_application(context: ActingContext) -> WorkerApplication:
+        if application is None:
+            raise AssertionError(f"Unexpected worker application for {context}")
+        return application
+
     return DatabaseWorker(
-        lambda _context: application,
-        keep_database_active,
+        WorkerRuntime(open_application, noop, noop, record_queue_health=noop, media_runner=media_runner),
         config or WorkerConfig(),
         lambda _context: unconfigured(SchematicJobRunner),
         lambda _context: schematic_renders if schematic_renders is not None else unconfigured(SchematicPreviewWorker),
@@ -66,12 +71,8 @@ class MaintenanceRecorder:
 
     purge_result: int = 0
     expiry_result: int = 0
-    queue_health_calls: int = 0
     purge_calls: int = 0
     expiry_calls: int = 0
-
-    async def record_queue_health(self) -> None:
-        self.queue_health_calls += 1
 
     async def purge_idempotency(self) -> int:
         self.purge_calls += 1
@@ -170,7 +171,6 @@ def worker_application(
     maintenance = maintenance or MaintenanceRecorder()
     observed: dict[str, object] = {
         "media_cleanup": cleanup or MediaCleanupRecorder(),
-        "record_queue_health": maintenance.record_queue_health,
         "purge_idempotency": maintenance.purge_idempotency,
         "purge_work_activity": maintenance.purge_work_activity,
         "submission_drafts": DraftExpiryRecorder(maintenance),

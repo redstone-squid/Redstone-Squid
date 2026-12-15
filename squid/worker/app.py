@@ -3,10 +3,12 @@
 import asyncio
 import contextlib
 import logging
+import math
 import signal
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
+from typing import Literal
 
 import anyio
 from whenever import Instant
@@ -16,7 +18,6 @@ from squid.config import WorkerConfig, WorkerProcessConfig, load_or_exit, load_w
 from squid.core.actors import ActingContext
 from squid.core.events import DomainEvent
 from squid.core.events.dispatcher import DomainEventRunner
-from squid.core.events.infrastructure.listener import DomainEventWakeListener
 from squid.core.observability import TraceSurface, record_histogram, trace_span
 from squid.core.persistence.wake_listener import PostgresWakeListener
 from squid.core.schematics.infrastructure.capability import NullSchematicAnalyzer, engine_installed
@@ -25,7 +26,7 @@ from squid.core.schematics.infrastructure.worker import SchematicWorkerPool
 from squid.health import ProcessHealthServer
 from squid.logging_config import configure_service_worker_logging
 from squid.observability import configure_observability
-from squid.runtime import BackgroundTaskSupervisor, JobHandle, RuntimeJob, WorkerApplication, start_log_capture
+from squid.runtime import BackgroundTaskSupervisor, JobHandle, RuntimeJob, WorkerRuntime, start_log_capture
 from squid.worker.events import (
     ApplyBuildVoteOutcomeHandler,
     compile_handlers,
@@ -38,8 +39,7 @@ from squid_reactivity.topics import LocalTopicBus
 
 logger = logging.getLogger(__name__)
 
-QUEUED_JOBS = ("schematic-jobs", "schematic-renders", "media-processing", "submission-finalization")
-"""Jobs woken by `WORKER_JOBS_CHANNEL`; their polls are only a backstop for missed notifications."""
+type WakeSource = Literal["events", "jobs"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,9 +48,44 @@ class WorkerJobSpec:
 
     name: str
     interval_seconds: float
-    critical: bool
     operation: Callable[[ActingContext], Awaitable[None]]
+    critical: bool = True
     run_immediately: bool = True
+    wake_on: WakeSource | None = None
+
+    def __post_init__(self) -> None:
+        if not self.name.strip() or not math.isfinite(self.interval_seconds) or self.interval_seconds <= 0:
+            msg = f"Invalid worker job name or interval: {self.name!r}, {self.interval_seconds}"
+            raise ValueError(msg)
+        if self.wake_on not in (None, "events", "jobs"):
+            msg = f"Unknown wake source {self.wake_on!r} for {self.name}"
+            raise ValueError(msg)
+
+
+def media_jobs(runtime: WorkerRuntime, config: WorkerConfig) -> tuple[WorkerJobSpec, ...]:
+    """Bind enabled media operations, opening their services only when a job runs."""
+    jobs = []
+    if (images := runtime.build_media) is not None:
+        jobs.extend(
+            (
+                WorkerJobSpec(
+                    "build-image-mirrors", 5, lambda context: images(context).process_links(), critical=False
+                ),
+                WorkerJobSpec(
+                    "retained-image-previews", 60, lambda context: images(context).process_retained(), critical=False
+                ),
+            )
+        )
+    if (runner := runtime.media_runner) is not None:
+        jobs.append(
+            WorkerJobSpec(
+                "media-processing",
+                config.media_job_interval_seconds,
+                lambda context: runner(context).process_batch(limit=config.media_job_concurrency),
+                wake_on="jobs",
+            )
+        )
+    return tuple(jobs)
 
 
 class DatabaseWorker:
@@ -59,45 +94,40 @@ class DatabaseWorker:
     Job specifications pair each batch processor or maintenance task with its interval. start
     registers them with BackgroundTaskSupervisor, whose task group stays open through running.
     Readiness checks that critical loops are scheduled and still running. Every job run opens
-    its own application through `open`, acting as that run's worker execution.
+    services for that run's worker execution.
     """
 
     def __init__(
         self,
-        open: Callable[[ActingContext], WorkerApplication],
-        keep_database_active: Callable[[], Awaitable[None]],
+        runtime: WorkerRuntime,
         config: WorkerConfig,
         schematic_jobs: Callable[[ActingContext], SchematicJobRunner],
         schematic_renders: Callable[[ActingContext], SchematicPreviewWorker],
         *,
-        event_wake_listener: DomainEventWakeListener | None = None,
-        job_wake_listener: PostgresWakeListener | None = None,
         supervisor: BackgroundTaskSupervisor | None = None,
         schematic_pool: SchematicWorkerPool | None = None,
     ) -> None:
-        self._open = open
-        self._keep_database_active = keep_database_active
+        self._runtime = runtime
+        self._open = runtime.open
         self._config = config
         self._schematic_jobs = schematic_jobs
         self._schematic_renders = schematic_renders
-        self._event_wake_listener = event_wake_listener
-        self._job_wake_listener = job_wake_listener
         self._schematic_pool = schematic_pool
         self._supervisor = supervisor or BackgroundTaskSupervisor()
-        self._supervisor.capture_failures_into(lambda context: open(context).error_reports)
+        self._supervisor.capture_failures_into(lambda context: runtime.open(context).error_reports)
         self._events = DomainEventRunner(
-            lambda context: open(context).events,
+            lambda context: runtime.open(context).events,
             "core",
             compile_handlers(
                 "core",
                 (
-                    *notification_subscriptions(lambda context: open(context).notifications),
+                    *notification_subscriptions(lambda context: runtime.open(context).notifications),
                     *vote_subscriptions(self._apply_vote_outcome),
                 ),
             ),
         )
         self._build_embeddings = DomainEventRunner(
-            lambda context: open(context).events,
+            lambda context: runtime.open(context).events,
             "build_embeddings",
             compile_handlers("build_embeddings", embedding_subscriptions(self._index_build_embedding)),
         )
@@ -119,14 +149,14 @@ class DatabaseWorker:
                 interval=spec.interval_seconds,
                 run_immediately=spec.run_immediately,
             )
-        if self._event_wake_listener is not None:
-            self._wake_on(self._event_wake_listener, ("core-domain-events",))
-        if self._job_wake_listener is not None:
-            self._wake_on(self._job_wake_listener, QUEUED_JOBS)
+        if self._runtime.event_wake_listener is not None:
+            self._wake_on(self._runtime.event_wake_listener, "events")
+        if self._runtime.job_wake_listener is not None:
+            self._wake_on(self._runtime.job_wake_listener, "jobs")
 
-    def _wake_on(self, listener: PostgresWakeListener, names: tuple[str, ...]) -> None:
-        """Wake the named jobs, those that are registered, whenever the listener is notified."""
-        handles = tuple(self._jobs[name] for name in names if name in self._jobs)
+    def _wake_on(self, listener: PostgresWakeListener, source: WakeSource) -> None:
+        """Route notifications directly from the registered job specs."""
+        handles = tuple(self._jobs[spec.name] for spec in self._job_specs if spec.wake_on == source)
 
         async def wake() -> None:
             for handle in handles:
@@ -155,127 +185,115 @@ class DatabaseWorker:
         )
 
     def _build_job_specs(self) -> tuple[WorkerJobSpec, ...]:
-        def job(
-            name: str,
-            interval_seconds: float,
-            run: Callable[[ActingContext], Awaitable[None]],
-            *,
-            critical: bool = True,
-            run_immediately: bool = True,
-        ) -> WorkerJobSpec:
-            return WorkerJobSpec(
-                name=name,
-                interval_seconds=interval_seconds,
-                critical=critical,
-                operation=run,
-                run_immediately=run_immediately,
-            )
-
         event_interval = self._config.event_interval_seconds
         maintenance_interval = self._config.maintenance_interval_seconds
-        # Process configuration decides which optional jobs exist, so any application can tell.
-        probe = self._open(ActingContext.worker("job-registry"))
         jobs = [
-            job("build-embeddings", event_interval, self._build_embeddings.process_batch, critical=False),
-            job("core-domain-events", event_interval, self._process_events),
-            job(
+            WorkerJobSpec("build-embeddings", event_interval, self._build_embeddings.process_batch, critical=False),
+            WorkerJobSpec("core-domain-events", event_interval, self._process_events, wake_on="events"),
+            WorkerJobSpec(
                 "submission-schematics",
                 5,
                 self._process_submission_schematics,
                 # Analysis waits on the independently supervised native job runner.
                 critical=False,
             ),
-            job("schematic-jobs", self._config.schematic_job_interval_seconds, self._process_schematic_jobs),
-            job(
+            WorkerJobSpec(
+                "schematic-jobs",
+                self._config.schematic_job_interval_seconds,
+                self._process_schematic_jobs,
+                wake_on="jobs",
+            ),
+            WorkerJobSpec(
                 "schematic-renders",
                 self._config.schematic_job_interval_seconds,
                 self._process_schematic_renders,
+                wake_on="jobs",
             ),
+            *media_jobs(self._runtime, self._config),
+            WorkerJobSpec(
+                "media-storage-cleanup",
+                self._config.media_cleanup_interval_seconds,
+                self._cleanup_media_storage,
+            ),
+            WorkerJobSpec(
+                "submission-finalization",
+                self._config.submission_finalization_interval_seconds,
+                self._process_submission_finalization,
+                wake_on="jobs",
+            ),
+            WorkerJobSpec("search-projections", event_interval, self._refresh_search),
+            WorkerJobSpec("search-embeddings", event_interval, self._process_search_embeddings),
+            WorkerJobSpec("record-maintenance", maintenance_interval, self._process_records),
+            WorkerJobSpec(
+                "record-backstop",
+                max(maintenance_interval, 86400),
+                self._queue_record_backstop,
+                critical=False,
+                run_immediately=False,
+            ),
+            WorkerJobSpec("record-ranges", maintenance_interval, self._process_record_ranges),
+            WorkerJobSpec("due-votes", maintenance_interval, self._close_due_votes),
+            WorkerJobSpec("stale-build-locks", max(maintenance_interval, 300), self._clean_stale_build_locks),
+            WorkerJobSpec(
+                "schematic-job-cleanup",
+                max(maintenance_interval, 300),
+                self._cleanup_schematic_jobs,
+            ),
+            WorkerJobSpec(
+                "schematic-preview-cleanup",
+                max(maintenance_interval, 300),
+                self._cleanup_schematic_previews,
+            ),
+            WorkerJobSpec("queue-health", maintenance_interval, lambda _context: self._runtime.record_queue_health()),
         ]
-        if probe.mirror_build_image is not None:
-            jobs.append(job("build-image-mirrors", 5, self._mirror_build_images, critical=False))
-        if probe.preview_retained_image is not None:
-            jobs.append(job("retained-image-previews", 60, self._preview_retained_images, critical=False))
-        if probe.media_runner is not None:
-            jobs.append(job("media-processing", self._config.media_job_interval_seconds, self._process_media_jobs))
-        jobs.extend(
-            (
-                job(
-                    "media-storage-cleanup",
-                    self._config.media_cleanup_interval_seconds,
-                    self._cleanup_media_storage,
-                ),
-                job(
-                    "submission-finalization",
-                    self._config.submission_finalization_interval_seconds,
-                    self._process_submission_finalization,
-                ),
-                job("search-projections", event_interval, self._refresh_search),
-                job("search-embeddings", event_interval, self._process_search_embeddings),
-                job("record-maintenance", maintenance_interval, self._process_records),
-                job(
-                    "record-backstop",
-                    max(maintenance_interval, 86400),
-                    self._queue_record_backstop,
-                    critical=False,
-                    run_immediately=False,
-                ),
-                job("record-ranges", maintenance_interval, self._process_record_ranges),
-                job("due-votes", maintenance_interval, self._close_due_votes),
-                job("stale-build-locks", max(maintenance_interval, 300), self._clean_stale_build_locks),
-                job(
-                    "schematic-job-cleanup",
-                    max(maintenance_interval, 300),
-                    self._cleanup_schematic_jobs,
-                ),
-                job(
-                    "schematic-preview-cleanup",
-                    max(maintenance_interval, 300),
-                    self._cleanup_schematic_previews,
-                ),
-                job("queue-health", maintenance_interval, lambda context: self._open(context).record_queue_health()),
-            )
-        )
         if (pool := self._schematic_pool) is not None:
-            jobs.append(job("schematic-pool-health", maintenance_interval, lambda _context: pool.record_health()))
+            jobs.append(
+                WorkerJobSpec("schematic-pool-health", maintenance_interval, lambda _context: pool.record_health())
+            )
         jobs.extend(
             (
-                job(
+                WorkerJobSpec(
                     "notification-retention",
                     max(maintenance_interval, 3600),
                     self._cleanup_notifications,
                 ),
-                job(
+                WorkerJobSpec(
                     "idempotency-retention",
                     max(maintenance_interval, 300),
                     self._cleanup_idempotency,
                 ),
-                job(
+                WorkerJobSpec(
                     "submission-draft-expiry",
                     max(maintenance_interval, 300),
                     self._expire_submission_drafts,
                 ),
-                job(
+                WorkerJobSpec(
                     "work-activity-retention",
                     max(maintenance_interval, 3600),
                     self._cleanup_work_activity,
                     critical=False,
                 ),
-                job(
+                WorkerJobSpec(
                     "error-report-retention",
                     max(maintenance_interval, 300),
                     self._cleanup_error_reports,
                     critical=False,
                 ),
-                job(
+                WorkerJobSpec(
                     "database-keepalive",
                     self._config.keepalive_interval_seconds,
-                    lambda _context: self._keep_database_active(),
+                    lambda _context: self._runtime.keep_database_active(),
                     critical=False,
                     run_immediately=False,
                 ),
             )
         )
+        names: set[str] = set()
+        for spec in jobs:
+            if spec.name in names:
+                msg = f"Duplicate worker job {spec.name!r}"
+                raise ValueError(msg)
+            names.add(spec.name)
         return tuple(jobs)
 
     async def _process_events(self, context: ActingContext) -> None:
@@ -289,21 +307,6 @@ class DatabaseWorker:
 
     async def _process_schematic_renders(self, context: ActingContext) -> None:
         await self._schematic_renders(context).process_batch()
-
-    async def _process_media_jobs(self, context: ActingContext) -> None:
-        runner = self._open(context).media_runner
-        assert runner is not None  # The job is only registered when media processing is configured.
-        await runner.process_batch(limit=self._config.media_job_concurrency)
-
-    async def _mirror_build_images(self, context: ActingContext) -> None:
-        mirror = self._open(context).mirror_build_image
-        assert mirror is not None  # The job is only registered when image mirroring is configured.
-        await mirror()
-
-    async def _preview_retained_images(self, context: ActingContext) -> None:
-        preview = self._open(context).preview_retained_image
-        assert preview is not None  # The job is only registered when image mirroring is configured.
-        await preview()
 
     async def _process_submission_schematics(self, context: ActingContext) -> None:
         await self._open(context).submission_schematics.process_pending()
@@ -441,10 +444,8 @@ async def _run_worker(config: WorkerProcessConfig, *, stop_event: asyncio.Event 
             resources.push_async_callback(native_analyzer.aclose)
         # The worker subscribes to nothing, so its bus stays empty and the bridge is
         # purely an outbound path: a finished render tells the bot's panels to repaint.
-        # Process-level wiring is the same in every application; open one to read it.
-        startup = runtime.open(ActingContext.worker("worker-startup"))
         topic_bridge = (
-            await startup.open_topic_bridge(LocalTopicBus()) if startup.open_topic_bridge is not None else None
+            await runtime.open_topic_bridge(LocalTopicBus()) if runtime.open_topic_bridge is not None else None
         )
         if topic_bridge is not None:
             topic_pool = topic_bridge.pool
@@ -482,13 +483,10 @@ async def _run_worker(config: WorkerProcessConfig, *, stop_event: asyncio.Event 
             )
 
         worker = DatabaseWorker(
-            runtime.open,
-            runtime.keep_database_active,
+            runtime,
             config.worker,
             schematic_jobs,
             schematic_renders,
-            event_wake_listener=startup.event_wake_listener,
-            job_wake_listener=startup.job_wake_listener,
             schematic_pool=native_analyzer if isinstance(native_analyzer, SchematicWorkerPool) else None,
         )
 
