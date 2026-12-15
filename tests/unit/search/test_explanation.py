@@ -59,7 +59,7 @@ def test_a_bare_alias_matches_the_category_restriction() -> None:
 
 
 def test_close_spellings_are_marked() -> None:
-    evidence = _explain("glas", expansion=TermExpansion({"glas": frozenset({"glass"})}))
+    evidence = _explain("glsas", expansion=TermExpansion({"glsas": frozenset({"glass"})}))
 
     assert evidence is not None
     assert evidence.close

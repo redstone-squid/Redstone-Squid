@@ -2241,6 +2241,7 @@ export type FieldMatch = {
     query_term?: string | null;
     method?: string | null;
     locale?: string | null;
+    quality?: number;
 };
 
 /**

@@ -51,6 +51,7 @@ class FieldMatch:
     query_term: str | None = None
     method: str | None = None
     locale: str | None = None
+    quality: float = 1.0
 
 
 @dataclass(frozen=True, slots=True)

@@ -67720,6 +67720,10 @@
                 "type": "null"
               }
             ]
+          },
+          "quality": {
+            "type": "number",
+            "default": 1.0
           }
         },
         "type": "object",

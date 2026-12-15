@@ -21,14 +21,12 @@ from squid.core.records.infrastructure.reads import RecordDefinition, TimelineTi
 from squid.core.search.domain.scope import SearchScope
 from squid.core.search.infrastructure.compiler import restriction_names
 from squid.core.search.infrastructure.repository import visible_documents
+from squid.core.search.infrastructure.vocabulary import title_matches
 from squid.core.search.models import SearchDocument, SearchValue
 from squid.core.suggestions.application.queries import DocumentEntry, TagEntry
 from squid.core.tags.domain import TagValueType
 from squid.core.tags.models import TagAlias, TagApplicability, TagDefinition
 from squid.core.versions.models import Version
-
-TRIGRAM_FLOOR = 0.1
-"""Minimum trigram similarity, matching what `PostgresSearchRepository.suggest` already accepts."""
 
 
 class PostgresSuggestionRepository:
@@ -100,7 +98,7 @@ class PostgresSuggestionRepository:
         statuses: Collection[str] | None = None,
         limit: int,
     ) -> Sequence[DocumentEntry]:
-        """Rank exact IDs before trigram matches against the projected title and subtitle.
+        """Rank exact IDs before matches against titles and their translations.
 
         Empty queries return the most recently refreshed rows. Status filtering
         is optional; the caller must supply it when a source excludes private builds.
@@ -121,22 +119,14 @@ class PostgresSuggestionRepository:
             statement = statement.where(SearchDocument.status.in_(tuple(statuses)))
         terms = query.strip()
         if terms:
-            # An exact identifier match ranks above any title similarity, because pasting the id
-            # from an embed is how people reach a specific build and trigram similarity scores a
-            # short numeric string against a long title badly.
             exact = SearchDocument.source_key == terms
-            title_prefix = (
-                select(SearchValue.document_id)
-                .where(
-                    SearchValue.document_id == SearchDocument.id,
-                    SearchValue.field_name == "title",
-                    func.lower(SearchValue.text_value).startswith(terms.casefold(), autoescape=True),
+            titles = await title_matches(self._active_session(), terms)
+            statement = (
+                statement.outerjoin(titles, titles.c.document_id == SearchDocument.id)
+                .where(or_(exact, titles.c.score.is_not(None)))
+                .order_by(
+                    exact.desc(), titles.c.score.desc().nulls_last(), SearchDocument.normalized_title, SearchDocument.id
                 )
-                .exists()
-            )
-            similarity = func.similarity(label, terms)
-            statement = statement.where(or_(exact, title_prefix, similarity > TRIGRAM_FLOOR)).order_by(
-                exact.desc(), similarity.desc(), SearchDocument.normalized_title
             )
         else:
             # No query yet: offer what changed most recently, which is what a moderator working a

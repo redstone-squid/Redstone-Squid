@@ -220,16 +220,18 @@ def _words(
                     occurrences.setdefault(token.term, []).append(span)
             for spelling, ranges in occurrences.items():
                 found.add(word)
+                method = expansion.method(word, spelling)
                 matches.append(
                     FieldMatch(
                         value.field,
                         source,
                         tuple(ranges),
                         value.holder_build_id,
-                        spelling != word,
-                        original,
-                        expansion.method(word, spelling),
-                        value.locale,
+                        close=method == "fuzzy",
+                        query_term=original,
+                        method=method,
+                        locale=value.locale,
+                        quality=expansion.quality(word, spelling),
                     )
                 )
     satisfied = bool(matches) if phrase else plan.satisfied(found)

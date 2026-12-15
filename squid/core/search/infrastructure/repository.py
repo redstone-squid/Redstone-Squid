@@ -6,8 +6,7 @@ from dataclasses import replace
 from itertools import batched
 from typing import override
 
-from sqlalchemy import BigInteger, Integer, Select, Text, cast, func, literal, or_, select, true
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import BigInteger, Select, func, literal, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession, AsyncSessionTransaction
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
@@ -37,12 +36,13 @@ from squid.core.search.domain import (
     TextExpression,
 )
 from squid.core.search.domain.query import expression_applies_to
-from squid.core.search.domain.text import TermExpansion, close_distance, terms
+from squid.core.search.domain.text import TermExpansion, terms
 from squid.core.search.infrastructure.compiler import compile_holder_query, compile_query, rank_query
 from squid.core.search.infrastructure.coverage import missing_current_records, pending_record_requests
 from squid.core.search.infrastructure.fields import PostgresFieldRegistryProvider
 from squid.core.search.infrastructure.results import ResultOrder, ResultPager
-from squid.core.search.models import SearchDocument, SearchTerm, SearchValue
+from squid.core.search.infrastructure.vocabulary import expand_words, title_matches
+from squid.core.search.models import SearchDocument, SearchValue
 
 _CANDIDATE_LIMIT = 200
 _PUBLIC_BUILD_STATUSES = frozenset({"approved"})
@@ -140,7 +140,7 @@ class PostgresSearchBackend(SearchBackend):
                     # A retired field must not block other readers' deliveries.
                     continue
                 parsed[text] = query, close_match_terms(query)
-            expansion = await self._expand_words(session, {word for _, words in parsed.values() for word in words})
+            expansion = await expand_words(session, {word for _, words in parsed.values() for word in words})
             predicates: dict[str, ColumnElement[bool]] = {}
             for text, (query, words) in parsed.items():
                 request = SearchRequest(text, scope=SearchScope.BUILDS)
@@ -218,16 +218,17 @@ class PostgresSearchBackend(SearchBackend):
 
     @override
     async def suggest(self, query: SearchQuery, *, limit: int) -> tuple[str, ...]:
-        """Suggest close indexed titles using trigram similarity."""
+        """Suggest titles in any indexed language."""
         text = _ranking_text(query)
         if not text:
             return ()
         session = self._active_session()
-        similarity = func.similarity(SearchDocument.normalized_title, text)
+        titles = await title_matches(session, text)
         statement = (
             select(SearchDocument.title, SearchDocument.document_data["title_parts"].label("parts"))
-            .where(_visible_builds(_PUBLIC_BUILD_STATUSES), similarity > 0.1)
-            .order_by(similarity.desc(), SearchDocument.normalized_title)
+            .join(titles, titles.c.document_id == SearchDocument.id)
+            .where(_visible_builds(_PUBLIC_BUILD_STATUSES))
+            .order_by(titles.c.score.desc(), SearchDocument.normalized_title, SearchDocument.id)
             .limit(limit)
         )
         rows = await session.execute(statement)
@@ -235,7 +236,7 @@ class PostgresSearchBackend(SearchBackend):
 
     async def _expansion(self, session: AsyncSession, query: SearchQuery) -> TermExpansion:
         """Find indexed close spellings of the query's unquoted words in one lookup."""
-        return await self._expand_words(session, close_match_terms(query))
+        return await expand_words(session, close_match_terms(query))
 
     async def _summary_expansion(self, session: AsyncSession, query: SearchQuery) -> TermExpansion:
         """Share one vocabulary scan across a page, its histograms and its scope counts."""
@@ -246,35 +247,10 @@ class PostgresSearchBackend(SearchBackend):
         cached = self._last_summary_expansion
         if cached is not None and cached[0] is transaction and cached[1] == words:
             return cached[2]
-        expansion = await self._expand_words(session, words)
+        expansion = await expand_words(session, words)
         if (transaction := session.get_transaction()) is not None:
             self._last_summary_expansion = (transaction, words, expansion)
         return expansion
-
-    @staticmethod
-    async def _expand_words(session: AsyncSession, requested_words: set[str] | frozenset[str]) -> TermExpansion:
-        words = sorted(requested_words)
-        if not words:
-            return TermExpansion()
-        requested = select(
-            func.unnest(cast(words, ARRAY(Text))).label("word"),
-            func.unnest(cast([close_distance(word) for word in words], ARRAY(Integer))).label("edits"),
-        ).subquery()
-        rows = await session.execute(
-            select(requested.c.word, SearchTerm.term).join(
-                SearchTerm,
-                (SearchTerm.term != requested.c.word)
-                & (func.abs(func.length(SearchTerm.term) - func.length(requested.c.word)) <= requested.c.edits)
-                & (
-                    func.levenshtein_less_equal(SearchTerm.term, requested.c.word, requested.c.edits)
-                    <= requested.c.edits
-                ),
-            )
-        )
-        close: dict[str, set[str]] = {}
-        for word, term in rows:
-            close.setdefault(word, set()).add(term)
-        return TermExpansion({word: frozenset(found) for word, found in close.items()})
 
     async def _ranked(
         self,
