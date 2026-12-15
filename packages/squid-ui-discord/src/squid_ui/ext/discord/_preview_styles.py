@@ -32,6 +32,11 @@ PREVIEW_CSS = """
     white-space: pre-wrap;
 }
 
+.squid-text img {
+    max-inline-size: 100%;
+    block-size: auto;
+}
+
 .squid-text pre {
     overflow: auto;
 }
@@ -120,7 +125,7 @@ PREVIEW_CSS = """
 
 .squid-gallery {
     display: grid;
-    grid-template-columns: repeat(auto-fit,minmax(120px,1fr));
+    grid-template-columns: repeat(auto-fit,minmax(min(120px,100%),1fr));
     gap: 4px;
 }
 

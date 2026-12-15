@@ -66,7 +66,13 @@ class DiscordPreviewRenderer:
         )[tuple(self._node(child, assets) for child in document.body.children)]
         if not self.standalone:
             return str(root.__html__())
-        return str(h.html[h.head[h.meta(charset="utf-8"), h.style[SafeHtml(self.css)]], h.body[root]].__html__())
+        head = h.head[
+            h.meta(charset="utf-8"),
+            h.meta(name="viewport", content="width=device-width,initial-scale=1"),
+            h.title["Discord preview"],
+            h.style[SafeHtml(self.css)],
+        ]
+        return str(h.html(lang="und")[head, h.body[root]].__html__())
 
     def _node(
         self,
