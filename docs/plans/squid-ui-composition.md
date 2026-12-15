@@ -2,33 +2,28 @@
 
 [Pagination](navigation.md) lets a component choose its own layout while
 the framework handles page turns. Apply the same rule to the controls below.
-Each example describes the intended API. Land each change with a caller
-that needs a different layout and make the default widget use the same path.
+Interaction bindings are available now. The remaining sections propose
+APIs to land alongside a caller that needs a different layout. Each
+default widget should use the same path as an application component.
 
 ## 1. Interaction bindings
 
-A component can accept a command and place it on an ordinary control.
-The calling screen chooses admission, concurrency, pending feedback and
-recording. The component chooses the label, key, appearance and placement.
+Use [`sl.command`](../../packages/squid-ui/README.md#passing-interactions-to-components)
+to let the caller choose admission, concurrency, pending feedback and
+recording. The component chooses the control, label, key and placement.
 
-```python
-def toolbar(save: sl.Command[sl.PressEvent]):
-    return sl.action_row(sl.action("Save draft", save, key="save"), key="draft")
+- [Notification preferences](../../squid/bot/notifications_view.py) request
+  busy feedback when a toggle takes time to save.
+- [BuildPreview](../../squid/bot/showcase/workbench.py) records tag edits
+  with the same undo label whether a tag appears as a button or a menu
+  option. Recording starts when accepted input reaches the typed callback.
+- [AccountOverview](../../squid/bot/accounts/overview.py) binds the identity
+  and revision shown in a confirmation. Rechecking the binding on approval
+  protects against a different action taking over the same key.
 
-save = sl.command(self.save, guard=sl.guards.once(), busy=sl.interactions.BusySpec())
-```
-
-A command describes an interaction. Forward it to the factory so the host
-can check admission before invoking the typed callback. A choice can become
-a menu or several buttons. A press can move into an overflow menu. Preserve
-each command through those changes and when rebinding a cached layout.
-Record only once the accepted input reaches the author. A form's opening
-guard stays on the trigger. Its submit callback owns recording.
-
-Keep the frontend context type through widget callbacks. For example,
-`TransitionEvent[WizardState, AppRequest].source` should be an
-`ActionEvent[AppRequest]` so a poll can complete its screen without a cast.
-Keep mounted events out of pure transitions and persistent route data.
+Mounted widgets retain the frontend context. The [poll wizard](../../squid/bot/voting/poll_wizard.py)
+can complete its screen with `event.source` directly. Keep mounted events
+out of pure transitions and persistent route data.
 
 ## 2. Selecting items
 

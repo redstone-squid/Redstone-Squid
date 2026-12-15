@@ -336,7 +336,13 @@ class BuildPreview(InspectablePanel):
                 *(
                     sl.action(
                         tag,
-                        partial(self._tag, tag=tag, selected=tag in tags),
+                        sl.command(
+                            partial(self._tag, tag=tag, selected=tag in tags),
+                            record=self.history,
+                            label=md_tr(t"layout-workbench-remove-tag = Remove {tag}")
+                            if tag in tags
+                            else md_tr(t"layout-workbench-add-tag = Add {tag}"),
+                        ),
                         key=f"tag-{i}",
                         tone=sl.Tone.SUCCESS if tag in tags else sl.Tone.NEUTRAL,
                     )
@@ -364,14 +370,12 @@ class BuildPreview(InspectablePanel):
             "Pagination belongs to this message. The draft belongs to both panels."
         )
 
-    async def _tag(self, event: sl.PressEvent[sd.Request], *, tag: str, selected: bool) -> None:
+    async def _tag(self, _event: sl.PressEvent[sd.Request], *, tag: str, selected: bool) -> None:
         # Preserve the rendered intent if another editor changes the set before this press arrives.
         if selected:
             self.draft.tags.discard(tag)
-            self.history.record(event.transaction, md_tr(t"layout-workbench-remove-tag = Remove {tag}"))
         else:
             self.draft.tags.add(tag)
-            self.history.record(event.transaction, md_tr(t"layout-workbench-add-tag = Add {tag}"))
 
 
 def history_outcome(verb: str, result: sl.runtime.HistoryResult) -> str:

@@ -6,6 +6,7 @@ its UI action transaction open while the user reads the notice.
 """
 
 from collections.abc import Awaitable, Callable
+from functools import partial
 from typing import TYPE_CHECKING, Protocol, override
 from uuid import UUID
 
@@ -196,11 +197,13 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
                 bool(self._identities)
                 and sl.action(
                     tr(t"account-view-unlink = Unlink account"),
-                    self._unlink,
+                    sl.command(
+                        partial(self._unlink, identity, self._revision),
+                        guard=sp.guards.confirm(self._unlink_warning(identity)),
+                    ),
                     key="unlink",
                     tone=sl.Tone.DANGER,
                     available=identity is not None,
-                    guard=sp.guards.confirm(self._unlink_warning()),
                 ),
                 key="profile-actions",
                 overflow=sl.semantic.ControlOverflow.WRAP,
@@ -234,13 +237,14 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
 
         await apply()
 
-    async def _unlink(self, event: sd.PressEvent) -> None:
-        """Remove the selected identity. The reader has already agreed to this."""
-        identity = self.selected
+    async def _unlink(self, identity: AccountIdentity | None, revision: int, event: sd.PressEvent) -> None:
+        """Only unlink the identity shown in the approved prompt."""
         if identity is None or identity.id is None:  # pyright: ignore[reportUnnecessaryComparison]
             return
+        if identity.id != self.selected_id or revision != self._revision:
+            return
         await event.acknowledge()
-        await self.edits.bind(UNLINK_EDIT, account_target(self._account_id), self._revision).save(
+        await self.edits.bind(UNLINK_EDIT, account_target(self._account_id), revision).save(
             EditValues.of({"identity_id": identity.id}), tr(t"account-history-unlink = Unlink identity")
         )
         if identity.discord_id == self._actor_id and self._on_access_changed is not None:
@@ -311,9 +315,7 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
         )
         return md_tr(t"account-view-verified = {visibility} · verified {age}")
 
-    def _unlink_warning(self) -> sl.TextLike:
-        """What the reader is agreeing to, asked before the press rather than after it."""
-        identity = self.selected
+    def _unlink_warning(self, identity: AccountIdentity | None) -> sl.TextLike:
         if identity is None:
             return tr(t"account-view-remove-this-linked-account = Remove this linked account?")
         identity_label = _identity_label(identity)
