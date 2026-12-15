@@ -74,3 +74,14 @@ test("applies a typed opening on Enter and shows why the API rejects one", async
   await expect(field).toHaveValue("3x3x3x3");
   await expect(page).toPassAxe();
 });
+
+test("previews a credited creator on hover and leaves the card when the pointer moves on", async ({
+  page,
+}) => {
+  await page.goto("/records/java/11");
+  await page.getByRole("link", { name: "CircuitSage" }).hover();
+  const card = page.locator("[popover]:popover-open");
+  await expect(card).toContainText(m.creatorPreviewBuilds({ count: 1 }, "en"));
+  await page.getByRole("link", { name: "Thunderbolt Copper Bolt 5×5" }).hover();
+  await expect(card).toBeHidden();
+});

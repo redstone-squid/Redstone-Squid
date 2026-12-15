@@ -18,7 +18,7 @@
    */
   type Props = {
     build: PublicBuildSummary;
-    as?: "article" | "li";
+    as?: "article" | "li" | "div";
     headingLevel?: 2 | 3;
     priority?: boolean;
     missingFacts?: string[];

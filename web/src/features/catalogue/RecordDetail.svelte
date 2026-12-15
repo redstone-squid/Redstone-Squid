@@ -48,6 +48,7 @@
     tableLabels,
     timingMethods,
     valueText,
+    linkPreview,
   } from "./presentation";
   import { categoryName, categoryRecordsHref, contendersHref } from "./category-links";
   import { CRITERION_COLUMNS, recordsRoute } from "./records-route";
@@ -265,7 +266,9 @@
         <Text as="span" size="sm" tone="muted">{m.recordRefreshPending()}</Text>
       {/if}
       {#each record.tag_links ?? [] as tag (tag.key)}
-        <Chip size="xs" href={officialTagRoute(tag)?.href()}>{tag.name}</Chip>
+        <Chip size="xs" href={officialTagRoute(tag)?.href()} hoverCard={linkPreview.tag(tag)}
+          >{tag.name}</Chip
+        >
       {/each}
       {#if record.contenders}
         <Text as="span" size="sm"
@@ -320,7 +323,9 @@
         {#snippet cell(point, column)}
           {#if column.id === "holders" || column.id === "ties"}
             {#each column.id === "holders" ? point.holder_ids : point.tied_ids as id (id)}
-              <Link href={buildHref(id)}>{m.recordHistoryBuild({ id })}</Link>
+              <Link href={buildHref(id)} hoverCard={linkPreview.build(id)}
+                >{m.recordHistoryBuild({ id })}</Link
+              >
             {/each}
           {:else}
             {column.value(point)}
@@ -394,7 +399,10 @@
             <!-- One holder per line, since most runs have exactly one. -->
             <Layout pattern="stack" gap="xs">
               {#each run.holders ?? [] as holder (holder.build_id)}
-                <Link href={buildHref(holder.build_id)}>{buildName(holder)}</Link>
+                <Link
+                  href={buildHref(holder.build_id)}
+                  hoverCard={linkPreview.build(holder.build_id)}>{buildName(holder)}</Link
+                >
               {/each}
             </Layout>
           {:else}

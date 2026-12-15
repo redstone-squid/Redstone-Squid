@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { buildHref } from "@/features/catalogue/presentation";
+  import { buildHref, linkPreview } from "@/features/catalogue/presentation";
   import type { RecalculationProposalResponse } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -27,6 +27,7 @@
           ? m.reviewUnmatched()
           : m.submissionBuildNumber({ id: proposal.build_id }))}
       href={proposal.build_id == null ? undefined : buildHref(proposal.build_id)}
+      hoverCard={proposal.build_id == null ? undefined : linkPreview.build(proposal.build_id)}
     >
       {#snippet meta()}
         <Badge>{m.reviewChangedFields({ count: Object.keys(proposal.after).length })}</Badge>

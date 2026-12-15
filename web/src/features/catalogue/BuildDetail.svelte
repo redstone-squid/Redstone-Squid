@@ -49,6 +49,7 @@
     measurement,
     openingFormula,
     timing,
+    linkPreview,
   } from "./presentation";
 
   /**
@@ -196,17 +197,21 @@
         ]),
   ]);
   const tagLinks = $derived(
-    (build.tag_links ?? []).map((tag) => ({ ...tag, href: officialTagRoute(tag)?.href() })),
+    (build.tag_links ?? []).map((tag) => ({
+      ...tag,
+      href: officialTagRoute(tag)?.href(),
+      hoverCard: linkPreview.tag(tag),
+    })),
   );
 
   function tagList(names: string[], kind: "pattern" | "restriction") {
-    return formatListParts(names).map(({ type, value }) => ({
-      text: value,
-      href:
+    return formatListParts(names).map(({ type, value }) => {
+      const link =
         type === "element"
-          ? tagLinks.find((tag) => tag.kind === kind && tag.name === value)?.href
-          : undefined,
-    }));
+          ? tagLinks.find((tag) => tag.kind === kind && tag.name === value)
+          : undefined;
+      return { text: value, href: link?.href, hoverCard: link?.hoverCard };
+    });
   }
 
   const specifications = $derived([
@@ -450,8 +455,9 @@
       {#if build.tags.length > 0}
         <Layout as="ul" pattern="cluster" gap="xs" aria-label={m.buildTags()}>
           {#each build.tags as tag (tag.key)}
+            {@const link = tagLinks.find((candidate) => candidate.key === tag.key)}
             <li>
-              <Chip size="xs" href={tagLinks.find((link) => link.key === tag.key)?.href}>
+              <Chip size="xs" href={link?.href} hoverCard={link?.hoverCard}>
                 {tag.value === null || typeof tag.value === "boolean"
                   ? tag.name
                   : m.buildTagValue({

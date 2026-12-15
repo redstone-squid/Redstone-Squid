@@ -3,7 +3,7 @@
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import Timeline from "@/ui/data/Timeline.svelte";
-  import { buildHref, buildName, recordMeasurements, valueText } from "./presentation";
+  import { buildHref, buildName, recordMeasurements, valueText, linkPreview } from "./presentation";
 
   /**
    * Who held a record and when, newest first, with the number each holder set. A period
@@ -27,6 +27,8 @@
             : m.recordHistoryRange({ from: period.held_from, until: period.held_until }),
         title: formatList(names),
         href: period.build_ids.length === 1 && only !== undefined ? buildHref(only) : undefined,
+        hoverCard:
+          period.build_ids.length === 1 && only !== undefined ? linkPreview.build(only) : undefined,
         description:
           headline === undefined
             ? undefined

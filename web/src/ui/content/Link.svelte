@@ -15,6 +15,8 @@
     variant?: "inline" | "standalone" | "subtle";
     externalLabel?: string;
     current?: boolean;
+    /** A hover card previewing the destination, from `hoverCard()` in `overlays/hover-card`. */
+    hoverCard?: string;
     children: Snippet;
   };
   let {
@@ -22,6 +24,7 @@
     variant = "inline",
     externalLabel,
     current = false,
+    hoverCard,
     class: className,
     children,
     ...rest
@@ -38,6 +41,7 @@
   class={cn("rounded-xs underline-offset-[0.2em]", variants[variant], className)}
   aria-current={current ? "page" : undefined}
   rel={externalLabel === undefined ? undefined : "noreferrer"}
+  data-hover-card={hoverCard}
   {...rest}
   >{@render children()}{#if externalLabel !== undefined}<ExternalLink
       class="ms-1 inline size-[0.9em] align-[-0.1em]"

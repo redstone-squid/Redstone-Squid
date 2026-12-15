@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { buildHref } from "@/features/catalogue/presentation";
+  import { buildHref, linkPreview } from "@/features/catalogue/presentation";
   import type { ReviewedNameView } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -43,7 +43,9 @@
           <Layout pattern="cluster" gap="xs">
             <Text size="sm" weight="semibold">{m.reviewTagUsedOn()}</Text>
             {#each item.examples as build (build.id)}
-              <Link href={buildHref(build.id)}>{build.catalogue_name.inline}</Link>
+              <Link href={buildHref(build.id)} hoverCard={linkPreview.build(build.id)}
+                >{build.catalogue_name.inline}</Link
+              >
             {/each}
           </Layout>
         {/if}

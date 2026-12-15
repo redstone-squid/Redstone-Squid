@@ -12951,6 +12951,86 @@ export function creatorRecordBuilds(locale: Locale = getLocale()): string {
   }
 }
 
+/** { $count -> [one] { NUMBER($count) } build *[other] { NUMBER($count) } builds } */
+export function creatorPreviewBuilds(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: formatNumber(locale, args.count) + " build",
+          other: formatNumber(locale, args.count) + " builds",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return select(
+        locale,
+        args.count,
+        { other: formatNumber(locale, args.count) + " 个作品" },
+        "other",
+      );
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: formatNumber(locale, args.count) + " ƀûîļđ",
+            other: formatNumber(locale, args.count) + " ƀûîļđš",
+          },
+          "other",
+        ) +
+        "···]"
+      );
+  }
+}
+
+/** { $count -> [one] { NUMBER($count) } with a record *[other] { NUMBER($count) } with records } */
+export function creatorPreviewRecordBuilds(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: formatNumber(locale, args.count) + " with a record",
+          other: formatNumber(locale, args.count) + " with records",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return select(
+        locale,
+        args.count,
+        { other: "其中 " + formatNumber(locale, args.count) + " 个保持纪录" },
+        "other",
+      );
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: formatNumber(locale, args.count) + " ŵîţĥ å ŕéçöŕđ",
+            other: formatNumber(locale, args.count) + " ŵîţĥ ŕéçöŕđš",
+          },
+          "other",
+        ) +
+        "······]"
+      );
+  }
+}
+
 /** Unnamed creator */
 export function creatorUnnamed(locale: Locale = getLocale()): string {
   switch (locale) {

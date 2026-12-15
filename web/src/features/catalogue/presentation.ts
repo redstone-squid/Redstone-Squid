@@ -26,6 +26,7 @@ import type {
 import { formatList } from "@/locales/format";
 import { durationText, TICKS_PER_SECOND, timeUnit, type TimeUnit } from "@/locales/durations";
 import type { TimeText } from "@/ui/content/types";
+import { hoverCard } from "@/ui/overlays/hover-card";
 import { editionSummary, compatibilityEdition } from "@/locales/releases";
 import * as m from "@/locales/messages.gen";
 import { buildKindLabel, buildStatusLabel, recordFactLabel } from "@/locales/vocabulary.gen";
@@ -108,14 +109,15 @@ export const recordDestination = (record: RecordLink) =>
 export const recordReportHref = (record: RecordLink): string =>
   recordReportRoute(record.edition, record.record_id, recordSlug(record)).href();
 
+/** The listing's scope, or the release the result names. */
+const scopeOf = (record: ScopedRecordLink, recordScope?: RecordScope): RecordScope =>
+  recordScope?.edition === record.edition
+    ? recordScope
+    : { edition: record.edition, scope: String(record.release?.version_id ?? "all_time") };
+
 /** Open the record at the listing's scope, or at the release the result names. */
-export function recordHref(record: ScopedRecordLink, recordScope?: RecordScope): string {
-  const context =
-    recordScope?.edition === record.edition
-      ? recordScope
-      : { edition: record.edition, scope: String(record.release?.version_id ?? "all_time") };
-  return recordDestination(record).href({}, { recordScope: context });
-}
+export const recordHref = (record: ScopedRecordLink, recordScope?: RecordScope): string =>
+  recordDestination(record).href({}, { recordScope: scopeOf(record, recordScope) });
 
 export const editionLabel = compatibilityEdition;
 
@@ -164,6 +166,23 @@ export function metadataHref(hit: MetadataSearchEntry): string | undefined {
   if (hit.slug != null) return tagRoute({ slug: hit.slug }).href();
   return hit.metadata_kind === "creator" ? creditedNameHref(hit.title) : undefined;
 }
+
+export type LinkPreviewKind = "build" | "record" | "tag" | "creator" | "name";
+
+/**
+ * The hover card a reference to a build, record, tag or creator shows, for a link's
+ * `hoverCard`. A link that is the item itself, such as a card or row, shows none.
+ */
+export const linkPreview = {
+  build: (id: number) => hoverCard("build", id),
+  record: (record: ScopedRecordLink, recordScope?: RecordScope) =>
+    hoverCard("record", `${String(record.record_id)}:${scopeOf(record, recordScope).scope}`),
+  tag: (tag: { slug: string }) => hoverCard("tag", tag.slug),
+  creator: (creator: Pick<PublicBuildCreator, "name" | "account_id">) =>
+    creator.account_id == null
+      ? hoverCard("name", creator.name)
+      : hoverCard("creator", creator.account_id),
+};
 
 /** The owner's page once someone owns the credit, otherwise the credited name's. */
 export const creatorHref = (creator: Pick<PublicBuildCreator, "name" | "account_id">): string =>

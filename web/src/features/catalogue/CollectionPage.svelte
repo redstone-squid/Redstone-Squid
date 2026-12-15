@@ -35,7 +35,7 @@
   import { buildsRoute } from "./builds-route";
   import CollectionEntry from "./CollectionEntry.svelte";
   import CollectionSettingsForm from "./CollectionSettingsForm.svelte";
-  import { collectionVisibilityLabel } from "./presentation";
+  import { collectionVisibilityLabel, linkPreview } from "./presentation";
 
   /**
    * A collection: its entries in the owner's order, each with the owner's note. The owner's
@@ -256,7 +256,12 @@
   <PageHeader title={collection.title} description={collection.description ?? undefined}>
     {#snippet meta()}
       {#if collection.owner}
-        <Link href={creatorRoute({ id: collection.owner.id }).href()}
+        <Link
+          href={creatorRoute({ id: collection.owner.id }).href()}
+          hoverCard={linkPreview.creator({
+            name: collection.owner.display_name ?? "",
+            account_id: collection.owner.id,
+          })}
           >{m.collectionBy({
             name: collection.owner.display_name ?? m.creatorUnnamed(),
           })}</Link

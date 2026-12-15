@@ -1742,6 +1742,14 @@ record-related-past-holders = { $count ->
 }
 creator-records-held = Records
 creator-record-builds = Builds with records
+creator-preview-builds = { $count ->
+    [one] { NUMBER($count) } build
+   *[other] { NUMBER($count) } builds
+}
+creator-preview-record-builds = { $count ->
+    [one] { NUMBER($count) } with a record
+   *[other] { NUMBER($count) } with records
+}
 creator-unnamed = Unnamed creator
 creator-hidden = Hidden profile
 creator-hidden-detail = This creator has hidden their profile. Their builds still show the names they were credited under.

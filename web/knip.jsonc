@@ -10,7 +10,7 @@
     "src/layouts/appearance-switch.ts",
     "src/layouts/command-palette.ts",
     "src/features/notifications/bell.ts",
-    "src/features/catalogue/build-preview-hint.ts",
+    "src/features/catalogue/link-previews.ts",
   ],
   "ignore": ["src/generated/**", "**/*.gen.ts"],
   // Approved libraries installed before their first use, so agents reach for them instead of

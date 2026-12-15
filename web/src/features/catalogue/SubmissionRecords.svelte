@@ -15,7 +15,14 @@
   import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import { buildHref, metricLabel, metricValue, recordHref, releaseNumber } from "./presentation";
+  import {
+    buildHref,
+    metricLabel,
+    metricValue,
+    recordHref,
+    releaseNumber,
+    linkPreview,
+  } from "./presentation";
 
   /**
    * The records a submission would hold, share, tie, or lose against the builds approved today,
@@ -84,6 +91,9 @@
         density="compact"
         title={row.catalogue_name.inline}
         href={row.record_id === null ? undefined : recordHref({ ...row, record_id: row.record_id })}
+        hoverCard={row.record_id === null
+          ? undefined
+          : linkPreview.record({ ...row, record_id: row.record_id })}
         description={row.release ? releaseNumber(row.release) : versionScopeLabel("all_time")}
       >
         {#snippet trailing()}
@@ -106,7 +116,7 @@
         {#each row.current_holders as holder (holder.build_id)}
           <Text size="sm">
             {m.submissionRecordsCurrentHolder()}
-            <Link href={buildHref(holder.build_id)}>
+            <Link href={buildHref(holder.build_id)} hoverCard={linkPreview.build(holder.build_id)}>
               {#if holder.catalogue_name}<BuildLabel
                   build={{ ...holder, catalogue_name: holder.catalogue_name }}
                   subtitle={false}

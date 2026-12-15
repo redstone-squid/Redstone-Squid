@@ -2,13 +2,15 @@
   import * as m from "@/locales/messages.gen";
   import Link from "@/ui/content/Link.svelte";
   import Image from "@/ui/data/Image.svelte";
+  import { hoverCard as card } from "@/ui/overlays/hover-card";
   import { buildName, previewUrl, type BuildIdentity } from "./presentation";
   import { PREVIEW_FRAME } from "./preview-frame";
 
   /**
    * A build's preview image in the preview frame, or a placeholder when it has none or it fails
    * to load. A `thumbnail` is a small `square` or `wide` (preview-shaped) frame whose placeholder
-   * shows only its icon.
+   * shows only its icon. Inside a link, a thumbnail previews its larger image on hover, unless
+   * `hoverCard` names another preview for its link.
    */
   type Props = {
     build: Pick<BuildIdentity, "catalogue_name" | "given_name" | "preview">;
@@ -17,6 +19,7 @@
     /** Link the thumbnail when the surrounding component does not already link it. */
     href?: string;
     thumbnail?: "square" | "wide";
+    hoverCard?: string;
     class?: string;
   };
   let {
@@ -25,6 +28,7 @@
     fullSize = false,
     href,
     thumbnail,
+    hoverCard,
     class: className,
   }: Props = $props();
   const square = $derived(thumbnail === "square");
@@ -34,7 +38,12 @@
       ? previewUrl({ url: build.preview?.thumbnail_url ?? "" })
       : ((fullSize ? null : medium) ?? previewUrl(build.preview)),
   );
-  const hasHint = $derived(thumbnail !== undefined && medium !== null && src !== null);
+  const hint = $derived(
+    hoverCard ??
+      (thumbnail !== undefined && medium !== null && src !== null
+        ? card("image", medium)
+        : undefined),
+  );
 </script>
 
 {#snippet frame()}
@@ -53,16 +62,14 @@
 {/snippet}
 
 {#snippet preview()}
-  {#if hasHint}
-    <build-preview-hint class="contents" data-src={medium}>
-      {@render frame()}
-    </build-preview-hint>
+  {#if hint !== undefined}
+    <span class="contents" data-hover-card={hint}>{@render frame()}</span>
   {:else}
     {@render frame()}
   {/if}
 {/snippet}
 
-{#if hasHint && href !== undefined}
+{#if hint !== undefined && href !== undefined}
   <Link
     {href}
     class="relative z-sticky block shrink-0"

@@ -9,7 +9,13 @@
   import ListItem from "@/ui/data/ListItem.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildPreview from "./BuildPreview.svelte";
-  import { buildName, holderBuild, recordHref, releaseRangeText } from "./presentation";
+  import {
+    buildName,
+    holderBuild,
+    recordHref,
+    releaseRangeText,
+    linkPreview,
+  } from "./presentation";
 
   /**
    * Records by family, each family's titles differing only in restrictions. A family of one
@@ -78,7 +84,9 @@
               <Layout pattern="stack" gap="2xs">
                 {#each titles as title (title.record_id)}
                   <Text as="span" size="sm"
-                    ><Link href={recordHref(title)}>{title.catalogue_name.inline}</Link></Text
+                    ><Link href={recordHref(title)} hoverCard={linkPreview.record(title)}
+                      >{title.catalogue_name.inline}</Link
+                    ></Text
                   >
                 {/each}
               </Layout>

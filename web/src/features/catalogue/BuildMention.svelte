@@ -5,7 +5,7 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildPreview from "./BuildPreview.svelte";
   import CreatorLinks from "./CreatorLinks.svelte";
-  import { buildHref, type BuildIdentity } from "./presentation";
+  import { buildHref, type BuildIdentity, linkPreview } from "./presentation";
 
   /**
    * A build named by its thumbnail and linked title, wherever a build is referred to rather
@@ -21,6 +21,7 @@
   {#if showThumbnail}
     <BuildPreview
       href={buildHref(build.id)}
+      hoverCard={linkPreview.build(build.id)}
       {build}
       thumbnail="square"
       class={cn("shrink-0 rounded-xs", layout === "inline" ? "size-6" : "size-10")}
@@ -29,7 +30,7 @@
   <!-- A flex column, not a grid: a grid of truncated text beside the square thumbnail sends
        Chromium's intrinsic sizing into minutes of layout at narrow widths. -->
   <span class="flex min-w-0 flex-col">
-    <Link href={buildHref(build.id)} variant="standalone"
+    <Link href={buildHref(build.id)} hoverCard={linkPreview.build(build.id)} variant="standalone"
       ><BuildLabel {build} subtitle={false} /></Link
     >
     {#if layout === "block" && build.creators?.length}

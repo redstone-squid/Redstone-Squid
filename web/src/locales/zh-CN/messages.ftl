@@ -1679,6 +1679,12 @@ record-related-past-holders = { $count ->
 }
 creator-records-held = 纪录
 creator-record-builds = 保持纪录的作品
+creator-preview-builds = { $count ->
+   *[other] { NUMBER($count) } 个作品
+}
+creator-preview-record-builds = { $count ->
+   *[other] 其中 { NUMBER($count) } 个保持纪录
+}
 creator-unnamed = 未命名创作者
 creator-hidden = 已隐藏的资料
 creator-hidden-detail = 此创作者已隐藏个人资料。其作品仍显示署名时使用的名字。

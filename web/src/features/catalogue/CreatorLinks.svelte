@@ -3,7 +3,7 @@
   import { formatListParts } from "@/locales/format";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
-  import { creatorHref } from "./presentation";
+  import { creatorHref, linkPreview } from "./presentation";
 
   /** A build's creators as a sentence of links, joined the way the locale writes a list. */
   type Props = {
@@ -25,6 +25,7 @@
 <Text {as} {size} tone="muted">
   {#each parts as part, index (index)}{#if part.creator}<Link
         href={creatorHref(part.creator)}
+        hoverCard={linkPreview.creator(part.creator)}
         variant="subtle">{part.value}</Link
       >{:else}{part.value}{/if}{/each}
 </Text>

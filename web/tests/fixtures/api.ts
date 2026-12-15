@@ -1365,6 +1365,15 @@ async function routeRequest(request: Request): Promise<Response> {
       return problem(request, 422, "VALIDATION_ERROR");
     return json(1);
   }
+  const summary = /^\/v1\/(builds|records)\/(\d+)\/summary$/.exec(url.pathname);
+  if (summary) {
+    const id = Number(summary[2]);
+    const found =
+      summary[1] === "builds"
+        ? builds.find((build) => build.id === id)
+        : records.find((record) => record.record_id === id);
+    return found === undefined ? problem(request, 404, "not_found") : json(found);
+  }
   if (url.pathname === "/v1/builds/1")
     return json({
       ...detail,

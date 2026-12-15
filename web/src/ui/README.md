@@ -60,6 +60,7 @@ stories per folder; `/zh-cn/design-system` shows them in Simplified Chinese.
 | Actions or links behind a button                          | `overlays/Menu`; `nojs` for links and forms that work without JavaScript                                             |
 | Picking one link from a long set, such as a version       | `overlays/Picker`, searchable once hydrated; `sets` adds a switch such as edition                                    |
 | Background behind a "?", names of icon buttons            | a field's `help`, `overlays/Popover`, `overlays/Tooltip` (never essential)                                           |
+| A preview of where a link goes, on hover or focus         | `hoverCard` on `Link`, `ListItem`, `Chip`, `Timeline`; kinds from `overlays/hover-card`                              |
 | Focus, island fetching, partial page updates              | `lib/focus`, `lib/query-client`, `lib/page-swap`                                                                     |
 
 Features and layouts build on these: lint rejects raw `<button>`, `<input>`, `<select>`,

@@ -35,8 +35,9 @@ const budgets: EntryBudget[] = [
       "src/layouts/NotificationBell.astro?astro&type=script&index=0&lang.ts",
     ],
     label: "Shared page scripts",
-    // Most of this is the command palette shortcut and Vite's helper for loading the palette on demand.
-    initialKiB: 4,
+    // Most of this is the command palette shortcut, the link hover cards, and Vite's helper for
+    // loading the palette and the cards' content on demand.
+    initialKiB: 5,
     completeKiB: 7,
     renderer: false,
   },
@@ -77,6 +78,15 @@ const budgets: EntryBudget[] = [
     label: "Command palette, on demand",
     initialKiB: 168,
     completeKiB: 168,
+    renderer: false,
+  },
+  {
+    // Loads on the first hover over a link to a build, record, tag or creator: Svelte, the
+    // catalogue cards, the message catalog and the API client.
+    entries: ["src/features/catalogue/link-preview-cards.ts"],
+    label: "Link previews, on demand",
+    initialKiB: 136,
+    completeKiB: 136,
     renderer: false,
   },
   {

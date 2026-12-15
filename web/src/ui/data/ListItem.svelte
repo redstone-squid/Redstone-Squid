@@ -14,6 +14,8 @@
     id?: string;
     title: string | Snippet;
     href?: string;
+    /** A hover card previewing the destination, from `hoverCard()` in `overlays/hover-card`. */
+    hoverCard?: string;
     description?: string;
     unread?: boolean;
     unreadLabel?: string;
@@ -27,6 +29,7 @@
     id,
     title,
     href,
+    hoverCard,
     description,
     unread = false,
     unreadLabel,
@@ -63,6 +66,7 @@
       {#if href !== undefined}<a
           {href}
           data-row-link
+          data-hover-card={hoverCard}
           class="no-underline after:absolute after:inset-0 hover:underline focus-visible:outline-none"
           >{#if typeof title === "string"}{title}{:else}{@render title()}{/if}</a
         >{:else}{#if typeof title === "string"}{title}{:else}{@render title()}{/if}{/if}

@@ -8,7 +8,13 @@
   import ListItem from "@/ui/data/ListItem.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import { holderBuild, recordHref, recordMeasurements, valueText } from "./presentation";
+  import {
+    holderBuild,
+    recordHref,
+    recordMeasurements,
+    valueText,
+    linkPreview,
+  } from "./presentation";
   import RecordHolder from "./RecordHolder.svelte";
 
   /**
@@ -56,7 +62,11 @@
       {@const shown = value(change)}
       <ListItem density="compact">
         {#snippet title()}
-          <Link href={recordHref(change)} variant="standalone">{change.catalogue_name.inline}</Link>
+          <Link
+            href={recordHref(change)}
+            hoverCard={linkPreview.record(change)}
+            variant="standalone">{change.catalogue_name.inline}</Link
+          >
         {/snippet}
         {#snippet meta()}
           {#if typeof shown === "object"}<Timestamp {...shown} />{:else if shown !== undefined}<span

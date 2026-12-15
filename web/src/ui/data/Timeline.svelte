@@ -8,6 +8,8 @@
     dateLabel: string;
     title: string;
     href?: string;
+    /** A hover card previewing the destination, from `hoverCard()` in `overlays/hover-card`. */
+    hoverCard?: string;
     description?: string;
     tone?: "default" | "accent" | "success" | "warning" | "danger";
   };
@@ -44,7 +46,8 @@
       <div class="grid min-w-0 gap-1">
         <time class="text-xs text-fg-muted" datetime={entry.datetime}>{entry.dateLabel}</time>
         <p class="font-semibold wrap-break-word">
-          {#if entry.href !== undefined}<a href={entry.href}>{entry.title}</a
+          {#if entry.href !== undefined}<a href={entry.href} data-hover-card={entry.hoverCard}
+              >{entry.title}</a
             >{:else}{entry.title}{/if}
         </p>
         {#if entry.description}<p class="text-sm text-fg-muted">{entry.description}</p>{/if}

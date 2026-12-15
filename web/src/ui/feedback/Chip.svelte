@@ -13,6 +13,8 @@
    */
   type Props = {
     href?: string;
+    /** A hover card previewing the destination, from `hoverCard()` in `overlays/hover-card`. */
+    hoverCard?: string;
     pressed?: boolean;
     onclick?: () => void;
     icon?: LucideIcon;
@@ -27,6 +29,7 @@
   };
   let {
     href,
+    hoverCard,
     pressed,
     onclick,
     icon: Glyph,
@@ -75,8 +78,10 @@
 
 <span class={shell}>
   {#if href !== undefined}
-    <a {href} class={cn(body, interactive, "hover:underline focus-visible:underline")}
-      >{@render label()}</a
+    <a
+      {href}
+      data-hover-card={hoverCard}
+      class={cn(body, interactive, "hover:underline focus-visible:underline")}>{@render label()}</a
     >
   {:else if onclick}
     <button

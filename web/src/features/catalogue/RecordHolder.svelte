@@ -5,7 +5,13 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildPreview from "./BuildPreview.svelte";
   import CreatorLinks from "./CreatorLinks.svelte";
-  import { buildHref, buildName, HOLDER_LIMIT, type BuildIdentity } from "./presentation";
+  import {
+    buildHref,
+    buildName,
+    HOLDER_LIMIT,
+    type BuildIdentity,
+    linkPreview,
+  } from "./presentation";
 
   /**
    * A record's holders named by their creators, one per line, for places too narrow for build
@@ -26,6 +32,7 @@
         {#if linked}
           <Link
             href={buildHref(holder.id)}
+            hoverCard={linkPreview.build(holder.id)}
             class="shrink-0"
             aria-label={buildName(holder)}
             title={buildName(holder)}

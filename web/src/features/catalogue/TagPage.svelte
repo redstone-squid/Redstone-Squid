@@ -35,7 +35,7 @@
   import BuildCard from "./BuildCard.svelte";
   import PatternPicture from "./PatternPicture.svelte";
   import RecordRow from "./RecordRow.svelte";
-  import { buildHref } from "./presentation";
+  import { buildHref, linkPreview } from "./presentation";
   import { appliesToText } from "./tags";
 
   /**
@@ -151,7 +151,10 @@
       {#if tag.illustration == null && tag.example != null}
         <Text size="sm" tone="muted"
           >{m.tagsExamplePrefix()}
-          <Link href={buildHref(tag.example.build_id)}>{tag.example.name}</Link></Text
+          <Link
+            href={buildHref(tag.example.build_id)}
+            hoverCard={linkPreview.build(tag.example.build_id)}>{tag.example.name}</Link
+          ></Text
         >
       {/if}
     </Layout>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { buildHref, waitingSince } from "@/features/catalogue/presentation";
+  import { buildHref, waitingSince, linkPreview } from "@/features/catalogue/presentation";
   import type { CreditClaimReview, IdentityProvider } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -34,7 +34,7 @@
 {#snippet credits(claim: CreditClaimReview)}
   <Layout pattern="stack" gap="xs">
     {#each claim.credits as credit (credit.credit_id)}
-      <Link href={buildHref(credit.build_id)}>
+      <Link href={buildHref(credit.build_id)} hoverCard={linkPreview.build(credit.build_id)}>
         {credit.catalogue_name?.inline ?? m.submissionBuildNumber({ id: credit.build_id })}
       </Link>
     {/each}

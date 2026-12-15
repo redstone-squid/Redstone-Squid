@@ -21,7 +21,7 @@
    */
   type Props = {
     record: PublicRecordSummary;
-    as?: "article" | "li";
+    as?: "article" | "li" | "div";
     headingLevel?: 2 | 3;
   };
   let { record, as = "article", headingLevel = 3 }: Props = $props();
