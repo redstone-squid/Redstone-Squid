@@ -158,6 +158,8 @@ class _InteractionResponseHarness:
                     interaction._pending_reply = reply
                     return _InteractionResult(self.type, None, reply.flags.ephemeral)
                 return _InteractionResult(self.type, reply.id, reply.flags.ephemeral)
+            if self.type is discord.InteractionResponseType.message_update:
+                interaction.message_harness._apply_view(kwargs.get("view"))
             return _InteractionResult(self.type, None, ephemeral=False)
 
         endpoint.callback = record
@@ -205,15 +207,18 @@ class _OriginalCall(_InteractionCall):
         return message
 
 
-class _FollowupEdit(_InteractionCall):
-    """Return the edited webhook message with the same ID and visibility."""
+class _FollowupWrite(_InteractionCall):
+    """An edit or deletion by ID can also complete the deferred original."""
 
     @override
     async def __call__(self, *args: Any, **kwargs: Any) -> Any:
         result = await super().__call__(*args, **kwargs)
-        if result is not None or self.callback is not None:
-            return result
         message_id = args[0] if args else kwargs["message_id"]
+        pending = self._interaction._pending_reply
+        if pending is not None and pending.id == message_id:
+            self._interaction._pending_reply = None
+        if self is self._interaction.followup.delete_message or result is not None or self.callback is not None:
+            return result
         messages = self._interaction._messages
         if message_id not in messages:
             messages[message_id] = MessageHarness(message_id=message_id, components_v2=False)
@@ -226,7 +231,7 @@ class _FollowupEdit(_InteractionCall):
 class _FollowupHarness:
     send: AsyncCallRecorder
     edit_message: AsyncCallRecorder
-    delete_message: AsyncCallRecorder = field(default_factory=AsyncCallRecorder)
+    delete_message: AsyncCallRecorder
 
 
 class MessageHarness:
@@ -311,7 +316,7 @@ class InteractionHarness:
         self.response = _InteractionResponseHarness(self)
         self._pending_reply: MessageHarness | None = None
         self._messages = {message_id: self.message_harness}
-        self.followup = _FollowupHarness(_FollowupSend(self), _FollowupEdit(self))
+        self.followup = _FollowupHarness(_FollowupSend(self), _FollowupWrite(self), _FollowupWrite(self))
         self.original_response = AsyncCallRecorder(result=self.message)
         self.edit_original_response = _OriginalCall(self, result=self.message)
         self.delete_original_response = _OriginalCall(self)
