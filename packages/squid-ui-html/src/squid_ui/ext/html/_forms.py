@@ -7,6 +7,8 @@ from datetime import date, datetime, time
 from typing import Any, cast
 from urllib.parse import quote
 
+from squid_ui.chrome import Chrome
+from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import Localization, TextLike, resolve_text
 from squid_ui.ext.html import scene
 from squid_ui.ext.html._text import html_text
@@ -68,6 +70,7 @@ def _native_temporal_value(kind: str, value: str) -> str | None:
 @dataclass(frozen=True, slots=True)
 class HtmlFormRenderer:
     localization: Localization
+    chrome: Chrome
 
     def render[ContextT](
         self, binding: form_types.FormBinding[ContextT], *, disabled: bool, style: ActionStyle
@@ -190,6 +193,13 @@ class HtmlFormRenderer:
                 input_type = "datetime-local"
                 if isinstance(field, form_types.ZonedDateTimeField):
                     extra = _attributes((scene.HtmlAttributeName.TIMEZONE, field.timezone))
+                if prefill:
+                    try:
+                        field.parse(prefill)
+                    except form_types.FormValueError:
+                        # Repeated wall times may need an explicit UTC offset,
+                        # which a datetime-local input cannot accept.
+                        input_type = "text"
             elif isinstance(field, form_types.BoolField):
                 input_type = "checkbox"
                 extra = _attributes((scene.HtmlAttributeName.CHECKED, True if prefill else None))
@@ -255,15 +265,20 @@ class HtmlFormRenderer:
         attr = scene.HtmlAttributeName
         selected = set(prefill) if isinstance(prefill, tuple) else {_scalar(prefill)}
         options: list[scene.HtmlElement] = []
+        multiple = False
         if isinstance(field, form_types.MultiChoiceField):
+            maximum = len(field.options) if field.maximum is None else field.maximum
+            multiple = maximum > 1
             attributes += _attributes(
-                (attr.MULTIPLE, True),
+                (attr.MULTIPLE, multiple or None),
+                (attr.DISABLED, True if maximum == 0 else None),
                 (attr.SELECTION_MIN, max(int(field.requires_input), field.minimum)),
-                (attr.SELECTION_MAX, len(field.options) if field.maximum is None else field.maximum),
+                (attr.SELECTION_MAX, maximum),
             )
-        else:
+        if not multiple:
             # A native single select otherwise picks its first real answer on its own.
-            options.append(_option("", self._resolved(field.chrome.unanswered), selected="" in selected))
+            chrome = self.chrome if field.chrome is default_chrome else field.chrome
+            options.append(_option("", self._resolved(chrome.unanswered), selected=not selected or "" in selected))
         if isinstance(field, form_types.ScaleField):
             options.extend(
                 _option(str(point), self._resolved(field.label_for(point)), selected=str(point) in selected)

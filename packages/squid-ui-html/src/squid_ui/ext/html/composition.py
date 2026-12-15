@@ -143,7 +143,7 @@ class HtmlCompositionRules[RenderTargetT]:
             match part.offer.payload:
                 case ControlRealization() as control:
                     if part.offer.form is not None:
-                        rendered_form = HtmlFormRenderer(context.localization).render(
+                        rendered_form = HtmlFormRenderer(context.localization, context.chrome).render(
                             part.offer.form, disabled=control.disabled, style=control.style
                         )
                         texts.extend(_text_leaves(rendered_form))
