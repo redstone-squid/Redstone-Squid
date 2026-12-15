@@ -78,6 +78,11 @@ class CollectionState:
         """Locate the selected entry, if it is still present."""
         return self._positions.get(self.selected) if self.selected is not None else None
 
+    def _revision(self, entries: tuple[CollectionEntry, ...], *context: int) -> str:
+        # Row order matters, but field order can change on a JSON round trip.
+        records = tuple((entry.key, dict(entry.values)) for entry in entries)
+        return stable_fingerprint((self.generation, self.source_revision, context, records))
+
     @property
     def _entry_actions(self) -> dict[str, str]:
         index = self.selected_index
@@ -86,7 +91,7 @@ class CollectionState:
             # Reloading can reuse both the key and generation. A move also
             # depends on the record that will trade places with this one.
             nearby = self.entries[max(index - 1, 0) : index + 2]
-            revision = stable_fingerprint((nearby, index, len(self.entries), self.generation, self.source_revision))
+            revision = self._revision(nearby, index, len(self.entries))
         return {verb: f"{verb}:{revision}" for verb in ("edit", "remove", "up", "down")}
 
     def entry_action(self, action: Literal["edit", "remove", "up", "down"]) -> str:
@@ -222,7 +227,7 @@ class CollectionEditor:
         start = page * self.window_size
         visible = state.entries[start : start + self.window_size]
         # Only displayed records can be selected. A reload can reuse their keys.
-        revision = stable_fingerprint((self.window_size, state.generation, state.source_revision, visible))
+        revision = state._revision(visible, self.window_size)
         return OptionWindow(visible, page, pages, revision)
 
     def selection_action(self, state: CollectionState) -> str:
@@ -241,8 +246,11 @@ class CollectionEditor:
         scope = WindowSelection.parse(action)
         if action == _Action.SELECT or scope is not None:
             window = self._window(state, None if scope is None else scope.page)
-            if scope is not None and (scope.group != "entries" or not window.matches(scope)):
-                return state
+            if scope is not None:
+                if scope.group != "entries" or not window.matches(scope):
+                    return state
+                if not values and state.selected not in window.keys:
+                    return state
             if values and (len(values) != 1 or values[0] not in window.keys):
                 return state
             return replace(state, selected=values[0] if values else None)
