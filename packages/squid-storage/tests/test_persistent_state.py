@@ -185,7 +185,7 @@ async def test_a_commit_after_close_is_reported_rather_than_dropped(
     assert "closed" in str(errors[0])
 
 
-async def test_a_dropped_generation_stops_persisting_to_the_slot_it_no_longer_owns(
+async def test_a_retired_generation_stops_persisting_to_the_slot_it_no_longer_owns(
     backend: StorageBackend,
     slot: Slot[str, Mapping[str, object]],
 ) -> None:
@@ -196,7 +196,7 @@ async def test_a_dropped_generation_stops_persisting_to_the_slot_it_no_longer_ow
         await tasks.start(pool.run)
         retired = await pool.load("guild")
 
-        assert await pool.delete("guild") is retired
+        assert await pool.retire("guild") is retired
 
         fresh = await pool.load("guild")
         assert fresh is not retired
@@ -216,7 +216,7 @@ async def test_a_dropped_generation_stops_persisting_to_the_slot_it_no_longer_ow
         await pool.close()
 
 
-async def test_drop_writes_out_what_the_retired_handle_already_committed(
+async def test_retire_saves_the_last_committed_value(
     slot: Slot[str, Mapping[str, object]],
 ) -> None:
     """Deleting a cached handle preserves its last committed value for future hydration."""
@@ -229,16 +229,16 @@ async def test_drop_writes_out_what_the_retired_handle_already_committed(
 
         with transaction():
             preferences.theme = "light"
-        await pool.delete("guild")
+        await pool.retire("guild")
 
         assert await store.get(slot, "guild") == {"theme": "light"}
         await pool.close()
 
 
-async def test_dropping_an_absent_scope_returns_none(slot: Slot[str, Mapping[str, object]]) -> None:
+async def test_retiring_an_absent_scope_returns_none(slot: Slot[str, Mapping[str, object]]) -> None:
     pool = PersistentStatePool(make_preferences, store=MemoryScopedStore(), slot=slot)
 
-    assert await pool.delete("guild") is None
+    assert await pool.retire("guild") is None
     await pool.close()
 
 
@@ -451,7 +451,7 @@ async def test_reload_waits_for_retired_writes(retire_all: bool, slot: Slot[str,
         if retire_all:
             await pool.clear()
         else:
-            await pool.delete("guild")
+            await pool.retire("guild")
 
     async def reload() -> None:
         reloaded.append(await pool.load("guild"))

@@ -57,7 +57,7 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
         self._scope_locks: WeakValueDictionary[ScopeT, asyncio.Lock] = WeakValueDictionary()
         self._clear_lock = asyncio.Lock()
         self._pending_event = asyncio.Event()
-        self._write_lock = asyncio.Lock()
+        self._writing: dict[ScopeT, asyncio.Event] = {}
         self._running = False
         self._closing = False
 
@@ -146,10 +146,10 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
         """Snapshot the loaded models. Inspection only, so it stays synchronous."""
         return MappingProxyType(dict(self._models))
 
-    async def delete(self, scope: ScopeT) -> SharedT | None:
-        """Retire a cached handle and detach its persistence listener, preserving stored data.
+    async def retire(self, scope: ScopeT) -> SharedT | None:
+        """Detach a cached handle without deleting its stored data.
 
-        Wait for queued writes to be attempted before returning. A later load restores the
+        Wait only for this scope's writes to finish. A later load restores the
         stored value into a new handle. The retired handle remains reactive, but its future
         commits cannot overwrite the new handle's slot. Return None if the scope was not loaded.
         """
@@ -159,12 +159,13 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
                 return None
             # Finish the old generation's writes before making its scope available
             # for hydration. Cancellation leaves the existing handle attached.
-            await self.flush()
+            while scope in self._pending or scope in self._writing:
+                await self._write_scope(scope)
             self._detach(scope)
             return retired
 
     async def clear(self) -> None:
-        """Retire every cached handle as delete does, preserving the stored values."""
+        """Retire every cached handle, preserving the stored values."""
         async with self._clear_lock, AsyncExitStack() as locks:
             for lock in tuple(self._scope_locks.values()):
                 await locks.enter_async_context(lock)
@@ -178,17 +179,27 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
         A cancelled write stays queued unless a newer snapshot superseded it.
         An explicit flush also drains a stopped pool.
         """
-        async with self._write_lock:
-            while self._pending:
-                scope, values = self._pending.popitem(last=False)
-                try:
-                    await self.store.put(self.slot, scope, values)
-                except anyio.get_cancelled_exc_class():
-                    self._pending.setdefault(scope, values)
-                    self._pending_event.set()
-                    raise
-                except Exception as error:
-                    self._report(error)
+        while self._pending or self._writing:
+            await self._write_scope(next(iter(self._pending or self._writing)))
+
+    async def _write_scope(self, scope: ScopeT) -> None:
+        # A concurrent retire or flush can drain another scope while this one
+        # waits for storage. Never let a newer snapshot overtake its predecessor.
+        if (writing := self._writing.get(scope)) is not None:
+            await writing.wait()
+            return
+        values = self._pending.pop(scope)
+        self._writing[scope] = asyncio.Event()
+        try:
+            await self.store.put(self.slot, scope, values)
+        except anyio.get_cancelled_exc_class():
+            self._pending.setdefault(scope, values)
+            self._pending_event.set()
+            raise
+        except Exception as error:
+            self._report(error)
+        finally:
+            self._writing.pop(scope).set()
 
     async def close(self) -> None:
         """Drain pending writes and stop accepting loads; `run` returns once drained."""
