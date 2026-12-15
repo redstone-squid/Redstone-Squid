@@ -119,11 +119,16 @@ class BlockAudit:
 
     def element(self, value: scene.SlackElement, index: int = 0) -> str:
         components = self.limits.components
+        if isinstance(value, scene.SlackSelect | scene.SlackCheckboxes):
+            if not all(value.initial_values):
+                self.shape("Slack initial values cannot be empty strings")
+            if len(set(value.initial_values)) != len(value.initial_values):
+                self.shape("Slack initial values must be unique")
         match value:
             case scene.SlackButton():
                 self.plain("button.label", value.label, components.button_label)
                 if value.value is not None:
-                    self.length("button.value", value.value, components.button_value)
+                    self.length("button.value", value.value, components.button_value, required=True)
                 if value.url is not None:
                     self.length("button.url", value.url, components.url)
                     if http_url(value.url) is None:
