@@ -130,13 +130,14 @@ class FormSpec[ContextT = object]:
                 message = "a Form instance owns its on_submit method"
                 raise TypeError(message)
             spec = form.spec()
-        # Keep the instance when nothing changes, so comparing it with a prepared spec stays cheap.
-        if (on_submit is not None and on_submit is not spec.on_submit) or (mode is not None and mode is not spec.mode):
-            spec = replace(spec, on_submit=on_submit or spec.on_submit, mode=mode or spec.mode)
-        if spec.on_submit is None:
+        submit = spec.on_submit if on_submit is None else on_submit
+        if submit is None:
             message = "presenting a FormSpec requires on_submit"
             raise TypeError(message)
-        return spec
+        action_mode = spec.mode if mode is None else mode
+        if submit is spec.on_submit and action_mode is spec.mode:
+            return spec
+        return replace(spec, on_submit=submit, mode=action_mode)
 
     def __post_init__(self) -> None:
         normalized = tuple(self.items)
