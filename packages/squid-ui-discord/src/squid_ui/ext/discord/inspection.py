@@ -10,7 +10,7 @@ Components V2 audit when a caller permits repairs; nothing here mutates a view.
 """
 
 import hashlib
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -588,11 +588,12 @@ def _inspect_classic(
     if len(embeds) > limits.embed_count:
         problems.append(f"{len(embeds)} embeds exceed {limits.embed_count}")
 
+    aggregate = 0
     seen_urls: set[str] = set()
     for index, embed in enumerate(embeds):
-        problems.extend(_audit_embed(embed, index, limits))
+        aggregate += _audit_embed(embed, index, limits, problems)
         url = embed.url
-        if url is None:
+        if not isinstance(url, str) or not url:
             continue
         if url in seen_urls:
             # Discord renders only the first embed of a repeated URL, so a second one is
@@ -600,7 +601,6 @@ def _inspect_classic(
             problems.append(f"embed {index} repeats the URL {url!r}; Discord shows only the first")
         seen_urls.add(url)
 
-    aggregate = sum(len(embed) for embed in embeds)
     if aggregate > limits.embed_text:
         problems.append(f"embed text totals {aggregate} characters; the limit is {limits.embed_text}")
 
@@ -612,49 +612,66 @@ def _inspect_classic(
     return problems, aggregate, rows
 
 
-def _audit_embed(embed: discord.Embed, index: int, limits: ClassicLimits) -> list[str]:
-    payload = embed.to_dict()
-    problems: list[str] = []
+def _audit_embed(embed: discord.Embed, index: int, limits: ClassicLimits, problems: list[str]) -> int:
+    """Count text while checking it. len(embed) assumes every field and author is complete."""
+    payload: Mapping[str, object] = embed.to_dict()
+    total = 0
 
-    def check(value: object, cap: int, what: str) -> None:
-        if isinstance(value, str) and len(value) > cap:
+    def check(value: object, cap: int, what: str, *, required: bool = False) -> None:
+        nonlocal total
+        if value is None and not required:
+            return
+        if not isinstance(value, str):
+            problems.append(f"embed {index} {what} must be text")
+            return
+        total += len(value)
+        if len(value) > cap:
             problems.append(f"embed {index} {what} is {len(value)} characters; the limit is {cap}")
+        if required and not value.strip():
+            problems.append(f"embed {index} {what} is empty")
 
-    def nested(key: str, field: str) -> object:
-        value = payload.get(key)
-        return value.get(field) if isinstance(value, dict) else None
+    def nested(key: str) -> Mapping[str, object]:
+        value = payload.get(key, {})
+        if isinstance(value, dict):
+            return value
+        problems.append(f"embed {index} {key} must be an object")
+        return {}
 
+    footer = nested("footer")
+    author = nested("author")
     check(payload.get("title"), limits.embeds.title, "title")
     check(payload.get("description"), limits.embeds.description, "description")
-    check(nested("footer", "text"), limits.embeds.footer, "footer")
-    check(nested("author", "name"), limits.embeds.author, "author")
+    check(footer.get("text"), limits.embeds.footer, "footer")
+    check(author.get("name"), limits.embeds.author, "author name", required="author" in payload)
 
-    fields = payload.get("fields") or []
+    fields = payload.get("fields", [])
+    if not isinstance(fields, list | tuple):
+        problems.append(f"embed {index} fields must be a list")
+        fields = []
     if len(fields) > limits.embeds.fields:
         problems.append(f"embed {index} has {len(fields)} fields; the limit is {limits.embeds.fields}")
     for position, field in enumerate(fields):
-        check(field.get("name"), limits.embeds.field_name, f"field {position} name")
-        check(field.get("value"), limits.embeds.field_value, f"field {position} value")
-        if not (field.get("name") or "").strip():
-            problems.append(f"embed {index} field {position} has an empty name")
-        if not (field.get("value") or "").strip():
-            problems.append(f"embed {index} field {position} has an empty value")
+        if not isinstance(field, dict):
+            problems.append(f"embed {index} field {position} must be an object")
+            continue
+        check(field.get("name"), limits.embeds.field_name, f"field {position} name", required=True)
+        check(field.get("value"), limits.embeds.field_value, f"field {position} value", required=True)
 
     for key, candidate in (
         ("url", embed.url),
-        ("image", nested("image", "url")),
-        ("thumbnail", nested("thumbnail", "url")),
-        ("footer icon", nested("footer", "icon_url")),
-        ("author", nested("author", "url")),
-        ("author icon", nested("author", "icon_url")),
+        ("image", nested("image").get("url")),
+        ("thumbnail", nested("thumbnail").get("url")),
+        ("footer icon", footer.get("icon_url")),
+        ("author", author.get("url")),
+        ("author icon", author.get("icon_url")),
     ):
-        if not isinstance(candidate, str) or not candidate:
+        if candidate is None and not (key in ("image", "thumbnail") and key in payload):
             continue
-        if candidate.startswith("attachment://") and candidate != "attachment://":
+        if isinstance(candidate, str) and candidate.startswith("attachment://") and candidate != "attachment://":
             continue
-        if http_url(candidate) is None:
+        if not isinstance(candidate, str) or http_url(candidate) is None:
             problems.append(f"embed {index} {key} has an invalid URL")
-    return problems
+    return total
 
 
 def _audit_view(view: discord.ui.View, rows: dict[int, list[int]], limits: ClassicLimits) -> list[str]:
