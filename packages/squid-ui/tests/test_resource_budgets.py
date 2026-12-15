@@ -109,5 +109,6 @@ def test_shared_attachments_count_once_per_scope_even_after_a_sibling_uses_them(
 
 @pytest.mark.parametrize("target", ["html", "slack"])
 def test_unsupported_axis_is_rejected_even_with_zero_usage(target: Literal["html", "slack"]) -> None:
-    result = on_target(ui.paragraph("").budget(limits={Axis.COMPONENTS: 0}), target)
+    result = on_target(ui.paragraph("Body").budget(limits={Axis.COMPONENTS: 0}), target)
+    assert result.cost.get(Axis.COMPONENTS) == 0
     assert result.violations == (UnsupportedCapability(OccurrenceId(("root",)), "resource budget: components"),)
