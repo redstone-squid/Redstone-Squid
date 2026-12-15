@@ -20,7 +20,7 @@ from squid_ui.authoring.semantic import (
 )
 from squid_ui.chrome import Chrome
 from squid_ui.content.text import TextLike
-from squid_ui.interactions import ActionEventView
+from squid_ui.interactions import ActionEvent
 from squid_ui.interactions.forms import FormLike, FormSpec
 from squid_ui.palette import Role
 from squid_ui.target_types import RenderTarget
@@ -44,10 +44,10 @@ class TransitionRoute[StateT]:
 
 
 @dataclass(frozen=True, slots=True)
-class TransitionEvent[StateT]:
+class TransitionEvent[StateT, ContextT = object]:
     """A shell interaction after the machine transition has been applied."""
 
-    source: ActionEventView
+    source: ActionEvent[ContextT]
     action: str
     previous: StateT
     state: StateT
@@ -55,7 +55,7 @@ class TransitionEvent[StateT]:
     submitted: FormValues | None = None
 
 
-type TransitionHandler[StateT] = Callable[[TransitionEvent[StateT]], Awaitable[None]]
+type TransitionHandler[StateT, ContextT = object] = Callable[[TransitionEvent[StateT, ContextT]], Awaitable[None]]
 type RouteEncoder[StateT] = Callable[[TransitionRoute[StateT]], str]
 
 
@@ -145,7 +145,7 @@ class MachineControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obj
         maximum: int,
         placeholder: TextLike | None = None,
         available: bool = True,
-    ) -> Choices | RoutedChoices: ...
+    ) -> Choices[ContextT] | RoutedChoices: ...
 
     def form(
         self,

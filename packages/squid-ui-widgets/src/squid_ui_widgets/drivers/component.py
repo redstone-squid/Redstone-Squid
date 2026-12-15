@@ -25,7 +25,7 @@ from squid_ui.factories import (
     choices,
     form_trigger,
 )
-from squid_ui.interactions import ActionEventView, ChoiceEvent, SubmitEvent
+from squid_ui.interactions import ActionEvent, ChoiceEvent, SubmitEvent
 from squid_ui.interactions.forms import Form, FormLike
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.pages import PageEvent
@@ -65,8 +65,8 @@ class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
         self,
         machine: StateMachine[StateT, RenderTargetT, ContextT],
         *,
-        on_change: TransitionHandler[StateT] | None = None,
-        handlers: Mapping[str, TransitionHandler[StateT]] | None = None,
+        on_change: TransitionHandler[StateT, ContextT] | None = None,
+        handlers: Mapping[str, TransitionHandler[StateT, ContextT]] | None = None,
         finish_actions: Collection[str] = (),
     ) -> None: ...
 
@@ -76,8 +76,8 @@ class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
         machine: StateMachine[StateT, RenderTargetT, ContextT],
         *,
         initial: StateT,
-        on_change: TransitionHandler[StateT] | None = None,
-        handlers: Mapping[str, TransitionHandler[StateT]] | None = None,
+        on_change: TransitionHandler[StateT, ContextT] | None = None,
+        handlers: Mapping[str, TransitionHandler[StateT, ContextT]] | None = None,
         finish_actions: Collection[str] = (),
     ) -> None: ...
 
@@ -86,8 +86,8 @@ class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
         machine: StateMachine[StateT, RenderTargetT, ContextT],
         *,
         initial: StateT | _MissingInitialState = _MISSING_INITIAL_STATE,
-        on_change: TransitionHandler[StateT] | None = None,
-        handlers: Mapping[str, TransitionHandler[StateT]] | None = None,
+        on_change: TransitionHandler[StateT, ContextT] | None = None,
+        handlers: Mapping[str, TransitionHandler[StateT, ContextT]] | None = None,
         finish_actions: Collection[str] = (),
     ) -> None:
         self._machine = machine
@@ -110,7 +110,7 @@ class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
 
     async def _dispatch(
         self,
-        event: ActionEventView,
+        event: ActionEvent[ContextT],
         action_name: str,
         *,
         values: tuple[str, ...] = (),
@@ -154,7 +154,7 @@ class _ComponentControls[StateT, RenderTargetT: RenderTarget, ContextT = object]
     ) -> Action[ContextT]:
         """Bind a mounted action control to machine dispatch."""
 
-        async def trigger(event: ActionEventView) -> None:
+        async def trigger(event: ActionEvent[ContextT]) -> None:
             await self.owner._dispatch(event, action_name)
 
         return action(label, trigger, key=key, tone=tone, emphasis=emphasis, available=available)
@@ -170,10 +170,10 @@ class _ComponentControls[StateT, RenderTargetT: RenderTarget, ContextT = object]
         maximum: int,
         placeholder: TextLike | None = None,
         available: bool = True,
-    ) -> Choices:
+    ) -> Choices[ContextT]:
         """Bind mounted choices to machine dispatch."""
 
-        async def choose(event: ChoiceEvent) -> None:
+        async def choose(event: ChoiceEvent[ContextT]) -> None:
             await self.owner._dispatch(event, action_name, values=event.selected)
 
         return choices(
@@ -200,13 +200,13 @@ class _ComponentControls[StateT, RenderTargetT: RenderTarget, ContextT = object]
         """Bind a mounted form submission to machine dispatch."""
         resolved = spec.spec() if isinstance(spec, Form) else spec
 
-        async def submitted(event: SubmitEvent) -> None:
+        async def submitted(event: SubmitEvent[ContextT]) -> None:
             await self.owner._dispatch(event, action_name, submitted=event.values)
 
         return form_trigger(label, resolved, key=key, on_submit=submitted, tone=tone, emphasis=emphasis)
 
     def paged[NodeT: List | Paginated[Any, Any]](self, node: NodeT, action_name: str, *, page: int) -> NodeT:
-        async def turn(event: PageEvent) -> None:
+        async def turn(event: PageEvent[ContextT]) -> None:
             await self.owner._dispatch(event, action_name, values=(str(event.page),))
 
         return replace(node, page=Controlled(page, turn))

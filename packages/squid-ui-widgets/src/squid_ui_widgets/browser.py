@@ -1,6 +1,6 @@
 """Present a browsing session as an overview or focused detail."""
 
-from collections.abc import Awaitable, Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from functools import partial
 from typing import override
 
@@ -23,7 +23,8 @@ from squid_ui.factories import (
 from squid_ui.factories import (
     actions as build_actions,
 )
-from squid_ui.interactions import ActionEvent, ActionEventView, ChoiceEvent
+from squid_ui.interactions import ActionEventView, ChoiceEvent, PressEvent
+from squid_ui.interactions.commands import CommandLike
 from squid_ui.sources import (
     BatchSource,
     Chronology,
@@ -83,7 +84,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         label: Callable[[ItemT], TextLike],
         detail: BrowserDetail[ItemT, RenderTargetT, ContextT],
         summary: Callable[[ItemT], TextLike] | None = None,
-        entry_actions: Callable[[ItemT], Sequence[Action | RoutedAction | Link]] | None = None,
+        entry_actions: Callable[[ItemT], Sequence[Action[ContextT] | RoutedAction | Link]] | None = None,
         overview: BrowserOverview[ItemT, RenderTargetT, ContextT] | None = None,
         pagination: pages.Pagination | None = None,
         title: TextLike | None = None,
@@ -91,7 +92,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         overflow: PageOverflow = PageOverflow.SPLIT,
         copy: LoadingCopy = DEFAULT_LOADING_COPY,
         chronology: Chronology | None = None,
-        on_back: Callable[[ActionEvent], Awaitable[None]] | None = None,
+        on_back: CommandLike[PressEvent[ContextT]] | None = None,
         refresh_on_back: bool = False,
     ) -> None:
         title = None if title is None else Text(title)

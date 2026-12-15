@@ -112,7 +112,7 @@ def track_local_edits[StateT, ValueT](
         driver.machine_state = restore(driver.machine_state, replacement)
         return True
 
-    async def changed(event: sp.TransitionEvent[StateT]) -> None:
+    async def changed(event: sp.TransitionEvent[StateT, sd.Request]) -> None:
         if original is not None:
             await original(event)
         if enabled():

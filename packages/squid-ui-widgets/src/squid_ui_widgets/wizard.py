@@ -42,12 +42,12 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
         review: WizardReview[RenderTargetT, ContextT] | bool = False,
         actions: WizardActions[ContextT] | None = None,
         initial_state: WizardState | None = None,
-        on_finish: WizardFinishHandler | None = None,
+        on_finish: WizardFinishHandler[ContextT] | None = None,
     ) -> None:
         title = Text(title)
         machine = WizardMachine[RenderTargetT, ContextT](title, steps, key=key, review=review, actions=actions)
 
-        async def changed(event: TransitionEvent[WizardState]) -> None:
+        async def changed(event: TransitionEvent[WizardState, ContextT]) -> None:
             if on_finish is not None and event.state.complete and not event.previous.complete:
                 await on_finish(event, machine.live_answers(event.state))
 

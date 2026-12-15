@@ -2,10 +2,9 @@
 
 from collections.abc import Iterator
 from functools import partial
-from typing import Literal, cast
+from typing import Literal
 
 import squid_ui as sl
-import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.catalogue import build
@@ -90,13 +89,13 @@ class BuildReview(sl.Reactive):
         ).build_component(on_decide=partial(self._decide, verdict, edit))
 
     async def _decide(
-        self, verdict: Verdict, edit: BoundEdit, event: sp.TransitionEvent[sp.DecisionState], choice: str
+        self, verdict: Verdict, edit: BoundEdit, event: sp.TransitionEvent[sp.DecisionState, AppRequest], choice: str
     ) -> None:
         self.decision = None
         if choice == "cancel":
             return
         node = BUILD_SUBMISSION_APPROVE if verdict is BuildStatus.APPROVED else BUILD_SUBMISSION_REJECT
-        source = cast(sd.ActionEvent, event.source)
+        source = event.source
         if not await self.grants.confirm(source, node):
             return
         if self.actor_account_id is None:

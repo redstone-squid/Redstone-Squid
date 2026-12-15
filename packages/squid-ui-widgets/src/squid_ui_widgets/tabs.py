@@ -38,7 +38,7 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
         initial: str | None = None,
         title: TextLike | None = None,
         initial_state: TabsState | None = None,
-        on_change: TransitionHandler[TabsState] | None = None,
+        on_change: TransitionHandler[TabsState, ContextT] | None = None,
     ) -> None:
         title = None if title is None else Text(title)
         machine = TabsMachine(tabs, key=key, initial=initial, title=title)

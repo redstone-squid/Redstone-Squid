@@ -90,7 +90,9 @@ type StepSource[RenderTargetT: RenderTarget = RenderTarget, ContextT = object] =
     Iterable[WizardStep[RenderTargetT, ContextT]]
     | Callable[[WizardAnswers], Iterable[WizardStep[RenderTargetT, ContextT]]]
 )
-type WizardFinishHandler = Callable[[TransitionEvent[WizardState], WizardAnswers], Awaitable[None]]
+type WizardFinishHandler[ContextT = object] = Callable[
+    [TransitionEvent[WizardState, ContextT], WizardAnswers], Awaitable[None]
+]
 
 
 class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:

@@ -7,7 +7,7 @@ recent report IDs and offer refresh without replacing the report being read.
 import dataclasses
 import io
 from collections.abc import Awaitable, Callable
-from typing import Any, Protocol, cast, override
+from typing import Any, Protocol, override
 
 import discord
 
@@ -333,7 +333,7 @@ class ErrorReportScreen(sd.Screen[int]):
             confirm_label=tr(t"diagnostics-view-delete-reports = Delete reports"),
         )
 
-    async def _clear(self, event: sp.TransitionEvent[sp.DecisionState]) -> None:
+    async def _clear(self, event: sp.TransitionEvent[sp.DecisionState, sd.Request]) -> None:
         if self._authorize_clear is None or not await self._authorize_clear():
             self._clear_decision = None
             await event.source.notice(
@@ -343,9 +343,9 @@ class ErrorReportScreen(sd.Screen[int]):
         reports = await self._open_reports()
         self.cleared_count = await reports.clear_all()
         self._clear_decision = None
-        self.complete(cast(sd.ActionEvent, event.source), self.cleared_count)
+        self.complete(event.source, self.cleared_count)
 
-    async def _cancel_clear(self, _event: sp.TransitionEvent[sp.DecisionState]) -> None:
+    async def _cancel_clear(self, _event: sp.TransitionEvent[sp.DecisionState, sd.Request]) -> None:
         self._clear_decision = None
 
 

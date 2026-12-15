@@ -109,8 +109,8 @@ class MachineHarness[StateT, RenderTargetT: RenderTarget = RenderTarget, Context
 def mounted[StateT, RenderTargetT: RenderTarget, ContextT = object](
     machine: StateMachine[StateT, RenderTargetT, ContextT],
     *,
-    on_change: TransitionHandler[StateT] | None = None,
-    handlers: Mapping[str, TransitionHandler[StateT]] | None = None,
+    on_change: TransitionHandler[StateT, ContextT] | None = None,
+    handlers: Mapping[str, TransitionHandler[StateT, ContextT]] | None = None,
     finish_actions: Collection[str] = (),
 ) -> MachineHarness[StateT, RenderTargetT, ContextT]: ...
 
@@ -120,8 +120,8 @@ def mounted[StateT, RenderTargetT: RenderTarget, ContextT = object](
     machine: StateMachine[StateT, RenderTargetT, ContextT],
     *,
     initial: StateT,
-    on_change: TransitionHandler[StateT] | None = None,
-    handlers: Mapping[str, TransitionHandler[StateT]] | None = None,
+    on_change: TransitionHandler[StateT, ContextT] | None = None,
+    handlers: Mapping[str, TransitionHandler[StateT, ContextT]] | None = None,
     finish_actions: Collection[str] = (),
 ) -> MachineHarness[StateT, RenderTargetT, ContextT]: ...
 
@@ -130,8 +130,8 @@ def mounted[StateT, RenderTargetT: RenderTarget, ContextT = object](
     machine: StateMachine[StateT, RenderTargetT, ContextT],
     *,
     initial: StateT | _MissingInitialState = _MISSING_INITIAL_STATE,
-    on_change: TransitionHandler[StateT] | None = None,
-    handlers: Mapping[str, TransitionHandler[StateT]] | None = None,
+    on_change: TransitionHandler[StateT, ContextT] | None = None,
+    handlers: Mapping[str, TransitionHandler[StateT, ContextT]] | None = None,
     finish_actions: Collection[str] = (),
 ) -> MachineHarness[StateT, RenderTargetT, ContextT]:
     """A `machine` in a bare component shell, ready to be driven by key.

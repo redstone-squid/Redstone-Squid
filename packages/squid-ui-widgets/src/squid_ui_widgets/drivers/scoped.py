@@ -128,7 +128,7 @@ class ScopedDriver[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         maximum: int,
         placeholder: TextLike | None = None,
         available: bool = True,
-    ) -> Choices | RoutedChoices:
+    ) -> Choices[ContextT] | RoutedChoices:
         """Delegate child choices through namespaced action and control keys."""
         return self.parent.choices(
             entries,

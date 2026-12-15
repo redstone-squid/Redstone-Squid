@@ -31,7 +31,7 @@ class DecisionState:
     decided: str | None = None
 
 
-type DecisionHandler = Callable[[TransitionEvent[DecisionState], str], Awaitable[None]]
+type DecisionHandler[ContextT = object] = Callable[[TransitionEvent[DecisionState, ContextT], str], Awaitable[None]]
 
 
 class Decision[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
@@ -63,7 +63,7 @@ class Decision[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
     def build_component(
         self,
         *,
-        on_decide: DecisionHandler | None = None,
+        on_decide: DecisionHandler[ContextT] | None = None,
         finish_on: Collection[str] = (),
     ) -> ComponentDriver[DecisionState, RenderTargetT, ContextT]:
         """Build a component shell and dispatch the chosen option.
@@ -73,7 +73,7 @@ class Decision[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         """
         finish = frozenset(finish_on)
 
-        async def changed(event: TransitionEvent[DecisionState]) -> None:
+        async def changed(event: TransitionEvent[DecisionState, ContextT]) -> None:
             # Drivers also deliver no-op events. A late press cannot change the
             # verdict, repeat its effects, or close the presentation.
             chosen = event.state.decided
@@ -183,8 +183,8 @@ def confirm[RenderTargetT: RenderTarget, ContextT = object](
     prompt: ContentLike[RenderTargetT, ContextT],
     *,
     key: str = "confirm",
-    on_confirm: Callable[[TransitionEvent[DecisionState]], Awaitable[None]],
-    on_cancel: Callable[[TransitionEvent[DecisionState]], Awaitable[None]] | None = None,
+    on_confirm: Callable[[TransitionEvent[DecisionState, ContextT]], Awaitable[None]],
+    on_cancel: Callable[[TransitionEvent[DecisionState, ContextT]], Awaitable[None]] | None = None,
     confirm_label: TextLike | None = None,
     cancel_label: TextLike | None = None,
     tone: Tone | Role = Tone.DANGER,
@@ -202,7 +202,7 @@ def confirm[RenderTargetT: RenderTarget, ContextT = object](
         tone=tone,
     )
 
-    async def decided(event: TransitionEvent[DecisionState], chosen: str) -> None:
+    async def decided(event: TransitionEvent[DecisionState, ContextT], chosen: str) -> None:
         if chosen == "confirm":
             await on_confirm(event)
         elif on_cancel is not None:

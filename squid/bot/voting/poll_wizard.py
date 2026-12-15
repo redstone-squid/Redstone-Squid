@@ -526,7 +526,7 @@ class PollScreen(sd.Screen[str]):
 
     async def _finish(
         self,
-        event: sp.TransitionEvent[sp.WizardState],
+        event: sp.TransitionEvent[sp.WizardState, sd.Request],
         answers: sp.WizardAnswers,
     ) -> None:
         draft = PollDraft.from_answers(answers)
@@ -538,9 +538,8 @@ class PollScreen(sd.Screen[str]):
             self.driver.machine_state = replace(event.state, complete=False)
             await event.source.notice(error.message)
             return
-        # Widget transitions erase the context type; this driver belongs to a Discord screen.
         self.history.clear()
-        self.complete(cast(sd.ActionEvent, event.source), self.published_url)
+        self.complete(event.source, self.published_url)
 
     async def _cancel(self, event: sd.PressEvent) -> None:
         self.cancelled = True

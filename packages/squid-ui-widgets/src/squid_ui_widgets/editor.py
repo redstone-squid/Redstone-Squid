@@ -31,7 +31,9 @@ from squid_ui_widgets.drivers import (
 )
 
 type EditorValues = FormValues
-type EditorCommitHandler = Callable[[TransitionEvent[EditorState], EditorValues, frozenset[str]], Awaitable[None]]
+type EditorCommitHandler[ContextT = object] = Callable[
+    [TransitionEvent[EditorState, ContextT], EditorValues, frozenset[str]], Awaitable[None]
+]
 
 # PEP 695 infers variance but cannot require it. Sections must remain contravariant in
 # their render target so portable sections compose into target-specific editors.
@@ -284,12 +286,12 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         self,
         *,
         initial: EditorValues | EditorState | None = None,
-        on_commit: EditorCommitHandler | None = None,
+        on_commit: EditorCommitHandler[ContextT] | None = None,
     ) -> ComponentDriver[EditorState, RenderTargetT, ContextT]:
         """Build an in-memory editor and dispatch each committed value change once."""
         state = self.initial_from(initial) if isinstance(initial, Mapping) else initial
 
-        async def changed(event: TransitionEvent[EditorState]) -> None:
+        async def changed(event: TransitionEvent[EditorState, ContextT]) -> None:
             if on_commit is None:
                 return
             changed_keys = self._committed_changes(event.previous, event.state)
