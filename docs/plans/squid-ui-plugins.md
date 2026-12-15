@@ -107,17 +107,20 @@ toolbar would let the last render win.
 
 ## Contributing to a screen
 
-The [build card](../../squid/bot/catalogue/browse.py) decides where actions
-and sections appear. The [schematic plugin](../../squid/bot/catalogue/schematics/tools.py)
-adds an action to open the tools. On personal cards it also contributes the
-section that displays them. Both providers receive the current build view
-on each render.
+The [build card](../../squid/bot/catalogue/browse.py) always shows shortcuts
+such as [schematic tools](../../squid/bot/catalogue/schematics/tools.py).
+On approved builds it waits for **More** before reading `build_actions`,
+so [BuildLineage](../../squid/bot/submission/ui/lineage.py) can skip the
+successor query until then. [BuildReview](../../squid/bot/catalogue/build_review.py)
+contributes actions and owns the confirmation. The card reads
+`sl.use(self.review).decision` to show that prompt in place of its controls.
 
-The [draft editor](../../squid/bot/submission/ui/drafts.py) collects advice
-from checks and displays file tools alongside the attachments. Its
-[schematic plugin](../../squid/bot/submission/ui/draft_tools.py) contributes
-to both. The editor still uses required fields and the submitter's role to
-decide whether to offer Submit.
+The [draft editor](../../squid/bot/submission/ui/drafts.py) collects checks
+and file tools from [DraftSchematics](../../squid/bot/submission/ui/draft_tools.py).
+It also installs [RecordImpact](../../squid/bot/submission/ui/impact.py),
+as does the [saved build editor](../../squid/bot/submission/ui/build_edit.py).
+Each editor places `sl.use(self.impact).action` in its own row and supplies
+the function that loads its current answers.
 
 Declare each point once. A component can call `self.contribute(point, value)`
 during setup even if it installs no plugins. A plugin factory calls
