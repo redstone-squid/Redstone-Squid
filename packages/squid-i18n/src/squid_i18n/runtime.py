@@ -2,6 +2,7 @@
 
 import logging
 import re
+import sys
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal, localcontext
@@ -10,7 +11,7 @@ from typing import Self, override
 from zoneinfo import ZoneInfo
 
 from babel import Locale, UnknownLocaleError
-from babel.numbers import get_currency_name, get_currency_precision, get_currency_unit_pattern
+from babel.numbers import NumberPattern, get_currency_name, get_currency_precision, get_currency_unit_pattern
 from fluent_compiler.compiler import CompiledFtl, compile_messages
 from fluent_compiler.resource import FtlResource
 from fluent_compiler.types import FluentNone, FluentNumber, fluent_date, fluent_number
@@ -99,41 +100,51 @@ class _Escaper:
         return _SafeText("".join(parts), tuple(part for output in parts for part in output.parts))
 
 
-class _Currency(FluentNumber):
-    """Use the currency's minor unit for every display style."""
+class _Localized(FluentNumber):
+    """Apply display settings without changing numeric selectors."""
+
+    @override
+    def _apply_options(self, pattern: NumberPattern) -> NumberPattern:
+        formatted = super()._apply_options(pattern)
+        if not self.options.useGrouping:
+            # Babel's ungrouped pattern still inserts separators every 1,000 digits.
+            formatted.grouping = (sys.maxsize, sys.maxsize)
+        return formatted
 
     @override
     def format(self, locale: Locale) -> str:
         fmt = self.options
+        if fmt.style != "currency":
+            return super().format(locale)
         currency = fmt.currency
         assert currency is not None
         digits = get_currency_precision(currency)
         named = fmt.currencyDisplay == "name"
         # Fluent uses two digits for symbols and ignores custom precision
         # for names. Apply defaults at display time to preserve selectors.
-        amount = fluent_number(
+        assert isinstance(self, int | float | Decimal)
+        amount = type(self)(
             self,
             style="decimal" if named else "currency",
             minimumFractionDigits=digits if fmt.minimumFractionDigits is None else fmt.minimumFractionDigits,
             maximumFractionDigits=digits if fmt.maximumFractionDigits is None else fmt.maximumFractionDigits,
         )
-        value = amount.format(locale)
+        value = FluentNumber.format(amount, locale)
         if not named:
             return value
-        assert isinstance(amount, FluentNumber)
         count = amount.plural_operand()
         pattern = get_currency_unit_pattern(currency, count=count, locale=locale)
         return pattern.format(value, get_currency_name(currency, count=count, locale=locale))
 
 
 # Keep the original numeric type for Fluent's exact-match variants.
-class _CurrencyInt(_Currency, int): ...
+class _LocalizedInt(_Localized, int): ...
 
 
-class _CurrencyFloat(_Currency, float): ...
+class _LocalizedFloat(_Localized, float): ...
 
 
-class _CurrencyDecimal(_Currency, Decimal): ...
+class _LocalizedDecimal(_Localized, Decimal): ...
 
 
 @wraps(fluent_number)
@@ -154,14 +165,16 @@ def _number(value: object, **options: Option) -> FluentNone | FluentNumber:
             fmt.maximumFractionDigits = max(fmt.minimumFractionDigits, digits)
         elif fmt.minimumFractionDigits is None and fmt.maximumFractionDigits is not None:
             fmt.minimumFractionDigits = min(fmt.maximumFractionDigits, digits)
-        if isinstance(number, int):
-            return _CurrencyInt(number)
-        if isinstance(number, float):
-            return _CurrencyFloat(number)
-        assert isinstance(number, Decimal)
-        return _CurrencyDecimal(number)
-    if fmt.minimumFractionDigits is not None and fmt.maximumFractionDigits is None:
+    elif fmt.minimumFractionDigits is not None and fmt.maximumFractionDigits is None:
         fmt.maximumFractionDigits = max(fmt.minimumFractionDigits, 3 if fmt.style == "decimal" else 0)
+
+    if fmt.style == "currency" or not fmt.useGrouping:
+        if isinstance(number, int):
+            return _LocalizedInt(number)
+        if isinstance(number, float):
+            return _LocalizedFloat(number)
+        assert isinstance(number, Decimal)
+        return _LocalizedDecimal(number)
     return number
 
 
