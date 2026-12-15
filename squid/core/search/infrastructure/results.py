@@ -44,6 +44,7 @@ from squid.core.search.infrastructure.compiler import (
     compile_query,
     matches_tag_subtype,
     matching_holder,
+    rank_query,
     restriction_names,
 )
 from squid.core.search.infrastructure.hits import document_hit, public_identity
@@ -311,20 +312,41 @@ class ResultPager:
             self._explained.update(dict.fromkeys(kinds, SearchEvidence()))
             return self._explained
         values: dict[int, list[FieldValue]] = {document_id: [] for document_id in kinds}
-        rows = await self.session.execute(
-            select(
-                SearchValue.document_id,
-                SearchValue.field_name,
-                SearchValue.holder_build_id,
-                SearchValue.locale,
-                SearchValue.text_value,
-                SearchValue.numeric_value,
-                SearchValue.timestamp_value,
-                SearchValue.boolean_value,
-            )
-            .where(SearchValue.document_id.in_(kinds))
-            .order_by(SearchValue.document_id, SearchValue.field_name, SearchValue.ordinal)
+        # Restrict to the candidate IDs before inspecting vectors. A generic
+        # plan using the global term GIN index can scan the entire catalogue
+        # for common words such as "door".
+        lookup = (
+            rank_query(self.query.expression.value, self.expansion)
+            if isinstance(self.query.expression, TextExpression)
+            else None
         )
+        if lookup is not None:
+            selected = (
+                select(SearchValue)
+                .where(SearchValue.document_id.in_(kinds))
+                .cte("candidate_values")
+                .prefix_with("MATERIALIZED")
+            )
+            source = aliased(SearchValue, selected)
+        else:
+            source = SearchValue
+        statement = select(
+            source.document_id,
+            source.field_name,
+            source.holder_build_id,
+            source.locale,
+            source.text_value,
+            source.numeric_value,
+            source.timestamp_value,
+            source.boolean_value,
+        ).order_by(source.document_id, source.field_name, source.ordinal)
+        if lookup is None:
+            statement = statement.where(source.document_id.in_(kinds))
+        else:
+            statement = statement.where(
+                source.term_vector.bool_op("@@")(lookup) | (source.field_name == "category_tag_id")
+            )
+        rows = await self.session.execute(statement)
         for document_id, name, holder_id, locale, *typed_values in rows:
             value = next(value for value in typed_values if value is not None)
             values[document_id].append(FieldValue(name, value, holder_id, locale))

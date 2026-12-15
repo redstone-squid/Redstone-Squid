@@ -36,7 +36,7 @@ from squid.core.search.domain import (
     TextMatch,
 )
 from squid.core.search.domain.query import has_holder_clauses, typed_value
-from squid.core.search.domain.text import TermExpansion, is_cjk, normalize_text, terms
+from squid.core.search.domain.text import TermExpansion, is_cjk, normalize_text
 from squid.core.search.models import SearchDocument, SearchValue
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation
 
@@ -262,12 +262,12 @@ def _contains(value: str, expansion: TermExpansion, field: str | None, *, phrase
     return lookup & or_(occurrence, shared)
 
 
-def rank_query(value: str) -> ColumnElement[object] | None:
-    """Build a tsquery matching any exact term of `value`, for ranking; None without terms."""
-    value_terms = sorted(set(terms(value)))
-    if not value_terms:
+def rank_query(value: str, expansion: TermExpansion = _EXACT) -> ColumnElement[object] | None:
+    """Match any constituent term, including alternate spellings when requested."""
+    keys = sorted({key for term in analyze(value).terms for key in expansion.matches(term)})
+    if not keys:
         return None
-    return sql_cast(" | ".join(f"'{term}'" for term in value_terms), TSQUERY)
+    return sql_cast(" | ".join(f"'{term}'" for term in keys), TSQUERY)
 
 
 def _values(storage: str, *conditions: ColumnElement[bool]) -> Select[int]:

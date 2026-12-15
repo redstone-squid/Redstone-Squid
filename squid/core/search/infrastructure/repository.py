@@ -2,11 +2,11 @@
 
 import logging
 from collections.abc import Callable, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from itertools import batched
 from typing import override
 
-from sqlalchemy import BigInteger, Select, case, func, literal, or_, select, true
+from sqlalchemy import BigInteger, Select, case, func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession, AsyncSessionTransaction
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
@@ -48,6 +48,14 @@ _CANDIDATE_LIMIT = 200
 _PUBLIC_BUILD_STATUSES = frozenset({"approved"})
 _SEMANTIC_WARNING = "Semantic search is temporarily unavailable; showing lexical results."
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class _Candidate:
+    id: int
+    kind: str
+    heading: bool = False
+    similarity: float = 0.0
 
 
 class PostgresSearchBackend(SearchBackend):
@@ -278,20 +286,21 @@ class PostgresSearchBackend(SearchBackend):
             and not expression_applies_to(query.expression, SearchScope.BUILDS)
         )
         heading_terms = sorted(set(terms(request.query if record_query else text)))
-        branches: dict[RankingBranch, Sequence[RankedCandidate]] = {
-            RankingBranch.EXACT: await self._candidate_rows(
-                session, predicate & (SearchDocument.heading_terms == heading_terms), literal(1.0)
-            ),
-        }
+        branches: dict[RankingBranch, Sequence[_Candidate]] = {}
         lookups = {word: clue_lookup(word, pager.expansion) for word in dict.fromkeys(clues(text))}
         if (ranking := rank_query(text)) is not None:
             # Give complete matches a chance to enter the pool even when the
             # rarest word only matched through spelling correction.
-            score = func.ts_rank_cd(SearchDocument.search_vector, ranking, 32)
+            vector = SearchDocument.search_vector
+            score = func.ts_rank(vector, ranking, 32)
+            if pager.expansion.close:
+                # A typo-only hit still competes on which fields it matched.
+                expanded = rank_query(text, pager.expansion)
+                score = case((vector.bool_op("@@")(ranking), 1.0 + score), else_=func.ts_rank(vector, expanded, 32))
             if 1 < len(lookups) <= 16:
                 for hit in lookups.values():
-                    score = score + case((hit, 1.0), else_=0.0)
-            branches[RankingBranch.FULL_TEXT] = await self._candidate_rows(session, predicate, score)
+                    score = score + case((hit, 2.0), else_=0.0)
+            branches[RankingBranch.FULL_TEXT] = await self._candidate_rows(session, predicate, score, heading_terms)
         if record_query and heading_terms:
             # A holder can match the same words as a category. Prefer records whose own
             # heading has every word, and among those the most general category.
@@ -311,6 +320,7 @@ class PostgresSearchBackend(SearchBackend):
                 & (SearchDocument.resource_kind == "record")
                 & SearchDocument.heading_terms.contains(heading_terms),
                 heading_rank,
+                heading_terms,
             )
         warnings: tuple[str, ...] = ()
         if request.mode is SearchMode.SEMANTIC:
@@ -328,25 +338,22 @@ class PostgresSearchBackend(SearchBackend):
                     warnings = (_SEMANTIC_WARNING,)
         sources: dict[int, list[RankingBranch]] = {}
         semantic: dict[int, float] = {}
+        kinds: dict[int, str] = {}
         for branch, candidates in branches.items():
             for candidate in candidates:
-                sources.setdefault(candidate.document_id, []).append(branch)
+                kinds[candidate.id] = candidate.kind
+                found = sources.setdefault(candidate.id, [])
+                if candidate.heading and RankingBranch.EXACT not in found:
+                    found.append(RankingBranch.EXACT)
+                found.append(branch)
                 if branch is RankingBranch.SEMANTIC:
-                    semantic[candidate.document_id] = 1 + candidate.score
+                    semantic[candidate.id] = candidate.similarity
         if not sources:
             return {}, warnings, False
-        kinds = {
-            key: kind
-            for key, kind in await session.execute(
-                select(SearchDocument.id, SearchDocument.resource_kind).where(SearchDocument.id.in_(sources))
-            )
-        }
         evidence = await pager.explain_candidates(kinds)
         relevance = await self._relevance(session, request, lookups)
         ranked = {}
         for key, found in sources.items():
-            if key not in evidence:
-                continue
             score = relevance.score(evidence[key], semantic=semantic.get(key, 0.0))
             if RankingBranch.EXACT in found:
                 score *= 1.25
@@ -373,23 +380,23 @@ class PostgresSearchBackend(SearchBackend):
         session: AsyncSession,
         predicate: ColumnElement[bool],
         score: ColumnElement[float] | ColumnElement[int],
-    ) -> tuple[RankedCandidate, ...]:
+        heading_terms: list[str],
+    ) -> tuple[_Candidate, ...]:
+        exact = SearchDocument.heading_terms == heading_terms
         statement = (
-            select(SearchDocument.id, score.label("score"))
+            select(SearchDocument.id, SearchDocument.resource_kind, exact)
             .where(predicate)
-            .order_by(score.desc(), SearchDocument.resource_kind, SearchDocument.source_key)
+            .order_by(exact.desc(), score.desc(), SearchDocument.resource_kind, SearchDocument.source_key)
             .limit(_CANDIDATE_LIMIT)
         )
-        return tuple(
-            RankedCandidate(document_id, float(value)) for document_id, value in (await session.execute(statement))
-        )
+        return tuple(_Candidate(key, kind, heading=heading) for key, kind, heading in await session.execute(statement))
 
     async def _semantic_candidates(
         self,
         session: AsyncSession,
         predicate: ColumnElement[bool],
         embedding: QueryEmbedding,
-    ) -> tuple[RankedCandidate, ...]:
+    ) -> tuple[_Candidate, ...]:
         distance = SearchDocument.embedding.cosine_distance(embedding.vector)
         # Choose the nearest documents across the index first, then apply filters.
         # A restrictive filter can therefore leave fewer than the candidate limit.
@@ -401,13 +408,14 @@ class PostgresSearchBackend(SearchBackend):
             .subquery()
         )
         statement = (
-            select(SearchDocument.id, nearest.c.distance)
+            select(SearchDocument.id, SearchDocument.resource_kind, nearest.c.distance)
             .join(nearest, SearchDocument.id == nearest.c.id)
             .where(predicate)
             .order_by(nearest.c.distance)
         )
         return tuple(
-            RankedCandidate(document_id, -float(distance)) for document_id, distance in await session.execute(statement)
+            _Candidate(key, kind, similarity=1 - float(distance))
+            for key, kind, distance in await session.execute(statement)
         )
 
 
