@@ -10,13 +10,12 @@ def attribute(value: object) -> str:
 
 
 def safe_url(value: str) -> str | None:
-    """Accept references with an HTTP(S) scheme and a nonempty network location.
-
-    This filters schemes; it does not authorize a destination or fetch its content.
-    Malformed URL syntax may raise ValueError from urlsplit.
-    """
-    parsed = urlsplit(value)
-    return value if parsed.scheme in {"http", "https"} and parsed.netloc else None
+    """Accept HTTP(S) references with a host, dropping malformed URLs during drawing."""
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return None
+    return value if parsed.scheme in {"http", "https"} and parsed.hostname else None
 
 
 __all__ = ["attribute", "safe_url"]

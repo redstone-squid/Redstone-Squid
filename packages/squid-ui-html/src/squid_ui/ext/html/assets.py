@@ -44,7 +44,7 @@ class AssetUrls:
         if source is None or (source.name, source.media_type) != (metadata.name, metadata.media_type):
             return None
         if isinstance(source.source, StoredAsset):
-            return source.url
+            return safe_url(source.source.reference)
         if not _MEDIA_TYPE.fullmatch(source.media_type):
             return None
         encoded = base64.b64encode(source.read()).decode("ascii")

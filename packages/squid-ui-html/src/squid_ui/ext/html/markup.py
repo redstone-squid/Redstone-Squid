@@ -14,6 +14,30 @@ from squid_ui.ext.html.safety import attribute as _attribute
 from squid_ui.ext.html.safety import safe_url as _safe_url
 
 _MARKDOWN = MarkdownIt("js-default", {"html": False, "linkify": False})
+_PAIRED_TAGS = frozenset(
+    [
+        "p",
+        "blockquote",
+        "ul",
+        "ol",
+        "li",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "table",
+        "thead",
+        "tbody",
+        "tr",
+        "th",
+        "td",
+        "strong",
+        "em",
+        "s",
+    ]
+)
 
 
 def _token_attribute(token: Token, name: str) -> str | None:
@@ -38,7 +62,43 @@ class MarkdownHtml:
 
     def token(self, token: Token) -> str:
         """Draw one token. A dialect handles its own token types before calling this."""
-        return _markdown_token(self, token)
+        if token.hidden:
+            return ""
+        if token.type == "inline":
+            return self.children(token)
+        if token.type in {"fence", "code_block"}:
+            return f"<pre><code>{escape(token.content)}</code></pre>"
+        if token.type == "ordered_list_open" and isinstance(start := token.attrGet("start"), int):
+            return f'<ol start="{start}">'
+        if token.nesting and token.tag in _PAIRED_TAGS:
+            return f"<{token.tag}>" if token.nesting == 1 else f"</{token.tag}>"
+        if token.type == "hr":
+            return "<hr>"
+        match token.type:
+            case "text":
+                return escape(token.content)
+            case "softbreak":
+                return "\n"
+            case "hardbreak":
+                return "<br>"
+            case "code_inline":
+                return f"<code>{escape(token.content)}</code>"
+            case "link_open" | "image":
+                image = token.type == "image"
+                url = _token_attribute(token, "src" if image else "href")
+                if url is None or (safe := _safe_url(url)) is None:
+                    return escape(token.content) if image else '<a aria-disabled="true">'
+                title = _token_attribute(token, "title")
+                title_attribute = "" if title is None else f' title="{_attribute(title)}"'
+                if image:
+                    return f'<img src="{_attribute(safe)}" alt="{_attribute(token.content)}"{title_attribute}>'
+                return f'<a href="{_attribute(safe)}" rel="noopener noreferrer"{title_attribute}>'
+            case "link_close":
+                return "</a>"
+            case _:
+                if token.content:
+                    return escape(token.content)
+                return escape(token.markup)
 
 
 _HTML = MarkdownHtml()
@@ -47,58 +107,6 @@ _HTML = MarkdownHtml()
 def markdown(content: str, *, block: bool = False) -> str:
     """Draw CommonMark ``content`` as safe HTML."""
     return _HTML.render(content, block=block)
-
-
-def _markdown_token(drawer: MarkdownHtml, token: Token) -> str:
-    if token.type == "inline":
-        return drawer.children(token)
-    if token.type in {"fence", "code_block"}:
-        return f"<pre><code>{escape(token.content)}</code></pre>"
-    if token.tag in {"p", "blockquote", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6"}:
-        return f"<{token.tag}>" if token.nesting == 1 else f"</{token.tag}>"
-    if token.type == "hr":
-        return "<hr>"
-    match token.type:
-        case "text":
-            return escape(token.content)
-        case "softbreak":
-            return "\n"
-        case "hardbreak":
-            return "<br>"
-        case "code_inline":
-            return f"<code>{escape(token.content)}</code>"
-        case "strong_open":
-            return "<strong>"
-        case "strong_close":
-            return "</strong>"
-        case "em_open":
-            return "<em>"
-        case "em_close":
-            return "</em>"
-        case "s_open":
-            return "<s>"
-        case "s_close":
-            return "</s>"
-        case "link_open":
-            href = _token_attribute(token, "href")
-            if href is None or (safe := _safe_url(href)) is None:
-                return ""
-            title = _token_attribute(token, "title")
-            title_attribute = "" if title is None else f' title="{_attribute(title)}"'
-            return f'<a href="{_attribute(safe)}" rel="noopener noreferrer"{title_attribute}>'
-        case "link_close":
-            return "</a>"
-        case "image":
-            source = _token_attribute(token, "src")
-            if source is None or (safe := _safe_url(source)) is None:
-                return escape(token.content)
-            title = _token_attribute(token, "title")
-            title_attribute = "" if title is None else f' title="{_attribute(title)}"'
-            return f'<img src="{_attribute(safe)}" alt="{_attribute(token.content)}"{title_attribute}>'
-        case _:
-            if token.content:
-                return escape(token.content)
-            return escape(token.markup)
 
 
 __all__ = ["MarkdownHtml", "markdown"]
