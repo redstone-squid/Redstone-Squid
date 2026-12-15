@@ -49,14 +49,12 @@ def _body_from_dict(raw: JsonObject) -> HtmlBody:
     if kind != HtmlBody.KIND:
         msg = f"unknown scene body kind {kind!r}"
         raise CodecError(msg)
-    return SceneDialect.validate(_html_body_adapter, _container_payload(raw))
+    return _json.validate(_html_body_adapter, _container_payload(raw))
 
 
 def _container_payload(raw: JsonObject) -> dict[str, Any]:
     payload = {key: value for key, value in raw.items() if key != "kind"}
-    payload["children"] = tuple(
-        _html_node_from_dict(_json.require_object(child)) for child in _json.array(raw, "children")
-    )
+    payload["children"] = [_html_node_from_dict(_json.require_object(child)) for child in _json.array(raw, "children")]
     return payload
 
 
@@ -71,9 +69,9 @@ def _html_node_to_dict(node: HtmlNode) -> dict[str, Any]:
 def _html_node_from_dict(raw: JsonObject) -> HtmlNode:
     kind = _json.string(raw, "kind")
     if kind == HtmlText.KIND:
-        return SceneDialect.validate(_html_text_adapter, {key: value for key, value in raw.items() if key != "kind"})
+        return _json.validate(_html_text_adapter, {key: value for key, value in raw.items() if key != "kind"})
     if kind == HtmlElement.KIND:
-        return SceneDialect.validate(_html_element_adapter, _container_payload(raw))
+        return _json.validate(_html_element_adapter, _container_payload(raw))
     msg = f"unknown HTML scene node kind {kind!r}"
     raise CodecError(msg)
 

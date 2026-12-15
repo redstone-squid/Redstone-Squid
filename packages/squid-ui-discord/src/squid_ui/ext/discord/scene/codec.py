@@ -143,11 +143,11 @@ def _body_from_dict(raw: JsonObject) -> ComponentsV2 | ClassicMessage:
             payload["children"] = tuple(
                 _node_from_dict(_json.require_object(child)) for child in _json.array(raw, "children")
             )
-            return SceneDialect.validate(_components_adapter, payload)
+            return _json.validate(_components_adapter, payload)
         case ClassicMessage.KIND:
             payload = {key: value for key, value in raw.items() if key != "kind"}
             payload["rows"] = tuple(_row_from_dict(_json.require_object(row)) for row in _json.array(raw, "rows"))
-            return SceneDialect.validate(_classic_adapter, payload)
+            return _json.validate(_classic_adapter, payload)
         case _:
             msg = f"unknown scene body kind {kind!r}"
             raise CodecError(msg)
@@ -191,7 +191,7 @@ def _row_from_dict(raw: JsonObject) -> ClassicRow:
     payload["controls"] = tuple(
         _node_from_dict(_json.require_object(control)) for control in _json.array(raw, "controls")
     )
-    return SceneDialect.validate(_classic_row_adapter, payload)
+    return _json.validate(_classic_row_adapter, payload)
 
 
 def _node_from_dict(
@@ -200,10 +200,7 @@ def _node_from_dict(
     kind = _json.string(raw, "kind")
     match kind:
         case Text.KIND:
-            try:
-                return _text_adapter.validate_python({key: value for key, value in raw.items() if key != "kind"})
-            except ValidationError as error:
-                raise CodecError(str(error)) from error
+            return _json.validate(_text_adapter, {key: value for key, value in raw.items() if key != "kind"})
         case Time.KIND:
             return _model_node_from_dict(Time, raw)
         case ZonedTime.KIND:
@@ -219,24 +216,24 @@ def _node_from_dict(
         case Row.KIND:
             payload = {key: value for key, value in raw.items() if key != "kind"}
             payload["items"] = tuple(_node_from_dict(_json.require_object(item)) for item in _json.array(raw, "items"))
-            return SceneDialect.validate(_row_adapter, payload)
+            return _json.validate(_row_adapter, payload)
         case Thumbnail.KIND | Gallery.KIND:
             return _leaf_node_from_dict(kind, raw)
         case Section.KIND:
             payload = {key: value for key, value in raw.items() if key != "kind"}
             payload["texts"] = tuple(_node_from_dict(_json.require_object(text)) for text in _json.array(raw, "texts"))
             payload["accessory"] = _node_from_dict(_json.require_object(raw.get("accessory")))
-            return SceneDialect.validate(_section_adapter, payload)
+            return _json.validate(_section_adapter, payload)
         case Panel.KIND:
             payload = {key: value for key, value in raw.items() if key != "kind"}
             payload["children"] = tuple(
                 _node_from_dict(_json.require_object(child)) for child in _json.array(raw, "children")
             )
-            return SceneDialect.validate(_panel_adapter, payload)
+            return _json.validate(_panel_adapter, payload)
         case Extension.KIND:
             payload = {key: value for key, value in raw.items() if key not in {"kind", "extension"}}
             payload["kind"] = _json.string(raw, "extension")
-            return SceneDialect.validate(_extension_adapter, payload)
+            return _json.validate(_extension_adapter, payload)
         case _:
             msg = f"unknown scene node kind {kind!r}"
             raise CodecError(msg)
@@ -250,10 +247,7 @@ def _model_node_from_dict[NodeT: BaseModel](model: type[NodeT], raw: JsonObject)
 
 
 def _leaf_node_from_dict(kind: str, raw: JsonObject) -> Node:
-    try:
-        return _leaf_adapters[kind].validate_python({key: value for key, value in raw.items() if key != "kind"})
-    except ValidationError as error:
-        raise CodecError(str(error)) from error
+    return _json.validate(_leaf_adapters[kind], {key: value for key, value in raw.items() if key != "kind"})
 
 
 DIALECT = SceneDialect[ComponentsV2 | ClassicMessage].from_schema("discord", m, SCHEMA, _body_to_dict, _body_from_dict)

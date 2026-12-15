@@ -4,7 +4,7 @@ These objects use the scene vocabulary, not Slack API request shapes. The Slack
 frontend performs that final conversion after resolving actions and assets.
 """
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import TypeAdapter
 
 from squid_ui.ext.slack.scene import model as m
 from squid_ui.ext.slack.scene.model import (
@@ -133,10 +133,7 @@ def _element_from(value: object) -> SlackElement:
     payload = {key: item for key, item in raw.items() if key != "kind"}
     if kind == "select":
         payload["kind"] = payload.pop("select_kind", SlackSelectKind.STATIC)
-    try:
-        return adapter.validate_python(payload)
-    except ValidationError as error:
-        raise SlackSceneCodecError(str(error)) from error
+    return _json.validate(adapter, payload)
 
 
 def _block(value: SlackBlock) -> dict[str, object]:
@@ -173,10 +170,7 @@ def _block_from(value: object) -> SlackBlock:
         payload["actions"] = tuple(_element_from(item) for item in _json.array(payload, "actions"))
     elif kind == "carousel":
         payload["cards"] = tuple(_block_from(item) for item in _json.array(payload, "cards"))
-    try:
-        return adapter.validate_python(payload)
-    except ValidationError as error:
-        raise SlackSceneCodecError(str(error)) from error
+    return _json.validate(adapter, payload)
 
 
 def slack_body_to_dict(body: SlackBody) -> dict[str, object]:
@@ -195,10 +189,7 @@ def slack_body_from_dict(raw: JsonObject) -> SlackBody:
         raise SlackSceneCodecError(message)
     payload = {key: item for key, item in raw.items() if key != "kind"}
     payload["blocks"] = tuple(_block_from(block) for block in _json.array(raw, "blocks"))
-    try:
-        return adapter.validate_python(payload)
-    except ValidationError as error:
-        raise SlackSceneCodecError(str(error)) from error
+    return _json.validate(adapter, payload)
 
 
 DIALECT = SceneDialect[SlackBody].from_schema("slack", m, SCHEMA, slack_body_to_dict, slack_body_from_dict)

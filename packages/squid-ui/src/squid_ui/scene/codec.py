@@ -2,11 +2,12 @@
 
 import hashlib
 import json
+import math
 from collections.abc import Callable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field
 from types import ModuleType
-from typing import Any, ClassVar, Never, Self, cast
+from typing import Any, ClassVar, Self, cast
 
 from pydantic import TypeAdapter, ValidationError
 
@@ -16,12 +17,21 @@ from squid_ui.scene.model import Asset, Body, Pager, Scene
 type JsonObject = Mapping[str, object]
 type JsonArray = list[object]
 
+_SCENE_FIELDS = ("protocol", "target", "target_version", "body", "assets", "pagers")
+
 
 class JsonReader:
     """Read decoded JSON fields using the owning codec's error type."""
 
     def __init__(self, error: Callable[[str], Exception]) -> None:
         self.error = error
+
+    def validate[ValueT](self, adapter: TypeAdapter[ValueT], payload: JsonObject) -> ValueT:
+        """Decode a closed scene record using the dialect's error type."""
+        try:
+            return adapter.validate_python(payload, extra="forbid")
+        except ValidationError as error:
+            raise self.error(str(error)) from error
 
     def require_object(self, value: object, *, name: str | None = None) -> JsonObject:
         """Copy a decoded dict after checking string keys."""
@@ -178,7 +188,7 @@ class SceneSchema[BodyT: Body = Body]:
                 "assets": {"type": "array", "items": {"$ref": "#/$defs/asset"}},
                 "pagers": {"type": "array", "items": {"$ref": "#/$defs/pager"}},
             },
-            "required": ["protocol", "target", "target_version", "body", "assets", "pagers"],
+            "required": list(_SCENE_FIELDS),
             "$defs": definitions,
         }
 
@@ -215,20 +225,16 @@ class SceneDialect[BodyT: Body]:
         }
         return cls(dialect_id, schema.bodies, encode, decode, schema.fragment, query_types)
 
-    @staticmethod
-    def validate[ValueT](adapter: TypeAdapter[ValueT], payload: JsonObject) -> ValueT:
-        try:
-            return adapter.validate_python(payload)
-        except ValidationError as error:
-            raise CodecError(str(error)) from error
-
 
 _json = JsonReader(CodecError)
 
 
-def _reject_json_constant(value: str) -> Never:
-    message = f"non-finite JSON number {value}"
-    raise ValueError(message)
+def _finite_float(value: str) -> float:
+    number = float(value)
+    if not math.isfinite(number):
+        message = f"non-finite JSON number {value}"
+        raise ValueError(message)
+    return number
 
 
 class Codec:
@@ -286,8 +292,8 @@ class Codec:
     @classmethod
     def loads(cls, payload: str) -> Scene:
         try:
-            raw = json.loads(payload, parse_constant=_reject_json_constant)
-        except (json.JSONDecodeError, ValueError) as error:
+            raw = json.loads(payload, parse_float=_finite_float, parse_constant=_finite_float)
+        except (ValueError, RecursionError) as error:
             raise CodecError(str(error)) from error
         if not isinstance(raw, dict):
             message = "scene must be a JSON object"
@@ -322,10 +328,11 @@ class Codec:
         if protocol != cls.protocol:
             message = f"unsupported scene protocol {protocol}"
             raise CodecError(message)
-        assets, pagers = raw.get("assets", []), raw.get("pagers", [])
-        if not isinstance(assets, list) or not isinstance(pagers, list):
-            message = "scene assets and pagers must be arrays"
+        if unexpected := set(raw).difference(_SCENE_FIELDS):
+            message = f"unknown scene field {next(iter(unexpected))!r}"
             raise CodecError(message)
+        assets = _json.array(raw, "assets")
+        pagers = _json.array(raw, "pagers")
         try:
             declared_assets = tuple(Asset.model_validate(_json.require_object(asset)) for asset in assets)
             declared_pagers = tuple(Pager.model_validate(_json.require_object(pager)) for pager in pagers)
@@ -337,11 +344,16 @@ class Codec:
         if dialect is None:
             message = f"unknown scene body kind {kind!r}"
             raise CodecError(message)
+        try:
+            decoded = dialect.decode(body)
+        except RecursionError as error:
+            message = "scene body is nested too deeply"
+            raise CodecError(message) from error
         return Scene(
             protocol,
             _json.string(raw, "target"),
             _json.integer(raw, "target_version"),
-            dialect.decode(body),
+            decoded,
             declared_assets,
             declared_pagers,
         )
