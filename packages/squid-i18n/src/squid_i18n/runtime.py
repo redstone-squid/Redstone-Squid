@@ -9,7 +9,8 @@ from functools import lru_cache, wraps
 from typing import Self, override
 from zoneinfo import ZoneInfo
 
-from babel import UnknownLocaleError
+from babel import Locale, UnknownLocaleError
+from babel.numbers import get_currency_name, get_currency_precision, get_currency_unit_pattern
 from fluent_compiler.compiler import CompiledFtl, compile_messages
 from fluent_compiler.resource import FtlResource
 from fluent_compiler.types import FluentNone, FluentNumber, fluent_date, fluent_number
@@ -98,6 +99,43 @@ class _Escaper:
         return _SafeText("".join(parts), tuple(part for output in parts for part in output.parts))
 
 
+class _Currency(FluentNumber):
+    """Use the currency's minor unit for every display style."""
+
+    @override
+    def format(self, locale: Locale) -> str:
+        fmt = self.options
+        currency = fmt.currency
+        assert currency is not None
+        digits = get_currency_precision(currency)
+        named = fmt.currencyDisplay == "name"
+        # Fluent uses two digits for symbols and ignores custom precision
+        # for names. Apply defaults at display time to preserve selectors.
+        amount = fluent_number(
+            self,
+            style="decimal" if named else "currency",
+            minimumFractionDigits=digits if fmt.minimumFractionDigits is None else fmt.minimumFractionDigits,
+            maximumFractionDigits=digits if fmt.maximumFractionDigits is None else fmt.maximumFractionDigits,
+        )
+        value = amount.format(locale)
+        if not named:
+            return value
+        assert isinstance(amount, FluentNumber)
+        count = amount.plural_operand()
+        pattern = get_currency_unit_pattern(currency, count=count, locale=locale)
+        return pattern.format(value, get_currency_name(currency, count=count, locale=locale))
+
+
+# Keep the original numeric type for Fluent's exact-match variants.
+class _CurrencyInt(_Currency, int): ...
+
+
+class _CurrencyFloat(_Currency, float): ...
+
+
+class _CurrencyDecimal(_Currency, Decimal): ...
+
+
 @wraps(fluent_number)
 def _number(value: object, **options: Option) -> FluentNone | FluentNumber:
     # Preserve Fluent's argument spec. When one bound is omitted, its default
@@ -109,12 +147,21 @@ def _number(value: object, **options: Option) -> FluentNone | FluentNumber:
     fmt = number.options
     if fmt.minimumSignificantDigits is not None and fmt.maximumSignificantDigits is None:
         fmt.maximumSignificantDigits = MAX_SIGNIFICANT_DIGITS
+    if fmt.style == "currency":
+        assert fmt.currency is not None
+        digits = get_currency_precision(fmt.currency)
+        if fmt.minimumFractionDigits is not None and fmt.maximumFractionDigits is None:
+            fmt.maximumFractionDigits = max(fmt.minimumFractionDigits, digits)
+        elif fmt.minimumFractionDigits is None and fmt.maximumFractionDigits is not None:
+            fmt.minimumFractionDigits = min(fmt.maximumFractionDigits, digits)
+        if isinstance(number, int):
+            return _CurrencyInt(number)
+        if isinstance(number, float):
+            return _CurrencyFloat(number)
+        assert isinstance(number, Decimal)
+        return _CurrencyDecimal(number)
     if fmt.minimumFractionDigits is not None and fmt.maximumFractionDigits is None:
-        default = {"decimal": 3, "percent": 0, "currency": 2}[fmt.style]
-        if fmt.minimumFractionDigits > default:
-            fmt.maximumFractionDigits = fmt.minimumFractionDigits
-    elif fmt.minimumFractionDigits is None and fmt.maximumFractionDigits is not None and fmt.style == "currency":
-        fmt.minimumFractionDigits = min(fmt.maximumFractionDigits, 2)
+        fmt.maximumFractionDigits = max(fmt.minimumFractionDigits, 3 if fmt.style == "decimal" else 0)
     return number
 
 
@@ -171,7 +218,7 @@ def _arguments(message: text._Translation, localization: text.Localization) -> d
                 else _Fragment(resolved.plain(), parts, declaration.identifier)
             )
         elif isinstance(value, NumberExpression):
-            args[name] = fluent_number(value.value, **dict(value.options))
+            args[name] = _number(value.value, **dict(value.options))
         elif isinstance(value, DateTimeExpression):
             options: dict[str, object] = dict(value.options)
             zone = options.get("timeZone")
