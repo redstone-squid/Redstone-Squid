@@ -10,12 +10,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, time
 from decimal import Decimal, InvalidOperation
-from html import escape
 
 from squid_ui.content.assets import http_url
 from squid_ui.ext.slack import scene
 from squid_ui.ext.slack.limits import SlackLimits
-from squid_ui.selectors.tree import scene_children
 
 INPUT_TEXT_LIMIT = 2000
 """Block Kit's cap on an input block's label and hint."""
@@ -275,22 +273,3 @@ class BlockAudit:
                 self.length("alert.text", value.message.content, components.alert_text, required=True)
             case scene.SlackDivider():
                 pass
-
-
-def block_texts(blocks: Iterable[scene.SlackBlock]) -> tuple[str, ...]:
-    """Text a screen reader gets from these blocks, in the order a message's fallback joins it."""
-    texts: list[str] = []
-
-    def visit(node: object) -> None:
-        if isinstance(node, scene.SlackText):
-            # The fallback is mrkdwn even when a block renders plain text.
-            texts.append(escape(node.content, quote=False) if node.kind is scene.SlackTextKind.PLAIN else node.content)
-            return
-        for _, child in scene_children(node):
-            visit(child)
-        if isinstance(node, scene.SlackImage):
-            texts.append(escape(node.alt_text, quote=False))
-
-    for block in blocks:
-        visit(block)
-    return tuple(texts)

@@ -1224,6 +1224,12 @@ bot-ui-save = Save
 
 bot-ui-search = Search
 
+bot-ui-select-conversations = Select conversations
+
+bot-ui-select-users = Select people
+
+bot-ui-selected = Selected
+
 bot-ui-sent-by-direct-message = Sent by direct message.
 
 bot-ui-split-page-part = Page too big to fit · part { $part } of { $parts }

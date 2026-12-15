@@ -12,7 +12,7 @@ from squid_ui.content.entity import ConversationType, EntityType
 from squid_ui.content.text import resolve_text
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.slack import scene
-from squid_ui.ext.slack.audit import BlockAudit, LimitExceeded, Problem, action_id, block_texts
+from squid_ui.ext.slack.audit import BlockAudit, LimitExceeded, Problem, action_id
 from squid_ui.ext.slack.limits import SlackAxis
 from squid_ui.ext.slack.surfaces import SlackSurface
 from squid_ui.interactions.forms import FormBinding
@@ -55,6 +55,7 @@ from squid_ui.planning.realizations import (
     record_text,
 )
 from squid_ui.planning.resources import ResourceCost
+from squid_ui.selectors.tree import scene_children
 from squid_ui.target_types import Capability
 
 # Slack's <!date> tokens nearest to each portable style.
@@ -172,7 +173,7 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
 
             def emit(*new: scene.SlackBlock) -> None:
                 prepared_blocks.extend(new)
-                texts.extend(block_texts(new))
+                texts.extend(_block_texts(new, context))
                 violations.extend(_attributed(identity, BlockAudit(limits).blocks(new)))
 
             def text(nodes: tuple[tree.Node, ...]) -> str | None:
@@ -534,7 +535,7 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
             message = f"built Slack composition breaks Block Kit limits: {problems[0].message}"
             raise DrawInvariantError(message)
         cost = ResourceCost({SlackAxis.BLOCKS: len(body.blocks)})
-        texts = block_texts(body.blocks)
+        texts = _block_texts(body.blocks, context)
         if (
             cost != expected.cost
             or body != expected.preparation
@@ -543,6 +544,52 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
         ):
             message = "built Slack composition disagrees with evaluation"
             raise DrawInvariantError(message)
+
+
+def _block_texts(blocks: tuple[scene.SlackBlock, ...], context: PlanningContext) -> tuple[str, ...]:
+    """Describe each block in reading order for Slack's mrkdwn fallback."""
+    texts: list[str] = []
+    chrome = context.chrome
+
+    def visit(node: object) -> None:
+        match node:
+            case scene.SlackText(content=value, kind=kind):
+                texts.append(escape(value, quote=False) if kind is scene.SlackTextKind.PLAIN else value)
+            case scene.SlackTable(rows=rows):
+                texts.extend(" | ".join(escape(cell.content, quote=False) for cell in row) for row in rows)
+            case scene.SlackButton(label=label, url=str(url)):
+                visit(label)
+                texts.append(escape(url, quote=False))
+            case scene.SlackSelect(placeholder=placeholder, initial_values=values, kind=kind, options=options):
+                if placeholder is not None:
+                    visit(placeholder)
+                if kind is scene.SlackSelectKind.STATIC:
+                    selected = set(values)
+                    marker = " · " + resolve_text(chrome.selected, context.localization).plain() if selected else ""
+                    for option in options:
+                        suffix = marker if option.value in selected else ""
+                        texts.append(escape(option.label.content + suffix, quote=False))
+                        if option.description is not None:
+                            visit(option.description)
+                else:
+                    # Entity IDs are opaque and can trigger mentions in mrkdwn.
+                    if placeholder is None:
+                        prompt = (
+                            chrome.select_users if kind is scene.SlackSelectKind.USERS else chrome.select_conversations
+                        )
+                        texts.append(escape(resolve_text(prompt, context.localization).plain(), quote=False))
+                    if values:
+                        count = chrome.multi_choice_selected(len(values))
+                        texts.append(escape(resolve_text(count, context.localization).plain(), quote=False))
+            case _:
+                for _, child in scene_children(node):
+                    visit(child)
+                if isinstance(node, scene.SlackImage):
+                    texts.append(escape(node.alt_text, quote=False))
+
+    for block in blocks:
+        visit(block)
+    return tuple(texts)
 
 
 def _attributed(identity: OccurrenceId, problems: list[Problem]) -> list[CandidateViolation]:
