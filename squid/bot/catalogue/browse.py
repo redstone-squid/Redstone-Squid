@@ -626,7 +626,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
                 await self._run_search(self._search.query, self._search.sort)
             if expanded:
                 await self._open_search_editor()
-        self._browser.session.back(revision=self._browser.session.revision)
+        self._browser.session.back()
 
     async def _open_holder(self, build_id: int, event: ui.ActionEvent[AppRequest]) -> None:
         if not await self._select(build_id):
@@ -768,7 +768,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         session = widgets.BrowseSession(
             source, identity=lambda item: str(item.id), pagination=ui.pages.auto(size=1), initial=source.initial(build)
         )
-        session.open(str(build.id), revision=session.revision)
+        session.open(str(build.id))
         browser = widgets.Browser(
             session,
             key="linked-build",

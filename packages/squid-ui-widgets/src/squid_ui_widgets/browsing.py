@@ -31,7 +31,7 @@ from squid_ui.sources import (
 from squid_ui_widgets._content import require_key
 from squid_ui_widgets._source_page import BrowseControls
 
-type Movement = Literal["refresh", "previous", "next", "seek", "previous-item", "next-item", "reveal"]
+type _Movement = Literal["refresh", "previous", "next", "seek", "reveal"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,13 +44,18 @@ class BrowseSnapshot[ItemT]:
     part: int = 0
     notice: Literal["removed", "end"] | None = None
     sequence: int = field(default_factory=navigation_sequence.__next__)
+    focus_index: int | None = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        index = self.loaded.keys.index(self.focus) if self.focus is not None else None
+        object.__setattr__(self, "focus_index", index)
 
 
 @dataclass(frozen=True, slots=True)
 class _Request[ItemT]:
     source: BatchSource[ItemT]
     base: BrowseSnapshot[ItemT] | None
-    movement: Movement
+    movement: _Movement
     position: Position | None = None
     target: str | None = None
     size: int | None = None
@@ -61,9 +66,8 @@ class BrowseSession[ItemT](Reactive):
     """Reusable browsing state, independent of detail rendering and frontend events.
 
     A source instance identifies one collection, including its filters and ordering.
-    Replace it with `reset` when those change. Pass the rendered `revision` to commands
-    so an old control cannot move a newer collection. Forward-only sources still allow
-    stepping backwards within their currently loaded batch.
+    Replace it with `reset` when those change. Use `controls` to bind event handlers
+    to the displayed revision. Direct commands act on the current collection.
     """
 
     displayed: pages.ReadingPosition = state(opaque=True)
@@ -122,9 +126,9 @@ class BrowseSession[ItemT](Reactive):
     @property
     def focused_item(self) -> ItemT | None:
         current = self.snapshot
-        if current is None or current.focus is None:
+        if current is None or current.focus_index is None:
             return None
-        return current.loaded.batch.items[current.loaded.keys.index(current.focus)]
+        return current.loaded.batch.items[current.focus_index]
 
     @property
     def busy(self) -> bool:
@@ -199,10 +203,24 @@ class BrowseSession[ItemT](Reactive):
         return self.snapshot is not None and (self.displayed.part > 0 or self.snapshot.loaded.batch.has_previous)
 
     def next(self) -> None:
-        self.move("next", revision=self.revision)
+        """Advance one rendered part, fetching the next batch at the boundary."""
+        current = self.snapshot
+        if current is None:
+            return
+        if self.displayed.part + 1 < self.displayed.parts:
+            self._publish(BrowseSnapshot(current.loaded, part=self.displayed.part + 1))
+        elif current.loaded.batch.has_next:
+            self._start(_Request(self.source, current, "next"))
 
     def previous(self) -> None:
-        self.move("previous", revision=self.revision)
+        """Go back one rendered part, fetching the previous batch at the boundary."""
+        current = self.snapshot
+        if current is None:
+            return
+        if self.displayed.part > 0:
+            self._publish(BrowseSnapshot(current.loaded, part=self.displayed.part - 1))
+        elif current.loaded.batch.has_previous:
+            self._start(_Request(self.source, current, "previous"))
 
     def first(self) -> None:
         self.go_to_page(1)
@@ -214,7 +232,12 @@ class BrowseSession[ItemT](Reactive):
         self.go_to_page(max(1, self.total_pages))
 
     def refresh(self) -> None:
-        self.move("refresh", revision=self.revision)
+        current = self.snapshot
+        target = None
+        if current is not None:
+            target = current.anchor if self.displayed.sequence <= current.sequence else None
+            target = target or self._anchor()
+        self._start(_Request(self.source, current, "refresh", target=target))
 
     def go_to_page(self, page: int, *, size: int | None = None) -> None:
         """Request a one-based page, optionally changing the group size in the same fetch."""
@@ -235,10 +258,10 @@ class BrowseSession[ItemT](Reactive):
             return None
         return keys[min(self.displayed.first, len(keys) - 1)]
 
-    def resize(self, size: int, *, revision: int | None = None) -> None:
+    def resize(self, size: int) -> None:
         """Keep the first visible item when the source accepts arbitrary offsets."""
         self._check_size(size)
-        if (revision is not None and revision != self.revision) or size == self.page_size:
+        if size == self.page_size:
             return
         offset = 0
         target = None
@@ -271,13 +294,13 @@ class BrowseSession[ItemT](Reactive):
         """Reopen a saved detail in a loaded collection, locating its page if needed.
 
         Leave the overview intact if the item is gone or a newer navigation won.
-        For a selection from the displayed page use `open` with its revision.
+        Use `open` for items already in the current batch.
         """
         current = self.snapshot
         if current is None:
             return None
         if key in current.loaded.keys:
-            self.open(key, revision=self.revision)
+            self.open(key)
         else:
             if not isinstance(self.source, Locatable):
                 return None
@@ -294,66 +317,40 @@ class BrowseSession[ItemT](Reactive):
             self._publish(replace(candidate, focus=key))
         return self.focused_item
 
-    def open(self, key: str, *, revision: int) -> None:
+    def open(self, key: str) -> None:
+        """Open an item in the current batch."""
         current = self.snapshot
-        if revision != self.revision or current is None:
-            return
-        if key in current.loaded.keys:
+        if current is not None and key in current.loaded.keys:
             self._publish(replace(current, focus=key, notice=None))
 
-    def back(self, *, revision: int) -> None:
-        """Close the focused detail, preserving page navigation already in the overview."""
-        if revision != self.revision or self.snapshot is None or self.snapshot.focus is None:
-            return
-        self.reveal(self.snapshot.focus)
+    def back(self) -> None:
+        """Return to the overview part containing the focused item."""
+        if (key := self.focus) is not None:
+            self.reveal(key)
 
     def can_step(self, direction: Literal[-1, 1]) -> bool:
         current = self.snapshot
-        if current is None or current.focus is None:
+        if current is None or current.focus_index is None:
             return False
-        keys = current.loaded.keys
-        index = keys.index(current.focus)
-        if 0 <= index + direction < len(keys):
+        if 0 <= current.focus_index + direction < len(current.loaded.keys):
             return True
         batch = current.loaded.batch
-        return batch.has_next if direction == 1 else self.source.capabilities.backward and batch.has_previous
+        return batch.has_next if direction == 1 else batch.has_previous
 
-    def move(self, movement: Movement, *, revision: int, position: Position | None = None) -> None:
-        """Request a movement from a displayed revision; repeated pending clicks coalesce."""
-        if revision != self.revision:
-            return
+    def step(self, direction: Literal[-1, 1]) -> None:
+        """Open the previous or next detail, loading a neighboring batch if needed."""
         current = self.snapshot
-        if movement in ("previous-item", "next-item"):
-            direction = -1 if movement == "previous-item" else 1
-            if current is None or current.focus is None or not self.can_step(direction):
-                return
-            keys = current.loaded.keys
-            index = keys.index(current.focus)
-            if 0 <= index + direction < len(keys):
-                self.open(keys[index + direction], revision=revision)
-                return
-        elif movement in ("previous", "next"):
-            if current is None:
-                return
-            part = self.displayed.part + (-1 if movement == "previous" else 1)
-            if 0 <= part < self.displayed.parts:
-                self._publish(BrowseSnapshot(current.loaded, part=part))
-                return
-            batch = current.loaded.batch
-            if movement == "previous" and not (self.source.capabilities.backward and batch.has_previous):
-                return
-            if movement == "next" and not batch.has_next:
-                return
-        elif movement == "seek" and (not self.source.capabilities.jumpable or position is None):
+        if current is None or current.focus_index is None or not self.can_step(direction):
             return
-        target = None
-        if current is not None and movement == "refresh":
-            target = current.anchor if self.displayed.sequence <= current.sequence else None
-            target = target or self._anchor()
-        self._start(_Request(self.source, current, movement, position, target))
+        index = current.focus_index + direction
+        if 0 <= index < len(current.loaded.keys):
+            self._publish(replace(current, focus=current.loaded.keys[index], notice=None))
+        else:
+            movement: _Movement = "previous" if direction == -1 else "next"
+            self._start(_Request(self.source, current, movement, target=current.focus))
 
-    def retry(self, *, revision: int) -> None:
-        if revision == self.revision and not self.busy and self._request is not None:
+    def retry(self) -> None:
+        if not self.busy and self._request is not None:
             self._start(self._request)
 
     def _publish(self, snapshot: BrowseSnapshot[ItemT]) -> None:
@@ -436,11 +433,9 @@ class BrowseSession[ItemT](Reactive):
         current = None if base is None else base.loaded
         movement = request.movement
         enforce_groups = self.pagination.mode == "numbered" and not request.source.capabilities.fixed_groups
-        if base is not None and movement in ("previous", "previous-item", "next", "next-item"):
-            backward = movement in ("previous", "previous-item")
-            neighbor = await self._neighbor(
-                loader, base.loaded, backward=backward, focus=base.focus if movement.endswith("-item") else None
-            )
+        if base is not None and movement in ("previous", "next"):
+            backward = movement == "previous"
+            neighbor = await self._neighbor(loader, base.loaded, backward=backward, focus=request.target)
             if neighbor is not None:
                 loaded, focus = neighbor
                 if enforce_groups:

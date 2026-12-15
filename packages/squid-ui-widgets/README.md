@@ -88,9 +88,11 @@ follows tokens from `ui.sources.CursorSource`. Use `ui.pages.windows()` for
 sequential navigation. Override inherited controls with `ui.nav.steps`,
 `ui.nav.jump`, `ui.nav.select`, `ui.nav.auto`, or a function taking `ui.nav.Controls`.
 
-Configure pagination on the session if you supply one. Pass an existing
-`Batch` as `initial` to skip fetching it. Use `await session.restore_focus(key)`
-to reopen a detail after rebuilding a list. For a remote read, wait in
+On a supplied session, configure pagination and optionally seed `initial` with a
+`Batch`. Use `session.open(key)`, `step(-1)`, `step(1)` and `back()` for detail
+navigation. Bind controls with `session.controls(key=...)` during render so stale
+clicks are ignored. Use `await session.restore_focus(key)` to reopen a detail
+after rebuilding a list. For a remote read, wait in
 `on_load` to send the page or a retry button in the first response.
 
 ```python

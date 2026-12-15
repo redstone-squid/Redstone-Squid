@@ -20,19 +20,19 @@ async def settle[ItemT](session: BrowseSession[ItemT]) -> None:
 async def test_item_steps_cross_windows_and_back_returns_to_the_containing_window() -> None:
     session = BrowseSession(ListSource(("a", "b", "c")), identity=str, pagination=ui.pages.auto(size=2))
     await settle(session)
-    session.open("a", revision=session.revision)
-    session.move("next-item", revision=session.revision)
+    session.open("a")
+    session.step(1)
     assert session.focused_item == "b"
-    session.move("next-item", revision=session.revision)
+    session.step(1)
     assert session.focused_item == "b"
     await settle(session)
     assert session.focused_item == "c"
     assert not session.can_step(1)
     assert session.can_step(-1)
-    session.move("previous-item", revision=session.revision)
+    session.step(-1)
     await settle(session)
     assert session.focused_item == "b"
-    session.back(revision=session.revision)
+    session.back()
     assert session.snapshot is not None
     assert session.snapshot.focus is None
     assert session.snapshot.loaded.batch.items == ("a", "b")
@@ -63,13 +63,13 @@ async def test_a_late_result_cannot_reopen_detail_or_replace_a_new_collection(re
     source = HeldSource()
     session = BrowseSession(source, identity=str, pagination=ui.pages.auto(size=1))
     await settle(session)
-    session.open("a", revision=session.revision)
-    session.move("next-item", revision=session.revision)
+    session.open("a")
+    session.step(1)
     async with anyio.create_task_group() as tasks:
         tasks.start_soon(settle, session)
         await source.started.wait()
         if replacement == "back":
-            session.back(revision=session.revision)
+            session.back()
         else:
             session.reset(ListSource(("x",)))
             await settle(session)
@@ -84,7 +84,7 @@ async def test_a_rolled_back_navigation_action_does_not_start_work() -> None:
     await settle(session)
     before = session.snapshot
     with pytest.raises(RuntimeError, match="rollback"), transaction():
-        session.move("next", revision=session.revision)
+        session.next()
         raise RuntimeError("rollback")
     assert session.operation is None
     assert session.snapshot is before
@@ -101,13 +101,13 @@ async def test_refresh_retains_the_detail_visit_until_the_focused_item_is_remove
     source = MutableSource()
     session = BrowseSession(source, identity=str)
     await settle(session)
-    session.open("b", revision=session.revision)
+    session.open("b")
     visit = session.visit
-    session.move("refresh", revision=session.revision)
+    session.refresh()
     await settle(session)
     assert session.focused_item == "b" and session.visit == visit
     source.items = ("a",)
-    session.move("refresh", revision=session.revision)
+    session.refresh()
     await settle(session)
     assert session.snapshot is not None
     assert session.snapshot.focus is None and session.snapshot.notice == "removed"

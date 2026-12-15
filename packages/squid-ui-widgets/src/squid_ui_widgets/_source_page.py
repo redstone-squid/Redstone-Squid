@@ -3,7 +3,6 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
-from functools import partial
 from typing import TYPE_CHECKING, cast
 
 from squid_reactivity.operations import Failed, OperationExecution, OperationStatus, Pending
@@ -28,7 +27,7 @@ from squid_ui.sources import BatchSource, Chronology, CountPrecision, LoadedBatc
 from squid_ui.target_types import RenderTarget
 
 if TYPE_CHECKING:
-    from squid_ui_widgets.browsing import BrowseSession, BrowseSnapshot, Movement
+    from squid_ui_widgets.browsing import BrowseSession, BrowseSnapshot
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,7 +136,7 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
         return self.session.page_size
 
     async def refresh(self) -> None:
-        self.session.move("refresh", revision=self.session.revision)
+        self.session.refresh()
         if self.session.operation is not None:
             await self.session.operation
 
@@ -175,27 +174,30 @@ class BrowseControls[ItemT]:
         """Bind an overview row to the item it shows."""
 
         async def open_item(_event: ActionEvent) -> None:
-            self.session.open(key, revision=self.revision)
+            if self.current:
+                self.session.open(key)
 
         return open_item
 
     async def choose(self, event: ChoiceEvent) -> None:
         """Open a single item from a menu."""
-        if len(event.selected) == 1:
-            self.session.open(event.selected[0], revision=self.revision)
+        if self.current and len(event.selected) == 1:
+            self.session.open(event.selected[0])
 
     async def back(self, _event: ActionEvent, *, refresh: bool = False) -> None:
         """Reveal the focused item in the overview and optionally reload that batch."""
         if self.current and self.snapshot is not None and self.snapshot.focus is not None:
-            self.session.back(revision=self.revision)
+            self.session.back()
             if refresh:
                 self.session.refresh()
 
     async def previous_item(self, _event: ActionEvent) -> None:
-        self.session.move("previous-item", revision=self.revision)
+        if self.current:
+            self.session.step(-1)
 
     async def next_item(self, _event: ActionEvent) -> None:
-        self.session.move("next-item", revision=self.revision)
+        if self.current:
+            self.session.step(1)
 
     def item_steps(self) -> tuple[Action, ...]:
         """Keep both directions in place when at least one neighbour exists."""
@@ -249,17 +251,24 @@ class BrowseControls[ItemT]:
     async def retry(self, _event: ActionEvent) -> None:
         """Retry only the request that failed on this display."""
         if (
-            isinstance(self._status, Failed)
+            self.current
+            and isinstance(self._status, Failed)
             and self._operation is not None
             and self._operation is self.session.operation
         ):
-            self.session.retry(revision=self.revision)
+            self.session.retry()
 
     async def _resize(self, _event: ActionEvent, fetch_size: int) -> None:
-        self.session.resize(fetch_size, revision=self.revision)
+        if self.current:
+            self.session.resize(fetch_size)
 
-    async def _move(self, movement: Movement, _event: ActionEvent) -> None:
-        self.session.move(movement, revision=self.revision)
+    async def previous(self, _event: ActionEvent) -> None:
+        if self.current:
+            self.session.previous()
+
+    async def next(self, _event: ActionEvent) -> None:
+        if self.current:
+            self.session.next()
 
     async def _seek(self, _event: ActionEvent, page: int) -> None:
         if self.current:
@@ -311,8 +320,8 @@ class BrowseControls[ItemT]:
         )
         context = NavigationContext(
             state,
-            partial(self._move, "previous"),
-            partial(self._move, "next"),
+            self.previous,
+            self.next,
             self._seek if self.capabilities.jumpable else None,
             chrome=chrome,
             fetch_size=size,

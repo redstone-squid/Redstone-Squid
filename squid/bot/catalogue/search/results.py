@@ -473,7 +473,7 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
         else:
             return False
         session = self._browser.session
-        session.open(_hit_identity(hit), revision=session.revision)
+        session.open(_hit_identity(hit))
         if isinstance(hit, BuildSearchHit) and (focus.show_records or focus.record_id is not None):
             detail = self._detail(hit)
             if isinstance(detail, _GroupedBuildDetail):
