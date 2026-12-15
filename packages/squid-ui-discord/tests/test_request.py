@@ -1,6 +1,5 @@
 """One request per Discord event: resolution, memoization, and the response ledger."""
 
-import importlib
 from typing import Any, cast
 
 import anyio
@@ -9,7 +8,7 @@ import pytest
 
 import squid_ui.ext.discord as sd
 from squid_ui.ext.discord import Scope, Sent
-from squid_ui.ext.discord.testing import ContextHarness, InteractionHarness
+from squid_ui.ext.discord.testing import ContextHarness, InteractionHarness, StagedForm
 from squid_ui.interactions.forms import Form, FormResult, IntField, TextField
 
 
@@ -117,7 +116,7 @@ async def test_another_owner_cannot_claim_a_bound_request() -> None:
 
 
 @pytest.mark.parametrize("raw, valid", [("42", True), ("bad", False)])
-async def test_typed_form_parses_values_before_dispatch(raw: str, valid: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_typed_form_parses_values_before_dispatch(raw: str, valid: bool) -> None:
     class Details(Form):
         title = "Details"
         amount = IntField()
@@ -128,11 +127,6 @@ async def test_typed_form_parses_values_before_dispatch(raw: str, valid: bool, m
     form = Details()
     accepted: list[Details] = []
     rejected: list[FormResult] = []
-    handlers = []
-
-    def build(spec, *, on_submit, localization):
-        handlers.append(on_submit)
-        return discord.ui.Modal(title="Details")
 
     async def submit(current: discord.Interaction, values: Details) -> None:
         accepted.append(values)
@@ -140,10 +134,9 @@ async def test_typed_form_parses_values_before_dispatch(raw: str, valid: bool, m
     async def invalid(current: discord.Interaction, result: FormResult) -> None:
         rejected.append(result)
 
-    monkeypatch.setattr(importlib.import_module("squid_ui.ext.discord.request"), "build_form_modal", build)
     await request.form(form, on_submit=submit, on_invalid=invalid)
-    submission = InteractionHarness()
-    await handlers[0](submission.source, {"amount": raw})
+    modal = StagedForm(interaction.modals[0].args[0], client=ui.runtime.client, user_id=interaction.user.id)
+    submission = await modal.submit({"amount": raw})
     submission.response.defer.assert_awaited_once()
     if valid:
         assert accepted == [form]
@@ -152,5 +145,5 @@ async def test_typed_form_parses_values_before_dispatch(raw: str, valid: bool, m
         assert not rejected
     else:
         assert not accepted
-        assert rejected[0].attempted == {"amount": "bad"}
+        assert rejected[0].attempted["amount"] == "bad"
         assert rejected[0].errors

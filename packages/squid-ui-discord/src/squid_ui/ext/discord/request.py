@@ -20,7 +20,8 @@ from discord import app_commands
 from discord.ext import commands
 from squid_reactivity.transactions import Transaction
 from squid_ui import paragraph
-from squid_ui.content.text import Localization
+from squid_ui.chrome import default as default_chrome
+from squid_ui.content.text import Localization, localization_scope
 from squid_ui.ext.discord.acknowledgement import defer_once, watch_acknowledgement
 from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.contracts import FacadeContent, Private, RequestSource, Visibility
@@ -557,34 +558,18 @@ class Request(Generic[OwnerT, ClientT]):
             if interaction.response.is_done() or self.responded:
                 message = "a form must be the interaction's initial response"
                 raise RuntimeError(message)
-            if isinstance(form, Form):
-                if on_submit is None or on_invalid is None:
-                    message = "typed forms require submission and invalid-input handlers"
-                    raise TypeError(message)
-                spec = form.spec()
-
-                async def submit_typed(current: discord.Interaction[discord.Client], values: dict[str, object]) -> None:
-                    async with watch_acknowledgement(current):
-                        result = await spec.evaluate(values)
-                        if result.errors:
-                            await on_invalid(current, result)
-                        else:
-                            # spec's validator binds this instance after every field parses.
-                            await on_submit(current, form)
-
-                modal = build_form_modal(spec, on_submit=submit_typed, localization=self.localization)
-            elif on_invalid is not None:
+            if on_invalid is not None and not isinstance(form, Form):
                 message = "on_invalid requires a typed Form"
                 raise TypeError(message)
-            elif isinstance(form, discord.ui.Modal):
+            if isinstance(form, discord.ui.Modal):
                 if on_submit is not None:
                     message = "native modals handle submission in Modal.on_submit"
                     raise TypeError(message)
                 modal = form
-            elif not isinstance(form, FormSpec):
+            elif not isinstance(form, Form | FormSpec):
                 message = "expected a Form, FormSpec or native Modal"
                 raise TypeError(message)
-            elif on_submit is None:
+            elif isinstance(form, FormSpec) and on_submit is None:
                 if self.root is None:
                     message = "a command FormSpec requires on_submit to receive the raw submission"
                     raise TypeError(message)
@@ -592,12 +577,37 @@ class Request(Generic[OwnerT, ClientT]):
                 self._ledger.form_opened = True
                 return
             else:
+                if on_submit is None or (isinstance(form, Form) and on_invalid is None):
+                    message = "typed forms require submission and invalid-input handlers"
+                    raise TypeError(message)
+                spec = form.spec() if isinstance(form, Form) else form
+                localization = self.localization
+                config = self.root.config if self.root is not None else self.runtime.defaults
+                chrome = config.chrome
+                if self.root is None:
+                    chrome = self.runtime.response_defaults.resolve(self.user.id).chrome or chrome
 
                 async def submit(current: discord.Interaction[discord.Client], values: dict[str, object]) -> None:
                     async with watch_acknowledgement(current):
-                        await on_submit(current, values)
+                        with localization_scope(localization):
+                            if isinstance(form, FormSpec):
+                                await on_submit(current, values)
+                                return
+                            result = await spec.evaluate(values, chrome=None if chrome is default_chrome else chrome)
+                            if result.errors:
+                                assert on_invalid is not None
+                                await on_invalid(current, result)
+                            else:
+                                await on_submit(current, form)
 
-                modal = build_form_modal(form, on_submit=submit, localization=self.localization)
+                modal = build_form_modal(
+                    spec,
+                    on_submit=submit,
+                    localization=localization,
+                    limits=config.target.limits.components,
+                    strict=config.strict,
+                    adapter=config.target.adapter,
+                )
             await interaction.response.send_modal(modal)
             self._ledger.form_opened = True
 
