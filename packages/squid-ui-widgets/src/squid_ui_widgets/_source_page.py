@@ -4,17 +4,16 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from functools import partial
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
-import squid_ui as ui
-from squid_reactivity.operations import Failed, Pending
-from squid_ui import nav, pages
+from squid_reactivity.operations import Failed, OperationExecution, Pending
+from squid_ui import pages
 from squid_ui.authoring.adaptations import Truncated
-from squid_ui.authoring.semantic import Actions, Choice, List, ListItem, Note, Paragraph
+from squid_ui.authoring.semantic import Action, Actions, Choice, List, ListItem, Note, Paragraph
 from squid_ui.chrome import Chrome
 from squid_ui.content.text import TextLike
 from squid_ui.factories import action, actions, note
-from squid_ui.interactions import ActionEvent, SubmitEvent
+from squid_ui.interactions import ActionEvent, ChoiceEvent, PressHandler, SubmitEvent
 from squid_ui.layout import element_ref
 from squid_ui.planning.pagination.navigation import (
     NavFactory,
@@ -27,7 +26,9 @@ from squid_ui.planning.pagination.navigation import (
 from squid_ui.runtime.definition import Component
 from squid_ui.sources import BatchSource, Chronology, CountPrecision, LoadedBatch, SourceCapabilities, batch_footer
 from squid_ui.target_types import RenderTarget
-from squid_ui_widgets.browsing import BrowseSession, Movement
+
+if TYPE_CHECKING:
+    from squid_ui_widgets.browsing import BrowseSession, BrowseSnapshot, Movement
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,44 +141,90 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
         if self.session.operation is not None:
             await self.session.operation
 
-    def _bindings(self) -> SourceBindings[ItemT]:
-        return SourceBindings(
-            self.session,
-            self.key,
-            ui.use(ui.chrome.current, default=ui.chrome.default),
-            ui.use(nav.factory, default=nav.auto),
-        )
-
 
 @dataclass(frozen=True, slots=True)
-class SourceBindings[ItemT]:
-    """Capture a displayed revision for every control on a source page."""
+class BrowseControls[ItemT]:
+    """Navigation for one displayed batch. Build with BrowseSession.controls during render."""
 
     session: BrowseSession[ItemT]
     key: str
     chrome: Chrome
-    inherited: NavFactory
+    revision: int
+    snapshot: BrowseSnapshot[ItemT] | None
+    focused_item: ItemT | None
+    _operation: OperationExecution[None, None] | None
+    _factory: NavFactory
+    _chronology: Chronology | None
+
+    @property
+    def current(self) -> bool:
+        """Whether the session still shows this revision."""
+        return self.revision == self.session.revision
+
+    @property
+    def loaded(self) -> LoadedBatch[ItemT] | None:
+        return self.snapshot.loaded if self.snapshot is not None else None
+
+    def open(self, key: str) -> PressHandler:
+        """Bind an overview row to the item it shows."""
+
+        async def open_item(_event: ActionEvent) -> None:
+            self.session.open(key, revision=self.revision)
+
+        return open_item
+
+    async def choose(self, event: ChoiceEvent) -> None:
+        """Open a single item from a menu."""
+        if len(event.selected) == 1:
+            self.session.open(event.selected[0], revision=self.revision)
+
+    async def back(self, _event: ActionEvent, *, refresh: bool = False) -> None:
+        """Reveal the focused item in the overview and optionally reload that batch."""
+        if self.current and self.snapshot is not None and self.snapshot.focus is not None:
+            self.session.back(revision=self.revision)
+            if refresh:
+                self.session.refresh()
+
+    async def previous_item(self, _event: ActionEvent) -> None:
+        self.session.move("previous-item", revision=self.revision)
+
+    async def next_item(self, _event: ActionEvent) -> None:
+        self.session.move("next-item", revision=self.revision)
+
+    def item_steps(self) -> tuple[Action, ...]:
+        """Keep both directions in place when at least one neighbour exists."""
+        if self.snapshot is None or self.snapshot.focus is None:
+            return ()
+        batch = self.snapshot.loaded.batch
+        if len(batch.items) <= 1 and not (batch.has_previous or batch.has_next):
+            return ()
+        previous, following = step_labels(self.chrome, self._chronology)
+        return (
+            action(previous, self.previous_item, key=f"{self.key}.item-previous", available=self.session.can_step(-1)),
+            action(following, self.next_item, key=f"{self.key}.item-next", available=self.session.can_step(1)),
+        )
 
     def footer(self) -> tuple[Note, ...]:
         """Report counts only when the pagination policy and source support them."""
         session = self.session
-        if not session.pagination.footer or session.snapshot is None:
+        if not session.pagination.footer or self.snapshot is None:
             return ()
-        text = batch_footer(self.chrome, session.capabilities, session.snapshot.loaded, session.page_size)
+        text = batch_footer(self.chrome, session.capabilities, self.snapshot.loaded, session.page_size)
         return (note(text),) if text is not None else ()
 
-    def feedback(self, copy: LoadingCopy, *, quiet_refresh: bool = False) -> tuple[Note | Actions, ...]:
+    def feedback(
+        self, copy: LoadingCopy = DEFAULT_LOADING_COPY, *, quiet_refresh: bool = False
+    ) -> tuple[Note | Actions, ...]:
         """Give a new request priority over notices from the last accepted batch."""
-        operation = self.session.operation
-        status = None if operation is None else operation.status
-        current = self.session.snapshot
+        status = None if self._operation is None else self._operation.status
+        current = self.snapshot
         if isinstance(status, Failed):
             return (
                 note(copy.failed or self.chrome.load_failed),
                 actions(
                     action(
                         copy.retry or self.chrome.retry,
-                        partial(self._retry, self.session.revision),
+                        self.retry,
                         key=f"{self.key}.retry",
                     ),
                     key=f"{self.key}.retry-row",
@@ -194,22 +241,28 @@ class SourceBindings[ItemT]:
             return (note(copy.end or self.chrome.end_of_entries),)
         return ()
 
-    async def _retry(self, revision: int, _event: ActionEvent) -> None:
-        self.session.retry(revision=revision)
+    async def retry(self, _event: ActionEvent) -> None:
+        """Retry only the request that failed on this display."""
+        if (
+            self._operation is not None
+            and self._operation is self.session.operation
+            and isinstance(self._operation.status, Failed)
+        ):
+            self.session.retry(revision=self.revision)
 
-    async def _resize(self, revision: int, _event: ActionEvent, fetch_size: int) -> None:
-        self.session.resize(fetch_size, revision=revision)
+    async def _resize(self, _event: ActionEvent, fetch_size: int) -> None:
+        self.session.resize(fetch_size, revision=self.revision)
 
-    async def move(self, movement: Movement, revision: int, _event: ActionEvent) -> None:
-        self.session.move(movement, revision=revision)
+    async def _move(self, movement: Movement, _event: ActionEvent) -> None:
+        self.session.move(movement, revision=self.revision)
 
-    async def _seek(self, revision: int, _event: ActionEvent, page: int) -> None:
-        if revision == self.session.revision:
+    async def _seek(self, _event: ActionEvent, page: int) -> None:
+        if self.current:
             self.session.go_to_page(page)
 
-    async def _configure(self, revision: int, event: SubmitEvent) -> None:
+    async def _configure(self, event: SubmitEvent) -> None:
         session = self.session
-        if session.revision != revision:
+        if not self.current:
             return
         size = cast(int, event.values.get("fetch_size", session.page_size))
         page = cast(int, event.values["page"])
@@ -220,22 +273,20 @@ class SourceBindings[ItemT]:
 
     def continuation(
         self,
-        chronology: Chronology | None = None,
         *,
         item_kind: type[ListItem] | type[Choice] = ListItem,
     ) -> pages.Continuation:
         session = self.session
-        snapshot = session.snapshot
+        snapshot = self.snapshot
         assert snapshot is not None
         chrome = self.chrome
-        factory = session.pagination.controls or self.inherited
         state = source_navigation_state(
             snapshot.loaded,
             session.capabilities,
             key=self.key,
             fetch_size=session.page_size,
             chrome=chrome,
-            chronology=chronology,
+            chronology=self._chronology,
         )
         adjustable = (
             session.pagination.adjustable
@@ -246,7 +297,7 @@ class SourceBindings[ItemT]:
             fetch_size_button(
                 self.key,
                 session.page_size,
-                partial(self._resize, session.revision),
+                self._resize,
                 maximum=session.pagination.maximum,
                 chrome=chrome,
             )
@@ -255,20 +306,20 @@ class SourceBindings[ItemT]:
         )
         context = NavigationContext(
             state,
-            partial(self.move, "previous", session.revision),
-            partial(self.move, "next", session.revision),
-            partial(self._seek, session.revision) if session.numbered else None,
+            partial(self._move, "previous"),
+            partial(self._move, "next"),
+            self._seek if session.numbered else None,
             chrome=chrome,
             fetch_size=size,
-            on_configure=partial(self._configure, session.revision),
+            on_configure=self._configure,
         )
         return pages.Continuation(
             initial=snapshot.part,
             anchor=element_ref(item_kind, snapshot.anchor) if snapshot.anchor else "",
-            revision=session.revision,
+            revision=self.revision,
             sequence=snapshot.sequence,
             displayed=session.displayed,
-            controls=SourceControls(factory, context),
+            controls=SourceControls(self._factory, context),
         )
 
 

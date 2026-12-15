@@ -9,6 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
+import squid_ui as ui
 from squid_reactivity import Reactive, computed, state, transaction
 from squid_reactivity.operations import OperationDefinition, OperationExecution, Pending, PreparedRead, ProgressReporter
 from squid_ui import nav, pages
@@ -19,6 +20,7 @@ from squid_ui.sources import (
     Batch,
     BatchLoader,
     BatchSource,
+    Chronology,
     CountPrecision,
     ListSource,
     LoadedBatch,
@@ -26,6 +28,8 @@ from squid_ui.sources import (
     Position,
     SourceCapabilities,
 )
+from squid_ui_widgets._content import require_key
+from squid_ui_widgets._source_page import BrowseControls
 
 type Movement = Literal["refresh", "previous", "next", "seek", "previous-item", "next-item", "reveal"]
 
@@ -90,6 +94,20 @@ class BrowseSession[ItemT](Reactive):
             self._start(_Request(source, None, "refresh", initial_position))
         else:
             self.replace(initial)
+
+    def controls(self, *, key: str, chronology: Chronology | None = None) -> BrowseControls[ItemT]:
+        """Bind actions and pagination to this render's revision and host labels."""
+        return BrowseControls(
+            self,
+            require_key(key, name="BrowseControls.key"),
+            ui.use(ui.chrome.current, default=ui.chrome.default),
+            self.revision,
+            self.snapshot,
+            self.focused_item,
+            self.operation,
+            self.pagination.controls or ui.use(nav.factory, default=nav.auto),
+            chronology,
+        )
 
     @computed
     def focus(self) -> str | None:

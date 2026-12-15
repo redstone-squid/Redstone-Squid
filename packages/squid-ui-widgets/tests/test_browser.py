@@ -17,27 +17,35 @@ class Entry:
     label: str
 
 
-async def test_on_back_replaces_returning_to_the_list() -> None:
+async def test_custom_toolbar_can_leave_the_detail_without_returning_to_the_list() -> None:
     exits: list[str] = []
 
     async def leave(_event: sl.ActionEvent) -> None:
         exits.append("left")
 
     browser = sp.Browser(
-        (Entry("a", "A"), Entry("b", "B")),
+        (Entry("a", "A"), Entry("b", "B"), Entry("c", "C")),
         identity=lambda item: item.key,
         label=lambda item: item.label,
         detail=lambda item: item.label,
-        pagination=sl.pages.auto(size=2),
-        on_back=leave,
+        pagination=sl.pages.auto(size=3),
+        toolbar=lambda controls: sl.action_row(
+            *controls.item_steps(),
+            sl.action("Leave", sl.command(leave), key="browser.back"),
+        ),
     )
     await engine.choose(browser, "browser.open", "a")
     await browser.detail_content.resolve()
 
+    first = engine.render_tree(browser)
+    step = engine.find(first, sl.semantic.Action, key="browser.item-next")
+    await step.on_trigger(engine.press_event())
+    await step.on_trigger(engine.press_event())
+    await browser.detail_content.resolve()
     await engine.press(browser, "browser.back")
 
     assert exits == ["left"]
-    assert browser.opened == Entry("a", "A")
+    assert browser.opened == Entry("b", "B")
 
 
 async def test_stepping_between_items_follows_the_list_order_in_time() -> None:

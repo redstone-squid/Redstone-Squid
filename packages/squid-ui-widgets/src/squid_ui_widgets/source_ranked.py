@@ -85,13 +85,12 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
         """Render ready, pending, or failed ranking state."""
         ui.provide(nav.current, self.session)
-        current = self.session.snapshot
-        bindings = self._bindings()
+        bindings = self.session.controls(key=self.key, chronology=self.chronology)
+        loaded = bindings.loaded
         feedback = bindings.feedback(self.copy)
         title = heading(self.title) if self.title is not None else None
-        if current is None:
+        if loaded is None:
             return stack(title, *feedback)
-        loaded = current.loaded
         chrome = bindings.chrome
         batch = loaded.batch
         capabilities = self.source.capabilities
@@ -104,7 +103,7 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
                 ),
                 key=f"{self.key}.rows",
                 markers=False,
-                page=bindings.continuation(self.chronology),
+                page=bindings.continuation(),
             )
             body = (self.overflow.listing(listing, fetch_size=self.page_size, chrome=chrome),)
         else:

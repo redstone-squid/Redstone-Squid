@@ -28,8 +28,8 @@ from squid_ui.runtime.definition import Component
 from squid_ui.sources import BatchSource
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._content import require_key
-from squid_ui_widgets._source_page import DEFAULT_LOADING_COPY, LoadingCopy, SourceBindings
-from squid_ui_widgets.browsing import BrowseSession, BrowseSnapshot
+from squid_ui_widgets._source_page import DEFAULT_LOADING_COPY, BrowseControls, LoadingCopy
+from squid_ui_widgets.browsing import BrowseSession
 from squid_ui_widgets.selection import Selection, SelectionControls, SelectionHandler
 
 type SearchProvider[ItemT] = Callable[[str], BatchSource[ItemT]]
@@ -158,9 +158,10 @@ class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
         """Render query input, retained picks, and result status."""
         chrome = ui.use(ui.chrome.current, default=ui.chrome.default)
         session = self.session
-        current = session.snapshot if session is not None else None
+        bindings = session.controls(key=self.key) if session is not None else None
+        loaded = bindings.loaded if bindings is not None else None
         controls = self.selection.controls(
-            current.loaded.batch.items if current is not None else (),
+            loaded.batch.items if loaded is not None else (),
             revision=lambda: (self.session.revision if self.session is not None else None, self._replacing),
         )
         picked = self._picked_nodes(controls)
@@ -179,36 +180,33 @@ class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
             key=f"{self.key}.search",
             on_submit=self._searched,
         )
-        if self.hide_search_when_complete and not self.query and current is not None:
-            batch = current.loaded.batch
+        if self.hide_search_when_complete and not self.query and loaded is not None:
+            batch = loaded.batch
             if not batch.has_previous and not batch.has_next:
                 search_control = None
         header = heading(chrome.search) if self.show_heading and search_control is not None else None
         query = paragraph(self.query).truncate() if self.show_query and self.query else None
-        if session is None:
+        if bindings is None:
             return stack(header, query, *picked, search_control)
 
-        ui.provide(nav.current, session)
-        bindings = SourceBindings(session, self.key, chrome, ui.use(nav.factory, default=nav.auto))
-        body = self._loaded_nodes(current, bindings, controls) if current is not None else ()
+        ui.provide(nav.current, bindings.session)
+        body = self._loaded_nodes(bindings, controls) if loaded is not None else ()
         return stack(header, query, *picked, search_control, *body, *bindings.feedback(self.copy))
 
     def _loaded_nodes(
         self,
-        current: BrowseSnapshot[ItemT],
-        bindings: SourceBindings[ItemT],
+        bindings: BrowseControls[ItemT],
         controls: SelectionControls[ItemT, ContextT],
     ) -> tuple[ChildLike[RenderTarget, ContextT], ...]:
         """Render one result batch with navigation."""
         chrome = bindings.chrome
-        batch = current.loaded.batch
         entries = tuple(
             choice(
                 self.label(item),
                 key=key,
                 description=self.description(item) if self.description is not None else None,
             )
-            for key, item in zip(current.loaded.keys, batch.items, strict=True)
+            for key, item in controls.visible.items()
         )
         picker = (
             choices(

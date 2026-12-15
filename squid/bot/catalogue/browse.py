@@ -626,7 +626,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 await self._run_search(self._search.query, self._search.sort)
             if expanded:
                 await self._open_search_editor()
-        await self._browser.return_to_overview(event)
+        self._browser.session.back(revision=self._browser.session.revision)
 
     async def _open_holder(self, build_id: int, event: sl.ActionEvent[AppRequest]) -> None:
         if not await self._select(build_id):
@@ -775,9 +775,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             label=_build_label,
             detail=self._detail,
             chronology=sl.sources.Chronology.NEWEST_FIRST,
-            # The browser's own list would hold only the opened build; Back returns to the
-            # catalogue, search results, or record that the build was opened from.
-            on_back=self._back,
+            toolbar=self._linked_toolbar,
         )
         # Prepare the detail before a modal switches views. The parent keeps its own
         # collection and focus while this explicitly opened child browses by build ID.
@@ -948,11 +946,21 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         # A new search shows its results, so help gives way to them.
         self._show_search_help = False
 
-    async def _back(self, _event: sl.ActionEventView) -> None:
+    def _linked_toolbar(self, controls: sp.BrowseControls[Build]) -> AppNode:
+        """Back returns to the originating list or record, bypassing the single-build overview."""
+        return sl.action_row(
+            *controls.item_steps(),
+            sl.action(controls.chrome.back, partial(self._back, controls), key=f"{controls.key}.back"),
+            key=f"{controls.key}.detail-navigation",
+        )
+
+    async def _back(self, controls: sp.BrowseControls[Build], _event: sl.ActionEventView) -> None:
+        if self._selected is None or self._selected.session is not controls.session or not controls.current:
+            return
         self._selected = None
         session = self._browser.session
         if self._mode == "builds" and self._results is None and session.snapshot is not None and session.focus is None:
-            session.move("refresh", revision=session.revision)
+            session.refresh()
 
 
 class BuildCreatorsScreen(sd.Screen[None, Any, RedstoneSquid]):
