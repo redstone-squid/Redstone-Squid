@@ -140,10 +140,10 @@ def _log_subscriber_error(address: TopicName, callback: Subscriber, error: Excep
 class LocalTopicBus(TopicBus):
     """Notify subscribers synchronously in registration order.
 
-    Callbacks receive the address, not a value. An ordinary callback exception
-    is reported without stopping later callbacks. Subscriptions added during
-    a delivery are not called for that delivery. Those removed before their
-    turn are skipped.
+    Callbacks receive the address once all published versions have advanced.
+    Subscriptions added during delivery wait for the next publication. Those
+    removed before their turn are skipped. An ordinary callback exception is
+    reported without stopping later callbacks.
     """
 
     def __init__(self, *, on_subscriber_error: SubscriberErrorHandler = _log_subscriber_error) -> None:
@@ -196,18 +196,20 @@ class LocalTopicBus(TopicBus):
             self._publish(addresses)
 
     def _publish(self, addresses: tuple[TopicName, ...]) -> None:
+        deliveries = []
         for address in addresses:
             if not isinstance(address, TopicName):
                 msg = "bus publication requires a TopicName"
                 raise TypeError(msg)
+            if (state := self._addresses.get(address)) is not None:
+                deliveries.append((address, state, tuple(state.subscriptions)))
+        for address in addresses:
             handle = self._topics.get(address)
             if handle is not None:
                 handle._version.advance()
-            state = self._addresses.get(address)
-            if state is None:
-                continue
-            for token, callback in tuple(state.subscriptions.items()):
-                if token not in state.subscriptions:
+        for address, state, tokens in deliveries:
+            for token in tokens:
+                if (callback := state.subscriptions.get(token)) is None:
                     continue
                 try:
                     callback(address)
