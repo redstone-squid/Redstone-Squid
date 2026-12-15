@@ -14,17 +14,20 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any, Protocol, Self, runtime_checkable
 
-_INVALID_KEY = re.compile(r"[\0\ud800-\udfff]")
+_INVALID_TEXT = re.compile(r"[\0\ud800-\udfff]")
 
 
-def _key_text(value: object, label: str) -> str:
+def _storage_text(value: object, label: str, *, allow_empty: bool = False) -> str:
     if not isinstance(value, str):
         msg = f"{label} must be a string"
         raise TypeError(msg)
     # A str subclass can bind through its own SQL adapter in SQLite.
     value = str.__str__(value)
-    if not value or _INVALID_KEY.search(value):
-        msg = f"{label} must be nonempty UTF-8 text without NUL characters"
+    if not value and not allow_empty:
+        msg = f"{label} must not be empty"
+        raise ValueError(msg)
+    if _INVALID_TEXT.search(value):
+        msg = f"{label} must be UTF-8 text without NUL characters"
         raise ValueError(msg)
     return value
 
@@ -45,8 +48,8 @@ class SlotVersionError(StorageError, ValueError):
 class SlotCodec[ValueT](Protocol):
     """Encode values as strings and decode them using the version that wrote them.
 
-    The decoder handles migrations from older versions. The store rejects values newer
-    than the reading slot declaration before calling the decoder.
+    Return UTF-8 text without NUL characters. The decoder handles older
+    versions. Stores reject newer versions before calling the decoder.
     """
 
     def encode(self, value: ValueT) -> str: ...
@@ -71,18 +74,14 @@ class Slot[ScopeT: Hashable, ValueT]:
     version: int = 1
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "name", _key_text(self.name, "slot name"))
+        object.__setattr__(self, "name", _storage_text(self.name, "slot name"))
         if type(self.version) is not int or self.version < 1:
             msg = "slot version must be a positive integer"
             raise ValueError(msg)
         _ttl_seconds(self.ttl)
 
     def encode(self, value: ValueT) -> str:
-        payload = self.codec.encode(value)
-        if not isinstance(payload, str):
-            msg = "slot codec encode() must return a string"
-            raise TypeError(msg)
-        return payload
+        return _storage_text(self.codec.encode(value), "slot payload", allow_empty=True)
 
     def check_version(self, version: int) -> None:
         """Check compatibility before decoding, extending or replacing a live row."""

@@ -4,7 +4,7 @@ import math
 import re
 from collections.abc import Callable, Hashable
 
-from squid_storage.scoped import _key_text
+from squid_storage.scoped import _storage_text
 
 SESSION_SCHEMA_VERSION = 1
 SCOPED_SCHEMA_VERSION = 1
@@ -32,7 +32,7 @@ def _check_schema_version(raw: str, expected: int, table_name: str) -> None:
 
 def _encode_scope(scope: Hashable, encoder: Callable[[Hashable], str] | None) -> str:
     encoded = _default_scope_key(scope) if encoder is None else encoder(scope)
-    return _key_text(encoded, "encoded scope")
+    return _storage_text(encoded, "encoded scope")
 
 
 def _default_scope_key(scope: Hashable) -> str:

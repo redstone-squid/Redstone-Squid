@@ -40,6 +40,9 @@ class _SQLiteStore(ABC):
 
     def __init__(self, path: str | PathLike[str], table_name: str, clock: Callable[[], float]) -> None:
         self.path = Path(path)
+        if self.path == Path(":memory:"):
+            msg = "SQLite stores need a file shared by connections. Use MemoryScopedStore or MemorySessionStore instead"
+            raise ValueError(msg)
         self.table_name = _validate_table_name(table_name)
         self._metadata_table = f"{self.table_name}_metadata"
         self._clock = clock
