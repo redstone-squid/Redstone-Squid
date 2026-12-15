@@ -110,7 +110,9 @@ class ServiceRun:
     def __init__(self) -> None:
         self._runner_id: int | None = None
         self._scope: anyio.CancelScope | None = None
+        self._previous: ServiceRun | None = None
         self._waiting_for: set[ServiceRun] = set()
+        self._cancel_on_finish: set[ServiceRun] = set()
         self._cancelled = False
         self._started = False
         self._ready = asyncio.Event()
@@ -157,11 +159,20 @@ class ServiceRun:
             if run not in visited and not run._execution.done:
                 visited.add(run)
                 pending.extend(run._waiting_for)
+                if run._previous is not None:
+                    pending.append(run._previous)
         return False
 
-    def _cancel(self) -> None:
-        """Ask the run to stop. Use ``wait`` to wait for cleanup."""
-        if self._execution.done:
+    def _cancel(self, *, after: Iterable[ServiceRun] = ()) -> None:
+        """Stop when all the runs that still need this service have finished."""
+        if self._execution.done or self._cancelled:
+            return
+        # A host drains callbacks before stopping services. Waiting in a callback
+        # would deadlock when a dependency only stops at host shutdown.
+        for dependency in after:
+            dependency._cancel_on_finish.add(self)
+            self._waiting_for.add(dependency)
+        if self._waiting_for:
             return
         self._cancelled = True
         if self._scope is not None:
@@ -178,7 +189,7 @@ class ServiceRun:
             raise RuntimeError(message)
         failure = await self._execution.wait()
         if failure is not None:
-            raise failure
+            raise failure.with_traceback(None)
 
     async def wait_ready(self) -> None:
         """Wait for setup, raising if the run ends before readiness.
@@ -195,21 +206,29 @@ class ServiceRun:
             message = "service activation ended before readiness"
             raise RuntimeError(message)
 
-    async def _run(self, service: ManagedService, previous: ServiceRun | None) -> None:
-        await self._execution.run(lambda: self._execute(service, previous), lambda: self._failure)
+    async def _run(self, service: ManagedService) -> None:
+        try:
+            await self._execution.run(lambda: self._execute(service), lambda: self._failure)
+        finally:
+            # Even a failed or independently completed run releases both sides.
+            for dependency in self._waiting_for:
+                dependency._cancel_on_finish.discard(self)
+            self._waiting_for.clear()
+            for dependent in self._cancel_on_finish:
+                dependent._waiting_for.remove(self)
+                dependent._cancel()
+            self._cancel_on_finish.clear()
 
-    async def _execute(self, service: ManagedService, previous: ServiceRun | None) -> ExceptionGroup | None:
-
+    async def _execute(self, service: ManagedService) -> ExceptionGroup | None:
         self._runner_id = anyio.get_current_task().id
         try:
             with anyio.CancelScope() as scope:
                 self._scope = scope
                 if self._cancelled:
                     scope.cancel()
-                if previous is not None:
-                    await previous._execution.wait()
-                    self._waiting_for.discard(previous)
-                    previous = None
+                if self._previous is not None:
+                    await self._previous._execution.wait()
+                    self._previous = None
                 await anyio.lowlevel.checkpoint()
                 await service.run(task_status=self)
                 if not self._started:
@@ -223,10 +242,10 @@ class ServiceRun:
             # A quick remove/remount/remove can cancel this run while it's still waiting.
             # Keep it in line so the next run waits for all earlier cleanup to finish.
             with anyio.CancelScope(shield=True):
-                if previous is not None:
-                    await previous._execution.wait()
+                if self._previous is not None:
+                    await self._previous._execution.wait()
+                    self._previous = None
             self._scope = None
-            self._waiting_for.clear()
             self._runner_id = None
             if self._errors:
                 self._failure = ExceptionGroup("service activation failed", self._errors)

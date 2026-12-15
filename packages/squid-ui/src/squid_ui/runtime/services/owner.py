@@ -114,22 +114,8 @@ class ServiceOwner:
                 message = "a service owner cannot wait for itself through its shutdown dependencies"
                 raise ValueError(message)
             dependencies -= cycles
-        if dependencies and runs:
-
-            async def cleanup() -> None:
-                for dependency in dependencies:
-                    await dependency._execution.wait()
-                for run in runs:
-                    run._cancel()
-
-            assert self._host is not None
-            self._host.start_cleanup(cleanup)
-            for run in runs:
-                if not run._execution.done:
-                    run._waiting_for.update(dependencies)
-        else:
-            for run in runs:
-                run._cancel()
+        for run in runs:
+            run._cancel(after=dependencies)
         self._active = False
         self._host = None
         self._retired.extend(self._current.values())

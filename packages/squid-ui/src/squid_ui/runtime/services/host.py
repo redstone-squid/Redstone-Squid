@@ -138,23 +138,22 @@ class UIExecutionHost:
         tasks = self._require_running()
         run = ServiceRun()
         if previous is not None and not previous._execution.done:
-            run._waiting_for.add(previous)
+            run._previous = previous
         service._service_run = run
         self._runs.add(run)
         # Mounting can happen inside an interaction transaction. Start from the host's
         # context so the service can keep working after that transaction ends.
-        self._context.run(tasks.start_soon, self._serve, service, run, previous, on_error)
+        self._context.run(tasks.start_soon, self._serve, service, run, on_error)
         return run
 
     async def _serve(
         self,
         service: ManagedService,
         run: ServiceRun,
-        previous: ServiceRun | None,
         on_error: ServiceFailure | None,
     ) -> None:
         try:
-            await run._run(service, previous)
+            await run._run(service)
         finally:
             # The run is done now, so an error handler can finish its message root and
             # wait for service cleanup. Shield reporting so host shutdown lets it finish.
