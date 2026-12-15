@@ -52,7 +52,7 @@ from squid_ui.palette import Role
 from squid_ui.planning.interaction_handlers import PickScalePoint
 
 if TYPE_CHECKING:
-    from squid_ui.runtime.histories import History, HistoryResult
+    from squid_ui.runtime.histories import History, HistoryRecorder, HistoryResult
 
 
 def form_trigger[ContextT](
@@ -65,7 +65,7 @@ def form_trigger[ContextT](
     tone: Tone | Role = Tone.NEUTRAL,
     emphasis: Emphasis = Emphasis.NORMAL,
     guard: Guard | None = None,
-    record: History | None = None,
+    record: HistoryRecorder | None = None,
     available: bool = True,
 ) -> FormTrigger[ContextT]:
     """Show a control such as “Edit details” that opens the form when pressed.
@@ -103,7 +103,7 @@ def action[ContextT = object](
     mode: ActionMode | None = None,
     guard: Guard | None = None,
     busy: BusySpec | None = None,
-    record: History | None = None,
+    record: HistoryRecorder | None = None,
 ) -> Action[ContextT]:
     """Show a command such as Save and call ``on_trigger`` when the reader activates it.
 

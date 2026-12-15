@@ -30,11 +30,90 @@ from squid_reactivity.transactions import (
     TransactionId,
     TransactionPurpose,
     TransactionRelation,
+    TransactionView,
     current_transaction,
+    enlist,
     fresh_transaction,
+    strong_read,
 )
 from squid_ui.content.text import TextLike, source_text
 from squid_ui.errors import SquidUiError
+
+
+class HistoryRecorder(Protocol):
+    """Reserve one edit in the current transaction, before changing the recorded values."""
+
+    def record(self, transaction: Transaction, label: TextLike) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class _Projection[T]:
+    history: History
+    read: Callable[[], T]
+    restore: Callable[[T], None]
+    enabled: Callable[[], bool] | None
+
+    @property
+    def active(self) -> bool:
+        return self.enabled is None or self.enabled()
+
+    def record(self, transaction: Transaction, label: TextLike) -> None:
+        with strong_read():
+            if not self.active:
+                return
+            capture = _Capture(self, label, self.read(), self.history._cleared)
+        self.history._reserve(transaction, capture.committed)
+        enlist(self.history, lambda: capture)
+
+
+@dataclass(frozen=True, slots=True)
+class _ProjectedEdit[T]:
+    projection: _Projection[T]
+    expected: T
+    replacement: T
+
+    async def reverse(self) -> _ProjectedEdit[T]:
+        projection = self.projection
+        if not projection.active or projection.read() != self.expected:
+            raise ReactiveConflictError(ConflictDetail("projection", 0, 1), "the recorded value is no longer current")
+        projection.restore(self.replacement)
+        if projection.read() != self.replacement:
+            message = "restoring a history projection did not reproduce its recorded value"
+            raise HistoryError(message)
+        return _ProjectedEdit(projection, self.replacement, self.expected)
+
+
+@dataclass(slots=True)
+class _Capture[T]:
+    """Read the final overlay during prepare so a failed selector can still abort the edit."""
+
+    projection: _Projection[T]
+    label: TextLike
+    before: T
+    cleared: int
+    edit: _ProjectedEdit[T] | None = None
+
+    def prepare(self, view: TransactionView) -> _ProjectedEdit[T] | None:
+        if self.cleared != self.projection.history._cleared or not self.projection.active:
+            return None
+        after = self.projection.read()
+        return None if after == self.before else _ProjectedEdit(self.projection, after, self.before)
+
+    def describe_change(self, prepared: _ProjectedEdit[T] | None) -> None:
+        return None
+
+    def apply(self, prepared: _ProjectedEdit[T] | None) -> None:
+        self.edit = prepared
+
+    def finalize(self, prepared: _ProjectedEdit[T] | None) -> None:
+        pass
+
+    def abort(self, prepared: _ProjectedEdit[T] | None, cause: BaseException) -> None:
+        pass
+
+    def committed(self, commit: TransactionCommit) -> None:
+        if self.edit is not None:
+            self.projection.history._push(HistoryEntry(self.label, commit.context.transaction_id, self.edit))
 
 
 class ReversibleOperation(Protocol):
@@ -159,6 +238,7 @@ class History:
             message = "a history needs room for at least one entry"
             raise ValueError(message)
         self._signal = Signal()
+        self._cleared = 0
         self._operation_lock = asyncio.Lock()
         self.limit = limit
         self._undoable: list[HistoryEntry] = []
@@ -203,6 +283,21 @@ class History:
             tuple(_entry_snapshot(entry) for entry in self._redoable),
         )
 
+    def project[T](
+        self,
+        *,
+        read: Callable[[], T],
+        restore: Callable[[T], None],
+        enabled: Callable[[], bool] | None = None,
+    ) -> HistoryRecorder:
+        """Record just the selected local values. Call record before editing them.
+
+        Read a stable snapshot from initialized reactive fields. Restore must
+        synchronously write those values back while preserving unrelated state.
+        A disabled projection skips recording and cannot be reversed.
+        """
+        return _Projection(self, read, restore, enabled)
+
     def record(self, transaction: Transaction, label: TextLike) -> None:
         """Reserve this history's entry for the supplied active transaction.
 
@@ -212,8 +307,6 @@ class History:
         """
 
         def committed(commit: TransactionCommit) -> None:
-            if commit.context.kind in {TransactionPurpose.UNDO, TransactionPurpose.REDO}:
-                return
             plan = ReversalPlan.from_commit(commit)
             if plan.cells or plan.participants:
                 self._push(HistoryEntry(label, commit.context.transaction_id, plan))
@@ -336,7 +429,7 @@ class History:
             )
             self._signal.notify()
         except BaseException as error:
-            if isinstance(reversal, ReversalPlan):
+            if isinstance(reversal, ReversalPlan | _ProjectedEdit):
                 if isinstance(error, FrameworkIntegrityError) or not isinstance(error, Exception):
                     entry.state = previous
                     raise
@@ -396,6 +489,7 @@ class History:
 
     def clear(self) -> None:
         """Release retained inverse leases and forget both stacks without changing application state."""
+        self._cleared += 1
         if not (self._undoable or self._redoable):
             return
         for entry in (*self._undoable, *self._redoable):
@@ -411,7 +505,16 @@ class History:
         if transaction.has_hook(self):
             message = "this action already used this history; only one history operation is allowed"
             raise HistoryError(message)
-        transaction.after_commit(callback, key=self)
+        cleared = self._cleared
+
+        def committed(commit: TransactionCommit) -> None:
+            if cleared == self._cleared and commit.context.kind not in {
+                TransactionPurpose.UNDO,
+                TransactionPurpose.REDO,
+            }:
+                callback(commit)
+
+        transaction.after_commit(committed, key=self)
 
     def _push(self, entry: HistoryEntry) -> None:
         if isinstance(entry.reversal, RetainsHistory):
@@ -504,6 +607,7 @@ __all__ = [
     "HistoryEntrySnapshot",
     "HistoryEntryState",
     "HistoryError",
+    "HistoryRecorder",
     "HistoryResult",
     "HistoryResultStatus",
     "HistorySnapshot",

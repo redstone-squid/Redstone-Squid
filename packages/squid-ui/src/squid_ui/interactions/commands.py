@@ -10,7 +10,7 @@ from squid_ui.interactions.guards import Guard
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition
 
 if TYPE_CHECKING:
-    from squid_ui.runtime.histories import History
+    from squid_ui.runtime.histories import HistoryRecorder
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,7 +51,7 @@ type CommandLike[EventT] = Command[EventT] | Callable[[EventT], Awaitable[None]]
 @dataclass(frozen=True, slots=True)
 class _Recorded[EventT: ActionEventView[Any]](_HandlerComposition):
     handler: Callable[[EventT], Awaitable[None]]
-    history: History
+    history: HistoryRecorder
     label: TextLike
 
     @override
@@ -71,7 +71,7 @@ def command[EventT: ActionEventView[Any]](
     mode: ActionMode = ActionMode.EXCLUSIVE,
     guard: Guard | None = None,
     busy: BusySpec | None = None,
-    record: History | None = None,
+    record: HistoryRecorder | None = None,
     label: TextLike | None = None,
 ) -> Command[EventT]:
     """Bind policy once for a control a component will render.

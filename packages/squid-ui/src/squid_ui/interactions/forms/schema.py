@@ -20,7 +20,7 @@ from squid_ui.interactions.forms.fields import (
 )
 
 if TYPE_CHECKING:
-    from squid_ui.runtime.histories import History
+    from squid_ui.runtime.histories import HistoryRecorder
 
 
 @dataclass(frozen=True, slots=True, init=False)
@@ -274,7 +274,7 @@ class FormBinding[ContextT = object]:
     spec: FormSpec[ContextT]
     """A presentable spec: one with ``on_submit``."""
     label: TextLike = ""
-    record: History | None = None
+    record: HistoryRecorder | None = None
 
     unavailable: TextLike | None = None
     """Reject a rebased submission with this notice if its current binding disappeared.

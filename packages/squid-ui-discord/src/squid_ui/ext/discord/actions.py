@@ -25,7 +25,7 @@ from squid_ui.runtime.continuations import PostCommitOperation
 
 if TYPE_CHECKING:
     from squid_ui.ext.discord.messages.root import AnyMessageRoot
-    from squid_ui.runtime.histories import History
+    from squid_ui.runtime.histories import HistoryRecorder
 
 
 class ActionResponder:
@@ -74,7 +74,7 @@ class ActionResponder:
         on_submit: SubmitHandler | None = None,
         mode: ActionMode | None = None,
         label: TextLike = "",
-        record: History | None = None,
+        record: HistoryRecorder | None = None,
     ) -> None:
         """Present a portable form and route its submission back through this mount."""
         spec = FormSpec.of(form, on_submit=on_submit, mode=mode)
@@ -96,7 +96,7 @@ class ActionResponder:
         key: str,
         generation: int,
         label: TextLike,
-        record: History | None,
+        record: HistoryRecorder | None,
         *,
         unavailable: TextLike | None = None,
     ) -> discord.ui.Modal:
@@ -147,7 +147,7 @@ class ActionResponder:
         generation: int,
         actor_id: int,
         label: TextLike,
-        record: History | None,
+        record: HistoryRecorder | None,
         unavailable: TextLike | None = None,
     ) -> None:
         """Render validation errors with a button that reopens the attempted form.

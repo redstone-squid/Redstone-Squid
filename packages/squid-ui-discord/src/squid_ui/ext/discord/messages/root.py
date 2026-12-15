@@ -68,7 +68,7 @@ from squid_ui.profiling import (
     TraceStatus,
 )
 from squid_ui.runtime.definition import Component
-from squid_ui.runtime.histories import History
+from squid_ui.runtime.histories import HistoryRecorder
 from squid_ui.runtime.owner import ComponentRuntime
 
 logger = logging.getLogger(__name__)
@@ -596,7 +596,7 @@ class MessageRoot[
         mode: ActionMode = ActionMode.EXCLUSIVE,
         generation: int | None = None,
         label: TextLike = "",
-        record: History | None = None,
+        record: HistoryRecorder | None = None,
         unavailable: TextLike | None = None,
     ) -> None:
         """Route a modal submission through the same stale, action-policy, access, and flush funnel.

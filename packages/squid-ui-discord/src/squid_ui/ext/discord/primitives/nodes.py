@@ -39,7 +39,7 @@ if TYPE_CHECKING:
     from squid_ui.authoring.presentations import Correspondence
     from squid_ui.authoring.presentations import Fidelity as PresentationFidelity
     from squid_ui.ext.discord.planning.native_extensions import NativeComposition
-    from squid_ui.runtime.histories import History
+    from squid_ui.runtime.histories import HistoryRecorder
 
 
 class DiscordValue(NativeValue):
@@ -177,7 +177,7 @@ class Button[ContextT = object](DiscordNode[DiscordTarget, ContextT]):
     mode: ActionMode = ActionMode.EXCLUSIVE
     guard: Guard | None = None
     busy: BusySpec | None = None
-    record: History | None = None
+    record: HistoryRecorder | None = None
     """Enter this press in history under `label` before `on_click` runs."""
 
 

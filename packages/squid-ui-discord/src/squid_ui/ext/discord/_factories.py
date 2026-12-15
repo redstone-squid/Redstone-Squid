@@ -43,7 +43,7 @@ from squid_ui.interactions.guards import Guard
 from squid_ui.palette import ActionStyle
 
 if TYPE_CHECKING:
-    from squid_ui.runtime.histories import History
+    from squid_ui.runtime.histories import HistoryRecorder
 
 type Conditional[ValueT] = ValueT | Literal[False] | None
 type Control[ContextT = object] = LinkButton | PremiumButton | Button[ContextT] | RoutedButton | RawItem
@@ -103,7 +103,7 @@ def button[ContextT = object](
     mode: ActionMode = ActionMode.EXCLUSIVE,
     guard: Guard | None = None,
     busy: BusySpec | None = None,
-    record: History | None = None,
+    record: HistoryRecorder | None = None,
 ) -> Button[ContextT]:
     """Build an exact dispatchable button."""
     label = None if label is None else TextExpression(label)

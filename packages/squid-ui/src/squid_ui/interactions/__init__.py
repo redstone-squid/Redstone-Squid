@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from squid_ui.interactions.scope import InteractionScope, Invocation
     from squid_ui.layout import ElementRef
     from squid_ui.runtime.continuations import PostCommitOperation
-    from squid_ui.runtime.histories import History
+    from squid_ui.runtime.histories import HistoryRecorder
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,7 +93,7 @@ class ActionResponder(Protocol):
         on_submit: SubmitHandler[Any] | None = None,
         mode: ActionMode | None = None,
         label: TextLike = "",
-        record: History | None = None,
+        record: HistoryRecorder | None = None,
     ) -> None: ...
 
     def invalidate(self) -> None: ...
@@ -243,7 +243,7 @@ class ActionEvent[ContextT = object]:
         on_submit: SubmitHandler[Any] | None = None,
         mode: ActionMode | None = None,
         label: TextLike = "",
-        record: History | None = None,
+        record: HistoryRecorder | None = None,
     ) -> None:
         """Present a portable form through the dispatching frontend."""
         if self._invocation is not None:
@@ -427,7 +427,7 @@ class ActionBinding[EventT: ActionEvent[Any] = Any]:
     """Interim presentation requested for a slow handler."""
     label: TextLike = ""
     """Control label also used for framework-created history entries."""
-    record: History | None = None
+    record: HistoryRecorder | None = None
     """History this action enters itself into, under `label`, before the handler runs."""
 
     def routed(self, values: tuple[str, ...]) -> ActionBinding[Any] | None:

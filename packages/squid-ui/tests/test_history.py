@@ -60,10 +60,14 @@ def test_one_entry_captures_the_whole_committed_action() -> None:
 async def test_undo_preserves_unrelated_later_work() -> None:
     subject, workspace = panel()
     initial_selection = workspace.selected
+
+    def restore(selection: int | None) -> None:
+        workspace.selected = selection
+
+    edits = subject.history.project(read=lambda: workspace.selected, restore=restore)
     with transaction() as tx:
-        subject.history.record(tx, "select")
+        edits.record(tx, "select")
         workspace.selected = 7
-    with transaction():
         subject.page = 4
 
     result = await subject.history.undo()
@@ -71,7 +75,12 @@ async def test_undo_preserves_unrelated_later_work() -> None:
     assert result.status is HistoryResultStatus.APPLIED
     assert workspace.selected == initial_selection
     assert subject.page == 4
-    assert subject.history.can_redo
+    with transaction() as tx:
+        edits.record(tx, "navigate")
+        subject.page = 5
+    assert (await subject.history.redo()).applied
+    assert workspace.selected == 7
+    assert subject.page == 5
 
 
 async def test_later_same_target_write_conflicts_without_clobbering() -> None:

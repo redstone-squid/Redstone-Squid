@@ -61,7 +61,7 @@ from squid_ui.target_types import Renderable, RenderTarget, Structure
 if TYPE_CHECKING:
     from squid_ui.layout import LayoutContext
     from squid_ui.runtime.definition import Component
-    from squid_ui.runtime.histories import History
+    from squid_ui.runtime.histories import HistoryRecorder
 
 
 class ControlOverflow(StrEnum):
@@ -611,7 +611,7 @@ class FormTrigger[ContextT = object](Adaptable[RenderTarget, ContextT]):
     emphasis: Emphasis = Emphasis.NORMAL
     guard: Guard | None = None
     """Admission for the press that opens the form; the submission is not re-admitted."""
-    record: History | None = None
+    record: HistoryRecorder | None = None
     """History the successful submission enters under this trigger's label."""
     unavailable: TextLike | None = None
     """Reject a submission with this notice once a newer render has dropped the trigger.
@@ -651,7 +651,7 @@ class Action(Generic[ActionContextT]):  # noqa: UP046 - a portable action also a
     """Whether this press may execute now. `available` is the render-time question."""
     busy: BusySpec | None = None
     """Interim presentation requested while a slow handler runs."""
-    record: History | None = None
+    record: HistoryRecorder | None = None
     """History this press enters itself into, under `label`, before `on_trigger` runs."""
 
 

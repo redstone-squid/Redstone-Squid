@@ -43,7 +43,7 @@ from squid_ui.planning.structure import disclosure_state
 from squid_ui.presentation_state import PresentationState
 
 if TYPE_CHECKING:
-    from squid_ui.runtime.histories import History
+    from squid_ui.runtime.histories import HistoryRecorder
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,7 +64,7 @@ class PresentForm[ContextT = object](_HandlerComposition):
     """A presentable spec, which carries the submission handler and action mode."""
     key: str
     label: TextLike
-    record: History | None
+    record: HistoryRecorder | None
 
     @override
     def _bind_handlers(self, binder: _HandlerBinder) -> Self:

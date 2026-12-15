@@ -1,6 +1,6 @@
 """Mount a state machine and bind controls to its reactive state."""
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, overload, override
 
@@ -31,6 +31,7 @@ from squid_ui.interactions.ownership import Controlled
 from squid_ui.pages import PageEvent
 from squid_ui.palette import Role
 from squid_ui.runtime.definition import Component
+from squid_ui.runtime.histories import History, HistoryRecorder
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets.drivers.contracts import (
     _MISSING_INITIAL_STATE,
@@ -95,6 +96,32 @@ class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
         self.on_change = on_change
         self.handlers = dict(handlers or {})
         self.finish_actions = frozenset(finish_actions)
+        self._tracking: tuple[HistoryRecorder, TextLike] | None = None
+
+    def track[T](
+        self,
+        history: History,
+        *,
+        label: TextLike,
+        select: Callable[[StateT], T],
+        restore: Callable[[StateT, T], StateT],
+        enabled: Callable[[], bool] | None = None,
+    ) -> HistoryRecorder:
+        """Track selected machine values and return the recorder for edits outside this driver.
+
+        Attach once during setup. Restoration uses the current state and bypasses
+        transition handlers, so navigation and saved baselines can stay intact.
+        """
+        if self._tracking is not None:
+            message = "this driver already tracks edits"
+            raise ValueError(message)
+
+        def restore_values(values: T) -> None:
+            self.machine_state = restore(self.machine_state, values)
+
+        recorder = history.project(read=lambda: select(self.machine_state), restore=restore_values, enabled=enabled)
+        self._tracking = recorder, label
+        return recorder
 
     @property
     def machine(self) -> StateMachine[StateT, RenderTargetT, ContextT]:
@@ -119,6 +146,9 @@ class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
         """Apply an interaction, notify handlers, and finish if configured."""
         previous = self.machine_state
         current = self.machine.transition(previous, action_name, values=values, submitted=submitted)
+        if self._tracking is not None:
+            recorder, label = self._tracking
+            recorder.record(event.transaction, label)
         self.machine_state = current
         transition_event = TransitionEvent(event, action_name, previous, current, values, submitted)
         if self.on_change is not None:
