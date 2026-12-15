@@ -28,7 +28,7 @@ from squid_reactivity.transactions import ConflictDetail
 if TYPE_CHECKING:
     # `loro` is an optional backend imported lazily inside the engines, so its types are
     # only available to the checker.
-    from loro import LoroDoc, LoroValue
+    from loro import Frontiers, LoroDoc, LoroValue
 from squid_replication.document import (
     ReplicationBackendIntegrityError,
     ReplicationCorruptUpdateError,
@@ -1602,7 +1602,8 @@ class LoroEngine:
                 # The diff addresses positions at the original action's end.
                 # Apply it there on a fresh peer, then merge by CRDT identity
                 # so intervening insertions cannot shift the deletion target.
-                branch = self.doc.fork_at(after)
+                branch = self._fork_at(after)
+                branch.set_detached_editing(True)
                 base = branch.oplog_vv
                 branch.apply_diff(filtered)
                 branch.commit()
@@ -1612,6 +1613,13 @@ class LoroEngine:
                 return ConflictDetail("replicated:loro:expired", _lineage_from_frontier(token.before), 0)
             raise
         return LoroDocumentInverse(tuple(inverse), text_update, tuple(sorted(text_paths)))
+
+    def _fork_at(self, frontier: Frontiers) -> LoroDoc:
+        # Loro cannot fork_at on shallow documents. Checking out a retained
+        # frontier on an isolated fork works across compaction.
+        branch = self.doc.fork()
+        branch.checkout(frontier)
+        return branch
 
     def _authority_conflict(
         self,
@@ -1640,7 +1648,7 @@ class LoroEngine:
                 )
         return None
 
-    def _tree_inverse_conflict(self, edits: list[LoroOperation], after: Any) -> ConflictDetail | None:
+    def _tree_inverse_conflict(self, edits: list[LoroOperation], after: Frontiers) -> ConflictDetail | None:
         # A parent retains its move authority when a peer changes its metadata
         # or adds a child. Undoing its creation would silently delete those edits.
         original = None
@@ -1654,7 +1662,7 @@ class LoroEngine:
             conflict = ConflictDetail(f"replicated:{path}:{node_id}", expected, actual)
             if edit.kind == "tree_delete":
                 if original is None:
-                    original = self.doc.fork_at(after)
+                    original = self._fork_at(after)
                 previous = original.get_tree(root)
                 current = self.doc.get_tree(root)
                 target = _tree_lookup(current, node_id)
