@@ -91,7 +91,12 @@ class Lifetime:
 
     @property
     def closed(self) -> bool:
-        return self.root.finished if self.root is not None else self.closing
+        node: Lifetime | None = self
+        while node is not None:
+            if node.closing or (node.root is not None and node.root.finished):
+                return True
+            node = node.parent
+        return False
 
     def scope_owner(self) -> Scope[Any, Any] | None:
         node: Lifetime | None = self

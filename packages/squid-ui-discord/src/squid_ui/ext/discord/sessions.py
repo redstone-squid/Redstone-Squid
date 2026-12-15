@@ -527,7 +527,7 @@ class Session:
             return Opened(self, result)
 
     def _accepts_attachment(self, parent: MessageRoot) -> bool:
-        return not (self.root.finished or parent not in self._attachments or parent.finished)
+        return parent in self._attachments and not parent._lifetime.closed
 
     @asynccontextmanager
     async def _deliver_attachment(
@@ -543,8 +543,10 @@ class Session:
                 yield Rejected((self.snapshot,), RejectionReason.SESSION_FINISHED)
                 return
             parent._lifetime.check_adoption(message_root._lifetime)
-            async with self._deliver(message_root, message_destination) as result:
-                if isinstance(result, Delivered) and not self._accepts_attachment(parent):
+            async with self._deliver(message_root, message_destination, parent=parent) as result:
+                if isinstance(result, Delivered) and (
+                    message_root._lifetime.closed or not self._accepts_attachment(parent)
+                ):
                     yield Rejected((self.snapshot,), RejectionReason.SESSION_FINISHED)
                 else:
                     yield result
@@ -554,25 +556,38 @@ class Session:
         if len(set(roots)) != len(roots) or any(root._lifetime.session is not None for root in roots):
             message = "message root already belongs to a session"
             raise ValueError(message)
+        host = self._manager.defaults.execution_host or self.root.config.execution_host
+        for root in roots:
+            scope = root._lifetime.scope_owner()
+            if scope is not None and scope.runtime.sessions is not self._manager:
+                message = "message root belongs to a different application scope"
+                raise ValueError(message)
+            if host is not None and root.config.execution_host is not None and host is not root.config.execution_host:
+                message = "message root belongs to a different execution host"
+                raise ValueError(message)
         for root in roots:
             root._lifetime.session = self
 
     @asynccontextmanager
-    async def _deliver(self, root: MessageRoot, destination: MessageDestination) -> AsyncGenerator[SendResult]:
+    async def _deliver(
+        self, root: MessageRoot, destination: MessageDestination, *, parent: MessageRoot | None = None
+    ) -> AsyncGenerator[SendResult]:
         """Expose session facts during the first render and own delivery until registration."""
         manager = self._manager
         if manager._lifetime.closed:
             message = "cannot deliver into a closed session manager"
             raise RuntimeError(message)
-        if root.finished:
+        if root._lifetime.closed:
             yield Abandoned()
             return
         self._claim(root)
-        adopt = root._lifetime.parent is None and root is self.root
+        adopt = root._lifetime.parent is None
         generation = root.generation
         try:
             if adopt:
-                manager._lifetime.adopt(root._lifetime)
+                # Shutdown must also wait for a child whose first send is in flight.
+                owner = manager._lifetime if parent is None else parent._lifetime
+                owner.adopt(root._lifetime)
             yield await root.send(destination)
         finally:
             registered = self in manager._sessions if root is self.root else root in self._attachments
@@ -875,13 +890,13 @@ class SessionManager:
         return next((session for session in self._sessions if session.id == session_id), None)
 
     async def close(self, key: Hashable, *, disable: bool = True) -> None:
-        """End every session under ``key``, reporting failures after all attempts."""
+        """End sessions active under key now. Use session.wait() for a prior closure."""
         await Lifetime.finish_roots(
             tuple(session.root for session in self.get(key)), disable=disable, reason=CloseReason.CLOSED
         )
 
     async def close_all(self, *, disable: bool = True, reason: CloseReason = CloseReason.CLOSED) -> None:
-        """Request closure of every session, then await their collected results."""
+        """Close the current active sessions and await their results. Already closing sessions are unregistered."""
         await Lifetime.finish_roots(tuple(session.root for session in self._sessions), disable=disable, reason=reason)
 
     def active(self) -> Iterator[Session]:
@@ -971,13 +986,13 @@ class SessionManager:
             # Hold the same lock as join() from the authoritative quota check through
             # external persistence and registration to avoid granting the last seat twice.
             async with self._member_lock(actor_id) if actor_id is not None else nullcontext():
-                if message_root.finished or self._lifetime.closed:
+                if message_root._lifetime.closed or self._lifetime.closed:
                     return Rejected(snapshots, RejectionReason.SESSION_FINISHED)
                 if actor_id is not None and newcomer._quota_reached(actor_id, excluding=victims):
                     return Rejected(snapshots, RejectionReason.QUOTA_REACHED)
                 if before_registration is not None:
                     await before_registration(newcomer, result, decision.victims)
-                    if message_root.finished or self._lifetime.closed:
+                    if message_root._lifetime.closed or self._lifetime.closed:
                         return Rejected(snapshots, RejectionReason.SESSION_FINISHED)
                 self._register(newcomer)
 
