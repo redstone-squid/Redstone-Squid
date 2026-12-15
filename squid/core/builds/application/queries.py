@@ -23,10 +23,9 @@ from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.timing import ENTRANCE_TIMINGS, EXTENDER_TIMINGS, TimingConvention
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.history import BuildPublication, HistoryActor, PublicBuildRevision
-from squid.core.builds.models import Build, BuildLink, Entrance
+from squid.core.builds.models import Build, Entrance
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
-from squid.core.media.application.build_media import PublicBuildLinks as PublicBuildLinks
 from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application import PermissionService
@@ -416,8 +415,6 @@ class BuildQueries(Protocol):
 
     async def get_public_summaries(self, build_ids: Sequence[int]) -> Sequence[PublicBuildSummary]: ...
 
-    async def get_public_links(self, build_id: int) -> Sequence[BuildLink]: ...
-
     async def list_page(
         self,
         *,
@@ -637,11 +634,6 @@ class BuildQueryService:
             if identifier not in builds:
                 raise BuildNotFoundError(identifier)
         return builds[build_id], builds[other_id]
-
-    async def get_public_links(self, build_id: int) -> PublicBuildLinks:
-        """Return the links of an approved build; any other build has none."""
-        async with self._uow_factory() as uow:
-            return PublicBuildLinks(build_id, tuple(await uow.build_queries.get_public_links(build_id)))
 
     async def list_page(
         self,

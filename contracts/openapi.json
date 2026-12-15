@@ -75684,12 +75684,15 @@
               }
             ]
           },
-          "holder_media": {
-            "items": {
-              "$ref": "#/components/schemas/BuildMedia"
-            },
-            "type": "array",
-            "default": []
+          "holder": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BuildDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

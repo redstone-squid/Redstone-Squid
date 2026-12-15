@@ -195,6 +195,7 @@ async def export_records(
     opt=contract(cli=transport_only()),
 )
 async def get_record(
+    request: Request,
     record_id: FromPath[int],
     records: PublicRecords,
     application: Application,
@@ -212,7 +213,7 @@ async def get_record(
     detail = await records.get(record_id, version=version, at=at, as_published_at=as_published_at)
     if detail is None:
         raise RecordNotFoundError(record_id)
-    return await BrowserViews(application, caller).record(detail, version)
+    return await BrowserViews(application, caller).record(detail, version, request)
 
 
 @get(

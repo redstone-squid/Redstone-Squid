@@ -351,16 +351,6 @@ class PostgresBuildQueries:
             )
         ).all()
 
-    async def get_public_links(self, build_id: int) -> Sequence[BuildLink]:
-        return (
-            await self._active_session().scalars(
-                select(BuildLink)
-                .options(joinedload(BuildLink.mirror))
-                .join(Build, Build.id == BuildLink.build_id)
-                .where(BuildLink.build_id == build_id, Build.submission_status == BuildStatus.APPROVED)
-            )
-        ).all()
-
     async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]:
         by_id = await self._summaries(build_ids, approved_only=True)
         return tuple(PublicBuildMention.from_summary(by_id[id].summary) for id in build_ids if id in by_id)

@@ -4401,7 +4401,7 @@ export type RecordView = {
     range_query_id?: number | null;
     opening_regions?: OpeningRegions | null;
     contenders?: CategorySearch | null;
-    holder_media?: Array<BuildMedia>;
+    holder?: BuildDetail | null;
 };
 
 /**

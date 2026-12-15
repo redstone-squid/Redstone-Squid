@@ -19,7 +19,7 @@ from squid.core.builds.domain import BuildCategory
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.baseline import BaselineRestriction, baseline_search_option
-from squid.core.media.application.build_media import GalleryBuild, PublishedMediaItem
+from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.notifications.domain import RecordSubscriptionFilter, SubscriptionKind, SubscriptionTarget, TagPredicate
 from squid.core.permissions.domain.catalogue import (
     BUILD_SCHEMATIC_DOWNLOAD_PRIVATE,
@@ -59,8 +59,8 @@ class SubmissionView(SubmissionDetail):
 
 @dataclass(frozen=True)
 class RecordView(PublicRecordDetail):
-    holder_media: tuple[BuildMedia, ...] = ()
-    """The gallery of the record's holder, empty when the record has several holders or none."""
+    holder: BuildDetail | None = None
+    """The sole holder's build page; null for frontier records and records with several holders or none."""
 
 
 @dataclass(frozen=True)
@@ -228,7 +228,7 @@ class BrowserViews:
             )
         return detail
 
-    async def _gallery(self, build: GalleryBuild) -> list[PublishedMediaItem]:
+    async def _gallery(self, build: Build) -> list[PublishedMediaItem]:
         """Return retained uploads and linked media, or only linked media without the media service."""
         if media := self.application.published_build_media:
             return await media.gallery(build)
@@ -242,12 +242,12 @@ class BrowserViews:
         )
         return SubmissionView(**{field.name: getattr(detail, field.name) for field in fields(detail)}, build=reviewed)
 
-    async def record(self, detail: PublicRecordDetail, version: str) -> RecordView:
-        """Add the sole holder's gallery and the viewer's follow of the record in the `version` scope."""
+    async def record(self, detail: PublicRecordDetail, version: str, request: Request) -> RecordView:
+        """Add the sole holder's build page and the viewer's follow of the record in the `version` scope."""
         view = RecordView(**{field.name: getattr(detail, field.name) for field in fields(detail) if field.init})
-        if len(detail.holder_builds) == 1:
-            holder = await self.application.build_queries.get_public_links(detail.holder_builds[0].id)
-            view = replace(view, holder_media=tuple(BuildMedia.from_item(item) for item in await self._gallery(holder)))
+        if len(detail.holder_builds) == 1 and detail.frontier is None:
+            build = await self.application.build_queries.get_public(detail.holder_builds[0].id)
+            view = replace(view, holder=await self.build(build, request))
         if self.account_id is None:
             return view
         sub = await self.application.viewer_queries.subscription(

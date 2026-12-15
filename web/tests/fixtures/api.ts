@@ -316,7 +316,7 @@ const recordDetail: RecordView = {
   ...pick(records[0], ["category_id", "metrics"]),
   release: null,
   holder_builds: [builds[0]],
-  holder_media: detail.media,
+  holder: detail,
   changed_at: frozenDate,
 };
 const fastestDoorRecord: RecordView = {
@@ -331,9 +331,12 @@ const expandableRecord: RecordView = {
   record_id: 33,
   catalogue_name: fixtureName("Smallest 6×3 door"),
   criterion: "smallest",
-  holder_media: [
-    { kind: "image", url: "https://media.fixture.invalid/build-1-alt.png", alt: "Door open" },
-  ],
+  holder: {
+    ...detail,
+    media: [
+      { kind: "image", url: "https://media.fixture.invalid/build-1-alt.png", alt: "Door open" },
+    ],
+  },
   holder_builds: [
     {
       ...builds[0],

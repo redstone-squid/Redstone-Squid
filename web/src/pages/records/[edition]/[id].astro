@@ -35,13 +35,13 @@ if (`/records/${Astro.params.edition ?? ""}/${Astro.params.id ?? ""}` !== path) 
     headers: { Location: destination.from(Astro.url), "Cache-Control": "no-store" },
   });
 }
-const holder = record.holder_builds.length === 1 ? record.holder_builds[0] : undefined;
 const details = record.catalogue_name.formal.second_line ?? record.catalogue_name.formal.first_line;
 const creators = formatList(
   uniq(record.holder_builds.flatMap((build) => build.creators.map((creator) => creator.name))),
 );
 const attribution = creators ? m.recordShareAttribution({ creators }) : undefined;
-const media = (record.holder_media ?? []).filter((item) => galleryItem(item) !== null);
+const holder = record.holder ?? undefined;
+const media = (holder?.media ?? []).filter((item) => galleryItem(item) !== null);
 const mediaBuild =
   holder && media.length > 0
     ? {

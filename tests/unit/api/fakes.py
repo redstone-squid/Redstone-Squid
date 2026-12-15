@@ -27,7 +27,7 @@ from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.auth.application.web import WebSessionService
 from squid.core.auth.impersonation import ImpersonationService
 from squid.core.builds.application import BuildCompatibilityService, BuildService
-from squid.core.builds.application.queries import BuildListSort, PublicBuildLinks, PublicBuildSummary
+from squid.core.builds.application.queries import BuildListSort, PublicBuildSummary
 from squid.core.builds.application.tag_review import TagReview
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildListFilters, BuildSpec, Info
 from squid.core.builds.domain.models import BuildStatus
@@ -307,10 +307,6 @@ class MockBuildQueries(BuildQueryFake):
     @override
     async def get_public(self, build_id: int) -> Build:
         raise BuildNotFoundError(build_id)
-
-    @override
-    async def get_public_links(self, build_id: int) -> PublicBuildLinks:
-        return PublicBuildLinks(build_id, ())
 
     @override
     async def get_many(self, build_ids: Sequence[int]) -> list[Build]:

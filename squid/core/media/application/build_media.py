@@ -1,6 +1,6 @@
 """Read the ready media outputs attached to approved builds."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Literal, Protocol
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -8,23 +8,11 @@ from uuid import UUID
 from squid.core.artifacts import ArtifactStore
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import PublicBuildPreview
-from squid.core.builds.models import Build, BuildLink
+from squid.core.builds.models import Build
 from squid.core.media.domain import VideoEmbed
 from squid.core.media.domain.models import IMAGE_CONTENT_TYPES
 from squid.core.media.models import MediaArtifactRecord
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
-
-
-@dataclass(frozen=True, slots=True)
-class PublicBuildLinks:
-    """An approved build's links: enough to show its gallery without loading the whole build."""
-
-    id: int
-    links: tuple[BuildLink, ...]
-    submission_status: BuildStatus = field(default=BuildStatus.APPROVED, init=False)
-
-
-type GalleryBuild = Build | PublicBuildLinks
 
 
 class PublishedMediaRepository(Protocol):
@@ -83,7 +71,7 @@ class PublishedMediaItem:
         )
 
     @classmethod
-    def linked(cls, build: GalleryBuild) -> list[PublishedMediaItem]:
+    def linked(cls, build: Build) -> list[PublishedMediaItem]:
         approved = build.submission_status is BuildStatus.APPROVED
         items: list[PublishedMediaItem] = [
             cls(
@@ -159,7 +147,7 @@ class PublishedBuildMedia:
         async with self._uow_factory() as uow:
             return await uow.media_jobs.published_outputs(build_id, upload_id=upload_id, approved_only=not unreviewed)
 
-    async def gallery(self, build: GalleryBuild) -> list[PublishedMediaItem]:
+    async def gallery(self, build: Build) -> list[PublishedMediaItem]:
         """Return retained uploads and linked media for a build the viewer can see."""
         approved = build.submission_status is BuildStatus.APPROVED
         items: list[PublishedMediaItem] = []
