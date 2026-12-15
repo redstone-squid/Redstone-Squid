@@ -13,17 +13,21 @@ from squid_i18n.errors import CatalogError
 
 def distributions(root: Path) -> list[tuple[Path, Path]]:
     """Locate application and workspace resources using their distribution boundaries."""
-    owners = [(root / "squid", root / "squid" / "locales")]
-    for manifest in sorted((root / "packages").glob("*/pyproject.toml")):
+    sources = {root / "squid"}
+    for manifest in (*root.glob("pyproject.toml"), *(root / "packages").glob("*/pyproject.toml")):
         metadata = tomllib.loads(manifest.read_text(encoding="utf-8"))
-        name = metadata["project"]["name"]
-        if name == "squid-i18n":
+        name = metadata.get("project", {}).get("name")
+        if not name or name == "squid-i18n":
             continue
         build = metadata.get("tool", {}).get("uv", {}).get("build-backend", {})
-        module = build.get("module-name", name.replace("-", "_"))
-        source = manifest.parent / build.get("module-root", "src") / module.replace(".", "/")
-        owners.append((source, source / "locales"))
-    return owners
+        modules = build.get("module-name", name.replace("-", "_"))
+        for module in [modules] if isinstance(modules, str) else modules:
+            path = module.replace(".", "/")
+            source = manifest.parent / build.get("module-root", "src") / path
+            if "module-root" not in build and not source.is_dir():
+                source = manifest.parent / path
+            sources.add(source)
+    return [(source, source / "locales") for source in sorted(sources) if source.is_dir()]
 
 
 def run(command: str, root: Path, locale: str | None = None, *, fix: bool = False) -> None:
@@ -44,7 +48,11 @@ def run(command: str, root: Path, locale: str | None = None, *, fix: bool = Fals
             continue
         english = locales / "en"
         supplemental = tuple(path.read_text() for path in sorted(english.glob("*.ftl")) if path.name != "messages.ftl")
-        source = english_catalog(found, supplemental)
+        try:
+            source = english_catalog(found, supplemental)
+        except CatalogError as error:
+            msg = f"{english}: {error}"
+            raise CatalogError(msg) from error
         catalog = english / "messages.ftl"
         if not catalog.exists() or catalog.read_text() != source:
             if command == "check" and not fix:
@@ -64,7 +72,11 @@ def run(command: str, root: Path, locale: str | None = None, *, fix: bool = Fals
             if not files:
                 continue
             resources = tuple(path.read_text() for path in files)
-            validate(directory.name, resources, (item.declaration for item in found))
+            try:
+                validate(directory.name, resources, (item.declaration for item in found))
+            except CatalogError as error:
+                msg = f"{directory}: {error}"
+                raise CatalogError(msg) from error
 
 
 def main() -> None:
