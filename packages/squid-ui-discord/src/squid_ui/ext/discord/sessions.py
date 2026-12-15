@@ -549,6 +549,14 @@ class Session:
                 else:
                     yield result
 
+    def _claim(self, *roots: MessageRoot) -> None:
+        """Reserve mounts across managers, including while their first delivery awaits."""
+        if len(set(roots)) != len(roots) or any(root._lifetime.session is not None for root in roots):
+            message = "message root already belongs to a session"
+            raise ValueError(message)
+        for root in roots:
+            root._lifetime.session = self
+
     @asynccontextmanager
     async def _deliver(self, root: MessageRoot, destination: MessageDestination) -> AsyncGenerator[SendResult]:
         """Expose session facts during the first render and own delivery until registration."""
@@ -556,30 +564,28 @@ class Session:
         if manager._lifetime.closed:
             message = "cannot deliver into a closed session manager"
             raise RuntimeError(message)
-        owner = root._lifetime.parent
-        if manager.session_for(root) is not None or (owner is not None and owner.root is None and owner.scope is None):
-            message = "message root already belongs to a session"
-            raise ValueError(message)
         if root.finished:
             yield Abandoned()
             return
-        claimed = owner is None and root is self.root
-        if claimed:
-            manager._lifetime.adopt(root._lifetime)
-        manager._index_root(self, root)
+        self._claim(root)
+        adopt = root._lifetime.parent is None and root is self.root
         generation = root.generation
         try:
+            if adopt:
+                manager._lifetime.adopt(root._lifetime)
             yield await root.send(destination)
         finally:
             registered = self in manager._sessions if root is self.root else root in self._attachments
             if not registered:
-                manager._unindex_root(self, root)
-                if root.generation != generation and not root.finished:
-                    # Cancellation and action rollback must not strand a delivered panel.
-                    with anyio.CancelScope(shield=True):
-                        await cleanup_outside_action(partial(root.finish, wait=False), root.config.execution_host)
-                elif claimed and not root.finished:
-                    root._lifetime.detach()
+                try:
+                    if root.generation != generation and not root.finished:
+                        # Cancellation and action rollback must not strand a delivered panel.
+                        with anyio.CancelScope(shield=True):
+                            await cleanup_outside_action(partial(root.finish, wait=False), root.config.execution_host)
+                    elif adopt and not root.finished:
+                        root._lifetime.detach()
+                finally:
+                    root._lifetime.session = None
 
     async def join(
         self,
@@ -678,17 +684,17 @@ class Session:
             raise ValueError(message)
         parent._lifetime.adopt(message_root._lifetime)
         self._attachments[message_root] = actor_id
-        self._manager._index_root(self, message_root)
         message_root._on_finishing(self._message_root_finishing)
 
     def _message_root_finishing(self, message_root: MessageRoot) -> None:
+        # Descendants stay claimed until they each accept shutdown.
+        message_root._lifetime.session = None
         if message_root not in self._attachments:
             return
         if message_root is self.root:
             self._manager._forget(self)
         else:
             for root in (message_root, *message_root._lifetime.roots()):
-                self._manager._unindex_root(self, root)
                 self._attachments.pop(root, None)
 
 
@@ -699,7 +705,6 @@ class SessionManager:
         self.defaults = defaults
         self._lifetime = Lifetime()
         self._by_key: dict[Hashable, list[Session]] = {}
-        self._by_root: dict[MessageRoot, Session] = {}
         self._sessions: dict[Session, None] = {}
         self._locks: dict[Hashable, asyncio.Lock] = {}
         self._waiting: dict[Hashable, int] = {}
@@ -825,6 +830,7 @@ class SessionManager:
             quota=quota,
             domain=domain,
         )
+        session._claim(root, *(child for child, _, _ in attachments))
         self._register(session)
         for message_root, parent, message_root_actor_id in attachments:
             session._attach_existing(message_root, parent=parent, actor_id=message_root_actor_id)
@@ -836,7 +842,10 @@ class SessionManager:
 
     def session_for(self, message_root: MessageRoot) -> Session | None:
         """Return the logical session that owns message_root, if this registry knows it."""
-        return self._by_root.get(message_root)
+        session = message_root._lifetime.session
+        if session is None or session._manager is not self or session.root.finished:
+            return None
+        return session
 
     def sessions_for_member(
         self, user_id: int, *, domain: str | None = None, excluding: Collection[Session] = ()
@@ -976,18 +985,10 @@ class SessionManager:
         root = session.root
         if root._lifetime.parent is None:
             self._lifetime.adopt(root._lifetime)
-        self._index_root(session, root)
         root._on_finishing(session._message_root_finishing)
         self._sessions[session] = None
         if session.key is not None:
             self._by_key.setdefault(session.key, []).append(session)
-
-    def _index_root(self, session: Session, message_root: MessageRoot) -> None:
-        self._by_root[message_root] = session
-
-    def _unindex_root(self, session: Session, message_root: MessageRoot) -> None:
-        if self._by_root.get(message_root) is session:
-            del self._by_root[message_root]
 
     def _forget(self, session: Session) -> None:
         self._sessions.pop(session, None)
@@ -997,8 +998,6 @@ class SessionManager:
                 occupants.remove(session)
                 if not occupants:
                     del self._by_key[session.key]
-        for message_root in session.message_roots:
-            self._unindex_root(session, message_root)
 
     @asynccontextmanager
     async def _lock_for(self, key: Hashable) -> AsyncGenerator[None]:

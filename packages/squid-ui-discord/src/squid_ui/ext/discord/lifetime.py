@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from squid_ui.ext.discord.facade import Scope
     from squid_ui.ext.discord.messages.root import AnyMessageRoot
     from squid_ui.ext.discord.runtime import DiscordUIRuntime
+    from squid_ui.ext.discord.sessions import Session
 
 
 class CloseReason(StrEnum):
@@ -82,6 +83,8 @@ class Lifetime:
     def __init__(self, *, root: AnyMessageRoot | None = None, scope: Scope[Any, Any] | None = None) -> None:
         self.root = root
         self.scope = scope
+        # A child presentation may be attached to a session or open its own.
+        self.session: Session | None = None
         self.parent: Lifetime | None = None
         self.children: dict[Lifetime, None] = {}
         self.closing = False
