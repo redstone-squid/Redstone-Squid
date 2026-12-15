@@ -760,8 +760,11 @@ class EntityChoice:
 
 
 def _validate_choices(choices: tuple[Choice, ...], selected: tuple[str, ...], minimum: int, maximum: int) -> None:
-    if not 0 <= minimum <= maximum:
-        message = "choices require valid selection bounds"
+    if any(isinstance(bound, bool) or not isinstance(bound, int) for bound in (minimum, maximum)):
+        message = "choice bounds must be integers"
+        raise TypeError(message)
+    if maximum < 1 or not 0 <= minimum <= maximum:
+        message = "choices require 0 <= minimum <= maximum and a positive maximum"
         raise ValueError(message)
     if len({choice.key for choice in choices}) != len(choices):
         message = "choice keys must be unique"
@@ -844,9 +847,6 @@ class ChoiceWindow[ContextT = object](Group[RenderTarget, ContextT]):
         menu = self.children[-1]
         if menu.rows or not menu.choices or any(not choice.available for choice in menu.choices):
             message = "windowed choices require a flat menu of available options"
-            raise ValueError(message)
-        if menu.maximum < 1:
-            message = "windowed choices require valid selection bounds"
             raise ValueError(message)
         if not menu.retained and menu.minimum > 1:
             message = "windowed commands must allow a single pick on the last page"
