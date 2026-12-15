@@ -527,7 +527,7 @@ class Session:
             return Opened(self, result)
 
     def _accepts_attachment(self, parent: MessageRoot) -> bool:
-        return parent in self._attachments and not parent._lifetime.closed
+        return self in self._manager._sessions and parent in self._attachments and not parent._lifetime.closed
 
     @asynccontextmanager
     async def _deliver_attachment(
@@ -656,7 +656,7 @@ class Session:
 
     def _membership_refusal(self, user_id: int, expect: frozenset[int] | None) -> MembershipResult | None:
         """The two refusals both operations share, checked under the lifecycle lock."""
-        if self.root.finished:
+        if self not in self._manager._sessions or self.root._lifetime.closed:
             return self._membership(user_id, MembershipStatus.SESSION_FINISHED)
         if expect is not None and expect != self._members:
             return self._membership(user_id, MembershipStatus.CONFLICT)
@@ -686,11 +686,14 @@ class Session:
         Closing removes the session from admission bookkeeping. Its root supervises
         child-before-parent cleanup; repeated callers observe that same shutdown.
         """
-        await self.root.finish(disable=disable, wait=wait, reason=reason)
+        # A failed first delivery can be retried on the same root under a new session.
+        if self in self._manager._sessions or self.root.finished:
+            await self.root.finish(disable=disable, wait=wait, reason=reason)
 
     async def wait(self) -> None:
         """Observe session shutdown without initiating it or owning its execution."""
-        await self.root.wait()
+        if self in self._manager._sessions or self.root.finished:
+            await self.root.wait()
 
     def _attach_existing(self, message_root: MessageRoot, *, parent: MessageRoot, actor_id: int | None) -> None:
         """Register a delivered or recovered child and own it until shutdown completes."""
@@ -858,7 +861,11 @@ class SessionManager:
         return tuple(self._by_key.get(key, ()))
 
     def session_for(self, message_root: MessageRoot) -> Session | None:
-        """Return the logical session that owns message_root, if this registry knows it."""
+        """Return the owning session, including read-only access during initial delivery.
+
+        The first render can inspect admission facts. Attaching panels or changing
+        membership requires a registered session.
+        """
         session = message_root._lifetime.session
         if session is None or session._manager is not self or session.root.finished:
             return None
