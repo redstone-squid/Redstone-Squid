@@ -208,7 +208,10 @@ class _QueuedConsumer:
     def _subscribe(self, dependencies: Dependencies) -> None:
         if self._closed:
             return
-        addresses = dependencies.addresses()
+        # A listener created inside a transaction read the committed computed
+        # caches. Follow those same inputs, then register in the caller's scope.
+        with _CURRENT_TRANSACTION.set(None):
+            addresses = dependencies.addresses()
         if addresses != self._subscriptions.committed:
             self._subscriptions.stage(addresses)
             try:
@@ -227,10 +230,9 @@ class _QueuedConsumer:
             try:
                 current = previous is not None and previous.current()
             except Exception:
-                # A computed can switch inputs before validation fails.
-                if previous is not None:
-                    self._subscribe(previous)
-                raise
+                # The reader may handle a failed computed with a fallback.
+                # Let the normal run follow the inputs of whichever branch it takes.
+                current = False
             if self._closed:
                 return
             if recording := _recording():
