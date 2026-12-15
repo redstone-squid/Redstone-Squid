@@ -4,7 +4,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from squid_ui.runtime.services.host import ServiceFailure, UIExecutionHost
-from squid_ui.runtime.services.runs import ManagedService, ServiceRun, _owns_current_activity, _wait_ready
+from squid_ui.runtime.services.runs import (
+    ManagedService,
+    ServiceRun,
+    _owns_current_activity,
+    _shutdown_chain,
+    _wait_ready,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,7 +115,7 @@ class ServiceOwner:
     def _cancel_after_runs(self, dependencies: set[ServiceRun], *, inferred: bool = False) -> None:
         runs = {run for run in self._current.values() if not run._execution.done}
         if dependencies and runs:
-            cycles = {dependency for dependency in dependencies if dependency._depends_on_any(runs)}
+            cycles = {dependency for dependency in dependencies if not runs.isdisjoint(_shutdown_chain((dependency,)))}
             if cycles and not inferred:
                 message = "a service owner cannot wait for itself through its shutdown dependencies"
                 raise ValueError(message)

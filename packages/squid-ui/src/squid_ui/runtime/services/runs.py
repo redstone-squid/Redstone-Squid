@@ -2,8 +2,9 @@
 
 import asyncio
 from abc import ABC, abstractmethod
-from collections.abc import Generator, Iterable
+from collections.abc import Generator, Iterable, Iterator
 from enum import Enum, auto
+from itertools import chain
 from typing import TYPE_CHECKING
 
 from squid_reactivity import Reactive
@@ -148,21 +149,6 @@ class ServiceRun:
         self._started = True
         self._ready.set()
 
-    def _depends_on_any(self, runs: set[ServiceRun]) -> bool:
-        """Whether waiting on this activation would also wait on one of the given runs."""
-        visited: set[ServiceRun] = set()
-        pending: list[ServiceRun] = [self]
-        while pending:
-            run = pending.pop()
-            if run in runs:
-                return True
-            if run not in visited and not run._execution.done:
-                visited.add(run)
-                pending.extend(run._waiting_for)
-                if run._previous is not None:
-                    pending.append(run._previous)
-        return False
-
     def _cancel(self, *, after: Iterable[ServiceRun] = ()) -> None:
         """Stop when all the runs that still need this service have finished."""
         if self._execution.done or self._cancelled:
@@ -184,7 +170,7 @@ class ServiceRun:
         This observes normal completion as well as cancellation. It neither stops
         the service nor consumes the outcome. Cancelling the wait leaves work alone.
         """
-        if _owns_current_activity((self,)) and not self._execution.done:
+        if not self._execution.done and _owns_current_activity((self,)):
             message = "service activity cannot await its own shutdown"
             raise RuntimeError(message)
         failure = await self._execution.wait()
@@ -197,7 +183,7 @@ class ServiceRun:
         Cancelling this wait leaves the service running. Readiness does not
         guarantee its resources remain available to subsequent operations.
         """
-        if not self._ready.is_set() and _owns_current_activity((self,)):
+        if not self._ready.is_set() and _owns_current_activity((self,), readiness=True):
             message = "service activity cannot await its own readiness"
             raise RuntimeError(message)
         await self._await_ready()
@@ -257,8 +243,31 @@ class ServiceRun:
         return self._failure
 
 
-def _owns_current_activity(runs: Iterable[ServiceRun]) -> bool:
-    return task_is_within({run._runner_id for run in runs if run._runner_id is not None})
+def _shutdown_chain(runs: Iterable[ServiceRun]) -> Iterator[ServiceRun]:
+    """Visit unfinished runs and everything their cleanup must wait for."""
+    visited: set[ServiceRun] = set()
+    pending = list(runs)
+    while pending:
+        run = pending.pop()
+        if run in visited or run._execution.done:
+            continue
+        visited.add(run)
+        yield run
+        pending.extend(run._waiting_for)
+        if run._previous is not None:
+            pending.append(run._previous)
+
+
+def _owns_current_activity(runs: Iterable[ServiceRun], *, readiness: bool = False) -> bool:
+    if readiness:
+        # Setup can finish while this run has shutdown dependencies, but cannot
+        # start until the previous activation has completely drained.
+        starting = tuple(run for run in runs if not run._ready.is_set())
+        previous = (run._previous for run in starting if run._previous is not None)
+        blocking = chain(starting, _shutdown_chain(previous))
+    else:
+        blocking = _shutdown_chain(runs)
+    return task_is_within({run._runner_id for run in blocking if run._runner_id is not None})
 
 
 async def _wait_ready(runs: tuple[ServiceRun, ...]) -> None:
@@ -267,7 +276,7 @@ async def _wait_ready(runs: tuple[ServiceRun, ...]) -> None:
     if not pending:
         return
     # Check the calling task once, before spawning any waiter tasks.
-    if _owns_current_activity(run for run in pending if not run._ready.is_set()):
+    if _owns_current_activity(pending, readiness=True):
         message = "service activity cannot await its own readiness"
         raise RuntimeError(message)
 
