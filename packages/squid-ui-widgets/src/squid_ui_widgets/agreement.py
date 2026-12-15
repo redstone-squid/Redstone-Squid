@@ -4,9 +4,9 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal, override
 
+import squid_ui as ui
 from squid_reactivity import state
 from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, Emphasis, Tone
-from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import TextLike
 from squid_ui.factories import action, bullet, bullets, stack, status
 from squid_ui.factories import actions as build_actions
@@ -81,7 +81,7 @@ class Agreement[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](C
     @override
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
         """Render participant status and the available actor controls."""
-        chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
+        chrome = ui.use(ui.chrome.current, default=ui.chrome.default)
         approved = frozenset(self.approved)
         participant_rows = tuple(
             bullet(

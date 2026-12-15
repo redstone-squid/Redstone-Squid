@@ -17,7 +17,8 @@ from typing import TYPE_CHECKING, Any
 
 import discord
 from squid_ui.authoring.semantic import DocumentLike
-from squid_ui.chrome import DEFAULT_CHROME, Chrome
+from squid_ui.chrome import Chrome
+from squid_ui.chrome import default as default_chrome
 from squid_ui.content.assets import Asset
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import ExistingLayoutError, LayoutError
@@ -203,7 +204,7 @@ def fragment(
     followed_by: Sequence[discord.ui.Item[Any]] = (),
     attachments: int = 0,
     target: Target = DISCORD_V2_DPY27,
-    chrome: Chrome = DEFAULT_CHROME,
+    chrome: Chrome = default_chrome,
     localization: Localization = NEUTRAL,
     palette: Palette = DEFAULT_PALETTE,
     strict: bool = False,
@@ -257,7 +258,7 @@ def contribute(
     reserve: ResourceCost = EMPTY_COST,
     attachments: int = 0,
     target: Target = DISCORD_V2_DPY27,
-    chrome: Chrome = DEFAULT_CHROME,
+    chrome: Chrome = default_chrome,
     localization: Localization = NEUTRAL,
     palette: Palette = DEFAULT_PALETTE,
     strict: bool = False,

@@ -11,10 +11,10 @@ from typing import Any
 from squid_reactivity.resources import AsyncBinding, PendingMode
 from squid_reactivity.subscriptions import Subscriptions
 from squid_reactivity.topics import DependencyAddress
+from squid_ui import chrome
 from squid_ui._placements import PlacementScopes
 from squid_ui.authoring.semantic import ComponentPlacement, Document, LayoutNode
 from squid_ui.authoring.traversal import map_layout_children
-from squid_ui.chrome import LOCALIZATION_CONTEXT
 from squid_ui.content.text import current_localization
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
@@ -103,7 +103,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self.on_reactive_invalidate = on_reactive_invalidate
         self.subscriptions = Subscriptions(self._reactive_changed)
         self._context = dict(context or {})
-        self._context.setdefault(LOCALIZATION_CONTEXT, current_localization())
+        self._context.setdefault(chrome.localization, current_localization())
         self._context_view = MappingProxyType(self._context)
         self._cache = RenderCache[RenderTargetT]()
         self._settlement_wake: asyncio.Event | None = None

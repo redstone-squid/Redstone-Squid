@@ -6,17 +6,17 @@ from enum import StrEnum
 from functools import partial
 from typing import cast
 
+import squid_ui as ui
 from squid_reactivity.operations import Failed, Pending
 from squid_ui import nav, pages
 from squid_ui.authoring.adaptations import Truncated
 from squid_ui.authoring.semantic import Actions, Choice, List, ListItem, Note, Paragraph
-from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME, Chrome
+from squid_ui.chrome import Chrome
 from squid_ui.content.text import TextLike
 from squid_ui.factories import action, actions, note
 from squid_ui.interactions import ActionEvent, SubmitEvent
 from squid_ui.layout import element_ref
 from squid_ui.planning.pagination.navigation import (
-    NAV_FACTORY_CONTEXT,
     NavFactory,
     NavigationContext,
     NavigationState,
@@ -144,8 +144,8 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
         return SourceBindings(
             self.session,
             self.key,
-            self.inject(CHROME_CONTEXT, DEFAULT_CHROME),
-            self.inject(NAV_FACTORY_CONTEXT, nav.auto),
+            ui.use(ui.chrome.current, default=ui.chrome.default),
+            ui.use(nav.factory, default=nav.auto),
         )
 
 

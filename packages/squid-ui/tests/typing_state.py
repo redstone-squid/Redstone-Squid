@@ -103,6 +103,6 @@ text_context = ContextKey[str]("text")
 class ContextTypes(Component):
     @override
     def render(self):
-        assert_type(self.inject(text_context), str)
-        assert_type(self.inject(text_context, "fallback"), str)
+        assert_type(sl.use(text_context), str)
+        assert_type(sl.use(text_context, default="fallback"), str)
         return ()

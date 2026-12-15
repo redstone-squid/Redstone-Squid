@@ -18,7 +18,7 @@ import discord
 from squid_reactivity.subscriptions import Subscriptions
 from squid_reactivity.topics import CellAddress, DependencyAddress
 from squid_reactivity.transactions import current_origin, current_transaction
-from squid_ui.chrome import CHROME_CONTEXT, LOCALIZATION_CONTEXT, localize_chrome
+from squid_ui import chrome, nav
 from squid_ui.content.text import Localization, TextLike, localization_scope
 from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
@@ -55,7 +55,6 @@ from squid_ui.interactions import ActionEvent, ActionMode
 from squid_ui.interactions.forms import FormSpec, SubmitHandler
 from squid_ui.interactions.guards import GuardLedger
 from squid_ui.palette import Palette
-from squid_ui.planning.pagination.navigation import NAV_FACTORY_CONTEXT, auto_nav
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AnyTarget, Target
 from squid_ui.presentation_state import PresentationState
@@ -206,17 +205,17 @@ class MessageRoot[
         self._born = self.clock()  # Diagnostics only; the presenter keeps the idle clock.
         self._presentation_values = tuple((var, var.get()) for var in config.presentation_variables)
         self.palette = config.palette
-        self.chrome = localize_chrome(config.chrome, config.localization)
-        self.nav = config.nav if config.nav is not None else auto_nav
+        self.chrome = chrome.localize_chrome(config.chrome, config.localization)
+        self.nav = config.nav if config.nav is not None else nav.auto
         self.runtime = ComponentRuntime(
             component,
             on_invalidate=lambda: self._presenter.publication.mark_dirty(),
             execution_host=config.execution_host,
             on_service_error=self._service_failed,
             context={
-                CHROME_CONTEXT: self.chrome,
-                LOCALIZATION_CONTEXT: config.localization,
-                NAV_FACTORY_CONTEXT: self.nav,
+                chrome.current: self.chrome,
+                chrome.localization: config.localization,
+                nav.factory: self.nav,
             },
         )
         if not 0 < config.acknowledgement_timeout < 3:
@@ -478,7 +477,7 @@ class MessageRoot[
     @property
     def localization(self) -> Localization:
         """The catalog used for component reads and planning."""
-        return cast(Localization, self.runtime.context[LOCALIZATION_CONTEXT])
+        return cast(Localization, self.runtime.context[chrome.localization])
 
     @contextmanager
     def presentation_scope(self) -> Generator[None]:
@@ -493,9 +492,9 @@ class MessageRoot[
 
     def localize(self, localization: Localization) -> None:
         """Change the locale used by the next render of this live message root."""
-        self.chrome = localize_chrome(self.config.chrome, localization)
-        self.runtime.set_context(CHROME_CONTEXT, self.chrome)
-        self.runtime.set_context(LOCALIZATION_CONTEXT, localization)
+        self.chrome = chrome.localize_chrome(self.config.chrome, localization)
+        self.runtime.set_context(chrome.current, self.chrome)
+        self.runtime.set_context(chrome.localization, localization)
 
     def use_palette(self, palette: Palette) -> None:
         """Change the presentation colours used by the next render."""

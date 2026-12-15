@@ -4,6 +4,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, overload, override
 
+import squid_ui as ui
 from squid_reactivity import state
 from squid_ui.authoring.semantic import (
     Action,
@@ -17,7 +18,7 @@ from squid_ui.authoring.semantic import (
     Paginated,
     Tone,
 )
-from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME, Chrome
+from squid_ui.chrome import Chrome
 from squid_ui.content.text import TextLike
 from squid_ui.factories import (
     action,
@@ -103,7 +104,7 @@ class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
     @override
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the current machine state with mounted controls."""
-        chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
+        chrome = ui.use(ui.chrome.current, default=ui.chrome.default)
         controls = _ComponentControls(self, chrome)
         return self.machine.render(self.machine_state, controls)
 

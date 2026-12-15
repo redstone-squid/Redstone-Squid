@@ -2,8 +2,7 @@
 
 from typing import override
 
-from squid_ui import Component
-from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
+from squid_ui import Component, chrome
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.navigation import StackNavigator
@@ -88,7 +87,7 @@ async def test_close_finishes_the_root():
 async def test_same_screen_keeps_its_namespace_at_a_different_depth() -> None:
     child = Screen("retained")
     navigator = StackNavigator(child)
-    runtime = ComponentRuntime(navigator, context={CHROME_CONTEXT: DEFAULT_CHROME})
+    runtime = ComponentRuntime(navigator, context={chrome.current: chrome.default})
     before_render = runtime.prepare()
     before = before_render.tree
     runtime.commit(before_render)

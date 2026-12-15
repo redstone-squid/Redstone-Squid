@@ -20,6 +20,7 @@ from squid_reactivity.resources import (
 )
 from squid_reactivity.topics import DependencyAddress
 from squid_reactivity.transactions import read_only
+from squid_ui import chrome
 from squid_ui.authoring.semantic import (
     Boundary,
     ComponentPlacement,
@@ -30,12 +31,12 @@ from squid_ui.authoring.semantic import (
     LayoutNode,
 )
 from squid_ui.authoring.traversal import map_layout_children, namespace_keys
-from squid_ui.chrome import LOCALIZATION_CONTEXT
 from squid_ui.content.assets import Asset
 from squid_ui.content.text import Localization, current_localization, localization_scope
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.runtime.definition import _CURRENT_CONTEXT, AnyComponent, Component, RuntimeOwner, StatelessComponent
+from squid_ui.runtime.context import render_context
+from squid_ui.runtime.definition import AnyComponent, Component, RuntimeOwner, StatelessComponent
 from squid_ui.runtime.error_boundary import ErrorBoundary
 from squid_ui.runtime.loading import load_until_renderable
 from squid_ui.runtime.preparation import ComponentPreparation, needs_load
@@ -98,8 +99,9 @@ def render_static_document[RenderTargetT: RenderTarget, ContextT](
     content: DocumentLike[RenderTargetT, ContextT], localization: Localization
 ) -> Document[RenderTargetT, ContextT]:
     """Resolve inline components in a single render without starting a lifecycle."""
-    with localization_scope(localization), _CURRENT_CONTEXT.set({LOCALIZATION_CONTEXT: localization}), read_only():
+    with localization_scope(localization), render_context({chrome.localization: localization}) as frame, read_only():
         own = Document.of(content.render() if isinstance(content, Component) else content)
+        frame.writable = False
         inline = _InlineRender[RenderTargetT, ContextT]()
         nodes = inline.children(own, "$")
         return Document(tuple(nodes), (*own.assets, *inline.assets), own.key)
@@ -280,12 +282,13 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
 
         local_context = dict(inherited_context)
         with (
-            _CURRENT_CONTEXT.set(local_context),
+            render_context(local_context) as frame,
             read_only(),
             capture_reads() as observation,
             observe_async_bindings() as bindings,
         ):
             own = _document(component.render(), path)
+            frame.writable = False
             inline = _InlineRender[RenderTargetT, ContextT]()
             nodes = inline.children(own, path)
         snapshot = _ComponentRender[RenderTargetT, ContextT](
@@ -413,11 +416,12 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             fallback = _document(suspense.fallback, path)
             self.assets.extend(fallback.assets)
             with (
-                _CURRENT_CONTEXT.set(context),
+                render_context(context) as frame,
                 read_only(),
                 capture_reads() as reads,
                 observe_async_bindings() as bindings,
             ):
+                frame.writable = False
                 inline = _InlineRender[RenderTargetT, ContextT]()
                 children = inline.children(fallback, path)
             snapshot.observation.sources.update(reads.sources)
@@ -503,9 +507,9 @@ def render_component_tree[RenderTargetT: RenderTarget, ContextT = object](
     renders again with its fallback.
     """
     incremental = incremental if incremental is not None else IncrementalRender()
-    if context is None or LOCALIZATION_CONTEXT not in context:
-        context = {**(context or {}), LOCALIZATION_CONTEXT: current_localization()}
-    with localization_scope(cast(Localization, context[LOCALIZATION_CONTEXT])):
+    if context is None or chrome.localization not in context:
+        context = {**(context or {}), chrome.localization: current_localization()}
+    with localization_scope(cast(Localization, context[chrome.localization])):
         while True:
             try:
                 tree = _TreeRender(

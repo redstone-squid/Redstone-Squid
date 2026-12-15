@@ -7,7 +7,8 @@ from types import MappingProxyType
 from typing import Any
 
 from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, Tone
-from squid_ui.chrome import DEFAULT_CHROME, Chrome
+from squid_ui.chrome import Chrome
+from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import choice, heading, paragraph, stack, status
@@ -141,7 +142,7 @@ class CollectionEditor:
         """Project state to its ordered public form-value mappings."""
         return tuple(self._mapping(entry) for entry in state.entries)
 
-    def errors(self, state: CollectionState, *, chrome: Chrome = DEFAULT_CHROME) -> tuple[TextLike, ...]:
+    def errors(self, state: CollectionState, *, chrome: Chrome = default_chrome) -> tuple[TextLike, ...]:
         """Return collection-bound violations for `state`."""
         errors: list[TextLike] = []
         minimum, maximum = self.minimum, self.maximum

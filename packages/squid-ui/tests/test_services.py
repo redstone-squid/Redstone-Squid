@@ -9,6 +9,7 @@ import anyio
 import pytest
 from anyio.abc import TaskGroup, TaskStatus
 
+import squid_ui as ui
 from squid_ui import Component, DocumentLike, Reactive, state
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -200,7 +201,7 @@ class Consumer(Component[ComponentsV2Target]):
 
     @override
     def render(self) -> Text:
-        self.borrowed = self.inject(KEY)
+        self.borrowed = ui.use(KEY)
         return Text("consumer")
 
 
@@ -213,7 +214,7 @@ class Panel(Component[ComponentsV2Target]):
 
     @override
     def render(self) -> DocumentLike[ComponentsV2Target]:
-        self.provide(KEY, self.service)
+        ui.provide(KEY, self.service)
         return self.child.keyed("child") if self.visible else Text("empty")
 
 
@@ -249,7 +250,7 @@ async def test_injected_service_renders_before_readiness_and_publishes_ready_sta
         class Reader(Component[ComponentsV2Target]):
             @override
             def render(self) -> Text:
-                ready = self.inject(key).status.ready
+                ready = ui.use(key).status.ready
                 rendered.append(ready)
                 return Text("ready" if ready else "loading")
 
@@ -260,7 +261,7 @@ async def test_injected_service_renders_before_readiness_and_publishes_ready_sta
 
             @override
             def render(self) -> DocumentLike[ComponentsV2Target]:
-                self.provide(key, self.service)
+                ui.provide(key, self.service)
                 return self.reader.keyed("reader")
 
         panel = Owner()
@@ -502,9 +503,9 @@ async def test_shared_services_with_opposite_ancestry_still_drain() -> None:
 
         @override
         def render(self) -> DocumentLike[ComponentsV2Target]:
-            if self.inject(depth, 0):
+            if ui.use(depth, default=0):
                 return Text("leaf")
-            self.provide(depth, 1)
+            ui.provide(depth, 1)
             return self.peer.keyed("nested")
 
     left, right = Shared(), Shared()

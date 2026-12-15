@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import override
 
+import squid_ui as ui
 from squid_ui import nav, pages
 from squid_ui.authoring.semantic import DocumentLike, LayoutNode, List, ListItem
 from squid_ui.content.text import Text, TextLike
@@ -83,7 +84,7 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
     @override
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
         """Render ready, pending, or failed ranking state."""
-        self.provide(nav.current, self.session)
+        ui.provide(nav.current, self.session)
         current = self.session.snapshot
         bindings = self._bindings()
         feedback = bindings.feedback(self.copy)

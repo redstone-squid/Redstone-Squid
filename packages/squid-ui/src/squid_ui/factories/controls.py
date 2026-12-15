@@ -28,7 +28,8 @@ from squid_ui.authoring.semantic import (
     Toggle,
     Tone,
 )
-from squid_ui.chrome import DEFAULT_CHROME, Chrome
+from squid_ui.chrome import Chrome
+from squid_ui.chrome import default as default_chrome
 from squid_ui.content.assets import FileInput, file
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.factories._inputs import Conditional, _collect
@@ -113,7 +114,7 @@ def action[ContextT = object](
 def history_actions[ContextT = object](
     stack: History,
     *,
-    chrome: Chrome = DEFAULT_CHROME,
+    chrome: Chrome = default_chrome,
     undo_key: str = "history.undo",
     redo_key: str = "history.redo",
     hide_unavailable: bool = False,

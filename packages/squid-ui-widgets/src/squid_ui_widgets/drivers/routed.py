@@ -15,7 +15,8 @@ from squid_ui.authoring.semantic import (
     RoutedChoices,
     Tone,
 )
-from squid_ui.chrome import DEFAULT_CHROME, Chrome
+from squid_ui.chrome import Chrome
+from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import TextLike
 from squid_ui.factories import (
     routed_action,
@@ -43,7 +44,7 @@ class RouteDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, ContextT =
     """
 
     route: RouteEncoder[StateT]
-    chrome: Chrome = DEFAULT_CHROME
+    chrome: Chrome = default_chrome
     jump_route: Callable[[TransitionRoute[StateT], int, int], str] | None = None
     """Encode a page-form button from its input transition, current page, and page count.
 

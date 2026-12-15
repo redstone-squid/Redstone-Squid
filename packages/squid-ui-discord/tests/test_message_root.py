@@ -32,7 +32,7 @@ from squid_ui import (
 )
 from squid_ui import form_trigger as sl_form
 from squid_ui.authoring.semantic import Paragraph
-from squid_ui.chrome import LOCALIZATION_CONTEXT, Chrome
+from squid_ui.chrome import Chrome
 from squid_ui.content.assets import Asset, InlineAsset
 from squid_ui.content.text import Localization
 from squid_ui.ext.discord import Everyone, MessageRoot, Owner, RenewEphemeral, delivery
@@ -241,7 +241,7 @@ class TestRenderAndWire:
         labels = [item.label for item in view.walk_children() if isinstance(item, discord.ui.Button)]
         assert texts[:2] == ["Bonjour", "Eager: Bonjour"]
         assert labels == ["Précédent", "1 / 2", "Suivant"]
-        assert message_root.runtime.context[LOCALIZATION_CONTEXT] is localization
+        assert message_root.runtime.context[sl.chrome.localization] is localization
 
     async def test_stale_key_is_acknowledged_not_crashed(self):
         message_root = MessageRoot(Counter(), access=Everyone(), timeout=None)

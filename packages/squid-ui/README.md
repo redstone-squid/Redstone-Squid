@@ -103,7 +103,7 @@ with its own Previous and Next controls.
 
 For shared layout, construct a `StatelessComponent` directly in `render()`, for example
 `sl.stack(Greeting(self.name), self.editor)`. It shares the parent's control keys and can
-read reactive values and injected context. Keep state, resources and lifecycle hooks on the parent.
+read reactive values and shared context. Keep state, resources and lifecycle hooks on the parent.
 
 ```python
 @dataclass(frozen=True)
@@ -116,12 +116,16 @@ class Greeting(sl.StatelessComponent):
 
 Inline layout renders with its parent. Returning a `StatelessComponent` from `@sl.computed`
 caches the instance and still calls its `render()`. Use a computed property on the parent
-for expensive derivations from reactive inputs. Read injected context during rendering.
-A Python `ContextVar` read alone does not register a dependency.
+for expensive derivations from reactive inputs.
+
+Declare a key once, for example `title = sl.ContextKey[str]("title")`. During render,
+a component can share a value with `sl.provide(title, self.title)`. Descendants read
+`sl.use(title)` or `sl.use(title, default="Untitled")`. Read it in `render()` so each
+placement captures the right value for its actions. Inline components can only read.
 
 Keep translated `Text` unresolved in computed values so the planner can apply the current
 language. A standalone `ComponentRuntime` captures the locale at creation. Use
-`runtime.set_context(sl.chrome.LOCALIZATION_CONTEXT, localization)` to change it, or
+`runtime.set_context(sl.chrome.localization, localization)` to change it, or
 `root.localize(localization)` for a Discord message.
 
 Create and retain stateful children during setup or actions. Rendering places those instances

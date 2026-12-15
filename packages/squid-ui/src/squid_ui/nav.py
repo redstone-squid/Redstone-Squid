@@ -1,8 +1,11 @@
-"""Render navigation controls or inject the nearest collection navigator."""
+"""Render navigation controls or read the nearest collection navigator."""
 
 from typing import Protocol
 
 from squid_ui.context_keys import ContextKey
+from squid_ui.planning.pagination.navigation import (
+    NavFactory,
+)
 from squid_ui.planning.pagination.navigation import (
     NavigationContext as Controls,
 )
@@ -58,4 +61,6 @@ class CollectionNavigation(Protocol):
 
 current = ContextKey[CollectionNavigation]("navigator")
 
-__all__ = ["CollectionNavigation", "Controls", "auto", "current", "jump", "select", "steps"]
+factory = ContextKey[NavFactory]("nav_factory")
+
+__all__ = ["CollectionNavigation", "Controls", "auto", "current", "factory", "jump", "select", "steps"]

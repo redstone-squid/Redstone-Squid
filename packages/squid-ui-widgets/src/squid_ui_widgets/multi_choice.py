@@ -5,7 +5,8 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from squid_ui.authoring.semantic import Choice, ControlOverflow, DocumentLike, Tone, fallback
-from squid_ui.chrome import DEFAULT_CHROME, Chrome
+from squid_ui.chrome import Chrome
+from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import heading, paginated, paragraph, stack, status
@@ -187,7 +188,7 @@ class MultiChoice:
     def _window(self, group: MultiChoiceGroup, state: MultiChoiceState) -> OptionWindow:
         return OptionWindow.resolve(group.choices, self._pages(state).get(group.key, 0), self.window_size)
 
-    def errors(self, state: MultiChoiceState, *, chrome: Chrome = DEFAULT_CHROME) -> tuple[TextLike, ...]:
+    def errors(self, state: MultiChoiceState, *, chrome: Chrome = default_chrome) -> tuple[TextLike, ...]:
         """Return every commit-blocking violation for the staged set."""
         errors: list[TextLike] = []
         count = len(state.staged)
@@ -289,7 +290,7 @@ class MultiChoice:
         return (minimum, maximum) if maximum >= max(1, minimum) else None
 
     def form_for(
-        self, state: MultiChoiceState, action: str, *, chrome: Chrome = DEFAULT_CHROME
+        self, state: MultiChoiceState, action: str, *, chrome: Chrome = default_chrome
     ) -> FormSpec[Any] | None:
         """Resolve the routed modal action to its small-panel form schema."""
         if action != "modal" or (bounds := self._modal_bounds(state)) is None:

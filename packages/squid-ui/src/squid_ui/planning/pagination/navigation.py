@@ -14,9 +14,9 @@ from enum import StrEnum
 from typing import Any, Self, cast, override
 
 from squid_ui.authoring import semantic as sem
-from squid_ui.chrome import DEFAULT_CHROME, Chrome
+from squid_ui.chrome import Chrome
+from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import TextLike
-from squid_ui.context_keys import ContextKey
 from squid_ui.interactions import ActionEvent, ActionMode, ChoiceEvent, SubmitEvent
 from squid_ui.interactions.forms import FieldError, FormSpec, IntField
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition
@@ -101,7 +101,7 @@ class NavigationContext:
     ordinal and total facts for this capture.
     """
 
-    chrome: Chrome = dataclass_field(default=DEFAULT_CHROME, kw_only=True)
+    chrome: Chrome = dataclass_field(default=default_chrome, kw_only=True)
     available: bool = dataclass_field(default=True, kw_only=True)
     jump_route: str | None = None
     """Persistent button route that opens a page-number form, when provided by the host."""
@@ -244,11 +244,9 @@ type NavNode = Renderable[Any]
 """Portable or target-owned navigation supplied by a host."""
 type NavFactory = Callable[[NavigationContext], NavNode | Sequence[NavNode]]
 
-NAV_FACTORY_CONTEXT = ContextKey[NavFactory]("nav_factory")
-
 
 def page_jump_form(
-    page: int, pages: int, *, title: TextLike | None = None, chrome: Chrome = DEFAULT_CHROME
+    page: int, pages: int, *, title: TextLike | None = None, chrome: Chrome = default_chrome
 ) -> FormSpec:
     """Ask for a 1-based page number; ``page`` is the zero-based current page.
 
@@ -287,7 +285,7 @@ class SubmitFetchSize(_HandlerComposition):
         await self.change(event, cast(int, event.values["fetch_size"]))
 
 
-def fetch_size_form(fetch_size: int, *, maximum: int | None = None, chrome: Chrome = DEFAULT_CHROME) -> FormSpec:
+def fetch_size_form(fetch_size: int, *, maximum: int | None = None, chrome: Chrome = default_chrome) -> FormSpec:
     """Ask for a positive item count, optionally bounded by the widget's capacity."""
     if fetch_size < 1 or (maximum is not None and fetch_size > maximum):
         message = "fetch_size must be positive and no greater than maximum"
@@ -308,7 +306,6 @@ def fetch_size_form(fetch_size: int, *, maximum: int | None = None, chrome: Chro
 
 
 __all__ = [
-    "NAV_FACTORY_CONTEXT",
     "SEEK_OPTION_LIMIT",
     "NavFactory",
     "NavNode",
@@ -358,7 +355,7 @@ def fetch_size_button(
     *,
     maximum: int | None = None,
     available: bool = True,
-    chrome: Chrome = DEFAULT_CHROME,
+    chrome: Chrome = default_chrome,
 ) -> sem.FormTrigger:
     """Offer a portable form that changes an application's items-per-page value."""
     return sem.FormTrigger(

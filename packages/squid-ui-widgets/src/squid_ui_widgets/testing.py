@@ -27,7 +27,8 @@ from squid_ui.authoring.semantic import (
     RoutedAction,
     RoutedChoices,
 )
-from squid_ui.chrome import DEFAULT_CHROME, Chrome
+from squid_ui.chrome import Chrome
+from squid_ui.chrome import default as default_chrome
 from squid_ui.planning import PlanResult, Target, plan
 from squid_ui.planning.identity import has_routed_page
 from squid_ui.planning.pagination.navigation import NavFactory, default_nav
@@ -220,7 +221,7 @@ class _RouteRecorder[StateT]:
 def routed[StateT, RenderTargetT: RenderTarget, ContextT = object](
     machine: StateMachine[StateT, RenderTargetT, ContextT],
     *,
-    chrome: Chrome = DEFAULT_CHROME,
+    chrome: Chrome = default_chrome,
     target: Target[Any, Any, Any, Any] | None = None,
     nav: NavFactory = default_nav,
 ) -> RoutedRender[StateT, RenderTargetT, ContextT]: ...
@@ -231,7 +232,7 @@ def routed[StateT, RenderTargetT: RenderTarget, ContextT = object](
     machine: StateMachine[StateT, RenderTargetT, ContextT],
     state: StateT,
     *,
-    chrome: Chrome = DEFAULT_CHROME,
+    chrome: Chrome = default_chrome,
     target: Target[Any, Any, Any, Any] | None = None,
     nav: NavFactory = default_nav,
 ) -> RoutedRender[StateT, RenderTargetT, ContextT]: ...
@@ -241,7 +242,7 @@ def routed[StateT, RenderTargetT: RenderTarget, ContextT = object](
     machine: StateMachine[StateT, RenderTargetT, ContextT],
     state: StateT | _MissingInitialState = _MISSING_INITIAL_STATE,
     *,
-    chrome: Chrome = DEFAULT_CHROME,
+    chrome: Chrome = default_chrome,
     target: Target[Any, Any, Any, Any] | None = None,
     nav: NavFactory = default_nav,
 ) -> RoutedRender[StateT, RenderTargetT, ContextT]:

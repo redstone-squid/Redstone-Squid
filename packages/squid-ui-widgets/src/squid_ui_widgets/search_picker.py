@@ -4,10 +4,10 @@ from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 from typing import override
 
+import squid_ui as ui
 from squid_reactivity import state
 from squid_ui import nav, pages
 from squid_ui.authoring.semantic import Choice, DocumentLike, LayoutNode, Tone
-from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import TextLike
 from squid_ui.factories import (
     ChildLike,
@@ -24,7 +24,6 @@ from squid_ui.factories import (
 )
 from squid_ui.interactions import ActionEvent, ChoiceEvent, SubmitEvent
 from squid_ui.interactions.forms import FormSpec, TextField
-from squid_ui.planning.pagination.navigation import NAV_FACTORY_CONTEXT
 from squid_ui.runtime.definition import Component
 from squid_ui.sources import BatchSource
 from squid_ui_widgets._content import require_key
@@ -151,7 +150,7 @@ class SearchPicker[ItemT](Component):
 
     def _picked_nodes(self) -> tuple[LayoutNode, ...]:
         """A fixed-size set must allow a swap without publishing a partial selection."""
-        chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
+        chrome = ui.use(ui.chrome.current, default=ui.chrome.default)
         nodes: list[LayoutNode] = []
         for item in self.picked:
             identity = self.identity(item)
@@ -188,7 +187,7 @@ class SearchPicker[ItemT](Component):
     @override
     def render(self) -> DocumentLike:
         """Render query input, retained picks, and result status."""
-        chrome = self.inject(CHROME_CONTEXT, DEFAULT_CHROME)
+        chrome = ui.use(ui.chrome.current, default=ui.chrome.default)
         picked = self._picked_nodes()
         if self.maximum > 1 and len(self.picked) == self.maximum and self._replacing is None:
             return picked
@@ -216,8 +215,8 @@ class SearchPicker[ItemT](Component):
         if session is None:
             return stack(header, query, *picked, search_control)
 
-        self.provide(nav.current, session)
-        bindings = SourceBindings(session, self.key, chrome, self.inject(NAV_FACTORY_CONTEXT, nav.auto))
+        ui.provide(nav.current, session)
+        bindings = SourceBindings(session, self.key, chrome, ui.use(nav.factory, default=nav.auto))
         body = self._loaded_nodes(current, bindings) if current is not None else ()
         return stack(header, query, *picked, search_control, *body, *bindings.feedback(self.copy))
 

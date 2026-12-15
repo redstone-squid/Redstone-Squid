@@ -315,9 +315,9 @@ class Chrome:
     dev_ui_help: TextLike = "Open the unified operational dashboard."
 
 
-DEFAULT_CHROME = Chrome()
-CHROME_CONTEXT = ContextKey[Chrome]("chrome")
-LOCALIZATION_CONTEXT = ContextKey[Localization]("localization")
+default = Chrome()
+current = ContextKey[Chrome]("chrome")
+localization = ContextKey[Localization]("localization")
 
 
 def localize_chrome(chrome: Chrome, localization: Localization) -> Chrome:
@@ -341,9 +341,9 @@ def localize_chrome(chrome: Chrome, localization: Localization) -> Chrome:
 
 
 __all__ = [
-    "CHROME_CONTEXT",
-    "DEFAULT_CHROME",
-    "LOCALIZATION_CONTEXT",
     "Chrome",
+    "current",
+    "default",
+    "localization",
     "localize_chrome",
 ]

@@ -16,7 +16,7 @@ def test_inline_layout_shares_context_and_subscriptions() -> None:
 
         @override
         def render(self) -> sl.LayoutNode:
-            text = f"{self.inject(prefix)} {self.name} {screen.count}"
+            text = f"{sl.use(prefix)} {self.name} {screen.count}"
             return sl.paragraph(text)
 
     class Row(sl.StatelessComponent):
@@ -30,7 +30,7 @@ def test_inline_layout_shares_context_and_subscriptions() -> None:
 
         @override
         def render(self) -> sl.LayoutNode:
-            self.provide(prefix, self.greeting)
+            sl.provide(prefix, self.greeting)
             return Row()
 
     screen = Screen()

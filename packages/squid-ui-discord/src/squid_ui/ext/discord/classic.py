@@ -14,7 +14,8 @@ from typing import TYPE_CHECKING, Any, Literal, Unpack, cast
 
 import discord
 from squid_ui.authoring.semantic import DocumentLike
-from squid_ui.chrome import DEFAULT_CHROME, Chrome
+from squid_ui.chrome import Chrome
+from squid_ui.chrome import default as default_chrome
 from squid_ui.content.assets import Asset
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import NEUTRAL, Localization, TextLike
@@ -236,7 +237,7 @@ def contribute(
     reserve: ResourceCost = EMPTY_COST,
     attachments: int = 0,
     target: Target = DISCORD_V1_DPY27,
-    chrome: Chrome = DEFAULT_CHROME,
+    chrome: Chrome = default_chrome,
     localization: Localization = NEUTRAL,
     palette: Palette = DEFAULT_PALETTE,
     strict: bool = False,

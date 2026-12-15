@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 class ContextKey[ValueT]:
     """A shared key through which a parent component provides a value to descendants.
 
-    Pass the same key to Component.provide and Component.inject during rendering.
+    Pass the same key to provide and use during rendering.
     Keys compare by identity, so declare each shared key once: constructing another
     key with the same name does not retrieve the original value.
 

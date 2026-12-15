@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable, Iterator, Sequence
 from functools import partial
 from typing import override
 
+import squid_ui as ui
 from squid_reactivity import untracked
 from squid_reactivity.resources import PendingMode, resource
 from squid_ui import nav, pages
@@ -157,7 +158,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
 
     @override
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
-        self.provide(nav.current, self.session)
+        ui.provide(nav.current, self.session)
         current = self.session.snapshot
         bindings = self._bindings()
         if current is None:

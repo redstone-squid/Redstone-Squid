@@ -10,7 +10,8 @@ from typing import TYPE_CHECKING, Any, Unpack
 
 import discord
 from squid_ui.authoring.semantic import DocumentLike, LayoutNode
-from squid_ui.chrome import DEFAULT_CHROME, Chrome
+from squid_ui.chrome import Chrome
+from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.adapter import require_discord_py_target
@@ -78,7 +79,7 @@ def render_item[ProfileT: DiscordPyAdapter = DiscordPy27Adapter](
     node: LayoutNode[ComponentsV2Target, Request[Any, Any]],
     *,
     target: Target[V2Limits, scene.ComponentsV2, ComponentsV2Target, ProfileT] = DISCORD_V2_DPY27,
-    chrome: Chrome = DEFAULT_CHROME,
+    chrome: Chrome = default_chrome,
     localization: Localization = NEUTRAL,
     palette: Palette = DEFAULT_PALETTE,
     reservation: ResourceCost = EMPTY_COST,

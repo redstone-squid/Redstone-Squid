@@ -5,15 +5,14 @@ Tree expansion and caching live in the runtime's execution modules.
 """
 
 from abc import ABC, abstractmethod
-from contextvars import ContextVar
 from itertools import count
-from typing import Any, ClassVar, Generic, Protocol, Self, TypeVar, cast, overload, override
+from typing import Any, ClassVar, Generic, Protocol, Self, TypeVar, override
 
 from squid_reactivity import Reactive
 from squid_ui._placements import PlacementScopes
 from squid_ui.authoring.semantic import EVALUATING_CONTEXTUAL, Boundary, DocumentLike
-from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
+from squid_ui.runtime.context import rendering
 from squid_ui.runtime.services import ManagedService, ServiceOwner
 from squid_ui.target_types import Renderable, RenderTarget
 
@@ -34,18 +33,6 @@ class RuntimeOwner(Protocol):
     def claim(self, component: AnyComponent) -> None: ...
 
 
-_CURRENT_CONTEXT: ContextVar[dict[ContextKey[Any], object] | None] = ContextVar(
-    "squid_ui_component_context", default=None
-)
-
-
-class _Missing:
-    __slots__ = ()
-
-
-_MISSING = _Missing()
-
-
 ContextT = TypeVar("ContextT", contravariant=True, default=object)
 
 RenderTargetT = TypeVar("RenderTargetT", contravariant=True, default=RenderTarget)
@@ -62,27 +49,7 @@ so this is the only way to preserve portable-component substitution.
 _COMPONENT_KEYS = count()
 
 
-class _ContextReader:
-    __slots__ = ()
-
-    @overload
-    def inject[ValueT](self, key: ContextKey[ValueT]) -> ValueT: ...
-
-    @overload
-    def inject[ValueT](self, key: ContextKey[ValueT], default: ValueT) -> ValueT: ...
-
-    def inject[ValueT](self, key: ContextKey[ValueT], default: ValueT | _Missing = _MISSING) -> ValueT:
-        """Read the nearest provided value while rendering."""
-        context = _CURRENT_CONTEXT.get()
-        if context is not None and key in context:
-            return cast(ValueT, context[key])
-        if not isinstance(default, _Missing):
-            return default
-        message = f"no value was provided for context key {key.name!r}"
-        raise LookupError(message)
-
-
-class StatelessComponent(_ContextReader, Renderable[RenderTargetT, ContextT], ABC, Generic[RenderTargetT, ContextT]):
+class StatelessComponent(Renderable[RenderTargetT, ContextT], ABC, Generic[RenderTargetT, ContextT]):
     """Inline layout that shares its enclosing component's context and control keys.
 
     Construct it in render(). Keep state, resources and lifecycle hooks on the
@@ -97,7 +64,7 @@ class StatelessComponent(_ContextReader, Renderable[RenderTargetT, ContextT], AB
         """Return layout synchronously without changing state."""
 
 
-class Component(Reactive, _ContextReader, Renderable[RenderTargetT, ContextT], ABC, Generic[RenderTargetT, ContextT]):
+class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[RenderTargetT, ContextT]):
     """A reusable part of an interface, combining state with a render method.
 
     render describes the current layout without changing state. State changes
@@ -118,7 +85,7 @@ class Component(Reactive, _ContextReader, Renderable[RenderTargetT, ContextT], A
     """
 
     def __new__(cls, *args: Any, **kwargs: Any) -> Self:
-        if _CURRENT_CONTEXT.get() is not None or EVALUATING_CONTEXTUAL.get():
+        if rendering() or EVALUATING_CONTEXTUAL.get():
             message = (
                 f"{cls.__name__} was constructed during rendering or layout evaluation. "
                 "Create and retain child components during setup or an action; render only places them."
@@ -212,15 +179,3 @@ class Component(Reactive, _ContextReader, Renderable[RenderTargetT, ContextT], A
         if self._owned_services is None:
             self._owned_services = ServiceOwner()
         return self._owned_services.own(service)
-
-    def provide[ValueT](self, key: ContextKey[ValueT], value: ValueT) -> None:
-        """Provide a value to descendants for this render.
-
-        Providing a service shares access; it neither owns nor starts the service.
-        Descendants can receive it before its run is ready.
-        """
-        context = _CURRENT_CONTEXT.get()
-        if context is None:
-            message = "provide() is only available while rendering"
-            raise RuntimeError(message)
-        context[key] = value

@@ -13,7 +13,8 @@ from enum import StrEnum
 from functools import partial
 
 import squid_ui as sl
-from squid_ui.chrome import DEFAULT_CHROME, Chrome
+from squid_ui.chrome import Chrome
+from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import TextLike
 from squid_ui.palette import Role, Tone
 from squid_ui.target_types import RenderTarget
@@ -171,14 +172,14 @@ def roster[ContextT = object](
     routes: Mapping[str, str] | None = None,
     locked: bool = False,
     show_waitlist: bool = True,
-    chrome: Chrome = DEFAULT_CHROME,
+    chrome: Chrome = default_chrome,
 ) -> sl.LayoutNode[RenderTarget, ContextT]:
     """Show one section per slot with its members and a join control, then the waitlist.
 
     ``on_join`` receives the slot key. For a card that must keep working after a restart,
     pass ``routes`` instead: one route id per slot key. Members of a long slot continue
     onto later pages under the repeated slot heading, with the join control repeated too.
-    Pass the active chrome, ``self.inject(CHROME_CONTEXT, DEFAULT_CHROME)`` in a component,
+    Pass the active chrome, ``sl.use(sl.chrome.current, default=sl.chrome.default)`` in a component,
     to localize the counts and labels.
     """
     if on_join is not None and routes is not None:

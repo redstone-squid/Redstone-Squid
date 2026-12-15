@@ -4,7 +4,8 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from squid_ui.authoring.semantic import LayoutNode, Stack
-from squid_ui.chrome import DEFAULT_CHROME, Chrome
+from squid_ui.chrome import Chrome
+from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import Text, TextLike, emoji_text, strong
 from squid_ui.factories import bullet, bullets, choice, choices, progress, routed_choices, stack
 from squid_ui.interactions import ChoiceEvent
@@ -44,7 +45,7 @@ def tally[ContextT = object](
     route_id: str | None = None,
     total: int | None = None,
     show_bars: bool = True,
-    chrome: Chrome = DEFAULT_CHROME,
+    chrome: Chrome = default_chrome,
 ) -> Stack[RenderTarget, ContextT]:
     """Show one count per option, such as votes for each build in a poll.
 

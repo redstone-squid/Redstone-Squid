@@ -7,7 +7,8 @@ from dataclasses import field as dataclass_field
 from typing import Any, ClassVar, Literal, NoReturn, Self, cast, overload
 
 from squid_i18n import source_text
-from squid_ui.chrome import DEFAULT_CHROME, Chrome
+from squid_ui.chrome import Chrome
+from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import Text, TextLike
 from squid_ui.errors import SquidUiError
 
@@ -67,7 +68,7 @@ class FormField[ValueT, RequiredT: bool = bool](ABC):
     name when the class compiles its schema.
     """
 
-    chrome: Chrome = dataclass_field(default=DEFAULT_CHROME, kw_only=True)
+    chrome: Chrome = dataclass_field(default=default_chrome, kw_only=True)
     label: TextLike | None = None
     key: str = ""
     description: TextLike | None = None

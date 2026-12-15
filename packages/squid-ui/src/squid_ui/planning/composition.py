@@ -15,7 +15,8 @@ from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar, runtime_check
 from squid_ui.authoring.adaptations import Budgeted
 from squid_ui.authoring.presentations import AtomicNode, FidelityEffect, Omission, SemanticRef, Shortening
 from squid_ui.authoring.semantic import ComponentPlacement, Contextual, Document
-from squid_ui.chrome import DEFAULT_CHROME, Chrome
+from squid_ui.chrome import Chrome
+from squid_ui.chrome import default as default_chrome
 from squid_ui.content.assets import Asset
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import DrawInvariantError, LayoutInvariantError, LayoutSearchExhaustedError
@@ -416,7 +417,7 @@ class PlanningContext:
     palette: Palette = DEFAULT_PALETTE
     capabilities: frozenset[str] = frozenset()
     capacities: Mapping[Axis, int] = field(default_factory=dict)
-    chrome: Chrome = DEFAULT_CHROME
+    chrome: Chrome = default_chrome
     navigation: NavFactory | None = None
     mounted: bool = False
     assets: tuple[Asset, ...] = ()

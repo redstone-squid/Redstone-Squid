@@ -16,7 +16,8 @@ from typing import TYPE_CHECKING, Any, Protocol, Self, TypedDict, Unpack, cast
 
 import discord
 from squid_reactivity.topics import DependencyAddress
-from squid_ui.chrome import DEFAULT_CHROME, Chrome
+from squid_ui.chrome import Chrome
+from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import NEUTRAL, Localization, TextLike
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.access import AccessPolicy
@@ -245,7 +246,7 @@ class MessageRootConfig[
     target: Target[Any, Any, RenderTargetT, AdapterT] = cast(
         Target[Any, Any, RenderTargetT, AdapterT], DISCORD_V2_DPY27
     )
-    chrome: Chrome = DEFAULT_CHROME
+    chrome: Chrome = default_chrome
     localization: Localization = NEUTRAL
     palette: Palette = DEFAULT_PALETTE
     strict: bool = False

@@ -6,7 +6,8 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, TypedDict, override
 
 from squid_ui import scene
-from squid_ui.chrome import DEFAULT_CHROME, Chrome
+from squid_ui.chrome import Chrome
+from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.pages import PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Palette
@@ -145,7 +146,7 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
     """
 
     target: PlanningTarget[Any, BodyT, RenderTargetT, AdapterT]
-    chrome: Chrome = DEFAULT_CHROME
+    chrome: Chrome = default_chrome
     localization: Localization = NEUTRAL
     palette: Palette = DEFAULT_PALETTE
     strict: bool = False

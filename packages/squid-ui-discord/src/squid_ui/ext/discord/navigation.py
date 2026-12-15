@@ -8,9 +8,9 @@ direct child composition, so its controls and state use the normal parent-child 
 
 from typing import override
 
+import squid_ui as ui
 from squid_reactivity import state
 from squid_ui.authoring.semantic import LayoutNode
-from squid_ui.chrome import CHROME_CONTEXT
 from squid_ui.ext.discord.primitives.nodes import Button, Row
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.interactions import PressEvent
@@ -57,7 +57,7 @@ class StackNavigator[RenderTargetT: ComponentsV2Target = ComponentsV2Target, Con
     def render(self) -> list[LayoutNode[RenderTargetT, ContextT]]:
         """Render the current child followed by its navigation controls."""
         nodes: list[LayoutNode[RenderTargetT, ContextT]] = [self.current]
-        chrome = self.inject(CHROME_CONTEXT)
+        chrome = ui.use(ui.chrome.current)
         controls = [
             Button(label=chrome.back, on_click=self._back, key="__nav_back", disabled=self.depth == 1),
         ]

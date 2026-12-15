@@ -91,7 +91,7 @@ Next reads every rendered part before fetching another group. The position
 button edits the one-based page and optional size together. Use `footer=True`
 for an additional count. The detail factory must be safe to retry.
 
-Descendants can read `navigator = self.inject(sl.nav.current)`. Its `page_size`,
+Descendants can read `navigator = sl.use(sl.nav.current)`. Its `page_size`,
 `can_next`, and `can_previous` are reactive. Both `navigator.go_to_page(3)` and
 the `on_seek` callback on custom controls take one-based page numbers.
 

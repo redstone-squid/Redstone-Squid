@@ -294,7 +294,7 @@ def test_typed_context_flows_to_descendants_without_entering_component_state() -
     class Child(Component[ComponentsV2Target]):
         @override
         def render(self) -> Text:
-            return Text(self.inject(greeting))
+            return Text(sl.use(greeting))
 
     class Parent(Component[ComponentsV2Target]):
         def __init__(self) -> None:
@@ -302,7 +302,7 @@ def test_typed_context_flows_to_descendants_without_entering_component_state() -
 
         @override
         def render(self):
-            self.provide(greeting, "hello from context")
+            sl.provide(greeting, "hello from context")
             return self.child.keyed("child")
 
     view = commit_render(MessageRoot(Parent(), access=Everyone(), timeout=None))
