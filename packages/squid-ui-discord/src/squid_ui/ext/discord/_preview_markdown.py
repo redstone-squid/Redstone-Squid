@@ -1,5 +1,6 @@
 """Discord's Markdown dialect for the HTML preview: spoilers and subtext over CommonMark."""
 
+from collections.abc import Sequence
 from typing import override
 
 from markdown_it import MarkdownIt
@@ -8,6 +9,17 @@ from markdown_it.rules_inline import StateInline
 from markdown_it.token import Token
 
 from squid_ui.ext.html.markup import MarkdownHtml
+
+
+def _flatten_spoilers(tokens: Sequence[Token]) -> list[Token]:
+    """Merge nested spoilers into one reveal control and keep the outer link target."""
+    parts: list[Token] = []
+    for token in tokens:
+        if token.type == "spoiler":
+            parts.extend(child for child in token.children or () if child.tag != "a")
+        else:
+            parts.append(token)
+    return parts
 
 
 def _spoiler(state: StateInline, silent: bool) -> bool:
@@ -21,7 +33,8 @@ def _spoiler(state: StateInline, silent: bool) -> bool:
             end = state.pos
             if not silent:
                 token = state.push("spoiler", "", 0)
-                token.children = state.md.parseInline(state.src[start + 2 : end], state.env)[0].children
+                children = state.md.parseInline(state.src[start + 2 : end], state.env)[0].children
+                token.children = _flatten_spoilers(children or ())
             state.pos = end + 2
             return True
         state.md.inline.skipToken(state)
@@ -59,6 +72,20 @@ class DiscordMarkdownHtml(MarkdownHtml):
     def __init__(self) -> None:
         super().__init__(_parser())
 
+    @staticmethod
+    def _conceal(content: str) -> str:
+        return (
+            '<label class="squid-text-spoiler"><input type="checkbox" aria-label="Reveal spoiler">'
+            f'<span class="squid-text-spoiler__content">{content}</span></label>'
+        )
+
+    @override
+    def _link(self, opening: Token, label: Sequence[Token]) -> str:
+        if not any(child.type == "spoiler" for child in label):
+            return super()._link(opening, label)
+        # Reveal the entire link before it can receive focus.
+        return self._conceal(super()._link(opening, _flatten_spoilers(label)))
+
     @override
     def token(self, token: Token) -> str:
         match token.type:
@@ -67,10 +94,7 @@ class DiscordMarkdownHtml(MarkdownHtml):
             case "subtext_close":
                 return "</p>"
             case "spoiler":
-                return (
-                    '<label class="squid-text-spoiler"><input type="checkbox" aria-label="Reveal spoiler">'
-                    f'<span class="squid-text-spoiler__content">{self.children(token)}</span></label>'
-                )
+                return self._conceal(self.children(token))
             case _:
                 return super().token(token)
 

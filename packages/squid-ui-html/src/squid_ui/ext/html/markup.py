@@ -5,7 +5,9 @@ Another dialect, such as Discord's in its preview, subclasses it with its own pa
 rules and draws its extra token types before deferring to the shared cases.
 """
 
+from collections.abc import Iterable, Sequence
 from html import escape
+from itertools import takewhile
 
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
@@ -56,10 +58,34 @@ class MarkdownHtml:
         """Draw ``content`` as block HTML, or as inline HTML without a wrapping paragraph."""
         parsed = self.parser.parse(content) if block else self.parser.parseInline(content)
         tokens = parsed if block else (() if not parsed else parsed[0].children or ())
-        return "".join(self.token(token) for token in tokens)
+        return self._render(tokens)
 
     def children(self, token: Token) -> str:
-        return "".join(self.token(child) for child in token.children or ())
+        return self._render(token.children or ())
+
+    def _render(self, tokens: Iterable[Token]) -> str:
+        # Markdown links cannot nest. Handle their labels together so a
+        # dialect can keep interactive markup outside the anchor.
+        source = iter(tokens)
+        parts: list[str] = []
+        for token in source:
+            if token.type == "link_open":
+                label = tuple(takewhile(lambda child: child.type != "link_close", source))
+                parts.append(self._link(token, label))
+            else:
+                parts.append(self.token(token))
+        return "".join(parts)
+
+    def _link(self, opening: Token, label: Sequence[Token]) -> str:
+        content = "".join(self.token(child) for child in label)
+        if not self.links:
+            return content
+        if not any(child.content.strip() for child in label):
+            url = _token_attribute(opening, "href")
+            if url is not None and (safe := http_url(url)) is not None:
+                title = _token_attribute(opening, "title")
+                content += escape((title or "").strip() or safe)
+        return f"{self.token(opening)}{content}</a>"
 
     def token(self, token: Token) -> str:
         """Draw one token. A dialect handles its own token types before calling this."""
