@@ -79,5 +79,7 @@ async def _mount(view: ReactiveView | ReactiveLayoutView, interaction: discord.I
             await view.wait()
             tasks.cancel_scope.cancel()
     finally:
-        subscriptions.close()
-        view.stop()
+        try:
+            subscriptions.close()
+        finally:
+            view.stop()

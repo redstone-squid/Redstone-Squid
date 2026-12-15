@@ -525,9 +525,9 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         for index, view in enumerate(candidate.views):
             if index >= len(self.messages) or view is not self.messages[index].view:
                 view.stop()
+        self.mark_dirty()
         if candidate.planned.render is not None:
             self._runtime.discard(candidate.planned.render)
-        self.mark_dirty()
 
     @contextmanager
     def delivery(
@@ -596,8 +596,10 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
 
     def close(self) -> None:
         """End any staged test render, stop the committed views, and release the committed plan."""
-        self.supersede()
-        self.plans.exact.clear()
-        for message in self.messages:
-            message.close()
-            message.view = None
+        try:
+            self.supersede()
+        finally:
+            self.plans.exact.clear()
+            for message in self.messages:
+                message.close()
+                message.view = None

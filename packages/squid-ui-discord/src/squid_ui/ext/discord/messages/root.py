@@ -15,7 +15,6 @@ from dataclasses import field as dataclass_field
 from typing import Any, Unpack, cast, overload
 
 import discord
-from squid_reactivity.subscriptions import Subscriptions
 from squid_reactivity.topics import CellAddress, DependencyAddress
 from squid_reactivity.transactions import current_origin, current_transaction
 from squid_ui import chrome, nav
@@ -258,18 +257,20 @@ class MessageRoot[
         else:
             self.profiler = _NOOP_PROFILER
         self.scheduler = config.scheduler
-        subscriptions_ref: weakref.ReferenceType[Subscriptions] | None = None
+        self._subscriptions = self.runtime.subscriptions
+        subscriptions_ref = weakref.ref(self._subscriptions)
 
         def collected(_reference: weakref.ReferenceType[Any]) -> None:
-            if subscriptions_ref is not None and (subscription_set := subscriptions_ref()) is not None:
-                subscription_set.close()
+            if (subscription_set := subscriptions_ref()) is not None:
+                try:
+                    subscription_set.close()
+                except Exception:
+                    logger.exception("failed to release abandoned mount subscriptions")
 
         message_root_ref = weakref.ref(self, collected)
 
         def refresh(address: DependencyAddress) -> None:
             if (current := message_root_ref()) is None:
-                if subscriptions_ref is not None and (subscription_set := subscriptions_ref()) is not None:
-                    subscription_set.close()
                 return
             if current.scheduler is not None:
                 current.scheduler.schedule_invalidated(current, address)
@@ -277,8 +278,6 @@ class MessageRoot[
                 current._note_unscheduled_change(address)
 
         self.runtime.on_reactive_invalidate = refresh
-        self._subscriptions = self.runtime.subscriptions
-        subscriptions_ref = weakref.ref(self._subscriptions)
         if isinstance(config.expiry, RenewEphemeral) and self.scheduler is None:
             message = "RenewEphemeral requires a scheduler to supervise mount expiry"
             raise TypeError(message)
@@ -802,7 +801,10 @@ class MessageRoot[
             errors.append(error)
         finally:
             if candidate is not None and not candidate.settled:
-                self._presenter.publication.discard(candidate)
+                try:
+                    self._presenter.publication.discard(candidate)
+                except Exception as error:
+                    errors.append(error)
         try:
             self._teardown()
         except Exception as error:
@@ -826,7 +828,7 @@ class MessageRoot[
             cleanup.append(self._unwatch_expiry)
             self._unwatch_expiry = None
         cleanup.append(self._presenter.delivery.close)
-        cleanup.extend((self._subscriptions.close, self.runtime.finish))
+        cleanup.append(self.runtime.finish)
         errors: list[Exception] = []
         for callback in cleanup:
             try:
