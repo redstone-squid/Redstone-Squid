@@ -528,6 +528,11 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         if self.closed:
             return
         self._lifecycle.close()
+        self.on_invalidate = None
+        self.on_reactive_invalidate = None
+        # Active runs already have their own error handler until cleanup ends.
+        self._services.on_error = None
+        self._services.host = None
         if self._staged is not None:
             self._staged.settled = True
             self._staged = None
