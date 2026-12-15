@@ -125,7 +125,8 @@ class _Drawer:
         plan: PlanResult[Any] | None,
         asset_resolver: AssetResolver | None,
     ) -> None:
-        self.assets = {asset.key: asset for asset in assets}
+        self.assets = scene.Asset.index_by_key(assets)
+        self._asset_urls: dict[scene.Asset, str] = {}
         self.plan = plan
         self.asset_resolver = asset_resolver
 
@@ -406,14 +407,20 @@ class _Drawer:
         if metadata is None or (metadata.name, metadata.media_type) != (reference.name, reference.media_type):
             message = f"Slack asset {reference.key!r} has no matching scene metadata"
             raise DrawInvariantError(message)
+        if metadata in self._asset_urls:
+            return self._asset_urls[metadata]
         resolved = self.asset_resolver(metadata) if self.asset_resolver is not None else None
         if resolved is None and self.plan is not None:
             resource = self.plan.asset(reference.key)
             if resource is not None and isinstance(resource.source, StoredAsset):
+                if (resource.name, resource.media_type) != (metadata.name, metadata.media_type):
+                    message = f"Slack asset {reference.key!r} does not match the supplied plan"
+                    raise DrawInvariantError(message)
                 resolved = resource.source.reference
         if resolved is None or http_url(resolved, https_only=True) is None:
             message = f"Slack asset {reference.key!r} requires a public HTTPS URL from StoredAsset or asset_resolver"
             raise DrawInvariantError(message)
+        self._asset_urls[metadata] = resolved
         return resolved
 
 

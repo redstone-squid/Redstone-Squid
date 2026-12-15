@@ -18,7 +18,8 @@ class AssetUrls:
     def __init__[BodyT](
         self, assets: Iterable[scene.Asset], plan: PlanResult[BodyT] | None, resolver: AssetResolver | None
     ) -> None:
-        self._by_key = {asset.key: asset for asset in assets}
+        self._by_key = scene.Asset.index_by_key(assets)
+        self._urls: dict[scene.Asset, str | None] = {}
         self._by_name: dict[str, scene.Asset | None] = {}
         for asset in self._by_key.values():
             self._by_name[asset.name] = None if asset.name in self._by_name else asset
@@ -37,6 +38,11 @@ class AssetUrls:
         return self._url(metadata) if metadata is not None else None
 
     def _url(self, metadata: scene.Asset) -> str | None:
+        if metadata not in self._urls:
+            self._urls[metadata] = self._resolve(metadata)
+        return self._urls[metadata]
+
+    def _resolve(self, metadata: scene.Asset) -> str | None:
         if self._resolver is not None and (resolved := self._resolver(metadata)) is not None:
             return http_url(resolved)
         source = self._source(metadata.key) if self._source is not None else None

@@ -1,6 +1,6 @@
 """Portable scene envelopes, the values they carry, and the contracts target scenes build on."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -8,7 +8,7 @@ from typing import Any, ClassVar, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from squid_ui.errors import LayoutInvariantError
+from squid_ui.errors import DrawInvariantError, LayoutInvariantError
 
 type JsonValue = str | int | float | bool | Sequence[JsonValue] | Mapping[str, JsonValue] | None
 
@@ -88,6 +88,16 @@ class Asset(SceneValue):
     key: str
     name: str
     media_type: str
+
+    @staticmethod
+    def index_by_key(assets: Iterable[Asset]) -> dict[str, Asset]:
+        """Index declarations for drawing, rejecting ambiguous asset keys."""
+        by_key: dict[str, Asset] = {}
+        for asset in assets:
+            if by_key.setdefault(asset.key, asset) != asset:
+                message = f"conflicting scene assets for key {asset.key!r}"
+                raise DrawInvariantError(message)
+        return by_key
 
 
 class Pager(SceneValue):
