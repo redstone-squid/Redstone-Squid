@@ -58,7 +58,13 @@ class SlackSurface[BodyT: scene.SlackBody](ABC):
         return None
 
     @abstractmethod
-    def body(self, blocks: tuple[scene.SlackBlock, ...], texts: Sequence[str], context: PlanningContext) -> BodyT:
+    def body(
+        self,
+        blocks: tuple[scene.SlackBlock, ...],
+        texts: Sequence[str],
+        context: PlanningContext,
+        form: FormBinding[Any] | None,
+    ) -> BodyT:
         """Assemble planned blocks and their accessible text into this surface's body."""
 
     def frame_audit(self, body: BodyT) -> BlockAudit:
@@ -74,6 +80,13 @@ class SlackSurface[BodyT: scene.SlackBody](ABC):
             )
         if any(isinstance(block, self.excluded_blocks) for block in body.blocks):
             audit.shape(f"Slack {self.name} cannot contain {self.excluded_names} blocks")
+        ids = [
+            block.block_id
+            for block in body.blocks
+            if isinstance(block, scene.SlackInput | scene.SlackActions) and block.block_id is not None
+        ]
+        if len(set(ids)) != len(ids):
+            audit.shape("Slack block IDs must be unique within a surface")
         if isinstance(body, scene.SlackHomeView | scene.SlackModalView):
             assert isinstance(limits, SlackHomeLimits | SlackModalLimits)
             if body.callback_id is not None:
@@ -105,7 +118,11 @@ class MessageSurface(SlackSurface[scene.SlackMessage]):
 
     @override
     def body(
-        self, blocks: tuple[scene.SlackBlock, ...], texts: Sequence[str], context: PlanningContext
+        self,
+        blocks: tuple[scene.SlackBlock, ...],
+        texts: Sequence[str],
+        context: PlanningContext,
+        form: FormBinding[Any] | None,
     ) -> scene.SlackMessage:
         return scene.SlackMessage("\n".join(texts), blocks)
 
@@ -132,7 +149,11 @@ class HomeSurface(SlackSurface[scene.SlackHomeView]):
 
     @override
     def body(
-        self, blocks: tuple[scene.SlackBlock, ...], texts: Sequence[str], context: PlanningContext
+        self,
+        blocks: tuple[scene.SlackBlock, ...],
+        texts: Sequence[str],
+        context: PlanningContext,
+        form: FormBinding[Any] | None,
     ) -> scene.SlackHomeView:
         return scene.SlackHomeView(blocks)
 
@@ -141,17 +162,14 @@ class HomeSurface(SlackSurface[scene.SlackHomeView]):
 class ModalSurface(SlackSurface[scene.SlackModalView]):
     """A modal view that presents one form trigger's form as input blocks.
 
-    The trigger's key becomes the view's callback ID, its form title the view title,
-    and its label the submit button. A modal cannot page, so paged regions are not
-    offered, and form triggers render as inputs rather than buttons that open a form.
+    The resolved form key becomes the view's callback ID. A modal cannot page,
+    so all content must fit alongside the form.
     """
 
     name: ClassVar[str] = "modal"
     excluded_blocks: ClassVar[tuple[type, ...]] = (scene.SlackCard, scene.SlackCarousel, scene.SlackTable)
     excluded_names: ClassVar[str] = "table, card, or carousel"
     modal_limits: SlackModalLimits = SLACK_MODAL_LIMITS
-    trigger: sem.FormTrigger | None = None
-    """The form this modal presents. Planning needs it; auditing a drawn view does not."""
 
     @property
     @override
@@ -176,17 +194,21 @@ class ModalSurface(SlackSurface[scene.SlackModalView]):
 
     @override
     def body(
-        self, blocks: tuple[scene.SlackBlock, ...], texts: Sequence[str], context: PlanningContext
+        self,
+        blocks: tuple[scene.SlackBlock, ...],
+        texts: Sequence[str],
+        context: PlanningContext,
+        form: FormBinding[Any] | None,
     ) -> scene.SlackModalView:
-        if (trigger := self.trigger) is None:
-            message = "planning a Slack modal needs the form trigger it presents"
+        if form is None:
+            message = "planning a Slack modal needs the form binding it presents"
             raise LayoutInvariantError(message)
-        form = SlackFormRenderer(self.limits, context.localization)
+        renderer = SlackFormRenderer(self.limits, context.localization)
         return scene.SlackModalView(
-            trigger.key,
-            form.plain(trigger.spec.title),
-            form.plain(trigger.label),
-            form.plain(context.chrome.cancel),
+            form.key,
+            renderer.plain(form.spec.title),
+            renderer.plain(form.label),
+            renderer.plain(context.chrome.cancel),
             blocks,
         )
 

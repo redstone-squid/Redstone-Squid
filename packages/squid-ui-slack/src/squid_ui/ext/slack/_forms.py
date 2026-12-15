@@ -20,7 +20,7 @@ def _nested_form(node: object) -> bool:
     return isinstance(node, FormTrigger) or any(_nested_form(child) for _, child in Structure.children(node))
 
 
-def modal_form(rendered: DocumentLike[Any]) -> FormTrigger:
+def validate_modal_form(rendered: DocumentLike[Any]) -> None:
     document = Document.of(rendered)
     roots = tuple(child for child in document.children if isinstance(child, FormTrigger))
     if len(roots) != 1:
@@ -32,7 +32,6 @@ def modal_form(rendered: DocumentLike[Any]) -> FormTrigger:
     if any(_nested_form(child) for child in document.children if child is not roots[0]):
         message = "Slack modal forms must be top-level, not nested in surrounding content"
         raise LayoutInvariantError(message)
-    return roots[0]
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,7 +79,8 @@ class SlackFormRenderer:
         block_id = f"{form_key}:{field.key}"
         if len(block_id) > self.limits.components.block_id:
             digest = hashlib.blake2s(block_id.encode(), digest_size=8).hexdigest()
-            block_id = f"form:{digest}"
+            # Unhashed IDs always contain a colon between the form and field keys.
+            block_id = f"form-{digest}"
         return scene.SlackInput(block_id, label, element, optional=not field.requires_input, hint=hint)
 
     def _form_element(self, field: forms.FormField[Any, Any], prefill: object, path: str) -> scene.SlackInputElement:

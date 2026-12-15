@@ -15,6 +15,7 @@ from squid_ui.ext.slack import scene
 from squid_ui.ext.slack.audit import BlockAudit, LimitExceeded, Problem, action_id, block_texts
 from squid_ui.ext.slack.limits import SlackAxis
 from squid_ui.ext.slack.surfaces import SlackSurface
+from squid_ui.interactions.forms import FormBinding
 from squid_ui.palette import ActionStyle
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
@@ -159,8 +160,10 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
         interactions: set[SemanticRef] = set()
         limits = self.surface.limits
         prepared_blocks: list[scene.SlackBlock] = []
+        inline_form: FormBinding | None = None
 
         def realize(part: CandidateComposition[RenderTargetT, Realization]) -> None:
+            nonlocal inline_form
             context.work.consume()
             identity = part.offer.occurrence.identity
             effects.extend(part.offer.effects)
@@ -185,6 +188,7 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                         and (inputs := self.surface.form_inputs(part.offer.form, "/".join(identity.path), context))
                         is not None
                     ):
+                        inline_form = part.offer.form
                         emit(*inputs)
                         return
                     if control.disabled:
@@ -506,7 +510,7 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
             CapacityExceeded(candidate.offer.occurrence.identity, axis, used, capacity)
             for axis, used, capacity in cost.over(limits.capacities)
         )
-        body = self.surface.body(tuple(prepared_blocks), texts, context)
+        body = self.surface.body(tuple(prepared_blocks), texts, context, inline_form)
         violations.extend(_attributed(candidate.offer.occurrence.identity, self.surface.frame_audit(body).problems))
         return Evaluation(
             cost,

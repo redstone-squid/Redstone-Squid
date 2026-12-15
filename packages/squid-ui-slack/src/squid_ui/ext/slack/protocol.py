@@ -2,7 +2,7 @@
 
 from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.ext.slack import scene
-from squid_ui.ext.slack._forms import modal_form
+from squid_ui.ext.slack._forms import validate_modal_form
 from squid_ui.ext.slack.composition import SlackCompositionRules
 from squid_ui.ext.slack.limits import (
     SLACK_COMPONENT_LIMITS as SLACK_COMPONENT_LIMITS,
@@ -98,7 +98,8 @@ class SlackModalDialect:
     def rules[R](
         self, document: DocumentLike[R], limits: SlackModalLimits
     ) -> SlackCompositionRules[R, scene.SlackModalView]:
-        return SlackCompositionRules[R, scene.SlackModalView](ModalSurface(limits, modal_form(document)))
+        validate_modal_form(document)
+        return SlackCompositionRules[R, scene.SlackModalView](ModalSurface(limits))
 
 
 class SlackHomeDialect:
