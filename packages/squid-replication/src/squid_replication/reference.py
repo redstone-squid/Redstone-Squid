@@ -210,7 +210,8 @@ class ReferenceEngine:
     max_checkpoint_bytes = MAX_UPDATE_BYTES
 
     def __init__(self, replica_id: str) -> None:
-        self.replica_id = replica_id
+        # Operation IDs and the transport envelope must format string subclasses identically.
+        self.replica_id = str.__str__(replica_id)
         self._next_sequence = 0
         self._operations: dict[OperationId, ReferenceOperation] = {}
         self._retentions: set[object] = set()

@@ -310,7 +310,7 @@ class ReplicatedDocument(VersionSource):
 
     def __init__(self, document_id: str, engine: ReplicationEngine[Any]) -> None:
         super().__init__()
-        self.document_id = document_id
+        self.document_id = str.__str__(document_id)
         self.engine = engine
         self._owner: weakref.ReferenceType[Replica] | None = None
         self.closed = False
@@ -654,7 +654,7 @@ class Replica:
     """
 
     def __init__(self, replica_id: str, *, backend: ReplicationBackend) -> None:
-        self.replica_id = replica_id
+        self.replica_id = str.__str__(replica_id)
         self.backend = backend
         # A retired ID cannot start a second operation clock on the same peer.
         self._documents: dict[str, ReplicatedDocument | None] = {}
@@ -665,6 +665,7 @@ class Replica:
         if self.closed:
             message = "replicated scope is closed"
             raise ReplicaClosedError(message)
+        document_id = str.__str__(document_id)
         if document_id not in self._documents:
             engine = self.backend.open_engine(self.replica_id, document_id)
             document = ReplicatedDocument(document_id, engine)

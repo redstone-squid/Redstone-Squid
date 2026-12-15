@@ -1243,7 +1243,7 @@ class LoroEngine:
             message = "install squid-replication[loro] to use LoroBackend"
             raise RuntimeError(message) from error
         self.module = loro
-        self.replica_id = replica_id
+        self.replica_id = str.__str__(replica_id)
         self.peer_id = peer_id
         self.doc = loro.LoroDoc()
         self.doc.peer_id = peer_id
