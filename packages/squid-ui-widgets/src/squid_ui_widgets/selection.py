@@ -62,6 +62,11 @@ class Selection[ItemT, ContextT = object](Reactive):
     def keys(self) -> tuple[str, ...]:
         return tuple(map(self.identity, self._picked))
 
+    @property
+    def _floor(self) -> int:
+        """A retained selection may build up to the minimum one item at a time."""
+        return min(len(self._picked), self.minimum) if self.retain else self.minimum
+
     def controls(
         self, visible: Iterable[ItemT], *, revision: Callable[[], object] | None = None
     ) -> SelectionControls[ItemT, ContextT]:
@@ -76,11 +81,11 @@ class Selection[ItemT, ContextT = object](Reactive):
         )
 
     async def _publish(self, event: ActionEvent[ContextT], updated: tuple[ItemT, ...]) -> None:
-        keys = tuple(map(self.identity, updated))
-        floor = min(len(self.picked), self.minimum) if self.retain else self.minimum
-        if keys == self.keys or not floor <= len(keys) <= self.maximum:
+        if not self._floor <= len(updated) <= self.maximum:
             return
         if self.retain:
+            if tuple(map(self.identity, updated)) == self.keys:
+                return
             self._picked = updated
         if self.on_change is not None:
             await self.on_change(event, updated)
@@ -106,8 +111,8 @@ class SelectionControls[ItemT, ContextT = object]:
         """Visible minimum and maximum. At zero capacity omit the menu."""
         selection = self.selection
         keys = () if selection.maximum == 1 else selection.keys
-        minimum, maximum = self._window.bounds(keys, selection.minimum, selection.maximum)
-        return min(minimum, maximum) if selection.retain else minimum, maximum
+        minimum, maximum = self._window.bounds(keys, selection._floor, selection.maximum)
+        return (minimum, maximum) if minimum <= maximum else (0, 0)
 
     @property
     def current(self) -> bool:

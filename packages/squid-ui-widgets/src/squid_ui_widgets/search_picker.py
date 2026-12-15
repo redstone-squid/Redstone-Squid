@@ -160,9 +160,15 @@ class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
         session = self.session
         bindings = session.controls(key=self.key) if session is not None else None
         loaded = bindings.loaded if bindings is not None else None
+
+        def revision() -> tuple[bool, str | None]:
+            # Turning a split page keeps the loaded batch. A new search or refresh replaces it.
+            current = self.session.snapshot if self.session is not None else None
+            return (current.loaded if current is not None else None) is loaded, self._replacing
+
         controls = self.selection.controls(
             loaded.batch.items if loaded is not None else (),
-            revision=lambda: (self.session.revision if self.session is not None else None, self._replacing),
+            revision=revision,
         )
         picked = self._picked_nodes(controls)
         if self.selection.maximum > 1 and len(self.picked) == self.selection.maximum and self._replacing is None:
