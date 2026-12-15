@@ -11,7 +11,7 @@ into a payload or markup.
 Install the Slack adapter.
 
 ```console
-python -m pip install squid-ui-slack==0.1.0a1
+python -m pip install squid-ui-slack==0.1.0a1 'slack-sdk>=3.43,<3.49'
 ```
 
 Plan a message, then draw the scene into a payload for the Slack SDK.
@@ -28,8 +28,8 @@ planned = ui.planning.plan(document, target=slack.SLACK_MESSAGE_SDK343)
 message = slack.MessageRenderer().draw(planned.scene, plan=planned)
 ```
 
-With your Slack client and channel ID, call
-`await client.chat_postMessage(channel=channel_id, **message.to_kwargs())`.
+With a `slack_sdk.WebClient`, call
+`client.chat_postMessage(channel=channel_id, **message.to_kwargs())`.
 The payload includes blocks and fallback text. If you add interactive controls,
 your app handles Slack acknowledgements and dispatches the interaction using
 the plan's bindings.

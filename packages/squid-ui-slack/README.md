@@ -1,30 +1,31 @@
 # squid-ui-slack
 
-The Slack SDK renderer for [`squid-ui`](https://pypi.org/project/squid-ui/). It turns planned
-Slack message, modal, and App Home scenes into `slack-sdk` Block Kit models without owning a
-client, listener, network connection, or delivery lifecycle.
-
-Use absolute HTTP(S) links in Markdown. Images need a public HTTPS URL and a nonempty `description`.
-
-The default adapter supports Slack SDK 3.43 through 3.48. Its `SDK343` target names retain
-the original compatibility baseline.
+Render [Squid UI](https://pypi.org/project/squid-ui/) messages, modals and App Home
+views as Slack Block Kit models. Install the SDK range supported by the default adapter.
 
 ```console
-pip install squid-ui-slack==0.1.0a1
+pip install squid-ui-slack==0.1.0a1 'slack-sdk>=3.43,<3.49'
 ```
 
-Plan with one of the package targets, then draw the result and hand it to the Slack client your
-application already owns:
+Pass the payload to your application's synchronous Slack client.
 
 ```python
+from slack_sdk import WebClient
+
 import squid_ui as ui
 import squid_ui.ext.slack as slack
 
-document = ui.stack(ui.heading("Build review"), ui.paragraph("Ready for review."))
-result = ui.planning.plan(document, target=slack.SLACK_MESSAGE_SDK343)
-payload = slack.MessageRenderer().draw(result.scene, plan=result)
-await client.chat_postMessage(channel=channel_id, **payload.to_kwargs())
+
+def post_review(client: WebClient, channel_id: str) -> None:
+    document = ui.stack(ui.heading("Build review"), ui.paragraph("Ready for review."))
+    result = ui.planning.plan(document, target=slack.message())
+    payload = slack.MessageRenderer().draw(result.scene, plan=result)
+    client.chat_postMessage(channel=channel_id, **payload.to_kwargs())
 ```
+
+For another SDK version you have verified, pass the same `slack_sdk_adapter_profile`
+as `adapter=` to both `slack.message` and `slack.MessageRenderer`.
+Use HTTP(S) links in Markdown. Images need public HTTPS URLs and a `description`.
 
 `ModalRenderer` and `HomeRenderer` return `slack_sdk.models.views.View` objects suitable for
 `views_open` and `views_publish`. For downloads, all three renderers try `asset_resolver` first,
