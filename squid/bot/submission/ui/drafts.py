@@ -826,7 +826,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             sl.paginated(*sections, sl.stack(*files).unbreakable(), key="draft-sections", title=""),
         ]
         preview = ws.render_card is not None and sl.action(
-            tr(t"draft-editor-preview = Preview"), self._preview, key="preview"
+            tr(t"draft-editor-preview = Preview"), sd.on_press(self._preview), key="preview"
         )
         site_url = ws.client.notification_site_url
         web_link = site_url is not None and sl.link(
@@ -840,7 +840,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                     sl.paragraph(tr(t"draft-editor-waiting-hint = This message updates when your files are ready.")),
                     sl.actions(
                         preview,
-                        sl.action(tr(t"draft-editor-refresh = Refresh"), self._refresh, key="refresh"),
+                        sl.action(tr(t"draft-editor-refresh = Refresh"), sd.on_press(self._refresh), key="refresh"),
                         web_link,
                         key="draft-waiting-actions",
                         overflow="menu",
@@ -879,7 +879,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                     not owner_submits
                     and sl.action(
                         tr(t"draft-editor-submit = Submit draft"),
-                        self._submit,
+                        sd.on_press(self._submit),
                         key="submit",
                         tone=sl.Tone.SUCCESS,
                         available=not missing,
@@ -887,7 +887,9 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                     preview,
                     ws.category in {"door", "extender", "entrance", "utility"} and sl.use(self.impact).action,
                     ws.draft.edit_source is None
-                    and sl.action(tr(t"draft-editor-editors = Editors"), self._open_editors, key="editors"),
+                    and sl.action(
+                        tr(t"draft-editor-editors = Editors"), sd.on_press(self._open_editors), key="editors"
+                    ),
                     web_link,
                     key="draft-submit-actions",
                     overflow="menu",
