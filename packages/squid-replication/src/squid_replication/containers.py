@@ -20,12 +20,15 @@ class _Container:
         # Negative offsets would invoke Python slicing in lists, but native
         # unsigned offsets in text and movable lists.
         for name in ("index", "count"):
-            value = data.get(name, 0)
+            if name not in data:
+                continue
+            value = data[name]
             if value is None and name == "index" and kind in {"tree_create", "tree_move"}:
                 continue
-            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            if not isinstance(value, int) or isinstance(value, bool) or (offset := int.__int__(value)) < 0:
                 message = f"{name} must be a nonnegative integer"
                 raise ValueError(message)
+            data[name] = offset
         self.document._branch().stage(kind, self.path, **data)
 
 
@@ -39,7 +42,7 @@ class ReplicatedCounter(_Container):
         if isinstance(amount, bool) or not isinstance(amount, int):
             message = "counter increments must be integers"
             raise TypeError(message)
-        self._stage("increment", value=amount)
+        self._stage("increment", value=int.__int__(amount))
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,7 +65,7 @@ class ReplicatedText(_Container):
         return self.document.snapshot().text(self.path)
 
     def insert(self, index: int, value: str) -> None:
-        self._stage("text_insert", index=index, value=value)
+        self._stage("text_insert", index=index, value=str.__str__(value))
 
     def delete(self, index: int, count: int = 1) -> None:
         self._stage("text_delete", index=index, count=count)

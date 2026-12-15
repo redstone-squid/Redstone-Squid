@@ -45,8 +45,11 @@ scope = Replica("worker-7:incarnation-42", backend=LoroBackend(peer_id=stored_pe
 document = scope.open("submission-123")
 ```
 
-Reads share an immutable snapshot until a commit. Give each movable item
-and tree node a distinct UUID across peers, or let the container generate one.
+Reads share an immutable snapshot until a commit. Map and list values use Python equality.
+To detect changes such as `True` to `1` or `0.0` to `-0.0`, keep a listener with
+`listener = on_change(document.snapshot, callback)` from `squid_reactivity`.
+
+Give each movable item and tree node a distinct UUID across peers, or let the container generate one.
 A history entry automatically leases the frontier needed by its action token. Calling
 `document.compact_history()` emits a shallow in-memory document no newer than the oldest lease; a
 released token beyond that boundary returns a typed conflict. `document.checkpoint()` returns a full
