@@ -573,6 +573,14 @@ def _tree_lookup(tree: Any, logical_id: str) -> Any | None:
     return None
 
 
+def _require_tree_node(tree: Any, logical_id: str) -> Any:
+    target = _tree_lookup(tree, logical_id)
+    if target is None:
+        message = f"tree node {logical_id!r} is unavailable"
+        raise ValueError(message)
+    return target
+
+
 def _tree_logical_id(tree: Any, node_id: Any | None) -> str | None:
     if node_id is None:
         return None
@@ -580,28 +588,24 @@ def _tree_logical_id(tree: Any, node_id: Any | None) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _tree_subtree(tree: Any, target: Any) -> dict[str, Any]:
+def _tree_subtree(tree: Any, target: Any, index: int) -> dict[str, Any]:
     metadata = tree.get_meta(target).get_value()
     logical_id = metadata.get("$id")
     if not isinstance(logical_id, str):
         message = "tree node is missing its logical identity"
         raise TypeError(message)
     parent = tree.parent(target)
-    index = next(node.index for node in tree.get_nodes(with_deleted=False) if node.id == target)
     return {
         "node_id": logical_id,
         "parent_id": _tree_logical_id(tree, parent),
         "index": index,
         "metadata": {key: value for key, value in metadata.items() if key != "$id"},
-        "children": [_tree_subtree(tree, child) for child in (tree.children(target) or [])],
+        "children": [_tree_subtree(tree, child, i) for i, child in enumerate(tree.children(target) or ())],
     }
 
 
-def _restore_tree_subtree(tree: Any, subtree: Mapping[str, Any], operation: LoroOperation) -> Any:
-    parent_id = subtree.get("parent_id")
-    parent = None if parent_id is None else _tree_lookup(tree, parent_id)
-    index = subtree.get("index")
-    created = tree.create(parent) if index is None else tree.create_at(index, parent)
+def _restore_tree_subtree(tree: Any, parent: Any | None, subtree: Mapping[str, Any], operation: LoroOperation) -> None:
+    created = tree.create_at(subtree["index"], parent)
     metadata = tree.get_meta(created)
     metadata.insert("$id", subtree["node_id"])
     for key, value in subtree["metadata"].items():
@@ -611,10 +615,7 @@ def _restore_tree_subtree(tree: Any, subtree: Mapping[str, Any], operation: Loro
             value if decoded is not None else _register_value(operation, value, present=True),
         )
     for child in subtree["children"]:
-        restored = dict(child)
-        restored["parent_id"] = subtree["node_id"]
-        _restore_tree_subtree(tree, restored, operation)
-    return created
+        _restore_tree_subtree(tree, created, child, operation)
 
 
 class LoroDocumentBranch:
@@ -851,48 +852,23 @@ class LoroDocumentBranch:
         tree = self.doc.get_tree(_root_name("tree", operation.path))
         authority = self.doc.get_map(_authority_root("tree", operation.path))
         node_id = data["node_id"]
-        if operation.kind == "tree_create":
-            parent = None if data["parent_id"] is None else _tree_lookup(tree, data["parent_id"])
-            created = tree.create(parent) if data["index"] is None else tree.create_at(data["index"], parent)
-            metadata = tree.get_meta(created)
-            metadata.insert("$id", node_id)
-            for key, value in data["metadata"].items():
-                metadata.insert(key, _register_value(operation, value, present=True))
-            authority.insert(node_id, operation.identity)
-        elif operation.kind in {"tree_move", "tree_move_between"}:
-            target = _tree_lookup(tree, node_id)
-            if target is None:
-                message = f"tree node {node_id!r} is unavailable"
-                raise ValueError(message)
-            current_parent = tree.parent(target)
-            current_parent = None if current_parent is None else current_parent
-            data.update(
-                previous_parent_id=_tree_logical_id(tree, current_parent),
-                previous_index=next(node.index for node in tree.get_nodes(with_deleted=False) if node.id == target),
-            )
-            parent = None if data.get("parent_id") is None else _tree_lookup(tree, data["parent_id"])
-            if data.get("index") is None:
-                tree.mov(target, parent)
+        if operation.kind in {"tree_create", "tree_restore"}:
+            values = data if operation.kind == "tree_create" else data["subtree"]
+            parent_id = values.get("parent_id")
+            parent = None if parent_id is None else _require_tree_node(tree, parent_id)
+            if operation.kind == "tree_restore":
+                _restore_tree_subtree(tree, parent, values, operation)
             else:
-                tree.mov_to(target, data["index"], parent)
+                created = tree.create(parent) if data["index"] is None else tree.create_at(data["index"], parent)
+                metadata = tree.get_meta(created)
+                metadata.insert("$id", node_id)
+                for key, value in data["metadata"].items():
+                    metadata.insert(key, _register_value(operation, value, present=True))
             authority.insert(node_id, operation.identity)
-        elif operation.kind == "tree_metadata":
-            target = _tree_lookup(tree, node_id)
-            if target is None:
-                message = f"tree node {node_id!r} is unavailable"
-                raise ValueError(message)
-            metadata = tree.get_meta(target)
-            current = _decode_register(_map_contents(metadata.get_value()).get(data["key"]))
-            data.update(
-                previous_present=current is not None and current[1],
-                previous_value=None if current is None else current[2],
-            )
-            metadata.insert(data["key"], _register_value(operation, data.get("value"), present=True))
-        elif operation.kind == "tree_metadata_restore":
-            target = _tree_lookup(tree, node_id)
-            if target is None:
-                message = f"tree node {node_id!r} is unavailable"
-                raise ValueError(message)
+            return
+
+        target = _require_tree_node(tree, node_id)
+        if operation.kind in {"tree_metadata", "tree_metadata_restore"}:
             metadata = tree.get_meta(target)
             current = _decode_register(_map_contents(metadata.get_value()).get(data["key"]))
             data.update(
@@ -900,23 +876,25 @@ class LoroDocumentBranch:
                 previous_value=None if current is None else current[2],
             )
             metadata.insert(
-                data["key"],
-                _register_value(operation, data.get("value"), present=data["present"]),
+                data["key"], _register_value(operation, data.get("value"), present=data.get("present", True))
             )
+            return
+
+        index = next(node.index for node in tree.get_nodes(with_deleted=False) if node.id == target)
+        if operation.kind in {"tree_move", "tree_move_between"}:
+            data.update(previous_parent_id=_tree_logical_id(tree, tree.parent(target)), previous_index=index)
+            parent = None if data["parent_id"] is None else _require_tree_node(tree, data["parent_id"])
+            if data.get("index") is None:
+                tree.mov(target, parent)
+            else:
+                tree.mov_to(target, data["index"], parent)
         elif operation.kind == "tree_delete":
-            target = _tree_lookup(tree, node_id)
-            if target is None:
-                message = f"tree node {node_id!r} is unavailable"
-                raise ValueError(message)
-            data["subtree"] = _tree_subtree(tree, target)
+            data["subtree"] = _tree_subtree(tree, target, index)
             tree.delete(target)
-            authority.insert(node_id, operation.identity)
-        elif operation.kind == "tree_restore":
-            _restore_tree_subtree(tree, data["subtree"], operation)
-            authority.insert(node_id, operation.identity)
         else:
             message = f"unknown Loro tree operation {operation.kind!r}"
             raise ValueError(message)
+        authority.insert(node_id, operation.identity)
 
     def snapshot(self) -> ReplicatedSnapshot:
         return _snapshot(self.doc)
@@ -1453,7 +1431,7 @@ class LoroEngine:
                         value=data["previous_value"],
                     )
                 )
-            elif operation.kind == "tree_create":
+            elif operation.kind in {"tree_create", "tree_restore"}:
                 conflict = self._tree_authority_conflict(operation, present=True)
                 if conflict is not None:
                     return conflict
@@ -1508,18 +1486,15 @@ class LoroEngine:
                         subtree=data["subtree"],
                     )
                 )
-            elif operation.kind == "tree_restore":
-                conflict = self._tree_authority_conflict(operation, present=True)
-                if conflict is not None:
-                    return conflict
-                inverse.append(LoroOperation.create("tree_delete", operation.path, node_id=data["node_id"]))
             else:
                 return ConflictDetail(f"replicated:{operation.path}", 0, 0)
         try:
-            reverse = self.doc.diff(
-                self.module.Frontiers.decode(token.after),
-                self.module.Frontiers.decode(token.before),
-            )
+            after = self.module.Frontiers.decode(token.after)
+            if token.after != self.version():
+                edits = [op for op in inverse if op.kind in {"tree_delete", "tree_restore", "tree_move_between"}]
+                if edits and (conflict := self._tree_inverse_conflict(edits, after)) is not None:
+                    return conflict
+            reverse = self.doc.diff(after, self.module.Frontiers.decode(token.before))
         except BaseException as error:
             if type(error) is BaseException:
                 return ConflictDetail("replicated:loro:expired", _lineage_from_frontier(token.before), 0)
@@ -1556,6 +1531,40 @@ class LoroEngine:
                     _lineage(operation.identity),
                     _lineage(actual if isinstance(actual, str) else None),
                 )
+        return None
+
+    def _tree_inverse_conflict(self, edits: list[LoroOperation], after: Any) -> ConflictDetail | None:
+        # A parent retains its move authority when a peer changes its metadata
+        # or adds a child. Undoing its creation would silently delete those edits.
+        original = None
+        preview = self.branch()
+        expected = _lineage_from_frontier(after.encode())
+        actual = _lineage_from_frontier(preview.base)
+        for edit in edits:
+            path = edit.path
+            node_id = edit.data["node_id"]
+            root = _root_name("tree", path)
+            conflict = ConflictDetail(f"replicated:{path}:{node_id}", expected, actual)
+            if edit.kind == "tree_delete":
+                if original is None:
+                    original = self.doc.fork_at(after)
+                previous = original.get_tree(root)
+                current = self.doc.get_tree(root)
+                target = _tree_lookup(current, node_id)
+                if target is None or not previous.contains(target) or previous.is_node_deleted(target):
+                    return conflict
+                # Siblings outside the subtree may have changed its position.
+                if _tree_subtree(previous, target, 0) != _tree_subtree(current, target, 0):
+                    return conflict
+            # A restore or move can depend on a parent restored by an earlier
+            # inverse. Resolve those references in order on a disposable branch.
+            try:
+                preview.apply(edit)
+                if edit.kind == "tree_restore":
+                    # A deleted descendant's UUID may have been reused.
+                    _tree_snapshot(preview.doc.get_tree(root), path)
+            except ValueError:
+                return conflict
         return None
 
     def _tree_authority_conflict(
