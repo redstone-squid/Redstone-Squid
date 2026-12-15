@@ -34,7 +34,7 @@ def NUMBER(
     value: Numeric,
     /,
     *,
-    style: Literal["decimal", "percent", "currency"] = "decimal",
+    style: Literal["decimal", "percent", "currency"] | None = None,
     currency: str | None = None,
     currency_display: Literal["symbol", "code", "name"] | None = None,
     use_grouping: bool | None = None,
@@ -44,7 +44,7 @@ def NUMBER(
     minimum_significant_digits: int | None = None,
     maximum_significant_digits: int | None = None,
 ) -> NumberExpression:
-    """Defer locale-aware numeric formatting; options must be literals in tr()."""
+    """Defer numeric formatting. A currency code implies currency style."""
     if isinstance(value, bool) or not isinstance(value, int | float | Decimal):
         msg = "NUMBER requires an integer, float, or Decimal"
         raise DeclarationError(msg)
@@ -133,11 +133,15 @@ def checked_options(
 
 
 def _number_options(options: Mapping[str, Option | None], *, fluent: bool) -> Mapping[str, Option | None]:
-    style = options.get("style", "decimal")
+    currency = options.get("currency")
+    style = options.get("style")
+    if style is None:
+        style = "currency" if not fluent and currency is not None else "decimal"
+        if not fluent:
+            options = {**options, "style": style}
     if style not in ("decimal", "percent", "currency"):
         msg = f"Invalid numeric style: {style}"
         raise DeclarationError(msg)
-    currency = options.get("currency")
     if style == "currency":
         if not isinstance(currency, str) or len(currency) != 3 or not currency.isascii() or not currency.isalpha():
             msg = "Currency formatting requires a three-letter currency code"
@@ -145,7 +149,7 @@ def _number_options(options: Mapping[str, Option | None], *, fluent: bool) -> Ma
         options = {**options, "currency": currency.upper()}
     elif not fluent and (currency is not None or options.get("currencyDisplay") is not None):
         # A Fluent resource inherits its numeric style from the Python binding.
-        msg = "Currency options require style='currency'"
+        msg = "Currency options require a currency code and currency style"
         raise DeclarationError(msg)
     if options.get("currencyDisplay") not in (None, "symbol", "code", "name"):
         msg = "currencyDisplay must be symbol, code or name"

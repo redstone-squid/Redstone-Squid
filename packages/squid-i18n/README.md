@@ -17,5 +17,5 @@ for Markdown. Interpolated strings remain literal in both.
 
 Run `squid-i18n check --fix` beside your `pyproject.toml` to generate
 `locales/en/messages.ftl` inside the package and check translations.
-Use literal options in `NUMBER` and `DATETIME` so the checker can validate
-them without running Python declarations. See [the translation guide](https://github.com/redstone-squid/Redstone-Squid/blob/master/docs/i18n.md).
+Use literal options in `NUMBER` and `DATETIME`, such as `NUMBER(price, currency="USD")`,
+so the checker can validate them. See [the translation guide](https://github.com/redstone-squid/Redstone-Squid/blob/master/docs/i18n.md).
