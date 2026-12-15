@@ -26,7 +26,7 @@ from squid_ui.factories import (
     form_trigger,
 )
 from squid_ui.interactions import ActionEvent, ChoiceEvent, SubmitEvent
-from squid_ui.interactions.forms import Form, FormLike
+from squid_ui.interactions.forms import Form, FormLike, FormValidationMode
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.pages import PageEvent
 from squid_ui.palette import Role
@@ -229,6 +229,10 @@ class _ComponentControls[StateT, RenderTargetT: RenderTarget, ContextT = object]
     ) -> FormTrigger[ContextT]:
         """Bind a mounted form submission to machine dispatch."""
         resolved = spec.spec() if isinstance(spec, Form) else spec
+        if resolved.validation is FormValidationMode.ACCEPT_AND_MARK and resolved.on_invalid is None:
+            # Transitions receive only parsed values. They cannot distinguish
+            # a partial invalid submission from a successful edit.
+            resolved = replace(resolved, validation=FormValidationMode.RETRY)
 
         async def submitted(event: SubmitEvent[ContextT]) -> None:
             await self.owner._dispatch(event, action_name, submitted=event.values)
