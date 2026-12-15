@@ -175,21 +175,11 @@ class MultiChoice:
                 raise ValueError(message)
         self.minimum = minimum
         self.maximum = len(self._choices) if maximum is None else maximum
-        initial = self._ordered(committed)
-        selected = set(initial)
-        unknown = selected - self._position.keys()
+        self._initial_state = self.initial_from(committed)
+        unknown = set(self._initial_state.committed) - self._position.keys()
         if unknown:
             message = f"MultiChoice committed values are unknown: {sorted(unknown)!r}"
             raise ValueError(message)
-        pages: list[tuple[MachineKeySegment, int]] = []
-        for key in dict.fromkeys(self._group_for[pick] for pick in initial):
-            options = self._options[key]
-            if len(options.available) <= window_size:
-                continue
-            first = next((i for i, choice in enumerate(options.available) if choice.key in selected), 0)
-            if first >= window_size:
-                pages.append((key, first // window_size))
-        self._initial_state = MultiChoiceState(initial, initial, tuple(pages))
 
     @property
     def initial_state(self) -> MultiChoiceState:
@@ -198,6 +188,15 @@ class MultiChoice:
         Cardinality and exclusivity are checked by errors, not during initialization.
         """
         return self._initial_state
+
+    def initial_from(self, committed: Iterable[str]) -> MultiChoiceState:
+        """Restore saved picks, opening each group at its first editable pick.
+
+        Unlike a declaration, saved data can refer to removed options. Keep
+        those picks until the reader explicitly removes them.
+        """
+        initial = self._ordered(committed)
+        return MultiChoiceState(initial, initial, self._selection_pages(initial))
 
     def build_component(
         self,
@@ -219,6 +218,25 @@ class MultiChoice:
         """Order known selections by declaration and unknown ones stably."""
         end = len(self._choices)
         return tuple(sorted(set(selected), key=lambda key: (self._position.get(key, end), key)))
+
+    def _selection_pages(
+        self, staged: tuple[str, ...], previous: MultiChoiceState | None = None
+    ) -> tuple[tuple[MachineKeySegment, int], ...]:
+        """Reveal off-screen picks after a whole-panel selection change."""
+        selected = set(staged)
+        pages = {} if previous is None else dict(previous.pages)
+        changed = selected if previous is None else selected.symmetric_difference(previous.staged)
+        for key in {self._group_for[pick] for pick in changed if pick in self._available}:
+            options = self._options[key]
+            if len(options.available) <= self.window_size:
+                continue
+            if previous is not None and options.window(pages.get(key, 0)).keys & selected:
+                continue
+            for index, choice in enumerate(options.available):
+                if choice.key in selected:
+                    pages[key] = index // self.window_size
+                    break
+        return tuple(sorted((key, page) for key, page in pages.items() if page))
 
     @property
     def window_size(self) -> int:
@@ -300,7 +318,8 @@ class MultiChoice:
             merged = SelectionWindow(frozenset(self._available)).replace(state.staged, values)
             if merged is None or not bounds[0] <= len(values) <= bounds[1]:
                 return state
-            return self._commit_valid(replace(state, staged=self._ordered(merged)))
+            staged = self._ordered(merged)
+            return self._commit_valid(replace(state, staged=staged, pages=self._selection_pages(staged, state)))
         if action == "page":
             index = page_index(values)
             return replace(state, page=index) if index is not None else state
@@ -315,7 +334,7 @@ class MultiChoice:
                 pages[page_action.key] = index
             else:
                 pages.pop(page_action.key, None)
-            return replace(state, pages=tuple(pages.items()))
+            return replace(state, pages=tuple(sorted(pages.items())))
         # Direct machine callers may still select the current window. Rendered controls
         # always bind a page and revision so delayed input cannot replace another page.
         group_key = match_keyed_action(action, "select")
