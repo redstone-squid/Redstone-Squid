@@ -98,15 +98,12 @@ _CONVERSATION_TYPES = {
 def _text(value: scene.SlackText) -> SdkText:
     """Draw a resolved Slack text object in its declared dialect."""
     if value.kind is scene.SlackTextKind.PLAIN:
-        return PlainTextObject(text=value.content, emoji=value.emoji)
+        return _plain(value)
     return MarkdownTextObject(text=value.content, verbatim=value.verbatim)
 
 
-def _plain(value: scene.SlackText, role: str) -> PlainTextObject:
+def _plain(value: scene.SlackText) -> PlainTextObject:
     """Draw text for a Slack field restricted to ``plain_text``."""
-    if value.kind is not scene.SlackTextKind.PLAIN:
-        message = f"{role} requires Slack plain_text, not {value.kind.value}"
-        raise DrawInvariantError(message)
     return PlainTextObject(text=value.content, emoji=value.emoji)
 
 
@@ -142,7 +139,7 @@ class _Drawer:
             case scene.SlackSection():
                 return self._section(value)
             case scene.SlackHeader(text=text):
-                return HeaderBlock(text=_plain(text, "header text"))
+                return HeaderBlock(text=_plain(text))
             case scene.SlackContext(elements=elements):
                 return ContextBlock(elements=[_text(element) for element in elements])
             case scene.SlackDivider():
@@ -176,16 +173,16 @@ class _Drawer:
         return ImageBlock(
             image_url=value.image_url,
             alt_text=value.alt_text,
-            title=None if value.title is None else _plain(value.title, "image title"),
+            title=None if value.title is None else _plain(value.title),
         )
 
     def _input(self, value: scene.SlackInput) -> Block:
         return InputBlock(
             block_id=value.block_id,
-            label=_plain(value.label, "input label"),
+            label=_plain(value.label),
             element=self.input_element(value.element),
             optional=value.optional,
-            hint=None if value.hint is None else _plain(value.hint, "input hint"),
+            hint=None if value.hint is None else _plain(value.hint),
         )
 
     def _alert(self, value: scene.SlackAlert) -> Block:
@@ -233,7 +230,7 @@ class _Drawer:
         return PlainTextInputElement(
             action_id=value.action_id,
             initial_value=value.initial_value,
-            placeholder=None if value.placeholder is None else _plain(value.placeholder, "input placeholder"),
+            placeholder=None if value.placeholder is None else _plain(value.placeholder),
             multiline=value.multiline,
             min_length=value.minimum_length,
             max_length=value.maximum_length,
@@ -252,14 +249,14 @@ class _Drawer:
         return DatePickerElement(
             action_id=value.action_id,
             initial_date=value.initial_date,
-            placeholder=None if value.placeholder is None else _plain(value.placeholder, "date placeholder"),
+            placeholder=None if value.placeholder is None else _plain(value.placeholder),
         )
 
     def _time_picker(self, value: scene.SlackTimePicker) -> InputInteractiveElement:
         return TimePickerElement(
             action_id=value.action_id,
             initial_time=value.initial_time,
-            placeholder=None if value.placeholder is None else _plain(value.placeholder, "time placeholder"),
+            placeholder=None if value.placeholder is None else _plain(value.placeholder),
         )
 
     def _checkboxes(self, value: scene.SlackCheckboxes) -> InputInteractiveElement:
@@ -296,7 +293,7 @@ class _Drawer:
             url = self.resolve_asset(value.asset)
         style = None if value.style is scene.SlackButtonStyle.DEFAULT else value.style.value
         return ButtonElement(
-            text=_plain(value.label, "button label"),
+            text=_plain(value.label),
             action_id=action_id,
             url=url,
             value=value.value,
@@ -307,7 +304,7 @@ class _Drawer:
         """Draw one static, user, or conversation selector."""
         action_id = _action_id(value)
         assert action_id is not None
-        placeholder = None if value.placeholder is None else _plain(value.placeholder, "select placeholder")
+        placeholder = None if value.placeholder is None else _plain(value.placeholder)
         if value.kind is scene.SlackSelectKind.STATIC:
             return self._static_select(value, action_id, placeholder)
         if value.kind is scene.SlackSelectKind.USERS:
@@ -383,8 +380,8 @@ class _Drawer:
         return [
             Option(
                 value=value.value,
-                text=_plain(value.label, "option label"),
-                description=None if value.description is None else _plain(value.description, "option description"),
+                text=_plain(value.label),
+                description=None if value.description is None else _plain(value.description),
             )
             for value in values
         ]
@@ -543,9 +540,9 @@ class ModalRenderer(_SlackRenderer[scene.SlackModalView, View]):
         result = View(
             type="modal",
             callback_id=body.callback_id,
-            title=_plain(body.title, "modal title"),
-            submit=_plain(body.submit, "modal submit"),
-            close=_plain(body.close, "modal close"),
+            title=_plain(body.title),
+            submit=_plain(body.submit),
+            close=_plain(body.close),
             blocks=drawer.blocks(body.blocks),
             private_metadata=body.private_metadata,
         )

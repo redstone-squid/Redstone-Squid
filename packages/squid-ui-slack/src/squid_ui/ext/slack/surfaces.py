@@ -188,7 +188,7 @@ class ModalSurface(SlackSurface[scene.SlackModalView]):
     def frame_audit(self, body: scene.SlackModalView) -> BlockAudit:
         audit = SlackSurface.frame_audit(self, body)
         limits = self.limits
-        audit.length("modal.title", body.title.content, limits.title, required=True)
-        audit.length("modal.submit", body.submit.content, limits.submit)
-        audit.length("modal.close", body.close.content, limits.close)
+        audit.plain("modal.title", body.title, limits.title)
+        audit.plain("modal.submit", body.submit, limits.submit)
+        audit.plain("modal.close", body.close, limits.close)
         return audit

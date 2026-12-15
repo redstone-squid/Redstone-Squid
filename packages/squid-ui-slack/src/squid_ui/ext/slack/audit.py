@@ -60,6 +60,13 @@ class BlockAudit:
         elif required and not value:
             self.problems.append(InvalidShape(f"Slack {name.replace('.', ' ')} cannot be empty"))
 
+    def plain(self, name: str, value: scene.SlackText | None, capacity: int) -> None:
+        if value is None:
+            return
+        self.length(name, value.content, capacity, required=True)
+        if value.kind is not scene.SlackTextKind.PLAIN:
+            self.shape(f"Slack {name.replace('.', ' ')} requires plain text")
+
     def count(self, name: str, used: int, capacity: int) -> None:
         if used > capacity:
             self.problems.append(LimitExceeded(name, used, capacity))
@@ -78,16 +85,15 @@ class BlockAudit:
 
     def option(self, value: scene.SlackOption) -> None:
         components = self.limits.components
-        self.length("option.label", value.label.content, components.option_label, required=True)
+        self.plain("option.label", value.label, components.option_label)
         self.length("option.value", value.value, components.option_value, required=True)
-        if value.description is not None:
-            self.length("option.description", value.description.content, components.option_description)
+        self.plain("option.description", value.description, components.option_description)
 
     def element(self, value: scene.SlackElement) -> None:
         components = self.limits.components
         match value:
             case scene.SlackButton():
-                self.length("button.label", value.label.content, components.button_label, required=True)
+                self.plain("button.label", value.label, components.button_label)
                 if value.value is not None:
                     self.length("button.value", value.value, components.button_value)
                 if value.url is not None:
@@ -102,8 +108,7 @@ class BlockAudit:
                     else None
                 )
             case scene.SlackSelect():
-                if value.placeholder is not None:
-                    self.length("select.placeholder", value.placeholder.content, components.placeholder)
+                self.plain("select.placeholder", value.placeholder, components.placeholder)
                 if value.minimum < 0 or value.maximum < max(1, value.minimum):
                     self.shape("Slack selector minimum and maximum are inconsistent")
                 if value.kind == scene.SlackSelectKind.STATIC and value.maximum > len(value.options):
@@ -122,8 +127,7 @@ class BlockAudit:
                     else value.action_id
                 )
             case scene.SlackTextInput() | scene.SlackDatePicker() | scene.SlackTimePicker():
-                if value.placeholder is not None:
-                    self.length("input.placeholder", value.placeholder.content, components.placeholder)
+                self.plain("input.placeholder", value.placeholder, components.placeholder)
                 identifier = value.action_id
             case scene.SlackCheckboxes() | scene.SlackRadioButtons():
                 if not value.options:
@@ -155,9 +159,7 @@ class BlockAudit:
                 if accessory is not None:
                     self.element(accessory)
             case scene.SlackHeader(text=text):
-                if text.kind != scene.SlackTextKind.PLAIN:
-                    self.shape("Slack headers require plain text")
-                self.length("header.text", text.content, components.header_text, required=True)
+                self.plain("header.text", text, components.header_text)
             case scene.SlackContext(elements=elements):
                 if not elements:
                     self.shape("Slack context needs an element")
@@ -174,19 +176,15 @@ class BlockAudit:
                     self.element(element)
             case scene.SlackInput(block_id=block_id, label=label, element=element, hint=hint):
                 self.length("block.id", block_id, components.block_id, required=True)
-                self.length("input.label", label.content, INPUT_TEXT_LIMIT)
-                if hint is not None:
-                    self.length("input.hint", hint.content, INPUT_TEXT_LIMIT)
+                self.plain("input.label", label, INPUT_TEXT_LIMIT)
+                self.plain("input.hint", hint, INPUT_TEXT_LIMIT)
                 self.element(element)
             case scene.SlackImage(image_url=url, alt_text=alt, title=title):
                 self.length("image.url", url, components.url)
                 if http_url(url, https_only=True) is None:
                     self.shape("Slack images require an absolute HTTPS URL")
                 self.length("image.alt_text", alt, components.image_text)
-                if title is not None:
-                    self.length("image.title", title.content, components.image_text)
-                    if title.kind is not scene.SlackTextKind.PLAIN:
-                        self.shape("Slack image titles require plain text")
+                self.plain("image.title", title, components.image_text)
             case scene.SlackTable(rows=rows):
                 if not rows or any(not row for row in rows):
                     self.shape("Slack table rows need a cell")
