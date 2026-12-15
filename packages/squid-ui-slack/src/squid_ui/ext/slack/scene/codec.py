@@ -138,18 +138,23 @@ def _element_from(value: object) -> SlackElement:
 
 def _block(value: SlackBlock) -> dict[str, object]:
     kind = _KINDS[type(value)]
-    payload = _BLOCK_ADAPTERS[kind].dump_python(value, mode="json")
+    children: dict[str, object] = {}
     if isinstance(value, SlackSection) and value.accessory is not None:
-        payload["accessory"] = _element(value.accessory)
+        children["accessory"] = _element(value.accessory)
     elif isinstance(value, SlackActions):
-        payload["elements"] = [_element(item) for item in value.elements]
+        children["elements"] = [_element(item) for item in value.elements]
     elif isinstance(value, SlackInput):
-        payload["element"] = _element(value.element)
+        children["element"] = _element(value.element)
     elif isinstance(value, SlackCard):
-        payload["actions"] = [_element(item) for item in value.actions]
+        children["actions"] = [_element(item) for item in value.actions]
     elif isinstance(value, SlackCarousel):
-        payload["cards"] = [_block(item) for item in value.cards]
-    return {"kind": kind, **payload}
+        children["cards"] = [_block(item) for item in value.cards]
+    # Preserve the field positions in the wire format but skip the untagged
+    # copies of the children we have already serialized.
+    payload = _BLOCK_ADAPTERS[kind].dump_python(
+        value, mode="json", exclude={key: {"__all__": True} for key in children} or None
+    )
+    return {"kind": kind, **payload, **children}
 
 
 def _block_from(value: object) -> SlackBlock:
@@ -175,7 +180,7 @@ def _block_from(value: object) -> SlackBlock:
 
 def slack_body_to_dict(body: SlackBody) -> dict[str, object]:
     """Encode one Slack body into canonical JSON-compatible data."""
-    payload = _BODY_ADAPTERS[body.KIND].dump_python(body, mode="json")
+    payload = _BODY_ADAPTERS[body.KIND].dump_python(body, mode="json", exclude={"blocks": {"__all__": True}})
     payload["blocks"] = [_block(block) for block in body.blocks]
     return {"kind": body.KIND, **payload}
 
