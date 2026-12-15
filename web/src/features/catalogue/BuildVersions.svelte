@@ -183,26 +183,26 @@
       {/each}
     {/if}
     {#if form?.signedIn}
+      <!-- One quiet line: reporting is a side task next to reading the results. -->
       <form method="post" action={path}>
         <input type="hidden" name="intent" value="add" />
-        <Layout pattern="stack" gap="sm">
+        <Layout pattern="cluster" gap="xs" align="center">
           <TextField
             name="version"
             label={m.buildVersionsTriedIn()}
-            hint={m.buildVersionsReleaseHint()}
+            labelVisibility="beside"
+            size="sm"
             width="sm"
             maxlength={80}
             required
             value={form.version ?? (newest ? `${newest.edition} ${releaseNumber(newest)}` : "")}
           />
-          <Layout pattern="cluster" gap="xs">
-            <Button type="submit" name="works" value="works" icon={Check}>
-              {m.buildVersionsResultWorks()}
-            </Button>
-            <Button type="submit" name="works" value="fails" icon={X}>
-              {m.buildVersionsResultFails()}
-            </Button>
-          </Layout>
+          <Button type="submit" name="works" value="works" size="sm" variant="quiet" icon={Check}>
+            {m.buildVersionsResultWorks()}
+          </Button>
+          <Button type="submit" name="works" value="fails" size="sm" variant="quiet" icon={X}>
+            {m.buildVersionsResultFails()}
+          </Button>
         </Layout>
       </form>
     {:else if form}
