@@ -4,7 +4,7 @@ from collections import defaultdict
 from collections.abc import Set
 from itertools import batched
 
-from sqlalchemy import case, cast, func, literal, or_, select, union_all
+from sqlalchemy import Select, case, cast, false, func, literal, select, union_all
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.selectable import Subquery
@@ -24,19 +24,21 @@ async def expand_words(session: AsyncSession, words: Set[str]) -> TermExpansion:
     alternatives: dict[str, frozenset[str]] = {}
     scores: dict[tuple[str, str], float] = {}
     for batch in batched(sorted(words), 16, strict=False):
-        searches = []
+        searches: list[Select[str, str]] = []
         for word in batch:
             term = SearchTerm.term
             prefix = term.like(word + "%")
-            query = select(literal(word), term).where(term != word)
+            query = select(literal(word), term).where(
+                term != word, func.length(term) <= 64, term.op("!~")("[[:digit:]]")
+            )
+            searches.append(query.where(prefix).order_by(func.length(term), term).limit(24))
             if len(word) == 3:
-                searches.append(query.where(prefix).order_by(func.length(term), term).limit(24))
                 continue
             budget = close_distance(word)
             # A middle swap in a four-letter word can destroy every gram.
             swaps = (
                 [word[:i] + word[i : i + 2][::-1] + word[i + 2 :] for i in range(len(word) - 1)]
-                if len(word) == 4
+                if len(word) <= 16
                 else []
             )
             near = (SearchTerm.grams.overlap(list(grams(word))) | term.in_(swaps)) & (
@@ -45,12 +47,12 @@ async def expand_words(session: AsyncSession, words: Set[str]) -> TermExpansion:
             # fuzzystrmatch rejects arguments longer than 255 characters.
             distance = case((func.length(term) <= 64, func.levenshtein_less_equal(term, word, 2 * budget)))
             searches.append(
-                query.where(or_(prefix, near & (distance <= 2 * budget)))
-                .order_by(case((prefix, 1), else_=distance), func.length(term), term)
+                query.where(~prefix, near, distance <= 2 * budget)
+                .order_by(case((term.in_(swaps), 0), else_=distance), func.length(term), term)
                 .limit(96)
             )
         candidates: dict[str, list[tuple[float, str]]] = defaultdict(list)
-        for word, term in await session.execute(union_all(*searches)):
+        for word, term in await session.execute(union_all(searches[0], *searches[1:])):
             if quality := spelling_quality(word, term):
                 candidates[word].append((quality, term))
         for word, matches in candidates.items():
@@ -77,6 +79,8 @@ async def title_matches(session: AsyncSession, text: str) -> Subquery:
             if word == words[-1] and word.isalpha():
                 source += f" | '{word}':*"
         conditions.append(SearchValue.term_vector.bool_op("@@")(cast(source, TSQUERY)))
+    if not conditions:
+        conditions.append(false())
     normalized = " ".join(analysis.terms)
     title = SearchValue.normalized_text
     score = case(
@@ -87,7 +91,7 @@ async def title_matches(session: AsyncSession, text: str) -> Subquery:
     )
     return (
         select(SearchValue.document_id, func.max(score).label("score"))
-        .where(SearchValue.field_name.in_(("title", "name", "subtitle")), bool(conditions), *conditions)
+        .where(SearchValue.field_name.in_(("title", "name", "subtitle")), *conditions)
         .group_by(SearchValue.document_id)
         .subquery()
     )
