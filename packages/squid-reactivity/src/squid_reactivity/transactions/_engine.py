@@ -1,9 +1,11 @@
-"""Validate and publish one transaction's staged changes, then deliver its outcome.
+"""Coordinate the lifetime of a transaction in _TransactionEngine.run().
 
-The engine keeps pending values separate from committed cells. It checks version
-conditions, prepares participants, publishes cells and participant changes, then
-notifies consumers. Before publication a failure discards staged work; afterward
-the result remains committed even if a notification fails.
+For existing models, _write() routes assignments to stage() and reads
+consult the corresponding _Staged entry. During preparation participants
+use _FrozenTransactionView to inspect both staged and committed values.
+
+commit() separates failures that can still roll back from failures after
+publication. Both commit and rollback close the private view before delivery.
 """
 
 import asyncio
@@ -75,31 +77,8 @@ _log = logging.getLogger(__name__)
 
 
 @dataclass(slots=True)
-class _Staged[ValueT]:
-    """A pending replacement with a revision for reads inside its transaction.
-
-    Rollback discards the entry. Publication determines committed version lineage
-    from the cell being replaced, which may have changed since staging began.
-    """
-
-    owner: ReactiveStateOwner
-    name: str
-    cell: _Cell[ValueT]
-    value: ValueT | _Missing
-    version: _WriteVersion
-    reversible: bool
-    default: ValueT | _Missing = _MISSING
-    """The declared default this transaction reads while the staged value is empty."""
-
-
-@dataclass(slots=True)
 class _TransactionEngine:
-    """Own an overlay until it is discarded or its patch plan is published.
-
-    Preparation freezes writes while retaining overlay reads. Publication closes
-    the read view before applying participants and notifying owners; failures
-    after that point cannot turn the committed transaction into a rollback.
-    """
+    """Keep staged writes, read checks and private caches for one transaction."""
 
     handle: Transaction
     closed: bool = False
@@ -143,6 +122,173 @@ class _TransactionEngine:
     @property
     def readonly(self) -> bool:
         return self.handle.readonly
+
+    @contextmanager
+    def run(self) -> Generator[Transaction]:
+        """Keep the origin active through callbacks, but close the write scope at block exit."""
+        with self.context.as_origin().activate():
+            try:
+                with _CURRENT_TRANSACTION.set(self):
+                    yield self.handle
+            except BaseException as error:
+                with _runtime.hold():
+                    self.rollback(error)
+                raise
+
+            # Deliver queued listeners only after notifications and result hooks.
+            with _runtime.hold():
+                self.commit()
+
+    def commit(self) -> None:
+        """Publish staged work and deliver its outcome, preserving the commit on later failure."""
+        try:
+            commit = self.prepare()
+            self.publish(commit.patches)
+        except BaseException as error:
+            self.rollback(error, during_commit=True)
+            raise
+
+        # Cells are published. A failed participant can damage the commit, but
+        # rolling back here would misrepresent changes that are already visible.
+        try:
+            self.close()
+            if commit.patches:
+                _runtime.bump_epoch()
+            self.participants.apply()
+        except BaseException as error:
+            damaged = replace(commit, tags=frozenset({RollbackReason.FRAMEWORK_INTEGRITY_FAILURE.value}))
+            self._deliver_result(damaged, run_hooks=False)
+            message = f"an infallible transaction adapter failed after the commit point: {error}"
+            raise FrameworkIntegrityError(message) from error
+        try:
+            self.finalize_commit(commit)
+        finally:
+            self._deliver_result(commit)
+
+    def prepare(self) -> TransactionCommit:
+        """Validate the overlay and freeze the changes to publish."""
+        # Only the owner publishes settled loads, including those resolved by
+        # child tasks. Drop losing views before validating their parents.
+        if not self.readonly:
+            for resource, local in tuple(self.resource_views.items()):
+                if local.superseded:
+                    del self.resource_views[resource]
+                    _runtime.bump_epoch()
+                elif local.change == "load":
+                    self.participants.enlist(resource, lambda local=local: local)
+        self.check_preconditions()
+        if self.participants:
+            # Participants can inspect the overlay. Validation has already run,
+            # so freeze writes and exclude these reads from conflict checks.
+            with (
+                _CURRENT_TRANSACTION.set(self),
+                block_writes("a transaction participant cannot write while preparing"),
+                relaxed_read(),
+            ):
+                changes = self.participants.prepare(_FrozenTransactionView(self))
+        else:
+            changes = ()
+        _runtime.sequence += 1
+        committed_at = datetime.now(UTC)
+        return TransactionCommit(
+            self.context,
+            CommitSequence(_runtime.identity, _runtime.sequence),
+            committed_at,
+            committed_at - self.context.started_at,
+            self.patches(),
+            changes,
+        )
+
+    def publish(self, patches: CellPatchSet) -> None:
+        """Install exactly the values and versions recorded in the publication plan."""
+        for entry, patch in zip(self.writes.values(), patches, strict=True):
+            entry.cell.value = patch.after.raw()
+            # Adopt the exact write that readers saw. No cache needs rebasing
+            # when a competing commit advanced the final version number.
+            entry.version.number = patch.after_version
+            entry.cell.revision = entry.version
+
+    def finalize_commit(self, commit: TransactionCommit) -> None:
+        """Notify reactive consumers after publication, isolating continuation failures."""
+        if not self.changed and not self.participants:
+            return
+        for owner, addresses in self.changed.values():
+            try:
+                owner._state_changed(addresses)
+            except Exception as error:
+                _log.exception("a reactive owner failed to process its committed state")
+                emit_continuation_failure(
+                    commit,
+                    "notification",
+                    f"{type(owner).__qualname__}._state_changed",
+                    error,
+                )
+        self.participants.finalize(commit)
+
+    def rollback(self, error: BaseException, *, during_commit: bool = False) -> None:
+        """Discard staged work, record the failure, and deliver rollback callbacks."""
+        assert not self.closed
+        self.close()
+        errors = self.participants.abort(error)
+        for owner, _ in reversed(self.changed.values()):
+            try:
+                owner._state_rolled_back()
+            except Exception as cleanup_error:
+                errors.append(ExceptionReport.capture(cleanup_error))
+                _log.exception("a reactive owner failed to process its rolled-back state")
+        if self.writes:
+            _runtime.bump_epoch()
+
+        rolled_back_at = datetime.now(UTC)
+        rollback = TransactionRollback(
+            self.context,
+            rolled_back_at,
+            rolled_back_at - self.context.started_at,
+            _rollback_reason(error, during_commit=during_commit),
+            error.detail if isinstance(error, ReactiveConflictError) else None,
+            ExceptionReport.capture(error),
+            ChangeReport(len(self.writes), len(self.participants)),
+            tuple(errors),
+        )
+        self._deliver_result(rollback)
+
+    def close(self) -> None:
+        """Release the overlay and queue its listeners under the outcome delivery hold."""
+        self.closed = True
+        self.computed_caches.clear()
+        self.resource_views.clear()
+        _runtime.listeners.update(self.deferred_listeners)
+        self.deferred_listeners.clear()
+
+    def _deliver_result(self, result: TransactionResult, *, run_hooks: bool = True) -> None:
+        self.handle._result = result
+        emit_causal_event(result, validation=self.validation)
+
+        if not run_hooks:
+            return
+
+        # Hooks for this outcome run before those for either outcome, each in registration order.
+        callbacks = [callback for _, outcome, callback in self.hooks if outcome is type(result)]
+        callbacks += [callback for _, outcome, callback in self.hooks if outcome is None]
+        if not callbacks:
+            return
+        with continuation_callback():
+            for callback in callbacks:
+                try:
+                    callback_result = callback(result)
+                    if inspect.isawaitable(callback_result):
+                        if inspect.iscoroutine(callback_result):
+                            callback_result.close()
+                        message = "transaction continuation hooks must be synchronous; start an operation instead"
+                        raise TypeError(message)  # noqa: TRY301
+                except Exception as error:
+                    _log.exception("a transaction continuation hook failed")
+                    emit_continuation_failure(
+                        result,
+                        "hook",
+                        getattr(callback, "__qualname__", type(callback).__qualname__),
+                        error,
+                    )
 
     def writable(self) -> bool:
         """Whether this transaction is open and the caller owns it.
@@ -267,173 +413,6 @@ class _TransactionEngine:
     def has_hook(self, key: object) -> bool:
         return any(registered is key for registered, _, _ in self.hooks)
 
-    @contextmanager
-    def run(self) -> Generator[Transaction]:
-        """Keep the origin active through callbacks, but close the write scope at block exit."""
-        with self.context.as_origin().activate():
-            try:
-                with _CURRENT_TRANSACTION.set(self):
-                    yield self.handle
-            except BaseException as error:
-                with _runtime.hold():
-                    self.rollback(error)
-                raise
-
-            # Deliver queued listeners only after notifications and result hooks.
-            with _runtime.hold():
-                self.commit()
-
-    def close(self) -> None:
-        """Release the overlay and queue its listeners under the outcome delivery hold."""
-        self.closed = True
-        self.computed_caches.clear()
-        self.resource_views.clear()
-        _runtime.listeners.update(self.deferred_listeners)
-        self.deferred_listeners.clear()
-
-    def commit(self) -> None:
-        """Publish staged work and deliver its outcome, preserving the commit on later failure."""
-        try:
-            commit = self.prepare()
-            self.publish(commit.patches)
-        except BaseException as error:
-            self.rollback(error, during_commit=True)
-            raise
-
-        # Cells are published. A failed participant can damage the commit, but
-        # rolling back here would misrepresent changes that are already visible.
-        try:
-            self.close()
-            if commit.patches:
-                _runtime.bump_epoch()
-            self.participants.apply()
-        except BaseException as error:
-            damaged = replace(commit, tags=frozenset({RollbackReason.FRAMEWORK_INTEGRITY_FAILURE.value}))
-            self._deliver_result(damaged, run_hooks=False)
-            message = f"an infallible transaction adapter failed after the commit point: {error}"
-            raise FrameworkIntegrityError(message) from error
-        try:
-            self.finalize_commit(commit)
-        finally:
-            self._deliver_result(commit)
-
-    def prepare(self) -> TransactionCommit:
-        """Validate the overlay and freeze the changes to publish."""
-        # Only the owner publishes settled loads, including those resolved by
-        # child tasks. Drop losing views before validating their parents.
-        if not self.readonly:
-            for resource, local in tuple(self.resource_views.items()):
-                if local.superseded:
-                    del self.resource_views[resource]
-                    _runtime.bump_epoch()
-                elif local.change == "load":
-                    self.participants.enlist(resource, lambda local=local: local)
-        self.check_preconditions()
-        if self.participants:
-            # Participants can inspect the overlay. Validation has already run,
-            # so freeze writes and exclude these reads from conflict checks.
-            with (
-                _CURRENT_TRANSACTION.set(self),
-                block_writes("a transaction participant cannot write while preparing"),
-                relaxed_read(),
-            ):
-                changes = self.participants.prepare(_FrozenTransactionView(self))
-        else:
-            changes = ()
-        _runtime.sequence += 1
-        committed_at = datetime.now(UTC)
-        return TransactionCommit(
-            self.context,
-            CommitSequence(_runtime.identity, _runtime.sequence),
-            committed_at,
-            committed_at - self.context.started_at,
-            self.patches(),
-            changes,
-        )
-
-    def publish(self, patches: CellPatchSet) -> None:
-        """Install exactly the values and versions recorded in the publication plan."""
-        for entry, patch in zip(self.writes.values(), patches, strict=True):
-            entry.cell.value = patch.after.raw()
-            # Adopt the exact write that readers saw. No cache needs rebasing
-            # when a competing commit advanced the final version number.
-            entry.version.number = patch.after_version
-            entry.cell.revision = entry.version
-
-    def finalize_commit(self, commit: TransactionCommit) -> None:
-        """Notify reactive consumers after publication, isolating continuation failures."""
-        if not self.changed and not self.participants:
-            return
-        for owner, addresses in self.changed.values():
-            try:
-                owner._state_changed(addresses)
-            except Exception as error:
-                _log.exception("a reactive owner failed to process its committed state")
-                emit_continuation_failure(
-                    commit,
-                    "notification",
-                    f"{type(owner).__qualname__}._state_changed",
-                    error,
-                )
-        self.participants.finalize(commit)
-
-    def rollback(self, error: BaseException, *, during_commit: bool = False) -> None:
-        """Discard staged work, record the failure, and deliver rollback callbacks."""
-        assert not self.closed
-        self.close()
-        errors = self.participants.abort(error)
-        for owner, _ in reversed(self.changed.values()):
-            try:
-                owner._state_rolled_back()
-            except Exception as cleanup_error:
-                errors.append(ExceptionReport.capture(cleanup_error))
-                _log.exception("a reactive owner failed to process its rolled-back state")
-        if self.writes:
-            _runtime.bump_epoch()
-
-        rolled_back_at = datetime.now(UTC)
-        rollback = TransactionRollback(
-            self.context,
-            rolled_back_at,
-            rolled_back_at - self.context.started_at,
-            _rollback_reason(error, during_commit=during_commit),
-            error.detail if isinstance(error, ReactiveConflictError) else None,
-            ExceptionReport.capture(error),
-            ChangeReport(len(self.writes), len(self.participants)),
-            tuple(errors),
-        )
-        self._deliver_result(rollback)
-
-    def _deliver_result(self, result: TransactionResult, *, run_hooks: bool = True) -> None:
-        self.handle._result = result
-        emit_causal_event(result, validation=self.validation)
-
-        if not run_hooks:
-            return
-
-        # Hooks for this outcome run before those for either outcome, each in registration order.
-        callbacks = [callback for _, outcome, callback in self.hooks if outcome is type(result)]
-        callbacks += [callback for _, outcome, callback in self.hooks if outcome is None]
-        if not callbacks:
-            return
-        with continuation_callback():
-            for callback in callbacks:
-                try:
-                    callback_result = callback(result)
-                    if inspect.isawaitable(callback_result):
-                        if inspect.iscoroutine(callback_result):
-                            callback_result.close()
-                        message = "transaction continuation hooks must be synchronous; start an operation instead"
-                        raise TypeError(message)  # noqa: TRY301
-                except Exception as error:
-                    _log.exception("a transaction continuation hook failed")
-                    emit_continuation_failure(
-                        result,
-                        "hook",
-                        getattr(callback, "__qualname__", type(callback).__qualname__),
-                        error,
-                    )
-
     def check_preconditions(self) -> None:
         """Check required versions before publishing writes or participant changes.
 
@@ -480,6 +459,24 @@ class _TransactionEngine:
                 for entry in self.writes.values()
             )
         )
+
+
+@dataclass(slots=True)
+class _Staged[ValueT]:
+    """A pending replacement with a revision for reads inside its transaction.
+
+    Rollback discards the entry. Publication determines committed version lineage
+    from the cell being replaced, which may have changed since staging began.
+    """
+
+    owner: ReactiveStateOwner
+    name: str
+    cell: _Cell[ValueT]
+    value: ValueT | _Missing
+    version: _WriteVersion
+    reversible: bool
+    default: ValueT | _Missing = _MISSING
+    """The declared default this transaction reads while the staged value is empty."""
 
 
 @dataclass(frozen=True, slots=True)

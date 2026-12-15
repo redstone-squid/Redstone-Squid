@@ -1,4 +1,13 @@
-"""Inspect a model's current state and follow reactive work over time."""
+"""Inspect a model's current state and follow reactive work over time.
+
+inspect_model() reads cells and computed caches without evaluating them.
+ModelSnapshot maps their identities back to field names.
+
+record() combines two streams in one Recording. transactions._events
+delivers redacted snapshots of transaction outcomes and async work.
+Only the innermost recording also receives invalidations, computations
+and listener decisions directly from the dependency graph.
+"""
 
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager

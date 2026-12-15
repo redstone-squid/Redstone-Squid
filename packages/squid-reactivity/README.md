@@ -328,7 +328,5 @@ and can change in any release.
 - `squid_reactivity.topics` has buses, codecs, and the address types.
 - `squid_reactivity.completion` has `Completion`, an asynchronous result several tasks can await.
 
-Inside the package, `_model` declares fields, `_cells` stores values, and `_computed` caches
-computations. `_tracking` scopes each run and records and validates its inputs.
-Within `transactions`, `_scope` opens the transaction, `_engine` orders publication, and
-`_participants` manages changes outside model cells.
+To explore the implementation, [follow an effect as its inputs change](src/squid_reactivity/__init__.py)
+or [trace a transaction from staging through publication](src/squid_reactivity/transactions/__init__.py).
