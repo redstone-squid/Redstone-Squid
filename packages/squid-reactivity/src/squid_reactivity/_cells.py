@@ -224,7 +224,13 @@ class VersionSource(SubscriptionSource):
         CellAddress(self, "version").publish()
 
     def _clear_version_subscribers(self) -> None:
+        # A publication already in progress holds a snapshot of the weak references.
+        registrations = tuple(self._reactive_subscribers.values())
         self._reactive_subscribers.clear()
+        for entries in registrations:
+            for reference in entries:
+                if (subscription := reference()) is not None:
+                    subscription.callback = None
 
 
 class _Version(_ReactiveSource):
