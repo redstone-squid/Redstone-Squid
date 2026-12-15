@@ -1223,15 +1223,15 @@ class BuildPreviewScreen(Screen[None]):
 
     @ui.resource
     async def card(self) -> ScreenNode | None:
-        """The rendered card, or None while the answers its title needs are missing."""
+        """Render a draft card when the host provides a renderer."""
         ws = self.workspace
+        if ws.render_card is None:
+            return None
         answers = ws.manifest.visible_answers(ws.category, ws.draft.snapshot.answers, origin=ws.draft.origin)
         definitions = {
             definition.stable_key: definition for definition in await (await ws.application()).tags.public_definitions()
         }
         build = preview_build(ws.category, answers, definitions, ai_generated=ws.draft.ingested)
-        if build is None or ws.render_card is None:
-            return None
         build.predecessor_id = ws.draft.predecessor_id
         build.iteration_note = ws.draft.iteration_note
         return ws.render_card(build.copy_for_edit(source_messages=ws.draft.source_messages))

@@ -100,13 +100,12 @@ class PostgresPreviewReader:
             # Current forms carry expansion in answers. Only older drafts store it separately.
             if isinstance(build, Door) and subject.door_expansion is not None:
                 build.parameterization = subject.door_expansion
-            if build is not None:
-                if subject.snapshot.schema_revision >= COMPATIBILITY_ATTESTATION_REVISION:
-                    choice = CompatibilityChoice.parse(build.version_spec) if build.version_spec else None
-                    build.versions = [] if choice is None or choice.server_only else [choice.version]
-                elif build.version_spec:
-                    with suppress(ValueError, InvalidVersionError):
-                        build.versions = await resolve_versions(build.version_spec)
+            if subject.snapshot.schema_revision >= COMPATIBILITY_ATTESTATION_REVISION:
+                choice = CompatibilityChoice.parse(build.version_spec) if build.version_spec else None
+                build.versions = [] if choice is None or choice.server_only else [choice.version]
+            elif build.version_spec:
+                with suppress(ValueError, InvalidVersionError):
+                    build.versions = await resolve_versions(build.version_spec)
         else:
             history = await session.scalar(
                 select(BuildHistorySnapshot.snapshot)
