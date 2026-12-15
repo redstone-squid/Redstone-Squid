@@ -38,7 +38,6 @@ from squid_replication.model import (
     ReplicatedSnapshot,
     ReplicatedTreeNode,
     ReplicatedTreeSnapshot,
-    ReplicatedValue,
     freeze_value,
     thaw_value,
 )
@@ -958,9 +957,9 @@ def _snapshot(document: Any) -> ReplicatedSnapshot:
     counters: dict[str, int] = {}
     sets: dict[str, frozenset[str]] = {}
     texts: dict[str, str] = {}
-    lists: dict[str, tuple[ReplicatedValue, ...]] = {}
+    lists: dict[str, tuple[object, ...]] = {}
     movable: dict[str, tuple[ReplicatedItem, ...]] = {}
-    maps: dict[str, dict[str, ReplicatedValue]] = {}
+    maps: dict[str, dict[str, object]] = {}
     trees: dict[str, ReplicatedTreeSnapshot] = {}
     for root in deep:
         parsed = _parse_root(root)
@@ -993,9 +992,7 @@ def _snapshot(document: Any) -> ReplicatedSnapshot:
                 message = f"list {path!r} contains a malformed item"
                 raise TypeError(message)
             authorities = document.get_map(_authority_root("list", path)).get_value()
-            lists[path] = tuple(
-                freeze_value(item[2]) for item in decoded if item is not None and authorities.get(item[0]) == item[1]
-            )
+            lists[path] = tuple(item[2] for item in decoded if item is not None and authorities.get(item[0]) == item[1])
         elif kind == "movable":
             value = document.get_movable_list(root).get_deep_value()
             assert isinstance(value, list)
@@ -1008,21 +1005,21 @@ def _snapshot(document: Any) -> ReplicatedSnapshot:
                 if decoded is None:
                     message = f"movable list {path!r} contains a malformed item"
                     raise TypeError(message)
-                items.append(ReplicatedItem(uuid.UUID(decoded[0]), freeze_value(decoded[2])))
+                items.append(ReplicatedItem(uuid.UUID(decoded[0]), decoded[2]))
             movable[path] = tuple(items)
         elif kind == "map":
             value = document.get_map(root).get_value()
             if len(value) > _MAX_CONTAINER_ITEMS:
                 message = f"map {path!r} exceeds the item limit"
                 raise ValueError(message)
-            entries: dict[str, ReplicatedValue] = {}
+            entries: dict[str, object] = {}
             for key, encoded in value.items():
                 register = _decode_register(encoded)
                 if register is None:
                     message = f"map {path!r} contains a malformed register"
                     raise ValueError(message)
                 if register[1]:
-                    entries[key] = freeze_value(register[2])
+                    entries[key] = register[2]
             maps[path] = entries
         elif kind == "tree":
             trees[path] = _tree_snapshot(document.get_tree(root), path)
@@ -1040,7 +1037,7 @@ def _tree_snapshot(tree: Any, path: str) -> ReplicatedTreeSnapshot:
         if not isinstance(logical_id, str):
             message = f"tree {path!r} contains a node without a logical identity"
             raise TypeError(message)
-        node_metadata: dict[str, ReplicatedValue] = {}
+        node_metadata: dict[str, object] = {}
         for key, encoded in metadata.items():
             if key == "$id":
                 continue
@@ -1049,7 +1046,7 @@ def _tree_snapshot(tree: Any, path: str) -> ReplicatedTreeSnapshot:
                 message = f"tree {path!r} contains malformed metadata"
                 raise TypeError(message)
             if register[1]:
-                node_metadata[key] = freeze_value(register[2])
+                node_metadata[key] = register[2]
         children = tuple(
             uuid.UUID(child_id)
             for child in (tree.children(item.id) or [])
@@ -1063,7 +1060,7 @@ def _tree_snapshot(tree: Any, path: str) -> ReplicatedTreeSnapshot:
             node_id,
             None if item.parent is None else uuid.UUID(_tree_logical_id(tree, item.parent)),
             children,
-            MappingProxyType(node_metadata),
+            node_metadata,
         )
     roots = tuple(
         uuid.UUID(logical_id) for root_id in tree.roots if (logical_id := _tree_logical_id(tree, root_id)) is not None

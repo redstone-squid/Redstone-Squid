@@ -77,6 +77,10 @@ class ReplicatedItem:
     item_id: uuid.UUID
     value: ReplicatedValue
 
+    def __init__(self, item_id: uuid.UUID, value: object) -> None:
+        object.__setattr__(self, "item_id", item_id)
+        object.__setattr__(self, "value", freeze_value(value))
+
     @override
     def __hash__(self) -> int:
         return hash((self.item_id, _value_hash(self.value)))
@@ -90,6 +94,18 @@ class ReplicatedTreeNode:
     parent_id: uuid.UUID | None
     children: tuple[uuid.UUID, ...]
     metadata: Mapping[str, ReplicatedValue]
+
+    def __init__(
+        self,
+        node_id: uuid.UUID,
+        parent_id: uuid.UUID | None,
+        children: tuple[uuid.UUID, ...],
+        metadata: Mapping[str, object],
+    ) -> None:
+        object.__setattr__(self, "node_id", node_id)
+        object.__setattr__(self, "parent_id", parent_id)
+        object.__setattr__(self, "children", children)
+        object.__setattr__(self, "metadata", _freeze_entries(metadata))
 
     @override
     def __hash__(self) -> int:
@@ -124,6 +140,10 @@ def _index[T](values: Mapping[str, T]) -> Mapping[str, T]:
     return MappingProxyType(dict(sorted(values.items()))) if values else _EMPTY
 
 
+def _freeze_entries(entries: Mapping[str, object]) -> Mapping[str, ReplicatedValue]:
+    return MappingProxyType({key: freeze_value(value) for key, value in sorted(entries.items())})
+
+
 @dataclass(frozen=True, slots=True)
 class ReplicatedSnapshot:
     """Immutable containers indexed by path, in deterministic path order.
@@ -131,22 +151,33 @@ class ReplicatedSnapshot:
     Accessors return zero or the corresponding empty value for an absent path.
     """
 
-    counters: Mapping[str, int] = _EMPTY
-    sets: Mapping[str, frozenset[str]] = _EMPTY
-    texts: Mapping[str, str] = _EMPTY
-    lists: Mapping[str, tuple[ReplicatedValue, ...]] = _EMPTY
-    movable_lists: Mapping[str, tuple[ReplicatedItem, ...]] = _EMPTY
-    maps: Mapping[str, Mapping[str, ReplicatedValue]] = _EMPTY
-    trees: Mapping[str, ReplicatedTreeSnapshot] = _EMPTY
+    counters: Mapping[str, int]
+    sets: Mapping[str, frozenset[str]]
+    texts: Mapping[str, str]
+    lists: Mapping[str, tuple[ReplicatedValue, ...]]
+    movable_lists: Mapping[str, tuple[ReplicatedItem, ...]]
+    maps: Mapping[str, Mapping[str, ReplicatedValue]]
+    trees: Mapping[str, ReplicatedTreeSnapshot]
 
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "counters", _index(self.counters))
-        object.__setattr__(self, "sets", _index(self.sets))
-        object.__setattr__(self, "texts", _index(self.texts))
-        object.__setattr__(self, "lists", _index(self.lists))
-        object.__setattr__(self, "movable_lists", _index(self.movable_lists))
-        object.__setattr__(self, "maps", _index({path: _index(items) for path, items in self.maps.items()}))
-        object.__setattr__(self, "trees", _index(self.trees))
+    def __init__(
+        self,
+        counters: Mapping[str, int] = _EMPTY,
+        sets: Mapping[str, frozenset[str]] = _EMPTY,
+        texts: Mapping[str, str] = _EMPTY,
+        lists: Mapping[str, tuple[object, ...]] = _EMPTY,
+        movable_lists: Mapping[str, tuple[ReplicatedItem, ...]] = _EMPTY,
+        maps: Mapping[str, Mapping[str, object]] = _EMPTY,
+        trees: Mapping[str, ReplicatedTreeSnapshot] = _EMPTY,
+    ) -> None:
+        sequences = {path: tuple(freeze_value(item) for item in items) for path, items in lists.items()}
+        registers = {path: _freeze_entries(items) for path, items in maps.items()}
+        object.__setattr__(self, "counters", _index(counters))
+        object.__setattr__(self, "sets", _index(sets))
+        object.__setattr__(self, "texts", _index(texts))
+        object.__setattr__(self, "lists", _index(sequences))
+        object.__setattr__(self, "movable_lists", _index(movable_lists))
+        object.__setattr__(self, "maps", _index(registers))
+        object.__setattr__(self, "trees", _index(trees))
 
     @override
     def __hash__(self) -> int:
