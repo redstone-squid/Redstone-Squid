@@ -45,15 +45,22 @@ def _fits_notify(value: str, limit: int) -> bool:
 class TopicBridgeSnapshot:
     """Diagnostic counters for this bridge instance.
 
-    Notified counts successful pg_notify calls, including ones later rolled back.
-    Undelivered counts queue drops and failed or cancelled background sends.
-    Neither counter confirms delivery to another process.
+    `published` counts addresses passed to publish, including unencodable
+    (`local_only`) and duplicate queued (`coalesced`) addresses. The current
+    backlog is `queued`, plus one if `in_flight`. Queue drops and failed or
+    cancelled background sends count as `undelivered`.
+
+    `notified` counts successful pg_notify calls from both the sender and
+    publish_in, including calls later rolled back. It does not confirm delivery.
     """
 
     origin: str
     channel: str
     published: int
     local_only: int
+    coalesced: int
+    queued: int
+    in_flight: bool
     notified: int
     undelivered: int
     received: int
@@ -104,8 +111,8 @@ class PostgresTopicBridge:
         if queue_size < 1:
             message = "topic bridge queue size must be at least one"
             raise ValueError(message)
-        if origin is not None and _ORIGIN_SEPARATOR in origin:
-            message = f"topic bridge origin cannot contain {_ORIGIN_SEPARATOR!r}"
+        if origin is not None and (not origin or _ORIGIN_SEPARATOR in origin):
+            message = f"topic bridge origin must be nonempty and cannot contain {_ORIGIN_SEPARATOR!r}"
             raise ValueError(message)
         # Reserve two separators and at least one topic byte in the longer transaction envelope.
         if origin and not _fits_notify(origin, _MAX_NOTIFY_BYTES - len(_TRANSACTION_DELIVERY) - 3):
@@ -123,6 +130,8 @@ class PostgresTopicBridge:
         self._listener_ready: asyncio.Event | None = None
         self._published = 0
         self._local_only = 0
+        self._coalesced = 0
+        self._in_flight = False
         self._notified = 0
         self._undelivered = 0
         self._received = 0
@@ -145,6 +154,7 @@ class PostgresTopicBridge:
                 self._local_only += 1
                 continue
             if payload in self._pending:
+                self._coalesced += 1
                 continue
             try:
                 self._queue.put_nowait(payload)
@@ -215,6 +225,9 @@ class PostgresTopicBridge:
             channel=self.channel,
             published=self._published,
             local_only=self._local_only,
+            coalesced=self._coalesced,
+            queued=self._queue.qsize(),
+            in_flight=self._in_flight,
             notified=self._notified,
             undelivered=self._undelivered,
             received=self._received,
@@ -256,6 +269,7 @@ class PostgresTopicBridge:
         while True:
             payload = await self._queue.get()
             self._pending.discard(payload)
+            self._in_flight = True
             try:
                 await self.pool.execute("SELECT pg_notify($1, $2)", self.channel, payload)
             except anyio.get_cancelled_exc_class():
@@ -267,12 +281,13 @@ class PostgresTopicBridge:
             else:
                 self._notified += 1
             finally:
+                self._in_flight = False
                 self._queue.task_done()
 
     def _notified_by(self, _connection: object, _process_id: int, _channel: str, payload: str) -> None:
         """Republish an accepted notification on the local event loop, including transaction echoes."""
         origin, separator, remainder = payload.partition(_ORIGIN_SEPARATOR)
-        if not separator:
+        if not origin or not separator:
             self._undecodable += 1
             logger.warning("topic bridge received an unattributed payload on %r", self.channel)
             return
