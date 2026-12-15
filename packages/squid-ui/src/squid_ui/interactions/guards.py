@@ -93,20 +93,6 @@ class GuardScope(StrEnum):
     MOUNT = "mount"
 
 
-@dataclass(slots=True)
-class _Staged:
-    """Buffer ledger changes for one admission pass, including read-your-writes behavior.
-
-    The frontend commits ordinary admission or denial, but discards a pass ending in a
-    challenge. This prevents an unanswered confirmation from spending earlier cooldowns.
-    Ordinary denial still preserves earlier guards' writes.
-    """
-
-    writes: dict[str, Any] = field(default_factory=dict)
-    cleared: set[str] = field(default_factory=set)
-    cleared_all: bool = False
-
-
 @dataclass(frozen=True, slots=True)
 class GuardKind[ValueT]:
     """Declare the stored value type for one named guard, shared by its reads and writes."""
@@ -118,7 +104,23 @@ class GuardKind[ValueT]:
 class GuardKey[ValueT]:
     """A typed ledger entry combining guard kind, action key, and actor or mount scope."""
 
-    entry: str
+    action: str
+    kind: GuardKind[ValueT]
+    actor: str | None
+
+
+@dataclass(slots=True)
+class _Staged:
+    """Buffer ledger changes for one admission pass, including read-your-writes behavior.
+
+    The frontend commits ordinary admission or denial, but discards a pass ending in a
+    challenge. This prevents an unanswered confirmation from spending earlier cooldowns.
+    Ordinary denial still preserves earlier guards' writes.
+    """
+
+    writes: dict[GuardKey[Any], Any] = field(default_factory=dict)
+    cleared: set[GuardKey[Any]] = field(default_factory=set)
+    cleared_all: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,7 +135,7 @@ class GuardLedger:
 
     action: str = ""
     now: Callable[[], float] = time.monotonic
-    _entries: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+    _entries: dict[GuardKey[Any], Any] = field(default_factory=dict, repr=False, compare=False)
     _staged: _Staged | None = field(default=None, repr=False, compare=False)
 
     def for_action(self, action: str) -> GuardLedger:
@@ -171,7 +173,7 @@ class GuardLedger:
         key: str | None = None,
     ) -> GuardKey[ValueT]:
         """Where one guard kind's value lives for this action, scoped as `per` says."""
-        return GuardKey(f"{key or self.action}|{kind.name}|{actor if per is GuardScope.ACTOR else '*'}")
+        return GuardKey(self.action if key is None else key, kind, actor if per is GuardScope.ACTOR else None)
 
     # The `None` case comes first because it is the narrower one: `default: ValueT` also admits
     # `None` whenever the key's value type does, which would make this second overload dead.
@@ -186,22 +188,21 @@ class GuardLedger:
 
         A staged clear hides the underlying entry until the admission pass commits.
         """
-        entry = key.entry
         if (staged := self._staged) is not None:
-            if entry in staged.writes:
-                stored = staged.writes[entry]
+            if key in staged.writes:
+                stored = staged.writes[key]
                 return default if stored is None else cast(ValueT, stored)
-            if staged.cleared_all or entry in staged.cleared:
+            if staged.cleared_all or key in staged.cleared:
                 return default
-        stored = self._entries.get(entry)
+        stored = self._entries.get(key)
         return default if stored is None else cast(ValueT, stored)
 
     def write[ValueT](self, key: GuardKey[ValueT], value: ValueT) -> None:
         if (staged := self._staged) is not None:
-            staged.writes[key.entry] = value
-            staged.cleared.discard(key.entry)
+            staged.writes[key] = value
+            staged.cleared.discard(key)
             return
-        self._entries[key.entry] = value
+        self._entries[key] = value
 
     def clear(self, key: GuardKey[Any] | None = None) -> None:
         """Forget one entry, or every entry shared by this mount's ledger.
@@ -214,13 +215,13 @@ class GuardLedger:
                 staged.cleared.clear()
                 staged.cleared_all = True
                 return
-            staged.writes.pop(key.entry, None)
-            staged.cleared.add(key.entry)
+            staged.writes.pop(key, None)
+            staged.cleared.add(key)
             return
         if key is None:
             self._entries.clear()
             return
-        self._entries.pop(key.entry, None)
+        self._entries.pop(key, None)
 
 
 CHALLENGE = GuardKind[int]("challenge")
