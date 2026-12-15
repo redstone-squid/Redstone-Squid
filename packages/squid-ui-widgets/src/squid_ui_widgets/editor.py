@@ -2,6 +2,7 @@
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from contextvars import ContextVar
+from copy import copy
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
 from functools import cached_property
@@ -28,6 +29,7 @@ from squid_ui.interactions.forms import (
     ChoiceField,
     FieldError,
     Form,
+    FormError,
     FormField,
     FormIssue,
     FormLike,
@@ -38,6 +40,7 @@ from squid_ui.interactions.forms import (
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._actions import MachineKeySegment, keyed_action, match_keyed_action, page_index
 from squid_ui_widgets._content import ContentLike, answer_text, normalize_content, require_key
+from squid_ui_widgets.collection import CollectionEditor
 from squid_ui_widgets.commit import CommitMode
 from squid_ui_widgets.drivers import (
     ComponentDriver,
@@ -49,6 +52,7 @@ from squid_ui_widgets.drivers import (
     StateMachine,
     TransitionEvent,
 )
+from squid_ui_widgets.multi_choice import MultiChoice
 
 type EditorValues = FormValues
 type EditorCommitHandler[ContextT = object] = Callable[
@@ -113,6 +117,11 @@ class EditorSection(Generic[StateT, ValueT, RenderTargetT, ContextT]):
         self.dump = dump
         self.summary = summary
         self.machine = machine
+        if isinstance(self.machine, MultiChoice) and self.machine.commit is CommitMode.EXPLICIT:
+            # The editor owns Save. Share the option index but keep standalone
+            # uses of this picker and their Apply button unchanged.
+            self.machine = copy(machine)
+            cast(MultiChoice, self.machine).commit = CommitMode.IMMEDIATE
         self.form = form
         self.issues = issues
 
@@ -185,8 +194,9 @@ class EditorSection(Generic[StateT, ValueT, RenderTargetT, ContextT]):
     ) -> EditorSection[StateT, ValueT, RenderTargetT, ContextT]:
         """Adapt a nested pure machine into an editor section.
 
-        Choose dump to expose the values this editor should commit, such as a nested
-        picker's staged selections. Navigation-only state can remain outside that value.
+        Dump the edited value, excluding navigation. MultiChoice accepts valid
+        picks locally so the editor owns Save. Unless overridden by issues,
+        MultiChoice and CollectionEditor enforce their own limits on Save.
         """
         section: EditorSection[StateT, ValueT, RenderTargetT, ContextT] = EditorSection(
             key,
@@ -516,6 +526,9 @@ class _Draft[RenderTargetT: RenderTarget, ContextT]:
                     yield FieldError(item, message=self.chrome.form_required)
         if section.issues is not None:
             yield from section.issues(section.state_of(slot))
+        elif isinstance(section.machine, CollectionEditor | MultiChoice):
+            for message in section.machine.errors(section.state_of(slot), chrome=self.chrome):
+                yield FormError(message)
 
     @cached_property
     def _problems(self) -> tuple[tuple[TextLike | None, FormIssue], ...]:

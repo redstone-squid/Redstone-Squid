@@ -126,7 +126,6 @@ class ProfileEditor(ui.Component[ComponentsV2Target, Request]):
             load=lambda value: links.initial_from(cast(Iterable[Mapping[str, object]], value)),
             dump=links.values,
             summary=lambda value: _link_count(len(value)),
-            issues=lambda state: (ui.forms.FormError(message) for message in links.errors(state)),
         )
         editor = widgets.Editor[ComponentsV2Target, Request](
             tr(t"account-view-edit-your-creator-page = Edit your creator page"),
