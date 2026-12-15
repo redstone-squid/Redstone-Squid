@@ -100,7 +100,8 @@ _FIELD_OPERATORS = frozenset(
 class SearchQueryParser:
     """Parse queries using registered fields and a small set of Lucene-style operators.
 
-    Adjacent terms mean AND. NOT binds more tightly than AND, which binds more
+    Adjacent unquoted words form one free-text clause. Other adjacent clauses
+    mean AND. NOT binds more tightly than AND, which binds more
     tightly than OR. Parentheses override that order. For example,
     `width:3 piston OR slime` means `(width:3 AND piston) OR slime`.
 
@@ -123,9 +124,11 @@ class SearchQueryParser:
         max_tokens: int = 100,
         max_nesting: int = 10,
         lenient: bool = False,
+        group_text: bool = True,
     ) -> None:
         self.scope = scope
         self.lenient = lenient
+        self.group_text = group_text
         self.registry = registry.for_scope(scope)
         self._registry = registry
         self._max_length = max_length
@@ -334,12 +337,23 @@ class SearchQueryParser:
         return combined
 
     def _parse_and(self, *, nesting: int) -> QueryExpression:
-        operands = [self._parse_unary(nesting=nesting)]
+        operands: list[QueryExpression] = []
+        # An explicit AND or a parenthesis ends a run even when both sides
+        # happen to parse as plain text. Keep that boundary on round trips.
+        join = False
         while True:
-            if self._accept(_TokenKind.AND) or self._starts_expression(self._peek().kind):
-                operands.append(self._parse_unary(nesting=nesting))
-            else:
+            plain = self._peek().kind is _TokenKind.WORD
+            item = self._parse_unary(nesting=nesting)
+            plain = plain and isinstance(item, TextExpression)
+            if join and plain:
+                previous = operands.pop()
+                assert isinstance(previous, TextExpression) and isinstance(item, TextExpression)
+                item = TextExpression(f"{previous.value} {item.value}")
+            operands.append(item)
+            explicit = self._accept(_TokenKind.AND)
+            if not explicit and not self._starts_expression(self._peek().kind):
                 break
+            join = self.group_text and plain and not explicit
         combined = combine_clauses(BooleanOperator.AND, *operands)
         assert combined is not None
         return combined
@@ -505,7 +519,9 @@ def _render_expression(expression: QueryExpression) -> str:
         return f"{expression.field.name}{operator}{value}"
     if isinstance(expression, NotExpression):
         operand = _render_expression(expression.operand)
-        if isinstance(expression.operand, BooleanExpression):
+        if isinstance(expression.operand, BooleanExpression) or (
+            isinstance(expression.operand, TextExpression) and not expression.operand.phrase and " " in operand
+        ):
             operand = f"({operand})"
         return f"NOT {operand}"
     separator = f" {expression.operator.value.upper()} "

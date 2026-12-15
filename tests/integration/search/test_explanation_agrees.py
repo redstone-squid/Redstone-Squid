@@ -25,7 +25,22 @@ from squid.core.search.infrastructure.projection import SearchProjectionReposito
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
 from squid.core.search.models import SearchDocument, SearchValue
 
-WORDS = ("glass", "glas", "door", "doors", "piston", "slime", "2x2", "3x3", "no", "entities")
+WORDS = (
+    "glass",
+    "glas",
+    "door",
+    "doors",
+    "piston",
+    "slime",
+    "2x2",
+    "3x3",
+    "no",
+    "entities",
+    "活塞门",
+    "门",
+    "3x3活塞",
+    "glass tiny door",
+)
 RESTRICTIONS = ("No Entities", "Entityless", "No Slime")
 
 _CORPUS: tuple[SearchProjection, ...] = (
@@ -36,6 +51,7 @@ _CORPUS: tuple[SearchProjection, ...] = (
         "3x3 Piston Doors",
         values=(
             FieldValue("title", "3x3 Piston Doors"),
+            FieldValue("title", "3x3活塞门", locale="zh-CN"),
             FieldValue("restriction", "No Slime"),
             FieldValue("volume", Decimal(27)),
         ),
@@ -44,7 +60,7 @@ _CORPUS: tuple[SearchProjection, ...] = (
         "build",
         "3",
         "Glas Slime Door",
-        values=(FieldValue("title", "Glas Slime Door"), FieldValue("description", "a door made of glass")),
+        values=(FieldValue("title", "Glas Slime Door"), FieldValue("description", "a door made of glass 活塞式塞门")),
     ),
     SearchProjection(
         "record",

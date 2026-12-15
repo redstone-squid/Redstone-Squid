@@ -21,6 +21,7 @@ from decimal import Decimal
 from whenever import Instant
 
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
+from squid.core.search.application.query_analysis import TextPlan, analyze
 from squid.core.search.domain import (
     BooleanExpression,
     BooleanOperator,
@@ -37,7 +38,7 @@ from squid.core.search.domain import (
 )
 from squid.core.search.domain.evidence import FieldMatch, FieldValue, SearchEvidence
 from squid.core.search.domain.query import has_holder_clauses, typed_value
-from squid.core.search.domain.text import TermExpansion, normalize_text, terms, tokenize
+from squid.core.search.domain.text import TermExpansion, TextAnalysis, is_cjk, normalize_text
 
 type _Truth = bool | None
 """True, false, or SQL's unknown."""
@@ -100,7 +101,7 @@ class _Explainer:
         expansion = _EXACT if negated else self.expansion
         if isinstance(expression, TextExpression):
             texts = [value for value in self._texts() if self._free_text(value)]
-            return _words(texts, expression.value, phrase=expression.phrase, expansion=expansion)
+            return _words(texts, expression.value, phrase=expression.phrase, expansion=expansion, flexible=not negated)
         if self.on_record and expression.field.holder_scoped:
             return self._measurement(expression)
         if isinstance(expression, PresenceExpression):
@@ -121,7 +122,7 @@ class _Explainer:
             wanted = normalize_text(str(stored))
             texts.extend(value for value in self.inherited_keywords if value.field == storage)
             matches = tuple(
-                FieldMatch(value.field, text, ((0, len(text)),) if text else ())
+                FieldMatch(value.field, text, ((0, len(text)),) if text else (), locale=value.locale)
                 for value in texts
                 if normalize_text(text := str(value.value)) == wanted
             )
@@ -163,39 +164,98 @@ class _Explainer:
 
 
 def _words(
-    values: Sequence[FieldValue], text: str, *, phrase: bool, expansion: TermExpansion
+    values: Sequence[FieldValue], text: str, *, phrase: bool, expansion: TermExpansion, flexible: bool = False
 ) -> tuple[_Truth, tuple[FieldMatch, ...]]:
-    """Match words anywhere among the values, or a phrase within one value."""
-    wanted = terms(text)
-    if not wanted:
+    """Collect per-clue occurrences, retaining the indexed spelling and its source offsets."""
+    query = analyze(text)
+    if not query.terms:
         return True, ()
+    plan = TextPlan.from_text(text, flexible=flexible)
     matches: list[FieldMatch] = []
-    found: set[int] = set()
+    found: set[str] = set()
     for value in values:
         assert isinstance(value.value, str)
-        tokens = tokenize(value.value)
-        spans: list[tuple[int, int]] = []
-        close = False
+        source = value.value
+        indexed = analyze(source)
         if phrase:
-            size = len(wanted)
-            for start in range(len(tokens) - size + 1):
-                if tuple(token.term for token in tokens[start : start + size]) == wanted:
-                    spans.extend((token.start, token.end) for token in tokens[start : start + size])
-                    found.add(0)
-        else:
-            for index, word in enumerate(wanted):
-                accepted = expansion.matches(word)
-                for token in tokens:
-                    if token.term in accepted:
-                        spans.append((token.start, token.end))
-                        found.add(index)
-                        close = close or token.term != word
-        if spans:
-            matches.append(
-                FieldMatch(value.field, value.value, tuple(sorted(set(spans))), value.holder_build_id, close)
-            )
-    satisfied = bool(found) if phrase else len(found) == len(wanted)
-    return satisfied, (tuple(matches) if satisfied else ())
+            spans = _sequence_spans(indexed, query)
+            if spans:
+                matches.append(
+                    FieldMatch(
+                        value.field,
+                        source,
+                        spans,
+                        value.holder_build_id,
+                        query_term=text,
+                        method="phrase",
+                        locale=value.locale,
+                    )
+                )
+            continue
+        for clue in query.clue_tokens:
+            word = clue.term
+            original = text[clue.start : clue.end]
+            if is_cjk(word):
+                spans = _sequence_spans(indexed, analyze(word))
+                if spans:
+                    found.add(word)
+                    matches.append(
+                        FieldMatch(
+                            value.field,
+                            source,
+                            spans,
+                            value.holder_build_id,
+                            query_term=original,
+                            method="exact" if indexed.terms == analyze(word).terms else "substring",
+                            locale=value.locale,
+                        )
+                    )
+                continue
+            accepted = expansion.matches(word)
+            occurrences: dict[str, list[tuple[int, int]]] = {}
+            for token in indexed.tokens:
+                if token.term in accepted:
+                    method = expansion.method(word, token.term)
+                    span = token.prefix_span(source, word) if method == "prefix" else (token.start, token.end)
+                    occurrences.setdefault(token.term, []).append(span)
+            for spelling, ranges in occurrences.items():
+                found.add(word)
+                matches.append(
+                    FieldMatch(
+                        value.field,
+                        source,
+                        tuple(ranges),
+                        value.holder_build_id,
+                        spelling != word,
+                        original,
+                        expansion.method(word, spelling),
+                        value.locale,
+                    )
+                )
+    satisfied = bool(matches) if phrase else plan.satisfied(found)
+    return satisfied, tuple(dict.fromkeys(matches)) if satisfied else ()
+
+
+def _sequence_spans(value: TextAnalysis, query: TextAnalysis) -> tuple[tuple[int, int], ...]:
+    """Project the same bounded sequence used by SQL back to original character ranges."""
+    if query.unit_sequence not in value.unit_sequence:
+        return ()
+    spans: list[tuple[int, int]] = []
+    size = len(query.terms)
+    # Pairs identify which adjacent CJK characters touch in the source.
+    adjacent = {i for i, _ in value.pairs}
+    expected = {i for i, _ in query.pairs}
+    for start in range(len(value.tokens) - size + 1):
+        if value.terms[start : start + size] != query.terms:
+            continue
+        if any(((start + i) in adjacent) != (i in expected) for i in range(size - 1)):
+            continue
+        for i, token in enumerate(value.tokens[start : start + size]):
+            if i - 1 in expected:
+                spans[-1] = (spans[-1][0], token.end)
+            else:
+                spans.append((token.start, token.end))
+    return tuple(spans)
 
 
 def _compare(value: object, expression: FieldExpression, field_type: FieldType) -> _Truth:

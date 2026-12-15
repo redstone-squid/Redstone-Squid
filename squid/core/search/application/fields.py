@@ -105,6 +105,11 @@ class FieldRegistry:
             return tr(t"search-sort-descending = {field}, largest first")
         return tr(t"search-sort-ascending = {field}, smallest first")
 
+    @property
+    def free_text_fields(self) -> tuple[str, ...]:
+        """Include indexed fields such as holder titles that have no query syntax."""
+        return tuple(key for key, field in self._stored.items() if field.free_text is not None)
+
     def stored(self, storage: str) -> FieldDefinition | None:
         """Find the field whose values are indexed under `storage`, queryable or not."""
         return self._stored.get(storage)

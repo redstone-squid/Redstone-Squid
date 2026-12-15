@@ -128,7 +128,7 @@ class PostgresSearchBackend(SearchBackend):
         """Match one newly approved document against distinct saved build queries."""
         session = self._active_session()
         registry = await PostgresFieldRegistryProvider(self._active_session).registry()
-        parser = SearchQueryParser(registry, scope=SearchScope.BUILDS)
+        parser = SearchQueryParser(registry, scope=SearchScope.BUILDS, group_text=False)
         matched: list[str] = []
         # Bound the statement size while sharing one document lookup across filters.
         for batch in batched(searches, 24, strict=False):

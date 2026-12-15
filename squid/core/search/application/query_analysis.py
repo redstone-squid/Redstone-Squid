@@ -1,5 +1,9 @@
 """Analysis helpers shared by search ranking adapters."""
 
+from dataclasses import dataclass
+from functools import lru_cache
+from math import ceil
+
 from squid.core.search.domain import (
     BooleanExpression,
     BooleanOperator,
@@ -12,7 +16,7 @@ from squid.core.search.domain import (
     TextExpression,
     TextMatch,
 )
-from squid.core.search.domain.text import close_distance, normalize_text, terms
+from squid.core.search.domain.text import TextAnalysis, close_distance, clues, normalize_text
 
 TAG_HIERARCHY_FIELDS = frozenset({"tag", "restriction", "pattern", "type"})
 
@@ -82,7 +86,7 @@ def close_match_terms(query: SearchQuery) -> frozenset[str]:
         if expression.phrase:
             continue
         value = expression.value if isinstance(expression, TextExpression) else str(expression.value)
-        found.update(term for term in terms(value) if close_distance(term))
+        found.update(term for term in clues(value) if close_distance(term))
     return frozenset(found)
 
 
@@ -118,3 +122,32 @@ def mentions_field(query: SearchQuery, name: str) -> bool:
                 return False
 
     return visit(query.expression)
+
+
+@dataclass(frozen=True, slots=True)
+class TextPlan:
+    """One free-text clause. Each clue is a word, protected token or contiguous CJK run."""
+
+    required: frozenset[str]
+    optional: frozenset[str]
+    minimum: int
+
+    @classmethod
+    def from_text(cls, value: str, *, flexible: bool) -> TextPlan:
+        words = frozenset(analyze(value).clues)
+        if not flexible or not 3 <= len(words) <= 32 or " " not in value:
+            return cls(words, frozenset(), 0)
+        required = frozenset(word for word in words if any(c.isdigit() for c in word))
+        optional = words - required
+        # A size alone is insufficient when the query includes descriptive words.
+        minimum = max(1, ceil(len(words) * 0.6) - len(required)) if optional else 0
+        return cls(required, optional, minimum)
+
+    def satisfied(self, found: set[str]) -> bool:
+        return self.required <= found and len(self.optional & found) >= self.minimum
+
+
+@lru_cache(maxsize=256)
+def analyze(value: str) -> TextAnalysis:
+    """Reuse the normalized query across documents and repeated labels on a result page."""
+    return TextAnalysis.from_value(value)

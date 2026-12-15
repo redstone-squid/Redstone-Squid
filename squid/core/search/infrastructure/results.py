@@ -308,6 +308,7 @@ class ResultPager:
                 SearchValue.document_id,
                 SearchValue.field_name,
                 SearchValue.holder_build_id,
+                SearchValue.locale,
                 SearchValue.text_value,
                 SearchValue.numeric_value,
                 SearchValue.timestamp_value,
@@ -316,9 +317,9 @@ class ResultPager:
             .where(SearchValue.document_id.in_(kinds))
             .order_by(SearchValue.document_id, SearchValue.field_name, SearchValue.ordinal)
         )
-        for document_id, name, holder_id, *typed_values in rows:
+        for document_id, name, holder_id, locale, *typed_values in rows:
             value = next(value for value in typed_values if value is not None)
-            values[document_id].append(FieldValue(name, value, holder_id))
+            values[document_id].append(FieldValue(name, value, holder_id, locale))
         # Older projections carry their own spellings. Expand shared names only
         # for the records on this page that need them.
         record_ids = [
@@ -327,13 +328,13 @@ class ResultPager:
         if record_ids:
             names = restriction_names()
             spellings = await self.session.execute(
-                select(SearchValue.document_id, names.c.text_value)
+                select(SearchValue.document_id, names.c.text_value, names.c.locale)
                 .join(names, names.c.tag_id == SearchValue.numeric_value)
                 .where(SearchValue.field_name == "category_tag_id", SearchValue.document_id.in_(record_ids))
                 .order_by(SearchValue.ordinal, names.c.text_value)
             )
-            for document_id, spelling in spellings:
-                values[document_id].append(FieldValue("restriction", spelling))
+            for document_id, spelling, locale in spellings:
+                values[document_id].append(FieldValue("restriction", spelling, locale=locale))
         inherited: dict[int, tuple[FieldValue, ...]] = {}
         build_ids = [document_id for document_id, kind in kinds.items() if kind == "build"]
         if build_ids and (keywords := tag_keywords(self.query)):

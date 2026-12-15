@@ -11,7 +11,7 @@ from decimal import Decimal
 from re import fullmatch
 from typing import cast
 
-from sqlalchemy import Numeric, Text, and_, false, func, not_, null, or_, select, true
+from sqlalchemy import Integer, Numeric, Text, and_, false, func, not_, null, or_, select, true
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.orm import aliased
@@ -19,7 +19,8 @@ from sqlalchemy.sql.elements import ColumnElement, SQLColumnExpression
 from sqlalchemy.sql.selectable import ScalarSelect, Select, Subquery
 
 from squid.core.records.infrastructure.reads import RecordVersionAlias
-from squid.core.search.application.query_analysis import TAG_HIERARCHY_FIELDS
+from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
+from squid.core.search.application.query_analysis import TAG_HIERARCHY_FIELDS, TextPlan, analyze
 from squid.core.search.domain import (
     BooleanExpression,
     BooleanOperator,
@@ -35,7 +36,7 @@ from squid.core.search.domain import (
     TextMatch,
 )
 from squid.core.search.domain.query import has_holder_clauses, typed_value
-from squid.core.search.domain.text import TermExpansion, normalize_text, terms
+from squid.core.search.domain.text import TermExpansion, is_cjk, normalize_text, terms
 from squid.core.search.models import SearchDocument, SearchValue
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation
 
@@ -108,8 +109,9 @@ class _Compiler:
 
     def expression(self, expression: QueryExpression, *, negated: bool = False) -> ColumnElement[bool]:
         if isinstance(expression, TextExpression):
-            query = text_query(expression.value, phrase=expression.phrase, expansion=self._fuzzy(negated))
-            return true() if query is None else SearchDocument.search_vector.bool_op("@@")(query)
+            return _text_predicate(
+                expression.value, phrase=expression.phrase, expansion=self._fuzzy(negated), flexible=not negated
+            )
         if isinstance(expression, NotExpression):
             return not_(self.expression(expression.operand, negated=not negated))
         if isinstance(expression, BooleanExpression):
@@ -169,10 +171,9 @@ class _Compiler:
             if expression.operator is not ComparisonOperator.EQUAL or isinstance(stored_value, RangeValue):
                 return false()
             if field.text_match is TextMatch.WORDS:
-                query = text_query(str(stored_value), phrase=expression.phrase, expansion=self._fuzzy(negated))
-                if query is None:
-                    return true()
-                return _values(storage, SearchValue.term_vector.bool_op("@@")(query)).exists()
+                return _text_predicate(
+                    str(stored_value), phrase=expression.phrase, expansion=self._fuzzy(negated), field=storage
+                )
             name = normalize_text(str(stored_value))
             direct = _values(storage, SearchValue.normalized_text == name).exists()
             if storage == "restriction":
@@ -189,21 +190,65 @@ class _Compiler:
         return _values(storage, comparison).exists()
 
 
-def text_query(value: str, *, phrase: bool, expansion: TermExpansion) -> ColumnElement[object] | None:
-    """Build the tsquery for a word, words or a phrase; None when the text has no terms.
-
-    Text without terms, such as a lone symbol, constrains nothing.
-    """
-    value_terms = terms(value)
-    if not value_terms:
-        return None
+def _text_predicate(
+    value: str, *, phrase: bool, expansion: TermExpansion, field: str | None = None, flexible: bool = False
+) -> ColumnElement[bool]:
+    """Apply the same clue requirements to all result sets, including counts and explicit sorts."""
+    if not analyze(value).terms:
+        return true()
     if phrase:
-        source = " <-> ".join(f"'{term}'" for term in value_terms)
+        return _contains(value, expansion, field, phrase=True)
+    plan = TextPlan.from_text(value, flexible=flexible)
+    predicates = [_contains(word, expansion, field) for word in sorted(plan.required)]
+    if plan.minimum:
+        alternatives = [_contains(word, expansion, field) for word in sorted(plan.optional)]
+        # Keep a GIN-indexable disjunction before counting distinct satisfied clues.
+        predicates.append(or_(*alternatives))
+        if plan.minimum > 1:
+            predicates.append(
+                sum((sql_cast(test, Integer) for test in alternatives), sql_cast(0, Integer)) >= plan.minimum
+            )
+    return and_(*predicates)
+
+
+def _contains(value: str, expansion: TermExpansion, field: str | None, *, phrase: bool = False) -> ColumnElement[bool]:
+    analysis = analyze(value)
+    cjk = any(is_cjk(term) for term in analysis.terms)
+    if cjk:
+        # Pairs narrow the GIN lookup. A run can still be scattered across
+        # different titles or holders, so verify it against one stored value.
+        keys = {pair for _, pair in analysis.pairs} or set(analysis.terms)
+        source = " & ".join(f"'{key}'" for key in sorted(keys))
+    elif phrase:
+        source = " <-> ".join(f"'{term}'" for term in analysis.terms)
     else:
-        source = " & ".join(
-            "(" + " | ".join(f"'{match}'" for match in sorted(expansion.matches(term))) + ")" for term in value_terms
+        source = "(" + " | ".join(f"'{match}'" for match in sorted(expansion.matches(value))) + ")"
+    query = sql_cast(source, TSQUERY)
+    if field is not None:
+        conditions = [SearchValue.term_vector.bool_op("@@")(query)]
+        if cjk:
+            conditions.append(func.strpos(SearchValue.unit_sequence, analysis.unit_sequence) > 0)
+        return _values(field, *conditions).exists()
+    lookup = SearchDocument.search_vector.bool_op("@@")(query)
+    if not cjk or len(analysis.terms) == 1:
+        return lookup
+    occurrence = (
+        select(SearchValue.document_id)
+        .where(
+            SearchValue.document_id == SearchDocument.id,
+            SearchValue.field_name.in_(DEFAULT_FIELD_REGISTRY.free_text_fields),
+            func.strpos(SearchValue.unit_sequence, analysis.unit_sequence) > 0,
         )
-    return sql_cast(source, TSQUERY)
+        .correlate(SearchDocument)
+        .exists()
+    )
+    names = restriction_names()
+    tags = select(names.c.tag_id).where(func.strpos(names.c.unit_sequence, analysis.unit_sequence) > 0)
+    shared = and_(
+        SearchDocument.resource_kind == "record",
+        _values("category_tag_id", SearchValue.numeric_value.in_(tags)).exists(),
+    )
+    return lookup & or_(occurrence, shared)
 
 
 def rank_query(value: str) -> ColumnElement[object] | None:
@@ -237,6 +282,8 @@ def restriction_names() -> Subquery:
             sql_cast(tag.document_data["tag_id"].astext, Numeric).label("tag_id"),
             name.text_value,
             name.normalized_text,
+            name.unit_sequence,
+            name.locale,
         )
         .join(name, name.document_id == tag.id)
         .where(
