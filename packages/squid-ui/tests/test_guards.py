@@ -19,7 +19,7 @@ def _ledger(clock: testing.ManualClock, action: str = "press") -> GuardLedger:
 
 async def _decision(guard: guards.Guard, event: ui.PressEvent, ledger: GuardLedger) -> GuardDecision:
     """Require a yes/no verdict from these fixtures; a challenge would need a frontend response."""
-    decision = await guard.admit(event, ledger)
+    decision = await ledger.check(guard, event)
     assert isinstance(decision, GuardDecision), "this guard answers yes or no, never a question"
     return decision
 

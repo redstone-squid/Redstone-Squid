@@ -150,6 +150,9 @@ class GuardLedger:
         All actions share the lock because explicit bucket keys can cross actions.
         Release it before the host runs the handler or presents a challenge.
         """
+        if self._staged is not None:
+            message = "an admission pass is already open. Compose guards with guard.admit(event, ledger)"
+            raise RuntimeError(message)
         async with self._lock:
             staged = _Staged()
             ledger = replace(self, _staged=staged)
