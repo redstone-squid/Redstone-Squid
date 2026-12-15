@@ -11,6 +11,7 @@ PREVIEW_CSS = """
     background: #313338;
     color: #dbdee1;
     font: 14px/1.375 system-ui,sans-serif;
+    overflow-wrap: anywhere;
 }
 
 .squid-view * {
@@ -27,7 +28,12 @@ PREVIEW_CSS = """
 }
 
 .squid-text {
+    min-width: 0;
     white-space: pre-wrap;
+}
+
+.squid-text pre {
+    overflow: auto;
 }
 
 .squid-row {
@@ -43,6 +49,8 @@ PREVIEW_CSS = """
     justify-content: center;
     gap: 4px;
     margin: 0;
+    min-width: 0;
+    max-width: 100%;
     min-height: 32px;
     padding: 2px 16px;
     border: 0;
@@ -66,7 +74,7 @@ PREVIEW_CSS = """
     background: #da373c;
 }
 
-.squid-button:disabled {
+.squid-button:disabled,.squid-button[aria-disabled=true] {
     opacity: .5;
 }
 
@@ -86,7 +94,7 @@ PREVIEW_CSS = """
 
 .squid-section {
     display: grid;
-    grid-template-columns: minmax(0,1fr) auto;
+    grid-template-columns: minmax(0,1fr) fit-content(45%);
     gap: 16px;
     align-items: center;
 }
@@ -116,6 +124,10 @@ PREVIEW_CSS = """
     gap: 4px;
 }
 
+.squid-gallery:empty {
+    display: none;
+}
+
 .squid-gallery img {
     width: 100%;
     border-radius: 4px;
@@ -140,10 +152,6 @@ PREVIEW_CSS = """
     padding: 8px;
     border: 1px dashed #6d6f78;
     border-radius: 3px;
-}
-
-.squid-file[aria-disabled=true] {
-    opacity: .5;
 }
 
 .squid-subtext {
@@ -190,7 +198,7 @@ PREVIEW_CSS = """
     transition: filter .15s;
 }
 
-.squid-spoiler:hover,.squid-spoiler:focus {
+.squid-spoiler:hover,.squid-spoiler:focus-within {
     filter: none;
 }
 """.strip()
