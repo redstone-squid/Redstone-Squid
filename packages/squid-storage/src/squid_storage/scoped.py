@@ -43,8 +43,10 @@ class SlotCodec[ValueT](Protocol):
 class Slot[ScopeT: Hashable, ValueT]:
     """Declare a value stored under a slot name and application scope.
 
-    The name identifies the slot independently of this declaration's object identity.
-    TTL defaults to no expiry; a configured duration and version must be positive.
+    The name identifies the slot across declarations. The default SQL encoding
+    requires one concrete scope type per name. For mixed or custom scopes, use
+    canonical strings or a stable scope_encoder that preserves Python equality.
+    TTL defaults to no expiry. A configured duration and version must be positive.
     """
 
     name: str

@@ -1,5 +1,6 @@
 """Shared SQL table names, schema versions and encoded values."""
 
+import math
 import re
 from collections.abc import Callable, Hashable
 
@@ -39,18 +40,20 @@ def _encode_scope(scope: Hashable, encoder: Callable[[Hashable], str] | None) ->
 
 
 def _default_scope_key(scope: Hashable) -> str:
-    """Encode common scope types for the SQL stores.
-
-    This convenience format can collide across types: the string "int:1" and integer 1
-    have the same key. Applications mixing types or persisting custom objects should
-    supply a stable, collision-free scope_encoder instead of relying on repr.
-    """
-    if isinstance(scope, str):
+    """Keep the original SQL format for slots with one primitive scope type."""
+    if type(scope) is str:
         return scope
-    if isinstance(scope, bytes):
+    if type(scope) is bytes:
         return f"bytes:{scope.hex()}"
-    if isinstance(scope, bool):
+    if type(scope) is bool:
         return f"bool:{scope}"
-    if isinstance(scope, int | float):
-        return f"{type(scope).__name__}:{scope}"
-    return repr(scope)
+    if type(scope) is int:
+        return f"int:{scope}"
+    if type(scope) is float:
+        # The stored representations of -0.0 and 0.0 differ despite equality.
+        if not math.isfinite(scope) or (scope == 0 and math.copysign(1, scope) < 0):
+            msg = "normalize nonfinite floats and negative zero before using them as SQL scopes"
+            raise ValueError(msg)
+        return f"float:{scope}"
+    msg = f"custom SQL scope type {type(scope).__name__} requires an explicit scope_encoder"
+    raise TypeError(msg)

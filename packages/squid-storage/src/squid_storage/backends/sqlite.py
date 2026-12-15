@@ -430,8 +430,10 @@ class SQLiteScopedStore(_SQLiteStore):
     """Persist scoped values in SQLite using sqlite3 outside the event loop.
 
     Operations open their own connections and create the schema lazily. Hosts sharing
-    one file need synchronized wall clocks for expiry. Supply a stable scope_encoder
-    when scopes need a persistent format beyond the default type-based encoding.
+    one file need synchronized wall clocks for expiry. Use one scope type per slot
+    (str, bytes, int, bool or a finite float excluding negative zero), or supply
+    a stable scope_encoder that maps equal scopes to the same key and distinct
+    scopes to different keys.
     """
 
     def __init__(

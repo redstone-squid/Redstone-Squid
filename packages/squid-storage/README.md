@@ -27,6 +27,19 @@ migrate older data without rewriting the row.
 
 `SQLiteScopedStore` takes a file path. `PostgresScopedStore` takes an application-owned asyncpg pool.
 
+Use one scope type per slot with the default SQL encoding. It accepts nonempty strings,
+bytes, integers, booleans and finite floats except negative zero. For mixed or custom
+types, normalize scopes to strings or supply a stable `scope_encoder` to the SQL store.
+Encoded keys must match exactly when the scopes compare equal in Python. For example,
+the default SQL keys for `1` and `"int:1"` collide.
+
+The encoder applies to every slot on a store. If all existing keys used a stable
+custom `repr`, pass `scope_encoder=repr` to preserve them. Changing any key format
+requires migrating the corresponding rows yourself.
+
+`await pool.retire(scope)` drains that model's writes and releases it from
+`PersistentStatePool`. The stored value remains available for the next load.
+
 Run the shared backend contracts with `uv run --locked pytest packages/squid-storage/tests`.
 Add `--storage-postgres` to include PostgreSQL through Docker, or supply
 `--storage-postgres-dsn` (or `SQUID_STORAGE_TEST_DSN`) for an existing database. Each PostgreSQL

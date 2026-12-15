@@ -31,7 +31,8 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
 
     Start run in a host-owned task group before the first load. Different scopes
     hydrate concurrently. The factory must create a new model on every call.
-    Callers loading the same scope share one restored model until it is retired.
+    Scopes compare by Python equality. Callers loading the same scope share
+    one restored model until it is retired.
 
     Commits queue the latest snapshot per scope. The worker serves scopes in
     arrival order. Failed writes go to on_error or the log without a retry or
