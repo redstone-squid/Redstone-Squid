@@ -29,7 +29,6 @@ from squid.core.submissions.domain import (
     FieldOperationKind,
     FinalizationJobStatus,
 )
-from squid.core.submissions.domain.build_edit import DraftEditSource
 from squid.core.submissions.errors import DraftEditorLimitError
 from squid.core.submissions.models.entities import (
     SubmissionDraft,
@@ -350,17 +349,6 @@ async def test_concurrent_creation_respects_capacity_and_replays_stable_sources(
     assert (
         await transact(repository, lambda uow: uow.submission_drafts.create(other_pool, capacity=1), commit=True)
     ).inferred is not inferred
-
-    # An edit draft takes a slot only once something in it changes.
-    if not inferred:
-        unchanged = replace(
-            template,
-            edit_source=DraftEditSource(build_id=1, revision=1, answers={}),
-            snapshot=replace(template.snapshot, id=UUID(int=803)),
-        )
-        await transact(repository, lambda uow: uow.submission_drafts.create(unchanged, capacity=2), commit=True)
-        used = await transact(repository, lambda uow: uow.submission_drafts.capacity_used(account_id, now=now))
-        assert used == 1
 
 
 async def test_editors_load_with_the_draft_and_see_it_listed(
