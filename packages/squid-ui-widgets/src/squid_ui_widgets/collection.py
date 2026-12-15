@@ -3,8 +3,9 @@
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, replace
 from enum import StrEnum
+from functools import cached_property
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Literal
 
 from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, Tone
 from squid_ui.chrome import Chrome
@@ -13,7 +14,7 @@ from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import choice, heading, paragraph, stack, status
 from squid_ui.interactions.forms import Form, FormLike, FormSpec
-from squid_ui.planning.pagination.cursors import content_fingerprint
+from squid_ui.planning.identity import stable_fingerprint
 from squid_ui_widgets._actions import MachineKeySegment, WindowSelection
 from squid_ui_widgets._option_window import OptionPages, OptionWindow
 from squid_ui_widgets.drivers import ComponentDriver, FormValues, MachineControls, TransitionEvent
@@ -26,8 +27,13 @@ class CollectionEntry:
     key: str
     values: tuple[tuple[str, object], ...]
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.key, str):
+            message = "CollectionEditor entry keys must be strings"
+            raise TypeError(message)
 
-@dataclass(frozen=True, slots=True)
+
+@dataclass(frozen=True)
 class CollectionState:
     """Ordered records, current selection, and visible page."""
 
@@ -37,13 +43,23 @@ class CollectionState:
     # An outstanding edit must not overwrite newer values or a reused key.
     generation: int = 0
 
-    @property
-    def edit_action(self) -> str:
-        """Bind the form to this selection, including across a frontend rebase."""
+    @cached_property
+    def selected_index(self) -> int | None:
+        """Locate the selected entry, if it is still present."""
         if self.selected is None:
-            return "edit"
-        revision = content_fingerprint((self.selected, str(self.generation)))
-        return f"edit:{revision}"
+            return None
+        return next((index for index, entry in enumerate(self.entries) if entry.key == self.selected), None)
+
+    @cached_property
+    def _entry_revision(self) -> str | None:
+        if self.selected_index is None:
+            return None
+        # Restoring a draft can reuse both the numeric key and the generation.
+        return stable_fingerprint((self.entries[self.selected_index], self.generation))
+
+    def entry_action(self, action: Literal["edit", "remove", "up", "down"]) -> str:
+        """Bind an action to this selection, including across a frontend rebase."""
+        return action if self._entry_revision is None else f"{action}:{self._entry_revision}"
 
 
 type CollectionChangeHandler = Callable[[TransitionEvent[CollectionState], tuple[FormValues, ...]], Awaitable[None]]
@@ -65,8 +81,8 @@ class CollectionEditor:
     """Add, edit, remove, and reorder form-value records in local state.
 
     Identities are assigned on creation and retained through edits. The default numeric
-    identity may be reused after deletion. Submitted values must already be parsed and
-    validated by the form pipeline; bounds and identity checks do not validate fields.
+    identity may be reused after deletion. Edits preserve fields omitted by the form.
+    The form pipeline must parse and validate submissions before transition.
     """
 
     def __init__(
@@ -124,11 +140,12 @@ class CollectionEditor:
         for index, values in enumerate(entries, start=1):
             copied = MappingProxyType(dict(values))
             key = self.identity(copied) if self.identity is not None else str(index)
+            entry = CollectionEntry(key, tuple(copied.items()))
             if not key or key in keys:
                 message = f"CollectionEditor entry keys must be non-empty and unique: {key!r}"
                 raise ValueError(message)
             keys.add(key)
-            collected.append(CollectionEntry(key, tuple(copied.items())))
+            collected.append(entry)
         return CollectionState(tuple(collected))
 
     def build_component(
@@ -161,12 +178,6 @@ class CollectionEditor:
         if maximum is not None and len(state.entries) > maximum:
             errors.append(chrome.collection_too_many(maximum))
         return tuple(errors)
-
-    def _selected_index(self, state: CollectionState) -> int | None:
-        """Locate the selected entry, if it is still present."""
-        if state.selected is None:
-            return None
-        return next((index for index, entry in enumerate(state.entries) if entry.key == state.selected), None)
 
     @staticmethod
     def _mint(used: set[str]) -> str:
@@ -203,9 +214,9 @@ class CollectionEditor:
             copied = MappingProxyType(dict(submitted))
             used = {entry.key for entry in state.entries}
             key = self.identity(copied) if self.identity is not None else self._mint(used)
+            entry = CollectionEntry(key, tuple(copied.items()))
             if not key or key in used:
                 return state
-            entry = CollectionEntry(key, tuple(copied.items()))
             return replace(
                 state, entries=(*state.entries, entry), selected=key, page=len(state.entries) // self.window_size
             )
@@ -213,18 +224,24 @@ class CollectionEditor:
             delta = -1 if action == _Action.PREVIOUS else 1
             page, pages = OptionWindow.bounds(len(state.entries), state.page, self.window_size)
             return replace(state, page=max(0, min(page + delta, pages - 1)))
-        selected_index = self._selected_index(state)
-        if submitted is not None and selected_index is not None and action == state.edit_action:
+        selected_index = state.selected_index
+        verb, scoped, revision = action.partition(":")
+        if scoped and revision != state._entry_revision:
+            return state
+        if verb == "edit" and scoped and submitted is not None and selected_index is not None:
             entries = list(state.entries)
-            entries[selected_index] = CollectionEntry(entries[selected_index].key, tuple(submitted.items()))
+            current = entries[selected_index]
+            merged = dict(current.values)
+            merged.update(submitted)
+            entries[selected_index] = replace(current, values=tuple(merged.items()))
             return replace(state, entries=tuple(entries), generation=state.generation + 1)
-        if action == _Action.REMOVE and selected_index is not None and len(state.entries) > self.minimum:
+        if verb == _Action.REMOVE and selected_index is not None and len(state.entries) > self.minimum:
             entries = list(state.entries)
             del entries[selected_index]
             page, _ = OptionWindow.bounds(len(entries), state.page, self.window_size)
             return CollectionState(tuple(entries), page=page, generation=state.generation + 1)
-        if action in {_Action.UP, _Action.DOWN} and self.reorder and selected_index is not None:
-            target = selected_index + (-1 if action == _Action.UP else 1)
+        if verb in {_Action.UP, _Action.DOWN} and self.reorder and selected_index is not None:
+            target = selected_index + (-1 if verb == _Action.UP else 1)
             if not 0 <= target < len(state.entries):
                 return state
             entries = list(state.entries)
@@ -238,10 +255,8 @@ class CollectionEditor:
             if self.maximum is not None and len(state.entries) >= self.maximum:
                 return None
             return self.create
-        if action != state.edit_action:
-            return None
-        index = self._selected_index(state)
-        if index is None:
+        index = state.selected_index
+        if index is None or action != state.entry_action("edit"):
             return None
         values = self._mapping(state.entries[index])
         if self.edit is None:
@@ -252,7 +267,7 @@ class CollectionEditor:
     def render(self, state: CollectionState, controls: MachineControls) -> DocumentLike:
         """Render the visible window and record actions."""
         window = self._window(state)
-        selected_index = self._selected_index(state)
+        selected_index = state.selected_index
         visible = (state.selected,) if state.selected is not None and state.selected in window.keys else ()
         off_page = (
             paragraph(self.label(self._mapping(state.entries[selected_index])))
@@ -273,7 +288,7 @@ class CollectionEditor:
             else None
         )
         add_form = self.form_for(state, _Action.ADD)
-        edit_action = state.edit_action
+        edit_action = state.entry_action("edit")
         edit_form = self.form_for(state, edit_action)
         add = (
             controls.form(add_form, _Action.ADD.value, key=f"{self.key}.add", label=controls.chrome.add)
@@ -286,29 +301,32 @@ class CollectionEditor:
             else controls.action(controls.chrome.edit, edit_action, key=f"{self.key}.edit", available=False)
         )
         reorder = self.reorder and len(state.entries) > 1
+        remove = state.entry_action("remove")
+        up = state.entry_action("up")
+        down = state.entry_action("down")
         actions = build_actions(
             add,
             edit,
             bool(state.entries)
             and controls.action(
                 controls.chrome.remove,
-                _Action.REMOVE.value,
-                key=f"{self.key}.remove",
+                remove,
+                key=f"{self.key}.{remove}",
                 tone=Tone.DANGER,
                 available=selected_index is not None and len(state.entries) > self.minimum,
             ),
             reorder
             and controls.action(
                 controls.chrome.move_up,
-                _Action.UP.value,
-                key=f"{self.key}.up",
+                up,
+                key=f"{self.key}.{up}",
                 available=selected_index is not None and selected_index > 0,
             ),
             reorder
             and controls.action(
                 controls.chrome.move_down,
-                _Action.DOWN.value,
-                key=f"{self.key}.down",
+                down,
+                key=f"{self.key}.{down}",
                 available=selected_index is not None and selected_index < len(state.entries) - 1,
             ),
             key=f"{self.key}.entry-actions",

@@ -70,7 +70,8 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
         original = screen.driver.machine_state
         await staged.press("option-rows")
         await staged.select("collection.select", ["1"])
-        await staged.press("collection.down")
+        move = screen.option_driver.machine_state.entry_action("down")
+        await staged.press(f"collection.{move}")
         await staged.press("save-options")
         assert len(screen.history.entries) == 1
         await staged.press("local-undo")

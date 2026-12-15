@@ -47,7 +47,7 @@ async def test_edit_prefills_and_retains_the_entry_identity() -> None:
     component.machine_state = editor.transition(component.machine_state, "select", values=("1",))
     harness = wt.driving(component)
 
-    key = f"collection.{harness.state.edit_action}"
+    key = f"collection.{harness.state.entry_action('edit')}"
     prefill = engine.find(harness.nodes, FormTrigger, key=key).spec.prefill
 
     await harness.submit(key, {"name": "New"})
@@ -68,7 +68,7 @@ def test_remove_and_add_are_gated_by_minimum_and_maximum() -> None:
     harness = wt.driving(editor.build_component(initial=selected))
 
     assert not engine.find(harness.nodes, Action, key="collection.add").available
-    assert not engine.find(harness.nodes, Action, key="collection.remove").available
+    assert not engine.find(harness.nodes, Action, key=f"collection.{selected.entry_action('remove')}").available
 
 
 def test_reorder_moves_the_selected_entry_up_and_down() -> None:
@@ -115,9 +115,10 @@ def test_custom_identity_and_routed_form_parity() -> None:
     state = editor.transition(state, "select", values=("docs",))
     render = wt.routed(editor, state)
 
-    assert editor.form_for(state, state.edit_action) is not None
-    assert isinstance(engine.find(render.nodes, RoutedAction, key=f"collection.{state.edit_action}"), RoutedAction)
-    assert render.route_for(state.edit_action) == widgets.TransitionRoute(state.edit_action, state, "input")
+    edit = state.entry_action("edit")
+    assert editor.form_for(state, edit) is not None
+    assert isinstance(engine.find(render.nodes, RoutedAction, key=f"collection.{edit}"), RoutedAction)
+    assert render.route_for(edit) == widgets.TransitionRoute(edit, state, "input")
 
 
 async def test_old_collection_picker_keeps_its_window_after_a_page_turn() -> None:
