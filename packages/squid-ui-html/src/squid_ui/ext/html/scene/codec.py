@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import TypeAdapter
 
 from squid_ui.ext.html.scene import model as m
 from squid_ui.ext.html.scene.model import HtmlBody, HtmlElement, HtmlNode, HtmlText
@@ -32,43 +32,38 @@ SCHEMA = SceneSchema[HtmlBody](
 
 
 _json = JsonReader(CodecError)
-
-
 _html_text_adapter = TypeAdapter(HtmlText)
-
-
 _html_element_adapter = TypeAdapter(HtmlElement)
-
-
 _html_body_adapter = TypeAdapter(HtmlBody)
 
 
 def _body_to_dict(body: HtmlBody) -> dict[str, Any]:
-    match body:
-        case HtmlBody(children=children):
-            payload = _html_body_adapter.dump_python(body, mode="json")
-            payload["children"] = [_html_node_to_dict(child) for child in children]
-            return {"kind": HtmlBody.KIND, **payload}
+    # Only the recursive encoder adds node tags. Skip the untagged subtree dump.
+    payload = _html_body_adapter.dump_python(body, mode="json", exclude={"children"})
+    payload["children"] = [_html_node_to_dict(child) for child in body.children]
+    return {"kind": HtmlBody.KIND, **payload}
 
 
 def _body_from_dict(raw: JsonObject) -> HtmlBody:
     kind = _json.string(raw, "kind")
-    match kind:
-        case HtmlBody.KIND:
-            payload = {key: value for key, value in raw.items() if key != "kind"}
-            payload["children"] = tuple(
-                _html_node_from_dict(_json.require_object(child)) for child in _json.array(raw, "children")
-            )
-            return SceneDialect.validate(_html_body_adapter, payload)
-        case _:
-            msg = f"unknown scene body kind {kind!r}"
-            raise CodecError(msg)
+    if kind != HtmlBody.KIND:
+        msg = f"unknown scene body kind {kind!r}"
+        raise CodecError(msg)
+    return SceneDialect.validate(_html_body_adapter, _container_payload(raw))
+
+
+def _container_payload(raw: JsonObject) -> dict[str, Any]:
+    payload = {key: value for key, value in raw.items() if key != "kind"}
+    payload["children"] = tuple(
+        _html_node_from_dict(_json.require_object(child)) for child in _json.array(raw, "children")
+    )
+    return payload
 
 
 def _html_node_to_dict(node: HtmlNode) -> dict[str, Any]:
     if isinstance(node, HtmlText):
         return {"kind": HtmlText.KIND, **_html_text_adapter.dump_python(node, mode="json")}
-    payload = _html_element_adapter.dump_python(node, mode="json")
+    payload = _html_element_adapter.dump_python(node, mode="json", exclude={"children"})
     payload["children"] = [_html_node_to_dict(child) for child in node.children]
     return {"kind": HtmlElement.KIND, **payload}
 
@@ -76,21 +71,11 @@ def _html_node_to_dict(node: HtmlNode) -> dict[str, Any]:
 def _html_node_from_dict(raw: JsonObject) -> HtmlNode:
     kind = _json.string(raw, "kind")
     if kind == HtmlText.KIND:
-        adapter = _html_text_adapter
-    elif kind == HtmlElement.KIND:
-        adapter = _html_element_adapter
-    else:
-        msg = f"unknown HTML scene node kind {kind!r}"
-        raise CodecError(msg)
-    payload = {key: value for key, value in raw.items() if key != "kind"}
+        return SceneDialect.validate(_html_text_adapter, {key: value for key, value in raw.items() if key != "kind"})
     if kind == HtmlElement.KIND:
-        payload["children"] = tuple(
-            _html_node_from_dict(_json.require_object(child)) for child in _json.array(raw, "children")
-        )
-    try:
-        return adapter.validate_python(payload)
-    except ValidationError as error:
-        raise CodecError(str(error)) from error
+        return SceneDialect.validate(_html_element_adapter, _container_payload(raw))
+    msg = f"unknown HTML scene node kind {kind!r}"
+    raise CodecError(msg)
 
 
 DIALECT = SceneDialect[HtmlBody].from_schema("html", m, SCHEMA, _body_to_dict, _body_from_dict)
