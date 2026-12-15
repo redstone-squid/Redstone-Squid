@@ -128,14 +128,24 @@ class DiscordUIRuntime[ClientT: discord.Client]:
     @asynccontextmanager
     async def running(self) -> AsyncGenerator[None]:
         """Start the runtime and close it on exit. Enter inside the client context."""
+        # Caller cancellation must reach the execution host only after it
+        # has accepted cleanup for every mounted panel.
+        services = anyio.CancelScope(shield=True)
+
+        async def run_services(*, task_status: TaskStatus[None]) -> None:
+            with services:
+                await self.run(task_status=task_status)
+
         async with anyio.create_task_group() as tasks:
             try:
-                await tasks.start(self.run)
+                await tasks.start(run_services)
                 yield
             finally:
-                with anyio.CancelScope(shield=True):
-                    await self.close()
-                tasks.cancel_scope.cancel()
+                try:
+                    with anyio.CancelScope(shield=True):
+                        await self.close()
+                finally:
+                    services.cancel()
 
     async def run(self, *, task_status: TaskStatus[None] = anyio.TASK_STATUS_IGNORED) -> None:
         """Run the scheduler, challenges, and execution host until the caller cancels.

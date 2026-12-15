@@ -74,11 +74,12 @@ def test_of_survives_a_source_that_cannot_be_a_weak_key() -> None:
 async def test_close_finishes_every_session_and_stops_answering_of() -> None:
     client = fake_client()
     runtime = install(cast(discord.Client, client))
-    message_root = runtime.mount(Panel(), access=Everyone(), timeout=None)
-    opened = await runtime.sessions.open(message_root, delivered_to(message_harness()))
-    assert isinstance(opened, sd.sessions.Opened)
+    async with runtime.running():
+        message_root = runtime.mount(Panel(), access=Everyone(), timeout=None)
+        opened = await runtime.sessions.open(message_root, delivered_to(message_harness()))
+        assert isinstance(opened, sd.sessions.Opened)
 
-    await runtime.close()
+        await runtime.close()
 
     assert message_root.finished
     assert tuple(runtime.sessions.active()) == ()
@@ -89,12 +90,13 @@ async def test_close_finishes_every_session_and_stops_answering_of() -> None:
 async def test_close_drops_the_installation_even_when_a_teardown_fails() -> None:
     client = fake_client()
     runtime = install(cast(discord.Client, client))
-    root = runtime.mount(Panel(), access=Everyone(), timeout=None)
-    await runtime.sessions.open(root, delivered_to(message_harness()))
-    root.on_finish(AsyncCallRecorder(error=RuntimeError("gateway is gone")))
+    async with runtime.running():
+        root = runtime.mount(Panel(), access=Everyone(), timeout=None)
+        await runtime.sessions.open(root, delivered_to(message_harness()))
+        root.on_finish(AsyncCallRecorder(error=RuntimeError("gateway is gone")))
 
-    with pytest.raises(ExceptionGroup):
-        await runtime.close()
+        with pytest.raises(ExceptionGroup):
+            await runtime.close()
 
     assert client not in Lifetime.installations
 
@@ -115,7 +117,6 @@ async def test_run_serves_the_reactor_and_the_challenge_runner_together() -> Non
 async def test_running_finishes_live_panels_when_the_caller_is_cancelled() -> None:
     client = fake_client()
     runtime = install(cast(discord.Client, client))
-    root = runtime.mount(Panel(), access=Everyone(), timeout=None)
     finished = anyio.Event()
 
     async def on_finish(_: MessageRoot) -> None:
@@ -126,6 +127,7 @@ async def test_running_finishes_live_panels_when_the_caller_is_cancelled() -> No
         async with runtime.running():
             assert runtime.execution_host is not None
             runtime.execution_host._require_running()
+            root = runtime.mount(Panel(), access=Everyone(), timeout=None)
             await runtime.sessions.open(root, delivered_to(message_harness()))
             root.on_finish(on_finish)
             caller.cancel()
