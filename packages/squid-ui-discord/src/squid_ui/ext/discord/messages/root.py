@@ -790,7 +790,9 @@ class MessageRoot[
         errors = self._acceptance_errors
         try:
             try:
-                await self._lifetime.close_children(reason=CloseReason.PARENT_CLOSED, disable=disable)
+                await Lifetime.finish_roots(
+                    self._lifetime.start_close(), reason=CloseReason.PARENT_CLOSED, disable=disable
+                )
             except Exception as error:
                 errors.append(error)
             async with self._presenter.lock:

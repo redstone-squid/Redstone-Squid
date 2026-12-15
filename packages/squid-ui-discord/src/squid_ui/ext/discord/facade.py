@@ -247,13 +247,7 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
 
     async def close(self, *, reason: CloseReason = CloseReason.SCOPE_CLOSED) -> None:
         """Finish roots and sessions opened by this scope, then unregister it."""
-        if self.closed:
-            return
-        self._lifetime.closing = True
-        try:
-            await self._lifetime.close_children(reason=reason)
-        finally:
-            self._lifetime.detach()
+        await Lifetime.finish_roots(self._lifetime.start_close(), reason=reason)
 
 
 __all__ = ["Scope"]

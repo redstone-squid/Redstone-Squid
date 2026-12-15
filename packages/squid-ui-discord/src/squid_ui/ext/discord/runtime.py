@@ -158,25 +158,19 @@ class DiscordUIRuntime[ClientT: discord.Client]:
         The application's task group still owns ``run()``. Cancel it there when the
         application is ready to stop the scheduler and challenge runner too.
         """
-        errors: list[Exception] = []
+        roots = self._lifetime.start_close()
         try:
-            self._lifetime.closing = True
-            try:
-                await self._lifetime.close_children(reason=CloseReason.SHUTDOWN)
-            except Exception as error:
-                errors.append(error)
+            await Lifetime.finish_roots(roots, reason=CloseReason.SHUTDOWN)
         finally:
             try:
                 if self.execution_host is not None:
-                    await self.execution_host.close()
+                    with anyio.CancelScope(shield=True):
+                        await self.execution_host.close()
             finally:
                 if Lifetime.installations.get(self.client) is self:
                     if self.routes is not None:
                         self.client.remove_dynamic_items(AddressControl)
                     del Lifetime.installations[self.client]
-        if errors:
-            message = "Discord runtime shutdown failed"
-            raise ExceptionGroup(message, errors)
 
     @classmethod
     @overload

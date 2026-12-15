@@ -638,10 +638,7 @@ class Session:
         Closing removes the session from admission bookkeeping. Its root supervises
         child-before-parent cleanup; repeated callers observe that same shutdown.
         """
-        self.root._on_finishing(self._message_root_finishing)
-        await self.root.finish(disable=disable, wait=False, reason=reason)
-        if wait:
-            await self.wait()
+        await self.root.finish(disable=disable, wait=wait, reason=reason)
 
     async def wait(self) -> None:
         """Observe session shutdown without initiating it or owning its execution."""
@@ -849,31 +846,13 @@ class SessionManager:
 
     async def close(self, key: Hashable, *, disable: bool = True) -> None:
         """End every session under ``key``, reporting failures after all attempts."""
-        await self._finish_sessions(tuple(self.get(key)), disable=disable)
+        await Lifetime.finish_roots(
+            tuple(session.root for session in self.get(key)), disable=disable, reason=CloseReason.CLOSED
+        )
 
     async def close_all(self, *, disable: bool = True, reason: CloseReason = CloseReason.CLOSED) -> None:
         """Request closure of every session, then await their collected results."""
-        await self._finish_sessions(tuple(self._sessions), disable=disable, reason=reason)
-
-    @staticmethod
-    async def _finish_sessions(
-        sessions: tuple[Session, ...], *, disable: bool, reason: CloseReason = CloseReason.CLOSED
-    ) -> None:
-        errors: list[Exception] = []
-        for session in sessions:
-            try:
-                await session.finish(disable=disable, wait=False, reason=reason)
-            except Exception as error:
-                errors.append(error)
-        for session in sessions:
-            if session.root.finished:
-                try:
-                    await session.wait()
-                except Exception as error:
-                    errors.append(error)
-        if errors:
-            message = "session shutdown failed"
-            raise ExceptionGroup(message, errors)
+        await Lifetime.finish_roots(tuple(session.root for session in self._sessions), disable=disable, reason=reason)
 
     def active(self) -> Iterator[Session]:
         """Yield every live session in registration order."""
@@ -976,7 +955,7 @@ class SessionManager:
     async def _retire(self, victims: tuple[Session, ...], newcomer: Session) -> None:
         """Close sessions replaced by newcomer, logging failures instead of raising them."""
         try:
-            await self._finish_sessions(victims, disable=True, reason=CloseReason.REPLACED)
+            await Lifetime.finish_roots(tuple(session.root for session in victims), reason=CloseReason.REPLACED)
         except Exception:
             # Admission has committed. Retired-session failures remain observable through
             # their shutdown results, but must not turn a successful open into a retry.

@@ -10,8 +10,11 @@ from collections.abc import Iterator
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, ClassVar
 
+import anyio
+
 import discord
 from discord.ext import commands
+from squid_reactivity.transactions import current_transaction
 from squid_ui.errors import SquidUiError
 
 if TYPE_CHECKING:
@@ -128,8 +131,10 @@ class Lifetime:
 
     def detach(self) -> None:
         if self.parent is not None:
-            self.parent.children.pop(self, None)
-            self.parent = None
+            parent, self.parent = self.parent, None
+            del parent.children[self]
+            if parent.scope is not None and parent.closing and not parent.children:
+                parent.detach()
 
     def roots(self) -> Iterator[AnyMessageRoot]:
         for child in tuple(self.children):
@@ -137,25 +142,47 @@ class Lifetime:
                 yield child.root
             yield from child.roots()
 
-    async def close_children(self, *, reason: CloseReason, disable: bool = True) -> None:
-        """Accept every child's closure before joining cleanup, retaining all failures."""
-        children = tuple(self.children)
-        errors: list[Exception] = []
-        for child in children:
-            try:
-                if child.root is not None:
-                    await child.root.finish(disable=disable, wait=False, reason=reason)
-                elif child.scope is not None:
-                    await child.scope.close(reason=reason)
+    def start_close(self) -> tuple[AnyMessageRoot, ...]:
+        """Freeze this owner and its scopes, stopping at roots that own their own shutdown."""
+        owners: list[Lifetime] = [self]
+        roots: list[AnyMessageRoot] = []
+        for owner in owners:
+            for child in owner.children:
+                if child.root is None:
+                    owners.append(child)
                 else:
-                    child.closing = True
-                    await child.close_children(reason=reason, disable=disable)
-            except Exception as error:
-                errors.append(error)
-        for child in children:
-            if child.root is not None and child.root.finished:
+                    roots.append(child.root)
+
+        if self.root is None:
+            if current_transaction() is not None:
+                message = "cannot close a Discord UI owner inside a transaction"
+                raise RuntimeError(message)
+            for root in roots:
+                root._check_shutdown_wait()
+
+        for owner in owners:
+            owner.closing = True
+            # Nonempty scopes detach when their last root settles, even if the
+            # caller stops waiting. Another close can still join those roots.
+            if owner.scope is not None and not owner.children:
+                owner.detach()
+        return tuple(roots)
+
+    @staticmethod
+    async def finish_roots(roots: tuple[AnyMessageRoot, ...], *, reason: CloseReason, disable: bool = True) -> None:
+        """Transfer all roots to host cleanup before joining any of them."""
+        errors: list[Exception] = []
+        with anyio.CancelScope(shield=True):
+            for root in roots:
+                if not root.finished:
+                    try:
+                        await root.finish(disable=disable, wait=False, reason=reason)
+                    except Exception as error:
+                        errors.append(error)
+        for root in roots:
+            if root.finished:
                 try:
-                    await child.root.wait()
+                    await root.wait()
                 except Exception as error:
                     errors.append(error)
         if errors:
