@@ -1,10 +1,10 @@
 # squid-ui-slack
 
 Render [Squid UI](https://pypi.org/project/squid-ui/) messages, modals and App Home
-views as Slack Block Kit models. Install the SDK range supported by the default adapter.
+views as Slack Block Kit models. The package installs a supported Slack SDK.
 
 ```console
-pip install squid-ui-slack==0.1.0a1 'slack-sdk>=3.43,<3.49'
+pip install squid-ui-slack==0.1.0a1
 ```
 
 Pass the payload to your application's synchronous Slack client.
@@ -23,7 +23,7 @@ def post_review(client: WebClient, channel_id: str) -> None:
     client.chat_postMessage(channel=channel_id, **payload.to_kwargs())
 ```
 
-For another SDK version you have verified, pass the same `slack_sdk_adapter_profile`
+To restrict SDK versions or capabilities, pass the same `slack_sdk_adapter_profile`
 as `adapter=` to both `slack.message` and `slack.MessageRenderer`.
 Use HTTP(S) links in Markdown. Images need public HTTPS URLs and a `description`.
 

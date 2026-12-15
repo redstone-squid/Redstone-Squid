@@ -12,7 +12,7 @@ before installing either adapter.
 Install the Slack adapter.
 
 ```console
-python -m pip install --find-links dist squid-ui-slack==0.1.0a1 'slack-sdk>=3.43,<3.49'
+python -m pip install --find-links dist squid-ui-slack==0.1.0a1
 ```
 
 Plan a message, then draw the scene into a payload for the Slack SDK.

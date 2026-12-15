@@ -2991,7 +2991,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "packaging", specifier = ">=24,<27" },
-    { name = "slack-sdk", specifier = ">=3.43,<4" },
+    { name = "slack-sdk", specifier = ">=3.43,<3.50" },
     { name = "squid-i18n", editable = "packages/squid-i18n" },
     { name = "squid-ui", editable = "packages/squid-ui" },
 ]
