@@ -58,6 +58,26 @@ def parse_resource(source: str) -> ast.Resource:
     return resource
 
 
+@lru_cache(maxsize=64)
+def supplement(resources: tuple[str, ...], declaration: Declaration) -> tuple[str, ...]:
+    """Fill missing English attributes or values without redefining an existing message."""
+    for index, source in enumerate(resources):
+        if not re.search(rf"(?m)^{re.escape(declaration.identifier)}[ \t]*=", source):
+            continue
+        resource = parse_resource(source)
+        for entry in resource.body:
+            if not isinstance(entry, ast.Message) or entry.id.name != declaration.identifier:
+                continue
+            declared = next(item for item in parse_resource(declaration.source).body if isinstance(item, ast.Message))
+            if entry.value is None:
+                entry.value = declared.value
+            existing = {attr.id.name for attr in entry.attributes}
+            entry.attributes.extend(attr for attr in declared.attributes if attr.id.name not in existing)
+            merged = FluentSerializer().serialize(resource)
+            return (*resources[:index], merged, *resources[index + 1 :])
+    return (*resources, declaration.source)
+
+
 def _leaf(node: py_ast.expr) -> str:
     if isinstance(node, py_ast.NamedExpr):
         node = node.target

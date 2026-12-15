@@ -15,7 +15,7 @@ from fluent_compiler.resource import FtlResource
 from fluent_compiler.types import FluentNone, FluentNumber, fluent_date, fluent_number
 
 from squid_i18n import text, tree
-from squid_i18n.compiler import parse_resource
+from squid_i18n.compiler import parse_resource, supplement
 from squid_i18n.errors import CatalogError, ResolutionError
 from squid_i18n.expressions import (
     MAX_FRACTION_DIGITS,
@@ -125,6 +125,21 @@ def compile_catalog(locale: str, resources: tuple[str, ...]) -> CompiledFtl:
     for source in resources:
         if re.search(r"(?m)^[ \t]*\.", source):
             parse_resource(source)
+    return _compile(locale, resources)
+
+
+@lru_cache(maxsize=2048)
+def _compile_source(source: str) -> CompiledFtl | None:
+    # Each declaration is already validated. Keep these small, self-contained
+    # messages separate from full catalogs so a long page cannot evict them.
+    try:
+        return _compile("en", (source,))
+    except CatalogError:
+        # A reference to another message or term needs the English resources.
+        return None
+
+
+def _compile(locale: str, resources: tuple[str, ...]) -> CompiledFtl:
     try:
         compiled = compile_messages(
             locale,
@@ -198,7 +213,12 @@ def render_message(message: text._Translation, localization: text.Localization) 
         try:
             compiled = compile_catalog(candidate, resources)
             if candidate == "en" and key not in compiled.message_functions:
-                compiled = compile_catalog(candidate, (*resources, declaration.source))
+                source = _compile_source(declaration.source)
+                if source is None or any(name in compiled.message_functions for name in source.message_functions):
+                    # An attribute may reference the catalog's version of the message.
+                    compiled = compile_catalog("en", supplement(resources, declaration))
+                else:
+                    compiled = source
             function = compiled.message_functions.get(key)
             if function is None:
                 # Catalogs translate a subset of the source; the rest is expected to read in English.
