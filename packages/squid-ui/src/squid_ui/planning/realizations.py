@@ -8,7 +8,7 @@ records. Tables retain keyed columns and cells until a target draws the selected
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal
+from typing import Literal, Self
 
 from squid_i18n import tree
 from squid_ui.authoring.presentations import (
@@ -48,7 +48,7 @@ class TextRealization:
             return (*slice_text(self.nodes, 0, operation.max_chars), *marker)
         return (*marker, *slice_text(self.nodes, 0, operation.max_chars, from_end=True))
 
-    def fragment(self, start: int, end: int) -> Realization:
+    def fragment(self, start: int, end: int) -> Self:
         return replace(self, nodes=slice_text(self.nodes, start, end))
 
 
@@ -172,7 +172,7 @@ class TextSequenceRealization:
             start = end
         return tuple(items)
 
-    def fragment(self, start: int, end: int) -> Realization:
+    def fragment(self, start: int, end: int) -> Self:
         return replace(self, items=self.items[start:end])
 
 
@@ -194,7 +194,7 @@ class TableRealization:
     rows: tuple[TableRecord, ...]
     form: TableForm
 
-    def fragment(self, start: int, end: int) -> Realization:
+    def fragment(self, start: int, end: int) -> Self:
         return replace(self, rows=self.rows[start:end])
 
 
@@ -242,7 +242,7 @@ class SelectRealization:
     navigation: bool = False
     summaries: tuple[ReferencedText, ...] | None = None
 
-    def fragment(self, start: int, end: int) -> Realization:
+    def fragment(self, start: int, end: int) -> Self:
         return replace(
             self,
             node=replace(
