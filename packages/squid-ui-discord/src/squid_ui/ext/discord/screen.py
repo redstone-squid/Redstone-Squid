@@ -284,17 +284,7 @@ class Screen[ResultT = None, OwnerT = Any, ClientT: discord.Client = discord.Cli
                     completed_value = outcome.value
 
                     async def deliver(fresh: PortableActionEvent[Request[Any]]) -> None:
-                        await callback(
-                            ScreenResultEvent(
-                                actor=fresh.actor,
-                                responder=fresh.responder,
-                                locale=fresh.locale,
-                                metadata=fresh.metadata,
-                                context=fresh.context,
-                                value=completed_value,
-                                _transaction=fresh.transaction,
-                            )
-                        )
+                        await callback(fresh.recast(ScreenResultEvent[ResultT], value=completed_value))
 
                         def committed(*_args: object) -> None:
                             # A parent may itself complete in this callback. Publish the

@@ -56,6 +56,7 @@ from squid_ui.interactions import (
 )
 from squid_ui.interactions.forms import FormResult, FormSpec, FormValidationMode
 from squid_ui.interactions.guards import Challenge, approvals
+from squid_ui.interactions.scope import InteractionScope
 from squid_ui.profiling import (
     ActionStatus,
     AttributeValue,
@@ -817,7 +818,8 @@ class _ScreenResultDispatch(_PressDispatch):
         async def accept(event: ActionEvent) -> None:
             # The Discord event resolver supplies a parent-scoped Request; the generic
             # dispatch machinery erases invocation contexts to support other bindings.
-            await self._callback(cast(ActionEvent[Any], event))
+            scope = InteractionScope.at("$", self.root.runtime.placements.selected)
+            await scope.invoke(self._callback, cast(ActionEvent[Any], event))
             if self.root.finished:
                 message = "parent screen closed before accepting its child result"
                 raise RuntimeError(message)

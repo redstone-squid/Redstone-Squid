@@ -42,9 +42,12 @@ class Choice(sd.Screen[str]):
         self.closed.append(outcome)
 
 
+class Selection(sl.Reactive):
+    value: str = sl.state("")
+
+
 class Parent(sd.Screen[str]):
     policy = sd.ResponseSpec(session=sd.SessionSpec("parent"))
-    value: str = sl.state("")
 
     def __init__(self) -> None:
         self.child = Choice()
@@ -53,12 +56,12 @@ class Parent(sd.Screen[str]):
         self.fail_callback = False
         self.finish_in_callback = False
         self.fail_open = False
-        self.events: list[ScreenResultEvent[str]] = []
+        self.install(Selection)
 
     @override
     def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
         return sl.stack(
-            sl.paragraph(self.value or "Waiting"),
+            sl.paragraph(sl.use(Selection).value or "Waiting"),
             sl.actions(sl.action("Open", self.open, key="open"), key="actions", overflow="menu"),
         )
 
@@ -76,10 +79,9 @@ class Parent(sd.Screen[str]):
     async def accept(self, event: ScreenResultEvent[str]) -> None:
         assert event.context.root is self._screen_require_root()
         assert event.context.scope is self._screen_flow.scope
-        self.value = event.value
+        event.use(Selection).value = event.value
         if self.fail_callback:
             raise ValueError("result not accepted")
-        self.events.append(event)
         if self.finish_in_callback:
             self.complete(event, event.value)
 
@@ -100,7 +102,7 @@ async def test_child_result_uses_fresh_parent_authority_and_independent_session(
         assert parent.child.parent is parent
         assert parent.session is not parent.child.session
         await child.press("choose")
-        assert parent.value == "chosen"
+        assert ui.has_text("chosen")
         assert parent.child.outcome == Completed("chosen")
         assert await parent.child.wait() == Completed("chosen")
         assert parent.child.closed == [Completed("chosen")]
@@ -120,7 +122,7 @@ async def test_rollback_and_failed_callback_leave_child_retryable() -> None:
         parent.child.fail = False
         parent.fail_callback = True
         await child.press("choose")
-        assert parent.value == ""
+        assert ui.has_text("Waiting")
         assert parent.child.outcome is None
         assert not child.root.finished
         parent.fail_callback = False
