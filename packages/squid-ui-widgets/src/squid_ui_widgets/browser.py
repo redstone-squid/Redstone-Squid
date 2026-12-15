@@ -8,7 +8,7 @@ import squid_ui as ui
 from squid_reactivity import untracked
 from squid_reactivity.resources import PendingMode, resource
 from squid_ui import nav, pages
-from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, LayoutNode
+from squid_ui.authoring.semantic import Boundary, Contextual, ControlOverflow, DocumentLike, LayoutNode
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import (
     action,
@@ -29,7 +29,7 @@ from squid_ui.sources import (
     ListSource,
     LoadedBatch,
 )
-from squid_ui.target_types import RenderTarget
+from squid_ui.target_types import RenderTarget, Structure
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key
 from squid_ui_widgets._source_page import (
     DEFAULT_LOADING_COPY,
@@ -67,8 +67,9 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     Use pages.numbered for direct jumps, or pages.windows to follow source links.
 
     The session owns navigation and focus. The detail factory runs through an atomic
-    resource on focus changes and must be safe to retry. Refreshing the same item
-    retains its detail component, which owns refresh of its domain data.
+    resource and must be safe to retry. A refresh rebuilds static detail content.
+    Details containing a child component retain their editor state for the same
+    item and own refresh of their domain data.
     """
 
     def __init__(
@@ -93,8 +94,8 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         title = None if title is None else Text(title)
         self.key = require_key(key, name="Browser.key")
         if isinstance(source, BrowseSession):
-            if pagination is not None:
-                message = "configure pagination on the supplied session"
+            if pagination is not None or identity is not None:
+                message = "configure pagination and identity on the supplied session"
                 raise ValueError(message)
             self.session = source
         else:
@@ -123,17 +124,28 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     @resource(pending=PendingMode.ATOMIC)
     async def detail_content(self) -> ContentLike[RenderTargetT, ContextT] | None:
         """The detail content for the focused item."""
-        # Only a focus change replaces the child. Refreshing the same item leaves its
-        # editor state intact; the child owns refresh of its own domain data.
         _visit = self.session.visit
-        key = self.session.focus
-        with untracked():
-            item = self.session.focused_item
-        if key is None or item is None:
+        if self.session.focus is None:
             return None
+        with untracked():
+            current = self.session.snapshot
+            assert current is not None and current.focus_index is not None
+            item = current.loaded.batch.items[current.focus_index]
         content = self.detail(item)
         # A visit can be rendered many times, even before its first successful delivery.
-        return tuple(content) if isinstance(content, Iterator) else content
+        if isinstance(content, Iterator):
+            content = tuple(content)
+
+        # A child editor owns its data and must survive a same-key refresh.
+        # Static layouts depend on the accepted batch as well as the visit.
+        pending: list[object] = list(normalize_content(content, name="Browser.detail"))
+        while pending:
+            node = pending.pop()
+            if isinstance(node, ui.Component | Boundary) or (isinstance(node, Contextual) and node.components):
+                return content
+            pending.extend(child for _, child in Structure.children(node))
+        _revision = self.session.revision
+        return content
 
     @override
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
@@ -142,7 +154,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         loaded = bindings.loaded
         if loaded is None:
             content = ()
-        elif bindings.focused_item is not None:
+        elif bindings.snapshot is not None and bindings.snapshot.focus_index is not None:
             content = self._render_detail(bindings)
         else:
             content = self._render_overview(loaded, bindings)
