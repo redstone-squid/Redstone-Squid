@@ -162,6 +162,7 @@ const view = loaded && "draft" in loaded ? loaded : null;
               <SubmissionRecords preview={view.records} />
             </div>
           )}
+          <div slot="preview" data-swap="preview" />
         </DraftEditor>
       </>
     ))}

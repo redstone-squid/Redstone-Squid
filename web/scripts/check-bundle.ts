@@ -13,7 +13,7 @@ const workbenchBudget = { initialKiB: 165, completeKiB: 200 };
 const workbenchBudgets: Record<string, typeof workbenchBudget> = {
   content: { initialKiB: 168, completeKiB: 200 },
   forms: { initialKiB: 212, completeKiB: 216 },
-  patterns: { initialKiB: 220, completeKiB: 224 },
+  patterns: { initialKiB: 224, completeKiB: 228 },
   chart: { initialKiB: 192, completeKiB: 236 },
   catalogue: { initialKiB: 352, completeKiB: 416 },
 };
@@ -120,9 +120,11 @@ const budgets: EntryBudget[] = [
       "src/features/submissions/DraftEditor.svelte",
       "src/pages/drafts/[id]/index.astro?astro&type=script&index=0&lang.ts",
     ],
+    // The build page's gallery, when Preview opens, with its lightbox and 3D viewer.
+    deferredEntries: ["src/features/catalogue/BuildMedia.svelte"],
     label: "Draft editor",
     initialKiB: 232,
-    completeKiB: 240,
+    completeKiB: 264,
   },
   ...[
     "AccountSettings",

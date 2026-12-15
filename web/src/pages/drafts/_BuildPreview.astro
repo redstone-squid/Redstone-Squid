@@ -1,0 +1,45 @@
+---
+import BuildDetail from "@/features/catalogue/BuildDetail.svelte";
+import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
+import type { BuildDetail as Build } from "@/generated/types.gen";
+
+// The draft editor's preview: the build page a draft would make, in the region the editor
+// fetches again from /drafts/:id/preview. Draft uploads have root-relative API URLs. Rendered
+// with the editor, the gallery hydrates when Preview first shows it; `eager` is for the swap.
+type Props = { build: Build; eager?: boolean };
+const { build, eager = false } = Astro.props;
+const api = Astro.locals.config.apiBaseUrl;
+const absolute = (url: string | null | undefined) => (url == null ? url : new URL(url, api).href);
+const media = build.media.map((item) => ({
+  ...item,
+  url: new URL(item.url, api).href,
+  thumbnail_url: absolute(item.thumbnail_url),
+  medium_url: absolute(item.medium_url),
+}));
+const primary = build.schematics?.primary;
+const schematic = primary
+  ? {
+      url: new URL(primary.download_url, api).href,
+      resourcePackUrl: `${api}/v1/schematic-resource-pack`,
+    }
+  : undefined;
+const gallery = {
+  media,
+  catalogue_name: build.catalogue_name,
+  given_name: build.given_name,
+  preview: build.preview,
+};
+---
+
+<div data-swap="preview">
+  <BuildDetail build={{ ...build, media }}>
+    {
+      // Swapped in, an island can't register a directive, so it uses the editor's own `load`.
+      eager ? (
+        <BuildMedia slot="media" client:load {schematic} build={gallery} />
+      ) : (
+        <BuildMedia slot="media" client:visible {schematic} build={gallery} />
+      )
+    }
+  </BuildDetail>
+</div>

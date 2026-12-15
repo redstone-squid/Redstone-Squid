@@ -9,6 +9,7 @@ import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { requireSession } from "@/server/session";
 import Notice from "@/ui/feedback/Notice.svelte";
+import BuildPreview from "@/pages/drafts/_BuildPreview.astro";
 import { loadDraftEditor } from "@/pages/drafts/_editor";
 
 // The build page's Edit button leads here. A saved edit draft of the build opens at its own
@@ -27,7 +28,7 @@ const opened = await load(
 );
 if (opened.saved) return Astro.redirect(draftRoute({ id: opened.draft.id }).href(), 303);
 const { draft } = opened;
-const { title, manifest, options, categoryLabel, edit, files } = await loadDraftEditor(
+const { title, manifest, options, categoryLabel, build, edit, files } = await loadDraftEditor(
   client,
   headers,
   draft,
@@ -49,5 +50,7 @@ const { title, manifest, options, categoryLabel, edit, files } = await loadDraft
     {categoryLabel}
     {edit}
     {files}
-  />
+  >
+    {build && <BuildPreview slot="preview" {build} />}
+  </DraftEditor>
 </CatalogueLayout>

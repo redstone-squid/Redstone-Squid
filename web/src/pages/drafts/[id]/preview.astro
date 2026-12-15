@@ -1,0 +1,19 @@
+---
+import { submissionDraftBuildPreview } from "@/generated/sdk.gen";
+import { load } from "@/server/api";
+import { requireSession } from "@/server/session";
+import BuildPreview from "@/pages/drafts/_BuildPreview.astro";
+
+// The draft editor swaps this region in when Preview opens.
+export const partial = true;
+
+const build = await load(
+  submissionDraftBuildPreview({
+    client: Astro.locals.api,
+    headers: { Cookie: requireSession(Astro) },
+    path: { draft_id: Astro.params.id ?? "" },
+  }),
+);
+---
+
+<BuildPreview {build} eager />

@@ -759,18 +759,23 @@ async function routeRequest(request: Request): Promise<Response> {
     !csrfMatches(request)
   )
     return problem(request, 403, "FORBIDDEN");
-  const drafted = await routeDrafts(request, url, signedIn, (buildId) =>
-    buildId === 1
-      ? {
-          display_name: null,
-          description: "A seamless 5×5 piston door.",
-          opening_width: 5,
-          opening_height: 5,
-          door_orientation: "door",
-          opening_time: null,
-          closing_time: null,
-        }
-      : null,
+  const drafted = await routeDrafts(
+    request,
+    url,
+    signedIn,
+    (buildId) =>
+      buildId === 1
+        ? {
+            display_name: null,
+            description: "A seamless 5×5 piston door.",
+            opening_width: 5,
+            opening_height: 5,
+            door_orientation: "door",
+            opening_time: null,
+            closing_time: null,
+          }
+        : null,
+    detail,
   );
   if (drafted !== undefined) return drafted;
   const settings = await routeSettings(request, url, signedIn, problem);

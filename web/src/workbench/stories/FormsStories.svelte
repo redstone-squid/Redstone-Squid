@@ -606,15 +606,6 @@
       {#snippet primary()}<Button variant="primary">{m.storyPublish()}</Button>{/snippet}
     </FormActions>
   </Variant>
-  <Variant label={m.storySticky()}>
-    <div class="grid max-h-48 gap-4 overflow-y-auto rounded-sm border border-line px-4 pt-4">
-      <TextField label={m.storyTitle()} />
-      <TextareaField label={m.storyDescription()} />
-      <FormActions sticky>
-        {#snippet primary()}<Button variant="primary">{m.storySave()}</Button>{/snippet}
-      </FormActions>
-    </div>
-  </Variant>
 </Story>
 
 <Story name="FileDrop" source="forms/FileDrop" description={m.storyFileDropDescription()}>

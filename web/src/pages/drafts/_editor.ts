@@ -109,5 +109,5 @@ export async function loadDraftEditor(
       ? m.draftEditingTitle({ build: edit.name })
       : ([name, generated].find((text) => text !== "") ??
         m.draftUntitled({ category: categoryLabel }));
-  return { title, manifest, options, categoryLabel, edit, files, records };
+  return { title, manifest, options, categoryLabel, build, edit, files, records };
 }

@@ -13,6 +13,7 @@
   import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
+  import StickyBar from "@/ui/patterns/StickyBar.svelte";
   import RelatedLinks from "@/ui/patterns/RelatedLinks.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
@@ -219,6 +220,22 @@
       <p class="text-sm">{m.storyMeasuredWithATickCounterOnJava1()}</p>
     </Section>
   </Layout>
+</Story>
+
+<Story name="StickyBar" source="patterns/StickyBar" description={m.storyStickyBarDescription()}>
+  <Variant label={m.storySticky()}>
+    <div class="grid max-h-48 overflow-y-auto rounded-sm border border-line px-4 pb-4">
+      <StickyBar>
+        {#snippet start()}<Text size="sm" weight="semibold">{m.storyStickyBarEditing()}</Text
+          >{/snippet}
+        {#snippet end()}<Button size="sm" variant="primary">{m.storyStickyBarPublish()}</Button
+          >{/snippet}
+      </StickyBar>
+      {#each [1, 2, 3, 4] as paragraph (paragraph)}
+        <p class="pt-4 text-sm">{m.storyStickyBarContent()}</p>
+      {/each}
+    </div>
+  </Variant>
 </Story>
 
 {#snippet navActions()}<Button size="sm" variant="primary">{m.navSubmit()}</Button>{/snippet}

@@ -28,6 +28,12 @@ test("starts a door draft and saves answers as they are typed", async ({ page })
 
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Copper Bolt");
+
+  await hydrated(page);
+  const views = page.getByRole("group", { name: m.draftView("en") });
+  await views.getByText(m.draftViewPreview("en")).click();
+  const preview = page.locator('[data-swap="preview"]');
+  await expect(preview.getByRole("heading", { level: 1 })).toHaveText("Copper Bolt");
 });
 
 test("lists what is missing instead of submitting an unfinished draft", async ({ page }) => {

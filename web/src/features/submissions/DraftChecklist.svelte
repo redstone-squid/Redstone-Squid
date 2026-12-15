@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { BuildEditMode, DraftViewer, DraftProgressResponse } from "@/generated/types.gen";
+  import type { BuildEditMode, DraftViewer } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Link from "@/ui/content/Link.svelte";
@@ -7,7 +7,6 @@
   import Notice from "@/ui/feedback/Notice.svelte";
   import Progress from "@/ui/feedback/Progress.svelte";
   import ErrorSummary from "@/ui/forms/ErrorSummary.svelte";
-  import FormActions from "@/ui/forms/FormActions.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import { SUBMIT_ANCHOR } from "./draft-form";
@@ -16,48 +15,17 @@
   type Props = {
     viewer: DraftViewer;
     mode?: BuildEditMode;
-    progress: DraftProgressResponse | null;
+    /** Required answers filled in so far, of how many. */
+    required: { filled: number; required: number };
     blockers: ReturnType<typeof validateDraft>["blockers"];
     attempted: boolean;
     summaryKey: number;
     stale: boolean;
-    submitting: boolean;
     failure: string | null;
-    submit: () => Promise<void>;
     rebase: () => Promise<void>;
   };
-  let {
-    viewer,
-    mode,
-    progress,
-    blockers,
-    attempted,
-    summaryKey,
-    stale,
-    submitting,
-    failure,
-    submit,
-    rebase,
-  }: Props = $props();
-  const required = $derived(
-    (progress?.sections ?? []).reduce(
-      (total, section) => ({
-        filled: total.filled + section.filled,
-        required: total.required + section.required,
-      }),
-      { filled: 0, required: 0 },
-    ),
-  );
-  const primaryLabel = $derived(
-    mode !== undefined
-      ? {
-          direct: m.draftPublishChanges,
-          field_dependent: m.draftSaveChanges,
-          propose: m.draftProposeChanges,
-          unavailable: m.draftProposeChanges,
-        }[mode]()
-      : m.draftSubmit(),
-  );
+  let { viewer, mode, required, blockers, attempted, summaryKey, stale, failure, rebase }: Props =
+    $props();
   const reviewNote = $derived(
     mode !== undefined
       ? {
@@ -115,13 +83,7 @@
     {/if}
     {#if failure}<Notice tone="danger" role="alert">{failure}</Notice>{/if}
     {#if viewer.role !== "editor" && viewer.can_edit}
-      <FormActions note={reviewNote ?? m.draftSubmitNote()}>
-        {#snippet primary()}
-          <Button variant="primary" pending={submitting} onclick={() => void submit()}>
-            {primaryLabel}
-          </Button>
-        {/snippet}
-      </FormActions>
+      <Text tone="muted">{reviewNote ?? m.draftSubmitNote()}</Text>
     {:else if viewer.can_edit}
       <Text tone="muted">{m.draftOwnerSubmits()}</Text>
     {/if}

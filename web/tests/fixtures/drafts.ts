@@ -1,4 +1,5 @@
 import type {
+  BuildDetail,
   DraftChangeRequest,
   DraftCreateRequest,
   DraftListResponse,
@@ -79,6 +80,7 @@ export async function routeDrafts(
   url: URL,
   session: string | null,
   publicAnswers: (buildId: number) => StoredDraftResponse["answers"] | null,
+  build: BuildDetail,
 ): Promise<Response | undefined> {
   const path = url.pathname;
   if (path.includes("/form/schemas/") && path.includes(".edit/")) {
@@ -190,6 +192,10 @@ export async function routeDrafts(
       media: [],
       limits: { max_upload_bytes: 50_000_000, max_images: 8, max_videos: 2, max_output_bytes: 1 },
     });
+  if (rest === "/build-preview") {
+    const name = draft.answers.display_name;
+    return json({ ...build, given_name: typeof name === "string" ? name : null });
+  }
   if (rest === "/record-preview") {
     // Like the server, a door is named after its opening once both sides are known.
     const { opening_width: width, opening_height: height } = draft.answers;

@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { draftRoute, myBuildsRoute } from "@/navigation/builds";
+  import { draftPreviewRoute, draftRoute, myBuildsRoute } from "@/navigation/builds";
+  import Eye from "@lucide/svelte/icons/eye";
+  import Pencil from "@lucide/svelte/icons/pencil";
   import { isEqual } from "es-toolkit";
   import { onMount, untrack, type Snippet } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
@@ -36,6 +38,7 @@
   import Badge from "@/ui/feedback/Badge.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import SaveStatus from "@/ui/feedback/SaveStatus.svelte";
+  import Spinner from "@/ui/feedback/Spinner.svelte";
   import type { SaveState } from "@/ui/feedback/save-state";
   import type { ComboboxOption } from "@/ui/forms/field";
   import CheckField from "@/ui/forms/CheckField.svelte";
@@ -43,7 +46,9 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import { swapRegion } from "@/ui/lib/page-swap";
   import ConfirmDialog from "@/ui/patterns/ConfirmDialog.svelte";
+  import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
+  import StickyBar from "@/ui/patterns/StickyBar.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
   import DraftAttachments, { type AttachmentSelection } from "./DraftAttachments.svelte";
@@ -71,12 +76,16 @@
 
   /**
    * The draft editor: the schematic and media, then the form's sections in the manifest's
-   * order, with autosave. A panel beside the form (after it on narrow screens) counts required
-   * answers, links to what still blocks submitting, holds the submit button, and shows the
-   * record preview. An edit draft
-   * (`edit` set) shows its file and answer changes instead of the record preview. `records` is the
-   * server-rendered record preview, a `data-swap="records"` region that is fetched again from
-   * `recordsUrl` after each save, along with the title generated from the saved answers.
+   * order, with autosave. A bar that stays in view switches between editing and a preview of
+   * the build page, and shows the save state, the count of required answers and the submit
+   * button. A panel beside the form (after it on narrow screens) links to what still blocks
+   * submitting and shows the record preview; an edit draft (`edit` set) shows its file and
+   * answer changes instead.
+   *
+   * `records` is the server-rendered record preview, a `data-swap="records"` region fetched
+   * again from `recordsUrl` after each save, along with the title generated from the saved
+   * answers. `preview` is the `data-swap="preview"` region of the build page, fetched again
+   * each time the preview opens.
    *
    * An `unsaved` edit draft exists only in this page until the first change, upload or submit
    * saves it; the address then becomes the draft's.
@@ -96,6 +105,7 @@
     files?: { schematics: DraftSchematicResponse[]; media: DraftMediaListResponse };
     records?: Snippet;
     recordsUrl?: string;
+    preview?: Snippet;
     /** The catalogue title the saved answers generate, as the page loaded it. */
     generatedTitle?: string;
   };
@@ -110,6 +120,7 @@
     files,
     records,
     recordsUrl,
+    preview,
     generatedTitle,
   }: Props = $props();
 
@@ -331,6 +342,44 @@
   const saveState = $derived<SaveState>(
     !touched && snapshot.status === "saved" ? "idle" : saveStates[snapshot.status],
   );
+  const required = $derived(
+    (snapshot.progress?.sections ?? []).reduce(
+      (total, section) => ({
+        filled: total.filled + section.filled,
+        required: total.required + section.required,
+      }),
+      { filled: 0, required: 0 },
+    ),
+  );
+  const submitLabel = $derived(
+    edit !== undefined
+      ? {
+          direct: m.draftPublishChanges,
+          field_dependent: m.draftSaveChanges,
+          propose: m.draftProposeChanges,
+          unavailable: m.draftProposeChanges,
+        }[edit.mode]()
+      : m.draftSubmit(),
+  );
+
+  let view = $state<"edit" | "preview">("edit");
+  let previewState = $state<"ready" | "loading" | "failed">("ready");
+  let previewRequest: AbortController | undefined;
+  /** Show the build page as the saved draft makes it. An unsaved edit shows the build as it is. */
+  async function showPreview(): Promise<void> {
+    if (!saved) return;
+    previewRequest?.abort();
+    const request = new AbortController();
+    previewRequest = request;
+    previewState = "loading";
+    await sync.flush();
+    const region = await swapRegion(
+      draftPreviewRoute({ id: draftId }).href(),
+      "preview",
+      request.signal,
+    );
+    if (!request.signal.aborted) previewState = region === null ? "failed" : "ready";
+  }
 
   let comment = $state("");
   let removedMedia = $state<string[]>([]);
@@ -385,6 +434,7 @@
         return;
       }
       if (blockers.length > 0) {
+        view = "edit";
         summaryKey += 1;
         return;
       }
@@ -428,6 +478,7 @@
         return;
       }
       if ("status" in data && (data.status === "needs_attention" || data.status === "dead")) {
+        view = "edit";
         attemptIssues = data.issues;
         summaryKey += 1;
       } else {
@@ -481,16 +532,16 @@
   // The record preview, and with it the generated title, follows each saved revision.
   const present = (text: string | undefined) => (text?.trim() === "" ? undefined : text?.trim());
   let generated = $state(untrack(() => present(generatedTitle)));
-  let previewRevision = untrack(() => draft.revision);
-  let previewRequest: AbortController | undefined;
+  let recordsRevision = untrack(() => draft.revision);
+  let recordsRequest: AbortController | undefined;
   $effect(() => {
     const url = recordsUrl;
-    if (url === undefined || snapshot.status !== "saved" || sync.revision === previewRevision)
+    if (url === undefined || snapshot.status !== "saved" || sync.revision === recordsRevision)
       return;
-    previewRevision = sync.revision;
-    previewRequest?.abort();
+    recordsRevision = sync.revision;
+    recordsRequest?.abort();
     const request = new AbortController();
-    previewRequest = request;
+    recordsRequest = request;
     void swapRegion(url, "records", request.signal).then((region) => {
       if (region !== null) generated = present(region.dataset.title);
     });
@@ -520,22 +571,6 @@
       <Layout pattern="cluster">
         {#if draft.origin !== "web"}<Badge>{submissionOriginLabel(draft.origin)}</Badge>{/if}
         {#if draft.viewer.role === "editor"}<Badge tone="info">{m.draftSharedWithYou()}</Badge>{/if}
-        {#if draft.viewer.can_edit}
-          <SaveStatus
-            state={saveState}
-            labels={{
-              idle: m.draftSaveIdle(),
-              dirty: m.draftSaveDirty(),
-              saving: m.draftSaveSaving(),
-              saved: m.draftSaveSaved(),
-              offline: m.draftSaveOffline(),
-              error: m.draftSaveError(),
-              conflict: m.draftSaveConflict(),
-              retry: m.draftSaveRetry(),
-            }}
-            onRetry={() => void sync.flush()}
-          />
-        {/if}
       </Layout>
     {/snippet}
     {#snippet actions()}
@@ -582,113 +617,174 @@
     </Notice>
   {/if}
 
-  <SplitLayout sidebarLabel={m.draftSubmitTitle()} side="end" sticky collapse="stack-below">
-    {#snippet sidebar()}
-      <Layout pattern="stack" gap="xl">
-        <DraftChecklist
-          viewer={draft.viewer}
-          mode={edit?.mode}
-          progress={snapshot.progress}
-          {blockers}
-          {attempted}
-          {summaryKey}
-          {submitting}
-          {failure}
-          {stale}
-          {submit}
-          {rebase}
-        />
-        <!-- Records sit beside the form so each answer's effect is visible while editing. -->
-        {#if !edit}{@render records?.()}{/if}
-      </Layout>
+  <!-- Stays in view, so saving, progress and submitting are never a scroll away. -->
+  <StickyBar>
+    {#snippet start()}
+      <SegmentedControl
+        mode="radio"
+        name="draft-view"
+        label={m.draftView()}
+        items={[
+          { label: m.draftViewEdit(), value: "edit", icon: Pencil },
+          { label: m.draftViewPreview(), value: "preview", icon: Eye },
+        ]}
+        bind:value={view}
+        onchange={(next) => {
+          if (next === "preview") void showPreview();
+        }}
+      />
     {/snippet}
-    <Layout pattern="stack" gap="xl">
-      {#if files}
-        <Section id={FILES_ANCHOR} title={m.draftFilesTitle()} surface>
-          {#each publishedMedia as item (item.id)}
-            <Layout pattern="cluster" gap="sm">
-              <CheckField
+    {#snippet end()}
+      {#if draft.viewer.can_edit}
+        <SaveStatus
+          state={saveState}
+          labels={{
+            idle: saved ? m.draftSaveIdle() : m.draftSaveUnchanged(),
+            dirty: m.draftSaveDirty(),
+            saving: m.draftSaveSaving(),
+            saved: m.draftSaveSaved(),
+            offline: m.draftSaveOffline(),
+            error: m.draftSaveError(),
+            conflict: m.draftSaveConflict(),
+            retry: m.draftSaveRetry(),
+          }}
+          onRetry={() => void sync.flush()}
+        />
+      {/if}
+      {#if required.required > 0}
+        <Text size="sm" tone="muted">
+          {m.draftRequiredProgress({ filled: required.filled, required: required.required })}
+        </Text>
+      {/if}
+      {#if owner && draft.viewer.can_edit}
+        <Button variant="primary" size="sm" pending={submitting} onclick={() => void submit()}>
+          {submitLabel}
+        </Button>
+      {/if}
+    {/snippet}
+  </StickyBar>
+
+  <div hidden={view !== "preview"}>
+    <Layout pattern="stack" gap="md">
+      {#if previewState === "loading"}
+        <Layout pattern="cluster" gap="xs">
+          <Spinner />
+          <Text tone="muted">{m.draftPreviewLoading()}</Text>
+        </Layout>
+      {:else if previewState === "failed"}
+        <Notice tone="danger" role="alert">{m.draftPreviewFailed()}</Notice>
+      {/if}
+      {@render preview?.()}
+    </Layout>
+  </div>
+
+  <div hidden={view !== "edit"}>
+    <SplitLayout sidebarLabel={m.draftSubmitTitle()} side="end" collapse="stack-below">
+      {#snippet sidebar()}
+        <Layout pattern="stack" gap="xl">
+          <DraftChecklist
+            viewer={draft.viewer}
+            mode={edit?.mode}
+            {required}
+            {blockers}
+            {attempted}
+            {summaryKey}
+            {failure}
+            {stale}
+            {rebase}
+          />
+          <!-- Records sit beside the form so each answer's effect is visible while editing. -->
+          {#if !edit}{@render records?.()}{/if}
+        </Layout>
+      {/snippet}
+      <Layout pattern="stack" gap="xl">
+        {#if files}
+          <Section id={FILES_ANCHOR} title={m.draftFilesTitle()} surface>
+            {#each publishedMedia as item (item.id)}
+              <Layout pattern="cluster" gap="sm">
+                <CheckField
+                  disabled={readonly || !owner}
+                  label={m.draftFileRemove({ name: item.name })}
+                  checked={removedMedia.includes(item.id)}
+                  onchange={() => {
+                    removedMedia = !removedMedia.includes(item.id)
+                      ? [...removedMedia, item.id]
+                      : removedMedia.filter((id) => id !== item.id);
+                  }}
+                />
+                <Link href={item.url}>{item.name}</Link>
+              </Layout>
+            {/each}
+            {#each edit?.schematics ?? [] as item (item.id)}
+              <SchematicSharingField
+                schematic={item}
+                licenses={licenseField?.options ?? []}
+                rightsLabel={rightsField?.label ?? m.draftSchematic()}
                 disabled={readonly || !owner}
-                label={m.draftFileRemove({ name: item.name })}
-                checked={removedMedia.includes(item.id)}
-                onchange={() => {
-                  removedMedia = !removedMedia.includes(item.id)
-                    ? [...removedMedia, item.id]
-                    : removedMedia.filter((id) => id !== item.id);
-                }}
+                bind:plan={() => plans[item.id] ?? KEEP, (plan) => (plans[item.id] = plan)}
               />
-              <Link href={item.url}>{item.name}</Link>
-            </Layout>
-          {/each}
-          {#each edit?.schematics ?? [] as item (item.id)}
-            <SchematicSharingField
-              schematic={item}
-              licenses={licenseField?.options ?? []}
-              rightsLabel={rightsField?.label ?? m.draftSchematic()}
-              disabled={readonly || !owner}
-              bind:plan={() => plans[item.id] ?? KEEP, (plan) => (plans[item.id] = plan)}
-            />
-          {/each}
-          {#if owner && newSchematics && visibilityField && licenseField && rightsField}
-            <SelectField
-              disabled={readonly}
-              label={visibilityField.label}
-              hint={visibilityField.help_text ?? undefined}
-              options={visibilityField.options}
-              bind:value={sharing}
-            />
-            {#if sharing === "public_download"}
+            {/each}
+            {#if owner && newSchematics && visibilityField && licenseField && rightsField}
               <SelectField
                 disabled={readonly}
-                label={licenseField.label}
-                options={licenseField.options}
-                placeholder={licenseField.label}
-                bind:value={license}
+                label={visibilityField.label}
+                hint={visibilityField.help_text ?? undefined}
+                options={visibilityField.options}
+                bind:value={sharing}
               />
-              <CheckField disabled={readonly} label={rightsField.label} bind:checked={attested} />
+              {#if sharing === "public_download"}
+                <SelectField
+                  disabled={readonly}
+                  label={licenseField.label}
+                  options={licenseField.options}
+                  placeholder={licenseField.label}
+                  bind:value={license}
+                />
+                <CheckField disabled={readonly} label={rightsField.label} bind:checked={attested} />
+              {/if}
             {/if}
-          {/if}
-          <DraftAttachments
-            bind:this={attachments}
-            {baseUrl}
-            {draftId}
-            save={() => sync.save()}
-            editable={!readonly}
-            schematics={files.schematics}
-            media={files.media}
-            {describe}
-            onapply={applySuggestions}
-          />
-        </Section>
-      {/if}
-      {#each sections as section (section.id)}
-        <Section id={sectionAnchor(section.id)} title={section.title} surface>
-          <Layout pattern="stack">
-            {@render fieldRows(section.fields)}
-            {#if section.details.length > 0}
-              <Disclosure summary={m.draftMoreDetails()} open={section.details.some(noticed)}>
-                <Layout pattern="stack">{@render fieldRows(section.details)}</Layout>
-              </Disclosure>
-            {/if}
-          </Layout>
-        </Section>
-      {/each}
+            <DraftAttachments
+              bind:this={attachments}
+              {baseUrl}
+              {draftId}
+              save={() => sync.save()}
+              editable={!readonly}
+              schematics={files.schematics}
+              media={files.media}
+              {describe}
+              onapply={applySuggestions}
+            />
+          </Section>
+        {/if}
+        {#each sections as section (section.id)}
+          <Section id={sectionAnchor(section.id)} title={section.title} surface>
+            <Layout pattern="stack">
+              {@render fieldRows(section.fields)}
+              {#if section.details.length > 0}
+                <Disclosure summary={m.draftMoreDetails()} open={section.details.some(noticed)}>
+                  <Layout pattern="stack">{@render fieldRows(section.details)}</Layout>
+                </Disclosure>
+              {/if}
+            </Layout>
+          </Section>
+        {/each}
 
-      {#if edit}
-        <DraftEditChanges
-          name={edit.name}
-          answers={form.changes(draft.source_answers ?? {}, values)}
-          removed={publishedMedia.filter((item) => removedMedia.includes(item.id))}
-          {additions}
-          {planned}
-          {licenseField}
-          bind:comment
-          canComment={owner && draft.viewer.can_edit}
-          {readonly}
-        />
-      {/if}
-    </Layout>
-  </SplitLayout>
+        {#if edit}
+          <DraftEditChanges
+            name={edit.name}
+            answers={form.changes(draft.source_answers ?? {}, values)}
+            removed={publishedMedia.filter((item) => removedMedia.includes(item.id))}
+            {additions}
+            {planned}
+            {licenseField}
+            bind:comment
+            canComment={owner && draft.viewer.can_edit}
+            {readonly}
+          />
+        {/if}
+      </Layout>
+    </SplitLayout>
+  </div>
 </Layout>
 
 {#snippet fieldRows(fields: Field[])}

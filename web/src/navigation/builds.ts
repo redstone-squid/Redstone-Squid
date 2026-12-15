@@ -11,6 +11,7 @@ export const buildReportRoute = defineDynamicRoute("/builds/:id/report");
 export const buildCategoryRoute = defineDynamicRoute("/builds/:id/category");
 export const draftRoute = defineDynamicRoute("/drafts/:id");
 export const draftRecordsRoute = defineDynamicRoute("/drafts/:id/records");
+export const draftPreviewRoute = defineDynamicRoute("/drafts/:id/preview");
 export const submissionRoute = defineDynamicRoute("/submissions/:id", {
   review_session_id: text,
 });
