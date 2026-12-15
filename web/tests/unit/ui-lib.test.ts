@@ -73,7 +73,7 @@ describe("page swap", () => {
     const heard = vi.fn();
     addEventListener(PAGE_SWAP, heard);
 
-    await swapPage(new URL("/records?pattern=a&creator=", location.href), "push");
+    await swapPage(new URL("/records?pattern=a&creator=", location.href));
 
     expect(document.body.textContent).toBe("NewNew tabs");
     expect(document.activeElement).toBe(kept);

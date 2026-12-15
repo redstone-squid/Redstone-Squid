@@ -323,7 +323,7 @@
   <SearchBox
     {...form(["q"])}
     class="basis-full"
-    live
+    maxlength={1000}
     compact
     label={searchLabel}
     placeholder={searchLabel}

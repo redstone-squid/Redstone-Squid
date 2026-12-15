@@ -28,6 +28,7 @@ test("keeps a door search and its filters together when selecting a release", as
   const search = page.getByRole("main").getByRole("searchbox", { name: m.navSearchBuilds("en") });
   await expect(page.locator("astro-island[ssr]").filter({ has: search })).toHaveCount(0);
   await search.fill("piston");
+  await search.blur();
   await expect(page).toHaveURL(/q=piston/);
   // The search swaps the header too, so the picker's links carry the new address.
   const picker = page.getByRole("button", { name: m.buildsScopeAny("en") });

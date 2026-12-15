@@ -14,6 +14,7 @@ export const PAGE_SWAP = "page-swap";
 export type PageSwapDetail = { url: URL; document: Document };
 
 let pending: AbortController | undefined;
+let committedGroup: symbol | undefined;
 let shown: string | undefined;
 
 /** Discard an in-flight response when the user has already edited the next query. */
@@ -21,8 +22,8 @@ export function cancelPageSwap(): void {
   pending?.abort();
 }
 
-/** Swap the current page for `url`; `mode` is how history records it, or `none` to leave it. */
-export async function swapPage(url: URL, mode: "push" | "replace" | "none"): Promise<void> {
+/** Only successful swaps in the same group share a history entry. */
+export async function swapPage(url: URL, group?: symbol | "popstate"): Promise<void> {
   pending?.abort();
   const request = new AbortController();
   pending = request;
@@ -42,8 +43,12 @@ export async function swapPage(url: URL, mode: "push" | "replace" | "none"): Pro
     // A redirect, such as one dropping blank fields, lands on the page's canonical address.
     const landed = new URL(response.url);
     landed.hash = url.hash;
-    if (mode === "push") history.pushState(history.state, "", landed);
-    else if (mode === "replace") history.replaceState(history.state, "", landed);
+    if (group !== "popstate" && landed.href !== location.href) {
+      if (group !== undefined && group === committedGroup)
+        history.replaceState(history.state, "", landed);
+      else history.pushState(history.state, "", landed);
+      committedGroup = group;
+    }
     shown = location.href;
     for (const { region, replacement } of swaps) {
       if (replacement !== null) region.replaceWith(document.adoptNode(replacement));
@@ -57,7 +62,10 @@ export async function swapPage(url: URL, mode: "push" | "replace" | "none"): Pro
     console.warn("Loading the page instead of swapping it:", error);
     location.assign(url);
   } finally {
-    if (pending === request) pending = undefined;
+    if (pending === request) {
+      pending = undefined;
+      for (const region of regions) region.removeAttribute("aria-busy");
+    }
   }
 }
 
@@ -95,9 +103,11 @@ export async function swapRegion(
 if (!import.meta.env.SSR)
   addEventListener("popstate", () => {
     // Only a page that has swapped needs to; a hash change keeps the same content.
+    committedGroup = undefined;
+    cancelPageSwap();
     if (shown === undefined) return;
     const url = new URL(location.href);
     const before = new URL(shown);
     if (url.pathname === before.pathname && url.search === before.search) return;
-    void swapPage(url, "none");
+    void swapPage(url, "popstate");
   });

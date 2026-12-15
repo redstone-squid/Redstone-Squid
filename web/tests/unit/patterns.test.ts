@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ConfirmDialog from "@/ui/patterns/ConfirmDialog.svelte";
 import FlashNotice from "@/ui/patterns/FlashNotice.svelte";
 import NavBar from "@/ui/patterns/NavBar.svelte";
@@ -12,13 +12,6 @@ import StepFlow from "@/ui/patterns/StepFlow.svelte";
 import { PAGE_SWAP } from "@/ui/lib/page-swap";
 import FilterBarHarness from "./fixtures/FilterBarHarness.svelte";
 import MediaHarness from "./fixtures/MediaHarness.svelte";
-
-// FilterBar applies changes through swapPage, which would fetch the page.
-const swap = vi.hoisted(() => vi.fn<(url: URL, mode: string) => Promise<void>>());
-vi.mock(import("@/ui/lib/page-swap"), async (original) => ({
-  ...(await original()),
-  swapPage: swap,
-}));
 
 afterEach(() => {
   vi.useRealTimers();
@@ -58,7 +51,12 @@ describe("FilterBar", () => {
     return panel as HTMLElement;
   };
 
-  afterEach(() => swap.mockReset());
+  beforeEach(() => {
+    history.replaceState(null, "", "/records");
+    vi.stubGlobal("fetch", async (url: URL) =>
+      Object.defineProperty(new Response(""), "url", { value: url.href }),
+    );
+  });
 
   it("applies a one-question panel's answer at once and closes it, without an Apply button", async () => {
     const hide = vi.fn();
@@ -69,10 +67,7 @@ describe("FilterBar", () => {
 
     expect(screen.queryByRole("button", { name: "Apply", hidden: true })).toBeNull();
     await fireEvent.click(within(panel).getByRole("radio", { name: "Door", hidden: true }));
-    expect(swap).toHaveBeenCalledExactlyOnceWith(
-      new URL("/records?view=grid&door_type=Door", location.href),
-      "push",
-    );
+    await waitFor(() => expect(location.search).toBe("?view=grid&door_type=Door"));
     expect(hide).toHaveBeenCalledOnce();
   });
 
@@ -81,21 +76,20 @@ describe("FilterBar", () => {
     HTMLElement.prototype.hidePopover = hide;
     render(FilterBarHarness, { onswap: vi.fn() });
     const panel = panelOf("Pattern");
+    const count = history.length;
     toggle(panel, "open");
 
     await fireEvent.click(within(panel).getByRole("checkbox", { name: "Regular", hidden: true }));
     await fireEvent.click(within(panel).getByRole("checkbox", { name: "Funnel", hidden: true }));
-    expect(swap.mock.calls.map(([url, mode]) => [url.href, mode])).toEqual([
-      [new URL("/records?pattern=regular", location.href).href, "push"],
-      [new URL("/records?pattern=regular&pattern=funnel", location.href).href, "replace"],
-    ]);
+    await waitFor(() => expect(location.search).toBe("?pattern=regular&pattern=funnel"));
+    expect(history.length).toBe(count + 1);
     expect(hide).not.toHaveBeenCalled();
 
     // Reopening starts a new entry.
     toggle(panel, "closed");
     toggle(panel, "open");
     await fireEvent.click(within(panel).getByRole("checkbox", { name: "Funnel", hidden: true }));
-    expect(swap).toHaveBeenLastCalledWith(expect.any(URL), "push");
+    await waitFor(() => expect(history.length).toBe(count + 2));
   });
 
   it("swaps for links to the same page only, and hands back the new page's data", async () => {
@@ -104,10 +98,7 @@ describe("FilterBar", () => {
     history.replaceState(null, "", "/records");
 
     await fireEvent.click(screen.getByRole("link", { name: "Clear filters" }));
-    expect(swap).toHaveBeenCalledExactlyOnceWith(
-      new URL("/records?view=grid", location.href),
-      "push",
-    );
+    await waitFor(() => expect(location.search).toBe("?view=grid"));
     const other = new MouseEvent("click", { bubbles: true, cancelable: true });
     screen.getByRole("link", { name: "Builds" }).dispatchEvent(other);
     expect(other.defaultPrevented).toBe(false);

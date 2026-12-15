@@ -61,7 +61,9 @@ it("submits the latest typed query with the active filters and starts on page on
   const submit = vi.spyOn(form, "requestSubmit").mockImplementation(() => undefined);
   await fireEvent.input(input, { target: { value: "sli" } });
   await fireEvent.input(input, { target: { value: "slime criterion:smallest" } });
-  await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  expect(submit).not.toHaveBeenCalled();
+  await fireEvent.focusOut(input);
+  expect(submit).toHaveBeenCalledOnce();
   expect(Object.fromEntries(new FormData(form))).toEqual({
     view: "grid",
     tag: "silent",

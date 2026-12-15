@@ -31,21 +31,20 @@
     },
   });
 
-  // The open panel, and whether a change in it has added its history entry yet.
-  let panel: Element | null = null;
-  let recorded = false;
-  let timer: ReturnType<typeof setTimeout>;
-  let editing: HTMLFormElement | null = null;
+  let panel: { element: Element; group: symbol } | undefined;
+  let edited: HTMLInputElement | undefined;
 
   function oninput(event: Event): void {
     const field = event.target;
-    if (!(field instanceof HTMLInputElement) || !field.form?.hasAttribute("data-live-search"))
-      return;
-    clearTimeout(timer);
-    cancelPageSwap();
-    if ((event as InputEvent).isComposing) return;
-    const form = field.form;
-    timer = setTimeout(() => form.requestSubmit(), 250);
+    if (field instanceof HTMLInputElement && field.type === "search" && field.name !== "") {
+      cancelPageSwap();
+      edited = field;
+    }
+  }
+
+  function onfocusout(event: FocusEvent): void {
+    if (!edited || event.target !== edited) return;
+    edited.form?.requestSubmit();
   }
 
   onMount(() => {
@@ -57,29 +56,20 @@
     };
     addEventListener(PAGE_SWAP, swapped as EventListener);
     const reset = () => {
-      clearTimeout(timer);
-      editing = null;
+      edited = undefined;
     };
     addEventListener("popstate", reset);
     return () => {
-      reset();
       removeEventListener("popstate", reset);
       removeEventListener(PAGE_SWAP, swapped as EventListener);
     };
   });
 
   function apply(url: URL, from: Element, close: boolean): void {
-    clearTimeout(timer);
-    const live = from instanceof HTMLFormElement && from.hasAttribute("data-live-search");
     const source = from.closest("[popover]");
-    const mode =
-      (live && from === editing) || (source !== null && source === panel && recorded)
-        ? "replace"
-        : "push";
-    editing = live ? from : null;
-    if (source === panel) recorded = true;
+    const group = panel?.element === source ? panel.group : undefined;
     if (close && source instanceof HTMLElement) source.hidePopover();
-    void swapPage(url, mode);
+    void swapPage(url, group);
   }
 
   // A GET form's address, without the blank fields a native submit would send.
@@ -106,7 +96,7 @@
     // Unnamed fields, such as a list's search box, only help to pick.
     if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement)) return;
     const form = field.form;
-    if (field.name === "" || form === null || form.hasAttribute("data-live-search")) return;
+    if (field.name === "" || form === null || field.type === "search") return;
     // A panel asking one question closes once it is answered.
     const single =
       (field.type === "radio" || field instanceof HTMLSelectElement) &&
@@ -123,6 +113,7 @@
   function onsubmit(event: SubmitEvent): void {
     event.preventDefault();
     const form = event.target as HTMLFormElement;
+    edited = undefined;
     apply(destination(form), form, true);
   }
 
@@ -130,10 +121,9 @@
     const { target, newState } = event as ToggleEvent;
     if (!(target instanceof Element) || !target.hasAttribute("popover")) return;
     if (newState === "open") {
-      panel = target;
-      recorded = false;
-    } else if (target === panel) {
-      panel = null;
+      panel = { element: target, group: Symbol() };
+    } else if (target === panel?.element) {
+      panel = undefined;
     }
   }
 </script>
@@ -145,6 +135,7 @@
   data-filter-data={JSON.stringify(data)}
   class="flex min-w-0 flex-wrap items-center gap-2"
   oninput={hydrated ? oninput : undefined}
+  onfocusout={hydrated ? onfocusout : undefined}
   onclick={hydrated ? onclick : undefined}
   onchange={hydrated ? onchange : undefined}
   onsubmit={hydrated ? onsubmit : undefined}
