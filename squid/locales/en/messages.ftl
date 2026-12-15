@@ -1242,6 +1242,8 @@ bot-ui-this-session-is-about-to-expire = This session is about to expire.
 
 bot-ui-try-again-in-seconds = Try again in { $whole } seconds.
 
+bot-ui-unavailable = Unavailable
+
 bot-ui-unsaved-changes = Unsaved changes
 
 bot-ui-working = Working…

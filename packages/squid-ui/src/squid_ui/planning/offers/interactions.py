@@ -551,21 +551,26 @@ def _choice_rows_offers[RenderTargetT](
         and (scope.policy.disabled_controls or all(press.available for press in presses))
         else ()
     )
-    previous = value.selection.value
-    labels = tuple(
-        resolve_text(
-            t"{row.label} · {choice.label}" if row.label is not None else choice.label, context.localization
-        ).plain()
-        for row in value.rows
-        for choice in row.choices
-    )
-    summaries = tuple(
-        ReferencedText(ref, (tree.literal(f"[{' ' if choice.available else 'x'}] {label}"),))
-        for ref, choice, label in zip(refs, value.choices, labels, strict=True)
-    )
+    previous = set(value.selection.value)
+    labels = tuple(resolve_text(press.label, context.localization).plain() for press in presses)
     available = tuple(index for index, choice in enumerate(value.choices) if choice.available)
+
+    def unavailable(start: int, end: int) -> tuple[ReferencedText, ...]:
+        # Only choices absent from the menu need a separate explanation.
+        summaries: list[ReferencedText] = []
+        for index in range(start, end):
+            choice = value.choices[index]
+            if choice.available:
+                continue
+            label = labels[index]
+            if choice.key in previous:
+                label += " · " + resolve_text(context.chrome.selected, context.localization).plain()
+            label += " · " + resolve_text(context.chrome.unavailable, context.localization).plain()
+            summaries.append(ReferencedText(refs[index], (tree.literal(label),)))
+        return tuple(summaries)
+
     if not available:
-        payload = TextSequenceRealization(summaries)
+        payload = TextSequenceRealization(unavailable(0, len(refs)))
         return (
             *button_offers,
             RealizationOffer[RenderTargetT, Realization](
@@ -580,12 +585,8 @@ def _choice_rows_offers[RenderTargetT](
                 preference_priority=int(value.flexibility),
             ),
         )
-    options = tuple(
-        controls.Option(labels[index], value.choices[index].key, default=value.choices[index].key in previous)
-        for index in available
-    )
     action = control_key(occurrence, consume=context.work.consume)
-    binding = choice_binding(action, value, guard_path=occurrence.reference.keys)
+    menu, binding = choice_select(value, action, context, row_labels=labels, guard_path=occurrence.reference.keys)
     if value.maximum != 1:
         # Splitting a multiple choice across pages would drop the choices made elsewhere.
         return (
@@ -593,16 +594,7 @@ def _choice_rows_offers[RenderTargetT](
             RealizationOffer[RenderTargetT, Realization](
                 occurrence,
                 "choices.select",
-                SelectRealization(
-                    controls.Select(
-                        options,
-                        controls.Action(action, value.selection.policy.mode),
-                        min_values=value.minimum,
-                        max_values=value.maximum,
-                        disabled=not value.available,
-                    ),
-                    summaries=summaries,
-                ),
+                replace(menu, summaries=unavailable(0, len(refs)) or None),
                 preference=1,
                 preference_priority=int(value.flexibility),
                 interaction=True,
@@ -614,14 +606,9 @@ def _choice_rows_offers[RenderTargetT](
     boundaries = (0, *available[1:], len(refs))
 
     def fragment(start: int, end: int) -> Realization:
-        return SelectRealization(
-            controls.Select(
-                options[start:end],
-                controls.Action(action, value.selection.policy.mode),
-                min_values=value.minimum,
-                disabled=not value.available,
-            ),
-            summaries=summaries[boundaries[start] : boundaries[end]],
+        return replace(
+            menu.fragment(start, end),
+            summaries=unavailable(boundaries[start], boundaries[end]) or None,
         )
 
     select = RealizationOffer[RenderTargetT, Realization](

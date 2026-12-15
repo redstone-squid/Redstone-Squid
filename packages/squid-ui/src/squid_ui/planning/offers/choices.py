@@ -12,7 +12,13 @@ from squid_ui.planning.realizations import SelectRealization
 
 
 def choice_select(
-    value: sem.Choices[Any] | sem.RoutedChoices, key: str, context: PlanningContext, *, navigation: bool = False
+    value: sem.Choices[Any] | sem.RoutedChoices,
+    key: str,
+    context: PlanningContext,
+    *,
+    navigation: bool = False,
+    row_labels: tuple[str, ...] | None = None,
+    guard_path: tuple[str, ...] | None = None,
 ) -> tuple[SelectRealization, ActionBinding | None]:
     if isinstance(value, sem.RoutedChoices):
         selected = set(value.selected)
@@ -21,16 +27,16 @@ def choice_select(
     else:
         selected = set(value.selection.value)
         destination = controls.Action(key, value.selection.policy.mode)
-        binding = choice_binding(key, value)
+        binding = choice_binding(key, value, guard_path=guard_path)
 
     options = tuple(
         controls.Option(
-            resolve_text(choice.label, context.localization).plain(),
+            row_labels[index] if row_labels is not None else resolve_text(choice.label, context.localization).plain(),
             choice.key,
             resolve_text(choice.description, context.localization).plain() if choice.description is not None else None,
             default=choice.key in selected,
         )
-        for choice in value.choices
+        for index, choice in enumerate(value.choices)
         if choice.available
     )
     placeholder = (

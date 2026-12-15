@@ -282,14 +282,14 @@ def semantic_graph[RenderTargetT, ContextT](
                 visit(value.node, root, 0)
             case sem.Choices(rows=rows) if rows:
                 root = add(value, path, parent, atomic=False)
-                previous = value.selection.value
+                previous = set(value.selection.value)
                 commit = ChoiceCommit(value.selection)
                 for i, row in enumerate(rows):
                     # A press may only lead to a selection within the declared bounds.
                     controls = tuple(
                         sem.Action(
                             choice.key,
-                            choice.label,
+                            t"{row.label} · {choice.label}" if row.label is not None else choice.label,
                             ChooseChoice(commit, choice.key, value.maximum, root.keys),
                             tone=choice.tone,
                             mode=value.selection.policy.mode,

@@ -256,6 +256,7 @@ CHROME = ui.chrome.Chrome(
     select_conversations=tr(t"bot-ui-select-conversations = Select conversations"),
     select_users=tr(t"bot-ui-select-users = Select people"),
     selected=tr(t"bot-ui-selected = Selected"),
+    unavailable=tr(t"bot-ui-unavailable = Unavailable"),
     on=tr(t"bot-ui-on = On"),
     off=tr(t"bot-ui-off = Off"),
     download=tr(t"bot-ui-download = Download"),

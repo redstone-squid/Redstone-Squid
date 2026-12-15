@@ -834,6 +834,7 @@ bot-ui-this-reply-is-too-private-for-a = 此回复对频道来说太私密，您
 bot-ui-this-session-has-ended = 本届会议已经结束。
 bot-ui-this-session-is-about-to-expire = 本届会议即将结束。
 bot-ui-try-again-in-seconds = 在{ $whole }秒内再试一次。
+bot-ui-unavailable = 不可用
 bot-ui-unsaved-changes = 未保存的更改
 bot-ui-working = 正在处理…
 bot-ui-you-can-t-do-that-right-now = 你现在不能这么做

@@ -210,6 +210,7 @@ class Chrome:
     select_conversations: TextLike = "Select conversations"
     select_users: TextLike = "Select people"
     selected: TextLike = "Selected"
+    unavailable: TextLike = "Unavailable"
     on: TextLike = "On"
     off: TextLike = "Off"
     download: TextLike = "Download"
