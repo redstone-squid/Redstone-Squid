@@ -10,6 +10,7 @@ from squid_ui.content.text import Text, TextLike, emoji_text, strong
 from squid_ui.factories import bullet, bullets, choice, choices, progress, routed_choices, stack
 from squid_ui.interactions import ChoiceEvent
 from squid_ui.target_types import RenderTarget
+from squid_ui_widgets._content import require_key
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,15 +44,18 @@ def tally[ContextT = object](
     key: str,
     on_vote: Callable[[ChoiceEvent[ContextT]], Awaitable[None]] | None = None,
     route_id: str | None = None,
+    maximum: int = 1,
     total: int | None = None,
     show_bars: bool = True,
     chrome: Chrome = default_chrome,
 ) -> Stack[RenderTarget, ContextT]:
     """Show one count per option, such as votes for each build in a poll.
 
-    ``on_vote`` receives the reader's whole new selection, so a withdrawn vote arrives as
-    an empty ``selected``.
+    Interactive tallies preselect the reader's votes and allow up to ``maximum``
+    picks. On targets that allow clearing, a withdrawal sends an empty selection.
+    Pass ``total`` to measure shares of voters instead of shares of votes.
     """
+    require_key(key, name="tally.key")
     if not options:
         message = "Provide at least one option"
         raise ValueError(message)
@@ -72,19 +76,21 @@ def tally[ContextT = object](
         if show_bars
         else ()
     )
+    if on_vote is None and route_id is None:
+        return stack(
+            *bars,
+            bullets(*(bullet(option.line(chrome), key=option.key) for option in options), key=f"{key}.options"),
+        )
+    selected = tuple(option.key for option in options if option.mine)
+    if not 1 <= maximum <= len(options) or len(selected) > maximum:
+        message = "maximum must allow the reader's votes and be between 1 and the number of options"
+        raise ValueError(message)
     entries = tuple(choice(option.line(chrome), key=option.key) for option in options)
     if on_vote is not None:
         control: LayoutNode[RenderTarget, ContextT] = choices(
-            *entries,
-            key=key,
-            selection=tuple(option.key for option in options if option.mine),
-            on_change=on_vote,
+            *entries, key=key, selection=selected, minimum=0, maximum=maximum, on_change=on_vote
         )
-    elif route_id is not None:
-        control = routed_choices(*entries, route_id=route_id, key=key)
     else:
-        control = bullets(
-            *(bullet(option.line(chrome), key=option.key) for option in options),
-            key=f"{key}.options",
-        )
+        assert route_id is not None
+        control = routed_choices(*entries, route_id=route_id, key=key, selected=selected, minimum=0, maximum=maximum)
     return stack(*bars, control)

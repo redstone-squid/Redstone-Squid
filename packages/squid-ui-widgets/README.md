@@ -30,6 +30,7 @@ panel = widgets.confirm("Delete this build?", on_confirm=chosen)
 | `Menu`, `Tabs` | routed navigation between panels |
 | `MultiChoice` | grouped multi-select with a commit policy |
 | `RankedList`, `SourceRankedList` | ordered lists, in memory or paged from a source |
+| `tally`, `TallyOption` | host-counted polls with optional voting and withdrawal |
 | `Wizard` | multi-step flow with a review step |
 | `StateMachine`, `ComponentDriver`, `RouteDriver` | the shells the rest are composed from |
 
