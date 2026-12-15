@@ -153,36 +153,20 @@ class DurableSessionCodec:
         if not record.id or not record.message_roots:
             message = "durable sessions require a non-empty id and at least one mount"
             raise MessageRootStateError(message)
-        ids = {message_root.id for message_root in record.message_roots}
-        if len(ids) != len(record.message_roots) or "" in ids:
-            message = "durable mount ids must be non-empty and unique"
-            raise MessageRootStateError(message)
-        roots = tuple(message_root for message_root in record.message_roots if message_root.parent_id is None)
-        if len(roots) != 1 or record.message_roots[0] is not roots[0]:
-            message = "durable sessions require exactly one root mount in the first position"
-            raise MessageRootStateError(message)
-        if any(
-            message_root.parent_id is not None and message_root.parent_id not in ids
-            for message_root in record.message_roots
-        ):
-            message = "durable mount parent does not exist in the same record"
-            raise MessageRootStateError(message)
+        # Every parent must already lead to the first mount, so a forward
+        # reference, missing parent or cycle fails at its first invalid edge.
         preceding: set[str] = set()
-        for message_root in record.message_roots:
-            if message_root.parent_id is not None and message_root.parent_id not in preceding:
-                message = "durable mount parents must precede their children"
+        for index, mount in enumerate(record.message_roots):
+            if not mount.id or mount.id in preceding:
+                message = "durable mount ids must be non-empty and unique"
                 raise MessageRootStateError(message)
-            preceding.add(message_root.id)
-        for message_root in record.message_roots:
-            seen = {message_root.id}
-            parent_id = message_root.parent_id
-            while parent_id is not None:
-                if parent_id in seen:
-                    message = "durable mount graph contains a cycle"
-                    raise MessageRootStateError(message)
-                seen.add(parent_id)
-                parent = next(candidate for candidate in record.message_roots if candidate.id == parent_id)
-                parent_id = parent.parent_id
+            if (mount.parent_id is None) != (index == 0):
+                message = "durable sessions require exactly one root mount in the first position"
+                raise MessageRootStateError(message)
+            if mount.parent_id is not None and mount.parent_id not in preceding:
+                message = "durable mount parents must precede their children in the same record"
+                raise MessageRootStateError(message)
+            preceding.add(mount.id)
         encode_session_key(record.key)
 
 
