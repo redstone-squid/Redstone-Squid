@@ -459,9 +459,7 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                             (
                                 scene.SlackButton(
                                     scene.SlackText(label or "", scene.SlackTextKind.PLAIN),
-                                    asset=scene.SlackAssetRef(
-                                        download.asset.key, download.asset.name, download.asset.media_type
-                                    ),
+                                    asset=scene.Asset.from_source(download.asset),
                                 ),
                             )
                         )

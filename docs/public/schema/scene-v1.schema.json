@@ -22,6 +22,34 @@
       "title": "ActionStyle",
       "type": "string"
     },
+    "Asset": {
+      "additionalProperties": false,
+      "description": "An asset declaration keyed to a separately supplied delivery resource.",
+      "properties": {
+        "key": {
+          "minLength": 1,
+          "title": "Key",
+          "type": "string"
+        },
+        "media_type": {
+          "minLength": 1,
+          "title": "Media Type",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "media_type"
+      ],
+      "title": "Asset",
+      "type": "object"
+    },
     "Button": {
       "additionalProperties": false,
       "properties": {
@@ -661,6 +689,7 @@
       "additionalProperties": false,
       "properties": {
         "asset_key": {
+          "minLength": 1,
           "title": "Asset Key",
           "type": "string"
         },
@@ -668,10 +697,12 @@
           "const": "file"
         },
         "media_type": {
+          "minLength": 1,
           "title": "Media Type",
           "type": "string"
         },
         "name": {
+          "minLength": 1,
           "title": "Name",
           "type": "string"
         },
@@ -772,31 +803,6 @@
         "mode"
       ],
       "title": "HtmlActionRef",
-      "type": "object"
-    },
-    "HtmlAssetRef": {
-      "additionalProperties": false,
-      "description": "A declared scene asset referenced without embedding its source or transport URL.",
-      "properties": {
-        "key": {
-          "title": "Key",
-          "type": "string"
-        },
-        "media_type": {
-          "title": "Media Type",
-          "type": "string"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        }
-      },
-      "required": [
-        "key",
-        "name",
-        "media_type"
-      ],
-      "title": "HtmlAssetRef",
       "type": "object"
     },
     "HtmlAttribute": {
@@ -944,7 +950,7 @@
         "asset": {
           "anyOf": [
             {
-              "$ref": "#/$defs/HtmlAssetRef"
+              "$ref": "#/$defs/Asset"
             },
             {
               "type": "null"
@@ -1877,31 +1883,6 @@
       "title": "SlackAlertStyle",
       "type": "string"
     },
-    "SlackAssetRef": {
-      "additionalProperties": false,
-      "description": "Reference to one delivery asset requiring a public URL at draw time.",
-      "properties": {
-        "key": {
-          "title": "Key",
-          "type": "string"
-        },
-        "media_type": {
-          "title": "Media Type",
-          "type": "string"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        }
-      },
-      "required": [
-        "key",
-        "name",
-        "media_type"
-      ],
-      "title": "SlackAssetRef",
-      "type": "object"
-    },
     "SlackBlock": {
       "anyOf": [
         {
@@ -1956,7 +1937,7 @@
         "asset": {
           "anyOf": [
             {
-              "$ref": "#/$defs/SlackAssetRef"
+              "$ref": "#/$defs/Asset"
             },
             {
               "type": "null"
@@ -3172,14 +3153,17 @@
       "description": "An asset declaration keyed to a separately supplied delivery resource.",
       "properties": {
         "key": {
+          "minLength": 1,
           "title": "Key",
           "type": "string"
         },
         "media_type": {
+          "minLength": 1,
           "title": "Media Type",
           "type": "string"
         },
         "name": {
+          "minLength": 1,
           "title": "Name",
           "type": "string"
         }
@@ -3591,6 +3575,7 @@
       "additionalProperties": false,
       "properties": {
         "asset_key": {
+          "minLength": 1,
           "title": "Asset Key",
           "type": "string"
         },
@@ -3598,10 +3583,12 @@
           "const": "file"
         },
         "media_type": {
+          "minLength": 1,
           "title": "Media Type",
           "type": "string"
         },
         "name": {
+          "minLength": 1,
           "title": "Name",
           "type": "string"
         },
@@ -3691,7 +3678,7 @@
         "asset": {
           "anyOf": [
             {
-              "$ref": "#/$defs/HtmlAssetRef"
+              "$ref": "#/$defs/Asset"
             },
             {
               "type": "null"
@@ -4390,16 +4377,6 @@
       ],
       "type": "object"
     },
-    "slack_asset": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/SlackAssetRef"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
     "slack_block": {
       "oneOf": [
         {
@@ -4454,7 +4431,7 @@
         "asset": {
           "anyOf": [
             {
-              "$ref": "#/$defs/SlackAssetRef"
+              "$ref": "#/$defs/Asset"
             },
             {
               "type": "null"

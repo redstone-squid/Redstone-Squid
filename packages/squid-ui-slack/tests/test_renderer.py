@@ -278,7 +278,7 @@ def test_message_renderer_refuses_unresolved_or_insecure_assets() -> None:
     metadata = scene.Asset(key="report", name="report.txt", media_type="text/plain")
     button = slack_scene.SlackButton(
         slack_scene.SlackText("Report", slack_scene.SlackTextKind.PLAIN),
-        asset=slack_scene.SlackAssetRef("report", "report.txt", "text/plain"),
+        asset=metadata,
     )
     document = scene.Scene(
         scene.Codec.protocol,

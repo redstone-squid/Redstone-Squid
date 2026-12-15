@@ -5,7 +5,6 @@ from squid_ui.ext.slack.scene.model import SlackActionRef as SlackActionRef
 from squid_ui.ext.slack.scene.model import SlackActions as SlackActions
 from squid_ui.ext.slack.scene.model import SlackAlert as SlackAlert
 from squid_ui.ext.slack.scene.model import SlackAlertStyle as SlackAlertStyle
-from squid_ui.ext.slack.scene.model import SlackAssetRef as SlackAssetRef
 from squid_ui.ext.slack.scene.model import SlackBlock as SlackBlock
 from squid_ui.ext.slack.scene.model import SlackBody as SlackBody
 from squid_ui.ext.slack.scene.model import SlackButton as SlackButton
@@ -58,7 +57,6 @@ __all__ = [
     "SlackActions",
     "SlackAlert",
     "SlackAlertStyle",
-    "SlackAssetRef",
     "SlackBlock",
     "SlackBody",
     "SlackButton",

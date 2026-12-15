@@ -9,7 +9,7 @@ from pydantic import Field
 
 from squid_ui.content.text import Markup
 from squid_ui.palette import Color
-from squid_ui.scene.model import ActionMode, Body, SceneNode
+from squid_ui.scene.model import ActionMode, Asset, Body, SceneNode
 
 
 class HtmlTag(StrEnum):
@@ -208,15 +208,6 @@ class HtmlColourRef(SceneNode):
 
 
 @dataclass(frozen=True, slots=True)
-class HtmlAssetRef(SceneNode):
-    """A declared scene asset referenced without embedding its source or transport URL."""
-
-    key: str
-    name: str
-    media_type: str
-
-
-@dataclass(frozen=True, slots=True)
 class HtmlText(SceneNode):
     """Escapable text, optionally carrying safe Markdown for token conversion."""
 
@@ -243,7 +234,7 @@ class HtmlElement(SceneNode):
     url: HtmlUrlRef | None = None
     time: HtmlTimeRef | None = None
     colour: HtmlColourRef | None = None
-    asset: HtmlAssetRef | None = None
+    asset: Asset | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.tag, HtmlTag):

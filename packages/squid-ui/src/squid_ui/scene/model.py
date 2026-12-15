@@ -4,10 +4,11 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Any, ClassVar, Protocol, runtime_checkable
+from typing import Annotated, Any, ClassVar, Protocol, Self, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from squid_ui.content.assets import Asset as ContentAsset
 from squid_ui.errors import DrawInvariantError, LayoutInvariantError
 
 type JsonValue = str | int | float | bool | Sequence[JsonValue] | Mapping[str, JsonValue] | None
@@ -82,12 +83,20 @@ class SceneValue(BaseModel, SceneNode):
         return value
 
 
+AssetText = Annotated[str, Field(min_length=1)]
+
+
 class Asset(SceneValue):
     """An asset declaration keyed to a separately supplied delivery resource."""
 
-    key: str
-    name: str
-    media_type: str
+    key: AssetText
+    name: AssetText
+    media_type: AssetText
+
+    @classmethod
+    def from_source(cls, source: ContentAsset) -> Self:
+        """Copy the file's metadata without carrying its bytes or delivery reference."""
+        return cls(key=source.key, name=source.name, media_type=source.media_type)
 
     @staticmethod
     def index_by_key(assets: Iterable[Asset]) -> dict[str, Asset]:

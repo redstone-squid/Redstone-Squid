@@ -488,7 +488,7 @@ def _output[RenderTargetT, AdapterT, BodyT: scene.Body, ResourceT, PreparationT]
             if not isinstance(value, Asset) or identity.key != value.key:
                 message = f"attachment {identity.key!r} must supply an Asset with the same key"
                 raise LayoutInvariantError(message)
-            assets.append(scene.Asset(key=value.key, name=value.name, media_type=value.media_type))
+            assets.append(scene.Asset.from_source(value))
     output = scene.Scene(scene.Codec.protocol, request.target.id, request.target.version, built.body, tuple(assets))
     effects = built.evaluation.effects
     events.extend(

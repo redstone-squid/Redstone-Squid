@@ -406,9 +406,7 @@ class HtmlCompositionRules[RenderTargetT]:
                             (),
                             attributes=(scene.HtmlAttribute(scene.HtmlAttributeName.ALT, media.description),),
                             url=scene.HtmlUrlRef(media.source) if isinstance(media.source, str) else None,
-                            asset=scene.HtmlAssetRef(asset.key, asset.name, asset.media_type)
-                            if asset is not None
-                            else None,
+                            asset=scene.Asset.from_source(asset) if asset is not None else None,
                         ),
                     )
                 case DownloadRealization() as download:
@@ -425,7 +423,7 @@ class HtmlCompositionRules[RenderTargetT]:
                             (scene.HtmlAttributeName.ARIA_LABEL, accessible),
                             (scene.HtmlAttributeName.CLASS, "squid-download"),
                         ),
-                        asset=scene.HtmlAssetRef(asset.key, asset.name, asset.media_type),
+                        asset=scene.Asset.from_source(asset),
                     )
                     return (
                         (link, scene.HtmlElement(scene.HtmlTag.P, (text(download.description),)))

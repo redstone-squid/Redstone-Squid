@@ -76,14 +76,12 @@ SCHEMA = SceneSchema[SlackBody](
         ("slack_option", m.SlackOption),
         ("slack_action", m.SlackActionRef | None),
         ("slack_route", m.SlackRouteRef | None),
-        ("slack_asset", m.SlackAssetRef | None),
     ),
     required={
         m.SlackText: ("content", "kind", "emoji", "verbatim"),
         m.SlackOption: ("label", "value", "description"),
         m.SlackActionRef: ("action", "mode"),
         m.SlackRouteRef: ("route_id",),
-        m.SlackAssetRef: ("key", "name", "media_type"),
     },
     unions={
         "slack_element": _ELEMENT_TYPES,

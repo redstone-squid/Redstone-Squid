@@ -2,7 +2,6 @@
 
 from squid_ui.ext.html.scene.codec import DIALECT
 from squid_ui.ext.html.scene.model import HtmlActionRef as HtmlActionRef
-from squid_ui.ext.html.scene.model import HtmlAssetRef as HtmlAssetRef
 from squid_ui.ext.html.scene.model import HtmlAttribute as HtmlAttribute
 from squid_ui.ext.html.scene.model import HtmlAttributeName as HtmlAttributeName
 from squid_ui.ext.html.scene.model import HtmlAttributeValue as HtmlAttributeValue
@@ -32,7 +31,6 @@ __all__ = [
     "Codec",
     "CodecError",
     "HtmlActionRef",
-    "HtmlAssetRef",
     "HtmlAttribute",
     "HtmlAttributeName",
     "HtmlAttributeValue",

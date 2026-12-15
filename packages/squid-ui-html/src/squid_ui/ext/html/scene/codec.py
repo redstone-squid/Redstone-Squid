@@ -24,7 +24,6 @@ SCHEMA = SceneSchema[HtmlBody](
         m.HtmlUrlRef: ("url",),
         m.HtmlTimeRef: ("instant", "timezone", "style"),
         m.HtmlColourRef: ("value",),
-        m.HtmlAssetRef: ("key", "name", "media_type"),
     },
     unions={"html_node": (m.HtmlText, m.HtmlElement)},
     renames={},

@@ -14,7 +14,7 @@ from typing import Annotated, ClassVar
 from pydantic import Field
 
 from squid_ui.content.entity import ConversationType
-from squid_ui.scene.model import ActionMode, Body, SceneNode
+from squid_ui.scene.model import ActionMode, Asset, Body, SceneNode
 
 
 class SlackTextKind(StrEnum):
@@ -69,15 +69,6 @@ class SlackRouteRef(SceneNode):
 
 
 @dataclass(frozen=True, slots=True)
-class SlackAssetRef(SceneNode):
-    """Reference to one delivery asset requiring a public URL at draw time."""
-
-    key: str
-    name: str
-    media_type: str
-
-
-@dataclass(frozen=True, slots=True)
 class SlackButton(SceneNode):
     """A button with exactly one destination: action, route, URL, or delivery asset."""
 
@@ -87,7 +78,7 @@ class SlackButton(SceneNode):
     action: SlackActionRef | None = None
     route: SlackRouteRef | None = None
     url: Annotated[str, Field(max_length=3000)] | None = None
-    asset: SlackAssetRef | None = None
+    asset: Asset | None = None
     value: Annotated[str, Field(max_length=2000)] | None = None
     style: SlackButtonStyle = SlackButtonStyle.DEFAULT
 
@@ -441,7 +432,6 @@ __all__ = [
     "SlackActions",
     "SlackAlert",
     "SlackAlertStyle",
-    "SlackAssetRef",
     "SlackBlock",
     "SlackBody",
     "SlackButton",

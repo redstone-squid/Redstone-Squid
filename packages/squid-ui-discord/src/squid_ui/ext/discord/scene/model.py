@@ -13,7 +13,7 @@ from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.content.temporal import ZonedDateTime, timezone_from_name
 from squid_ui.content.text import Markup
 from squid_ui.palette import ActionStyle, Color
-from squid_ui.scene.model import ActionMode, Body, JsonValue, SceneNode, SceneValue
+from squid_ui.scene.model import ActionMode, AssetText, Body, JsonValue, SceneNode, SceneValue
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,9 +70,9 @@ class File(SceneValue):
 
     KIND: ClassVar[str] = "file"
 
-    asset_key: str
-    name: str
-    media_type: str
+    asset_key: AssetText
+    name: AssetText
+    media_type: AssetText
     spoiler: bool = Field(default=False, strict=True)
 
 

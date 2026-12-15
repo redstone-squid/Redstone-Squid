@@ -381,14 +381,14 @@ class _Drawer:
         by_value = {source.value: target for source, target in zip(scene_options, sdk_options, strict=True)}
         return [by_value[value] for value in selected]
 
-    def resolve_asset(self, reference: scene.SlackAssetRef, caption: str) -> str:
+    def resolve_asset(self, reference: scene.Asset, caption: str) -> str:
         """Resolve matching scene asset metadata to an absolute HTTPS URL.
 
         Try the custom resolver first, then a StoredAsset in plan.resources.
         The host must make the asset publicly reachable.
         """
         metadata = self.assets.get(reference.key)
-        if metadata is None or (metadata.name, metadata.media_type) != (reference.name, reference.media_type):
+        if metadata is None or metadata != reference:
             message = f"Slack asset {reference.key!r} has no matching scene metadata"
             raise DrawInvariantError(message)
         if (cached := self._downloads.get(reference.key)) is not None:
