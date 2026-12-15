@@ -73,7 +73,9 @@ def _answer(wizard: WizardMachine, state: sp.WizardState, step: str, value: str)
 def test_a_jumped_edit_returns_to_review_rather_than_marching_on() -> None:
     wizard = WizardMachine("Build", _review_steps, review=True)
     state = _answer(wizard, wizard.initial_state, "name", "Ada")
+    before_kind = state
     state = _answer(wizard, state, "kind", "basic")
+    assert wizard.restore_answers(state, before_kind.answers) == before_kind
 
     state = wizard.transition(state, "goto:name")
     assert state.current == "name"
@@ -82,6 +84,10 @@ def test_a_jumped_edit_returns_to_review_rather_than_marching_on() -> None:
     state = _answer(wizard, state, "name", "Grace")
     assert state.current == REVIEW_STEP
     assert wizard.live_answers(state)["name"] == {"name": "Grace"}
+
+    state = _answer(wizard, wizard.transition(state, "goto:kind"), "kind", "advanced")
+    assert state.current == "detail"
+    assert wizard.transition(state, "finish") == state
 
 
 async def test_finishing_from_the_review_screen_happens_once() -> None:

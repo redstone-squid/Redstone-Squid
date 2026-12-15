@@ -9,7 +9,7 @@ from typing import Any, cast, override
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
-from squid.bot.edit_history import history_actions, track_local_edits
+from squid.bot.edit_history import history_actions
 from squid.bot.ui import tr
 from squid.bot.voting.poll_display import poll_choices, poll_question
 from squid.core.voting.domain import (
@@ -438,18 +438,16 @@ class PollScreen(sd.Screen[str]):
                     t"Publishing is final and cannot be undone here."
                 ),
             ),
-            # Undo, Redo, and Cancel share the wizard's last row instead of adding rows below it.
-            actions=self._wizard_actions,
+            layout=self._wizard_layout,
             on_finish=self._finish,
         )
         self.wizard = wizard.machine
         self.driver = wizard
-        track_local_edits(
+        self._answers = wizard.track(
             self.history,
-            wizard,
-            tr(t"poll-history-edit = Edit poll"),
+            label=tr(t"poll-history-edit = Edit poll"),
             select=lambda state: state.answers,
-            restore=lambda state, answers: replace(state, answers=answers),
+            restore=wizard.machine.restore_answers,
             enabled=lambda: self.published_url is None and not self.cancelled,
         )
 
@@ -473,6 +471,7 @@ class PollScreen(sd.Screen[str]):
                         tr(t"poll-choice-rows-save = Use choices"),
                         self._save_options,
                         key="save-options",
+                        record=self._answers,
                         available=not self.option_editor.errors(self.option_driver.machine_state),
                     ),
                     sl.action(tr(t"poll-choice-rows-cancel = Cancel"), self._cancel_options, key="cancel-options"),
@@ -482,16 +481,26 @@ class PollScreen(sd.Screen[str]):
             )
         return (self.driver,)
 
-    def _wizard_actions(self) -> tuple[sl.semantic.Action[sd.Request], ...]:
-        actions = list(history_actions(self.history))
-        if any(answer.step == "content" for answer in self.driver.machine_state.answers):
-            actions.append(
-                sl.action(tr(t"poll-choice-rows-edit = Edit choice rows"), self._edit_options, key="option-rows")
+    def _wizard_layout(
+        self, view: sp.WizardControls[ComponentsV2Target, sd.Request]
+    ) -> sl.DocumentLike[ComponentsV2Target, sd.Request]:
+        back = view.back()
+        history = history_actions(self.history)
+        # Review has room for the choice editor even with both history directions.
+        show_choices = "content" in view.answers and (back is None or len(history) < 2)
+        return view.render(
+            footer=sl.action_row(
+                view.primary(),
+                back,
+                *history,
+                show_choices
+                and sl.action(tr(t"poll-choice-rows-edit = Edit choice rows"), self._edit_options, key="option-rows"),
+                sl.action(
+                    tr(t"bot-voting-poll-wizard-cancel = Cancel"), self._cancel, key="cancel", tone=sl.Tone.DANGER
+                ),
+                key="poll.chrome",
             )
-        actions.append(
-            sl.action(tr(t"bot-voting-poll-wizard-cancel = Cancel"), self._cancel, key="cancel", tone=sl.Tone.DANGER)
         )
-        return tuple(actions)
 
     async def _edit_options(self, _event: sd.PressEvent) -> None:
         content = next(answer for answer in self.driver.machine_state.answers if answer.step == "content")
@@ -544,3 +553,4 @@ class PollScreen(sd.Screen[str]):
     async def _cancel(self, event: sd.PressEvent) -> None:
         self.cancelled = True
         self.cancel(event)
+        event.transaction.after_commit(lambda _: self.history.clear())

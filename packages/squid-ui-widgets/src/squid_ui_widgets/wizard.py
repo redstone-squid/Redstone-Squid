@@ -1,16 +1,18 @@
 """A mounted branching wizard with typed answers and completion callbacks."""
 
+from collections.abc import Callable
 from typing import override
 
+from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.content.text import Text, TextLike
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets.drivers import ComponentDriver, TransitionEvent
 from squid_ui_widgets.machines.wizard import REVIEW_STEP as REVIEW_STEP
 from squid_ui_widgets.machines.wizard import StepSource as StepSource
 from squid_ui_widgets.machines.wizard import Wizard as WizardMachine
-from squid_ui_widgets.machines.wizard import WizardActions as WizardActions
 from squid_ui_widgets.machines.wizard import WizardAnswer as WizardAnswer
 from squid_ui_widgets.machines.wizard import WizardAnswers as WizardAnswers
+from squid_ui_widgets.machines.wizard import WizardControls as WizardControls
 from squid_ui_widgets.machines.wizard import WizardFinishHandler as WizardFinishHandler
 from squid_ui_widgets.machines.wizard import WizardReview as WizardReview
 from squid_ui_widgets.machines.wizard import WizardState as WizardState
@@ -40,12 +42,13 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
         *,
         key: str = "wizard",
         review: WizardReview[RenderTargetT, ContextT] | bool = False,
-        actions: WizardActions[ContextT] | None = None,
+        layout: Callable[[WizardControls[RenderTargetT, ContextT]], DocumentLike[RenderTargetT, ContextT]]
+        | None = None,
         initial_state: WizardState | None = None,
         on_finish: WizardFinishHandler[ContextT] | None = None,
     ) -> None:
         title = Text(title)
-        machine = WizardMachine[RenderTargetT, ContextT](title, steps, key=key, review=review, actions=actions)
+        machine = WizardMachine[RenderTargetT, ContextT](title, steps, key=key, review=review, layout=layout)
 
         async def changed(event: TransitionEvent[WizardState, ContextT]) -> None:
             if on_finish is not None and event.state.complete and not event.previous.complete:

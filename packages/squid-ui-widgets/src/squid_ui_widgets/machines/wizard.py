@@ -5,7 +5,15 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any
 
-from squid_ui.authoring.semantic import Action, ControlOverflow, DocumentLike, LayoutNode, Link, RoutedAction, Tone
+from squid_ui.authoring.semantic import (
+    Action,
+    ControlOverflow,
+    DocumentLike,
+    FormTrigger,
+    LayoutNode,
+    RoutedAction,
+    Tone,
+)
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import field, fields, heading, note, stack
@@ -13,9 +21,6 @@ from squid_ui.interactions.forms import Form, FormField, FormLike, FormSpec
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._content import ContentLike, answer_text, normalize_content, require_key
 from squid_ui_widgets.drivers import FormValues, MachineControls, TransitionEvent
-
-type WizardActions[ContextT = object] = Callable[[], Sequence[Action[ContextT] | Link | RoutedAction]]
-"""Controls of the screen that hosts a wizard, called on each render."""
 
 REVIEW_STEP = "@review"
 """The reserved `WizardState.current` value naming the review screen rather than a step."""
@@ -106,8 +111,7 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
     ``review=True`` adds a final overview with controls to revisit answers. A fixed sequence
     is captured once. Submissions must already be parsed and validated by the form pipeline.
 
-    ``actions`` adds the hosting screen's own controls, such as Undo or Cancel, after the
-    wizard's Back, Next, and Finish, so the screen keeps a single row of controls at the end.
+    Use ``layout`` to arrange the current step and its controls alongside host actions.
     """
 
     def __init__(
@@ -117,11 +121,12 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         *,
         key: str = "wizard",
         review: WizardReview[RenderTargetT, ContextT] | bool = False,
-        actions: WizardActions[ContextT] | None = None,
+        layout: Callable[[WizardControls[RenderTargetT, ContextT]], DocumentLike[RenderTargetT, ContextT]]
+        | None = None,
     ) -> None:
         title = Text(title)
         self.key = require_key(key, name="Wizard.key")
-        self.actions = actions
+        self.layout = layout
         self.title = title
         self.steps = steps if callable(steps) else tuple(steps)
         self.review: WizardReview[RenderTargetT, ContextT] | None = (
@@ -136,14 +141,18 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         return self._initial_state
 
     @staticmethod
-    def _answer_map(answers: tuple[WizardAnswer, ...]) -> dict[str, FormValues]:
-        """Expand serialized answers for branch and form logic."""
-        return {answer.step: dict(answer.values) for answer in answers}
+    def _answer_map(
+        answers: tuple[WizardAnswer, ...], steps: Sequence[WizardStep[RenderTargetT, ContextT]] | None = None
+    ) -> WizardAnswers:
+        """Expand retained answers, optionally limiting them to the live branch."""
+        retained = {answer.step: dict(answer.values) for answer in answers}
+        if steps is not None:
+            retained = {step.key: retained[step.key] for step in steps if step.key in retained}
+        return MappingProxyType(retained)
 
     def _steps(self, answers: tuple[WizardAnswer, ...]) -> tuple[WizardStep[RenderTargetT, ContextT], ...]:
         """Resolve and validate the branch selected by retained answers."""
-        answer_map = self._answer_map(answers)
-        resolved = tuple(self.steps(MappingProxyType(answer_map)) if callable(self.steps) else self.steps)
+        resolved = tuple(self.steps(self._answer_map(answers)) if callable(self.steps) else self.steps)
         if any(not isinstance(step, WizardStep) for step in resolved):
             message = "Wizard steps must contain WizardStep instances"
             raise TypeError(message)
@@ -165,23 +174,42 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
 
     def live_answers(self, state: WizardState) -> WizardAnswers:
         """Return only answers belonging to the current computed branch."""
-        retained = self._answer_map(state.answers)
-        return MappingProxyType(
-            {step.key: retained[step.key] for step in self.live_steps(state) if step.key in retained}
-        )
+        return self._answer_map(state.answers, self.live_steps(state))
 
     def answered(self, state: WizardState) -> bool:
         """Return whether every current form step has a retained submission."""
-        retained = self._answer_map(state.answers)
-        return all(step.key in retained for step in self.live_steps(state) if step.form is not None)
+        return self._unanswered(self.live_steps(state), state.answers) is None
+
+    @staticmethod
+    def _unanswered(
+        steps: Sequence[WizardStep[RenderTargetT, ContextT]], answers: tuple[WizardAnswer, ...]
+    ) -> str | None:
+        retained = {answer.step for answer in answers}
+        return next((step.key for step in steps if step.form is not None and step.key not in retained), None)
+
+    def restore_answers(self, state: WizardState, answers: tuple[WizardAnswer, ...]) -> WizardState:
+        """Restore all branches and keep the open step while it is still usable.
+
+        When the step disappears or Review loses an answer, resume at the first
+        unanswered form. Restoring a draft always reopens a completed wizard.
+        """
+        live = self._steps(answers)
+        missing = self._unanswered(live, answers)
+        on_review = self.review is not None and state.current == REVIEW_STEP
+        if (not on_review and all(step.key != state.current for step in live)) or (
+            missing is not None and (on_review or state.reviewing)
+        ):
+            return WizardState(missing or live[0].key, answers)
+        return replace(state, answers=answers, complete=False)
 
     @staticmethod
     def _store(answers: tuple[WizardAnswer, ...], step: str, submitted: FormValues) -> tuple[WizardAnswer, ...]:
         """Replace one retained answer while preserving other branches."""
         replacement = WizardAnswer(step, tuple(submitted.items()))
-        result = [answer for answer in answers if answer.step != step]
-        result.append(replacement)
-        return tuple(result)
+        for index, answer in enumerate(answers):
+            if answer.step == step:
+                return (*answers[:index], replacement, *answers[index + 1 :])
+        return (*answers, replacement)
 
     @staticmethod
     def _index(steps: tuple[WizardStep[RenderTargetT, ContextT], ...], key: str) -> int:
@@ -202,7 +230,9 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         at_review = state.current == REVIEW_STEP
         # An edit opened from review returns there instead of advancing to the next step.
         returns_to_review = self.review is not None and state.reviewing
-        if self.review is not None and action == "review":
+        if self.review is not None and (action == "review" or (returns_to_review and action in {"back", "next"})):
+            if missing := self._unanswered(live, state.answers):
+                return WizardState(missing, state.answers)
             return replace(state, current=REVIEW_STEP, reviewing=True, complete=False)
         if self.review is not None and action.startswith("goto:"):
             step_key = action.removeprefix("goto:")
@@ -213,16 +243,11 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         if action == "back":
             if at_review:
                 return state
-            if returns_to_review:
-                return replace(state, current=REVIEW_STEP, complete=False)
             return replace(state, current=live[max(0, index - 1)].key, complete=False)
         if action == "next":
-            if returns_to_review:
-                return replace(state, current=REVIEW_STEP, complete=False)
             return replace(state, current=live[min(len(live) - 1, index + 1)].key, complete=False)
         if action == "finish":
-            # Review mode checks completeness here as well as disabling the Finish control.
-            if self.review is not None and not self.answered(state):
+            if self._unanswered(live, state.answers) is not None:
                 return state
             return replace(state, complete=True)
         if not action.startswith("submit:") or submitted is None:
@@ -234,14 +259,15 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         submitted_index = self._index(live, step_key)
         answers = self._store(state.answers, step_key, submitted)
         recomputed = self._steps(answers)
-        if returns_to_review:
-            return WizardState(REVIEW_STEP, answers, reviewing=True)
         # A step can disappear once answered. Its replacement still needs a turn.
         next_index = next(
             (position + 1 for position, step in enumerate(recomputed) if step.key == step_key),
             submitted_index,
         )
-        if next_index >= len(recomputed):
+        if returns_to_review or next_index >= len(recomputed):
+            # Editing a previous answer may have made another form required.
+            if missing := self._unanswered(recomputed, answers):
+                return WizardState(missing, answers)
             if self.review is not None:
                 return WizardState(REVIEW_STEP, answers, reviewing=True)
             return WizardState(recomputed[-1].key, answers, complete=True)
@@ -261,6 +287,105 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         step = next((candidate for candidate in self.live_steps(state) if candidate.key == key), None)
         return None if step is None or step.form is None else self._prefilled(step, state)
 
+    def render(
+        self, state: WizardState, controls: MachineControls[RenderTargetT, ContextT]
+    ) -> DocumentLike[RenderTargetT, ContextT]:
+        steps = self.live_steps(state)
+        answers = self._answer_map(state.answers, steps)
+        index = None if self.review is not None and state.current == REVIEW_STEP else self._index(steps, state.current)
+        view = WizardControls(self, state, steps, index, answers, controls)
+        return self.layout(view) if self.layout is not None else view.render()
+
+
+@dataclass(frozen=True, slots=True)
+class WizardControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
+    """The live branch and controls for one step. On Review, current and index are None."""
+
+    machine: Wizard[RenderTargetT, ContextT]
+    state: WizardState
+    steps: tuple[WizardStep[RenderTargetT, ContextT], ...]
+    index: int | None
+    answers: WizardAnswers
+    _driver: MachineControls[RenderTargetT, ContextT]
+
+    @property
+    def current(self) -> WizardStep[RenderTargetT, ContextT] | None:
+        return None if self.index is None else self.steps[self.index]
+
+    @property
+    def answered(self) -> bool:
+        return self.machine._unanswered(self.steps, self.state.answers) is None
+
+    def goto(self, key: str) -> Action[ContextT] | RoutedAction:
+        """Edit a live step and return to Review after submission."""
+        step = next((step for step in self.steps if step.key == key), None)
+        if self.machine.review is None or step is None:
+            raise KeyError(key)
+        return self._driver.action(step.label, f"goto:{key}", key=f"{self.machine.key}.goto.{key}")
+
+    def finish(self) -> Action[ContextT] | RoutedAction:
+        """Confirm the draft once every live form has an answer."""
+        return self._driver.action(
+            self._driver.chrome.finish,
+            "finish",
+            key=f"{self.machine.key}.finish",
+            tone=Tone.SUCCESS,
+            available=self.answered,
+        )
+
+    def back(self) -> Action[ContextT] | RoutedAction | None:
+        """Go to the previous step or leave an edit opened from Review."""
+        if self.index is None or (self.index == 0 and not self.state.reviewing):
+            return None
+        return self._driver.action(self._driver.chrome.back, "back", key=f"{self.machine.key}.back")
+
+    def primary(self) -> Action[ContextT] | FormTrigger[ContextT] | RoutedAction:
+        """Open the relevant prefilled form, advance the wizard or finish Review."""
+        if self.index is None:
+            return self.finish()
+        current = self.steps[self.index]
+        following = self.steps[self.index + 1] if self.index + 1 < len(self.steps) else None
+        chrome = self._driver.chrome
+        editing = self.machine.review is not None and self.state.reviewing
+        last_label = chrome.review if self.machine.review is not None else chrome.finish
+        if current.form is not None:
+            step = current
+            label = chrome.edit if editing else last_label if following is None else chrome.continue_step
+        elif following is not None and following.form is not None and not editing:
+            step = following
+            label = chrome.next
+        else:
+            if editing or (following is None and self.machine.review is not None):
+                return self._driver.action(chrome.review, "review", key=f"{self.machine.key}.primary")
+            if following is None:
+                return self.finish()
+            return self._driver.action(chrome.next, "next", key=f"{self.machine.key}.primary")
+        return self._driver.form(
+            self.machine._prefilled(step, self.state),
+            f"submit:{step.key}",
+            key=f"{self.machine.key}.{step.key}",
+            label=label,
+        )
+
+    def render(
+        self, *, footer: LayoutNode[RenderTargetT, ContextT] | None = None
+    ) -> DocumentLike[RenderTargetT, ContextT]:
+        """Render the current step, optionally replacing the last row."""
+        if footer is None:
+            footer = build_actions(
+                self.primary(), self.back(), key=f"{self.machine.key}.chrome", overflow=ControlOverflow.WRAP
+            )
+        if self.index is None:
+            return self._render_review(footer)
+        current = self.steps[self.index]
+        return stack(
+            heading(self.machine.title),
+            note(self._driver.chrome.step_progress(self.index + 1, len(self.steps))) if len(self.steps) > 1 else None,
+            heading(current.label, level=3),
+            *self._driver.content(current.content),
+            footer,
+        )
+
     @staticmethod
     def _summarize_step(
         step: WizardStep[RenderTargetT, ContextT], answer: FormValues | None, unanswered: TextLike
@@ -276,118 +401,36 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         ]
         return Text.join(", ", shown) if shown else unanswered
 
-    def _render_review(
-        self,
-        state: WizardState,
-        controls: MachineControls[RenderTargetT, ContextT],
-        review: WizardReview[RenderTargetT, ContextT],
-    ) -> DocumentLike[RenderTargetT, ContextT]:
-        """Render live answers and controls for the review screen."""
-        live = self.live_steps(state)
-        answered = self._answer_map(state.answers)
-        steps = tuple(step for step in live if step.form is not None)
+    def _render_review(self, footer: LayoutNode[RenderTargetT, ContextT]) -> DocumentLike[RenderTargetT, ContextT]:
+        review = self.machine.review
+        assert review is not None
+        steps = tuple(step for step in self.steps if step.form is not None)
+        chrome = self._driver.chrome
+        body: tuple[LayoutNode[RenderTargetT, ContextT], ...] = ()
         if review.summarize is not None:
-            body: tuple[LayoutNode[RenderTargetT, ContextT], ...] = controls.content(
-                normalize_content(review.summarize(self.live_answers(state)), name=f"Wizard {self.key!r} review")
+            body = self._driver.content(
+                normalize_content(review.summarize(self.answers), name=f"Wizard {self.machine.key!r} review")
             )
-        else:
+        elif steps:
             body = (
-                (
-                    fields(
-                        *(
-                            field(
-                                step.label,
-                                self._summarize_step(step, answered.get(step.key), controls.chrome.unanswered),
-                            )
-                            for step in steps
-                        )
-                    ),
-                )
-                if steps
-                else ()
+                fields(
+                    *(
+                        field(step.label, self._summarize_step(step, self.answers.get(step.key), chrome.unanswered))
+                        for step in steps
+                    )
+                ),
             )
-
         return stack(
-            heading(self.title),
-            heading(review.label if review.label is not None else controls.chrome.review, level=3),
+            heading(self.machine.title),
+            heading(review.label if review.label is not None else chrome.review, level=3),
             *body,
             build_actions(
-                *(controls.action(step.label, f"goto:{step.key}", key=f"{self.key}.goto.{step.key}") for step in steps),
-                key=f"{self.key}.review",
+                *(self.goto(step.key) for step in steps),
+                key=f"{self.machine.key}.review",
                 overflow="menu",
             )
             if steps
             else None,
             note(review.note) if review.note is not None else None,
-            build_actions(
-                controls.action(
-                    controls.chrome.finish,
-                    "finish",
-                    key=f"{self.key}.finish",
-                    tone=Tone.SUCCESS,
-                    available=self.answered(state),
-                ),
-                *self._host_actions(),
-                key=f"{self.key}.chrome",
-                overflow=ControlOverflow.WRAP,
-            ),
-        )
-
-    def _host_actions(self) -> Sequence[Action[ContextT] | Link | RoutedAction]:
-        return () if self.actions is None else self.actions()
-
-    def render(
-        self, state: WizardState, controls: MachineControls[RenderTargetT, ContextT]
-    ) -> DocumentLike[RenderTargetT, ContextT]:
-        """Render the current step or configured review screen."""
-        if self.review is not None and state.current == REVIEW_STEP:
-            return self._render_review(state, controls, self.review)
-        live = self.live_steps(state)
-        index = self._index(live, state.current)
-        current = live[index]
-        next_step = live[index + 1] if index + 1 < len(live) else None
-        # Editing from review returns there, so use an Edit label for the primary control.
-        editing = self.review is not None and state.reviewing
-        last_label = controls.chrome.review if self.review is not None else controls.chrome.finish
-        last_action = "review" if self.review is not None else "finish"
-
-        if current.form is not None:
-            primary = controls.form(
-                self._prefilled(current, state),
-                f"submit:{current.key}",
-                key=f"{self.key}.{current.key}",
-                label=controls.chrome.edit
-                if editing
-                else last_label
-                if next_step is None
-                else controls.chrome.continue_step,
-            )
-        elif next_step is not None and next_step.form is not None:
-            primary = controls.form(
-                self._prefilled(next_step, state),
-                f"submit:{next_step.key}",
-                key=f"{self.key}.{next_step.key}",
-                label=controls.chrome.next,
-            )
-        elif editing:
-            primary = controls.action(controls.chrome.review, "review", key=f"{self.key}.primary")
-        else:
-            primary = controls.action(
-                last_label if next_step is None else controls.chrome.next,
-                last_action if next_step is None else "next",
-                key=f"{self.key}.primary",
-            )
-
-        return stack(
-            heading(self.title),
-            note(controls.chrome.step_progress(index + 1, len(live))) if len(live) > 1 else None,
-            heading(current.label, level=3),
-            *controls.content(current.content),
-            build_actions(
-                primary,
-                controls.action(controls.chrome.back, "back", key=f"{self.key}.back") if index > 0 or editing else None,
-                *self._host_actions(),
-                key=f"{self.key}.chrome",
-                overflow=ControlOverflow.WRAP,
-            ),
+            footer,
         )

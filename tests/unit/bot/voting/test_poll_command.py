@@ -66,6 +66,15 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
     cog.publisher.create_and_publish.assert_not_awaited()
 
     async with sd.testing.stage(screen) as ui:
+        original = screen.driver.machine_state
+        await ui.press("option-rows")
+        await ui.select("collection.select", ["1"])
+        await ui.press("collection.down")
+        await ui.press("save-options")
+        assert len(screen.history.entries) == 1
+        await ui.press("local-undo")
+        assert screen.driver.machine_state == original
+        assert not screen.editing_options
         await ui.press("poll.finish")
         assert isinstance(screen.outcome, sd.Completed)
         assert screen.published_url == "https://discord.com/channels/10/20"
