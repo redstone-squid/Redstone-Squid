@@ -15,6 +15,14 @@ def _name(factory: Factory) -> str:
     return getattr(factory, "__qualname__", type(factory).__qualname__)
 
 
+class _Contributions(dict[ExtensionPoint[Any], tuple[object, ...]]):
+    def add(self, point: object, *values: object) -> None:
+        if not isinstance(point, ExtensionPoint):
+            msg = "contribute() requires an ExtensionPoint"
+            raise TypeError(msg)
+        self[point] = (*self.get(point, ()), *values)
+
+
 class Plugins:
     """A component's declarations. Keep factories alive for identity lookup."""
 
@@ -22,16 +30,13 @@ class Plugins:
         self._factories: tuple[Factory, ...] | None = None
         self._installing = False
         self.exports: dict[int, object] = {}
-        self.extensions: dict[ExtensionPoint[Any], tuple[object, ...]] = {}
+        self.extensions = _Contributions()
 
     def contribute[T](self, point: ExtensionPoint[T], value: T) -> None:
         if self._installing:
             msg = "use ui.contribute() in plugin factories"
             raise RuntimeError(msg)
-        if not isinstance(point, ExtensionPoint):
-            msg = "contribute() requires an ExtensionPoint"
-            raise TypeError(msg)
-        self.extensions[point] = (*self.extensions.get(point, ()), value)
+        self.extensions.add(point, value)
 
     @contextmanager
     def install(self, factories: tuple[Factory, ...]) -> Generator[tuple[object, ...]]:
@@ -49,8 +54,8 @@ class Plugins:
         self.exports = installation.exports
         # Resolving a dependency can run a later factory first.
         for key in installation.factories:
-            for point, value in installation.contributions.get(key, ()):
-                self.contribute(point, value)
+            for point, values in installation.contributions[key].items():
+                self.extensions.add(point, *values)
 
 
 class _Installation:
@@ -59,7 +64,7 @@ class _Installation:
     def __init__(self, factories: tuple[Factory, ...]) -> None:
         self.factories: dict[int, Factory] = {}
         self.exports: dict[int, object] = {}
-        self.contributions: dict[int, list[tuple[ExtensionPoint[Any], object]]] = {}
+        self.contributions: dict[int, _Contributions] = {}
         self.path: list[int] = []
         for factory in factories:
             if not callable(factory) or inspect.iscoroutinefunction(factory) or inspect.isasyncgenfunction(factory):
@@ -86,6 +91,8 @@ class _Installation:
             msg = f"missing plugin: {chain}"
             raise LookupError(msg)
         self.path.append(key)
+        # A caller may have caught a prior failure to construct this dependency.
+        self.contributions[key] = _Contributions()
         try:
             value = factory()
             if inspect.isawaitable(value) or inspect.isasyncgen(value):
@@ -141,10 +148,7 @@ def contribute[T](point: ExtensionPoint[T], value: T) -> None:
     if not isinstance(frame, _Installation) or not frame.path:
         msg = "contribute() requires an active plugin factory"
         raise RuntimeError(msg)
-    if not isinstance(point, ExtensionPoint):
-        msg = "contribute() requires an ExtensionPoint"
-        raise TypeError(msg)
-    frame.contributions.setdefault(frame.path[-1], []).append((point, value))
+    frame.contributions[frame.path[-1]].add(point, value)
 
 
 class _Missing:

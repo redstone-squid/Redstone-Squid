@@ -99,7 +99,10 @@ def render_static_document[RenderTargetT: RenderTarget, ContextT](
     content: DocumentLike[RenderTargetT, ContextT], localization: Localization
 ) -> Document[RenderTargetT, ContextT]:
     """Resolve inline components in a single render without starting a lifecycle."""
-    plugins = content._plugins if isinstance(content, Component) else None
+    plugins = None
+    if isinstance(content, Component):
+        content._seal_ownership()
+        plugins = content._plugins
     with (
         localization_scope(localization),
         render_context({chrome.localization: localization}, plugins) as frame,
