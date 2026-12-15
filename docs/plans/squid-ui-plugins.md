@@ -1,19 +1,14 @@
 # Context and plugins in Squid UI
 
-Read a dependency with `ui.use(source)` in render. In a handler,
-`event.use(plugin)` reads a plugin installed by the control’s owner or an ancestor.
+Use `ui.use` in render and `event.use` in a handler. The source determines
+what the reader gets.
 
-A browser already has a navigation session. It shares that session during
-render. A workspace can instead install a plugin to construct a clipboard
-once and share it for the workspace's lifetime.
-
-| | Navigation | Clipboard |
-| --- | --- | --- |
-| Owner | `ui.provide(nav.current, session)` | `self.install(Clipboard, Notices)` |
-| Render | `ui.use(nav.current)` | `ui.use(Clipboard)` |
-| Handler | Capture the session during render | `event.use(Clipboard)` |
-| Instance can change when | The browser renders again | A different workspace supplies it |
-| Who manages its lifetime | The original owner | The installing component |
+| | Borrowed context | Installed plugin | Extension point |
+| --- | --- | --- | --- |
+| Owner | `ui.provide(nav.current, session)` | `self.install(Clipboard, Notices)` | `self.contribute(checks, check_date)` |
+| Render | `ui.use(nav.current)` | `ui.use(Clipboard)` | `ui.use(checks)` |
+| Handler | Capture the session in render | `event.use(Clipboard)` | `event.use(checks)` |
+| Nested owners | Nearest value | Nearest instance | All contributions, outermost first |
 
 Keep a field on one component as `state`. Pass a shared model directly when
 the collaborators already know each other. Keep the
@@ -110,41 +105,46 @@ A toolbar can appear in two workspaces. Each press uses the clipboard
 of the workspace containing that button. Storing a clipboard on the
 toolbar would let the last render win.
 
-## Rules for resolving a value
+## Contributing to a screen
 
-| Where | `ui.use(key)` | `ui.use(plugin)` | `ui.provide(key, value)` |
-| --- | --- | --- | --- |
-| Plugin factory | Error | Local installation | Error |
-| Component render | Current placement | Nearest installation | Update this render's local bindings |
-| Inline stateless render | Enclosing render | Nearest installation | Error |
-| Constructor outside a factory, load, handler or background work | Error | Error | Error |
+The [build card](../../squid/bot/catalogue/browse.py) decides where actions
+and sections appear. The [schematic plugin](../../squid/bot/catalogue/schematics/tools.py)
+adds an action to open the tools. On personal cards it also contributes the
+section that displays them. Both providers receive the current build view
+on each render.
 
-1. Call `self.install` once during setup, before ownership seals. Index the
-   declarations first and reject duplicates. Resolve them eagerly. On a
-   dependency read, build that declared dependency first and memoize it.
-   Never start undeclared plugins. Report missing dependencies and cycles
-   with the chain of factory names.
-2. Factories run synchronously, before placement. They cannot see ancestor
-   context, start work or mutate existing models. Build fresh state per
-   owner. On failure abandon construction. After resolution, register managed
-   exports with [Component.own](../../packages/squid-ui/src/squid_ui/runtime/definition.py).
-   Borrowed services retain their original owner.
-3. At render entry, overlay the owner's frozen exports on a copy of the
-   inherited bindings. Use private identity keys for plugins. Ordinary
-   `ui.provide` can only write a `ContextKey[T]` with a value of type `T`.
-   It affects subsequent reads and children of this placement. Only ordinary
-   keys accept `default=`. Reading outside a scope raises `RuntimeError`
-   even with a default.
-4. Nested workspaces can shadow plugins. Installing different notices alone
-   leaves an inherited clipboard attached to its original notices. Install
-   both locally to change that relationship. Pass shared clients explicitly
-   into construction when they outlive a workspace.
+The [draft editor](../../squid/bot/submission/ui/drafts.py) collects advice
+from checks and displays file tools alongside the attachments. Its
+[schematic plugin](../../squid/bot/submission/ui/draft_tools.py) contributes
+to both. The editor still uses required fields and the submitter's role to
+decide whether to offer Submit.
 
-The [runtime](../../packages/squid-ui/src/squid_ui/_context.py)
-restores the previous scope on exit. A copied Python context cannot extend
-the render's lifetime. Inline components can only read values so they cannot
-change a sibling's context. Replacing an installation invalidates cached
-callbacks even if the display text is identical.
+Declare each point once. A component can call `self.contribute(point, value)`
+during setup even if it installs no plugins. A plugin factory calls
+`ui.contribute(point, value)`. During render, `ui.use(point)` returns a tuple
+of contributions, empty when nobody contributed. A handler can read the
+same contributions with `event.use(point)`.
+
+Contributions follow the path from the root to the reader. Each owner's
+`install` call contributes at its position among the owner's declarations.
+Factories contribute in the order listed, even when a dependency runs first.
+Factories cannot read an unfinished point. If installation fails, the
+[resolver](../../packages/squid-ui/src/squid_ui/_context.py) publishes none
+of its contributions.
+
+## Resolving dependencies
+
+Call `self.install` once during setup. Each synchronous factory can request
+another factory in that call using `ui.use`. The resolver builds each once
+and reports missing dependencies or cycles with the chain of factory names.
+
+Factories run before placement. They have no ancestor context. Installing
+different notices on a child leaves an inherited clipboard attached to its
+original notices. Install both locally to change that relationship.
+
+Only ordinary context keys accept `default=`. A component can provide a
+value during render. Inline components can read it. A copied Python context
+cannot extend the render's lifetime.
 
 ## Delivery and cleanup
 
@@ -194,7 +194,5 @@ can coexist. Keep a stable reference, since two evaluations of the same
 bound method can produce distinct objects.
 
 [Owl plugins](https://github.com/odoo/owl/blob/master/doc/v3/owl/reference/plugins.md)
-inspired scoped dependencies. Ordered extension points remain deferred.
-For now an editor owner can combine its validators in a tuple and supply
-one aggregate callback. See the [backend design](backend-plugins.md) for
-process-wide contributions.
+inspired scoped dependencies. See the [backend design](backend-plugins.md)
+for process-wide contributions.

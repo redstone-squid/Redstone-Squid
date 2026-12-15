@@ -109,10 +109,9 @@ during render. The handler uses `event.use(CounterModel)` to update the
 counter for the button that was pressed. The same button instance can appear
 under two panels with different counters.
 
-`event.use` accepts installed plugins while the handler runs. A missing
-plugin raises `LookupError`. The binding keeps the same models across an
-`await`. Use `event.reveal(ref)` to navigate from the same placement once
-the action commits.
+A missing plugin raises `LookupError`. While the handler runs, `event.use`
+keeps the same binding across an `await`. Use `event.reveal(ref)` to navigate
+from the same placement once the action commits.
 
 Call `install` once during setup with all the classes or zero-argument
 functions for that owner. A factory can read another installed value with
@@ -132,6 +131,43 @@ To share an existing value for one render, declare a key such as
 without taking ownership. Inline components can read context but cannot
 provide it. Read context in `render()` so later actions capture the correct
 placement.
+
+## Collect contributions from several features
+
+An extension point lets a screen decide where to display information while
+each feature decides what to supply. Declare the point once and give it the
+type of one contribution.
+
+```python
+from collections.abc import Callable
+
+hints = sl.ExtensionPoint[Callable[[], str]]("hints")
+
+
+class CountHint:
+    def __init__(self) -> None:
+        self.model = sl.use(CounterModel)
+        sl.contribute(hints, self.message)
+
+    def message(self) -> str:
+        return f"The count is {self.model.count}."
+
+
+class Hints(sl.Component):
+    def __init__(self) -> None:
+        self.contribute(hints, lambda: "Press Add to count.")
+        self.install(CountHint, CounterModel)
+        self.button = AddButton()
+
+    def render(self) -> sl.LayoutNode:
+        return sl.stack(*(sl.note(hint()) for hint in sl.use(hints)), self.button)
+```
+
+The callbacks run on each render, so the count stays current. `sl.use(hints)`
+returns a tuple in declaration order from the root down to this placement.
+An empty point returns `()`. A handler can read the same contributions with
+`event.use(hints)`. Register contributions during setup. A plugin factory
+can add to a point. Reading it has to wait until setup finishes.
 
 ## Choose who can see and use a screen
 
