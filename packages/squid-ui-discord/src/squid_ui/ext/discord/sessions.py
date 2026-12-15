@@ -555,14 +555,22 @@ class Session:
         if len(set(roots)) != len(roots) or any(root._lifetime.session is not None for root in roots):
             message = "message root already belongs to a session"
             raise ValueError(message)
-        host = self._manager.defaults.execution_host or self.root.config.execution_host
+        host = self.root.config.execution_host
+        if host is None:
+            message = "session delivery requires a running UIExecutionHost"
+            raise RuntimeError(message)
+        configured = self._manager.defaults.execution_host
+        if (configured is not None and configured is not host) or any(
+            root.config.execution_host is not host for root in roots
+        ):
+            message = "message root belongs to a different execution host"
+            raise ValueError(message)
+        host._require_running()
         for root in roots:
+            root._lifetime.check_manager(self._manager)
             scope = root._lifetime.scope_owner()
             if scope is not None and scope.runtime.sessions is not self._manager:
                 message = "message root belongs to a different application scope"
-                raise ValueError(message)
-            if host is not None and root.config.execution_host is not None and host is not root.config.execution_host:
-                message = "message root belongs to a different execution host"
                 raise ValueError(message)
         for root in roots:
             root._lifetime.session = self
@@ -724,12 +732,24 @@ class SessionManager:
     """The live logical sessions owned by this process."""
 
     def __init__(self, defaults: MessageRootDefaults = MessageRootDefaults()) -> None:  # noqa: B008  # frozen value
-        self.defaults = defaults
+        self._defaults = defaults
         self._lifetime = Lifetime()
         self._by_key: dict[Hashable, list[Session]] = {}
         self._sessions: dict[Session, None] = {}
         self._locks: dict[Hashable, asyncio.Lock] = {}
         self._waiting: dict[Hashable, int] = {}
+
+    @property
+    def defaults(self) -> MessageRootDefaults:
+        """The installed runtime owns the execution host for its entire lifetime."""
+        return self._defaults
+
+    @defaults.setter
+    def defaults(self, defaults: MessageRootDefaults) -> None:
+        if self._lifetime.parent is not None and defaults.execution_host is not self._defaults.execution_host:
+            message = "cannot replace an installed Discord runtime's execution host"
+            raise ValueError(message)
+        self._defaults = defaults
 
     async def open(
         self,

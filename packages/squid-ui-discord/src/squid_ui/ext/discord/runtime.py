@@ -10,6 +10,7 @@ opened by one application owner, so unloading a cog can finish its live panels t
 
 import logging
 import re
+import weakref
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any, Never, Self, Unpack, cast, overload, override
@@ -109,7 +110,9 @@ class DiscordUIRuntime[ClientT: discord.Client]:
         The reason a panel needs no object but the host: chrome, localization, the error
         hook and the challenge presenter all arrive with it.
         """
-        return self.defaults.mount(component, access=access, **overrides)
+        root = self.defaults.mount(component, access=access, **overrides)
+        root._lifetime.mount_manager = weakref.ref(self.sessions)
+        return root
 
     @staticmethod
     async def acknowledge_unmatched_control(interaction: discord.Interaction) -> None:
@@ -247,6 +250,7 @@ class DiscordUIRuntime[ClientT: discord.Client]:
             if root.finished:
                 message = "the component request belongs to a finished message root"
                 raise RuntimeError(message)
+            root._lifetime.check_manager(self.sessions)
             scope = root._lifetime.scope_owner()
             if scope is not None:
                 if scope.runtime is not self:

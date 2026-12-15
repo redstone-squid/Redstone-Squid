@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from squid_ui.ext.discord.facade import Scope
     from squid_ui.ext.discord.messages.root import AnyMessageRoot
     from squid_ui.ext.discord.runtime import DiscordUIRuntime
-    from squid_ui.ext.discord.sessions import Session
+    from squid_ui.ext.discord.sessions import Session, SessionManager
 
 
 class CloseReason(StrEnum):
@@ -83,6 +83,9 @@ class Lifetime:
     def __init__(self, *, root: AnyMessageRoot | None = None, scope: Scope[Any, Any] | None = None) -> None:
         self.root = root
         self.scope = scope
+        # A runtime mount can be unscoped and not yet delivered. Remember
+        # where it belongs without keeping the runtime alive.
+        self.mount_manager: weakref.ReferenceType[SessionManager] | None = None
         # A child presentation may be attached to a session or open its own.
         self.session: Session | None = None
         self.parent: Lifetime | None = None
@@ -105,6 +108,14 @@ class Lifetime:
                 return node.scope
             node = node.parent
         return None
+
+    def check_manager(self, manager: SessionManager) -> None:
+        """Reject foreign mounts and in-flight session claims before dispatch."""
+        if (self.mount_manager is not None and self.mount_manager() is not manager) or (
+            self.session is not None and self.session._manager is not manager
+        ):
+            message = "the component belongs to a different Discord runtime"
+            raise ValueError(message)
 
     def adopt(self, child: Lifetime) -> None:
         """Assign ownership, allowing a scope-owned presentation to become a child."""
