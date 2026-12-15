@@ -4,6 +4,7 @@ import logging
 import re
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Context, Decimal, localcontext
 from functools import lru_cache, wraps
@@ -106,16 +107,24 @@ class _Escaper:
 class _Localized(FluentNumber):
     """Keep number display and plural selection consistent."""
 
+    def _significant(self, *, percent: bool = False) -> tuple[Decimal, int]:
+        # Count places after rounding. A carry can change the exponent, as
+        # when 0.0999 rounds to 0.1. Fluent still matches exact variants on self.
+        with localcontext(prec=self.options.maximumSignificantDigits or MAX_SIGNIFICANT_DIGITS):
+            rounded = Decimal(str(self)).normalize()
+        displayed = rounded.scaleb(2) if percent and rounded else rounded
+        exponent = displayed.as_tuple().exponent
+        assert isinstance(exponent, int)
+        minimum = self.options.minimumSignificantDigits or 1
+        return rounded, max(0, -exponent, minimum - displayed.adjusted() - 1)
+
     @override
     def plural_operand(self) -> Decimal | float | int:
         fmt = self.options
-        if (
-            fmt.style == "decimal"
-            and fmt.minimumFractionDigits is None
-            and fmt.maximumFractionDigits is None
-            and fmt.minimumSignificantDigits is None
-            and fmt.maximumSignificantDigits is None
-        ):
+        if fmt.maximumSignificantDigits is not None:
+            rounded, places = self._significant()
+            return rounded.quantize(Decimal(1).scaleb(-places))
+        if fmt.style == "decimal" and fmt.minimumFractionDigits is None and fmt.maximumFractionDigits is None:
             # The default decimal pattern drops trailing zeros and rounds to
             # three places. Exact numeric variants still see the original value.
             return Decimal(str(self)).quantize(Decimal("0.001")).normalize()
@@ -132,6 +141,19 @@ class _Localized(FluentNumber):
     @override
     def format(self, locale: Locale) -> str:
         fmt = self.options
+        if fmt.maximumSignificantDigits is not None:
+            # Give Babel an ordinary fixed-precision pattern. Its significant
+            # pattern also groups digits when formatting a plural operand.
+            rounded, places = self._significant(percent=fmt.style == "percent")
+            amount = _LocalizedDecimal(rounded)
+            amount.options = replace(
+                fmt,
+                minimumSignificantDigits=None,
+                maximumSignificantDigits=None,
+                minimumFractionDigits=places,
+                maximumFractionDigits=places,
+            )
+            return amount.format(locale)
         if fmt.style != "currency":
             return super().format(locale)
         currency = fmt.currency
@@ -186,7 +208,12 @@ def _number(value: object, **options: Option) -> FluentNone | FluentNumber:
     elif fmt.minimumFractionDigits is not None and fmt.maximumFractionDigits is None:
         fmt.maximumFractionDigits = max(fmt.minimumFractionDigits, 3 if fmt.style == "decimal" else 0)
 
-    if fmt.style == "currency" or not fmt.useGrouping or isinstance(number, float | Decimal):
+    if (
+        fmt.style == "currency"
+        or fmt.maximumSignificantDigits is not None
+        or not fmt.useGrouping
+        or isinstance(number, float | Decimal)
+    ):
         if isinstance(number, int):
             return _LocalizedInt(number)
         if isinstance(number, float):
