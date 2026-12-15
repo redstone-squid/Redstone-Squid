@@ -12,7 +12,7 @@ import squid_ui_widgets as sp
 from squid.bot.accounts.identity import with_account
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE
-from squid.bot.catalogue.build_detail import BuildAction, BuildView, build_actions, build_sections
+from squid.bot.catalogue.build_detail import BuildAction, BuildView, build_actions, build_sections, build_shortcuts
 from squid.bot.catalogue.build_feedback import feedback_actions
 from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.catalogue.build_records import BuildRecordsScreen
@@ -31,10 +31,9 @@ from squid.bot.edit_controller import BoundEdit, EditController
 from squid.bot.follows import follow_control
 from squid.bot.routes import AppNode, AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.build_card import BuildCard, CardRenderer
-from squid.bot.submission.form import start_variation
 from squid.bot.submission.ui import controls as build_controls
 from squid.bot.submission.ui.impact import review_impact
-from squid.bot.submission.ui.lineage import LineageScreen
+from squid.bot.submission.ui.lineage import BuildLineage
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants
 from squid.core.accounts.models import CataloguePreference
@@ -217,16 +216,17 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
         self._actor_account_id = actor_account_id
         self._refresh_posts = refresh_posts
 
-        self.contribute(build_actions, _catalogue_actions)
-        self.install(partial(BuildSchematics, build_id, client=client, grants=grants, personal=personal))
+        self.contribute(build_shortcuts, _catalogue_actions)
+        self.install(
+            partial(BuildSchematics, build_id, client=client, grants=grants, personal=personal),
+            partial(BuildLineage, self.projection, client=client, grants=grants),
+        )
         self.contribute(build_actions, self._submission_actions)
         self.contribute(build_actions, feedback_actions)
         self.contribute(build_actions, self._web_link)
 
     @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
-    async def projection(
-        self,
-    ) -> tuple[Build, AppNode, bool, Mapping[int, UUID]] | None:
+    async def projection(self) -> BuildView | None:
         self._changes.watch()
         build, self._seed = self._seed, None
         application = self._client.current_application()
@@ -242,19 +242,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
             )
             owners = await application.accounts.credit_owners(self._build_id) if build.credits else {}
         has_schematic = schematic is not None and schematic.return_value is not None
-        return build, self._render_build(build), has_schematic, owners
-
-    @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
-    async def has_lineage(self) -> bool:
-        """Only the expanded actions need to know about successors."""
-        projection = await self.projection
-        if projection is None:
-            return False
-        build = projection[0]
-        if build.predecessor_id is not None:
-            return True
-        successors, _ = await self._client.current_application().build_queries.iterations(build)
-        return bool(successors)
+        return BuildView(build, self._render_build(build), has_schematic, owners)
 
     @override
     def render(self) -> sl.DocumentLike[ComponentsV2Target, AppRequest]:
@@ -263,14 +251,23 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
             return (sl.note(tr(t"search-build-load-failed = Could not load this build.")),)
         if projection.value is None:
             return (sl.note(tr(t"build-search-build-unavailable = That build is no longer available.")),)
-        build, node, has_schematic, owners = projection.value
+        view = projection.value
         if self._decision is not None:
-            return (node, self._decision)
-        nodes: list[AppNode] = [node]
-        if build.credits:
-            nodes.append(credit_choices(build.credits, owners))
-        view = BuildView(build, has_schematic, expanded=self._more_actions)
-        actions = [action for group in sl.use(build_actions) for action in group(view)]
+            return (view.card, self._decision)
+        nodes: list[AppNode] = [view.card]
+        if view.build.credits:
+            nodes.append(credit_choices(view.build.credits, view.owners))
+        actions = [action for group in sl.use(build_shortcuts) for action in group(view)]
+        if view.approved:
+            actions.append(
+                sl.action(
+                    tr(t"build-actions-less = Less") if self._more_actions else tr(t"build-actions-more = More"),
+                    self._toggle_actions,
+                    key="more-actions",
+                )
+            )
+        if not view.approved or self._more_actions:
+            actions.extend(action for group in sl.use(build_actions) for action in group(view))
         if actions:
             nodes.append(sl.actions(*actions, key="build-actions", overflow=sl.semantic.ControlOverflow.WRAP))
         nodes.extend(self.controller.controls())
@@ -282,26 +279,6 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
 
     def _submission_actions(self, view: BuildView) -> Iterator[BuildAction]:
         build = view.build
-        if view.approved:
-            yield sl.action(
-                tr(t"build-actions-less = Less") if view.expanded else tr(t"build-actions-more = More"),
-                self._toggle_actions,
-                key="more-actions",
-            )
-            if not view.expanded:
-                return
-            if (lineage := self.has_lineage.latest_ready) is not None and lineage.value:
-                yield sl.routed_action(
-                    tr(t"build-lineage-action = Design lineage"),
-                    LineageScreen.open_detail.custom_id(build_id=view.id),
-                    key="lineage",
-                )
-            if BUILD_SUBMISSION_CREATE in self.grants:
-                yield sl.routed_action(
-                    tr(t"build-variation-action = Start a variation"),
-                    start_variation.custom_id(build_id=view.id),
-                    key="variation",
-                )
         if (
             build.edit_access(self._actor_account_id, may_edit_any=BUILD_SUBMISSION_EDIT in self.grants)
             is not EditAccess.NONE
@@ -332,7 +309,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
             )
 
     def _web_link(self, view: BuildView) -> Iterator[sl.semantic.Link]:
-        if view.approved and view.expanded and self._client.notification_site_url:
+        if view.approved and self._client.notification_site_url:
             yield sl.link(
                 tr(t"build-browse-view-web = View build on web"),
                 f"{self._client.notification_site_url}/builds/{view.id}",

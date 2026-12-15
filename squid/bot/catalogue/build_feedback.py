@@ -30,7 +30,7 @@ type Acting = Callable[[], Awaitable[BotApplication]]
 
 
 def feedback_actions(view: BuildView) -> Iterator[sl.semantic.RoutedAction]:
-    if not (view.approved and view.expanded):
+    if not view.approved:
         return
     yield sl.routed_action(
         tr(t"build-post-versions = Versions"),
