@@ -27,7 +27,17 @@ def http_url(value: str, *, https_only: bool = False) -> str | None:
     except ValueError:
         return None
     schemes = ("https",) if https_only else ("http", "https")
-    return value if parsed.scheme in schemes and parsed.hostname else None
+    host = parsed.hostname
+    if parsed.scheme not in schemes or not host:
+        return None
+    # urlsplit accepts delimiters in a hostname, including encoded ones. Check
+    # only the host so escaped delimiters in paths and query strings stay valid.
+    decoded = unquote(host)
+    if re.search(r'[\s\x00-\x1f\x7f"#/<>?@\[\]\\^`{|}]', decoded):
+        return None
+    if ":" not in host and (":" in decoded or "%" in decoded):
+        return None
+    return value
 
 
 @dataclass(frozen=True, slots=True)
