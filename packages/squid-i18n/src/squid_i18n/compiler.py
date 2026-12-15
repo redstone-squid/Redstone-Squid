@@ -1,7 +1,6 @@
 """Compile template structure to Fluent without parsing captured values."""
 
 import ast as py_ast
-import hashlib
 import re
 from dataclasses import dataclass
 from functools import lru_cache
@@ -28,7 +27,7 @@ class Declaration:
     slots: tuple[Slot, ...]
     attributes: frozenset[str]
     has_value: bool
-    fingerprint: str
+    bindings: frozenset[tuple[str, str | None, tuple[tuple[str, Option], ...]]]
 
 
 class Variables(Visitor):
@@ -212,16 +211,11 @@ def compile_template(
             raise DeclarationError(msg)
         developer[slot.name] = options
     canonical = FluentSerializer().serialize(ast.Resource([entry]))
-    contract = canonical + repr(sorted(developer.items()))
-    converted = sorted((name, conversion) for name, conversion in binding_conversions.items() if conversion)
-    if converted:
-        contract += repr(converted)
-    digest = hashlib.sha256(contract.encode()).hexdigest()
     return Declaration(
         entry.id.name,
         canonical,
         slots,
         frozenset(item.id.name for item in entry.attributes),
         entry.value is not None,
-        digest,
+        frozenset((name, binding_conversions[name], options) for name, options in developer.items()),
     )

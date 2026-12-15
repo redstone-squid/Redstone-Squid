@@ -1,9 +1,4 @@
-"""Extract declarations without importing application code, and validate translations.
-
-A distribution owns its English Fluent resource and a manifest of captured argument
-names and source revisions. Translations may omit entries or attributes; resolution
-then uses English. Supplied entries must compile and may only read captured values.
-"""
+"""Extract English Fluent messages from Python and validate translations against their bindings."""
 
 import ast as python
 import re
@@ -14,9 +9,8 @@ from pathlib import Path
 
 from fluent.syntax import ast
 from fluent.syntax.visitor import Visitor
-from pydantic import BaseModel, ConfigDict, TypeAdapter
 
-from squid_i18n.compiler import Declaration, Slot, compile_template, parse_resource
+from squid_i18n.compiler import Declaration, compile_template, parse_resource
 from squid_i18n.errors import CatalogError, DeclarationError
 from squid_i18n.expressions import DEVELOPER_OPTIONS
 from squid_i18n.runtime import compile_catalog
@@ -26,22 +20,6 @@ from squid_i18n.runtime import compile_catalog
 class LocatedDeclaration:
     declaration: Declaration
     location: str
-
-
-class CatalogEntry(BaseModel):
-    """Generated binding metadata for one Fluent message."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    fingerprint: str
-    attributes: list[str]
-    has_value: bool
-    arguments: list[Slot]
-    locations: list[str]
-
-
-CATALOG_MANIFEST = TypeAdapter(dict[str, CatalogEntry])
-SOURCE_REVISIONS = TypeAdapter(dict[str, str])
 
 
 def extract(source: str, filename: str = "<source>") -> list[LocatedDeclaration]:
@@ -113,34 +91,21 @@ def collect(paths: Iterable[Path]) -> list[LocatedDeclaration]:
     return found
 
 
-def artifacts(found: Iterable[LocatedDeclaration], supplemental: tuple[str, ...] = ()) -> tuple[str, str]:
-    """Return deterministic English FTL and JSON binding metadata."""
+def english_catalog(found: Iterable[LocatedDeclaration], supplemental: tuple[str, ...] = ()) -> str:
+    """Validate declarations and return the English Fluent resource in ID order."""
     entries: dict[str, Declaration] = {}
-    locations: dict[str, set[str]] = {}
     for item in found:
         declaration = item.declaration
         key = declaration.identifier
-        if key in entries and entries[key].fingerprint != declaration.fingerprint:
+        previous = entries.get(key)
+        if previous and (previous.source != declaration.source or previous.bindings != declaration.bindings):
             msg = f"Conflicting declaration for {key}: {item.location}"
             raise CatalogError(msg)
         entries[key] = declaration
-        locations.setdefault(key, set()).add(item.location)
-    source = "".join(
-        "# " + ", ".join(sorted(locations[key])) + "\n" + value.source + "\n" for key, value in sorted(entries.items())
-    )
-    source = "\n".join(line if line.strip() else "" for line in source.splitlines()).rstrip() + "\n" if source else ""
-    metadata = {
-        key: CatalogEntry(
-            fingerprint=value.fingerprint,
-            attributes=sorted(value.attributes),
-            has_value=value.has_value,
-            arguments=list(dict.fromkeys(value.slots)),
-            locations=sorted(locations[key]),
-        )
-        for key, value in sorted(entries.items())
-    }
+    source = "\n".join(entries[key].source for key in sorted(entries))
+    source = "\n".join(line if line.strip() else "" for line in source.splitlines()) + "\n" if source else ""
     validate("en", (source, *supplemental), entries.values())
-    return source, CATALOG_MANIFEST.dump_json(metadata, indent=2).decode() + "\n"
+    return source
 
 
 class _Dependencies(Visitor):

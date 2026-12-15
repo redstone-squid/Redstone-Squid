@@ -214,14 +214,8 @@ fuzz-parsers:
 i18n-extract:
     uv run --locked squid-i18n extract
 
-i18n-update:
-    uv run --locked squid-i18n update
-
 i18n-init locale:
     uv run --locked squid-i18n init --locale {{locale}}
 
 i18n-check:
     uv run --locked squid-i18n check
-
-i18n-review locale:
-    uv run --locked squid-i18n review --locale {{locale}}
