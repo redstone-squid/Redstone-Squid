@@ -339,11 +339,13 @@
     font-size: 1rem;
     font-weight: 700;
   }
+  /* Balancing narrows a card's heading and leaves its column half empty, so only page and section headings balance. */
   h1,
-  h2,
-  h3 {
+  h2 {
     text-wrap: balance;
   }
+  h3,
+  h4,
   p,
   li,
   dd,

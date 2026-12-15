@@ -28,6 +28,7 @@
     role="img"
     aria-label={m.buildImportNeedsVerification()}
     title={m.buildImportNeedsVerification()}>🤖</span
-  >{/if}{#if subtitle && label.subtitle}<span class="block text-sm font-normal text-fg-muted"
+  >{/if}{#if subtitle && label.subtitle}<span
+    class="block text-sm font-normal text-pretty text-fg-muted"
     >{#if highlight}{@render highlight(label.subtitle, "title")}{:else}{label.subtitle}{/if}</span
   >{/if}
