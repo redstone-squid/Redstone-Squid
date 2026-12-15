@@ -54,8 +54,10 @@ opaque value used by `export_since(version)` for incremental transfers.
 
 `ReplicationResyncRequiredError` means the sender's queue overflowed during `drain_updates()`
 or a Loro `import_update()` needs earlier changes. Retry the import after delivering the missing
-updates, or resync from the receiver's version. When the history is too old, Loro
-sends a checkpoint. It can replace an older replica only if it includes all its
+updates, or resync from the receiver's version. Loro sends a checkpoint when
+history is too old or the delta exceeds 1 MiB. Checkpoints include state and
+history and allow up to 24 MiB before Base64 encoding. Compact retained history
+if the checkpoint grows too large. It can replace an older replica only if it includes all its
 changes and that replica has no live history leases. If peers diverged before
 compaction, reconcile against an archived copy with the missing history.
 Acknowledge delivery only after success. Later commits stay queued.

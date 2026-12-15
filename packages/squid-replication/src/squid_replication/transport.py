@@ -10,7 +10,10 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-_MAX_ENVELOPE_BYTES = 1_500_000
+MAX_UPDATE_BYTES = 1_048_576
+# Loro checkpoints encode state, history, and native metadata together.
+MAX_CHECKPOINT_BYTES = 24 * MAX_UPDATE_BYTES
+_MAX_ROUTING_BYTES = 100_000
 
 
 class _UpdateEnvelope(BaseModel):
@@ -24,6 +27,12 @@ class _UpdateEnvelope(BaseModel):
     version: int = Field(alias="schema", strict=True, ge=1, le=1)
     source_replica: str
     update_id: uuid.UUID
+
+    def check_size(self, encoded_size: int, payload_size: int, checkpoint_limit: int) -> None:
+        limit = MAX_UPDATE_BYTES if self.origin_action is not None else checkpoint_limit
+        if payload_size > limit or encoded_size - len(self.payload) > _MAX_ROUTING_BYTES:
+            message = "replicated envelope exceeds the maximum encoded size"
+            raise ValueError(message)
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,15 +82,15 @@ class ReplicationUpdate:
         encoded = json.dumps(
             envelope.model_dump(mode="json", by_alias=True), sort_keys=True, separators=(",", ":")
         ).encode()
-        if len(encoded) > _MAX_ENVELOPE_BYTES:
-            message = "replicated envelope exceeds the maximum encoded size"
-            raise ValueError(message)
+        envelope.check_size(len(encoded), len(self.payload), MAX_CHECKPOINT_BYTES)
         return encoded
 
     @classmethod
-    def decode(cls, encoded: bytes) -> ReplicationUpdate:
+    def decode(cls, encoded: bytes, *, max_checkpoint_bytes: int = MAX_CHECKPOINT_BYTES) -> ReplicationUpdate:
         """Decode and verify an untrusted envelope before it reaches the commit gate."""
-        if len(encoded) > _MAX_ENVELOPE_BYTES:
+        # Bound JSON parsing before allocating the Base64 payload.
+        limit = min(max_checkpoint_bytes, MAX_CHECKPOINT_BYTES)
+        if len(encoded) > _MAX_ROUTING_BYTES + 4 * ((limit + 2) // 3):
             message = "replicated envelope exceeds the maximum encoded size"
             raise ValueError(message)
         try:
@@ -104,6 +113,7 @@ class ReplicationUpdate:
         except (binascii.Error, ValueError, TypeError) as error:
             message = "replicated envelope has invalid encoded identifiers or payload"
             raise ValueError(message) from error
+        envelope.check_size(len(encoded), len(payload), limit)
         if not envelope.hash.isascii() or not hmac.compare_digest(hashlib.sha256(payload).hexdigest(), envelope.hash):
             message = "replicated envelope payload hash does not match"
             raise ValueError(message)

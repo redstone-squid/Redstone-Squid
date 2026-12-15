@@ -434,7 +434,7 @@ class ReplicatedDocument(VersionSource):
         only distinct update to this document in that transaction.
         """
         self._ensure_open()
-        envelope = ReplicationUpdate.decode(update)
+        envelope = ReplicationUpdate.decode(update, max_checkpoint_bytes=self.engine.max_checkpoint_bytes)
         if envelope.document_id != self.document_id:
             message = f"replicated update targets {envelope.document_id!r}, not {self.document_id!r}"
             raise ValueError(message)

@@ -42,8 +42,8 @@ from squid_replication.model import (
     freeze_value,
     thaw_value,
 )
+from squid_replication.transport import MAX_CHECKPOINT_BYTES, MAX_UPDATE_BYTES
 
-_MAX_UPDATE_BYTES = 1_048_576
 _MAX_OPERATIONS = 10_000
 _MAX_PATH_BYTES = 512
 _MAX_ROOTS = 256
@@ -912,7 +912,7 @@ class LoroDocumentBranch:
                 message = "Loro failed to encode an isolated staged update"
                 raise ReplicationBackendIntegrityError(message) from error
             raise
-        if len(update) > _MAX_UPDATE_BYTES:
+        if len(update) > MAX_UPDATE_BYTES:
             message = "Loro update exceeds the maximum encoded size"
             raise ValueError(message)
         if len(self._operations) > _MAX_OPERATIONS:
@@ -1233,6 +1233,7 @@ class LoroEngine:
     """
 
     backend_id = LoroBackend.backend_id
+    max_checkpoint_bytes = MAX_CHECKPOINT_BYTES
     container_kinds = frozenset({"counter", "set", "text", "list", "movable", "map", "tree"})
 
     def __init__(self, replica_id: str, peer_id: int) -> None:
@@ -1289,8 +1290,20 @@ class LoroEngine:
             return None
         return prepared.snapshot
 
+    def _is_checkpoint(self, update: bytes) -> bool:
+        try:
+            meta = self.doc.decode_import_blob_meta(update, check_checksum=True)
+        except BaseException as error:
+            if type(error) is BaseException:
+                message = "Loro update metadata is corrupt or incompatible"
+                raise ReplicationCorruptUpdateError(message) from error
+            raise
+        return meta.mode in (self.module.EncodedBlobMode.Snapshot, self.module.EncodedBlobMode.ShallowSnapshot)
+
     def prepare_remote(self, update: bytes) -> LoroDocumentPrepared:
-        if len(update) > _MAX_UPDATE_BYTES:
+        if len(update) > self.max_checkpoint_bytes or (
+            len(update) > MAX_UPDATE_BYTES and not self._is_checkpoint(update)
+        ):
             message = "Loro update exceeds the maximum encoded size"
             raise ValueError(message)
         before = self.version()
@@ -1330,11 +1343,7 @@ class LoroEngine:
             if type(error) is not BaseException or "not included in the shallow history" not in str(error):
                 raise
 
-        meta = self.doc.decode_import_blob_meta(update, check_checksum=True)
-        if not self._retentions and meta.mode in (
-            self.module.EncodedBlobMode.Snapshot,
-            self.module.EncodedBlobMode.ShallowSnapshot,
-        ):
+        if not self._retentions and self._is_checkpoint(update):
             checkpoint = self.module.LoroDoc()
             checkpoint.peer_id = self.peer_id
             restored = checkpoint.import_(update)
@@ -1362,13 +1371,15 @@ class LoroEngine:
             raise
         try:
             update = self.doc.export(mode)
+            if isinstance(mode, self.module.ExportMode.Updates) and len(update) > MAX_UPDATE_BYTES:
+                update = self.doc.export(self.module.ExportMode.Snapshot())
         except BaseException as error:
             if type(error) is BaseException:
                 message = "Loro export state is corrupt"
                 raise ReplicationBackendIntegrityError(message) from error
             raise
-        if len(update) > _MAX_UPDATE_BYTES:
-            message = "Loro update exceeds the maximum encoded size"
+        if len(update) > self.max_checkpoint_bytes:
+            message = "Loro checkpoint exceeds the maximum encoded size; compact history before exporting"
             raise ValueError(message)
         return update
 
@@ -1398,13 +1409,13 @@ class LoroEngine:
         encoded = json.dumps(
             envelope.model_dump(mode="json", by_alias=True), sort_keys=True, separators=(",", ":")
         ).encode()
-        if len(encoded) > _MAX_UPDATE_BYTES:
+        if len(encoded) > MAX_UPDATE_BYTES:
             message = "Loro history token exceeds the maximum encoded size"
             raise ValueError(message)
         return encoded
 
     def decode_token(self, token: bytes) -> object:
-        if len(token) > _MAX_UPDATE_BYTES:
+        if len(token) > MAX_UPDATE_BYTES:
             message = "Loro history token exceeds the maximum encoded size"
             raise ValueError(message)
         try:

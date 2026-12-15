@@ -9,8 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from squid_reactivity.transactions import ConflictDetail
 from squid_replication.model import ReplicatedSnapshot
+from squid_replication.transport import MAX_UPDATE_BYTES
 
-_MAX_UPDATE_BYTES = 1_048_576
 _MAX_OPERATIONS = 10_000
 
 
@@ -207,6 +207,7 @@ class ReferenceEngine:
 
     backend_id = "squid-reference-v1"
     container_kinds = frozenset({"counter", "set"})
+    max_checkpoint_bytes = MAX_UPDATE_BYTES
 
     def __init__(self, replica_id: str) -> None:
         self.replica_id = replica_id
@@ -336,7 +337,7 @@ class ReferenceEngine:
         return self._encode_envelope("update", operations)
 
     def _decode_envelope(self, data: bytes, *, kind: str) -> tuple[ReferenceOperation, ...]:
-        if len(data) > _MAX_UPDATE_BYTES:
+        if len(data) > MAX_UPDATE_BYTES:
             message = "replicated update exceeds the maximum encoded size"
             raise ValueError(message)
         try:
@@ -363,7 +364,7 @@ class ReferenceEngine:
         encoded = json.dumps(
             envelope.model_dump(mode="json", by_alias=True), sort_keys=True, separators=(",", ":")
         ).encode()
-        if len(encoded) > _MAX_UPDATE_BYTES:
+        if len(encoded) > MAX_UPDATE_BYTES:
             message = "replicated update exceeds the maximum encoded size"
             raise ValueError(message)
         return encoded
