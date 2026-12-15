@@ -43,11 +43,10 @@ class Subscriptions:
     """
 
     def __init__(self, callback: Callable[[DependencyAddress], None]) -> None:
-        self.callback = callback
+        self._callback: Callable[[DependencyAddress], None] | None = callback
         self._committed: tuple[DependencyAddress, ...] = ()
         self._staged: tuple[DependencyAddress, ...] | None = None
         self._subscriptions: dict[DependencyAddress, Callable[[], None]] = {}
-        self._closed = False
 
     @property
     def committed(self) -> tuple[DependencyAddress, ...]:
@@ -63,7 +62,7 @@ class Subscriptions:
         return tuple(self._subscriptions)
 
     def stage(self, addresses: Sequence[DependencyAddress]) -> None:
-        if self._closed:
+        if self._callback is None:
             message = "cannot stage subscriptions after close"
             raise RuntimeError(message)
         if self._staged is not None:
@@ -79,7 +78,7 @@ class Subscriptions:
                 if address in self._subscriptions:
                     continue
                 self._subscriptions[address] = (
-                    self._subscribe_topic(address) if isinstance(address, Topic) else address.subscribe(self.callback)
+                    self._subscribe_topic(address) if isinstance(address, Topic) else address.subscribe(self._callback)
                 )
                 acquired.append(address)
         except BaseException:
@@ -97,8 +96,8 @@ class Subscriptions:
         owner = weakref.ref(self, expired)
 
         def notify(topic: Topic) -> None:
-            if (subscriptions := owner()) is not None:
-                subscriptions.callback(topic)
+            if (subscriptions := owner()) is not None and subscriptions._callback is not None:
+                subscriptions._callback(topic)
 
         unsubscribe = address.subscribe(notify)
         return unsubscribe
@@ -117,10 +116,10 @@ class Subscriptions:
 
     def close(self) -> None:
         """Release every committed or staged subscription and prevent reuse."""
-        if self._closed:
+        if self._callback is None:
             return
+        self._callback = None
         self.clear()
-        self._closed = True
 
     def _require_staged(self) -> tuple[DependencyAddress, ...]:
         if self._staged is None:
@@ -141,7 +140,8 @@ class Subscriptions:
 class _QueuedConsumer:
     """Schedule a listener when any of its subscribed addresses publishes a change."""
 
-    def __init__(self) -> None:
+    def __init__(self, description: str) -> None:
+        self._description = description
         self._closed = False
         self._dependencies: Dependencies | None = None
         self._subscriptions = Subscriptions(self._notified)
@@ -201,31 +201,35 @@ class _QueuedConsumer:
         raise NotImplementedError
 
     def describe(self) -> str:
-        """Name this listener and the user function behind it, for log messages."""
-        raise NotImplementedError
+        """Keep the diagnostic name available even after a callback closes its listener."""
+        return self._description
 
 
 class ChangeListener[ValueT](_QueuedConsumer):
     """Compare each read with the last successful value before calling back."""
 
     def __init__(self, read: Callable[[], ValueT], callback: Callable[[ValueT], None]) -> None:
-        super().__init__()
-        self._read = read
-        self._callback = callback
+        super().__init__(f"on_change callback {_name(callback)}")
+        self._callbacks: tuple[Callable[[], ValueT], Callable[[ValueT], None]] | None = (read, callback)
         # Committed state, also when created inside a transaction that may yet roll back.
         with _CURRENT_TRANSACTION.set(None), observe_reads() as dependencies:
-            self._value = read()
+            self._value: ValueT | None = read()
         self._subscribe(dependencies)
 
     @override
-    def describe(self) -> str:
-        return f"on_change callback {_name(self._callback)}"
+    def close(self) -> None:
+        super().close()
+        self._callbacks = None
+        self._value = None
 
     @override
     def _rerun(self) -> None:
+        if self._callbacks is None:
+            return
+        read, callback = self._callbacks
         with observe_reads() as dependencies:
             try:
-                value = self._read()
+                value = read()
             except Exception:
                 # Follow the failed branch, keeping the last successful value for comparison.
                 if dependencies.sources:
@@ -234,19 +238,19 @@ class ChangeListener[ValueT](_QueuedConsumer):
         if self._closed:
             return
         self._subscribe(dependencies)
-        if _equal(self._value, value):
+        if _equal(self._value, value) or self._closed:
             return
         self._value = value
         with continuation_callback():
-            self._callback(value)
+            callback(value)
 
 
 class Effect(_QueuedConsumer):
     """Run a function with cleanup between runs and on close."""
 
     def __init__(self, run: Callable[[], Callable[[], None] | None]) -> None:
-        super().__init__()
-        self._run = run
+        super().__init__(f"effect {_name(run)}")
+        self._run: Callable[[], Callable[[], None] | None] | None = run
         self._cleanup: Callable[[], None] | None = None
         _runtime.schedule(self)
 
@@ -254,16 +258,13 @@ class Effect(_QueuedConsumer):
     def close(self) -> None:
         """Stop the effect and run the cleanup its last run returned, if any."""
         super().close()
+        self._run = None
         self._clean_up()
-
-    @override
-    def describe(self) -> str:
-        return f"effect {_name(self._run)}"
 
     @override
     def _rerun(self) -> None:
         self._clean_up()
-        if self._closed:
+        if self._run is None:
             return
         with capture_reads() as dependencies:
             try:
