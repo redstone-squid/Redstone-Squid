@@ -63,10 +63,10 @@ def _unsupported(nodes: tuple[tree.Node, ...]) -> str | None:
     return None
 
 
-def _segments(nodes: tuple[tree.Node, ...], limit: int, *, reverse: bool) -> Iterator[str | int]:
-    """Yield visible text runs or an indivisible entity's length.
+def _segments(nodes: tuple[tree.Node, ...], limit: int, *, reverse: bool) -> Iterator[tuple[str, tuple[range, ...]]]:
+    """Yield visible text runs with entity spans counted from the requested edge.
 
-    A grapheme can cross a style boundary. Only separate neighboring text
+    A grapheme can cross a style or entity boundary. Only separate neighboring
     leaves when their touching characters guarantee a break.
     """
 
@@ -78,29 +78,51 @@ def _segments(nodes: tuple[tree.Node, ...], limit: int, *, reverse: bool) -> Ite
                 yield node
 
     pending: list[str] = []
+    entities: list[range] = []
+    length = 0
     for node in leaves(nodes):
         text = tree.plain(node)
         if not text:
             continue
-        opaque = node.kind not in _SHORTENABLE
         if pending:
             left, right = (text[-1], pending[-1][0]) if reverse else (pending[-1][-1], text[0])
-            if opaque or (left.isascii() and right.isascii() and (left != "\r" or right != "\n")):
-                yield "".join(reversed(pending) if reverse else pending)
+            if left.isascii() and right.isascii() and (left != "\r" or right != "\n"):
+                yield "".join(reversed(pending) if reverse else pending), tuple(entities)
                 pending.clear()
+                entities.clear()
+                length = 0
         limit -= len(text)
-        if opaque:
-            yield len(text)
-        elif limit < 0 and (not reverse or text.isascii()):
+        clipped = limit < 0 and (not reverse or text.isascii())
+        if clipped:
             # Keep one extra character to settle a possible break at the budget.
             # Non-ASCII tails can depend on arbitrarily long preceding context.
             count = max(1, len(text) + limit + 1)
-            pending.append(text[-count:] if reverse else text[:count])
+            text = text[-count:] if reverse else text[:count]
+        if node.kind not in _SHORTENABLE:
+            entities.append(range(length, length + len(text)))
+        length += len(text)
+        pending.append(text)
+        if clipped:
             break
-        else:
-            pending.append(text)
     if pending:
-        yield "".join(reversed(pending) if reverse else pending)
+        yield "".join(reversed(pending) if reverse else pending), tuple(entities)
+
+
+def _respect_entities(widths: Iterator[int], entities: tuple[range, ...]) -> Iterator[int]:
+    """Coalesce adjacent graphemes until the next cut is outside every entity."""
+    spans = iter(entities)
+    span = next(spans, None)
+    previous = offset = 0
+    for width in widths:
+        offset += width
+        while span is not None and offset >= span.stop:
+            span = next(spans, None)
+        if span is None or offset <= span.start:
+            yield offset - previous
+            previous = offset
+        if span is None:
+            yield from widths
+            return
 
 
 def text_cuts(nodes: tuple[tree.Node, ...], limit: int, keep: Literal["head", "tail"] = "head") -> Iterator[range]:
@@ -109,9 +131,10 @@ def text_cuts(nodes: tuple[tree.Node, ...], limit: int, keep: Literal["head", "t
         return
     offset = 0
     reverse = keep == "tail"
-    for segment in _segments(nodes, limit, reverse=reverse):
-        if isinstance(segment, int):
-            offset += segment
+    for segment, entities in _segments(nodes, limit, reverse=reverse):
+        remaining = limit - offset
+        if entities and len(entities[0]) == len(segment):
+            offset += len(segment)
             if offset <= limit:
                 yield range(offset, offset + 1)
         elif segment.isascii() and "\r\n" not in segment:
@@ -119,7 +142,6 @@ def text_cuts(nodes: tuple[tree.Node, ...], limit: int, keep: Literal["head", "t
             yield range(offset + 1, end + 1)
             offset = end
         else:
-            remaining = limit - offset
             widths: Iterator[int]
             if reverse:
                 # Find the first relevant cluster once. Repeated backward
@@ -130,6 +152,8 @@ def text_cuts(nodes: tuple[tree.Node, ...], limit: int, keep: Literal["head", "t
                 widths = reversed([len(cluster) for cluster in iter_graphemes(segment, start)])
             else:
                 widths = map(len, iter_graphemes(segment))
+            if entities:
+                widths = _respect_entities(widths, entities)
             first = offset + 1
             for width in widths:
                 if width > 1:
@@ -141,7 +165,7 @@ def text_cuts(nodes: tuple[tree.Node, ...], limit: int, keep: Literal["head", "t
                     break
             if first <= offset <= limit:
                 yield range(first, offset + 1)
-        if offset >= limit:
+        if len(segment) >= remaining:
             return
 
 
