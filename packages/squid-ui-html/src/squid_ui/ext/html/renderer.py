@@ -47,7 +47,8 @@ hr { inline-size: 100%; margin: 0; border: 0; border-block-start: 1px solid Gray
   background: color-mix(in srgb, Canvas 92%, CanvasText);
 }
 .squid-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: .75rem }
-img { display: block; max-inline-size: 100%; block-size: auto }
+img { max-inline-size: 100%; block-size: auto; vertical-align: middle }
+figure > img, details > img { display: block }
 pre { overflow: auto }
 table { inline-size: 100%; border-collapse: collapse }
 th, td { padding: .5rem; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); text-align: start }

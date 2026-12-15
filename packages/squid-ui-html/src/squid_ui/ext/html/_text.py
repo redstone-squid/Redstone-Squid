@@ -1,5 +1,7 @@
 """Lower resolved text structure into the HTML scene's existing safe elements."""
 
+from collections.abc import Iterator
+
 from squid_i18n import tree
 from squid_ui.ext.html import scene
 
@@ -11,17 +13,32 @@ def html_text(nodes: tuple[tree.Node, ...], *, in_link: bool = False) -> scene.H
     return scene.HtmlElement(scene.HtmlTag.SPAN, children)
 
 
-def _has_image(node: tree.Node) -> bool:
-    return node.kind == "image" or any(map(_has_image, node.children))
+def _html_nodes(node: tree.Node, *, in_link: bool, fallback: Iterator[str] | None = None) -> tuple[scene.HtmlNode, ...]:
+    if node.kind == "image" or (node.kind == "link" and not in_link):
+        attrs = dict(node.attrs)
+        title = attrs.get("title")
+        attributes: tuple[scene.HtmlAttribute, ...] = (
+            () if title is None else (scene.HtmlAttribute(scene.HtmlAttributeName.TITLE, title),)
+        )
+        if node.kind == "image":
+            alt = tree.plain(node) if fallback is None else next(fallback, "")
+            attributes += (scene.HtmlAttribute(scene.HtmlAttributeName.ALT, alt),)
+            return (scene.HtmlElement(scene.HtmlTag.IMG, attributes=attributes, url=scene.HtmlUrlRef(attrs["src"])),)
 
+        href = attrs["href"]
+        if not tree.plain(node).strip():
+            # Name the first image, even through nested styling. Its alt text
+            # keeps the link visible when the browser cannot load the image.
+            fallback = iter(((title or "").strip() or href,))
+        label = tuple(child for item in node.children for child in _html_nodes(item, in_link=True, fallback=fallback))
+        if fallback is not None and (caption := next(fallback, None)) is not None:
+            label = (scene.HtmlText(caption),)
+        return (scene.HtmlElement(scene.HtmlTag.A, label, attributes=attributes, url=scene.HtmlUrlRef(href)),)
 
-def _html_nodes(node: tree.Node, *, in_link: bool) -> tuple[scene.HtmlNode, ...]:
-    attrs = dict(node.attrs)
-    children = tuple(
-        child for item in node.children for child in _html_nodes(item, in_link=in_link or node.kind == "link")
-    )
+    children = tuple(child for item in node.children for child in _html_nodes(item, in_link=in_link, fallback=fallback))
     match node.kind:
-        case "inline" | "sequence":
+        case "inline" | "sequence" | "link":
+            # A nested anchor would close the enclosing link in the browser.
             return children
         case "text" | "mention" | "emoji" | "discord_markup" | "timestamp":
             return (scene.HtmlText(tree.plain(node)),)
@@ -35,31 +52,6 @@ def _html_nodes(node: tree.Node, *, in_link: bool) -> tuple[scene.HtmlNode, ...]
             return (
                 scene.HtmlElement(
                     scene.HtmlTag.PRE, (scene.HtmlElement(scene.HtmlTag.CODE, (scene.HtmlText(node.content),)),)
-                ),
-            )
-        case "link":
-            if in_link:
-                # A nested anchor would close the enclosing link in the browser.
-                return children
-            href = attrs["href"]
-            title = attrs.get("title")
-            attributes: tuple[scene.HtmlAttribute, ...] = (
-                () if title is None else (scene.HtmlAttribute(scene.HtmlAttributeName.TITLE, title),)
-            )
-            if not tree.plain(node).strip():
-                label = (title or "").strip() or href
-                if _has_image(node):
-                    attributes += (scene.HtmlAttribute(scene.HtmlAttributeName.ARIA_LABEL, label),)
-                else:
-                    children = (scene.HtmlText(label),)
-            return (scene.HtmlElement(scene.HtmlTag.A, children, attributes=attributes, url=scene.HtmlUrlRef(href)),)
-        case "image":
-            return (
-                scene.HtmlElement(
-                    scene.HtmlTag.IMG,
-                    (),
-                    attributes=(scene.HtmlAttribute(scene.HtmlAttributeName.ALT, tree.plain(node)),),
-                    url=scene.HtmlUrlRef(attrs["src"]),
                 ),
             )
         case _:

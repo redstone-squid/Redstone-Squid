@@ -47,6 +47,16 @@ def _token_attribute(token: Token, name: str) -> str | None:
     return value if isinstance(value, str) else None
 
 
+def _label_text(token: Token) -> str:
+    # Image content is raw Markdown. Use its parsed tokens, including code
+    # spans and hard breaks omitted by markdown-it-py before 4.3.
+    if token.type == "image":
+        return "".join(map(_label_text, token.children or ()))
+    if token.type in {"softbreak", "hardbreak"}:
+        return "\n"
+    return token.content
+
+
 class MarkdownHtml:
     """Parse Markdown and draw its tokens as escaped HTML."""
 
@@ -77,15 +87,22 @@ class MarkdownHtml:
         return "".join(parts)
 
     def _link(self, opening: Token, label: Sequence[Token]) -> str:
-        content = "".join(self.token(child) for child in label)
         if not self.links:
-            return content
-        if not any(child.content.strip() for child in label):
+            return "".join(self.token(child) for child in label)
+        fallback = ""
+        if not any(_label_text(child).strip() for child in label):
             url = _token_attribute(opening, "href")
             if url is not None and (safe := http_url(url)) is not None:
                 title = _token_attribute(opening, "title")
-                content += escape((title or "").strip() or safe)
-        return f"{self.token(opening)}{content}</a>"
+                fallback = (title or "").strip() or safe
+        parts = [self.token(opening)]
+        for child in label:
+            if fallback and child.type == "image":
+                # Keep the link visible even if the image fails to load.
+                child = child.copy(children=[Token("text", "", 0, content=fallback)])
+                fallback = ""
+            parts.append(self.token(child))
+        return "".join(parts) + escape(fallback) + "</a>"
 
     def token(self, token: Token) -> str:
         """Draw one token. A dialect handles its own token types before calling this."""
@@ -112,13 +129,14 @@ class MarkdownHtml:
                 return f"<code>{escape(token.content)}</code>"
             case "link_open" | "image":
                 image = token.type == "image"
+                alt = _label_text(token) if image else ""
                 url = _token_attribute(token, "src" if image else "href")
                 if url is None or (safe := http_url(url)) is None:
-                    return escape(token.content) if image else '<a aria-disabled="true">'
+                    return escape(alt) if image else '<a aria-disabled="true">'
                 title = _token_attribute(token, "title")
                 title_attribute = "" if title is None else f' title="{_attribute(title)}"'
                 if image:
-                    return f'<img src="{_attribute(safe)}" alt="{_attribute(token.content)}"{title_attribute}>'
+                    return f'<img src="{_attribute(safe)}" alt="{_attribute(alt)}"{title_attribute}>'
                 return f'<a href="{_attribute(safe)}" rel="noopener noreferrer"{title_attribute}>'
             case "link_close":
                 return "</a>"
