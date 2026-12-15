@@ -361,7 +361,7 @@ class _MemberScope:
 def _require_user_id(user_id: int) -> int:
     """Reject the two shapes a Discord id is never allowed to take."""
     if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
-        message = "member ids must be positive integers"
+        message = "session user ids must be positive integers"
         raise ValueError(message)
     return user_id
 
@@ -520,7 +520,9 @@ class Session:
     ) -> OpenResult:
         """Deliver and attach a child mount to this session."""
         parent = self.root if parent is None else parent
-        async with self._deliver_attachment(message_root, message_destination, parent=parent) as result:
+        async with self._deliver_attachment(
+            message_root, message_destination, parent=parent, actor_id=actor_id
+        ) as result:
             if not isinstance(result, Delivered):
                 return result
             self._attach_existing(message_root, parent=parent, actor_id=actor_id)
@@ -531,13 +533,20 @@ class Session:
 
     @asynccontextmanager
     async def _deliver_attachment(
-        self, message_root: MessageRoot, message_destination: MessageDestination, *, parent: MessageRoot
+        self,
+        message_root: MessageRoot,
+        message_destination: MessageDestination,
+        *,
+        parent: MessageRoot,
+        actor_id: int | None,
     ) -> AsyncGenerator[Delivered | Abandoned | Rejected]:
         """Own delivery until registration, handing rejected or interrupted children to cleanup.
 
         The lock serializes attachments and membership changes, but closure can invalidate
         the parent during any await. Callers that await again must recheck before registering.
         """
+        if actor_id is not None:
+            _require_user_id(actor_id)
         async with self._lifecycle_lock:
             if not self._accepts_attachment(parent):
                 yield Rejected((self.snapshot,), RejectionReason.SESSION_FINISHED)

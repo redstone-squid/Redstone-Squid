@@ -534,11 +534,13 @@ class DurableSessionRuntime:
             message = f"durable component {recipe!r} is not registered"
             raise MessageRootStateError(message)
         parent = session.root if parent is None else parent
-        async with session._deliver_attachment(message_root, message_destination, parent=parent) as result:
+        async with session._deliver_attachment(
+            message_root, message_destination, parent=parent, actor_id=actor_id
+        ) as result:
             if not isinstance(result, Delivered):
                 return result
             promoted = await self.frontend.promote(message_root, result.result)
-            if not session._accepts_attachment(parent):
+            if message_root._lifetime.closed or not session._accepts_attachment(parent):
                 return Rejected((session.snapshot,), RejectionReason.SESSION_FINISHED)
             if isinstance(promoted, NotDurable):
                 return promoted

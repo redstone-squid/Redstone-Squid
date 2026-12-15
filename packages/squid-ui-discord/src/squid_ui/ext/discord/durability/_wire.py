@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt
 
 
 class WireModel(BaseModel):
@@ -70,7 +70,7 @@ class WireSessionRoot(WireModel):
     state: WireState
     address: WireAddress
     parent_id: str | None
-    actor_id: int | None
+    actor_id: PositiveInt | None
 
 
 class WireUserScope(WireModel):
@@ -110,11 +110,11 @@ class WireSession(WireModel):
     protocol: Literal[1]
     id: str
     key: WireSessionKey
-    actor_id: int | None
+    actor_id: PositiveInt | None
     opened_at: float = Field(allow_inf_nan=False)
     expires_at: float | None = Field(allow_inf_nan=False)
     message_roots: list[WireSessionRoot]
-    members: list[Annotated[int, Field(gt=0)]]
+    members: list[PositiveInt]
     capacity: Annotated[int, Field(gt=0)] | None
     quota: Annotated[int, Field(gt=0)] | None
     domain: Annotated[str, Field(min_length=1)] | None
@@ -129,7 +129,7 @@ class WireSessionSnapshot(WireModel):
     id: str = Field(min_length=1)
     opened_at: float = Field(allow_inf_nan=False)
     key: WireSessionKey
-    actor_id: int | None = None
-    members: list[int]
-    attachment_actors: list[int] = Field(default_factory=list)
+    actor_id: PositiveInt | None = None
+    members: list[PositiveInt]
+    attachment_actors: list[PositiveInt] = Field(default_factory=list)
     durable: Literal[True] = True
