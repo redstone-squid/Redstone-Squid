@@ -1,5 +1,6 @@
 """Tests for the tokenizer shared by indexing, querying and highlighting."""
 
+from squid.core.search.domain.distance import spelling_quality
 from squid.core.search.domain.text import TextAnalysis, Token, clues, normalize_text, terms, tokenize
 
 
@@ -46,3 +47,19 @@ def test_normalization_preserves_voicing_syllables_and_original_prefixes() -> No
     name = "🤖 Cafe\u0301Door"
     (token,) = tokenize(name)
     assert token.prefix_span(name, "cafe") == (2, 7)
+
+
+def test_spelling_scores_reward_plausible_typos_within_the_edit_budget() -> None:
+    assert spelling_quality("piston", "piston") == 1
+    assert spelling_quality("pisston", "piston") > spelling_quality("pitson", "piston")
+    assert (
+        spelling_quality("pitson", "piston")
+        > spelling_quality("puston", "piston")
+        > spelling_quality("pxston", "piston")
+    )
+    assert spelling_quality("seam", "seamless") > 0
+    assert spelling_quality("form", "from") > 0
+    assert spelling_quality("pistonnn", "piston") > 0
+    assert (
+        spelling_quality("piist", "piston") == spelling_quality("3x3", "3x4") == spelling_quality("活塞门", "活塞") == 0
+    )
