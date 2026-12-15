@@ -9,7 +9,8 @@ from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from enum import StrEnum
 from string import Formatter
 from string.templatelib import Template
@@ -62,17 +63,41 @@ def localization_scope(localization: Localization) -> Generator[None]:
         _CURRENT_LOCALIZATION.reset(token)
 
 
-@dataclass(frozen=True, slots=True)
+def _binding_key(value: object) -> tuple[object, ...]:
+    # Fluent distinguishes True from 1, signed zero, and local representations
+    # of the same instant. Python's numeric and datetime equality erase these.
+    if isinstance(value, NumberExpression | DateTimeExpression):
+        return type(value), _binding_key(value.value), value.options
+    if isinstance(value, datetime):
+        return type(value), value.replace(tzinfo=None), value.fold, value.tzinfo
+    if isinstance(value, float):
+        return type(value), value.hex()
+    if isinstance(value, Decimal):
+        return type(value), value.as_tuple()
+    return type(value), value
+
+
+@dataclass(frozen=True, slots=True, eq=False)
 class _Translation:
     declaration: Declaration
     bindings: Mapping[str, object]
     markdown: bool
     selected_attribute: str | None = None
 
+    def _identity(self) -> tuple[object, ...]:
+        # Bindings always follow the declaration's slot order.
+        values = tuple(_binding_key(value) for value in self.bindings.values())
+        return self.declaration, values, self.markdown, self.selected_attribute
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, _Translation):
+            return NotImplemented
+        return self._identity() == other._identity()
+
     @override
     def __hash__(self) -> int:
-        # Mapping equality ignores order. Mutable captured values remain unhashable.
-        return hash((self.declaration, frozenset(self.bindings.items()), self.markdown, self.selected_attribute))
+        return hash(self._identity())
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,7 +130,8 @@ class _Mention:
 
 @dataclass(frozen=True, slots=True)
 class _Timestamp:
-    instant: datetime
+    iso: str
+    unix: int
     style: Literal["t", "T", "d", "D", "f", "F", "R"]
 
 
@@ -204,12 +230,13 @@ class Text:
     def has_comparable_bindings(self) -> bool:
         """Whether equality of two such texts implies equal resolution in the same catalog.
 
-        Translations can defer conversion of live values. Booleans and floats also compare
-        equal to some integers despite having distinct Fluent representations.
+        Translations can defer conversion of live values, including custom timezones.
         """
 
         def stable(value: object) -> bool:
-            return type(value) in (str, int, type(None)) or (type(value) is Text and value.has_comparable_bindings())
+            return type(value) in (str, int, bool, float, Decimal, date, type(None)) or (
+                type(value) is Text and value.has_comparable_bindings()
+            )
 
         for part in self._parts:
             match part:
@@ -231,8 +258,9 @@ class Text:
                     pass
                 case _DiscordMarkup(content=content) if type(content) is str:
                     pass
+                case _Timestamp():
+                    pass
                 case _:
-                    # In particular a timestamp's user-defined tzinfo can change its offset.
                     return False
         return True
 
@@ -363,7 +391,7 @@ def _translate(template: Template | str, key: str | None, *, markdown: bool) -> 
             )
         if captured.conversion:
             value = Formatter().convert_field(value, captured.conversion)
-        if slot.name in bindings and bindings[slot.name] is not value and bindings[slot.name] != value:
+        if slot.name in bindings and _binding_key(bindings[slot.name]) != _binding_key(value):
             msg = f"Conflicting captured values for {slot.name}"
             raise DeclarationError(msg)
         bindings[slot.name] = value
@@ -469,8 +497,8 @@ def resolve_text(value: TextLike, localization: Localization) -> _Document:
                 nodes.append(
                     tree.Node(
                         "timestamp",
-                        part.instant.isoformat(),
-                        attrs=(("unix", str(unix_seconds(part.instant))), ("style", part.style)),
+                        part.iso,
+                        attrs=(("unix", str(part.unix)), ("style", part.style)),
                     )
                 )
     return _Document(tuple(nodes))
@@ -578,4 +606,4 @@ def timestamp_text(instant: datetime, *, style: Literal["t", "T", "d", "D", "f",
     if style not in ("t", "T", "d", "D", "f", "F", "R"):
         msg = "Unknown timestamp style"
         raise ValueError(msg)
-    return Text._from_parts((_Timestamp(instant, style),))
+    return Text._from_parts((_Timestamp(instant.isoformat(), unix_seconds(instant), style),))

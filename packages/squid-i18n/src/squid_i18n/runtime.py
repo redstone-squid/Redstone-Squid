@@ -3,7 +3,7 @@
 import logging
 import re
 from collections.abc import Sequence
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from functools import lru_cache
 from typing import Self, override
@@ -133,7 +133,13 @@ def _arguments(message: text._Translation, localization: text.Localization) -> d
             zone = options.get("timeZone")
             if isinstance(zone, str):
                 options["timeZone"] = ZoneInfo(zone)
-            args[name] = fluent_date(value.value, **options)
+            instant = value.value
+            if isinstance(instant, datetime) and instant.fold:
+                # Fluent rebuilds datetimes without the fold bit. Keep the second
+                # occurrence of a repeated hour by converting the instant first.
+                options.setdefault("timeZone", instant.tzinfo)
+                instant = instant.astimezone(UTC)
+            args[name] = fluent_date(instant, **options)
         elif isinstance(value, text.TextValue | datetime):
             resolved = text.resolve_text(text._capture(value), localization)
             args[name] = _SafeText(resolved.plain(), (tree.Node("sequence", children=resolved.nodes),))
