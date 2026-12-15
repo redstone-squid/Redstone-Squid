@@ -90,7 +90,7 @@ class FragmentContract[PayloadT]:
         if (
             not self.units
             or (self.anchors and len(self.anchors) != len(self.units))
-            or self.legal_ends != tuple(sorted(set(self.legal_ends)))
+            or any(left >= right for left, right in pairwise(self.legal_ends))
             or (not self.legal_ends or self.legal_ends[0] < 1 or self.legal_ends[-1] != len(self.units))
         ):
             message = "fragment contract needs ordered legal ends covering every unit"

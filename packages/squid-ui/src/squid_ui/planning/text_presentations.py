@@ -1,7 +1,9 @@
 """Resolve source-referenced text, preserving provenance through composition."""
 
-from bisect import bisect_right
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
+from itertools import groupby
+from operator import itemgetter
 from typing import Literal
 
 from squid_i18n import tree
@@ -43,48 +45,75 @@ class UnsupportedText:
     operation: Literal["shorten"] = "shorten"
 
 
-_SHORTENABLE = frozenset({"text", "sequence", "inline", "strong", "em", "s", "code_inline", "softbreak", "hardbreak"})
+_SHORTENABLE = frozenset(
+    {"text", "sequence", "inline", "strong", "em", "s", "code_inline", "softbreak", "hardbreak", "link"}
+)
+_SUPPORTED = _SHORTENABLE | {"mention", "emoji", "timestamp", "discord_markup"}
 
 
 def _unsupported(nodes: tuple[tree.Node, ...]) -> str | None:
     for node in nodes:
-        if node.kind not in _SHORTENABLE | {"link", "mention", "emoji", "timestamp", "discord_markup"}:
+        if node.kind not in _SUPPORTED:
             return node.kind
         if found := _unsupported(node.children):
             return found
     return None
 
 
-def text_ends(nodes: tuple[tree.Node, ...]) -> tuple[int, ...]:
-    """Legal visible-text cuts, keeping entity leaves and other opaque nodes intact."""
-    ends: list[int] = []
+def text_cuts(nodes: tuple[tree.Node, ...], limit: int, keep: Literal["head", "tail"] = "head") -> Iterator[range]:
+    """Yield runs of positive lengths that can be kept without splitting an entity."""
     offset = 0
-    for node in nodes:
-        length = len(tree.plain(node))
-        if node.kind in _SHORTENABLE | {"link"}:
-            cuts = text_ends(node.children) if node.children else tuple(range(1, length + 1))
-            ends.extend(offset + end for end in cuts)
-        elif length:
-            ends.append(offset + length)
-        offset += length
-    return tuple(ends)
+
+    def visit(items: tuple[tree.Node, ...]) -> Iterator[range]:
+        nonlocal offset
+        for node in items if keep == "head" else reversed(items):
+            if offset >= limit:
+                return
+            if node.children and node.kind in _SHORTENABLE:
+                yield from visit(node.children)
+                continue
+            start = offset
+            offset += len(tree.plain(node))
+            if offset == start:
+                continue
+            if node.kind in _SHORTENABLE:
+                yield range(start + 1, min(offset, limit) + 1)
+            elif offset <= limit:
+                yield range(offset, offset + 1)
+
+    return visit(nodes)
+
+
+def retained_length(nodes: tuple[tree.Node, ...], limit: int, keep: Literal["head", "tail"]) -> int:
+    return max((cuts[-1] for cuts in text_cuts(nodes, limit, keep)), default=0)
 
 
 def text_fragments(nodes: tuple[tree.Node, ...], size: int) -> tuple[tuple[tree.Node, ...], ...]:
-    """Split near the requested size; an indivisible entity may exceed it."""
-    ends = text_ends(nodes)
-    if not ends:
-        return (nodes,)
-    fragments: list[tuple[tree.Node, ...]] = []
-    start = 0
-    while start < ends[-1]:
-        index = bisect_right(ends, start + size) - 1
-        end = ends[max(0, index)]
-        if end <= start:
-            end = ends[bisect_right(ends, start)]
-        fragments.append(slice_text(nodes, start, end))
-        start = end
-    return tuple(fragments)
+    """Split near the requested size, carrying open styles across fragment boundaries."""
+    size = max(1, size)
+    fragment = used = 0
+
+    def parts(items: tuple[tree.Node, ...]) -> Iterator[tuple[int, tree.Node]]:
+        nonlocal fragment, used
+        for node in items:
+            if node.children and node.kind in _SHORTENABLE:
+                for index, group in groupby(parts(node.children), key=itemgetter(0)):
+                    children = tuple(child for _, child in group)
+                    yield index, replace(node, children=children)
+                continue
+            length = len(tree.plain(node))
+            start = 0
+            while start < length:
+                opaque = node.kind not in _SHORTENABLE
+                if used >= size or (opaque and used and used + length > size):
+                    fragment += 1
+                    used = 0
+                end = length if opaque else min(length, start + size - used)
+                used += end - start
+                yield fragment, node if start == 0 and end == length else replace(node, content=node.content[start:end])
+                start = end
+
+    return tuple(tuple(node for _, node in group) for _, group in groupby(parts(nodes), key=itemgetter(0))) or (nodes,)
 
 
 def join_text(left: tuple[tree.Node, ...], right: tuple[tree.Node, ...]) -> tuple[tree.Node, ...]:
@@ -92,7 +121,7 @@ def join_text(left: tuple[tree.Node, ...], right: tuple[tree.Node, ...]) -> tupl
     if not left or not right:
         return (*left, *right)
     a, b = left[-1], right[0]
-    if a.kind in _SHORTENABLE | {"link"} and replace(a, children=(), content="") == replace(b, children=(), content=""):
+    if a.kind in _SHORTENABLE and replace(a, children=(), content="") == replace(b, children=(), content=""):
         if a.children and b.children:
             merged = replace(a, children=join_text(a.children, b.children))
         elif a.kind in ("text", "code_inline"):
@@ -108,6 +137,8 @@ def slice_text(nodes: tuple[tree.Node, ...], start: int, end: int) -> tuple[tree
     result: list[tree.Node] = []
     offset = 0
     for node in nodes:
+        if offset >= end:
+            break
         length = len(tree.plain(node))
         left, right = max(0, start - offset), min(length, end - offset)
         if left < right:
@@ -151,11 +182,11 @@ def resolve_presentation_text[RenderTargetT, ContextT](
         if isinstance(part, Shortening) and length > part.max_chars:
             if feature := _unsupported(nodes):
                 return UnsupportedText(checked.source.resolve(part.source), feature)
-            ends = (0, *text_ends(nodes))
+            retained = retained_length(nodes, part.max_chars, part.keep)
             if part.keep == "head":
-                end = max(end for end in ends if end <= part.max_chars)
+                end = retained
             else:
-                start = min(end for end in ends if end >= length - part.max_chars)
+                start = length - retained
             nodes = slice_text(nodes, start, end)
         fragments.append(ResolvedFragment(reference, nodes, start, end, length))
     return ResolvedText(presentation, tuple(fragments))

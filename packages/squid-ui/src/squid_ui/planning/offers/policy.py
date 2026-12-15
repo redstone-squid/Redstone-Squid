@@ -3,6 +3,7 @@
 from bisect import bisect_right
 from dataclasses import dataclass, replace
 from functools import cached_property
+from itertools import chain
 from types import EllipsisType
 from typing import Literal
 
@@ -31,7 +32,7 @@ from squid_ui.planning.realizations import (
 )
 from squid_ui.planning.text_presentations import (
     _unsupported,
-    text_ends,
+    text_cuts,
 )
 from squid_ui.target_types import Axis
 
@@ -177,10 +178,11 @@ class OfferScope[RenderTargetT]:
         if length <= min(capacity, threshold):
             return offer
         self.context.work.consume(length)
-        ends = text_ends(payload.nodes)
+        cuts = tuple(text_cuts(payload.nodes, length))
+        ends = cuts[0] if len(cuts) == 1 else tuple(chain.from_iterable(cuts))
         if payload.role == "code":
             plain = "".join(tree.plain(node) for node in payload.nodes)
-            legal = set(ends)
+            legal = ends if isinstance(ends, range) else set(ends)
             step, gap = max(1, min(256, capacity // 8)), max(1, capacity // 64)
             breaks: list[int] = []
             last = start = 0
@@ -220,7 +222,9 @@ class OfferScope[RenderTargetT]:
             )
         return replace(
             offer,
-            fragments=FragmentContract[Realization]((source,) * length, ends, payload.fragment, continuations=True),
+            fragments=FragmentContract[Realization](
+                (source,) * length, tuple(ends), payload.fragment, continuations=True
+            ),
         )
 
     def text_offers(
@@ -255,11 +259,8 @@ class OfferScope[RenderTargetT]:
         )
         upper = min(length - 1, max(0, cap - 1))
         context.work.consume(length + max(0, upper + 1))
-        cuts = (0, *text_ends(payload.nodes))
-        retained_lengths = sorted(
-            {retained for end in cuts if (retained := end if permission == "head" else length - end) <= upper},
-            reverse=True,
-        )
+        cuts = tuple(text_cuts(payload.nodes, upper, permission))
+        retained_lengths = chain.from_iterable(reversed(run) for run in reversed(cuts))
         return (
             replace(full, preference_priority=priority),
             *(
@@ -273,7 +274,7 @@ class OfferScope[RenderTargetT]:
                     region=None,
                     preference_priority=priority,
                 )
-                for retained in retained_lengths
+                for retained in chain(retained_lengths, (0,))
                 for operation in (Shortening(occurrence.reference, retained, permission),)
             ),
             replace(

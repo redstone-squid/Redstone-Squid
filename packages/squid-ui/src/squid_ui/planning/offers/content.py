@@ -70,8 +70,8 @@ from squid_ui.planning.text_presentations import (
     UnsupportedText,
     _unsupported,
     resolve_presentation_text,
+    retained_length,
     slice_text,
-    text_ends,
     text_fragments,
 )
 
@@ -245,9 +245,7 @@ def _shortened_items(
         if length <= budget or _unsupported(item.nodes):
             shortened.append(item)
             continue
-        retained = max(
-            kept for end in (0, *text_ends(item.nodes)) if (kept := end if keep == "head" else length - end) <= budget
-        )
+        retained = retained_length(item.nodes, budget, keep)
         marker = (tree.literal("…"),)
         nodes = (
             (*slice_text(item.nodes, 0, retained), *marker)
