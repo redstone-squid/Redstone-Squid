@@ -347,7 +347,8 @@ def audit_items(
     seen_ids: dict[str, Path] = {}
     components = 0
 
-    for item, path in _walk(items):
+    for wrapped, path in _walk(items):
+        item = _native_item(wrapped)
         components += 1
         _audit_custom_id(item, path, limits.components, seen_ids, violations)
         match item:
@@ -450,6 +451,13 @@ def select_problem(item: BaseSelect, limits: ComponentLimits) -> str | None:
     return limits.selection_problem(item.min_values, item.max_values, len(getattr(item, "default_values", ())))
 
 
+def _native_item(item: discord.ui.Item[Any]) -> discord.ui.Item[Any]:
+    """DynamicItem delegates serialization to its inner control."""
+    while isinstance(item, discord.ui.DynamicItem):
+        item = item.item
+    return item
+
+
 def _audit_control(item: discord.ui.Button | BaseSelect, path: Path, limits: ComponentLimits) -> Iterator[Violation]:
     def overflow(name: str, used: int, maximum: int) -> Violation:
         code = _CONTROL_CODES[name]
@@ -547,7 +555,7 @@ def _audit_section(section: discord.ui.Section, path: Path, limits: V2Limits, vi
 
 
 def _audit_row(row: discord.ui.ActionRow, path: Path, limits: ComponentLimits, violations: list[Violation]) -> None:
-    buttons = [child for child in row.children if isinstance(child, discord.ui.Button)]
+    buttons = [child for child in row.children if isinstance(_native_item(child), discord.ui.Button)]
     if len(buttons) > limits.row_buttons:
         violations.append(
             Violation(
@@ -676,7 +684,7 @@ def _audit_embed(embed: discord.Embed, index: int, limits: ClassicLimits, proble
 
 def _audit_view(view: discord.ui.View, rows: dict[int, list[int]], limits: ClassicLimits) -> list[str]:
     problems: list[str] = []
-    children = list(view.children)
+    children = [_native_item(child) for child in view.children]
     if len(children) > limits.controls:
         problems.append(f"{len(children)} view children exceed {limits.controls}")
 
