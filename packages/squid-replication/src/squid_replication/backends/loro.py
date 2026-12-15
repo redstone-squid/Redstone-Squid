@@ -12,13 +12,14 @@ LoroTextEngine is a separate, standalone adapter used for backend comparison tes
 import base64
 import binascii
 import json
+import re
 import secrets
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from importlib.metadata import version as distribution_version
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, TypeGuard, cast
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError, field_validator
 
@@ -48,6 +49,7 @@ _MAX_PATH_BYTES = 512
 _MAX_ROOTS = 256
 _MAX_CONTAINER_ITEMS = 100_000
 _MAX_SNAPSHOT_BYTES = 8_388_608
+_UUID = re.compile(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")
 _ROOT_PREFIX = "$squid$"
 _OPERATION_FIELDS = {
     "increment": frozenset({"value"}),
@@ -244,12 +246,6 @@ class _LoroOperationWire(BaseModel):
     path: str
     data: dict[str, JsonValue]
 
-    @field_validator("id")
-    @classmethod
-    def valid_identity(cls, value: str) -> str:
-        uuid.UUID(value)
-        return value
-
     @field_validator("path")
     @classmethod
     def bounded_path(cls, value: str) -> str:
@@ -332,14 +328,14 @@ def _immutable_json_object(value: Mapping[str, object]) -> Mapping[str, Any]:
 def _token_operations_valid(operations: tuple[LoroOperation, ...]) -> bool:
     if len(operations) > _MAX_OPERATIONS:
         return False
+    seen: set[str] = set()
     for operation in operations:
         required = _OPERATION_FIELDS.get(operation.kind)
         if required is None or not required <= operation.data.keys():
             return False
-        try:
-            uuid.UUID(operation.identity)
-        except AttributeError, TypeError, ValueError:
+        if not _valid_uuid(operation.identity) or operation.identity in seen:
             return False
+        seen.add(operation.identity)
         if not isinstance(operation.path, str) or len(operation.path.encode()) > _MAX_PATH_BYTES:
             return False
         data = operation.data
@@ -347,11 +343,9 @@ def _token_operations_valid(operations: tuple[LoroOperation, ...]) -> bool:
             return False
         if operation.kind in {"add", "remove", "restore"} and not isinstance(data["value"], str):
             return False
-        if operation.kind in {"remove", "restore"} and (
-            not isinstance(data["tags"], tuple | list) or any(not isinstance(tag, str) for tag in data["tags"])
-        ):
+        if operation.kind in {"remove", "restore"} and not _valid_tags(data["tags"]):
             return False
-        if operation.kind == "restore" and not isinstance(data["undoes"], str):
+        if operation.kind == "restore" and not _valid_uuid(data["undoes"]):
             return False
         if operation.kind == "text_insert" and (not _valid_index(data["index"]) or not isinstance(data["value"], str)):
             return False
@@ -391,19 +385,22 @@ def _valid_index(value: object) -> bool:
     return not isinstance(value, bool) and isinstance(value, int) and value >= 0
 
 
-def _valid_uuid(value: object) -> bool:
-    if not isinstance(value, str):
-        return False
-    try:
-        uuid.UUID(value)
-    except ValueError:
-        return False
-    return True
+def _valid_uuid(value: object) -> TypeGuard[str]:
+    return isinstance(value, str) and _UUID.fullmatch(value) is not None
+
+
+def _valid_tags(value: object) -> TypeGuard[list[str] | tuple[str, ...]]:
+    return (
+        isinstance(value, list | tuple)
+        and 0 < len(value) <= _MAX_CONTAINER_ITEMS
+        and all(_valid_uuid(tag) for tag in value)
+        and len(set(value)) == len(value)
+    )
 
 
 def _valid_items(value: object) -> bool:
     return isinstance(value, tuple | list) and all(
-        isinstance(item, tuple | list) and len(item) == 3 and _valid_uuid(item[0]) and isinstance(item[1], str)
+        isinstance(item, tuple | list) and len(item) == 3 and _valid_uuid(item[0]) and _valid_uuid(item[1])
         for item in value
     )
 
@@ -643,7 +640,7 @@ class LoroDocumentBranch:
             if container is None:
                 return
             live = _visible_additions(_map_contents(container.get_value()))
-            tags = tuple(tag for tag, value in live.items() if value == data["value"])
+            tags = tuple(sorted(tag for tag, value in live.items() if value == data["value"]))
             if not tags:
                 return
             kind = "remove"
@@ -1079,22 +1076,44 @@ def _tree_snapshot(tree: Any, path: str) -> ReplicatedTreeSnapshot:
 
 def _visible_additions(entries: Mapping[str, LoroValue]) -> dict[str, str]:
     """Index live add tags so a discard never claims an earlier removal's tags."""
-    cancelled = {
-        removal
-        for key, value in entries.items()
-        if key.startswith("u:") and isinstance(value, dict) and isinstance(removal := value.get("removal"), str)
-    }
-    removed: set[str] = set()
+    if len(entries) > _MAX_CONTAINER_ITEMS:
+        message = "Loro set exceeds the marker limit"
+        raise ValueError(message)
+    additions: dict[str, str] = {}
+    removals: dict[str, list[str] | tuple[str, ...]] = {}
+    cancelled: set[str] = set()
     for key, value in entries.items():
-        if not key.startswith("r:") or key[2:] in cancelled:
+        kind, _, identity = key.partition(":")
+        if kind not in {"a", "r", "u"} or not _valid_uuid(identity):
+            message = "Loro set contains a malformed marker"
+            raise TypeError(message)
+        if kind == "a":
+            if not isinstance(value, str):
+                message = "Loro set contains a malformed addition"
+                raise TypeError(message)
+            additions[identity] = value
             continue
-        if isinstance(value, dict) and isinstance(tags := value.get("tags"), list | tuple):
-            removed.update(tag for tag in tags if isinstance(tag, str))
-    return {
-        key[2:]: value
-        for key, value in entries.items()
-        if key.startswith("a:") and key[2:] not in removed and isinstance(value, str)
-    }
+        if (
+            not isinstance(value, dict)
+            or not isinstance(item := value.get("value"), str)
+            or not _valid_tags(tags := value.get("tags"))
+            or any(entries.get(f"a:{tag}") != item for tag in tags)
+        ):
+            message = "Loro set marker does not match its additions"
+            raise TypeError(message)
+        if kind == "r":
+            removals[identity] = tags
+        else:
+            removal = value.get("removal")
+            if not _valid_uuid(removal) or entries.get(f"r:{removal}") != {"value": item, "tags": tags}:
+                message = "Loro set restoration does not match its removal"
+                raise TypeError(message)
+            cancelled.add(removal)
+    for removal, tags in removals.items():
+        if removal not in cancelled:
+            for tag in tags:
+                additions.pop(tag, None)
+    return additions
 
 
 @dataclass(frozen=True, slots=True)
