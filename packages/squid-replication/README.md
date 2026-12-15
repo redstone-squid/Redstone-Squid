@@ -58,8 +58,9 @@ opaque value used by `export_since(version)` for incremental transfers.
 or a Loro `import_update()` needs earlier changes. Retry the import after delivering the missing
 updates, or resync from the receiver's version. When the history is too old, Loro
 sends a checkpoint. It can replace an older replica only if it includes all its
-changes and that replica has no live history leases. Acknowledge delivery on the
-sender only after success. Later commits stay queued.
+changes and that replica has no live history leases. If peers diverged before
+compaction, reconcile against an archived copy with the missing history.
+Acknowledge delivery only after success. Later commits stay queued.
 
 ```python
 resync = document.prepare_resync(peer_version)

@@ -1176,20 +1176,10 @@ class LoroEngine:
             raise ValueError(message)
         before = self.version()
         branch = self.doc.fork()
-        replacement = None
         try:
-            status = branch.import_(update)
-            if status.pending is not None and not self._retentions:
-                # A shallow snapshot lacks the intermediate operations needed
-                # to merge into an older peer. Replace only a covered prefix.
-                meta = self.doc.decode_import_blob_meta(update, check_checksum=True)
-                if meta.mode == self.module.EncodedBlobMode.ShallowSnapshot:
-                    checkpoint = self.module.LoroDoc()
-                    checkpoint.peer_id = self.peer_id
-                    restored = checkpoint.import_(update)
-                    if restored.pending is None and checkpoint.oplog_vv.includes_vv(self.doc.oplog_vv):
-                        branch = replacement = checkpoint
-                        status = restored
+            replacement = self._merge_remote(branch, update)
+            if replacement is not None:
+                branch = replacement
             _snapshot(branch, self.root_types)
         except (AssertionError, TypeError, ValueError) as error:
             message = "Loro update contains invalid replicated state"
@@ -1199,12 +1189,31 @@ class LoroEngine:
                 message = "Loro update bytes are corrupt or incompatible"
                 raise ReplicationCorruptUpdateError(message) from error
             raise
-        if status.pending is not None:
-            # A pending update would live only on this disposable fork. Refuse
-            # the whole envelope so its ID stays retryable after a resync.
-            message = "Loro update requires earlier changes from the sender"
-            raise ReplicationResyncRequiredError(message)
         return LoroDocumentPrepared(None, update, before, branch.oplog_frontiers.encode(), (), replacement)
+
+    def _merge_remote(self, branch: LoroDoc, update: bytes) -> LoroDoc | None:
+        """Merge into a disposable branch or return a covering checkpoint."""
+        try:
+            if branch.import_(update).pending is None:
+                return None
+        except BaseException as error:
+            # Loro 1.17 reports missing history on a compacted receiver as
+            # an untyped native error instead of returning pending ranges.
+            if type(error) is not BaseException or "not included in the shallow history" not in str(error):
+                raise
+
+        meta = self.doc.decode_import_blob_meta(update, check_checksum=True)
+        if not self._retentions and meta.mode in (
+            self.module.EncodedBlobMode.Snapshot,
+            self.module.EncodedBlobMode.ShallowSnapshot,
+        ):
+            checkpoint = self.module.LoroDoc()
+            checkpoint.peer_id = self.peer_id
+            restored = checkpoint.import_(update)
+            if restored.pending is None and checkpoint.oplog_vv.includes_vv(self.doc.oplog_vv):
+                return checkpoint
+        message = "Loro update needs missing dependencies or a checkpoint covering all local changes"
+        raise ReplicationResyncRequiredError(message)
 
     def export_since(self, version: object | None = None) -> bytes:
         if version is not None and not isinstance(version, bytes):
@@ -1636,7 +1645,9 @@ class LoroEngine:
                 message = "a retained Loro token no longer has available history"
                 raise ReplicationBackendIntegrityError(message)
             target = target.intersection(retained)
-        frontiers = target.get_frontiers()
+        # Version vectors include superseded peer heads. Only the causal
+        # frontier should constrain the history that survives compaction.
+        frontiers = self.doc.vv_to_frontiers(target)
         try:
             snapshot = self.doc.export(self.module.ExportMode.ShallowSnapshot(frontiers))
             compacted = self.module.LoroDoc()
