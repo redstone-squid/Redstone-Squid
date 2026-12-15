@@ -71,6 +71,8 @@ class MessageRootScheduler(Scheduler):
     ``follow`` connects changes on a topic bus to the same queue. Repeated requests for
     one queued root share a refresh. A change during that refresh schedules one more pass,
     so the latest state is not lost while different roots can refresh concurrently.
+    Sessions own their mounts. Keep a reference to standalone mounts while they need
+    updates, since the scheduler holds them weakly until delivery.
 
     Args:
         bus: Optional process-local bus for external topic dependencies. Reactive objects
@@ -110,12 +112,11 @@ class MessageRootScheduler(Scheduler):
         self.clock = clock
         self.max_causal_links = max_causal_links
         self._monotonic = monotonic
-        self._queue: asyncio.Queue[AnyMessageRoot] = asyncio.Queue()
-        self._queued: set[AnyMessageRoot] = set()
+        self._queue: asyncio.Queue[weakref.ReferenceType[AnyMessageRoot]] = asyncio.Queue()
+        self._queued: weakref.WeakKeyDictionary[AnyMessageRoot, _Causes] = weakref.WeakKeyDictionary()
         self._in_flight: set[AnyMessageRoot] = set()
-        self._redeliver: set[AnyMessageRoot] = set()
-        self._queued_causes: weakref.WeakKeyDictionary[AnyMessageRoot, _Causes] = weakref.WeakKeyDictionary()
-        self._redelivery_causes: weakref.WeakKeyDictionary[AnyMessageRoot, _Causes] = weakref.WeakKeyDictionary()
+        self._redeliver: dict[AnyMessageRoot, _Causes] = {}
+        self._drained_or_stopped = asyncio.Event()
         self._watched: weakref.WeakSet[AnyMessageRoot] = weakref.WeakSet()
         self._running = False
         self._scheduled = 0
@@ -178,20 +179,13 @@ class MessageRootScheduler(Scheduler):
         link = self.profiler.capture_link()
         if message_root in self._in_flight:
             self._coalesced += 1
-            self._redelivery_causes.setdefault(message_root, _Causes()).add(
-                triggered, link, max_links=self.max_causal_links
-            )
-            self._redeliver.add(message_root)
-            return
-        if message_root in self._queued:
+            causes = self._redeliver.setdefault(message_root, _Causes())
+        elif (causes := self._queued.get(message_root)) is not None:
             self._coalesced += 1
-            self._queued_causes.setdefault(message_root, _Causes()).add(
-                triggered, link, max_links=self.max_causal_links
-            )
-            return
-        self._queued_causes.setdefault(message_root, _Causes()).add(triggered, link, max_links=self.max_causal_links)
-        self._queued.add(message_root)
-        self._queue.put_nowait(message_root)
+        else:
+            causes = self._queued[message_root] = _Causes()
+            self._queue.put_nowait(weakref.ref(message_root))
+        causes.add(triggered, link, max_links=self.max_causal_links)
 
     def snapshot(self) -> MessageRootSchedulerSnapshot:
         """Return queue depth, coalescing, and refresh status diagnostics."""
@@ -213,12 +207,12 @@ class MessageRootScheduler(Scheduler):
         A stopped scheduler with pending work raises instead of waiting without workers.
         A stopped, empty scheduler returns immediately.
         """
-        if not self._running:
-            if self._queued or self._in_flight:
+        while self._in_flight or any(not root.finished for root in self._queued):
+            if not self._running:
                 message = "cannot wait for a stopped scheduler with pending work"
                 raise RuntimeError(message)
-            return
-        await self._queue.join()
+            self._drained_or_stopped.clear()
+            await self._drained_or_stopped.wait()
 
     def follow(self, message_root: AnyMessageRoot, *addresses: DependencyAddress) -> Callable[[], None]:
         """Refresh ``message_root`` when a dependency changes; return an unfollow callback.
@@ -283,61 +277,65 @@ class MessageRootScheduler(Scheduler):
                 tasks.start_soon(self._sweep)
         finally:
             self._running = False
+            self._drained_or_stopped.set()
 
     async def _worker(self) -> None:
         while True:
-            message_root = await self._queue.get()
-            self._queued.discard(message_root)
-            self._in_flight.add(message_root)
-            causes = self._queued_causes.pop(message_root, _Causes())
-            cancelled = False
+            reference = await self._queue.get()
+            message_root = reference()
             try:
-                delivery_started = self._monotonic()
-                trace_started = causes.first_triggered if causes.first_triggered is not None else delivery_started
-                with self.profiler.operation(
-                    OperationKind.SCHEDULER_DELIVERY,
-                    name="refresh",
-                    links=causes.links,
-                    started=trace_started,
-                ) as operation:
-                    operation.record_span(
-                        "queue_wait",
-                        max(0.0, delivery_started - trace_started),
-                        attributes={"triggers": causes.triggers, "cause_links_omitted": causes.omitted_links},
-                    )
-                    operation.increment("scheduler.triggers", causes.triggers)
-                    operation.increment("scheduler.coalesced", max(0, causes.triggers - 1))
-                    operation.increment("scheduler.cause_links_omitted", causes.omitted_links)
-                    link = self.profiler.capture_link()
-                    try:
-                        status = await message_root.refresh(links=() if link is None else (link,), reuse_committed=True)
-                        if status is PresentationStatus.UNCHANGED:
-                            self._unchanged += 1
-                    finally:
-                        if causes.last_triggered is not None:
-                            operation.record_span("freshness", max(0.0, self._monotonic() - causes.last_triggered))
-                    self._delivered += 1
-            except Exception:
-                self._failed += 1
-                logger.exception("mount refresh failed for %s", message_root.id)
-            except anyio.get_cancelled_exc_class():
-                cancelled = True
-                raise
+                if message_root is None:
+                    continue
+                causes = self._queued.pop(message_root)
+                if message_root.finished:
+                    continue
+                self._in_flight.add(message_root)
+                try:
+                    await self._deliver(message_root, causes)
+                finally:
+                    self._in_flight.remove(message_root)
+                    # Preserve a new request even if cancellation interrupted this refresh.
+                    pending = self._redeliver.pop(message_root, None)
+                    if pending is not None and not message_root.finished:
+                        self._queued[message_root] = pending
+                        self._queue.put_nowait(reference)
             finally:
-                self._in_flight.discard(message_root)
-                if cancelled:
-                    self._redeliver.discard(message_root)
-                    self._redelivery_causes.pop(message_root, None)
-                elif message_root in self._redeliver:
-                    self._redeliver.discard(message_root)
-                    causes = self._redelivery_causes.pop(message_root, _Causes())
-                    if not message_root.finished:
-                        self._queued_causes[message_root] = causes
-                        self._queued.add(message_root)
-                        self._queue.put_nowait(message_root)
                 self._queue.task_done()
+                if not self._in_flight and self._queue.empty():
+                    self._drained_or_stopped.set()
                 # An idle worker may wait indefinitely for the next root.
                 del message_root
+
+    async def _deliver(self, message_root: AnyMessageRoot, causes: _Causes) -> None:
+        try:
+            delivery_started = self._monotonic()
+            trace_started = causes.first_triggered if causes.first_triggered is not None else delivery_started
+            with self.profiler.operation(
+                OperationKind.SCHEDULER_DELIVERY,
+                name="refresh",
+                links=causes.links,
+                started=trace_started,
+            ) as operation:
+                operation.record_span(
+                    "queue_wait",
+                    max(0.0, delivery_started - trace_started),
+                    attributes={"triggers": causes.triggers, "cause_links_omitted": causes.omitted_links},
+                )
+                operation.increment("scheduler.triggers", causes.triggers)
+                operation.increment("scheduler.coalesced", max(0, causes.triggers - 1))
+                operation.increment("scheduler.cause_links_omitted", causes.omitted_links)
+                link = self.profiler.capture_link()
+                try:
+                    status = await message_root.refresh(links=() if link is None else (link,), reuse_committed=True)
+                    if status is PresentationStatus.UNCHANGED:
+                        self._unchanged += 1
+                finally:
+                    if causes.last_triggered is not None:
+                        operation.record_span("freshness", max(0.0, self._monotonic() - causes.last_triggered))
+                self._delivered += 1
+        except Exception:
+            self._failed += 1
+            logger.exception("mount refresh failed for %s", message_root.id)
 
     async def _sweep(self) -> None:
         while True:
