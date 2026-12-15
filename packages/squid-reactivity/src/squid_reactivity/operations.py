@@ -1,9 +1,15 @@
 """Start asynchronous work explicitly and observe its progress and outcome.
 
-An operation definition is reusable; each start() creates a separate execution.
-Awaiting that execution runs or joins its loader in the caller's task. Progress and
-terminal outcomes notify dependent consumers. An execution can open a causally linked
-transaction through start_transaction() to publish changes to reactive models.
+    @operation       _OperationDescriptor binds one OperationDefinition per instance.
+    start()          Each call creates a pending OperationExecution with its own ID.
+    await execution  The first caller runs the loader. Others join its Completion.
+
+ProgressReporter updates the execution. A Signal lets consumers follow
+progress and the final outcome. The loader runs untracked, so a resource
+awaiting the execution can track its outcome without inheriting its inputs.
+
+OperationContext identifies the execution as the cause of changes published
+through execution.start_transaction().
 """
 
 import asyncio
@@ -29,31 +35,102 @@ from squid_reactivity.transactions._events import emit_async_event
 from squid_reactivity.transactions._snapshots import OperationEventSnapshot
 
 
-@dataclass(frozen=True, slots=True)
-class OperationContext:
-    """Identify an execution and the transaction or event that caused it."""
+def operation[OwnerT, ValueT, ProgressT](
+    *, initial: ProgressT
+) -> Callable[
+    [Callable[[OwnerT, ProgressReporter[ProgressT]], Awaitable[ValueT]]],
+    _OperationDescriptor[OwnerT, ValueT, ProgressT],
+]:
+    """Declare an asynchronous operation with an initial progress value.
 
-    execution_id: uuid.UUID
-    cause: CausalRef | None
-    root_transaction_id: TransactionId | None
-    name: str
+    The decorated method receives a ProgressReporter. Accessing the attribute
+    returns an OperationDefinition; call its start method for each execution.
+    """
 
-    def causal_ref(self) -> CausalRef:
-        return CausalRef("operation", str(self.execution_id))
+    def decorate(
+        loader: Callable[[OwnerT, ProgressReporter[ProgressT]], Awaitable[ValueT]],
+    ) -> _OperationDescriptor[OwnerT, ValueT, ProgressT]:
+        return _OperationDescriptor(loader, initial=initial)
 
-    def as_origin(self) -> Origin:
-        return Origin(self.causal_ref(), self.root_transaction_id)
+    return decorate
 
-    def report(self, status: str, error: BaseException | None = None) -> None:
-        """Publish an operation transition to active diagnostic observers."""
-        emit_async_event(
-            OperationEventSnapshot,
-            self.execution_id,
-            Origin(self.cause, self.root_transaction_id),
-            self.name,
-            status,
-            error,
-        )
+
+class _OperationDescriptor[OwnerT, ValueT, ProgressT]:
+    """Bind one repeatable definition per owner instance."""
+
+    def __init__(
+        self,
+        loader: Callable[[OwnerT, ProgressReporter[ProgressT]], Awaitable[ValueT]],
+        *,
+        initial: ProgressT,
+    ) -> None:
+        self.loader = loader
+        self.initial = initial
+        self.public_name = loader.__name__
+        self._name = ""
+
+    def __set_name__(self, owner: type, name: str) -> None:
+        self.public_name = name
+        self._name = f"__operation_definition_{name}"
+
+    @overload
+    def __get__(self, instance: None, owner: type | None = None) -> _OperationDescriptor[OwnerT, ValueT, ProgressT]: ...
+
+    @overload
+    def __get__(self, instance: OwnerT, owner: type | None = None) -> OperationDefinition[ValueT, ProgressT]: ...
+
+    def __get__(
+        self, instance: OwnerT | None, owner: type | None = None
+    ) -> _OperationDescriptor[OwnerT, ValueT, ProgressT] | OperationDefinition[ValueT, ProgressT]:
+        if instance is None:
+            return self
+        bound = instance.__dict__.get(self._name)
+        if bound is None:
+            bound = OperationDefinition(
+                lambda progress: self.loader(instance, progress),
+                name=f"{type(instance).__name__}.{self.public_name}",
+                initial=self.initial,
+            )
+            instance.__dict__[self._name] = bound
+        return bound
+
+
+class OperationDefinition[ValueT, ProgressT]:
+    """A bound loader that creates a new execution on each call to start."""
+
+    def __init__(
+        self,
+        loader: Callable[[ProgressReporter[ProgressT]], Awaitable[ValueT]],
+        *,
+        name: str,
+        initial: ProgressT,
+    ) -> None:
+        self._loader = loader
+        self.name = name
+        self.initial = initial
+
+    def start(
+        self,
+        *,
+        caused_by: TransactionContext | OperationContext | Origin | None = None,
+        preparation: PreparedRead[Any] | None = None,
+    ) -> OperationExecution[ValueT, ProgressT]:
+        """Create an execution without starting its loader.
+
+        Operations are independent by default. Pass caused_by to link one to a
+        transaction, another operation or an external origin. Await the execution
+        or call resolve() to run it. Pass a PreparedRead to allow speculative reads.
+        """
+        if caused_by is None:
+            origin = NO_ORIGIN
+        elif isinstance(caused_by, Origin):
+            origin = caused_by
+        else:
+            origin = caused_by.as_origin()
+        context = OperationContext(uuid.uuid7(), origin.cause, origin.root_transaction_id, self.name)
+        execution = OperationExecution(self._loader, context=context, initial=self.initial, preparation=preparation)
+        context.report("started")
+        return execution
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,86 +167,12 @@ type OperationStatus[ValueT, ProgressT] = (
 )
 
 
-class ProgressReporter[ProgressT]:
-    """Update the progress exposed by an operation execution."""
-
-    def __init__(self, execution: OperationExecution[Any, ProgressT]) -> None:
-        self._execution = execution
-
-    def report(self, value: ProgressT) -> None:
-        """Replace the current progress value and notify dependent consumers."""
-        self._execution._set_progress(value)
-
-
-class _ReadDiscarded(Exception):
-    pass
-
-
-class PreparedRead[ValueT]:
-    """A read that a host may start early and an operation consumes on demand.
-
-    The host owns the reservation and its worker. Releasing it drops the result.
-    A concurrent consumer retries if the host abandoned an unfinished read.
-    """
-
-    def __init__(self, load: Callable[[], Awaitable[ValueT]]) -> None:
-        self._load = load
-        self._pending: asyncio.Future[ValueT] | None = None
-
-    @contextmanager
-    def reserve(self) -> Generator[Callable[[], Coroutine[Any, Any, None]] | None]:
-        """Yield the fetch worker to its owner. Join or cancel it before leaving the scope."""
-        if self._pending is not None:
-            yield None
-            return
-        future: asyncio.Future[ValueT] = asyncio.get_running_loop().create_future()
-        self._pending = future
-
-        async def fetch() -> None:
-            try:
-                value = await self._load()
-            except asyncio.CancelledError:
-                self._pending = None
-                future.set_exception(_ReadDiscarded())
-                future.exception()
-                raise
-            except Exception as error:
-                future.set_exception(error)
-                future.exception()  # A failed delivery may never consume this read.
-            else:
-                future.set_result(value)
-
-        try:
-            yield fetch
-        finally:
-            if self._pending is future:
-                self._pending = None
-            if not future.done():
-                future.set_exception(_ReadDiscarded())
-                future.exception()
-
-    async def __call__(self) -> ValueT:
-        while True:
-            with self.reserve() as fetch:
-                future = self._pending
-                assert future is not None
-                if fetch is not None:
-                    await fetch()
-                try:
-                    return await asyncio.shield(future)
-                except _ReadDiscarded:
-                    continue
-
-
 class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT, ProgressT]]):
     """One execution of an operation, shared by all callers that await it.
 
-    The first waiter runs the loader in its own task. Later waiters join the
-    same execution. Cancelling the loading task cancels the execution; cancelling
-    a joining waiter leaves it running. Awaiting returns the value or raises the
-    stored error, while status exposes progress and the final outcome.
-    Resource loaders may await an execution: they track its outcome, without
-    inheriting its input dependencies or repeating its work on reload.
+    Awaiting returns the value or raises the stored error. Reading status
+    exposes progress and the final outcome. Cancelling the first waiter
+    cancels the execution. Cancelling a joining waiter leaves it running.
     """
 
     def __init__(
@@ -283,102 +286,102 @@ class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT,
         return self._status
 
 
-class OperationDefinition[ValueT, ProgressT]:
-    """A bound loader that creates a new execution on each call to start."""
+class ProgressReporter[ProgressT]:
+    """Update the progress exposed by an operation execution."""
 
-    def __init__(
-        self,
-        loader: Callable[[ProgressReporter[ProgressT]], Awaitable[ValueT]],
-        *,
-        name: str,
-        initial: ProgressT,
-    ) -> None:
-        self._loader = loader
-        self.name = name
-        self.initial = initial
+    def __init__(self, execution: OperationExecution[Any, ProgressT]) -> None:
+        self._execution = execution
 
-    def start(
-        self,
-        *,
-        caused_by: TransactionContext | OperationContext | Origin | None = None,
-        preparation: PreparedRead[Any] | None = None,
-    ) -> OperationExecution[ValueT, ProgressT]:
-        """Create an execution without starting its loader.
-
-        Operations are independent by default. Pass caused_by to link one to a
-        transaction, another operation or an external origin. Await the execution
-        or call resolve() to run it. Pass a PreparedRead to allow speculative reads.
-        """
-        if caused_by is None:
-            origin = NO_ORIGIN
-        elif isinstance(caused_by, Origin):
-            origin = caused_by
-        else:
-            origin = caused_by.as_origin()
-        context = OperationContext(uuid.uuid7(), origin.cause, origin.root_transaction_id, self.name)
-        execution = OperationExecution(self._loader, context=context, initial=self.initial, preparation=preparation)
-        context.report("started")
-        return execution
+    def report(self, value: ProgressT) -> None:
+        """Replace the current progress value and notify dependent consumers."""
+        self._execution._set_progress(value)
 
 
-def operation[OwnerT, ValueT, ProgressT](
-    *, initial: ProgressT
-) -> Callable[
-    [Callable[[OwnerT, ProgressReporter[ProgressT]], Awaitable[ValueT]]],
-    _OperationDescriptor[OwnerT, ValueT, ProgressT],
-]:
-    """Declare an asynchronous operation with an initial progress value.
+@dataclass(frozen=True, slots=True)
+class OperationContext:
+    """Identify an execution and the transaction or event that caused it."""
 
-    The decorated method receives a ProgressReporter. Accessing the attribute
-    returns an OperationDefinition; call its start method for each execution.
+    execution_id: uuid.UUID
+    cause: CausalRef | None
+    root_transaction_id: TransactionId | None
+    name: str
+
+    def causal_ref(self) -> CausalRef:
+        return CausalRef("operation", str(self.execution_id))
+
+    def as_origin(self) -> Origin:
+        return Origin(self.causal_ref(), self.root_transaction_id)
+
+    def report(self, status: str, error: BaseException | None = None) -> None:
+        """Publish an operation transition to active diagnostic observers."""
+        emit_async_event(
+            OperationEventSnapshot,
+            self.execution_id,
+            Origin(self.cause, self.root_transaction_id),
+            self.name,
+            status,
+            error,
+        )
+
+
+class _ReadDiscarded(Exception):
+    pass
+
+
+class PreparedRead[ValueT]:
+    """A read that a host may start early and an operation consumes on demand.
+
+    The host owns the reservation and its worker. Releasing it drops the result.
+    A concurrent consumer retries if the host abandoned an unfinished read.
     """
 
-    def decorate(
-        loader: Callable[[OwnerT, ProgressReporter[ProgressT]], Awaitable[ValueT]],
-    ) -> _OperationDescriptor[OwnerT, ValueT, ProgressT]:
-        return _OperationDescriptor(loader, initial=initial)
+    def __init__(self, load: Callable[[], Awaitable[ValueT]]) -> None:
+        self._load = load
+        self._pending: asyncio.Future[ValueT] | None = None
 
-    return decorate
+    @contextmanager
+    def reserve(self) -> Generator[Callable[[], Coroutine[Any, Any, None]] | None]:
+        """Yield the fetch worker to its owner. Join or cancel it before leaving the scope."""
+        if self._pending is not None:
+            yield None
+            return
+        future: asyncio.Future[ValueT] = asyncio.get_running_loop().create_future()
+        self._pending = future
 
+        async def fetch() -> None:
+            try:
+                value = await self._load()
+            except asyncio.CancelledError:
+                self._pending = None
+                future.set_exception(_ReadDiscarded())
+                future.exception()
+                raise
+            except Exception as error:
+                future.set_exception(error)
+                future.exception()  # A failed delivery may never consume this read.
+            else:
+                future.set_result(value)
 
-class _OperationDescriptor[OwnerT, ValueT, ProgressT]:
-    """Bind one repeatable definition per owner instance."""
+        try:
+            yield fetch
+        finally:
+            if self._pending is future:
+                self._pending = None
+            if not future.done():
+                future.set_exception(_ReadDiscarded())
+                future.exception()
 
-    def __init__(
-        self,
-        loader: Callable[[OwnerT, ProgressReporter[ProgressT]], Awaitable[ValueT]],
-        *,
-        initial: ProgressT,
-    ) -> None:
-        self.loader = loader
-        self.initial = initial
-        self.public_name = loader.__name__
-        self._name = ""
-
-    def __set_name__(self, owner: type, name: str) -> None:
-        self.public_name = name
-        self._name = f"__operation_definition_{name}"
-
-    @overload
-    def __get__(self, instance: None, owner: type | None = None) -> _OperationDescriptor[OwnerT, ValueT, ProgressT]: ...
-
-    @overload
-    def __get__(self, instance: OwnerT, owner: type | None = None) -> OperationDefinition[ValueT, ProgressT]: ...
-
-    def __get__(
-        self, instance: OwnerT | None, owner: type | None = None
-    ) -> _OperationDescriptor[OwnerT, ValueT, ProgressT] | OperationDefinition[ValueT, ProgressT]:
-        if instance is None:
-            return self
-        bound = instance.__dict__.get(self._name)
-        if bound is None:
-            bound = OperationDefinition(
-                lambda progress: self.loader(instance, progress),
-                name=f"{type(instance).__name__}.{self.public_name}",
-                initial=self.initial,
-            )
-            instance.__dict__[self._name] = bound
-        return bound
+    async def __call__(self) -> ValueT:
+        while True:
+            with self.reserve() as fetch:
+                future = self._pending
+                assert future is not None
+                if fetch is not None:
+                    await fetch()
+                try:
+                    return await asyncio.shield(future)
+                except _ReadDiscarded:
+                    continue
 
 
 __all__ = [
