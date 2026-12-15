@@ -7,7 +7,7 @@ requests into fetches and discards results overtaken by a newer request.
 """
 
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Protocol, runtime_checkable
 
@@ -330,6 +330,9 @@ class BatchLoader[ItemT]:
     Starting another request does not cancel an earlier fetch. A stale successful result
     returns None before validation; fetch exceptions still propagate. Item identities
     must be stable, unique, nonempty strings.
+
+    Use numbered=True to require complete groups from a jumpable window source.
+    If it clamps to an unaligned item, reload the group containing that item.
     """
 
     def __init__(
@@ -339,14 +342,19 @@ class BatchLoader[ItemT]:
         identity: Callable[[ItemT], str],
         *,
         initial: Position = ORIGIN,
+        numbered: bool = False,
     ) -> None:
         if fetch_size < 1:
             message = "BatchLoader.fetch_size must be at least 1"
+            raise ValueError(message)
+        if numbered and not source.capabilities.jumpable:
+            message = "numbered pagination requires arbitrary offset access"
             raise ValueError(message)
         self.source = source
         self.fetch_size = fetch_size
         self.identity = identity
         self.initial = initial
+        self.numbered = numbered
         self._request_token = 0
 
     async def load(
@@ -366,8 +374,17 @@ class BatchLoader[ItemT]:
         fetched = await self.source.fetch(requested, self.fetch_size)
         if token != self._request_token:
             return None
-        self.source.capabilities.validate(fetched, self.fetch_size)
-
+        capabilities = self.source.capabilities
+        if self.numbered and not capabilities.fixed_groups:
+            offset = fetched.position.offset
+            if offset % self.fetch_size:
+                capabilities.validate(fetched, self.fetch_size)
+                aligned = Position(offset=offset // self.fetch_size * self.fetch_size)
+                fetched = await self.source.fetch(aligned, self.fetch_size)
+                if token != self._request_token:
+                    return None
+            capabilities = replace(capabilities, fixed_groups=True)
+        capabilities.validate(fetched, self.fetch_size)
         return LoadedBatch.from_batch(fetched, self.identity)
 
     async def next(self, current: LoadedBatch[ItemT]) -> LoadedBatch[ItemT] | None:

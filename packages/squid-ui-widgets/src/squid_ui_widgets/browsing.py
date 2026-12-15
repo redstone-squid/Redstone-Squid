@@ -428,18 +428,15 @@ class BrowseSession[ItemT](Reactive):
 
     async def _resolve(self, request: _Request[ItemT]) -> BrowseSnapshot[ItemT]:
         size = request.size or self.page_size
-        loader = BatchLoader(request.source, size, self.identity)
+        loader = BatchLoader(request.source, size, self.identity, numbered=self.pagination.mode == "numbered")
         base = request.base
         current = None if base is None else base.loaded
         movement = request.movement
-        enforce_groups = self.pagination.mode == "numbered" and not request.source.capabilities.fixed_groups
         if base is not None and movement in ("previous", "next"):
             backward = movement == "previous"
             neighbor = await self._neighbor(loader, base.loaded, backward=backward, focus=request.target)
             if neighbor is not None:
                 loaded, focus = neighbor
-                if enforce_groups:
-                    replace(request.source.capabilities, fixed_groups=True).validate(loaded.batch, size)
                 return BrowseSnapshot(loaded, focus, part=-1 if backward else 0)
             # Data may have disappeared after the displayed source advertised another batch.
             old = base.loaded.batch
@@ -455,14 +452,7 @@ class BrowseSession[ItemT](Reactive):
                 return replace(base, notice="removed")
         loaded = await loader.load(position, previous=current)
         assert loaded is not None
-        if enforce_groups:
-            # Window sources may clamp an out-of-range request to the last item.
-            # Numbered pages need the complete group containing that item.
-            if loaded.position.offset % size:
-                loaded = await loader.load(Position(offset=loaded.position.offset // size * size))
-                assert loaded is not None
-            replace(request.source.capabilities, fixed_groups=True).validate(loaded.batch, size)
-        elif not loaded.batch.items:
+        if not loaded.batch.items:
             # Empty lists have no paging controls. Look for reachable rows before
             # reporting no results, including when a refresh lost the last window.
             for backward in (False, True):
