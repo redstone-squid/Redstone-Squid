@@ -437,7 +437,9 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             key="tag-moderation",
         ).build_component(on_decide=self._decide)
 
-    async def _decide(self, event: sp.TransitionEvent[sp.DecisionState], choice: str) -> None:
+    async def _decide(
+        self, event: sp.TransitionEvent[sp.DecisionState, sd.Request[Any, RedstoneSquid]], choice: str
+    ) -> None:
         pending = self._pending_action
         if pending is None or choice == "cancel":
             self._pending_action = None
