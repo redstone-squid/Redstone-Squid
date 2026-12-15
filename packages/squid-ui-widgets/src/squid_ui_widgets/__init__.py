@@ -140,6 +140,7 @@ __all__ = [
     "StateMachine",
     "Tab",
     "Tabs",
+    "TabsControls",
     "TabsState",
     "TallyOption",
     "TransitionEvent",

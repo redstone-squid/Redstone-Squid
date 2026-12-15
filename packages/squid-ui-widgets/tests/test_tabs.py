@@ -86,13 +86,15 @@ def test_the_router_shell_encodes_the_next_state_for_a_small_strip() -> None:
     assert len(render.route_ids()) == 2
 
 
-def test_the_router_shell_encodes_the_current_state_when_the_strip_takes_input() -> None:
+def test_a_custom_picker_encodes_the_current_tab_for_the_router() -> None:
     """The selection arrives with the interaction, so its route carries the input state."""
-    many = sp.machines.Tabs([sp.Tab(str(index), str(index), str(index)) for index in range(6)], key="many")
-
-    render = wt.routed(many)
-
-    assert render.route_for("select") == sp.TransitionRoute("select", sp.TabsState("0"), "input")
+    tabs = sp.machines.Tabs(
+        [sp.Tab("one", "One", "first"), sp.Tab("two", "Two", "second")],
+        key="tabs",
+        layout=lambda view: sl.stack(*view.content, view.menu()),
+    )
+    render = wt.routed(tabs)
+    assert render.route_for("select") == sp.TransitionRoute("select", sp.TabsState("one"), "input")
 
 
 async def test_components_keep_independent_state_and_notify_their_own_callback() -> None:
@@ -120,6 +122,8 @@ def test_explicit_state_overrides_initial_tab_without_changing_machine_default()
     )
     assert wt.driving(tabs).texts() == ["second"]
     assert tabs.machine.initial_state == sp.TabsState("one")
+    rebuilt = sp.Tabs(tabs.machine.tabs[:1], key="tabs", initial_state=tabs.machine_state)
+    assert rebuilt.machine_state == sp.TabsState("one")
 
 
 async def test_callback_failure_rolls_back_selection_in_a_host_transaction() -> None:

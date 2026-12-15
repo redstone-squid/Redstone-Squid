@@ -1,13 +1,15 @@
 """Mounted tabs with independent reactive selection state."""
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import override
 
+from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.content.text import Text, TextLike
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets.drivers import ComponentDriver, TransitionHandler
 from squid_ui_widgets.machines.tabs import Tab as Tab
 from squid_ui_widgets.machines.tabs import Tabs as TabsMachine
+from squid_ui_widgets.machines.tabs import TabsControls as TabsControls
 from squid_ui_widgets.machines.tabs import TabsState as TabsState
 
 
@@ -19,7 +21,7 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
     On Discord, up to five tabs share one button row. Six or more use a select menu.
     The optional title goes above the selector.
 
-    Each instance owns its selection. ``initial_state`` overrides ``initial``.
+    A restored ``initial_state`` takes precedence while its tab still exists.
     ``machine`` exposes the configuration and pure transitions. ``machine_state``
     holds the current, nonpersistent selection.
     """
@@ -38,14 +40,15 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
         initial: str | None = None,
         title: TextLike | None = None,
         initial_state: TabsState | None = None,
+        layout: Callable[[TabsControls[RenderTargetT, ContextT]], DocumentLike[RenderTargetT, ContextT]] | None = None,
         on_change: TransitionHandler[TabsState, ContextT] | None = None,
     ) -> None:
         title = None if title is None else Text(title)
-        machine = TabsMachine(tabs, key=key, initial=initial, title=title)
+        machine = TabsMachine(tabs, key=key, initial=initial, title=title, layout=layout)
         self._definition = machine
-        super().__init__(
-            machine, initial=machine.initial_state if initial_state is None else initial_state, on_change=on_change
-        )
+        if initial_state is None or initial_state.selected not in self.focus_targets():
+            initial_state = machine.initial_state
+        super().__init__(machine, initial=initial_state, on_change=on_change)
 
     def focus_targets(self) -> frozenset[str]:
         return frozenset(tab.key for tab in self.machine.tabs)

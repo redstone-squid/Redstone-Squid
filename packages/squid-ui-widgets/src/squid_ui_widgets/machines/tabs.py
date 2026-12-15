@@ -1,9 +1,18 @@
 """Switch among keyed tabs through a ComponentDriver or RouteDriver."""
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, Emphasis, LayoutNode
+from squid_ui.authoring.semantic import (
+    Action,
+    Choices,
+    ControlOverflow,
+    DocumentLike,
+    Emphasis,
+    LayoutNode,
+    RoutedAction,
+    RoutedChoices,
+)
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import choice, heading, stack
@@ -50,6 +59,7 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         key: str,
         initial: str | None = None,
         title: TextLike | None = None,
+        layout: Callable[[TabsControls[RenderTargetT, ContextT]], DocumentLike[RenderTargetT, ContextT]] | None = None,
     ) -> None:
         title = None if title is None else Text(title)
         self.key = require_key(key, name="Tabs.key")
@@ -65,6 +75,7 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             message = f"Tabs.initial {initial!r} is not one of the tab keys"
             raise ValueError(message)
         self.title = title
+        self.layout = layout
         self._initial_state = TabsState(initial or self.tabs[0].key)
 
     @property
@@ -92,33 +103,58 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the selected tab and an adaptive selector."""
         current = next((tab for tab in self.tabs if tab.key == state.selected), self.tabs[0])
-        if len(self.tabs) <= 5:
-            selector = build_actions(
-                *(
-                    controls.action(
-                        tab.label,
-                        f"select:{tab.key}",
-                        key=f"{self.key}.{tab.key}",
-                        available=tab.key != current.key,
-                        emphasis=Emphasis.STRONG if tab.key == current.key else Emphasis.NORMAL,
-                    )
-                    for tab in self.tabs
-                ),
-                key=self.key,
-                overflow=ControlOverflow.WRAP,
-            )
-        else:
-            selector = controls.choices(
-                tuple(choice(tab.label, key=tab.key) for tab in self.tabs),
-                "select",
-                key=self.key,
-                selected=(current.key,),
-                minimum=1,
-                maximum=1,
-                placeholder=current.label,
-            )
+        view = TabsControls(self, current, controls)
+        return self.layout(view) if self.layout is not None else view.render()
+
+
+@dataclass(frozen=True, slots=True)
+class TabsControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
+    """The selected tab and the controls for switching tabs in this render."""
+
+    machine: Tabs[RenderTargetT, ContextT]
+    current: Tab[RenderTargetT, ContextT]
+    _driver: MachineControls[RenderTargetT, ContextT]
+
+    @property
+    def content(self) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
+        return self._driver.content(self.current.content)
+
+    def select(self, key: str) -> Action[ContextT] | RoutedAction:
+        """Build a button for one tab. The selected tab is disabled."""
+        tab = next((tab for tab in self.machine.tabs if tab.key == key), None)
+        if tab is None:
+            raise KeyError(key)
+        active = key == self.current.key
+        return self._driver.action(
+            tab.label,
+            f"select:{key}",
+            key=f"{self.machine.key}.{key}",
+            available=not active,
+            emphasis=Emphasis.STRONG if active else Emphasis.NORMAL,
+        )
+
+    def menu(self) -> Choices[ContextT] | RoutedChoices:
+        """Offer every tab in a single picker."""
+        return self._driver.choices(
+            tuple(choice(tab.label, key=tab.key) for tab in self.machine.tabs),
+            "select",
+            key=self.machine.key,
+            selected=(self.current.key,),
+            minimum=1,
+            maximum=1,
+            placeholder=self.current.label,
+        )
+
+    def render(self) -> DocumentLike[RenderTargetT, ContextT]:
+        """Place an adaptive selector above the selected tab."""
+        tabs = self.machine.tabs
+        selector = (
+            build_actions(*(self.select(tab.key) for tab in tabs), key=self.machine.key, overflow=ControlOverflow.WRAP)
+            if len(tabs) <= 5
+            else self.menu()
+        )
         return stack(
-            heading(self.title) if self.title is not None else None,
+            heading(self.machine.title) if self.machine.title is not None else None,
             selector,
-            *controls.content(current.content),
+            *self.content,
         )

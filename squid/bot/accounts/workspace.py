@@ -218,13 +218,12 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
                 self._client, claims, actor=self._edit_actor, author_id=self._actor_id, grants=self.grants
             )
             tabs.append(sp.Tab("review", tr(t"account-workspace-review-claims = Review claims"), review))
-        selected: str | None = self._pending_focus
-        if selected is None and self._tabs is not None:
-            selected = self._tabs.machine_state.selected
-        initial = selected if selected in {tab.key for tab in tabs} else None
-        self._pending_focus = None
+        previous = self._tabs.machine_state if self._tabs is not None else None
+        if self._pending_focus is not None:
+            previous = sp.TabsState(self._pending_focus)
+            self._pending_focus = None
         self._tabs = sp.Tabs(
-            tabs, initial=initial, key="account-tabs", title=tr(t"account-workspace-account = Account")
+            tabs, initial_state=previous, key="account-tabs", title=tr(t"account-workspace-account = Account")
         )
 
     @override
