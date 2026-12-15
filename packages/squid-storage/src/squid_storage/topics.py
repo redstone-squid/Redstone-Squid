@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 import anyio
+from anyio.abc import TaskStatus
 
 from squid_reactivity.topics import DelimitedTopicCodec, TopicBus, TopicCodec, TopicName
 from squid_storage.backends._asyncpg import Pool
@@ -104,8 +105,7 @@ class PostgresTopicBridge:
         self.origin = origin or uuid.uuid4().hex
         self._queue: asyncio.Queue[str] = asyncio.Queue(maxsize=queue_size)
         self._pending: set[str] = set()
-        self._listener_ready = asyncio.Event()
-        self._running = False
+        self._listener_ready: asyncio.Event | None = None
         self._published = 0
         self._local_only = 0
         self._notified = 0
@@ -155,11 +155,14 @@ class PostgresTopicBridge:
         if payload is None:
             message = f"topic {topic!r} cannot be carried over PostgreSQL NOTIFY"
             raise ValueError(message)
-        if not self._running:
+        ready = self._listener_ready
+        if ready is None:
             message = "topic bridge must be running before publish_in()"
             raise RuntimeError(message)
-        await self._listener_ready.wait()
-        if not self._running:
+        # A disconnect can clear readiness after a wakeup but before this task resumes.
+        while not ready.is_set():
+            await ready.wait()
+        if self._listener_ready is not ready:
             message = "topic bridge stopped before publish_in() could notify"
             raise RuntimeError(message)
         await connection.execute("SELECT pg_notify($1, $2)", self.channel, payload)
@@ -176,23 +179,27 @@ class PostgresTopicBridge:
             return None
         return payload
 
-    async def run(self) -> None:
+    async def run(self, *, task_status: TaskStatus[None] = anyio.TASK_STATUS_IGNORED) -> None:
         """Own the listener and sender until the host cancels this coroutine.
 
-        Even a publishing-only host must run the sender. Cancellation does not guarantee
-        that queued notifications have been sent and does not close the caller's pool.
+        Use `await tasks.start(bridge.run)` to wait for LISTEN and the first resync.
+        Cancellation leaves the pool open and may discard unsent notifications.
         """
-        if self._running:
+        if self._listener_ready is not None:
             message = "topic bridge is already running"
             raise RuntimeError(message)
-        self._running = True
+        ready = self._listener_ready = asyncio.Event()
         try:
             async with anyio.create_task_group() as tasks:
-                tasks.start_soon(self._listen)
+                tasks.start_soon(self._listen, ready)
                 tasks.start_soon(self._send)
+                while not ready.is_set():
+                    await ready.wait()
+                task_status.started()
         finally:
-            self._listener_ready.clear()
-            self._running = False
+            # Wake publishers waiting on this run, even if a new run starts immediately.
+            self._listener_ready = None
+            ready.set()
 
     def snapshot(self) -> TopicBridgeSnapshot:
         """Return outbound, inbound, and rejection counters for this process."""
@@ -208,28 +215,31 @@ class PostgresTopicBridge:
             undecodable=self._undecodable,
         )
 
-    async def _listen(self) -> None:
+    async def _listen(self, ready: asyncio.Event) -> None:
         while True:
             try:
                 async with self.pool.acquire() as connection:
                     disconnected = asyncio.Event()
+
+                    def terminated(_connection: object, event: asyncio.Event = disconnected) -> None:
+                        ready.clear()
+                        event.set()
+
                     await connection.add_listener(self.channel, self._notified_by)
                     try:
-                        # After LISTEN, never before: a resync that ran first would leave
-                        # the window it exists to close still open.
-                        connection.add_termination_listener(lambda _connection, event=disconnected: event.set())
+                        connection.add_termination_listener(terminated)
+                        # LISTEN first so a resync cannot miss updates made during its reads.
                         if self.on_resync is not None:
                             await self.on_resync()
-                        self._listener_ready.set()
-                        await disconnected.wait()
-                        self._listener_ready.clear()
+                        if not disconnected.is_set():
+                            ready.set()
+                            await disconnected.wait()
                         logger.warning("topic bridge listener on %r disconnected; reconnecting", self.channel)
                     finally:
-                        self._listener_ready.clear()
-                        # The pool resets a released connection anyway, but asyncpg warns
-                        # about the listener it still holds. Shielded so shutdown -- the
-                        # usual reason for landing here -- still unsubscribes.
+                        ready.clear()
+                        # A healthy connection returns to the pool on cancellation.
                         with anyio.move_on_after(1.0, shield=True), suppress(Exception):
+                            connection.remove_termination_listener(terminated)
                             await connection.remove_listener(self.channel, self._notified_by)
             except Exception:
                 logger.exception("topic bridge listener on %r failed; reconnecting", self.channel)
