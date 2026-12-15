@@ -104,18 +104,22 @@ class Dependencies:
         found: list[DependencyAddress] = []
         seen: set[int] = set()
 
-        def walk(sources: Iterable[_ReactiveSource]) -> None:
-            for source in sources:
-                identity = id(source)
-                if identity in seen:
-                    continue
-                seen.add(identity)
-                address = source.address
-                if address is not None:
-                    found.append(address)
-                walk(source.dependencies())
-
-        walk(self.sources)
+        # A recursive closure would retain every owner until cyclic GC.
+        pending = [iter(self.sources)]
+        while pending:
+            source = next(pending[-1], None)
+            if source is None:
+                pending.pop()
+                continue
+            identity = id(source)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            address = source.address
+            if address is not None:
+                found.append(address)
+            if inputs := source.dependencies():
+                pending.append(iter(inputs))
         return tuple(found)
 
 
