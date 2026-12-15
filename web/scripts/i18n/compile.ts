@@ -103,7 +103,7 @@ export function compileCatalogs(
       const pattern = scope.entries.get(id)?.pattern;
       // Resolve the entire message in the source locale, including plurals and references.
       if (!pattern)
-        return `    case ${JSON.stringify(scope.locale)}:\n      return ${name}(${variables.size ? "args, " : ""}${JSON.stringify(reference.locale)});`;
+        return `    case ${JSON.stringify(scope.locale)}:\n      return ${name}(${variables.size > 0 ? "args, " : ""}${JSON.stringify(reference.locale)});`;
       const compiled = compilePattern(pattern, {
         scope,
         variables,

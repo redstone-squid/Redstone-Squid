@@ -55,7 +55,7 @@ export function compileVocabulary(
       Object.entries(english[group] ?? {}).map(([value, label]) => [value, pseudoText(label)]),
     );
     const labels = Object.fromEntries([
-      ...locales.map((locale) => {
+      ...locales.map((locale): [string, Record<string, string>] => {
         const translated = vocabulary[locale]?.[group] ?? {};
         for (const value of Object.keys(translated)) {
           if (!Object.hasOwn(english[group] ?? {}, value))
