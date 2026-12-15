@@ -153,7 +153,13 @@ class SubmissionServices:
             self.drafts,
             SubmissionPreparation(readiness, sponsors, forms=self.forms),
             editor=BuildDraftEditor(
-                self.drafts, self.builds, self.forms, self.permissions, self.uow_factory, actor=self.context.effective
+                self.drafts,
+                self.builds,
+                self.forms,
+                self.permissions,
+                self.uow_factory,
+                tags=self.tags,
+                actor=self.context.effective,
             ),
             uow_factory=self.uow_factory,
             attempts=lambda attempt: self.attempts(attempt).finalization,

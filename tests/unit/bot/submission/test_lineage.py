@@ -31,8 +31,8 @@ async def test_creator_confirmation_requires_current_credit_and_revision() -> No
     uow.builds.get.return_value = door(1)
     factory = Mock(return_value=AsyncMock())
     factory.return_value.__aenter__.return_value = uow
-    editor = BuildDraftEditor(Mock(), Mock(), Mock(), Mock(), factory, actor=UserActor(account_id=9))
-    submitter = BuildDraftEditor(Mock(), Mock(), Mock(), Mock(), factory, actor=UserActor(account_id=1))
+    editor = BuildDraftEditor(Mock(), Mock(), Mock(), Mock(), factory, tags=Mock(), actor=UserActor(account_id=9))
+    submitter = BuildDraftEditor(Mock(), Mock(), Mock(), Mock(), factory, tags=Mock(), actor=UserActor(account_id=1))
     with pytest.raises(AuthorizationError):
         await submitter.confirm_lineage(2, build.revision)
     with pytest.raises(BuildRevisionMismatchError):

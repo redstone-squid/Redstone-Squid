@@ -16,6 +16,7 @@ from whenever import Instant
 
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor
 from squid.core.builds.form import SubmissionOrigin
+from squid.core.builds.models import Build
 from squid.core.errors import DataIntegrityError, InvalidStateError, ValidationError
 from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
@@ -223,6 +224,7 @@ class DraftEditor(Protocol):
     async def open(
         self, build_id: int, capabilities: frozenset[str], locale: str | None
     ) -> tuple[StoredDraft, bool]: ...
+    async def preview(self, draft_id: UUID, locale: str | None) -> Build: ...
     async def create(
         self,
         build_id: int,

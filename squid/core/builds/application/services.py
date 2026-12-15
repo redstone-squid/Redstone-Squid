@@ -402,20 +402,27 @@ class BuildService:
             raise BuildNotFoundError(build_id)
         return build
 
-    async def _apply_state(self, build: Build, state: BuildState) -> None:
-        """Write a state, including the showcase tags the model cannot resolve itself, and prepare derived values."""
-        before = BuildAnswers.of(build).answers
+    async def stage(self, build: Build, state: BuildState) -> None:
+        """Apply a state to `build` as an edit does, resolving its tags, without checking or saving it.
+
+        Previews stage an edit on a build they never save.
+        """
         showcase_tags = BuildState.of(build).showcase_tags
-        if state.spec.predecessor_id is not None and not (state.spec.iteration_note or "").strip():
-            raise BuildEditValidationError((SimpleIssue(field="iteration_note", code=FieldErrorCode.REQUIRED),))
-        if state.spec.predecessor_id not in {None, build.predecessor_id}:
-            await self._require_earlier_version(build, state.spec.predecessor_id)
         build.apply_spec(state.spec)
         if state.verified:
             build.ai_generated = False
         if state.showcase_tags != showcase_tags:
             await replace_showcase_tags(build, state.showcase_tags, self._tags)
         await self._prepare_for_persistence(build)
+
+    async def _apply_state(self, build: Build, state: BuildState) -> None:
+        """Write a state, including the showcase tags the model cannot resolve itself, and prepare derived values."""
+        before = BuildAnswers.of(build).answers
+        if state.spec.predecessor_id is not None and not (state.spec.iteration_note or "").strip():
+            raise BuildEditValidationError((SimpleIssue(field="iteration_note", code=FieldErrorCode.REQUIRED),))
+        if state.spec.predecessor_id not in {None, build.predecessor_id}:
+            await self._require_earlier_version(build, state.spec.predecessor_id)
+        await self.stage(build, state)
         problems = _edit_manifest().transition_issues(
             build.category.value.lower(), before, BuildAnswers.of(build).answers, origin=SubmissionOrigin.DISCORD
         )

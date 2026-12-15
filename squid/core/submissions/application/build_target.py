@@ -378,7 +378,7 @@ def preview_build(
     definitions: Mapping[str, TagDefinition],
     *,
     ai_generated: bool = False,
-) -> Build | None:
+) -> Build:
     """Build an unsaved, pending build from a draft's answers, for showing its card before submission.
 
     Unlike _to_build, this accepts incomplete answers: missing values stay None, and option keys

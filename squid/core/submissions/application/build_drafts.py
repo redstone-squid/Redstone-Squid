@@ -17,7 +17,7 @@ from squid.core.builds.application.edits import (
     build_target,
 )
 from squid.core.builds.application.services import BuildService
-from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain import BuildStatus, UnresolvedTags
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.edit_policy import BuildEditDecision
 from squid.core.builds.errors import BuildNotFoundError, BuildRevisionMismatchError
@@ -28,6 +28,7 @@ from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionC
 from squid.core.errors import AuthorizationError, JSONValue, ValidationError
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_CREATE
+from squid.core.submissions.application.build_target import ApprovedSubmissionTags, preview_build
 from squid.core.submissions.application.drafts import (
     DraftRepository,
     DraftUnitOfWork,
@@ -39,6 +40,7 @@ from squid.core.submissions.application.prefill import prefill_submission
 from squid.core.submissions.domain import DraftRevisionConflictError, DraftStatus
 from squid.core.submissions.domain.build_edit import DraftEditResult, DraftEditSource, DraftFileEdit, EditFileSelection
 from squid.core.submissions.errors import DraftStateConflictError
+from squid.core.tags.domain import TagModerationStatus
 from squid.core.unit_of_work import UnitOfWorkFactory
 
 
@@ -85,9 +87,11 @@ class BuildDraftEditor:
         permissions: PermissionService,
         factory: UnitOfWorkFactory[BuildDraftUnitOfWork],
         *,
+        tags: ApprovedSubmissionTags,
         actor: Actor,
     ) -> None:
         self._actor = actor
+        self._tags = tags
         self.drafts = drafts
         self.builds = builds
         self.forms = forms
@@ -195,6 +199,54 @@ class BuildDraftEditor:
             draft_id=draft_id,
         )
         return await self.drafts.create(composed)
+
+    async def preview(self, draft_id: UUID, locale: str | None) -> Build:
+        """Return the build a draft would make, or for an edit draft, its build with the draft's changes.
+
+        Nothing is saved, and a new build has ID 0. The draft's own uploads are not attached;
+        for an edit, the build keeps its published media and schematics.
+        """
+        draft = await self.drafts.get_accessible(draft_id)
+        source = draft.edit_source
+        if source is None:
+            definitions = {
+                definition.stable_key: definition
+                for definition in await self._tags.public_definitions()
+                if definition.moderation_status is TagModerationStatus.APPROVED
+            }
+            build = preview_build(
+                draft.snapshot.category, draft.snapshot.answers, definitions, ai_generated=draft.ingested
+            )
+            build.id = 0  # A new build's page needs an ID, and no build has this one.
+            return build
+        build = await self.builds.get(source.build_id)
+        if build is None:
+            raise BuildNotFoundError(source.build_id)
+        saved = self.public_answers(
+            build, revision=draft.snapshot.schema_revision, location=source.answers.keys() >= LOCATION_FIELDS
+        )
+        state = BuildState.of(build)
+        await self.builds.stage(build, await self._edited(draft, state, saved.unresolved, locale))
+        return build
+
+    async def _edited(
+        self, draft: StoredDraft, state: BuildState, unresolved: UnresolvedTags, locale: str | None
+    ) -> BuildState:
+        """Return `state` edited by an edit draft's answers."""
+        source = draft.edit_source
+        assert source is not None
+        answers = draft.snapshot.answers
+        # Editing an unofficial name also rebuilds the corresponding list of approved names.
+        options = {
+            catalogue: (await self.forms.options(catalogue, draft.snapshot.category, locale=locale)).options
+            for field, proposals, catalogue in (
+                ("restrictions", "restriction_proposals", "approved_restrictions"),
+                ("patterns", "pattern_proposals", "approved_patterns"),
+            )
+            if any(answers.get(key) != source.answers.get(key) for key in (field, proposals))
+        }
+        # Compare against the answers the editor actually saw. A reload can reorder tags.
+        return BuildAnswers(source.answers, unresolved).edited(state, answers, options)
 
     async def _editable(self, build_id: int) -> Build:
         await self.permissions.require(self._actor, BUILD_SUBMISSION_CREATE)
@@ -305,20 +357,8 @@ class BuildDraftEditor:
                 await uow.submission_drafts.finish_edit(draft_id, result, Instant.now())
                 await uow.commit()
                 return result
-            # Editing an unofficial name also rebuilds the corresponding list of approved names.
-            options = {
-                catalogue: (await self.forms.options(catalogue, current.snapshot.category, locale=locale)).options
-                for field, proposals, catalogue in (
-                    ("restrictions", "restriction_proposals", "approved_restrictions"),
-                    ("patterns", "pattern_proposals", "approved_patterns"),
-                )
-                if any(answers.get(key) != source.answers.get(key) for key in (field, proposals))
-            }
-            # Compare against the answers the editor actually saw. A reload can reorder tags.
-            original = BuildAnswers(source.answers, saved.unresolved)
             state = BuildState.of(build)
-            edited = original.edited(state, answers, options)
-            changeset = state.diff(edited)
+            changeset = state.diff(await self._edited(current, state, saved.unresolved, locale))
             if comment:
                 changeset["comment"] = comment
             command = EditCommand(BUILD_EDIT, (expected,), EditValues.of(changeset), draft_id)

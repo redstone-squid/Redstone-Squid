@@ -7,7 +7,7 @@ reports required corrections or processing waits, or starts a durable
 finalization attempt that produces a build.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
 from time import monotonic, time
 from typing import Annotated, Literal, Protocol
@@ -60,7 +60,8 @@ from squid.api.private_responses import private_response
 from squid.api.revisions import EDIT_ETAG, InvalidRevisionError, expected_revision, revision_etag
 from squid.api.security import Caller, current_caller
 from squid.api.v1.browser_views import BrowserViews, SubmissionView
-from squid.api.v1.schemas.submission_media import DraftMediaLimitsResponse
+from squid.api.v1.schemas.builds import BuildDetail, BuildMedia
+from squid.api.v1.schemas.submission_media import DraftMediaLimitsResponse, DraftMediaResponse
 from squid.api.v1.schemas.submissions import (
     DraftChangeRequest,
     DraftChangeResponse,
@@ -90,6 +91,7 @@ from squid.core.observability import record_histogram
 from squid.core.pagination import FIRST_PAGE, ChronologicalSort, PageSelector
 from squid.core.pagination import Page as ResultPage
 from squid.core.records.application.preview import RecordPreview
+from squid.core.records.domain.build_records import BuildRecords
 from squid.core.submissions.application import (
     AppliedDraftUpgrade,
     DraftPreparationSnapshot,
@@ -555,6 +557,45 @@ async def open_edit_draft(
     return EditDraftResponse(
         draft=content, saved=saved, media_limits=DraftMediaLimitsResponse.from_domain(attachments.limits)
     )
+
+
+@get(
+    "/drafts/{draft_id:uuid}/build-preview",
+    responses=responses(401, 403, 404, 422, 503),
+    operation_id="submission_draft_build_preview",
+    security=[WEB],
+    opt=contract(cli=browser_only()),
+    status_code=200,
+    dependencies={
+        "finalization": Provide(get_submission_finalization, sync_to_thread=False),
+        "attachments": Provide(get_draft_attachments),
+        "context": Provide(authenticated_submission_context),
+    },
+)
+@private_response
+async def draft_build_preview(
+    draft_id: FromPath[UUID],
+    request: Request,
+    finalization: Finalization,
+    attachments: DraftAttachments,
+    context: SubmissionContext,
+) -> BuildDetail:
+    """Show the build page a draft would make, or for an edit draft, the edited build.
+
+    The draft's finished uploads come first in `media`, with root-relative URLs that serve
+    only callers who can open the draft. A new build has ID 0.
+    """
+    editor = finalization.editor
+    if editor is None:
+        raise AuthorizationError
+    build = await editor.preview(draft_id, locale_for_request(request))
+    detail = BuildDetail.from_domain(build, BuildRecords())
+    uploads = [
+        media
+        for snapshot in await attachments.list(draft_id)
+        if (media := BuildMedia.from_draft(DraftMediaResponse.from_snapshot(snapshot))) is not None
+    ]
+    return replace(detail, media=[*uploads, *detail.media])
 
 
 @get(
@@ -1156,6 +1197,7 @@ router = Router(
         form_options,
         create_draft,
         open_edit_draft,
+        draft_build_preview,
         get_draft,
         change_draft,
         upgrade_draft_manifest,

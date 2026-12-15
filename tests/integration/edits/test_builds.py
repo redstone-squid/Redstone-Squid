@@ -5,7 +5,7 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Literal, cast
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 import anyio
@@ -557,7 +557,7 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
     user_factory = acting_as(factory, ActingContext.direct(actor))
     permissions = PermissionService(uow_factory=user_factory)
     drafts = SubmissionDraftService(registry, permissions=permissions, uow_factory=user_factory, actor=actor)
-    editor = BuildDraftEditor(drafts, builds(actor=actor), Forms(), permissions, user_factory, actor=actor)
+    editor = BuildDraftEditor(drafts, builds(actor=actor), Forms(), permissions, user_factory, tags=Mock(), actor=actor)
 
     manifest = await registry.edit(locale="en")
     caps = frozenset(f.required_capability for f in manifest.fields_for("other") if f.required_capability)
@@ -582,6 +582,11 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
         ),
     )
     await drafts.apply_change(draft.snapshot.id, change, locale="en")
+    # The preview shows the edited build without saving it.
+    assert (await editor.preview(draft.snapshot.id, "en")).display_name == "New name"
+    unchanged = await builds(actor=actor).get(build.id)
+    assert unchanged is not None
+    assert unchanged.display_name is None
     result = await editor.finish(draft.snapshot.id, "en", comment="Confirmed with the builder")
     assert await editor.finish(draft.snapshot.id, "en") == result
     saved = await builds(actor=actor).get(build.id)
@@ -657,6 +662,7 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
         Forms(),
         permissions,
         user_factory,
+        tags=Mock(),
         actor=owner,
     )
     manifest = await registry.edit(locale="en")

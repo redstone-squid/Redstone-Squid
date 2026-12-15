@@ -12,6 +12,7 @@ from litestar.params import QueryParameter, SkipValidation
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field
 
 from squid.api.v1.schemas.schematics import SchematicSummary
+from squid.api.v1.schemas.submission_media import DraftMediaArtifactRole, DraftMediaResponse, DraftMediaStatus
 from squid.core.auth.application.viewer import ViewerBallot
 from squid.core.builds.application.edit_schema import BuildChanges as BuildChanges
 from squid.core.builds.application.queries import (
@@ -104,6 +105,24 @@ class BuildMedia(BaseModel):
             height=item.height,
             content_type=item.content_type,
             embed_url=item.embed_url,
+        )
+
+    @classmethod
+    def from_draft(cls, media: DraftMediaResponse) -> Self | None:
+        """A draft's upload as its build will show it, or None until it is processed."""
+        artifacts = {artifact.role: artifact for artifact in media.artifacts}
+        output = artifacts.get(DraftMediaArtifactRole.OUTPUT)
+        if media.status is not DraftMediaStatus.COMPLETED or output is None:
+            return None
+        thumbnail = artifacts.get(DraftMediaArtifactRole.VIDEO_THUMBNAIL)
+        return cls(
+            upload_id=media.id,
+            kind=media.kind.value,
+            url=output.url,
+            thumbnail_url=thumbnail.url if thumbnail is not None else None,
+            width=output.width,
+            height=output.height,
+            content_type=output.content_type,
         )
 
 

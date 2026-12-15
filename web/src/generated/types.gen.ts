@@ -17301,6 +17301,53 @@ export type SubmissionDraftOpenEditResponses = {
 
 export type SubmissionDraftOpenEditResponse = SubmissionDraftOpenEditResponses[keyof SubmissionDraftOpenEditResponses];
 
+export type SubmissionDraftBuildPreviewData = {
+    body?: never;
+    path: {
+        draft_id: string;
+    };
+    query?: never;
+    url: '/v1/submissions/drafts/{draft_id}/build-preview';
+};
+
+export type SubmissionDraftBuildPreviewErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type SubmissionDraftBuildPreviewError = SubmissionDraftBuildPreviewErrors[keyof SubmissionDraftBuildPreviewErrors];
+
+export type SubmissionDraftBuildPreviewResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: BuildDetail;
+};
+
+export type SubmissionDraftBuildPreviewResponse = SubmissionDraftBuildPreviewResponses[keyof SubmissionDraftBuildPreviewResponses];
+
 export type SubmissionDraftDeleteData = {
     body?: never;
     headers?: {
