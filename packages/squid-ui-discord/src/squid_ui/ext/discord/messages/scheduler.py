@@ -325,6 +325,8 @@ class MessageRootScheduler(Scheduler):
                         self._queued.add(message_root)
                         self._queue.put_nowait(message_root)
                 self._queue.task_done()
+                # An idle worker may wait indefinitely for the next root.
+                del message_root
 
     async def _sweep(self) -> None:
         while True:

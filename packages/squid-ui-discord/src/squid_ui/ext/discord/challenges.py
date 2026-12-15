@@ -77,6 +77,8 @@ class ChallengeRunner:
                     # Started from this task, not from the approving one: the resumed press
                     # inherits the context this loop was created in, which has no transaction.
                     tasks.start_soon(self._carry, press)
+                    # Only the task needs the original interaction while this loop waits.
+                    del press
         finally:
             self._running = False
 
