@@ -3,12 +3,13 @@
 import math
 import re
 from dataclasses import dataclass
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime, time, tzinfo
 from typing import Any, cast
 from urllib.parse import quote
 
 from squid_ui.chrome import Chrome
 from squid_ui.chrome import default as default_chrome
+from squid_ui.content.temporal import NonexistentTimeMode, resolve_local_datetime, timezone_from_name
 from squid_ui.content.text import Localization, TextLike, resolve_text
 from squid_ui.ext.html import scene
 from squid_ui.ext.html._text import html_text
@@ -51,20 +52,70 @@ def _scalar(value: object) -> str:
     return "" if value is None else str(value)
 
 
-def _native_temporal_value(kind: str, value: str) -> str | None:
-    """Return a lossless native control value, or None to keep the prefill as text."""
-    if not value:
-        return ""
+def _wall_bound(bound: datetime | None, zone: tzinfo) -> datetime | None:
+    if bound is None:
+        return None
+    local = bound.astimezone(UTC).astimezone(zone)
+    # A single wall-time constraint cannot express a cut through a repeated hour.
+    if local.replace(fold=1 - local.fold).utcoffset() != local.utcoffset():
+        return None
+    return local.replace(tzinfo=None)
+
+
+def _temporal_input(
+    field: form_types.DateField[Any]
+    | form_types.TimeField[Any]
+    | form_types.DateTimeField[Any]
+    | form_types.ZonedDateTimeField[Any],
+    value: str,
+) -> tuple[str, str, tuple[scene.HtmlAttribute, ...]]:
+    """Use native controls only when they preserve the prefill and its precision."""
+    attr = scene.HtmlAttributeName
+    extra: tuple[scene.HtmlAttribute, ...] = ()
     try:
-        if kind == "date":
-            return date.fromisoformat(value).isoformat()
-        local = time.fromisoformat(value) if kind == "time" else datetime.fromisoformat(value)
-    except ValueError:
-        return None
-    # Native local inputs discard offsets and cannot preserve sub-millisecond precision.
-    if local.tzinfo is not None or local.microsecond % 1000:
-        return None
-    return local.isoformat(timespec="milliseconds" if local.microsecond else "seconds")
+        if isinstance(field, form_types.DateField):
+            return (
+                "date",
+                date.fromisoformat(value).isoformat() if value else "",
+                _attributes(
+                    (attr.MIN, field.minimum.isoformat() if field.minimum else None),
+                    (attr.MAX, field.maximum.isoformat() if field.maximum else None),
+                ),
+            )
+        if isinstance(field, form_types.TimeField):
+            kind = "time"
+            local = time.fromisoformat(value) if value else None
+            minimum, maximum = field.minimum, field.maximum
+        else:
+            kind = "datetime-local"
+            extra = _attributes((attr.TIMEZONE, str(field.timezone)))
+            zone = timezone_from_name(field.timezone) if isinstance(field.timezone, str) else field.timezone
+            local = datetime.fromisoformat(value) if value else None
+            if local is not None and local.tzinfo is None:
+                # A rejected fold needs a text field for the explicit offset. Out-of-range
+                # wall times can still be corrected with the native picker.
+                resolve_local_datetime(local, zone, field.ambiguous, field.nonexistent)
+            minimum = _wall_bound(field.minimum, zone)
+            maximum = _wall_bound(field.maximum, zone)
+            if field.nonexistent is NonexistentTimeMode.SHIFT_FORWARD and zone.utcoffset(None) is None:
+                # A skipped wall time below this minimum can shift into the valid range.
+                minimum = None
+    except ValueError, OverflowError:
+        return "text", value, extra
+    if local is not None and local.tzinfo is not None:
+        return "text", value, extra
+    if any(item is not None and item.microsecond % 1000 for item in (local, minimum, maximum)):
+        return "text", value, extra
+    return (
+        kind,
+        local.isoformat(timespec="milliseconds" if local.microsecond else "seconds") if local else "",
+        extra
+        + _attributes(
+            (attr.MIN, minimum.isoformat(timespec="milliseconds") if minimum else None),
+            (attr.MAX, maximum.isoformat(timespec="milliseconds") if maximum else None),
+            (attr.STEP, "any"),
+        ),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,6 +191,7 @@ class HtmlFormRenderer:
                 (scene.HtmlAttributeName.MAXLENGTH, field.maximum),
             )
         prefill = spec.prefill_for(field)
+        label_text = (self.text(cast(TextLike, field.label)),)
         if isinstance(field, form_types.TextAreaField):
             control = self.element(
                 scene.HtmlTag.TEXTAREA,
@@ -169,37 +221,15 @@ class HtmlFormRenderer:
                     (scene.HtmlAttributeName.MAX, field.maximum),
                     (scene.HtmlAttributeName.STEP, "any"),
                 )
-            elif isinstance(field, form_types.DateField):
-                input_type = "date"
-                extra = _attributes(
-                    (scene.HtmlAttributeName.MIN, None if field.minimum is None else field.minimum.isoformat()),
-                    (scene.HtmlAttributeName.MAX, None if field.maximum is None else field.maximum.isoformat()),
-                )
-            elif isinstance(field, form_types.TimeField):
-                # HTML allows at most three fractional digits in values and bounds.
-                if all(bound is None or bound.microsecond % 1000 == 0 for bound in (field.minimum, field.maximum)):
-                    input_type = "time"
-                    extra = _attributes(
-                        (
-                            scene.HtmlAttributeName.MIN,
-                            field.minimum.isoformat(timespec="milliseconds") if field.minimum else None,
-                        ),
-                        (
-                            scene.HtmlAttributeName.MAX,
-                            field.maximum.isoformat(timespec="milliseconds") if field.maximum else None,
-                        ),
-                    )
-            elif isinstance(field, form_types.DateTimeField | form_types.ZonedDateTimeField):
-                input_type = "datetime-local"
-                if isinstance(field, form_types.ZonedDateTimeField):
-                    extra = _attributes((scene.HtmlAttributeName.TIMEZONE, field.timezone))
-                if prefill:
-                    try:
-                        field.parse(prefill)
-                    except form_types.FormValueError:
-                        # Repeated wall times may need an explicit UTC offset,
-                        # which a datetime-local input cannot accept.
-                        input_type = "text"
+            elif isinstance(
+                field,
+                form_types.DateField | form_types.TimeField | form_types.DateTimeField | form_types.ZonedDateTimeField,
+            ):
+                input_type, prefill, extra = _temporal_input(field, _scalar(prefill))
+                if input_type == "datetime-local" and isinstance(
+                    field, form_types.DateTimeField | form_types.ZonedDateTimeField
+                ):
+                    label_text += (scene.HtmlText(f" ({field.timezone})"),)
             elif isinstance(field, form_types.BoolField):
                 input_type = "checkbox"
                 extra = _attributes((scene.HtmlAttributeName.CHECKED, True if prefill else None))
@@ -211,15 +241,6 @@ class HtmlFormRenderer:
             ):
                 input_type = "text"
                 extra = ()
-            if input_type in {"date", "time", "datetime-local"}:
-                native = _native_temporal_value(input_type, _scalar(prefill))
-                if native is None:
-                    input_type = "text"
-                    extra = tuple(attr for attr in extra if attr.name is scene.HtmlAttributeName.TIMEZONE)
-                else:
-                    prefill = native
-                    if input_type != "date":
-                        extra += _attributes((scene.HtmlAttributeName.STEP, "any"))
             placeholder = getattr(field, "placeholder", None)
             control = self.element(
                 scene.HtmlTag.INPUT,
@@ -237,7 +258,7 @@ class HtmlFormRenderer:
             )
         label = self.element(
             scene.HtmlTag.LABEL,
-            self.text(cast(TextLike, field.label)),
+            *label_text,
             attributes=_attributes((scene.HtmlAttributeName.FOR, control_id)),
         )
         children: list[scene.HtmlNode] = (
