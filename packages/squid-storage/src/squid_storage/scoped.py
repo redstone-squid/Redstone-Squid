@@ -9,7 +9,7 @@ encode and decode at this boundary; they do not retain live application objects.
 import json
 import math
 from collections.abc import Callable, Hashable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any, Protocol, runtime_checkable
 
@@ -48,11 +48,11 @@ class Slot[ScopeT: Hashable, ValueT]:
     version: int = 1
 
     def __post_init__(self) -> None:
-        if not self.name:
-            msg = "slot name must not be empty"
+        if not isinstance(self.name, str) or not self.name:
+            msg = "slot name must be a non-empty string"
             raise ValueError(msg)
-        if self.version < 1:
-            msg = "slot version must be positive"
+        if type(self.version) is not int or self.version < 1:
+            msg = "slot version must be a positive integer"
             raise ValueError(msg)
         _ttl_seconds(self.ttl)
 
@@ -64,6 +64,9 @@ class Slot[ScopeT: Hashable, ValueT]:
         return payload
 
     def decode(self, payload: str, version: int) -> ValueT:
+        if type(version) is not int or version < 1:
+            msg = "stored slot version must be a positive integer"
+            raise SlotVersionError(msg)
         if version > self.version:
             msg = f"slot {self.name!r} contains version {version}, newer than declared version {self.version}"
             raise SlotVersionError(msg)
@@ -116,19 +119,45 @@ def _ttl_seconds(ttl: timedelta | None) -> float | None:
 
 @dataclass(frozen=True, slots=True)
 class JsonSlotCodec[ValueT]:
-    """Encode JSON-compatible values, optionally decoding them into application types.
+    """Store finite JSON values with string object keys.
 
-    A supplied decoder receives the parsed JSON and stored version. Without one, JSON
-    values are returned as decoded and the version is ignored.
+    Use encoder to convert an application value to JSON data. The decoder receives
+    parsed data and its stored version, including for current-version reads.
+    Migrating on read leaves the stored row unchanged until the next put.
     """
 
     decoder: Callable[[Any, int], ValueT] | None = None
+    encoder: Callable[[ValueT], object] | None = field(default=None, kw_only=True)
+
+    @staticmethod
+    def _finite_float(value: str) -> float:
+        number = float(value)
+        if not math.isfinite(number):
+            msg = "JSON numbers must be finite"
+            raise ValueError(msg)
+        return number
+
+    @classmethod
+    def _check_keys(cls, value: object) -> None:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if not isinstance(key, str):
+                    msg = "JSON object keys must be strings"
+                    raise TypeError(msg)
+                cls._check_keys(item)
+        elif isinstance(value, list | tuple):
+            for item in value:
+                cls._check_keys(item)
 
     def encode(self, value: ValueT) -> str:
-        return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+        data = self.encoder(value) if self.encoder is not None else value
+        payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True, allow_nan=False)
+        # dumps detects cycles but silently converts numeric keys to strings.
+        self._check_keys(data)
+        return payload
 
     def decode(self, payload: str, version: int) -> ValueT:
-        value = json.loads(payload)
+        value = json.loads(payload, parse_constant=self._finite_float, parse_float=self._finite_float)
         if self.decoder is None:
             return value
         return self.decoder(value, version)
@@ -140,4 +169,5 @@ __all__ = [
     "Slot",
     "SlotCodec",
     "SlotVersionError",
+    "StorageError",
 ]

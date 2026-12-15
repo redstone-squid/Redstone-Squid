@@ -21,8 +21,11 @@ await store.put(slot, "user:42", {"theme": "dark"})
 preferences = await store.get(slot, "user:42")
 ```
 
-`MemoryScopedStore` keeps values in one process. `SQLiteScopedStore` takes a file path.
-`PostgresScopedStore` takes an asyncpg pool owned by the application.
+For application types, use `JsonSlotCodec(decoder=load, encoder=dump)`. The store calls
+`load(data, stored_version)` for every read and `dump(value)` on writes. A read can
+migrate older data without rewriting the row.
+
+`SQLiteScopedStore` takes a file path. `PostgresScopedStore` takes an application-owned asyncpg pool.
 
 Run the shared backend contracts with `uv run --locked pytest packages/squid-storage/tests`.
 Add `--storage-postgres` to include PostgreSQL through Docker, or supply

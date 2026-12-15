@@ -79,7 +79,7 @@ async def test_scopes_and_slot_names_are_independent(backend: StorageBackend) ->
 async def test_decoder_migrates_using_the_stored_version(backend: StorageBackend) -> None:
     old = Slot[str, dict[str, int]]("value", JsonSlotCodec(), version=1)
     migrated = Slot[str, dict[str, int]](
-        "value", JsonSlotCodec(lambda raw, version: {"current": raw["old"] + version}), version=2
+        "value", JsonSlotCodec(lambda raw, version: {"current": raw["old"] + 1} if version == 1 else raw), version=2
     )
     await backend.scoped.put(old, "scope", {"old": 7})
     assert await backend.scoped.get(migrated, "scope") == {"current": 8}
