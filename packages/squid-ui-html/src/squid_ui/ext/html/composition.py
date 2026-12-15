@@ -119,7 +119,15 @@ class HtmlCompositionRules[RenderTargetT]:
 
         def visit(part: CandidateComposition[RenderTargetT, Realization]) -> tuple[scene.HtmlNode, ...]:
             start = len(texts)
-            rendered = render(part)
+            payload = part.offer.payload
+            if isinstance(payload, ImageRealization | DownloadRealization) and payload.spoiler:
+                # Native disclosure hides the content from assistive technology too.
+                label = resolve_text(context.chrome.spoiler, context.localization).plain()
+                texts.append(label)
+                summary = scene.HtmlElement(scene.HtmlTag.SUMMARY, (scene.HtmlText(label),))
+                rendered = (scene.HtmlElement(scene.HtmlTag.DETAILS, (summary, *render(part))),)
+            else:
+                rendered = render(part)
             context.work.consume(1 + len(texts) - start)
             scopes[part.offer.occurrence.identity] = ResourceCost({Axis.DISPLAY_TEXT: sum(map(len, texts[start:]))})
             return rendered
@@ -389,11 +397,7 @@ class HtmlCompositionRules[RenderTargetT]:
                         scene.HtmlElement(
                             scene.HtmlTag.IMG,
                             (),
-                            attributes=_attributes(
-                                (scene.HtmlAttributeName.ALT, media.description),
-                                (scene.HtmlAttributeName.CLASS, "squid-spoiler" if media.spoiler else None),
-                                (scene.HtmlAttributeName.TABINDEX, 0 if media.spoiler else None),
-                            ),
+                            attributes=(scene.HtmlAttribute(scene.HtmlAttributeName.ALT, media.description),),
                             url=scene.HtmlUrlRef(media.source) if isinstance(media.source, str) else None,
                             asset=scene.HtmlAssetRef(asset.key, asset.name, asset.media_type)
                             if asset is not None
@@ -412,11 +416,7 @@ class HtmlCompositionRules[RenderTargetT]:
                         attributes=_attributes(
                             (scene.HtmlAttributeName.DOWNLOAD, asset.name),
                             (scene.HtmlAttributeName.ARIA_LABEL, accessible),
-                            (scene.HtmlAttributeName.TABINDEX, 0 if download.spoiler else None),
-                            (
-                                scene.HtmlAttributeName.CLASS,
-                                "squid-download squid-spoiler" if download.spoiler else "squid-download",
-                            ),
+                            (scene.HtmlAttributeName.CLASS, "squid-download"),
                         ),
                         asset=scene.HtmlAssetRef(asset.key, asset.name, asset.media_type),
                     )

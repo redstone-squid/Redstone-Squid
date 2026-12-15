@@ -88,8 +88,7 @@ button:enabled[data-squid-tone=success] { background: #176745; color: white }
 button:enabled:hover { cursor: pointer; box-shadow: inset 0 0 0 2px currentColor }
 :disabled:is(button, textarea, select, input) { color: GrayText; cursor: not-allowed }
 :focus-visible { outline: .1875rem solid Highlight; outline-offset: .125rem }
-.squid-spoiler { filter: blur(.5rem) }
-.squid-spoiler:is(:focus, :hover, :focus-within) { filter: none }
+summary { cursor: pointer; min-block-size: 3rem; padding-block: .75rem }
 """.strip()
 
 _DATA_ATTRIBUTES = {
@@ -211,6 +210,12 @@ class Renderer:
                 link = f'{attribute_name}="{_attribute(resolved)}"'
             elif element.tag is scene.HtmlTag.A or element.asset is not None:
                 ordinary = tuple(attr for attr in ordinary if attr.name is not scene.HtmlAttributeName.ARIA_DISABLED)
+                if element.tag is scene.HtmlTag.IMG and element.asset is not None:
+                    # A missing image with empty alt text collapses to zero size.
+                    alt = scene.HtmlAttributeName.ALT
+                    if not any(attr.name is alt and str(attr.value).strip() for attr in ordinary):
+                        ordinary = tuple(attr for attr in ordinary if attr.name is not alt)
+                        ordinary += (scene.HtmlAttribute(alt, element.asset.name),)
                 link = 'aria-disabled="true"'
 
         attributes = list(self._attributes(ordinary))

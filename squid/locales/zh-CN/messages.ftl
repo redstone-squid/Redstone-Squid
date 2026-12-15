@@ -830,6 +830,7 @@ bot-ui-select-users = 选择用户
 bot-ui-selected = 已选择
 bot-ui-sent-by-direct-message = 由直谕送之。
 bot-ui-split-page-part = 页面太大，不适合{ $parts }中的{ $part }部分
+bot-ui-spoiler = 剧透内容
 bot-ui-this-reply-is-too-private-for-a = 此回复对频道来说太私密，您的直接信件被关闭。在直接信件中运行命令，或允许直接信件和重试。
 bot-ui-this-session-has-ended = 本届会议已经结束。
 bot-ui-this-session-is-about-to-expire = 本届会议即将结束。

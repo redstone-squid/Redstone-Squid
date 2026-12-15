@@ -1234,6 +1234,8 @@ bot-ui-sent-by-direct-message = Sent by direct message.
 
 bot-ui-split-page-part = Page too big to fit · part { $part } of { $parts }
 
+bot-ui-spoiler = Spoiler
+
 bot-ui-this-reply-is-too-private-for-a = This reply is too private for a channel, and your direct messages are closed. Run the command in a direct message, or allow direct messages and retry.
 
 bot-ui-this-session-has-ended = This session has ended.

@@ -214,6 +214,7 @@ class Chrome:
     on: TextLike = "On"
     off: TextLike = "Off"
     download: TextLike = "Download"
+    spoiler: TextLike = "Spoiler"
     confirm: TextLike = "Confirm"
     cancel: TextLike = "Cancel"
     apply: TextLike = "Apply"

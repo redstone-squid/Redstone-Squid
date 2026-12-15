@@ -260,6 +260,7 @@ CHROME = ui.chrome.Chrome(
     on=tr(t"bot-ui-on = On"),
     off=tr(t"bot-ui-off = Off"),
     download=tr(t"bot-ui-download = Download"),
+    spoiler=tr(t"bot-ui-spoiler = Spoiler"),
     confirm=tr(t"bot-ui-confirm = Confirm"),
     cancel=tr(t"bot-ui-cancel = Cancel"),
     apply=tr(t"bot-ui-apply = Apply"),
