@@ -8,6 +8,7 @@ rendering helpers produce Components V2, whose layout view owns the whole displa
 
 import logging
 from collections.abc import Mapping, Sequence
+from copy import copy
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal, Unpack, cast
@@ -44,13 +45,12 @@ from squid_ui.ext.discord.adapter import require_discord_py_target
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
 from squid_ui.ext.discord.fragments import _reject_dispatchable
 from squid_ui.ext.discord.inspection import (
-    CustomIdSite,
     audit_classic_payload,
     effective_rows,
     measure,
     measure_classic,
 )
-from squid_ui.ext.discord.limits import CLASSIC_LIMITS, Axis, ClassicLimits, DiscordAxis
+from squid_ui.ext.discord.limits import CLASSIC_LIMITS, Axis, ClassicLimits
 from squid_ui.ext.discord.messages.attachments import files_for
 from squid_ui.ext.discord.messages.payload import MessageMode, MessageModeError, MessagePayload
 from squid_ui.ext.discord.primitives.nodes import (
@@ -249,12 +249,9 @@ def contribute(
     fields into a host-authored embed would mean owning that embed's internal layout and
     overflow policy without owning the embed, so it is not offered.
 
-    Contributed controls stay limited to links and routed actions. The host view's callbacks
-    remain under its owner, arbitrary native callback items cannot enter, and a contributed
-    region is never reactive independently of the host.
-
-    followed_by_controls currently requires an existing host View; without one those
-    trailing controls are not inserted. Supply an empty View when adding only trailing controls.
+    Squid controls stay limited to links and routed actions. The host can append its own
+    unattached items via followed_by_controls. Their rows are local to that group and
+    follow the Squid controls. A host without a view gets one if needed.
 
     This never sends: delivery stays with the owner of the message. Note that routed controls
     do not run the host view's checks and do not refresh its timeout.
@@ -269,7 +266,12 @@ def contribute(
     host = measure_classic(to, attachments=attachments, limits=limits)
     host.raise_if_invalid()
 
-    reservation = host.reserved + reserve + _trailing_cost(trailing_embeds, trailing_controls)
+    trailing_cost, trailing_rows = _measure_trailing(trailing_embeds, trailing_controls, limits)
+    reservation = host.reserved + reserve + trailing_cost
+    excess = [f"{used} {axis} exceed {cap}" for axis, used, cap in reservation.over(limits.capacities)]
+    if excess:
+        raise ExistingLayoutError(excess)
+
     rendered = render_message(
         document,
         target=target,
@@ -286,7 +288,14 @@ def contribute(
         _reject_dispatchable(staging)
 
     host_view = to.view if isinstance(to.view, discord.ui.View) else None
+    if host_view is None and trailing_controls:
+        host_view = discord.ui.View(timeout=None)
     staged_items = tuple(staging.children) if staging is not None else ()
+    staged_rows = effective_rows(staging) if staging is not None else ()
+    offset = host.reserved.get(Axis.ROWS)
+    after = offset + max(staged_rows, default=-1) + 1
+    placements = tuple(offset + row for row in staged_rows) + tuple(after + row for row in trailing_rows)
+    additions = (*staged_items, *trailing_controls)
     merged = MessagePayload.classic(
         content=to.content if to.content is not None else staged.content,
         embeds=(*to.embeds, *staged.embeds, *trailing_embeds),
@@ -301,110 +310,92 @@ def contribute(
         attachments=attachments + len(merged.assets),
         limits=limits,
     )
-    problems.extend(
-        _preflight_controls(host_view, staged_items, trailing_controls, limits=limits, existing=host.custom_ids)
-    )
+    total = host.usage.get(Axis.CONTROLS) + len(additions)
+    if total > limits.controls:
+        problems.append(f"{total} view children exceed {limits.controls}")
+    rows = max(placements, default=-1) + 1
+    if rows > limits.rows:
+        problems.append(f"{rows} action rows exceed {limits.rows}")
+
+    seen = {site.custom_id for site in host.custom_ids}
+    for item in additions:
+        custom_id = getattr(item, "custom_id", None)
+        if isinstance(custom_id, str):
+            if custom_id in seen:
+                problems.append(f"custom id {custom_id!r} is already used in this message")
+            seen.add(custom_id)
     if problems:
         # Nothing has moved yet. Preflight is complete before mutation precisely so a
         # rejected contribution leaves the host exactly as it was found.
         raise ExistingLayoutError(problems)
 
-    inserted = _insert(host_view, staging, staged_items, trailing_controls)
+    if host_view is not None and additions:
+        _insert(host_view, staging, additions, placements)
     return AttachedClassicContribution(
         payload=merged,
         plan=rendered.plan,
         view=merged.view if isinstance(merged.view, discord.ui.View) else None,
-        items=inserted,
+        items=additions,
         assets=merged.assets,
         fingerprint=measure(merged).fingerprint,
     )
 
 
-def _trailing_cost(embeds: Sequence[discord.Embed], controls: Sequence[discord.ui.Item[Any]]) -> ResourceCost:
-    """Room the host will need for what it has not added yet."""
-    return ResourceCost(
-        {
-            DiscordAxis.EMBEDS: len(embeds),
-            DiscordAxis.EMBED_TEXT: sum(len(embed) for embed in embeds),
-            Axis.CONTROLS: len(controls),
-        }
-    )
-
-
-def _preflight_controls(
-    host_view: discord.ui.View | None,
-    staged: Sequence[discord.ui.Item[Any]],
-    trailing: Sequence[discord.ui.Item[Any]],
-    *,
-    limits: ClassicLimits,
-    existing: Sequence[CustomIdSite],
-) -> list[str]:
-    """Prove the whole prospective view is legal before one item moves."""
-    problems: list[str] = []
-    additions = (*staged, *trailing)
-    host_children = list(host_view.children) if host_view is not None else []
-    total = len(host_children) + len(additions)
-    if total > limits.controls:
-        problems.append(f"{total} view children exceed {limits.controls}")
-
-    used = len({*effective_rows(host_view)}) if host_view is not None and host_children else 0
-    needed = _rows_needed(staged) + _rows_needed(trailing)
-    if used + needed > limits.rows:
-        problems.append(f"{used + needed} action rows exceed {limits.rows}")
-
-    seen = {site.custom_id for site in existing}
-    for item in additions:
-        custom_id = getattr(item, "custom_id", None)
-        if not isinstance(custom_id, str):
-            continue
-        if custom_id in seen:
-            problems.append(f"custom id {custom_id!r} is already used in this message")
-        seen.add(custom_id)
-    problems.extend(
-        f"trailing item {type(item).__name__} already belongs to another view"
-        for item in trailing
-        if item.view is not None and item.view is not host_view
-    )
-    return problems
-
-
-def _rows_needed(items: Sequence[discord.ui.Item[Any]]) -> int:
-    return len({item.row for item in items}) if items else 0
+def _measure_trailing(
+    embeds: Sequence[discord.Embed], controls: Sequence[discord.ui.Item[Any]], limits: ClassicLimits
+) -> tuple[ResourceCost, tuple[int, ...]]:
+    """Let discord.py pack a copy of the group without taking ownership of the items."""
+    if not embeds and not controls:
+        return EMPTY_COST, ()
+    preview = None
+    if controls:
+        if len({id(item) for item in controls}) != len(controls):
+            raise ExistingLayoutError(["the same trailing control was supplied more than once"])
+        preview = discord.ui.View(timeout=None)
+        for item in controls:
+            if item.view is not None or item.parent is not None:
+                raise ExistingLayoutError(
+                    [f"trailing item {type(item).__name__} already belongs to another view or row"]
+                )
+            try:
+                preview.add_item(copy(item))
+            except (TypeError, ValueError) as error:
+                raise ExistingLayoutError([str(error)]) from error
+    measured = measure_classic(MessagePayload.classic(view=preview, embeds=embeds), limits=limits)
+    measured.raise_if_invalid()
+    # Empty rows in a separate group do not serialize, so only reserve occupied ones.
+    assigned = effective_rows(preview) if preview is not None else ()
+    ordinal = {row: i for i, row in enumerate(sorted(set(assigned)))}
+    return measured.usage, tuple(ordinal[row] for row in assigned)
 
 
 def _insert(
-    host_view: discord.ui.View | None,
+    host: discord.ui.View,
     staging: discord.ui.View | None,
-    staged: Sequence[discord.ui.Item[Any]],
-    trailing: Sequence[discord.ui.Item[Any]],
-) -> tuple[discord.ui.Item[Any], ...]:
-    """Move staged controls into the host view, rolling every insertion back on failure."""
-    if host_view is None or not (staged or trailing):
-        return tuple(staged)
-    offset = (max(effective_rows(host_view)) + 1) if host_view.children else 0
-    if staging is not None:
-        for item in staged:
-            staging.remove_item(item)
-
-    added: list[discord.ui.Item[Any]] = []
+    items: Sequence[discord.ui.Item[Any]],
+    placements: Sequence[int],
+) -> None:
+    """Move staged and trailing controls into the host, rolling back on failure."""
     try:
-        for item in staged:
-            item.row = (item.row or 0) + offset
-            host_view.add_item(item)
-            added.append(item)
-        for item in trailing:
-            if item.view is not host_view:
-                host_view.add_item(item)
-                added.append(item)
+        for item, row in zip(items, placements, strict=True):
+            if staging is not None and item.view is staging:
+                staging.remove_item(item)
+                item.row = row
+                host.add_item(item)
+                continue
+            # The SDK keeps the assigned row separately. Preserve the host's
+            # requested row so its item can be reused after removal.
+            requested = item.row
+            item.row = row
+            try:
+                host.add_item(item)
+            finally:
+                item.row = requested
     except Exception:
-        for item in reversed(added):
-            host_view.remove_item(item)
-        if staging is not None:
-            for item in staged:
-                if item.view is None:
-                    staging.add_item(item)
+        for item in reversed(items):
+            if item.view is host:
+                host.remove_item(item)
         raise
-    return tuple(added)
 
 
 __all__ = [
