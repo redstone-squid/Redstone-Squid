@@ -16,7 +16,7 @@ starts a fresh one. See `docs/plans/squid-ui-redesign/64-challenged-admission.md
 import asyncio
 import math
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -95,9 +95,9 @@ class GuardScope(StrEnum):
     MOUNT = "mount"
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, eq=False)
 class GuardKind[ValueT]:
-    """Declare the stored value type for one named guard, shared by its reads and writes."""
+    """A typed bucket identity. Reuse the same instance across renders. Names are diagnostic."""
 
     name: str
 
@@ -119,9 +119,17 @@ class _Staged:
     earlier cooldowns. Ordinary denials preserve earlier guards' writes.
     """
 
+    approvals: Iterator[Challenge]
     writes: dict[GuardKey[Any], Any] = field(default_factory=dict)
     cleared: set[GuardKey[Any]] = field(default_factory=set)
     cleared_all: bool = False
+
+
+@dataclass(slots=True)
+class _LedgerState:
+    entries: dict[GuardKey[Any], Any] = field(default_factory=dict)
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    owner: asyncio.Task[Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,39 +144,49 @@ class GuardLedger:
 
     action: str = ""
     now: Callable[[], float] = time.monotonic
-    _entries: dict[GuardKey[Any], Any] = field(default_factory=dict, repr=False, compare=False)
-    _lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
+    _state: _LedgerState = field(default_factory=_LedgerState, repr=False, compare=False)
     _staged: _Staged | None = field(default=None, repr=False, compare=False)
 
     def for_action(self, action: str) -> GuardLedger:
         """A view of this ledger scoped to one action key; the entries are shared."""
         return replace(self, action=action)
 
-    async def check(self, guard: Guard, event: ActionEvent, *, approval_count: int = 0) -> GuardResult:
-        """Run one admission pass and commit its writes unless it asks a question.
+    async def check(self, guard: Guard, event: ActionEvent, *, approvals: tuple[Challenge, ...] = ()) -> GuardResult:
+        """Run one admission pass, replaying only this submission's approved questions.
 
         All actions share the lock because explicit bucket keys can cross actions.
         Release it before the host runs the handler or presents a challenge.
         """
-        if self._staged is not None:
+        state = self._state
+        task = asyncio.current_task()
+        if self._staged is not None or (task is not None and task is state.owner):
             message = "an admission pass is already open. Compose guards with guard.admit(event, ledger)"
             raise RuntimeError(message)
-        async with self._lock:
-            staged = _Staged()
-            ledger = replace(self, _staged=staged)
-            if approval_count:
-                ledger.write(approvals(ledger, event.actor.id), approval_count)
-            decision = await guard.admit(event, ledger)
+        async with state.lock:
+            staged = _Staged(iter(approvals))
+            state.owner = task
+            try:
+                decision = await guard.admit(event, replace(self, _staged=staged))
+            finally:
+                state.owner = None
             if isinstance(decision, Challenge):
                 return decision
-            if approval_count:
-                ledger.clear(approvals(ledger, event.actor.id))
             if staged.cleared_all:
-                self._entries.clear()
+                state.entries.clear()
             for key in staged.cleared:
-                self._entries.pop(key, None)
-            self._entries.update(staged.writes)
+                state.entries.pop(key, None)
+            state.entries.update(staged.writes)
             return decision
+
+    def ask(self, challenge: Challenge) -> GuardResult:
+        """Consume a matching approval in order, or ask the actor this question.
+
+        Use a stable callable for Challenge.ask so a replay can identify the
+        same question even when an earlier predicate takes a different branch.
+        """
+        if self._staged is not None and any(previous == challenge for previous in self._staged.approvals):
+            return ADMIT
+        return challenge
 
     def bucket[ValueT](
         self,
@@ -200,7 +218,7 @@ class GuardLedger:
                 return default if stored is None else cast(ValueT, stored)
             if staged.cleared_all or key in staged.cleared:
                 return default
-        stored = self._entries.get(key)
+        stored = self._state.entries.get(key)
         return default if stored is None else cast(ValueT, stored)
 
     def write[ValueT](self, key: GuardKey[ValueT], value: ValueT) -> None:
@@ -208,7 +226,7 @@ class GuardLedger:
             staged.writes[key] = value
             staged.cleared.discard(key)
             return
-        self._entries[key] = value
+        self._state.entries[key] = value
 
     def clear(self, key: GuardKey[Any] | None = None) -> None:
         """Forget one entry, or every entry shared by this mount's ledger.
@@ -225,22 +243,9 @@ class GuardLedger:
             staged.cleared.add(key)
             return
         if key is None:
-            self._entries.clear()
+            self._state.entries.clear()
             return
-        self._entries.pop(key, None)
-
-
-CHALLENGE = GuardKind[int]("challenge")
-"""Outstanding approvals for one actor. See :func:`approvals`."""
-
-
-def approvals(ledger: GuardLedger, actor: str, *, key: str | None = None) -> GuardKey[int]:
-    """Where this action's outstanding approvals for one actor are counted.
-
-    Each challenging guard consumes one approval on a resumed pass. The host
-    supplies the total so the first approval survives a second challenge.
-    """
-    return ledger.bucket(CHALLENGE, per=GuardScope.ACTOR, actor=actor, key=key)
+        self._state.entries.pop(key, None)
 
 
 class Guard(Protocol):
@@ -432,7 +437,6 @@ def any_of(*guards: Guard) -> Guard:
 
 __all__ = [
     "ADMIT",
-    "CHALLENGE",
     "Challenge",
     "ChallengeResolver",
     "Guard",
@@ -444,7 +448,6 @@ __all__ = [
     "GuardScope",
     "all_of",
     "any_of",
-    "approvals",
     "cooldown",
     "deny",
     "once",

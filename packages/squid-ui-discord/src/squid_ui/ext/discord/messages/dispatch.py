@@ -185,7 +185,7 @@ class _Dispatch:
 
     kind = InteractionKind.PRESS
     approved: ActionBinding | None = None
-    approval_count = 0
+    approvals: tuple[Challenge, ...] = ()
     control_message: int | None = None
     """The message the control came from, when its generation is checked per message."""
 
@@ -416,7 +416,7 @@ class _Dispatch:
                 attributes={"guard": f"{type(guard).__module__}.{type(guard).__qualname__}"},
             ):
                 origin = await _EventOrigin.of(self.root, self.responder())
-                decision = await ledger.check(guard, origin.press(self.selection), approval_count=self.approval_count)
+                decision = await ledger.check(guard, origin.press(self.selection), approvals=self.approvals)
         except Exception as error:
             await self._fail(error, f"guard:{self.key}", DispatchDisposition.GUARD_FAILED)
             return False
@@ -455,7 +455,7 @@ class _Dispatch:
                 self.root, self.interaction, self.control_key, None, selection=self.selection, resumed=True
             )
             resumed.approved = binding
-            resumed.approval_count = self.approval_count + 1
+            resumed.approvals = (*self.approvals, challenge)
             await resumed()
 
         async def decline() -> None:

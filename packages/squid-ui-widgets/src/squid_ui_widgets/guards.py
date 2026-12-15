@@ -10,13 +10,11 @@ from dataclasses import dataclass
 from squid_ui.content.text import TextLike
 from squid_ui.interactions import ActionEvent
 from squid_ui.interactions.guards import (
-    ADMIT,
     Challenge,
     ChallengeResolver,
     Guard,
     GuardLedger,
     GuardResult,
-    approvals,
 )
 from squid_ui.palette import Tone
 from squid_ui.runtime.definition import Component
@@ -38,14 +36,9 @@ class _Confirm:
 
     async def admit(self, event: ActionEvent, ledger: GuardLedger) -> GuardResult:
         """Consume prior approval or request a confirmation challenge."""
-        bucket = approvals(ledger, event.actor.id)
-        outstanding: int = ledger.read(bucket, 0)
-        if outstanding > 0:
-            ledger.write(bucket, outstanding - 1)
-            return ADMIT
-        return Challenge(self._ask, deadline=self.deadline, on_decline=self.on_decline)
+        return ledger.ask(Challenge(self, deadline=self.deadline, on_decline=self.on_decline))
 
-    def _ask(self, resolver: ChallengeResolver) -> Component:
+    def __call__(self, resolver: ChallengeResolver) -> Component:
         """Build the private confirmation shell for this challenge."""
 
         async def approved(event: TransitionEvent[DecisionState]) -> None:
