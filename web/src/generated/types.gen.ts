@@ -1670,6 +1670,7 @@ export type DraftCreateRequest = {
     source_build_id?: number | null;
     origin: SubmissionOrigin;
     client_capabilities?: Array<string>;
+    draft_id?: string | null;
 };
 
 /**
@@ -1903,6 +1904,15 @@ export type DraftViewer = {
 export type DropNameRequest = {
     kind: 'restriction' | 'pattern' | 'showcase';
     name: string;
+};
+
+/**
+ * EditDraftResponse
+ */
+export type EditDraftResponse = {
+    draft: StoredDraftResponse;
+    saved: boolean;
+    media_limits: DraftMediaLimitsResponse;
 };
 
 /**
@@ -17240,6 +17250,55 @@ export type SubmissionFormOptionsGetResponses = {
 };
 
 export type SubmissionFormOptionsGetResponse = SubmissionFormOptionsGetResponses[keyof SubmissionFormOptionsGetResponses];
+
+export type SubmissionDraftOpenEditData = {
+    body?: never;
+    path: {
+        build_id: number;
+    };
+    query?: {
+        client_capabilities?: Array<string> | null;
+    };
+    url: '/v1/submissions/drafts/edits/{build_id}';
+};
+
+export type SubmissionDraftOpenEditErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type SubmissionDraftOpenEditError = SubmissionDraftOpenEditErrors[keyof SubmissionDraftOpenEditErrors];
+
+export type SubmissionDraftOpenEditResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: EditDraftResponse;
+};
+
+export type SubmissionDraftOpenEditResponse = SubmissionDraftOpenEditResponses[keyof SubmissionDraftOpenEditResponses];
 
 export type SubmissionDraftDeleteData = {
     body?: never;

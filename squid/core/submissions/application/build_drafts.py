@@ -43,6 +43,9 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 
 
 class EditDraftRepository(DraftRepository, Protocol):
+    async def active_edit(self, account_id: int, build_id: int) -> StoredDraft | None:
+        """The account's newest unexpired, unsubmitted edit draft of the build."""
+
     async def lineage_confirmed(self, build_id: int, revision: int) -> bool: ...
 
     async def confirm_lineage(self, build_id: int, revision: int, account_id: int) -> None: ...
@@ -131,6 +134,19 @@ class BuildDraftEditor:
             await uow.submission_drafts.confirm_lineage(build_id, revision, account_id)
             await uow.commit()
 
+    async def open(self, build_id: int, capabilities: frozenset[str], locale: str | None) -> tuple[StoredDraft, bool]:
+        """Return the caller's edit draft of a build and whether it is saved.
+
+        Without a saved one, return an unsaved draft with the build's answers. Opening the
+        editor saves nothing: `create` with that draft's ID saves it on the first change.
+        """
+        build = await self._editable(build_id)
+        async with self.factory() as uow:
+            saved = await uow.submission_drafts.active_edit(self._actor.require_account_id(), build_id)
+        if saved is not None:
+            return saved, True
+        return await self._compose_edit(build, capabilities, locale), False
+
     async def create(
         self,
         build_id: int,
@@ -139,54 +155,67 @@ class BuildDraftEditor:
         locale: str | None,
         *,
         iteration_note: str | None = None,
+        draft_id: UUID | None = None,
         origin: SubmissionOrigin = SubmissionOrigin.WEB,
     ) -> StoredDraft:
-        actor = self._actor
-        await self.permissions.require(actor, BUILD_SUBMISSION_CREATE)
-        build = await self.builds.get(build_id)
-        if build is None or build.submission_status is not BuildStatus.APPROVED:
-            raise BuildNotFoundError(build_id)
+        """Save an edit draft of a build, or with `iteration_note`, a new build based on it."""
+        build = await self._editable(build_id)
         if build.category.value.lower() != category:
             message = "Draft category must match the source build."
             raise ValidationError(message)
-        if iteration_note is not None:
-            note = iteration_note.strip()
-            if not note or len(note) > 500:
-                message = "Describe what changed in 1 to 500 characters."
-                raise ValidationError(message)
-            source = replace(
-                build.spec(),
-                credits=tuple(Credit(name=c.name, role=c.role, display_role=c.display_role) for c in build.credits),
-                completion_time=None,
-                completion_evidence=None,
-                predecessor_id=None,
-                links=(),
-                server_address=None,
-                server_coordinates=None,
-                server_command=None,
-            )
-            if (door := source.door) is not None and door.parameterization is not None:
-                source = replace(source, details=replace(door, parameterization=door.parameterization.for_variation()))
-            prefill = await prefill_submission(source, self.forms, origin=origin)
-            return await self.drafts.create(
-                owner_account_id=actor.require_account_id(),
-                category=category,
-                origin=origin,
-                client_capabilities=capabilities,
-                locale=locale,
-                predecessor_id=build_id,
-                iteration_note=note,
-                initial_answers=prefill.answers,
-            )
+        if iteration_note is None:
+            return await self.drafts.create(await self._compose_edit(build, capabilities, locale, draft_id))
+        note = iteration_note.strip()
+        if not note or len(note) > 500:
+            message = "Describe what changed in 1 to 500 characters."
+            raise ValidationError(message)
+        source = replace(
+            build.spec(),
+            credits=tuple(Credit(name=c.name, role=c.role, display_role=c.display_role) for c in build.credits),
+            completion_time=None,
+            completion_evidence=None,
+            predecessor_id=None,
+            links=(),
+            server_address=None,
+            server_coordinates=None,
+            server_command=None,
+        )
+        if (door := source.door) is not None and door.parameterization is not None:
+            source = replace(source, details=replace(door, parameterization=door.parameterization.for_variation()))
+        prefill = await prefill_submission(source, self.forms, origin=origin)
+        composed = await self.drafts.compose(
+            owner_account_id=self._actor.require_account_id(),
+            category=category,
+            origin=origin,
+            client_capabilities=capabilities,
+            locale=locale,
+            predecessor_id=build.id,
+            iteration_note=note,
+            initial_answers=prefill.answers,
+            draft_id=draft_id,
+        )
+        return await self.drafts.create(composed)
+
+    async def _editable(self, build_id: int) -> Build:
+        await self.permissions.require(self._actor, BUILD_SUBMISSION_CREATE)
+        build = await self.builds.get(build_id)
+        if build is None or build.submission_status is not BuildStatus.APPROVED:
+            raise BuildNotFoundError(build_id)
+        return build
+
+    async def _compose_edit(
+        self, build: Build, capabilities: frozenset[str], locale: str | None, draft_id: UUID | None = None
+    ) -> StoredDraft:
         decision = await self.builds.edit_decision(build, {"server_address"})
         answers = self.public_answers(build, location=decision is not BuildEditDecision.DENY).answers
-        return await self.drafts.create(
-            owner_account_id=actor.require_account_id(),
-            category=category,
+        return await self.drafts.compose(
+            owner_account_id=self._actor.require_account_id(),
+            category=build.category.value.lower(),
             origin=SubmissionOrigin.WEB,
             client_capabilities=capabilities,
             locale=locale,
-            edit_source=DraftEditSource(build_id=build_id, revision=build.revision, answers=answers),
+            edit_source=DraftEditSource(build_id=build.id, revision=build.revision, answers=answers),
+            draft_id=draft_id,
         )
 
     async def rebase(self, draft_id: UUID, expected_revision: int) -> StoredDraft:

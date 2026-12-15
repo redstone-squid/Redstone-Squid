@@ -561,9 +561,13 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
 
     manifest = await registry.edit(locale="en")
     caps = frozenset(f.required_capability for f in manifest.fields_for("other") if f.required_capability)
-    draft = await editor.create(build.id, "other", caps, "en")
-    resumed = await editor.create(build.id, "other", caps, "en")
-    assert resumed.snapshot.id == draft.snapshot.id
+    # Opening the editor saves nothing; saving keeps the opened draft's ID, and opening again resumes it.
+    opened, saved = await editor.open(build.id, caps, "en")
+    assert not saved
+    draft = await editor.create(build.id, "other", caps, "en", draft_id=opened.snapshot.id)
+    resumed, saved = await editor.open(build.id, caps, "en")
+    assert saved
+    assert draft.snapshot.id == resumed.snapshot.id == opened.snapshot.id
     assert draft.edit_source is not None
     # Only someone who may edit the build directly sees how to reach it on a server.
     assert ("server_ip" in draft.edit_source.answers) is not contributor

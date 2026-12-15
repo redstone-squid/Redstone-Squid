@@ -67,7 +67,7 @@ class Drafts(ActorBound, SubmissionDraftService):
         self.current: StoredDraft | None = None
 
     @override
-    async def create(
+    async def compose(
         self,
         *,
         owner_account_id: int,
@@ -91,7 +91,7 @@ class Drafts(ActorBound, SubmissionDraftService):
     ) -> StoredDraft:
         assert draft_id is not None
         created = Instant.now()
-        self.current = StoredDraft(
+        return StoredDraft(
             snapshot=DraftSnapshot(
                 draft_id,
                 owner_account_id,
@@ -107,7 +107,11 @@ class Drafts(ActorBound, SubmissionDraftService):
             updated_at=created,
             expires_at=created.add(days=7, days_assumed_24h_ok=True),
         )
-        return self.current
+
+    @override
+    async def create(self, draft: StoredDraft) -> StoredDraft:
+        self.current = draft
+        return draft
 
     @override
     async def apply_change(

@@ -208,16 +208,18 @@ async def open_submission_form(
     )
     application = request.client.application_for(await request.client.actors.resolve(request, refresh=True))
     stored = await application.submission_drafts.create(
-        draft_id=draft_id,
-        owner_account_id=uploader_account_id,
-        category=category_code,
-        origin=SubmissionOrigin.DISCORD,
-        client_capabilities=frozenset(
-            field.required_capability
-            for field in manifest.fields_for(category_code)
-            if field.required_capability is not None
-        ),
-        locale=None,
+        await application.submission_drafts.compose(
+            draft_id=draft_id,
+            owner_account_id=uploader_account_id,
+            category=category_code,
+            origin=SubmissionOrigin.DISCORD,
+            client_capabilities=frozenset(
+                field.required_capability
+                for field in manifest.fields_for(category_code)
+                if field.required_capability is not None
+            ),
+            locale=None,
+        )
     )
     unresolved: tuple[str, ...] = ()
     if stored.snapshot.revision == 0:

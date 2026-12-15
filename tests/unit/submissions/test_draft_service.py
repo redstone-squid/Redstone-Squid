@@ -240,23 +240,27 @@ async def test_create_pins_schema_and_enforces_renderer_capabilities() -> None:
 
     with pytest.raises(DraftSchemaUnsupportedError):
         await service(actor=UserActor(account_id=7)).create(
+            await service(actor=UserActor(account_id=7)).compose(
+                owner_account_id=7,
+                category="door",
+                origin=SubmissionOrigin.FABRIC,
+                client_capabilities=frozenset(),
+                locale="en",
+                now=NOW,
+                draft_id=DRAFT_ID,
+            )
+        )
+
+    draft = await service(actor=UserActor(account_id=7)).create(
+        await service(actor=UserActor(account_id=7)).compose(
             owner_account_id=7,
-            category="door",
+            category="other",
             origin=SubmissionOrigin.FABRIC,
-            client_capabilities=frozenset(),
+            client_capabilities=FORM_CAPABILITIES,
             locale="en",
             now=NOW,
             draft_id=DRAFT_ID,
         )
-
-    draft = await service(actor=UserActor(account_id=7)).create(
-        owner_account_id=7,
-        category="other",
-        origin=SubmissionOrigin.FABRIC,
-        client_capabilities=FORM_CAPABILITIES,
-        locale="en",
-        now=NOW,
-        draft_id=DRAFT_ID,
     )
 
     assert draft.snapshot.schema_id == "build_submission.v1"
@@ -275,23 +279,27 @@ async def test_capacity_and_single_owner_are_enforced() -> None:
         uow_factory=partial(DraftScope, repository),
     )
     await service(actor=UserActor(account_id=7)).create(
-        owner_account_id=7,
-        category="other",
-        origin=SubmissionOrigin.WEB,
-        client_capabilities=FORM_CAPABILITIES,
-        locale="en",
-        now=NOW,
-        draft_id=DRAFT_ID,
-    )
-
-    with pytest.raises(DraftCapacityExceededError):
-        await service(actor=UserActor(account_id=7)).create(
+        await service(actor=UserActor(account_id=7)).compose(
             owner_account_id=7,
             category="other",
             origin=SubmissionOrigin.WEB,
             client_capabilities=FORM_CAPABILITIES,
             locale="en",
             now=NOW,
+            draft_id=DRAFT_ID,
+        )
+    )
+
+    with pytest.raises(DraftCapacityExceededError):
+        await service(actor=UserActor(account_id=7)).create(
+            await service(actor=UserActor(account_id=7)).compose(
+                owner_account_id=7,
+                category="other",
+                origin=SubmissionOrigin.WEB,
+                client_capabilities=FORM_CAPABILITIES,
+                locale="en",
+                now=NOW,
+            )
         )
     with pytest.raises(DraftAccessDeniedError):
         await service(actor=UserActor(account_id=8)).get_owned(DRAFT_ID)
@@ -312,13 +320,15 @@ async def test_change_is_idempotent_even_after_revision_advances() -> None:
         uow_factory=partial(DraftScope, repository),
     )
     await service(actor=UserActor(account_id=7)).create(
-        owner_account_id=7,
-        category="other",
-        origin=SubmissionOrigin.WEB,
-        client_capabilities=FORM_CAPABILITIES,
-        locale="en",
-        now=NOW,
-        draft_id=DRAFT_ID,
+        await service(actor=UserActor(account_id=7)).compose(
+            owner_account_id=7,
+            category="other",
+            origin=SubmissionOrigin.WEB,
+            client_capabilities=FORM_CAPABILITIES,
+            locale="en",
+            now=NOW,
+            draft_id=DRAFT_ID,
+        )
     )
 
     first = await service(actor=UserActor(account_id=7)).apply_change(DRAFT_ID, _change(), locale="en", now=NOW)
@@ -376,14 +386,16 @@ async def test_manifest_upgrade_preserves_answers_and_is_idempotent_by_target_re
         uow_factory=partial(DraftScope, repository),
     )
     created = await service(actor=UserActor(account_id=7)).create(
-        owner_account_id=7,
-        category="other",
-        origin=SubmissionOrigin.PAPER,
-        client_capabilities=FORM_CAPABILITIES,
-        locale="en",
-        source_installation_id=INSTALLATION_ID,
-        now=NOW,
-        draft_id=DRAFT_ID,
+        await service(actor=UserActor(account_id=7)).compose(
+            owner_account_id=7,
+            category="other",
+            origin=SubmissionOrigin.PAPER,
+            client_capabilities=FORM_CAPABILITIES,
+            locale="en",
+            source_installation_id=INSTALLATION_ID,
+            now=NOW,
+            draft_id=DRAFT_ID,
+        )
     )
     repository.drafts[DRAFT_ID] = replace(
         created,
@@ -426,13 +438,15 @@ async def test_manifest_upgrade_failure_does_not_touch_the_draft() -> None:
         uow_factory=partial(DraftScope, repository),
     )
     created = await service(actor=UserActor(account_id=7)).create(
-        owner_account_id=7,
-        category="other",
-        origin=SubmissionOrigin.WEB,
-        client_capabilities=FORM_CAPABILITIES,
-        locale="en",
-        now=NOW,
-        draft_id=DRAFT_ID,
+        await service(actor=UserActor(account_id=7)).compose(
+            owner_account_id=7,
+            category="other",
+            origin=SubmissionOrigin.WEB,
+            client_capabilities=FORM_CAPABILITIES,
+            locale="en",
+            now=NOW,
+            draft_id=DRAFT_ID,
+        )
     )
     before = replace(
         created,
@@ -456,12 +470,14 @@ async def test_draft_access_requires_actor_even_when_account_owns_the_draft() ->
         uow_factory=partial(DraftScope, FakeDraftRepository()),
     )
     draft = await service(actor=UserActor(account_id=7)).create(
-        owner_account_id=7,
-        category="other",
-        origin=SubmissionOrigin.WEB,
-        client_capabilities=FORM_CAPABILITIES,
-        locale="en",
-        draft_id=DRAFT_ID,
+        await service(actor=UserActor(account_id=7)).compose(
+            owner_account_id=7,
+            category="other",
+            origin=SubmissionOrigin.WEB,
+            client_capabilities=FORM_CAPABILITIES,
+            locale="en",
+            draft_id=DRAFT_ID,
+        )
     )
     assert await service(actor=UserActor(account_id=7)).get_accessible(DRAFT_ID) == draft
     # A dynamically typed caller must not restore the old implicit account-to-actor conversion.
@@ -496,12 +512,14 @@ async def _service_with_draft(repository: FakeDraftRepository, *, owner: int = 7
         uow_factory=partial(DraftScope, repository),
     )
     await service(actor=UserActor(account_id=owner)).create(
-        owner_account_id=owner,
-        category="other",
-        origin=SubmissionOrigin.WEB,
-        client_capabilities=FORM_CAPABILITIES,
-        locale="en",
-        draft_id=DRAFT_ID,
+        await service(actor=UserActor(account_id=owner)).compose(
+            owner_account_id=owner,
+            category="other",
+            origin=SubmissionOrigin.WEB,
+            client_capabilities=FORM_CAPABILITIES,
+            locale="en",
+            draft_id=DRAFT_ID,
+        )
     )
     return service
 

@@ -188,19 +188,9 @@ class PostgresDraftRepository(DraftRepository):
                 raise DraftStateConflictError(existing.status.value, operation="create")
             return (await _with_editors(session, (existing,)))[0]
         if draft.edit_source is not None:
-            resumed = await session.scalar(
-                select(SubmissionDraft)
-                .where(
-                    SubmissionDraft.owner_account_id == model.owner_account_id,
-                    SubmissionDraft.edit_source["build_id"].as_integer() == draft.edit_source.build_id,
-                    SubmissionDraft.status.in_(_ACTIVE_STATUSES),
-                    SubmissionDraft.unexpired(func.now()),
-                )
-                .order_by(SubmissionDraft.updated_at.desc(), SubmissionDraft.id)
-                .limit(1)
-            )
+            resumed = await self.active_edit(model.owner_account_id, draft.edit_source.build_id)
             if resumed is not None:
-                return (await _with_editors(session, (resumed,)))[0]
+                return resumed
         count_query = (
             select(func.count())
             .select_from(SubmissionDraft)
@@ -216,6 +206,21 @@ class PostgresDraftRepository(DraftRepository):
             raise DraftCapacityExceededError(capacity)
         session.add(model)
         return _to_stored(model)
+
+    async def active_edit(self, account_id: int, build_id: int) -> StoredDraft | None:
+        session = self._active_session()
+        model = await session.scalar(
+            select(SubmissionDraft)
+            .where(
+                SubmissionDraft.owner_account_id == account_id,
+                SubmissionDraft.edit_source["build_id"].as_integer() == build_id,
+                SubmissionDraft.status.in_(_ACTIVE_STATUSES),
+                SubmissionDraft.unexpired(func.now()),
+            )
+            .order_by(SubmissionDraft.updated_at.desc(), SubmissionDraft.id)
+            .limit(1)
+        )
+        return None if model is None else (await _with_editors(session, (model,)))[0]
 
     async def lineage_confirmed(self, build_id: int, revision: int) -> bool:
         confirmation = BuildLineageConfirmation

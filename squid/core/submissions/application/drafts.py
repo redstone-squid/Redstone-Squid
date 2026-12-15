@@ -414,7 +414,7 @@ class SubmissionDraftService:
         self._inferred_capacity = inferred_capacity
         self._permissions = permissions
 
-    async def create(
+    async def compose(
         self,
         *,
         owner_account_id: int,
@@ -435,7 +435,7 @@ class SubmissionDraftService:
         source_issues: tuple[str, ...] = (),
         inference_run_id: UUID | None = None,
     ) -> StoredDraft:
-        """Create an empty draft pinned to the current schema revision."""
+        """Return a new, unsaved draft pinned to the current schema revision; `create` saves it."""
         requester = draft_actor_id(self._actor)
         if requester != owner_account_id and not inferred:
             raise DraftAccessDeniedError(reason="owner_required")
@@ -448,7 +448,6 @@ class SubmissionDraftService:
         if inferred and origin is not SubmissionOrigin.DISCORD:
             message = "Inferred drafts require Discord source origin."
             raise ValidationError(message)
-        limit = self._inferred_capacity if inferred else await self._capacity.limit_for(owner_account_id)
         manifest = (
             await self._manifests.edit(locale=locale) if edit_source else await self._manifests.current(locale=locale)
         )
@@ -480,11 +479,20 @@ class SubmissionDraftService:
             source_issues=source_issues,
             inference_run_id=inference_run_id,
         )
-        stored = replace(stored, expires_at=stored.expiry_after(created_at, self._retention_days))
+        return replace(stored, expires_at=stored.expiry_after(created_at, self._retention_days))
+
+    async def create(self, draft: StoredDraft) -> StoredDraft:
+        """Save a draft from `compose`, within the owner's draft capacity.
+
+        Saving one with the ID of a saved draft returns that draft, and saving an edit draft
+        returns the owner's edit draft of the same build if they have one.
+        """
+        owner = draft.snapshot.owner_account_id
+        limit = self._inferred_capacity if draft.inferred else await self._capacity.limit_for(owner)
         async with self._uow_factory() as uow:
-            if requester != owner_account_id:
+            if draft_actor_id(self._actor) != owner:
                 await self._require_staff(uow, self._actor)
-            result = await uow.submission_drafts.create(stored, capacity=limit)
+            result = await uow.submission_drafts.create(draft, capacity=limit)
             await uow.commit()
             return result
 

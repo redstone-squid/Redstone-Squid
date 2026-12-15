@@ -35,7 +35,7 @@ async def materialize_candidate(
     prefill = await prefill_submission(source, forms, origin=SubmissionOrigin.DISCORD)
     assert prefill.category is not None
     manifest = await forms.manifest(locale=None)
-    stored = await drafts.create(
+    composed = await drafts.compose(
         draft_id=candidate.id,
         owner_account_id=candidate.owner_account_id,
         category=prefill.category,
@@ -52,6 +52,7 @@ async def materialize_candidate(
         ),
         locale=None,
     )
+    stored = await drafts.create(composed)
     if stored.snapshot.revision == 0:
         await drafts.apply_change(
             candidate.id,

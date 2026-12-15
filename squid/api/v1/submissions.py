@@ -28,8 +28,18 @@ from litestar.params import (
 )
 from litestar.serialization import encode_json
 
-from squid.api.contract import ANONYMOUS, DEVICE, MINECRAFT, WEB, WEB_WRITE, cli_command, contract, transport_only
-from squid.api.dependencies import Application
+from squid.api.contract import (
+    ANONYMOUS,
+    DEVICE,
+    MINECRAFT,
+    WEB,
+    WEB_WRITE,
+    browser_only,
+    cli_command,
+    contract,
+    transport_only,
+)
+from squid.api.dependencies import Application, DraftAttachments, get_draft_attachments
 from squid.api.errors import responses
 from squid.api.i18n import locale_for_request
 from squid.api.idempotency import (
@@ -50,6 +60,7 @@ from squid.api.private_responses import private_response
 from squid.api.revisions import EDIT_ETAG, InvalidRevisionError, expected_revision, revision_etag
 from squid.api.security import Caller, current_caller
 from squid.api.v1.browser_views import BrowserViews, SubmissionView
+from squid.api.v1.schemas.submission_media import DraftMediaLimitsResponse
 from squid.api.v1.schemas.submissions import (
     DraftChangeRequest,
     DraftChangeResponse,
@@ -63,6 +74,7 @@ from squid.api.v1.schemas.submissions import (
     DraftRebaseRequest,
     DraftSubmitRequest,
     DraftSummaryResponse,
+    EditDraftResponse,
     FormManifestResponse,
     FormOptionSetResponse,
     StoredDraftResponse,
@@ -110,7 +122,7 @@ class SubmissionFormReader(Protocol):
 class SubmissionDraftCommands(Protocol):
     """Account-owned draft operations needed by the HTTP transport."""
 
-    async def create(
+    async def compose(
         self,
         *,
         owner_account_id: int,
@@ -119,7 +131,10 @@ class SubmissionDraftCommands(Protocol):
         client_capabilities: frozenset[str],
         locale: str | None,
         source_installation_id: UUID | None = None,
+        draft_id: UUID | None = None,
     ) -> StoredDraft: ...
+
+    async def create(self, draft: StoredDraft) -> StoredDraft: ...
 
     async def capacity(self) -> tuple[int, bool]: ...
 
@@ -483,19 +498,62 @@ async def create_draft(
             frozenset(data.client_capabilities),
             locale_for_request(request),
             iteration_note=data.iteration_note,
+            draft_id=data.draft_id,
         )
     else:
-        draft = await drafts.create(
+        composed = await drafts.compose(
             owner_account_id=caller.require_account_id(),
             category=data.category,
             origin=origin,
             client_capabilities=frozenset(data.client_capabilities),
             locale=locale_for_request(request),
             source_installation_id=caller.installation_id,
+            draft_id=data.draft_id,
         )
+        draft = await drafts.create(composed)
     content = StoredDraftResponse.from_domain(draft, await drafts.progress(draft), caller.require_account_id())
     return Response(
         content, status_code=201, headers={"ETag": revision_etag(Revision(draft_target(content.id), content.revision))}
+    )
+
+
+@get(
+    "/drafts/edits/{build_id:int}",
+    responses=responses(401, 403, 404, 422, 503),
+    operation_id="submission_draft_open_edit",
+    security=[WEB],
+    opt=contract(cli=browser_only()),
+    status_code=200,
+    dependencies={
+        "drafts": Provide(get_submission_drafts, sync_to_thread=False),
+        "finalization": Provide(get_submission_finalization, sync_to_thread=False),
+        "attachments": Provide(get_draft_attachments),
+        "context": Provide(authenticated_submission_context),
+    },
+)
+@private_response
+async def open_edit_draft(
+    build_id: FromPath[int],
+    request: Request,
+    drafts: Drafts,
+    finalization: Finalization,
+    attachments: DraftAttachments,
+    context: SubmissionContext,
+    client_capabilities: FromQuery[list[str] | None] = None,
+) -> EditDraftResponse:
+    """Return the caller's edit draft of an approved build, or an unsaved one to start from.
+
+    An unsaved draft is saved by creating a draft with its ID and the build as source.
+    """
+    editor = finalization.editor
+    if editor is None:
+        raise AuthorizationError
+    draft, saved = await editor.open(build_id, frozenset(client_capabilities or ()), locale_for_request(request))
+    content = StoredDraftResponse.from_domain(
+        draft, await drafts.progress(draft), context.effective.require_account_id()
+    )
+    return EditDraftResponse(
+        draft=content, saved=saved, media_limits=DraftMediaLimitsResponse.from_domain(attachments.limits)
     )
 
 
@@ -1097,6 +1155,7 @@ router = Router(
         pinned_form,
         form_options,
         create_draft,
+        open_edit_draft,
         get_draft,
         change_draft,
         upgrade_draft_manifest,

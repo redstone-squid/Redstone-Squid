@@ -111,7 +111,7 @@ class FakeDrafts(ActorBound, SubmissionDraftCommands):
         self.deleted: tuple[UUID, int] | None = None
 
     @override
-    async def create(
+    async def compose(
         self,
         *,
         owner_account_id: int,
@@ -120,6 +120,7 @@ class FakeDrafts(ActorBound, SubmissionDraftCommands):
         client_capabilities: frozenset[str],
         locale: str | None,
         source_installation_id: UUID | None = None,
+        draft_id: UUID | None = None,
     ) -> StoredDraft:
         self.created_with = (
             owner_account_id,
@@ -129,12 +130,12 @@ class FakeDrafts(ActorBound, SubmissionDraftCommands):
             locale,
             source_installation_id,
         )
-        self.current = stored_draft(
-            owner_account_id=owner_account_id,
-            category=category,
-            origin=origin,
-        )
-        return self.current
+        return stored_draft(owner_account_id=owner_account_id, category=category, origin=origin)
+
+    @override
+    async def create(self, draft: StoredDraft) -> StoredDraft:
+        self.current = draft
+        return draft
 
     @override
     async def attention_inbox(self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20) -> Page[StoredDraft]:

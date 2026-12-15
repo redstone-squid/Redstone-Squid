@@ -220,6 +220,9 @@ class FinalizationJobRepository(Protocol):
 class DraftEditor(Protocol):
     async def lineage_confirmed(self, build_id: int, revision: int) -> bool: ...
     async def confirm_lineage(self, build_id: int, revision: int) -> None: ...
+    async def open(
+        self, build_id: int, capabilities: frozenset[str], locale: str | None
+    ) -> tuple[StoredDraft, bool]: ...
     async def create(
         self,
         build_id: int,
@@ -228,6 +231,7 @@ class DraftEditor(Protocol):
         locale: str | None,
         *,
         iteration_note: str | None = None,
+        draft_id: UUID | None = None,
         origin: SubmissionOrigin = SubmissionOrigin.WEB,
     ) -> StoredDraft: ...
     async def finish(

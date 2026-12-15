@@ -20,6 +20,7 @@ from pydantic import (
     model_validator,
 )
 
+from squid.api.v1.schemas.submission_media import DraftMediaLimitsResponse
 from squid.core.builds.domain.tags import UnresolvedTags
 from squid.core.builds.form import (
     CategoryForm,
@@ -300,6 +301,9 @@ class DraftCreateRequest(StrictSchema):
     source_build_id: int | None = Field(default=None, ge=1)
     origin: SubmissionOrigin
     client_capabilities: set[StableIdentifier] = Field(default_factory=set, max_length=64)
+    draft_id: UUID | None = None
+    """Create the draft with this ID, as `submission_draft_open_edit` gives an unsaved one.
+    Creating it again returns the saved draft."""
 
 
 class FieldOperationRequest(StrictSchema):
@@ -468,6 +472,15 @@ class StoredDraftResponse(StrictSchema):
             ],
             unresolved_fields=list(draft.source_issues),
         )
+
+
+class EditDraftResponse(StrictSchema):
+    """A build's edit draft: the caller's saved one, or an unsaved one to start from."""
+
+    draft: StoredDraftResponse
+    saved: bool
+    media_limits: DraftMediaLimitsResponse
+    """What the draft may upload, which an unsaved draft cannot list yet."""
 
 
 class DraftSummaryResponse(StrictSchema):
