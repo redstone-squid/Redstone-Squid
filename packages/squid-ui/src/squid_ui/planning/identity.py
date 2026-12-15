@@ -12,6 +12,8 @@ import sys
 from collections import OrderedDict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, fields, is_dataclass
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 from enum import Enum
 from string.templatelib import Template
 from weakref import WeakKeyDictionary
@@ -171,6 +173,17 @@ def _digest(value: object, consume: Callable[[], None] | None, cache: Fingerprin
         immutable = type(value) is tuple
         for item in value:
             child(item)
+    elif isinstance(value, date | time):
+        tag = type(value).__qualname__.encode()
+        parts.append(value.isoformat().encode())
+        immutable = type(value) is date
+        if isinstance(value, datetime | time):
+            # A user-defined timezone can change a local time's offset or name.
+            parts.append((value.tzname() or "").encode())
+    elif isinstance(value, Decimal | timedelta):
+        tag = type(value).__qualname__.encode()
+        immutable = type(value) in (Decimal, timedelta)
+        parts.append(str(value).encode())
     elif isinstance(value, bytes):
         tag = b"bytes"
         immutable = type(value) is bytes
