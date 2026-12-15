@@ -11,6 +11,7 @@ not public reachability, and does not upload asset bytes.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from html import escape
 from typing import Any, TypedDict, override
 
 from slack_sdk.errors import SlackObjectFormationError
@@ -121,7 +122,7 @@ class _Drawer:
         asset_resolver: AssetResolver | None,
     ) -> None:
         self.assets = scene.Asset.index_by_key(assets)
-        self._asset_urls: dict[str, str] = {}
+        self._downloads: dict[str, tuple[str, str]] = {}
         self.plan = plan
         self.asset_resolver = asset_resolver
 
@@ -275,7 +276,7 @@ class _Drawer:
 
     def button(self, value: scene.SlackButton, index: int) -> ButtonElement:
         """Draw one button and resolve its external destination if present."""
-        url = value.url if value.asset is None else self.resolve_asset(value.asset)
+        url = value.url if value.asset is None else self.resolve_asset(value.asset, value.label.content)
         style = None if value.style is scene.SlackButtonStyle.DEFAULT else value.style.value
         return ButtonElement(
             text=_plain(value.label),
@@ -380,7 +381,7 @@ class _Drawer:
         by_value = {source.value: target for source, target in zip(scene_options, sdk_options, strict=True)}
         return [by_value[value] for value in selected]
 
-    def resolve_asset(self, reference: scene.SlackAssetRef) -> str:
+    def resolve_asset(self, reference: scene.SlackAssetRef, caption: str) -> str:
         """Resolve matching scene asset metadata to an absolute HTTPS URL.
 
         Try the custom resolver first, then a StoredAsset in plan.resources.
@@ -390,8 +391,8 @@ class _Drawer:
         if metadata is None or (metadata.name, metadata.media_type) != (reference.name, reference.media_type):
             message = f"Slack asset {reference.key!r} has no matching scene metadata"
             raise DrawInvariantError(message)
-        if (cached := self._asset_urls.get(reference.key)) is not None:
-            return cached
+        if (cached := self._downloads.get(reference.key)) is not None:
+            return cached[1]
         resolved = self.asset_resolver(metadata) if self.asset_resolver is not None else None
         if resolved is None and self.plan is not None:
             resource = self.plan.asset(reference.key)
@@ -406,8 +407,26 @@ class _Drawer:
         if resolved is None or http_url(resolved, https_only=True) is None:
             message = f"Slack asset {reference.key!r} requires a public HTTPS URL from StoredAsset or asset_resolver"
             raise DrawInvariantError(message)
-        self._asset_urls[reference.key] = resolved
+        self._downloads[reference.key] = (caption, resolved)
         return resolved
+
+    def fallback_text(self, text: str, limit: int) -> str:
+        # The host can replace a stored URL during drawing. Append each final
+        # destination once without truncating links or displacing planned text.
+        if not self._downloads:
+            return text
+        lines = [text] if text else []
+        remaining = limit - len(text)
+        for caption, url in self._downloads.values():
+            label = escape(caption, quote=False)
+            destination = escape(url, quote=False)
+            if text != label:
+                destination = f"{label} · {destination}"
+            cost = len(destination) + bool(lines)
+            if cost <= remaining:
+                lines.append(destination)
+                remaining -= cost
+        return "\n".join(lines)
 
 
 def _validate_scene[BodyT: scene.SlackBody](
@@ -485,12 +504,13 @@ class MessageRenderer(_SlackRenderer[scene.SlackMessage, MessagePayload]):
             capability=SlackAdapterCapability.RENDER_SLACK_MESSAGE,
             profile=self.adapter,
         )
-        _audit(MessageSurface(), body)
+        surface = MessageSurface()
+        _audit(surface, body)
         drawer = _Drawer(assets=document.assets, plan=plan, asset_resolver=self.asset_resolver)
         blocks = drawer.blocks(body.blocks)
         for block in blocks:
             _validate_sdk(block)
-        return MessagePayload(body.text, blocks)
+        return MessagePayload(drawer.fallback_text(body.text, surface.limits.fallback_text), blocks)
 
 
 class ModalRenderer(_SlackRenderer[scene.SlackModalView, View]):
