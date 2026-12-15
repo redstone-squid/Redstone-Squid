@@ -14,6 +14,7 @@ Consumers that choose their own delivery time can use Subscriptions directly.
 import logging
 import weakref
 from collections.abc import Callable, Sequence
+from inspect import isawaitable, iscoroutine, iscoroutinefunction
 from types import TracebackType
 from typing import Self, override
 
@@ -32,8 +33,16 @@ type _Detach = Callable[[], Callable[[], None] | None]
 """Silence one subscription and return any bus cleanup still required."""
 
 
-def _name(function: Callable[..., object]) -> str:
-    return getattr(function, "__qualname__", None) or type(function).__qualname__
+def _listener_result[T](result: T, role: str, *, read: bool = False) -> T:
+    """Reject unawaited work while allowing a reader to observe an existing future."""
+    if result is None:
+        return result
+    if iscoroutine(result):
+        result.close()
+    elif read or not isawaitable(result):
+        return result
+    message = f"{role} must be synchronous"
+    raise TypeError(message)
 
 
 class Subscriptions:
@@ -178,8 +187,12 @@ class Subscriptions:
 class _QueuedConsumer:
     """Schedule a listener when any of its subscribed addresses publishes a change."""
 
-    def __init__(self, description: str) -> None:
-        self._description = description
+    def __init__(self, role: str, function: Callable[..., object]) -> None:
+        name = getattr(function, "__qualname__", None) or type(function).__qualname__
+        self._description = f"{role} {name}"
+        if iscoroutinefunction(function):
+            message = f"{self._description} must be synchronous"
+            raise TypeError(message)
         self._closed = False
         self._dependencies: Dependencies | None = None
         # A bound method would keep an abandoned consumer alive until cyclic GC.
@@ -257,11 +270,11 @@ class ChangeListener[ValueT](_QueuedConsumer):
     """Compare each read with the last successful value before calling back."""
 
     def __init__(self, read: Callable[[], ValueT], callback: Callable[[ValueT], None]) -> None:
-        super().__init__(f"on_change callback {_name(callback)}")
+        super().__init__("on_change callback", callback)
         self._callbacks: tuple[Callable[[], ValueT], Callable[[ValueT], None]] | None = (read, callback)
         # Committed state, also when created inside a transaction that may yet roll back.
         with _CURRENT_TRANSACTION.set(None), observe_reads() as dependencies:
-            self._value: ValueT | None = read()
+            self._value: ValueT | None = _listener_result(read(), "on_change read", read=True)
         with _runtime.hold():
             self._subscribe(dependencies)
 
@@ -280,7 +293,7 @@ class ChangeListener[ValueT](_QueuedConsumer):
         read, callback = self._callbacks
         with observe_reads() as dependencies:
             try:
-                value = read()
+                value = _listener_result(read(), "on_change read", read=True)
             except Exception:
                 # Follow the failed branch, keeping the last successful value for comparison.
                 if dependencies.sources:
@@ -293,14 +306,14 @@ class ChangeListener[ValueT](_QueuedConsumer):
             return
         self._value = value
         with continuation_callback():
-            callback(value)
+            _listener_result(callback(value), "on_change callback")
 
 
 class Effect(_QueuedConsumer):
     """Run a function with cleanup between runs and on close."""
 
     def __init__(self, run: Callable[[], Callable[[], None] | None]) -> None:
-        super().__init__(f"effect {_name(run)}")
+        super().__init__("effect", run)
         self._run: Callable[[], Callable[[], None] | None] | None = run
         self._cleanup: Callable[[], None] | None = None
         _runtime.schedule(self)
@@ -321,10 +334,9 @@ class Effect(_QueuedConsumer):
             return
         with capture_reads() as dependencies:
             try:
-                cleanup = self._run()
+                cleanup = _listener_result(self._run(), "effect")
                 if cleanup is not None and not callable(cleanup):
-                    # Most often a function that returns a value, which on_change() is for,
-                    # or an async function, whose coroutine would never be awaited.
+                    # Most often a function that returns a value, which on_change() is for.
                     message = f"an effect returns a cleanup function or None, not {type(cleanup).__name__}"
                     raise TypeError(message)  # noqa: TRY301
                 self._cleanup = cleanup
@@ -348,7 +360,7 @@ class Effect(_QueuedConsumer):
         cleanup, self._cleanup = self._cleanup, None
         if cleanup is not None:
             try:
-                cleanup()
+                _listener_result(cleanup(), "effect cleanup")
             except Exception:
                 _log.exception("an effect cleanup failed")
 
@@ -358,8 +370,8 @@ def on_change[ValueT](read: Callable[[], ValueT], callback: Callable[[ValueT], N
 
     The read-only function `read` establishes the initial value without
     calling `callback`. It runs again when its inputs change. Both functions
-    see committed state. A commit can trigger at most one callback after
-    subscriber notifications and result hooks. Rollback triggers none.
+    are synchronous and see committed state. A commit triggers at most one
+    callback after subscriber notifications and result hooks. Rollback triggers none.
 
     Keep the handle with ``listener = on_change(lambda: cart.total, update_badge)``.
     Swapping two items of the same price leaves the listener silent.
@@ -379,8 +391,9 @@ def on_change[ValueT](read: Callable[[], ValueT], callback: Callable[[ValueT], N
 def effect(run: Callable[[], Callable[[], None] | None]) -> Effect:
     """Run `run` now and again when a value it read changes.
 
-    Each run tracks its own reads. It may return a cleanup function to call
-    before the next run and on close. Use on_change() to act on a return value.
+    Each run tracks its reads and may return a cleanup function to call before
+    the next run and on close. Both must be synchronous. Use on_change() to
+    act on a return value.
 
     Effects and on_change() listeners share a queue in notification order.
     If created or triggered inside a transaction, an effect waits for it to
