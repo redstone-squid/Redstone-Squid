@@ -47,6 +47,7 @@ dependencies = [
     "multidict<7",
     "typed-ffmpeg>=4.6.2",
     "mcstatus>=15,<16",
+    "regex>=2026.1.15",
 ]
 
 [project.optional-dependencies]

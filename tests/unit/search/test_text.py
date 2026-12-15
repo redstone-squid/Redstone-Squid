@@ -1,6 +1,6 @@
 """Tests for the tokenizer shared by indexing, querying and highlighting."""
 
-from squid.core.search.domain.text import Token, normalize_text, terms, tokenize
+from squid.core.search.domain.text import TextAnalysis, Token, clues, normalize_text, terms, tokenize
 
 
 def test_tokens_fold_case_accents_and_the_multiplication_sign() -> None:
@@ -21,3 +21,28 @@ def test_offsets_point_into_the_original_text() -> None:
 
 def test_whole_values_compare_after_normalization() -> None:
     assert normalize_text("  No   Entities ") == normalize_text("no entities") == "no entities"
+
+
+def test_mixed_queries_use_one_clue_per_contiguous_run() -> None:
+    dimension = "\uff13\N{MULTIPLICATION SIGN}\uff13"
+    value = f"🤖 {dimension}无缝・活塞门 by Steve42"
+    analysis = TextAnalysis.from_value(value)
+
+    assert analysis.terms == terms(value) == ("3x3", "无", "缝", "活", "塞", "门", "by", "steve42")
+    assert analysis.unit_sequence == " 3x3 无 缝  活 塞 门 by steve42 "
+    assert analysis.pairs == ((1, "无缝"), (3, "活塞"), (4, "塞门"))
+    assert [value[token.start : token.end] for token in analysis.clue_tokens] == [
+        dimension,
+        "无缝",
+        "活塞门",
+        "by",
+        "Steve42",
+    ]
+    assert clues("3 by 3 ピストン門 1.21.1 3.5s") == ("3x3", "ピストン門", "1.21.1", "3.5s")
+
+
+def test_normalization_preserves_voicing_syllables_and_original_prefixes() -> None:
+    assert terms("ひびぴ ﾋﾟ ヒ\u309a 문") == ("ひ", "び", "ぴ", "ピ", "ピ", "문")
+    name = "🤖 Cafe\u0301Door"
+    (token,) = tokenize(name)
+    assert token.prefix_span(name, "cafe") == (2, 7)
