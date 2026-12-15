@@ -12,7 +12,7 @@ from squid_reactivity import Reactive
 from squid_ui._placements import PlacementScopes
 from squid_ui.authoring.semantic import EVALUATING_CONTEXTUAL, Boundary, DocumentLike
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.runtime.context import rendering
+from squid_ui.runtime.context import Factory, Plugins, rendering
 from squid_ui.runtime.services import ManagedService, ServiceOwner
 from squid_ui.target_types import Renderable, RenderTarget
 
@@ -99,13 +99,14 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
     _runtime: RuntimeOwner | None = None
     _parent: AnyComponent | None = None
     _owned_services: ServiceOwner | None = None
+    _plugins: Plugins | None = None
     _ownership_sealed: bool = False
     _loaded: bool = False
     """Whether this instance's :meth:`on_load` has completed. Owned by the frontend."""
     _state_revision: int = 0
     """Bumped when a transaction rolls back this instance's state, so cached renders stop matching."""
     _reactive_internal_attributes = frozenset(
-        {"_runtime", "_parent", "_owned_services", "_ownership_sealed", "_loaded", "_state_revision"}
+        {"_runtime", "_parent", "_plugins", "_owned_services", "_ownership_sealed", "_loaded", "_state_revision"}
     )
 
     @override
@@ -163,6 +164,28 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
 
     def on_unmount(self) -> None:
         """Run when the last placement leaves the delivered tree or the frontend finishes."""
+
+    def install(self, *factories: Factory) -> None:
+        """Build shared plugins once during setup, before the first render.
+
+        Pass zero-argument classes or functions together in one call. Factories
+        may use other declarations in this installation, in any order. The
+        component and its descendants can use the results during rendering.
+        Managed services start on mount, just like services declared with own().
+        """
+        if self._ownership_sealed or rendering():
+            msg = "plugins must be installed before rendering"
+            raise RuntimeError(msg)
+        if self._plugins is not None:
+            msg = "install all plugins together in one call"
+            raise RuntimeError(msg)
+        plugins = Plugins(factories)
+        services = tuple(value for value in plugins.exports.values() if isinstance(value, ManagedService))
+        if services:
+            owner = self._owned_services or ServiceOwner()
+            owner.own_all(services)
+            self._owned_services = owner
+        self._plugins = plugins
 
     def own[ServiceT: ManagedService](self, service: ServiceT) -> ServiceT:
         """Give this component a service to run while it's mounted.

@@ -41,17 +41,24 @@ class ServiceOwner:
         Register services before the first activation. Registering the same instance
         again is fine; registering one that belongs to another owner raises an error.
         """
-        if service._service_owner is self._token:
-            return service
-        if self._sealed:
-            msg = "service ownership declarations are already sealed"
-            raise RuntimeError(msg)
-        if service._service_owner is not None:
-            msg = "service already belongs to another owner"
-            raise RuntimeError(msg)
-        service._service_owner = self._token
-        self._services.append(service)
+        self.own_all((service,))
         return service
+
+    def own_all(self, services: tuple[ManagedService, ...]) -> None:
+        """Check the whole set before claiming any service in it."""
+        for service in services:
+            if service._service_owner is self._token:
+                continue
+            if self._sealed:
+                msg = "service ownership declarations are already sealed"
+                raise RuntimeError(msg)
+            if service._service_owner is not None:
+                msg = "service already belongs to another owner"
+                raise RuntimeError(msg)
+        for service in services:
+            if service._service_owner is None:
+                service._service_owner = self._token
+                self._services.append(service)
 
     def seal(self) -> None:
         """Finish registration. Called before rendering or starting services."""

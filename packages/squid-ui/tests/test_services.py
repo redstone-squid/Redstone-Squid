@@ -227,7 +227,7 @@ class OwnedPanel(Component[ComponentsV2Target]):
         return Text("owned")
 
 
-async def test_injected_service_renders_before_readiness_and_publishes_ready_state() -> None:
+async def test_installed_service_publishes_to_descendants_after_delivery() -> None:
     async with running_host() as host:
         release = asyncio.Event()
 
@@ -237,48 +237,41 @@ async def test_injected_service_renders_before_readiness_and_publishes_ready_sta
         class Loading(Recorder):
             def __init__(self) -> None:
                 super().__init__()
-                self.status = Status()
+                self.status = ui.use(Status)
 
             @override
             async def setup(self) -> None:
                 await release.wait()
                 self.status.ready = True
 
-        key = ContextKey[Loading]("loading-service")
         rendered: list[bool] = []
 
         class Reader(Component[ComponentsV2Target]):
             @override
             def render(self) -> Text:
-                ready = ui.use(key).status.ready
+                ready = ui.use(Status).ready
                 rendered.append(ready)
                 return Text("ready" if ready else "loading")
 
         class Owner(Component[ComponentsV2Target]):
             def __init__(self) -> None:
-                self.service = self.own(Loading())
+                self.install(Loading, Status)
                 self.reader = Reader()
 
             @override
             def render(self) -> DocumentLike[ComponentsV2Target]:
-                ui.provide(key, self.service)
+                assert ui.use(Loading).status is ui.use(Status)
                 return self.reader.keyed("reader")
 
-        panel = Owner()
-        runtime = ComponentRuntime(panel, execution_host=host)
-        tree_render = runtime.prepare()
-        tree = tree_render.tree
+        runtime = ComponentRuntime(Owner(), execution_host=host)
+        candidate = runtime.prepare()
         assert rendered == [False]
-        assert not panel.service.events
-        with ExitStack() as subscriptions:
-            for address in tree.observations:
-                subscriptions.callback(address.subscribe(runtime.invalidate_address))
-            runtime.commit(tree_render)
-            release.set()
-            await runtime.wait_services_ready()
-            assert runtime.dirty
-            runtime.commit(runtime.prepare())
-            assert rendered == [False, True]
+        runtime.commit(candidate)
+        release.set()
+        await runtime.wait_services_ready()
+        assert runtime.dirty
+        runtime.commit(runtime.prepare())
+        assert rendered == [False, True]
         runtime.finish()
         await runtime.wait_services()
 

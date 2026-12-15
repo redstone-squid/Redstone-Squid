@@ -117,3 +117,36 @@ async def test_suspended_full_render_cannot_backdate_completed_siblings_to_old_c
     ready = ready_render.tree
     assert testing.texts(ready.nodes) == ["1", "detail"]
     runtime.commit(ready_render)
+
+
+def test_shared_component_resolves_the_nearest_installation_per_placement() -> None:
+    class Count(ui.Reactive):
+        value = ui.state(0)
+
+    counts: list[Count] = []
+
+    def counter() -> Count:
+        model = ui.use(Count)
+        counts.append(model)
+        return model
+
+    class Reader(ui.Component):
+        @override
+        def render(self) -> ui.LayoutNode:
+            return ui.paragraph(str(ui.use(counter).value))
+
+    shared = Reader()
+    nested = Root(shared)
+    nested.install(counter, Count)
+    screen = Root(shared, nested)
+    screen.install(counter, Count)
+    runtime = ComponentRuntime(screen)
+    commit(runtime)
+    inner, outer = counts
+    inner.value += 1
+    candidate = runtime.prepare(reuse_committed=True)
+    assert testing.texts(candidate.tree.nodes) == ["0", "1"]
+    runtime.discard(candidate)
+    outer.value += 2
+    assert testing.texts(runtime.prepare(reuse_committed=True).tree.nodes) == ["2", "1"]
+    runtime.finish()

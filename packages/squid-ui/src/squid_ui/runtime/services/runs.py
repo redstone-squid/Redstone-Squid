@@ -22,8 +22,8 @@ class ManagedService(Reactive, ABC):
     framework starts and cancels through an explicit owner. Constructing or reading
     the service does not start its work.
 
-    Register the service with ``Component.own`` to tie its work to the component's
-    mounted lifetime, or with a ``ServiceOwner`` for an application or session.
+    Use ``Component.install`` for shared services or ``Component.own`` for private
+    ones. A ``ServiceOwner`` can also run services for an application or session.
     Each instance belongs to one owner for life, but any number of consumers can
     share it. A run ends when ``run`` returns or its owner cancels it. On remount,
     the same instance starts a new run after the previous run finishes cleaning up.

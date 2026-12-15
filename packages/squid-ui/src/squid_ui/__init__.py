@@ -174,6 +174,7 @@ from squid_ui.runtime.context import provide, use
 from squid_ui.runtime.definition import Component, StatelessComponent
 from squid_ui.runtime.error_boundary import ErrorBoundary
 from squid_ui.runtime.histories import History, history
+from squid_ui.runtime.services import ManagedService
 from squid_ui.runtime.suspense import Suspense
 from squid_ui.target_types import Axis, Renderable, RenderTarget
 
@@ -215,6 +216,7 @@ __all__ = [
     "LayoutSearchExhaustedError",
     "LimitViolationError",
     "Locations",
+    "ManagedService",
     "NavigateEvent",
     "OpenEvent",
     "PageAddress",

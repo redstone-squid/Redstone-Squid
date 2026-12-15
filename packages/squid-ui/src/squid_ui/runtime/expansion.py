@@ -99,7 +99,12 @@ def render_static_document[RenderTargetT: RenderTarget, ContextT](
     content: DocumentLike[RenderTargetT, ContextT], localization: Localization
 ) -> Document[RenderTargetT, ContextT]:
     """Resolve inline components in a single render without starting a lifecycle."""
-    with localization_scope(localization), render_context({chrome.localization: localization}) as frame, read_only():
+    plugins = content._plugins if isinstance(content, Component) else None
+    with (
+        localization_scope(localization),
+        render_context({chrome.localization: localization}, plugins) as frame,
+        read_only(),
+    ):
         own = Document.of(content.render() if isinstance(content, Component) else content)
         frame.writable = False
         inline = _InlineRender[RenderTargetT, ContextT]()
@@ -282,7 +287,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
 
         local_context = dict(inherited_context)
         with (
-            render_context(local_context) as frame,
+            render_context(local_context, component._plugins) as frame,
             read_only(),
             capture_reads() as observation,
             observe_async_bindings() as bindings,
