@@ -1,8 +1,8 @@
 # Search index redesign
 
-Status: implemented. Every match can be traced to the field and value that produced
-it, and highlighting renders that evidence. A property test checks that the Python
-explainer and the SQL predicate agree on which documents match.
+Every match can be traced to the field and value that produced it. A property
+test checks that the Python explainer and the SQL predicate agree. See
+[multilingual search](multilingual-search.md) for the current matching and ranking rules.
 
 ## Problems it fixed
 
