@@ -14,6 +14,7 @@ from pathlib import Path
 from threading import Lock
 from typing import BinaryIO
 from urllib.parse import unquote, urlsplit
+from uuid import uuid4
 
 
 def http_url(value: str, *, https_only: bool = False) -> str | None:
@@ -54,7 +55,7 @@ class StoredAsset:
     reference: str
 
 
-@dataclass(slots=True)
+@dataclass(slots=True, eq=False)
 class LocalAsset:
     """A lazily snapshotted path or caller-owned binary stream.
 
@@ -64,8 +65,8 @@ class LocalAsset:
     """
 
     input: Path | BinaryIO
-    _data: bytes | None = field(default=None, init=False, repr=False, compare=False)
-    _lock: Lock = field(default_factory=Lock, init=False, repr=False, compare=False)
+    _data: bytes | None = field(default=None, init=False, repr=False, metadata={"stable_identity": False})
+    _lock: Lock = field(default_factory=Lock, init=False, repr=False, metadata={"stable_identity": False})
 
     def read(self) -> bytes:
         """Return the cached snapshot, reading the input once if necessary."""
@@ -136,8 +137,8 @@ def file(
 
     Strings must be HTTP(S) URLs; use Path for filesystem paths. Bytes and unnamed
     streams require a filename. MIME type is inferred from the filename unless supplied.
-    Paths and streams are snapshotted on first use; see LocalAsset for stream ownership.
-    Share this result to reuse a snapshot across controls and repeated renders.
+    Each call with a path or stream identifies a separate snapshot, read on first
+    use. Share the returned asset across controls and renders to reuse its key and bytes.
     """
     if isinstance(source, Asset):
         if filename is None and media_type is None:
@@ -156,7 +157,7 @@ def file(
         path = Path(source).absolute()
         name = filename or path.name
         content = LocalAsset(path)
-        identity = str(path)
+        identity = uuid4().hex
     elif isinstance(source, bytes):
         name = filename
         content = InlineAsset(source)
@@ -165,7 +166,7 @@ def file(
         stream_name = getattr(source, "name", None)
         name = filename or (Path(stream_name).name if isinstance(stream_name, str) else None)
         content = LocalAsset(source)
-        identity = f"stream:{id(source)}"
+        identity = uuid4().hex
     else:
         msg = "expected a path, bytes, binary stream, URL, or Asset"
         raise TypeError(msg)
