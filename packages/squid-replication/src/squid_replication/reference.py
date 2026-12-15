@@ -145,12 +145,14 @@ class ReferenceBranch:
     def base(self) -> ReferenceVersion:
         return self._base
 
-    @property
-    def operations(self) -> tuple[ReferenceOperation, ...]:
-        return tuple(self._operations)
-
-    def apply(self, operation: ReferenceOperation) -> None:
-        self._operations.append(operation)
+    def stage(self, kind: str, path: str, **data: Any) -> None:
+        value = data["value"]
+        if kind == "discard":
+            tags = self._engine.visible_tags(path, value, self._operations)
+            if tags:
+                self._operations.append(self._engine.operation("remove", path, value, tags))
+        else:
+            self._operations.append(self._engine.operation(kind, path, value))
 
     def snapshot(self) -> ReferenceSnapshot:
         return self._engine.snapshot_with(self._operations)
@@ -194,15 +196,6 @@ class ReferenceEngine:
         self._next_sequence += 1
         return ReferenceOperation(OperationId(self.replica_id, self._next_sequence), kind, path, value, tags, undoes)
 
-    def make_operation(self, kind: str, path: str, **data: Any) -> ReferenceOperation:
-        return self.operation(
-            kind,
-            path,
-            data["value"],
-            tuple(data.get("tags", ())),
-            data.get("undoes"),
-        )
-
     def version(self) -> ReferenceVersion:
         return ReferenceVersion(frozenset(self._operations))
 
@@ -234,9 +227,7 @@ class ReferenceEngine:
             tuple((path, frozenset(values)) for path, values in sorted(sets.items())),
         )
 
-    def visible_tags(
-        self, path: str, value: str, additions: tuple[ReferenceOperation, ...] = ()
-    ) -> tuple[OperationId, ...]:
+    def visible_tags(self, path: str, value: str, additions: list[ReferenceOperation]) -> tuple[OperationId, ...]:
         operations = {**self._operations, **{operation.identity: operation for operation in additions}}
         standing = self._standing_removals(operations.values())
         return tuple(

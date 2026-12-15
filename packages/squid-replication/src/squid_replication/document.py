@@ -37,7 +37,7 @@ from squid_replication.containers import (
     ReplicatedText,
     ReplicatedTree,
 )
-from squid_replication.engine import ReplicationBackend, ReplicationEngine
+from squid_replication.engine import ReplicaBranch, ReplicationBackend, ReplicationEngine
 from squid_replication.transport import ReplicationUpdate
 
 _DEDUP_LIMIT = 10_000
@@ -175,8 +175,7 @@ class ReplicationChangeToken(RetainsHistory):
                 document.token_epoch,
             )
             raise ReactiveConflictError(detail, "replicated inverse expired before it could be staged")
-        participant = document._participant()
-        participant.branch.stage_inverse(inverse.payload)
+        document._branch().stage_inverse(inverse.payload)
 
     @override
     def retain(self) -> ReplicationHistoryLease:
@@ -220,24 +219,17 @@ class _ReplicationParticipant:
         remote_update_id: str | None = None,
     ) -> None:
         self.document = document
-        self.branch = document.engine.branch()
+        self.branch = document.engine.branch() if remote_payload is None else None
         self.remote_payload = remote_payload
         self.remote_update_id = remote_update_id
         self._transaction_context: TransactionContext | None = None
-
-    def stage(self, kind: str, path: str, **data: object) -> None:
-        """Apply a local container operation to the current transaction branch."""
-        self.branch.apply(self.document.engine.make_operation(kind, path, **data))
-
-    def discard(self, path: str, value: str) -> None:
-        tags = self.document.engine.visible_tags(path, value, self.branch.operations)
-        self.stage("remove", path, value=value, tags=tags)
 
     def prepare(self, view: TransactionView) -> object:
         self.document._ensure_open()
         self._transaction_context = view.context
         if self.remote_payload is not None:
             return self.document.engine.prepare_remote(self.remote_payload)
+        assert self.branch is not None
         base = self.branch.base
         if self.document.engine.version() != base:
             detail = ConflictDetail(self.document.identity, hash(base), hash(self.document.engine.version()))
@@ -286,7 +278,7 @@ class ReplicatedDocument(VersionSource):
     listeners and buffers. It does not erase backend data.
     """
 
-    def __init__(self, document_id: str, engine: ReplicationEngine[Any, Any, Any, Any]) -> None:
+    def __init__(self, document_id: str, engine: ReplicationEngine[Any, Any, Any]) -> None:
         super().__init__()
         self.document_id = document_id
         self.engine = engine
@@ -339,11 +331,9 @@ class ReplicatedDocument(VersionSource):
         self._ensure_open()
         self._track_version()
         participant = transaction_participant(self)
-        return (
-            participant.branch.snapshot()
-            if isinstance(participant, _ReplicationParticipant)
-            else self.engine.snapshot()
-        )
+        if isinstance(participant, _ReplicationParticipant) and participant.branch is not None:
+            return participant.branch.snapshot()
+        return self.engine.snapshot()
 
     def counter(self, path: str) -> ReplicatedCounter:
         self._require_container("counter")
@@ -542,16 +532,16 @@ class ReplicatedDocument(VersionSource):
         self._seen_update_ids.clear()
         self._acknowledged_sequence = self._outbound_sequence
 
-    def _participant(self) -> _ReplicationParticipant:
+    def _branch(self) -> ReplicaBranch[Any, Any]:
         self._ensure_open()
         participant = enlist(self, lambda: _ReplicationParticipant(self))
         if participant is None:
             message = "replicated mutations require a Squid transaction"
             raise RuntimeError(message)
-        if participant.remote_update_id is not None:
+        if participant.branch is None:
             message = "local edits cannot share a document with a remote import in one transaction"
             raise RuntimeError(message)
-        return participant
+        return participant.branch
 
     def _notify(self) -> None:
         self._publish_version()

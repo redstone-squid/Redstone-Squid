@@ -11,7 +11,7 @@ from typing import Any, Protocol
 from squid_reactivity.transactions import ConflictDetail
 
 
-class ReplicaBranch[SnapshotT, OperationT, PreparedT](Protocol):
+class ReplicaBranch[SnapshotT, PreparedT](Protocol):
     """Stage operations and read their effects without publishing canonical state.
 
     The base identifies the version at branch creation. The transaction coordinator
@@ -19,7 +19,9 @@ class ReplicaBranch[SnapshotT, OperationT, PreparedT](Protocol):
     Calling prepare produces backend work; only the engine's apply publishes it.
     """
 
-    def apply(self, operation: OperationT) -> None: ...
+    def stage(self, kind: str, path: str, **data: Any) -> None:
+        """Resolve a container edit against this branch, including earlier staged edits."""
+        ...
 
     def snapshot(self) -> SnapshotT: ...
 
@@ -30,11 +32,8 @@ class ReplicaBranch[SnapshotT, OperationT, PreparedT](Protocol):
     @property
     def base(self) -> object: ...
 
-    @property
-    def operations(self) -> tuple[OperationT, ...]: ...
 
-
-class ReplicationEngine[SnapshotT, OperationT, PreparedT, ChangeT](Protocol):
+class ReplicationEngine[SnapshotT, PreparedT, ChangeT](Protocol):
     """Expose a CRDT through immutable snapshots and opaque backend tokens.
 
     The prepare_remote method validates incoming bytes without publishing them. For a
@@ -59,7 +58,7 @@ class ReplicationEngine[SnapshotT, OperationT, PreparedT, ChangeT](Protocol):
 
     def version(self) -> object: ...
 
-    def branch(self) -> ReplicaBranch[SnapshotT, OperationT, PreparedT]: ...
+    def branch(self) -> ReplicaBranch[SnapshotT, PreparedT]: ...
 
     def apply(self, prepared: PreparedT) -> ChangeT: ...
 
@@ -76,15 +75,6 @@ class ReplicationEngine[SnapshotT, OperationT, PreparedT, ChangeT](Protocol):
     def plan_inverse(self, token: object) -> object | ConflictDetail: ...
 
     def encode_prepared(self, prepared: PreparedT) -> bytes: ...
-
-    def make_operation(self, kind: str, path: str, **data: Any) -> OperationT: ...
-
-    def visible_tags(
-        self,
-        path: str,
-        value: str,
-        additions: tuple[OperationT, ...] = (),
-    ) -> tuple[object, ...]: ...
 
     def retain_token(self, token: object) -> object: ...
 

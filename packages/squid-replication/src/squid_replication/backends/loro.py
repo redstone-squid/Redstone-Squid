@@ -632,9 +632,21 @@ class LoroDocumentBranch:
     def base(self) -> bytes:
         return self._before
 
-    @property
-    def operations(self) -> tuple[LoroOperation, ...]:
-        return tuple(self._operations)
+    def stage(self, kind: str, path: str, **data: Any) -> None:
+        if not isinstance(path, str) or len(path.encode()) > _MAX_PATH_BYTES:
+            message = "replicated paths must be strings no longer than 512 encoded bytes"
+            raise ValueError(message)
+        if kind == "discard":
+            container = self.doc.try_get_map(_root_name("set", path))
+            if container is None:
+                return
+            live = _visible_additions(_map_contents(container.get_value()))
+            tags = tuple(tag for tag, value in live.items() if value == data["value"])
+            if not tags:
+                return
+            kind = "remove"
+            data["tags"] = tags
+        self.apply(LoroOperation.create(kind, path, **data))
 
     def apply(self, operation: LoroOperation) -> None:
         try:
@@ -987,7 +999,8 @@ def _snapshot(document: Any) -> ReplicatedSnapshot:
                 message = f"counter {path!r} contains a malformed peer total"
                 raise TypeError(message) from error
         elif kind == "set":
-            sets.append((path, _set_snapshot(document.get_map(root).get_value())))
+            visible = _visible_additions(document.get_map(root).get_value())
+            sets.append((path, frozenset(visible.values())))
         elif kind == "text":
             texts.append((path, document.get_text(root).to_string()))
         elif kind == "list":
@@ -1096,18 +1109,24 @@ def _snapshot(document: Any) -> ReplicatedSnapshot:
     )
 
 
-def _set_snapshot(entries: Mapping[str, LoroValue]) -> frozenset[str]:
-    adds = {key[2:]: value for key, value in entries.items() if key.startswith("a:") and isinstance(value, str)}
-    removals: dict[str, set[str]] = {}
-    cancelled: set[str] = set()
+def _visible_additions(entries: Mapping[str, LoroValue]) -> dict[str, str]:
+    """Index live add tags so a discard never claims an earlier removal's tags."""
+    cancelled = {
+        removal
+        for key, value in entries.items()
+        if key.startswith("u:") and isinstance(value, dict) and isinstance(removal := value.get("removal"), str)
+    }
+    removed: set[str] = set()
     for key, value in entries.items():
-        if key.startswith("r:") and isinstance(value, dict) and isinstance(tags := value.get("tags"), list | tuple):
-            for tag in tags:
-                if isinstance(tag, str):
-                    removals.setdefault(tag, set()).add(key[2:])
-        elif key.startswith("u:") and isinstance(value, dict) and isinstance(removal := value.get("removal"), str):
-            cancelled.add(removal)
-    return frozenset(value for tag, value in adds.items() if not (removals.get(tag, set()) - cancelled))
+        if not key.startswith("r:") or key[2:] in cancelled:
+            continue
+        if isinstance(value, dict) and isinstance(tags := value.get("tags"), list | tuple):
+            removed.update(tag for tag in tags if isinstance(tag, str))
+    return {
+        key[2:]: value
+        for key, value in entries.items()
+        if key.startswith("a:") and key[2:] not in removed and isinstance(value, str)
+    }
 
 
 @dataclass(frozen=True, slots=True)
@@ -1153,52 +1172,6 @@ class LoroEngine:
         self.doc.peer_id = peer_id
         self.backend_version = distribution_version("loro")
         self._retentions: dict[uuid.UUID, bytes] = {}
-
-    def operation(
-        self,
-        kind: str,
-        path: str,
-        value: str | int,
-        tags: tuple[object, ...] = (),
-        undoes: object | None = None,
-    ) -> LoroOperation:
-        data: dict[str, object] = {"value": value}
-        if tags:
-            data["tags"] = [str(tag) for tag in tags]
-        if undoes is not None:
-            data["undoes"] = str(undoes)
-        return LoroOperation.create(kind, path, **data)
-
-    def make_operation(self, kind: str, path: str, **data: Any) -> LoroOperation:
-        if not isinstance(path, str) or len(path.encode()) > _MAX_PATH_BYTES:
-            message = "replicated paths must be strings no longer than 512 encoded bytes"
-            raise ValueError(message)
-        return LoroOperation.create(kind, path, **data)
-
-    def visible_tags(
-        self,
-        path: str,
-        value: str,
-        additions: tuple[LoroOperation, ...] = (),
-    ) -> tuple[str, ...]:
-        entries = dict(_map_contents(self.doc.get_map(_root_name("set", path)).get_value()))
-        for operation in additions:
-            if operation.path != path:
-                continue
-            if operation.kind == "add":
-                entries[f"a:{operation.identity}"] = operation.data["value"]
-            elif operation.kind == "remove":
-                entries[f"r:{operation.identity}"] = dict(operation.data)
-            elif operation.kind == "restore":
-                entries[f"u:{operation.identity}"] = {
-                    "removal": operation.data["undoes"],
-                    "tags": operation.data["tags"],
-                    "value": operation.data["value"],
-                }
-        visible = _set_snapshot(entries)
-        if value not in visible:
-            return ()
-        return tuple(key[2:] for key, item in entries.items() if key.startswith("a:") and item == value)
 
     def snapshot(self) -> ReplicatedSnapshot:
         return _snapshot(self.doc)

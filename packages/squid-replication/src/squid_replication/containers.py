@@ -24,7 +24,7 @@ class ReplicatedCounter(_Container):
         if isinstance(amount, bool) or not isinstance(amount, int):
             message = "counter increments must be integers"
             raise TypeError(message)
-        self.document._participant().stage("increment", self.path, value=amount)
+        self.document._branch().stage("increment", self.path, value=amount)
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,10 +34,10 @@ class ReplicatedSet(_Container):
         return self.document.snapshot().tagged_set(self.path)
 
     def add(self, value: str) -> None:
-        self.document._participant().stage("add", self.path, value=value)
+        self.document._branch().stage("add", self.path, value=value)
 
     def discard(self, value: str) -> None:
-        self.document._participant().discard(self.path, value)
+        self.document._branch().stage("discard", self.path, value=value)
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,10 +47,10 @@ class ReplicatedText(_Container):
         return self.document.snapshot().text(self.path)
 
     def insert(self, index: int, value: str) -> None:
-        self.document._participant().stage("text_insert", self.path, index=index, value=value)
+        self.document._branch().stage("text_insert", self.path, index=index, value=value)
 
     def delete(self, index: int, count: int = 1) -> None:
-        self.document._participant().stage("text_delete", self.path, index=index, count=count)
+        self.document._branch().stage("text_delete", self.path, index=index, count=count)
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,13 +60,13 @@ class ReplicatedList(_Container):
         return self.document.snapshot().sequence(self.path)
 
     def insert(self, index: int, value: object) -> None:
-        self.document._participant().stage("list_insert", self.path, index=index, value=freeze_value(value))
+        self.document._branch().stage("list_insert", self.path, index=index, value=freeze_value(value))
 
     def delete(self, index: int, count: int = 1) -> None:
-        self.document._participant().stage("list_delete", self.path, index=index, count=count)
+        self.document._branch().stage("list_delete", self.path, index=index, count=count)
 
     def replace(self, index: int, value: object) -> None:
-        self.document._participant().stage("list_replace", self.path, index=index, value=freeze_value(value))
+        self.document._branch().stage("list_replace", self.path, index=index, value=freeze_value(value))
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,21 +82,19 @@ class ReplicatedMovableList(_Container):
 
     def insert(self, index: int, value: object, *, item_id: uuid.UUID | None = None) -> uuid.UUID:
         logical_id = item_id or uuid.uuid7()
-        self.document._participant().stage(
+        self.document._branch().stage(
             "movable_insert", self.path, index=index, item_id=str(logical_id), value=freeze_value(value)
         )
         return logical_id
 
     def delete(self, item_id: uuid.UUID) -> None:
-        self.document._participant().stage("movable_delete", self.path, item_id=str(item_id))
+        self.document._branch().stage("movable_delete", self.path, item_id=str(item_id))
 
     def move(self, item_id: uuid.UUID, index: int) -> None:
-        self.document._participant().stage("movable_move", self.path, item_id=str(item_id), index=index)
+        self.document._branch().stage("movable_move", self.path, item_id=str(item_id), index=index)
 
     def replace(self, item_id: uuid.UUID, value: object) -> None:
-        self.document._participant().stage(
-            "movable_replace", self.path, item_id=str(item_id), value=freeze_value(value)
-        )
+        self.document._branch().stage("movable_replace", self.path, item_id=str(item_id), value=freeze_value(value))
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,10 +104,10 @@ class ReplicatedMap(_Container):
         return self.document.snapshot().mapping(self.path)
 
     def set(self, key: str, value: object) -> None:
-        self.document._participant().stage("map_set", self.path, key=key, value=freeze_value(value))
+        self.document._branch().stage("map_set", self.path, key=key, value=freeze_value(value))
 
     def delete(self, key: str) -> None:
-        self.document._participant().stage("map_delete", self.path, key=key)
+        self.document._branch().stage("map_delete", self.path, key=key)
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,7 +131,7 @@ class ReplicatedTree(_Container):
         node_id: uuid.UUID | None = None,
     ) -> uuid.UUID:
         logical_id = node_id or uuid.uuid7()
-        self.document._participant().stage(
+        self.document._branch().stage(
             "tree_create",
             self.path,
             node_id=str(logical_id),
@@ -144,7 +142,7 @@ class ReplicatedTree(_Container):
         return logical_id
 
     def move(self, node_id: uuid.UUID, *, parent_id: uuid.UUID | None = None, index: int | None = None) -> None:
-        self.document._participant().stage(
+        self.document._branch().stage(
             "tree_move",
             self.path,
             node_id=str(node_id),
@@ -153,9 +151,9 @@ class ReplicatedTree(_Container):
         )
 
     def set_metadata(self, node_id: uuid.UUID, key: str, value: object) -> None:
-        self.document._participant().stage(
+        self.document._branch().stage(
             "tree_metadata", self.path, node_id=str(node_id), key=key, value=freeze_value(value)
         )
 
     def delete(self, node_id: uuid.UUID) -> None:
-        self.document._participant().stage("tree_delete", self.path, node_id=str(node_id))
+        self.document._branch().stage("tree_delete", self.path, node_id=str(node_id))
