@@ -98,10 +98,11 @@ class ReplicationResync:
 
 @dataclass(frozen=True, slots=True)
 class PreparedReplicationInverse:
-    """An opaque semantic inverse tied to the backend-history generation that planned it."""
+    """An opaque semantic inverse for one token at one committed version."""
 
     payload: object
-    token_epoch: int
+    token: ReplicationChangeToken
+    version: object
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,21 +163,28 @@ class ReplicationChangeToken(RetainsHistory):
         inverse = document.engine.plan_inverse(self.backend_token)
         if isinstance(inverse, ConflictDetail):
             return inverse
-        return PreparedReplicationInverse(inverse, self.token_epoch)
+        return PreparedReplicationInverse(inverse, self, document.version())
 
     def stage_inverse(self, inverse: PreparedReplicationInverse) -> None:
-        """Stage a planned inverse in the current transaction after rechecking its token generation."""
+        """Stage this token's inverse before other edits to the same document."""
         document = self.document()
         if document is None or document.closed:
             detail = ConflictDetail("replicated:closed", 0, 0)
             raise ReactiveConflictError(detail, "replicated document is no longer available")
-        if inverse.token_epoch != document.token_epoch:
+        if inverse.token is not self:
+            detail = ConflictDetail(document.identity, id(inverse.token), id(self))
+            raise ReactiveConflictError(detail, "replicated inverse belongs to another change")
+        if self.token_epoch != document.token_epoch:
             detail = ConflictDetail(
                 f"replicated:{document.document_id}:expired",
-                inverse.token_epoch,
+                self.token_epoch,
                 document.token_epoch,
             )
             raise ReactiveConflictError(detail, "replicated inverse expired before it could be staged")
+        current = document.version()
+        if current != inverse.version or transaction_participant(document) is not None:
+            detail = ConflictDetail(document.identity, hash(inverse.version), hash(current))
+            raise ReactiveConflictError(detail, "replicated document changed after inverse planning")
         document._branch().stage_inverse(inverse.payload)
 
     @override
