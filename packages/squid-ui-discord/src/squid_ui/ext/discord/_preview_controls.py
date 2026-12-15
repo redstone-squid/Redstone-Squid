@@ -2,9 +2,9 @@
 
 import htpy as h
 
+from squid_ui.content.assets import http_url
 from squid_ui.content.entity import EntityKind, EntityRef
 from squid_ui.ext.discord import scene
-from squid_ui.ext.html.safety import safe_url
 
 
 def _binding(
@@ -40,7 +40,7 @@ def button(node: scene.Button | scene.RoutedButton | scene.PremiumButton) -> h.E
 
 
 def link(node: scene.Link) -> h.Element:
-    url = safe_url(node.url)
+    url = http_url(node.url)
     if url is None or node.disabled:
         return h.span(class_="squid-button squid-link", aria_disabled="true")[_label(node)]
     return h.a(class_="squid-button squid-link", href=url, rel="noopener noreferrer")[_label(node)]

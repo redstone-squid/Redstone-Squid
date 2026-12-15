@@ -5,6 +5,7 @@ import json
 import htpy as h
 from markupsafe import Markup as SafeHtml
 
+from squid_ui.content.assets import http_url
 from squid_ui.content.text import Markup
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import _preview_controls as controls
@@ -13,7 +14,6 @@ from squid_ui.ext.discord._preview_markdown import DISCORD_MARKDOWN
 from squid_ui.ext.discord._preview_styles import PREVIEW_CSS as PREVIEW_CSS
 from squid_ui.ext.html.assets import AssetUrls
 from squid_ui.ext.html.markup import markdown
-from squid_ui.ext.html.safety import safe_url as _safe_url
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AssetResolver
 
@@ -170,7 +170,7 @@ class DiscordPreviewRenderer:
         safe = (
             assets.by_name(node.url.removeprefix("attachment://"))
             if node.url.startswith("attachment://")
-            else _safe_url(node.url)
+            else http_url(node.url)
         )
         if safe is None:
             return None
@@ -184,7 +184,7 @@ class DiscordPreviewRenderer:
     def _gallery(self, node: scene.Gallery, assets: AssetUrls) -> h.Element:
         images: list[h.VoidElement] = []
         for item in node.items:
-            url = assets.by_name(item.asset_name) if item.asset_name is not None else _safe_url(item.url)
+            url = assets.by_name(item.asset_name) if item.asset_name is not None else http_url(item.url)
             if url is not None:
                 images.append(
                     h.img(

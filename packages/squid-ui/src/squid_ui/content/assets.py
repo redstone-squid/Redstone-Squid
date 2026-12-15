@@ -7,12 +7,27 @@ worker thread. Synchronous renderers and explicit file builders read synchronous
 
 import hashlib
 import mimetypes
+import re
 from dataclasses import dataclass, field
 from os import PathLike
 from pathlib import Path
 from threading import Lock
 from typing import BinaryIO
 from urllib.parse import unquote, urlsplit
+
+
+def http_url(value: str, *, https_only: bool = False) -> str | None:
+    """Return a hosted HTTP(S) reference unchanged or None for malformed URLs."""
+    # urlsplit removes some control characters and validates ports only on access.
+    if re.search(r"[\s\x00-\x1f\x7f\\]", value):
+        return None
+    try:
+        parsed = urlsplit(value)
+        _ = parsed.port
+    except ValueError:
+        return None
+    schemes = ("https",) if https_only else ("http", "https")
+    return value if parsed.scheme in schemes and parsed.hostname else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,9 +109,7 @@ class Asset:
     def url(self) -> str | None:
         """The public HTTP(S) URL, if this file is already hosted."""
         if isinstance(self.source, StoredAsset):
-            parsed = urlsplit(self.source.reference)
-            if parsed.scheme in {"http", "https"} and parsed.netloc:
-                return self.source.reference
+            return http_url(self.source.reference)
         return None
 
 
@@ -123,18 +136,17 @@ def file(
         content = source.source
         identity = source.key
     elif isinstance(source, str):
-        parsed = urlsplit(source)
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        if http_url(source) is None:
             msg = "string file inputs must be HTTP(S) URLs; use Path for local files"
             raise ValueError(msg)
-        name = filename or Path(unquote(parsed.path)).name or "download"
+        name = filename or Path(unquote(urlsplit(source).path)).name or "download"
         content = StoredAsset(source)
         identity = source
     elif isinstance(source, PathLike):
         path = Path(source).absolute()
         name = filename or path.name
         content = LocalAsset(path)
-        identity = str(path.absolute())
+        identity = str(path)
     elif isinstance(source, bytes):
         name = filename
         content = InlineAsset(source)

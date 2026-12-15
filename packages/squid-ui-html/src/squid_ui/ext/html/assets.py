@@ -5,8 +5,7 @@ import re
 from collections.abc import Callable, Iterable
 
 from squid_ui import scene
-from squid_ui.content.assets import Asset, StoredAsset
-from squid_ui.ext.html.safety import safe_url
+from squid_ui.content.assets import Asset, StoredAsset, http_url
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AssetResolver
 
@@ -39,12 +38,12 @@ class AssetUrls:
 
     def _url(self, metadata: scene.Asset) -> str | None:
         if self._resolver is not None and (resolved := self._resolver(metadata)) is not None:
-            return safe_url(resolved)
+            return http_url(resolved)
         source = self._source(metadata.key) if self._source is not None else None
         if source is None or (source.name, source.media_type) != (metadata.name, metadata.media_type):
             return None
         if isinstance(source.source, StoredAsset):
-            return safe_url(source.source.reference)
+            return source.url
         if not _MEDIA_TYPE.fullmatch(source.media_type):
             return None
         encoded = base64.b64encode(source.read()).decode("ascii")

@@ -15,12 +15,11 @@ the proxy's message and original-response methods raise AdoptionError.
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any, cast, overload, override
 from typing import Never as TypingNever
-from urllib.parse import urlsplit
 
 import discord
 from squid_reactivity import state
 from squid_ui.authoring.semantic import Document
-from squid_ui.content.assets import Asset, StoredAsset
+from squid_ui.content.assets import Asset, StoredAsset, http_url
 from squid_ui.content.emoji import Emoji, normalize_emoji
 from squid_ui.content.entity import EntityType
 from squid_ui.errors import LayoutError
@@ -401,20 +400,17 @@ class _AdoptedView(Component[Any, Any]):
         url = getattr(media, "url", media)
         if not isinstance(url, str):
             self._unsupported(media, _layout_path(path), expected="a URL-backed media item")
-        parsed = urlsplit(url)
-        if parsed.scheme in {"http", "https"} and parsed.netloc:
+        if url.startswith("attachment://"):
+            self._asset_for_name(url.removeprefix("attachment://"), path)
             return url
-        if parsed.scheme == "attachment" and (parsed.netloc or parsed.path):
-            name = parsed.netloc or parsed.path.lstrip("/")
-            self._asset_for_name(name, path)
+        if http_url(url) is not None:
             return url
         message = f"{_layout_path(path)}: media URL {url!r} is not an HTTP(S) or attachment reference"
         raise AdoptionError(message)
 
     def _file_asset(self, url: str, path: tuple[int, ...]) -> Asset:
-        parsed = urlsplit(url)
-        if parsed.scheme == "attachment":
-            return self._asset_for_name(parsed.netloc or parsed.path.lstrip("/"), path)
+        if url.startswith("attachment://"):
+            return self._asset_for_name(url.removeprefix("attachment://"), path)
         asset = self._asset_by_reference.get(url)
         if asset is None or not isinstance(asset.source, StoredAsset):
             message = f"{_layout_path(path)}: HTTP file reference {url!r} needs a matching StoredAsset"

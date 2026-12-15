@@ -14,10 +14,10 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
-from urllib.parse import urlsplit
 
 import discord
 from discord.ui.select import BaseSelect
+from squid_ui.content.assets import http_url
 from squid_ui.errors import ExistingLayoutError, LimitViolationError
 from squid_ui.ext.discord.limits import (
     CLASSIC_LIMITS,
@@ -33,9 +33,6 @@ from squid_ui.planning.resources import ResourceCost
 
 type Path = tuple[int, ...]
 """Zero-based child indices from the view root; a section's accessory follows its text children."""
-
-ALLOWED_SCHEMES = frozenset({"http", "https", "attachment"})
-"""URL schemes accepted by the local embed audit."""
 
 
 class ViolationCode(StrEnum):
@@ -615,13 +612,20 @@ def _audit_embed(embed: discord.Embed, index: int, limits: ClassicLimits) -> lis
         if not (field.get("value") or "").strip():
             problems.append(f"embed {index} field {position} has an empty value")
 
-    for key in ("url", "image", "thumbnail", "footer", "author"):
-        raw = payload.get(key)
-        candidate = raw if isinstance(raw, str) else nested(key, "url") or nested(key, "icon_url")
-        if isinstance(candidate, str) and candidate:
-            scheme = urlsplit(candidate).scheme
-            if scheme not in ALLOWED_SCHEMES:
-                problems.append(f"embed {index} {key} uses the unsupported URL scheme {scheme or '(none)'!r}")
+    for key, candidate in (
+        ("url", embed.url),
+        ("image", nested("image", "url")),
+        ("thumbnail", nested("thumbnail", "url")),
+        ("footer icon", nested("footer", "icon_url")),
+        ("author", nested("author", "url")),
+        ("author icon", nested("author", "icon_url")),
+    ):
+        if not isinstance(candidate, str) or not candidate:
+            continue
+        if candidate.startswith("attachment://") and candidate != "attachment://":
+            continue
+        if http_url(candidate) is None:
+            problems.append(f"embed {index} {key} has an invalid URL")
     return problems
 
 

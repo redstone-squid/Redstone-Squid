@@ -4,13 +4,13 @@ import json
 from collections.abc import Iterable
 from html import escape
 
+from squid_ui.content.assets import http_url
 from squid_ui.content.text import Markup
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.html import scene
 from squid_ui.ext.html.assets import AssetUrls
 from squid_ui.ext.html.markup import markdown
 from squid_ui.ext.html.safety import attribute as _attribute
-from squid_ui.ext.html.safety import safe_url as _safe_url
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AssetResolver
 
@@ -209,7 +209,7 @@ class Renderer:
             if attribute_name is None:
                 message = "HTML URL references require an anchor or image element"
                 raise DrawInvariantError(message)
-            if (safe := _safe_url(element.url.url)) is not None:
+            if (safe := http_url(element.url.url)) is not None:
                 attributes.append(f'{attribute_name}="{_attribute(safe)}"')
             elif element.tag is scene.HtmlTag.A:
                 attributes.append('aria-disabled="true"')

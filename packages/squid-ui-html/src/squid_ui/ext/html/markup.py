@@ -10,8 +10,8 @@ from html import escape
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
+from squid_ui.content.assets import http_url
 from squid_ui.ext.html.safety import attribute as _attribute
-from squid_ui.ext.html.safety import safe_url as _safe_url
 
 _MARKDOWN = MarkdownIt("js-default", {"html": False, "linkify": False})
 _PAIRED_TAGS = frozenset(
@@ -86,7 +86,7 @@ class MarkdownHtml:
             case "link_open" | "image":
                 image = token.type == "image"
                 url = _token_attribute(token, "src" if image else "href")
-                if url is None or (safe := _safe_url(url)) is None:
+                if url is None or (safe := http_url(url)) is None:
                     return escape(token.content) if image else '<a aria-disabled="true">'
                 title = _token_attribute(token, "title")
                 title_attribute = "" if title is None else f' title="{_attribute(title)}"'
