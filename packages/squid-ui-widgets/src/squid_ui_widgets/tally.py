@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from squid_ui.authoring.semantic import LayoutNode, Stack
 from squid_ui.chrome import Chrome
 from squid_ui.chrome import default as default_chrome
-from squid_ui.content.text import Text, TextLike, emoji_text, strong
+from squid_ui.content.text import Text, TextLike, emoji_text
 from squid_ui.factories import bullet, bullets, choice, choices, progress, routed_choices, stack
 from squid_ui.interactions import ChoiceEvent
 from squid_ui.target_types import RenderTarget
@@ -31,10 +31,11 @@ class TallyOption:
             message = "tally option count must not be negative"
             raise ValueError(message)
 
-    def line(self, chrome: Chrome) -> Text:
-        """The option's label and count, in bold when it is the reader's own vote."""
-        label = strong(self.label) if self.mine else self.label
-        result = Text(chrome.tally_option(label, self.count))
+    def line(self, chrome: Chrome, *, interactive: bool = False) -> Text:
+        """Native pickers already mark the reader's votes."""
+        result = Text(chrome.tally_option(self.label, self.count))
+        if self.mine and not interactive:
+            result = Text(t"{result} · {chrome.selected}")
         return Text(t"{emoji_text(self.emoji)} {result}") if self.emoji is not None else result
 
 
@@ -72,20 +73,18 @@ def tally[ContextT = object](
         raise ValueError(message)
 
     bars = None
-    if show_bars:
+    if show_bars and resolved_total:
         bars = stack(
-            *(progress(option.count, label=option.label, maximum=max(1, resolved_total)) for option in options)
+            *(progress(option.count, label=option.label, maximum=resolved_total) for option in options)
         ).optional()
     if on_vote is None and route_id is None:
-        return stack(
-            bars,
-            bullets(*(bullet(option.line(chrome), key=option.key) for option in options), key=f"{key}.options"),
-        )
+        lines = bullets(*(bullet(option.line(chrome), key=option.key) for option in options), key=f"{key}.options")
+        return stack(bars, lines)
     selected = tuple(option.key for option in options if option.mine)
     if not 1 <= maximum <= len(options) or len(selected) > maximum:
         message = "maximum must allow the reader's votes and be between 1 and the number of options"
         raise ValueError(message)
-    entries = tuple(choice(option.line(chrome), key=option.key) for option in options)
+    entries = tuple(choice(option.line(chrome, interactive=True), key=option.key) for option in options)
     if on_vote is not None:
         control: LayoutNode[RenderTarget, ContextT] = choices(
             *entries, key=key, selection=selected, minimum=0, maximum=maximum, on_change=on_vote
