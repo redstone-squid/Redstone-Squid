@@ -741,6 +741,42 @@ export function storyPendingExtender(locale: Locale = getLocale()): string {
   }
 }
 
+/** Untested since submission */
+export function storyVersionsUntested(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Untested since submission";
+    case "zh-CN":
+      return "提交后未经测试";
+    case "en-XA":
+      return "[" + "Ûñţéšţéđ šîñçé šûƀɱîššîöñ" + "··········]";
+  }
+}
+
+/** Tested by members */
+export function storyVersionsTested(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Tested by members";
+    case "zh-CN":
+      return "成员已测试";
+    case "en-XA":
+      return "[" + "Ţéšţéđ ƀý ɱéɱƀéŕš" + "·······]";
+  }
+}
+
+/** Results awaiting a moderator */
+export function storyVersionsUnconfirmed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Results awaiting a moderator";
+    case "zh-CN":
+      return "等待管理员确认的结果";
+    case "en-XA":
+      return "[" + "Ŕéšûļţš åŵåîţîñĝ å ɱöđéŕåţöŕ" + "············]";
+  }
+}
+
 /** A record summary as one row, as in search results. */
 export function storyRecordrowDescription(locale: Locale = getLocale()): string {
   switch (locale) {

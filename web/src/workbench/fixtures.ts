@@ -5,6 +5,7 @@ import type {
   BuildDetail,
   BuildTitle,
   CandidateGap,
+  CompatibilityRun,
   CreatorStats,
   CreditedNameSummary,
   PublicBuildCredit,
@@ -17,6 +18,9 @@ import type {
   RecordHolderSummary,
   RecordFamily,
   RecordMetric,
+  MinecraftVersion,
+  ReleaseRange,
+  VersionResults,
 } from "@/generated/types.gen";
 
 const creators = (...names: string[]) => names.map((name) => ({ name, account_id: null }));
@@ -750,6 +754,112 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
         extension_reset_time: null,
         retraction_reset_time: null,
       },
+    },
+  };
+}
+
+type VersionsScenario = Pick<
+  BuildDetail,
+  "id" | "compatibility_evidence" | "version_ranges" | "version_spec" | "compatibility"
+>;
+
+/** Build 8785's Versions section untested since submission, tested by members, and awaiting a moderator. */
+export function buildVersionScenarios(): Record<
+  "untested" | "tested" | "unconfirmed",
+  { build: VersionsScenario; results?: VersionResults; signedIn: boolean }
+> {
+  const java = (minor: number, patch: number, major = 1): MinecraftVersion => ({
+    edition: "Java",
+    major,
+    minor,
+    patch,
+  });
+  const range = (first: MinecraftVersion, last = first, newest = false): ReleaseRange => ({
+    first,
+    last,
+    ...(newest ? { through_newest: true } : {}),
+  });
+  const base = { id: 8785, version_ranges: [], version_spec: null };
+  const submitted: CompatibilityRun = {
+    releases: range(java(20, 4)),
+    result: "works",
+    evidence: [
+      {
+        releases: range(java(20, 4)),
+        origin: "submission_date",
+        reported_at: "2024-02-02T00:00:00Z",
+      },
+    ],
+  };
+  const untested = {
+    ...base,
+    compatibility_evidence: [
+      submitted,
+      {
+        releases: range(java(20, 5), java(3, 0, 26), true),
+        result: "assumed",
+        evidence: [
+          {
+            releases: range(java(20, 5), java(3, 0, 26), true),
+            origin: "assumed",
+            basis_version: "Java 1.20.4",
+            reported_at: "2024-02-02T00:00:00Z",
+          },
+        ],
+      },
+    ],
+  } satisfies VersionsScenario;
+  const tested = {
+    ...base,
+    compatibility_evidence: [
+      submitted,
+      {
+        releases: range(java(20, 5), java(21, 3)),
+        result: "assumed",
+        evidence: [
+          {
+            releases: range(java(20, 5), java(21, 3)),
+            origin: "assumed",
+            basis_version: "Java 1.20.4",
+          },
+        ],
+      },
+      {
+        releases: range(java(21, 4)),
+        result: "works",
+        evidence: [
+          {
+            releases: range(java(21, 4)),
+            origin: "attested",
+            reported_by: "SoulBanished",
+            reported_at: "2025-03-02T00:00:00Z",
+          },
+        ],
+      },
+      {
+        releases: range(java(21, 5), java(3, 0, 26), true),
+        result: "fails",
+        evidence: [
+          {
+            releases: range(java(21, 5), java(3, 0, 26), true),
+            origin: "incompatible",
+            reported_by: "lum3nd0",
+            reported_at: "2025-06-20T00:00:00Z",
+          },
+        ],
+      },
+    ],
+  } satisfies VersionsScenario;
+  return {
+    untested: { build: untested, signedIn: false },
+    tested: { build: tested, signedIn: true },
+    unconfirmed: {
+      build: untested,
+      results: {
+        can_decide: true,
+        pending: [{ build_id: 8785, version: "Java 1.21.4", works: 2, fails: 1 }],
+      },
+      signedIn: true,
     },
   };
 }

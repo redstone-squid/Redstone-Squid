@@ -1,12 +1,13 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
+  import CircleHelp from "@lucide/svelte/icons/circle-help";
   import X from "@lucide/svelte/icons/x";
   import { signInRoute } from "@/navigation/site";
   import { buildRoute } from "@/navigation/builds";
   import type {
     BuildDetail,
     CompatibilityEvidence,
-    CompatibilityRun,
+    CompatibilityResult,
     VersionResults,
   } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
@@ -19,10 +20,11 @@
   import Notice from "@/ui/feedback/Notice.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
+  import Popover from "@/ui/overlays/Popover.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import { buildVersionLines, editionLabel, releaseNumber, releaseRangeText } from "./presentation";
 
-  /** What the build page's version forms need: who is reading and the last post's outcome. */
+  /** What the build page's version form needs: who is reading and the last post's outcome. */
   export type VersionForm = {
     signedIn: boolean;
     notice?: string | null;
@@ -31,10 +33,10 @@
   };
 
   /**
-   * The releases a build works or fails in, one row per run of releases with the same result,
-   * then members' unconfirmed results. With `form`, signed-in members say whether it works in
-   * a row's newest release or in another one, and maintainers and moderators settle waiting
-   * results; both post to the build page itself.
+   * The releases a build works or fails in. A build nobody has tested since its submission
+   * gets one sentence; otherwise each run of releases with the same result is a row, followed
+   * by members' unconfirmed results. With `form`, signed-in members say whether it works in a
+   * release, and maintainers and moderators settle waiting results; both post to the build page.
    */
   type Props = {
     build: Pick<
@@ -48,24 +50,34 @@
   const runs = $derived(build.compatibility_evidence ?? []);
   const pending = $derived(results?.pending ?? []);
   const path = $derived(buildRoute({ id: build.id }).href({ fragment: "versions" }));
-  const id = $props.id();
 
-  type Status = "works" | "assumed" | "fails";
-  const statuses = {
+  // The common case: the build works in the release it was submitted in, and later releases
+  // are only assumed to.
+  const builtIn = $derived.by(() => {
+    if (pending.length > 0) return undefined;
+    const tested = runs.filter((run) => run.result !== "assumed");
+    const [run] = tested;
+    const [part] = run?.evidence ?? [];
+    return tested.length === 1 && run?.evidence.length === 1 && part?.origin === "submission_date"
+      ? run
+      : undefined;
+  });
+  const newest = $derived(runs.findLast((run) => run.only_on == null)?.releases.last);
+
+  const badges = {
     works: { tone: "success", label: m.buildVersionsStatusWorks },
-    assumed: { tone: "neutral", label: m.buildVersionsStatusAssumed },
     fails: { tone: "danger", label: m.buildVersionsStatusFails },
-  } as const satisfies Record<Status, { tone: string; label: () => string }>;
-  const status = (run: CompatibilityRun): Status => run.result;
+  } as const satisfies Partial<Record<CompatibilityResult, { tone: string; label: () => string }>>;
 
   function source(part: CompatibilityEvidence): string {
+    const tested = () =>
+      part.reported_by == null
+        ? m.buildCompatibilityTested()
+        : m.buildCompatibilityTestedBy({ name: part.reported_by });
     const origins: Record<string, () => string> = {
-      assumed: () =>
-        m.buildCompatibilityAssumed({
-          version: part.basis_version ?? releaseRangeText(part.releases, true),
-        }),
-      attested: m.buildCompatibilityTested,
-      incompatible: m.buildCompatibilityTested,
+      assumed: m.buildCompatibilityAssumed,
+      attested: tested,
+      incompatible: tested,
       submission_date: m.buildCompatibilitySubmissionDate,
     };
     return [
@@ -77,9 +89,8 @@
               ? m.buildCompatibilityServerOnly({ server: part.server_key })
               : m.buildCompatibilityServer({ server: part.server_key }),
           ]),
-      ...(part.reported_by == null ? [] : [m.buildCompatibilityBy({ name: part.reported_by })]),
-      // The submission date is already in the page's footer.
-      ...(part.reported_at == null || part.origin === "submission_date"
+      // Only a test has a date of its own; the others repeat the submission date.
+      ...(part.reported_at == null || !["attested", "incompatible"].includes(part.origin)
         ? []
         : [m.catalogueDate({ date: part.reported_at })]),
     ].join(" · ");
@@ -91,60 +102,38 @@
     ].join(" · ");
 </script>
 
-<!-- Every row's buttons share their names, so each is described by its row's question. -->
-{#snippet report(version: string, shown: string, key: string)}
-  <form method="post" action={path}>
-    <input type="hidden" name="intent" value="add" />
-    <input type="hidden" name="version" value={version} />
-    <Layout pattern="cluster" gap="xs" align="center">
-      <Text as="span" size="sm" tone="muted" id={`${id}-${key}`}>
-        {m.buildVersionsTried({ version: shown })}
-      </Text>
-      <Button
-        type="submit"
-        name="works"
-        value="works"
-        size="xs"
-        variant="quiet"
-        icon={Check}
-        aria-describedby={`${id}-${key}`}
-      >
-        {m.buildVersionsResultWorks()}
-      </Button>
-      <Button
-        type="submit"
-        name="works"
-        value="fails"
-        size="xs"
-        variant="quiet"
-        icon={X}
-        aria-describedby={`${id}-${key}`}
-      >
-        {m.buildVersionsResultFails()}
-      </Button>
-    </Layout>
-  </form>
+{#snippet help()}
+  {#if runs.length > 0 || pending.length > 0}
+    <Popover
+      trigger={{ label: m.buildVersionsHelp(), icon: CircleHelp, variant: "quiet", size: "sm" }}
+      align="end">{m.buildVersionsHelpText()}</Popover
+    >
+  {/if}
 {/snippet}
 
-<Section id="versions" title={m.buildVersions()}>
+<Section id="versions" title={m.buildVersions()} actions={help}>
   <Layout pattern="stack" gap="md">
     {#if form?.notice}<Notice tone="success" role="status">{form.notice}</Notice>{/if}
     {#if form?.failure}<Notice tone="danger" role="alert">{form.failure}</Notice>{/if}
-    {#each buildVersionLines(build) as summary (summary)}
-      <Text>{summary}</Text>
-    {/each}
-    {#if runs.length > 0 || pending.length > 0}
+    {#if builtIn}
+      {@const release = `${editionLabel(builtIn.releases.first.edition)} ${releaseRangeText(builtIn.releases, true)}`}
+      <Text>
+        {runs.some((run) => run.result === "assumed")
+          ? m.buildVersionsBuiltInUntested({ release })
+          : m.buildVersionsBuiltIn({ release })}
+      </Text>
+    {:else if runs.length > 0 || pending.length > 0}
       <List>
-        {#each runs as run, index (JSON.stringify([run.releases, run.only_on]))}
-          {@const shown = statuses[status(run)]}
+        {#each runs as run (JSON.stringify([run.releases, run.only_on]))}
+          {@const badge = run.result === "assumed" ? undefined : badges[run.result]}
           {@const [only] = run.evidence.length === 1 ? run.evidence : []}
-          {@const newest = run.releases.last}
           <ListItem
             title={`${editionLabel(run.releases.first.edition)} ${releaseRangeText(run.releases, true)}`}
             description={only && source(only)}
             density="compact"
           >
-            {#snippet trailing()}<Badge tone={shown.tone}>{shown.label()}</Badge>{/snippet}
+            {#snippet trailing()}{#if badge}<Badge tone={badge.tone}>{badge.label()}</Badge
+                >{/if}{/snippet}
             {#if !only}
               <!-- Several kinds of evidence cover the run, so each names the releases it covers. -->
               <Layout pattern="stack" gap="xs">
@@ -158,16 +147,9 @@
                 {/each}
               </Layout>
             {/if}
-            {#if form?.signedIn}
-              {@render report(
-                `${newest.edition} ${releaseNumber(newest)}`,
-                releaseNumber(newest),
-                `run-${index}`,
-              )}
-            {/if}
           </ListItem>
         {/each}
-        {#each pending as result, index (result.version)}
+        {#each pending as result (result.version)}
           <ListItem
             title={result.version}
             description={tally(result.works, result.fails)}
@@ -191,15 +173,14 @@
                   </Button>
                 </Layout>
               </form>
-            {:else if form?.signedIn}
-              {@render report(result.version, result.version, `pending-${index}`)}
             {/if}
           </ListItem>
         {/each}
       </List>
-    {/if}
-    {#if pending.length > 0}
-      <Text size="sm" tone="muted">{m.buildVersionsWaitingDescription()}</Text>
+    {:else}
+      {#each buildVersionLines(build) as summary (summary)}
+        <Text>{summary}</Text>
+      {/each}
     {/if}
     {#if form?.signedIn}
       <form method="post" action={path}>
@@ -207,14 +188,12 @@
         <Layout pattern="stack" gap="sm">
           <TextField
             name="version"
-            label={runs.length > 0 || pending.length > 0
-              ? m.buildVersionsOtherRelease()
-              : m.buildVersionsRelease()}
+            label={m.buildVersionsTriedIn()}
             hint={m.buildVersionsReleaseHint()}
             width="sm"
             maxlength={80}
             required
-            value={form.version ?? ""}
+            value={form.version ?? (newest ? `${newest.edition} ${releaseNumber(newest)}` : "")}
           />
           <Layout pattern="cluster" gap="xs">
             <Button type="submit" name="works" value="works" icon={Check}>

@@ -4,6 +4,7 @@ import BuildDetailPage from "@/features/catalogue/BuildDetail.svelte";
 import BuildPreview from "@/features/catalogue/BuildPreview.svelte";
 import BuildRow from "@/features/catalogue/BuildRow.svelte";
 import BuildTable from "@/features/catalogue/BuildTable.svelte";
+import BuildVersions from "@/features/catalogue/BuildVersions.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import RecordList from "@/features/catalogue/RecordList.svelte";
 import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
@@ -13,6 +14,7 @@ import * as m from "@/locales/messages.gen";
 import {
   buildDetailScenarios,
   buildFixtures,
+  buildVersionScenarios,
   recordDetail,
   recordDetailScenarios,
   recordFixtures,
@@ -21,10 +23,6 @@ import {
 
 const java = (minor: number, patch: number) =>
   ({ edition: "Java", major: 1, minor, patch }) as const;
-const only = (minor: number, patch: number) => ({
-  first: java(minor, patch),
-  last: java(minor, patch),
-});
 const run = (first: number, last: number) => ({ first: java(21, first), last: java(21, last) });
 
 describe("catalogue", () => {
@@ -496,85 +494,37 @@ it("distinguishes an open declaration from a tested release in a second edition"
   expect(screen.getByText("Bedrock 1.20.0")).toBeVisible();
 });
 
-it("joins releases with the same result and names the evidence for each part", () => {
-  const { door } = buildDetailScenarios();
-  render(BuildDetailPage, {
-    build: {
-      ...door,
-      version_spec: null,
-      compatibility_evidence: [
-        {
-          releases: run(1, 3),
-          compatible: true,
-          evidence: [
-            { releases: run(1, 2), origin: "assumed", basis_version: "Java 1.21" },
-            {
-              releases: only(21, 3),
-              origin: "attested",
-              server_key: "copper",
-              reported_by: "SB",
-              reported_at: "2026-01-14T00:00:00Z",
-            },
-          ],
-        },
-        {
-          releases: only(21, 4),
-          compatible: false,
-          only_on: "iris",
-          evidence: [
-            {
-              releases: only(21, 4),
-              origin: "incompatible",
-              server_key: "iris",
-              server_only: true,
-            },
-          ],
-        },
-        {
-          releases: run(5, 6),
-          compatible: true,
-          evidence: [
-            { releases: only(21, 5), origin: "submission_date" },
-            { releases: only(21, 6), origin: "previously_listed" },
-          ],
-        },
-        {
-          releases: { ...only(21, 7), through_newest: true },
-          compatible: true,
-          evidence: [{ releases: only(21, 7), origin: "assumed", basis_version: "Java 1.21" }],
-        },
-      ],
-    },
-  });
+it("says when a build is untested since submission, and otherwise lists each tested result", () => {
+  const { untested, tested } = buildVersionScenarios();
+  const { unmount } = render(BuildVersions, { build: untested.build });
+  expect(
+    screen.getByText(m.buildVersionsBuiltInUntested({ release: "Java 1.20.4" })),
+  ).toBeVisible();
+  expect(screen.queryByRole("list")).toBeNull();
+  unmount();
+
+  render(BuildVersions, { build: tested.build });
   for (const [version, ...notes] of [
-    [
-      "Java 1.21.1 – 1.21.3",
-      m.buildVersionsStatusWorks(),
-      m.buildVersionsEvidence({
-        releases: "1.21.1 – 1.21.2",
-        source: m.buildCompatibilityAssumed({ version: "Java 1.21" }),
-      }),
-      m.buildCompatibilityServer({ server: "copper" }),
-      m.buildCompatibilityBy({ name: "SB" }),
-      m.catalogueDate({ date: "2026-01-14T00:00:00Z" }),
-    ],
+    ["Java 1.20.4", m.buildVersionsStatusWorks(), m.buildCompatibilitySubmissionDate()],
+    // Assumed releases get no badge, and no date borrowed from the release they rest on.
+    ["Java 1.20.5 – 1.21.3", m.buildCompatibilityAssumed()],
     [
       "Java 1.21.4",
-      m.buildVersionsStatusFails(),
-      m.buildCompatibilityTested(),
-      m.buildCompatibilityServerOnly({ server: "iris" }),
+      m.buildVersionsStatusWorks(),
+      m.buildCompatibilityTestedBy({ name: "SoulBanished" }),
     ],
     [
-      "Java 1.21.5 – 1.21.6",
-      m.buildCompatibilitySubmissionDate(),
-      m.buildCompatibilityPreviouslyListed(),
+      "Java 1.21.5 – 26.3.0",
+      m.buildVersionsStatusFails(),
+      m.buildCompatibilityTestedBy({ name: "lum3nd0" }),
     ],
-    // Evidence covers only the listed releases, so even a run to the newest one stays closed.
-    ["Java 1.21.7", m.buildVersionsStatusAssumed()],
   ] as const) {
     const row = screen.getByText(version).closest("li");
     for (const note of notes) expect(row).toHaveTextContent(note);
   }
+  expect(screen.getByText("Java 1.20.5 – 1.21.3").closest("li")).not.toHaveTextContent(
+    m.buildVersionsStatusWorks(),
+  );
 });
 
 describe("build detail links", () => {

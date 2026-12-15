@@ -9,6 +9,7 @@
   import BuildPreview from "@/features/catalogue/BuildPreview.svelte";
   import BuildRow from "@/features/catalogue/BuildRow.svelte";
   import BuildTable from "@/features/catalogue/BuildTable.svelte";
+  import BuildVersions from "@/features/catalogue/BuildVersions.svelte";
   import { readBuildsState } from "@/features/catalogue/builds-route";
   import CreditedName from "@/features/catalogue/CreditedName.svelte";
   import BuildOverview from "@/features/catalogue/BuildOverview.svelte";
@@ -29,6 +30,7 @@
     buildDetailScenarios,
     buildFixtures,
     buildScenarios,
+    buildVersionScenarios,
     creatorFixtures,
     recordDetailScenarios,
     recordPerCriterion,
@@ -58,6 +60,7 @@
   const records = recordScenarios();
   const details = recordDetailScenarios();
   const buildPages = buildDetailScenarios();
+  const versions = buildVersionScenarios();
   const creator = creatorFixtures();
   const holderHistory = details.single.history ?? [];
   const [fastest] = recordPerCriterion().slice(3);
@@ -267,6 +270,12 @@
   <Variant label={m.storyPendingExtender()}>
     <div class={pageFrame}><BuildDetail build={buildPages.extender} /></div>
   </Variant>
+</Story>
+
+<Story name="BuildVersions" source="features/catalogue/BuildVersions.svelte">
+  {#each [[m.storyVersionsUntested(), versions.untested], [m.storyVersionsTested(), versions.tested], [m.storyVersionsUnconfirmed(), versions.unconfirmed]] as const as [label, { build, results, signedIn }] (label)}
+    <Variant {label}><BuildVersions {build} {results} form={{ signedIn }} /></Variant>
+  {/each}
 </Story>
 
 <Story
