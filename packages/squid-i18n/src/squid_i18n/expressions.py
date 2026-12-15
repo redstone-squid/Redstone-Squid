@@ -13,6 +13,10 @@ from squid_i18n.errors import DeclarationError
 type Numeric = int | float | Decimal
 type Option = str | int | bool
 
+# Fluent exposes the digit options from Intl.NumberFormat.
+MAX_FRACTION_DIGITS = 100
+MAX_SIGNIFICANT_DIGITS = 21
+
 
 @dataclass(frozen=True, slots=True)
 class NumberExpression:
@@ -154,11 +158,9 @@ def _number_options(options: Mapping[str, Option | None], *, fluent: bool) -> Ma
     for name, option in options.items():
         if option is None or not name.endswith("Digits"):
             continue
-        if isinstance(option, bool) or not isinstance(option, int) or option < 0:
-            msg = f"{name} must be a nonnegative integer"
-            raise DeclarationError(msg)
-        if option == 0 and not name.endswith("FractionDigits"):
-            msg = f"{name} must be positive"
+        low, high = (0, MAX_FRACTION_DIGITS) if name.endswith("FractionDigits") else (1, MAX_SIGNIFICANT_DIGITS)
+        if isinstance(option, bool) or not isinstance(option, int) or not low <= option <= high:
+            msg = f"{name} must be an integer between {low} and {high}"
             raise DeclarationError(msg)
         digits[name] = option
     for kind in ("Fraction", "Significant"):

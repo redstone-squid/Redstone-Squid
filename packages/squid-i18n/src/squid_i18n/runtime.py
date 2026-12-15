@@ -4,20 +4,26 @@ import logging
 import re
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
-from decimal import Decimal
-from functools import lru_cache
+from decimal import Decimal, localcontext
+from functools import lru_cache, wraps
 from typing import Self, override
 from zoneinfo import ZoneInfo
 
 from babel import UnknownLocaleError
 from fluent_compiler.compiler import CompiledFtl, compile_messages
 from fluent_compiler.resource import FtlResource
-from fluent_compiler.types import fluent_date, fluent_number
+from fluent_compiler.types import FluentNone, FluentNumber, fluent_date, fluent_number
 
 from squid_i18n import text, tree
 from squid_i18n.compiler import parse_resource
 from squid_i18n.errors import CatalogError, ResolutionError
-from squid_i18n.expressions import DateTimeExpression, NumberExpression
+from squid_i18n.expressions import (
+    MAX_FRACTION_DIGITS,
+    MAX_SIGNIFICANT_DIGITS,
+    DateTimeExpression,
+    NumberExpression,
+    Option,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -90,6 +96,26 @@ class _Escaper:
         return _SafeText("".join(parts), tuple(part for output in parts for part in output.parts))
 
 
+@wraps(fluent_number)
+def _number(value: object, **options: Option) -> FluentNone | FluentNumber:
+    # Preserve Fluent's argument spec. When one bound is omitted, its default
+    # must leave room for the other. Otherwise Babel rounds before padding.
+    number = fluent_number(value, **options)
+    if not options or not isinstance(number, FluentNumber):
+        return number
+    # Fluent allocates fresh options only when passed explicit arguments.
+    fmt = number.options
+    if fmt.minimumSignificantDigits is not None and fmt.maximumSignificantDigits is None:
+        fmt.maximumSignificantDigits = MAX_SIGNIFICANT_DIGITS
+    if fmt.minimumFractionDigits is not None and fmt.maximumFractionDigits is None:
+        default = {"decimal": 3, "percent": 0, "currency": 2}[fmt.style]
+        if fmt.minimumFractionDigits > default:
+            fmt.maximumFractionDigits = fmt.minimumFractionDigits
+    elif fmt.minimumFractionDigits is None and fmt.maximumFractionDigits is not None and fmt.style == "currency":
+        fmt.minimumFractionDigits = min(fmt.maximumFractionDigits, 2)
+    return number
+
+
 @lru_cache(maxsize=64)
 def compile_catalog(locale: str, resources: tuple[str, ...]) -> CompiledFtl:
     # Fluent reports junk and duplicate IDs across files, but silently
@@ -102,6 +128,7 @@ def compile_catalog(locale: str, resources: tuple[str, ...]) -> CompiledFtl:
             locale,
             [FtlResource.from_string(resource) for resource in resources],
             use_isolating=False,
+            functions={"NUMBER": _number},
             escapers=[_Escaper()],
         )
     except UnknownLocaleError as error:
@@ -175,7 +202,15 @@ def render_message(message: text._Translation, localization: text.Localization) 
                 # Catalogs translate a subset of the source; the rest is expected to read in English.
                 continue
             errors: list[Exception] = []
-            output = function(_arguments(message, localization), errors)
+            args = _arguments(message, localization)
+            # Babel quantizes the whole result. Allow the requested fraction,
+            # two digits of percent scaling and a possible rounding carry.
+            with localcontext() as context:
+                context.prec = max(context.prec, MAX_FRACTION_DIGITS + 4)
+                for value in args.values():
+                    if isinstance(value, int | float | Decimal):
+                        context.prec = max(context.prec, Decimal(str(value)).adjusted() + MAX_FRACTION_DIGITS + 4)
+                output = function(args, errors)
             if not errors:
                 parts = output.parts if isinstance(output, _SafeText) else (output,)
                 if not message.markdown:
