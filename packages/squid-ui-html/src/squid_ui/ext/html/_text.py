@@ -11,6 +11,10 @@ def html_text(nodes: tuple[tree.Node, ...], *, in_link: bool = False) -> scene.H
     return scene.HtmlElement(scene.HtmlTag.SPAN, children)
 
 
+def _has_image(node: tree.Node) -> bool:
+    return node.kind == "image" or any(map(_has_image, node.children))
+
+
 def _html_nodes(node: tree.Node, *, in_link: bool) -> tuple[scene.HtmlNode, ...]:
     attrs = dict(node.attrs)
     children = tuple(
@@ -37,13 +41,18 @@ def _html_nodes(node: tree.Node, *, in_link: bool) -> tuple[scene.HtmlNode, ...]
             if in_link:
                 # A nested anchor would close the enclosing link in the browser.
                 return children
+            href = attrs["href"]
             title = attrs.get("title")
-            attributes = () if title is None else (scene.HtmlAttribute(scene.HtmlAttributeName.TITLE, title),)
-            return (
-                scene.HtmlElement(
-                    scene.HtmlTag.A, children, attributes=attributes, url=scene.HtmlUrlRef(attrs["href"])
-                ),
+            attributes: tuple[scene.HtmlAttribute, ...] = (
+                () if title is None else (scene.HtmlAttribute(scene.HtmlAttributeName.TITLE, title),)
             )
+            if not tree.plain(node).strip():
+                label = (title or "").strip() or href
+                if _has_image(node):
+                    attributes += (scene.HtmlAttribute(scene.HtmlAttributeName.ARIA_LABEL, label),)
+                else:
+                    children = (scene.HtmlText(label),)
+            return (scene.HtmlElement(scene.HtmlTag.A, children, attributes=attributes, url=scene.HtmlUrlRef(href)),)
         case "image":
             return (
                 scene.HtmlElement(

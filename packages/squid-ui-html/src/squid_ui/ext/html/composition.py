@@ -148,7 +148,9 @@ class HtmlCompositionRules[RenderTargetT]:
                         )
                         texts.extend(_text_leaves(rendered_form))
                         return (rendered_form,)
-                    texts.append(control.label)
+                    action, route, url = _references(control.destination)
+                    label = url.url if url is not None and not control.label.strip() else control.label
+                    texts.append(label)
                     attributes = _attributes(
                         (scene.HtmlAttributeName.DISABLED, control.disabled or None),
                         (scene.HtmlAttributeName.ARIA_CURRENT, "page" if control.current else None),
@@ -158,11 +160,10 @@ class HtmlCompositionRules[RenderTargetT]:
                         ),
                         (scene.HtmlAttributeName.TONE, control.style.value),
                     )
-                    action, route, url = _references(control.destination)
                     return (
                         scene.HtmlElement(
                             scene.HtmlTag.A if url is not None else scene.HtmlTag.BUTTON,
-                            (scene.HtmlText(control.label),),
+                            (scene.HtmlText(label),),
                             attributes=attributes,
                             action=action,
                             route=route,
