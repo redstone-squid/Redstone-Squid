@@ -772,7 +772,10 @@ class MessageRoot[
                 candidate = self._presenter.stage_terminal(retain_routed=retain_routed)
             except Exception as error:
                 self._acceptance_errors.append(error)
-        for callback in self._finishing_hooks:
+        # Session callbacks are one-shot. Keeping a bound method here would
+        # retain its entire session manager through a finished root.
+        callbacks, self._finishing_hooks = self._finishing_hooks, []
+        for callback in callbacks:
             try:
                 callback(self)
             except Exception as error:
