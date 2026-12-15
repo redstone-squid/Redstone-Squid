@@ -41,7 +41,9 @@ async def invoke(
         raise TypeError(message)
     selected_client = client or _client_for(owner)
     if source == "interaction":
-        harness: InteractionHarness | ContextHarness = InteractionHarness(client=selected_client, user_id=user_id)
+        harness: InteractionHarness | ContextHarness = InteractionHarness(
+            client=selected_client, user_id=user_id, interaction_type=discord.InteractionType.application_command
+        )
     else:
         harness = ContextHarness(bot=selected_client, user_id=user_id)
     positional = (harness.source, *args) if owner is None else (owner, harness.source, *args)

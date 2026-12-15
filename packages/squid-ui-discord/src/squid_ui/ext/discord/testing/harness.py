@@ -123,45 +123,66 @@ class _InteractionResponseHarness:
     def _responds(self, kind: discord.InteractionResponseType) -> AsyncCallRecorder:
         endpoint = AsyncCallRecorder()
 
-        async def record(*_args: Any, **kwargs: Any) -> _InteractionResult:
+        async def record(*_args: Any, **kwargs: Any) -> _InteractionResult | None:
+            interaction = self._interaction
             if self._done:
-                raise discord.InteractionResponded(self._interaction.source)
+                raise discord.InteractionResponded(interaction.source)
+            command = interaction.type is discord.InteractionType.application_command
+            if command and kind is discord.InteractionResponseType.message_update:
+                return None
             self._done = True
-            # A "thinking" defer is a deferred channel message, the shape discord.py reports for it.
-            thinking = kind is discord.InteractionResponseType.deferred_message_update and kwargs.get("thinking")
-            self.type = discord.InteractionResponseType.deferred_channel_message if thinking else kind
-            response_message_id = (
-                self._interaction.message_harness.id
-                if kind is discord.InteractionResponseType.channel_message
-                else None
-            )
-            return _InteractionResult(response_message_id, bool(kwargs.get("ephemeral", False)))
+            self.type = kind
+            if kind is discord.InteractionResponseType.deferred_message_update and (command or kwargs.get("thinking")):
+                self.type = discord.InteractionResponseType.deferred_channel_message
+            if self.type in (
+                discord.InteractionResponseType.channel_message,
+                discord.InteractionResponseType.deferred_channel_message,
+            ):
+                reply = interaction._reply(kwargs, original=True)
+                for endpoint in (interaction.original_response, interaction.edit_original_response):
+                    if endpoint.result is interaction.message:
+                        endpoint.result = reply
+                message_id = reply.id if self.type is discord.InteractionResponseType.channel_message else None
+                return _InteractionResult(message_id, reply.flags.ephemeral)
+            return _InteractionResult(None, ephemeral=False)
 
         endpoint.callback = record
         return endpoint
 
 
-_FOLLOW_UP_IDS = itertools.count(1_000)
+_REPLY_IDS = itertools.count(1_000)
 
 
 class _FollowupSend(AsyncCallRecorder):
-    """A follow-up endpoint that, like discord.py, returns the new message only when asked to wait.
+    """Discord.py always waits for application webhook sends."""
 
-    A configured result or callback still decides the answer; this supplies a fresh message
-    only where the recorder would have returned None for a waited send.
-    """
+    def __init__(self, interaction: InteractionHarness) -> None:
+        super().__init__()
+        self._interaction = interaction
 
     @override
     async def __call__(self, *args: Any, **kwargs: Any) -> Any:
         result = await super().__call__(*args, **kwargs)
-        if result is None and self.callback is None and kwargs.get("wait"):
-            return MessageHarness(message_id=next(_FOLLOW_UP_IDS), ephemeral=bool(kwargs.get("ephemeral")))
+        if result is None and self.callback is None:
+            return self._interaction._reply(kwargs)
         return result
+
+
+class _OriginalEdit(AsyncCallRecorder):
+    """Completing a deferred response can enable Components V2, preserving its visibility."""
+
+    @override
+    async def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        message = await super().__call__(*args, **kwargs)
+        view = kwargs.get("view")
+        if isinstance(message, MessageHarness) and view is not None and view.has_components_v2():
+            message.flags = _MessageFlags(components_v2=True, ephemeral=message.flags.ephemeral)
+        return message
 
 
 @dataclass(slots=True)
 class _FollowupHarness:
-    send: AsyncCallRecorder = field(default_factory=_FollowupSend)
+    send: AsyncCallRecorder
     edit_message: AsyncCallRecorder = field(default_factory=AsyncCallRecorder)
     delete_message: AsyncCallRecorder = field(default_factory=AsyncCallRecorder)
 
@@ -212,8 +233,9 @@ class MessageHarness:
 class InteractionHarness:
     """A stateful Discord interaction harness.
 
-    The interaction expires when `expired` is set. Production calls go through `.source`; typed
-    response, edit, send, deletion, modal, and deferral records remain available for assertions.
+    Defaults to a component interaction. For application commands, `message` is
+    absent and `message_id` identifies the initial reply. Pass `.source` to
+    production code and inspect calls on the harness.
     """
 
     def __init__(
@@ -223,27 +245,43 @@ class InteractionHarness:
         message_id: int = 99,
         expired: bool = False,
         components_v2: bool = True,
+        ephemeral: bool = False,
+        interaction_type: discord.InteractionType = discord.InteractionType.component,
         client: Any = None,
     ) -> None:
+        self.type = interaction_type
         self.user = _Identity(user_id)
-        self.message_harness = MessageHarness(message_id=message_id, components_v2=components_v2)
-        self.message = self.message_harness.source
+        self.message_harness = MessageHarness(message_id=message_id, components_v2=components_v2, ephemeral=ephemeral)
+        self.message = None if self.type is discord.InteractionType.application_command else self.message_harness.source
         self.client = client
-        self.channel = self.message.channel
+        self.channel = self.message_harness.channel
         self.channel_id = self.channel.id
-        self.guild = self.message.guild
-        self.guild_id = self.message.guild.id if self.message.guild is not None else None
+        self.guild: Any = self.message_harness.guild
+        self.guild_id = self.guild.id if self.guild is not None else None
         self.locale = "en-US"
         self.guild_locale = "en-US"
         self.extras: dict[Any, Any] = {}
         self.command: Any = None
         self.response = _InteractionResponseHarness(self)
-        self.followup = _FollowupHarness()
+        self.followup = _FollowupHarness(_FollowupSend(self))
         self.original_response = AsyncCallRecorder(result=self.message)
-        self.edit_original_response = AsyncCallRecorder(result=self.message)
+        self.edit_original_response = _OriginalEdit(result=self.message)
         self.delete_original_response = AsyncCallRecorder()
         self.expires_at = datetime.now(UTC) + timedelta(minutes=15)
         self.expired = expired
+
+    def _reply(self, fields: dict[str, Any], *, original: bool = False) -> MessageHarness:
+        source_id = self.message_harness.id
+        if original and self.message is None:
+            message_id = source_id
+        else:
+            message_id = next(candidate for candidate in _REPLY_IDS if candidate != source_id)
+        view = fields.get("view")
+        return MessageHarness(
+            message_id=message_id,
+            ephemeral=bool(fields.get("ephemeral")),
+            components_v2=view is not None and view.has_components_v2(),
+        )
 
     @property
     def source(self) -> Any:
@@ -307,10 +345,23 @@ class ContextHarness:
 
 
 def interaction_harness(
-    user_id: int = 1, *, message_id: int = 99, expired: bool = False, components_v2: bool = True
+    user_id: int = 1,
+    *,
+    message_id: int = 99,
+    expired: bool = False,
+    components_v2: bool = True,
+    ephemeral: bool = False,
+    interaction_type: discord.InteractionType = discord.InteractionType.component,
 ) -> Any:
     """Build an interaction harness with an unconsumed response."""
-    return InteractionHarness(user_id, message_id=message_id, expired=expired, components_v2=components_v2)
+    return InteractionHarness(
+        user_id,
+        message_id=message_id,
+        expired=expired,
+        components_v2=components_v2,
+        ephemeral=ephemeral,
+        interaction_type=interaction_type,
+    )
 
 
 def message_harness(
