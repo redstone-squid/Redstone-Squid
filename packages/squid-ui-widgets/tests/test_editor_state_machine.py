@@ -54,6 +54,9 @@ def test_form_section_prefills_stages_and_explicitly_commits() -> None:
     staged = editor.transition(initial, "submit:profile", submitted={"name": "New", "bio": "Hello"})
     committed = editor.transition(staged, "save")
 
+    restored = editor.restore_values(staged, editor.values(initial))
+    assert restored == initial
+    assert editor.restore_values(restored, editor.values(staged)) == staged
     assert editor.dirty_sections(staged) == frozenset({"profile"})
     assert section.value(staged) == {"name": "New", "bio": "Hello"}
     assert editor.dirty_sections(committed) == frozenset()

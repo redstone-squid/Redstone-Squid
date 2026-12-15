@@ -49,6 +49,7 @@ from squid_ui_widgets.drivers import (
 from squid_ui_widgets.editor import (
     Editor,
     EditorCommitHandler,
+    EditorControls,
     EditorSection,
     EditorSectionState,
     EditorState,
@@ -113,6 +114,7 @@ __all__ = [
     "DecisionState",
     "Editor",
     "EditorCommitHandler",
+    "EditorControls",
     "EditorSection",
     "EditorSectionState",
     "EditorState",

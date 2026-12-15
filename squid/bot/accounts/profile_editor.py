@@ -1,14 +1,13 @@
 """Stage, validate, and preview creator profile edits before saving."""
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping
-from dataclasses import replace
 from typing import Any, cast, override
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.accounts.profile_render import own_profile_fields
-from squid.bot.edit_history import history_controls, track_local_edits
+from squid.bot.edit_history import history_actions
 from squid.bot.ui import tr
 from squid.core.accounts.domain import (
     MAX_BIO_LENGTH,
@@ -49,24 +48,26 @@ class ProfileEditor(sl.Component[ComponentsV2Target, sd.Request]):
         self.editor = self._build_profile_editor()
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
-        return (
-            self.editor,
-            *history_controls(self.history),
-            sl.actions(
-                sl.action(
-                    tr(t"account-view-cancel = Cancel"),
-                    self._cancel,
-                    key="cancel-profile-edit",
-                ),
+    def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
+        return self.editor
+
+    def _layout(
+        self, view: sp.EditorControls[ComponentsV2Target, sd.Request]
+    ) -> sl.DocumentLike[ComponentsV2Target, sd.Request]:
+        return view.render(
+            footer=sl.action_row(
+                view.save(),
+                view.back(),
+                *history_actions(self.history),
+                sl.action(tr(t"account-view-cancel = Cancel"), self._cancel, key="cancel-profile-edit"),
                 key="profile-editor-actions",
-                overflow="menu",
-            ),
+            )
         )
 
-    async def _cancel(self, _event: sd.PressEvent) -> None:
+    async def _cancel(self, event: sd.PressEvent) -> None:
         self._active = False
         self._close()
+        event.transaction.after_commit(lambda _: self.history.clear())
 
     def _build_profile_editor(self) -> sp.ComponentDriver[sp.EditorState, ComponentsV2Target, sd.Request]:
         profile_section = sp.EditorSection.from_form(
@@ -133,6 +134,7 @@ class ProfileEditor(sl.Component[ComponentsV2Target, sd.Request]):
             preview=self._profile_preview,
             commit_label=tr(t"account-view-save-profile = Save profile"),
             validate=self._validate_profile_editor,
+            layout=self._layout,
         )
         initial: sp.EditorValues = {
             "profile": {
@@ -144,19 +146,12 @@ class ProfileEditor(sl.Component[ComponentsV2Target, sd.Request]):
         }
         self.history.clear()
         driver = editor.build_component(initial=initial, on_commit=self._profile_committed)
-        track_local_edits(
+        driver.track(
             self.history,
-            driver,
-            tr(t"account-history-profile-draft = Edit profile draft"),
+            label=tr(t"account-history-profile-draft = Edit profile draft"),
             select=editor.values,
+            restore=editor.restore_values,
             enabled=lambda: self._active,
-            restore=lambda state, values: replace(
-                state,
-                sections=tuple(
-                    replace(old, state=new.state)
-                    for old, new in zip(state.sections, editor.initial_from(values).sections, strict=True)
-                ),
-            ),
         )
         return driver
 

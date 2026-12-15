@@ -2,13 +2,18 @@
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
+from functools import cached_property
 from types import MappingProxyType
 from typing import Any, Generic, TypeVar, cast
 
 from squid_ui.authoring.semantic import (
+    Action,
     ControlOverflow,
     Document,
     DocumentLike,
+    FormTrigger,
+    LayoutNode,
+    RoutedAction,
     Tone,
 )
 from squid_ui.content.text import Text, TextLike
@@ -241,6 +246,8 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         commit: CommitMode = CommitMode.EXPLICIT,
         commit_label: TextLike | None = None,
         validate: Callable[[EditorValues], Iterable[FormIssue]] | None = None,
+        layout: Callable[[EditorControls[RenderTargetT, ContextT]], DocumentLike[RenderTargetT, ContextT]]
+        | None = None,
     ) -> None:
         title = Text(title)
         commit_label = None if commit_label is None else Text(commit_label)
@@ -259,6 +266,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         self.commit = commit
         self.commit_label = commit_label
         self.validate = validate
+        self.layout = layout
         self._initial_state = self._state_from({})
 
     @property
@@ -309,6 +317,21 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
     def values(self, state: EditorState) -> EditorValues:
         """Project all current section states to their public values."""
         return MappingProxyType({slot.key: self._sections[slot.key].current(slot) for slot in state.sections})
+
+    def restore_values(self, state: EditorState, values: EditorValues) -> EditorState:
+        """Restore a draft while keeping navigation and the last committed values.
+
+        Only changed sections reload their nested state. Unchanged sections keep
+        their selection, page and other local state.
+        """
+        sections = []
+        for slot in state.sections:
+            section = self._sections[slot.key]
+            value = values[slot.key]
+            if section.current(slot) != value:
+                slot = replace(slot, state=section.load(value))
+            sections.append(slot)
+        return replace(state, sections=tuple(sections))
 
     def committed_values(self, state: EditorState) -> EditorValues:
         """Return the last committed value of every section."""
@@ -433,87 +456,113 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         """Render the section overview or active nested workspace."""
         if state.editing is not None:
             section = self._sections.get(state.editing)
-            slot = self._slot(state, state.editing)
-            if section is not None and section.machine is not None and slot is not None:
-                nested = Document.of(
-                    ScopedDriver(section.machine, controls, parent_key=self.key, scope=section.key).render(
-                        section.state_of(slot)
-                    )
-                )
-                workspace = stack(
-                    heading(self.title),
-                    heading(section.label, level=3),
-                    *nested.children,
-                    build_actions(
-                        controls.action(controls.chrome.back, "back", key=f"{self.key}.back"),
-                        key=f"{self.key}.workspace",
-                        overflow=ControlOverflow.WRAP,
-                    ),
-                )
-                return replace(nested, children=(workspace,))
+            if section is None or section.machine is None or self._slot(state, state.editing) is None:
+                state = replace(state, editing=None)
+        view = EditorControls(self, state, controls)
+        return self.layout(view) if self.layout is not None else view.render()
 
-        current_values = self.values(state)
+
+@dataclass(frozen=True)
+class EditorControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
+    """The draft and bound section controls for one editor render."""
+
+    machine: Editor[RenderTargetT, ContextT]
+    state: EditorState
+    _driver: MachineControls[RenderTargetT, ContextT]
+
+    @cached_property
+    def values(self) -> EditorValues:
+        return self.machine.values(self.state)
+
+    @cached_property
+    def dirty_sections(self) -> frozenset[str]:
+        return self.machine.dirty_sections(self.state)
+
+    @cached_property
+    def issues(self) -> tuple[FormIssue, ...]:
+        return self.machine.issues(self.state)
+
+    def edit(self, key: str) -> Action[ContextT] | FormTrigger[ContextT] | RoutedAction:
+        """Open a nested workspace or submit the section's prefilled form."""
+        section_key = MachineKeySegment(key)
+        if self.state.editing is not None or section_key not in self.machine._sections:
+            raise KeyError(key)
+        control_key = f"{self.machine.key}.edit.{key}"
+        action = keyed_action("submit", section_key)
+        form = self.machine.form_for(self.state, action)
+        if form is not None:
+            return self._driver.form(form, action, key=control_key, label=self._driver.chrome.edit)
+        return self._driver.action(self._driver.chrome.edit, keyed_action("edit", section_key), key=control_key)
+
+    def back(self) -> Action[ContextT] | RoutedAction | None:
+        """Return to the overview when a nested section is open."""
+        if self.state.editing is None:
+            return None
+        return self._driver.action(self._driver.chrome.back, "back", key=f"{self.machine.key}.back")
+
+    def save(self) -> Action[ContextT] | RoutedAction | None:
+        """Offer Save for an explicit, dirty overview. Issues disable the action."""
+        if self.state.editing is not None or self.machine.commit is CommitMode.IMMEDIATE or not self.dirty_sections:
+            return None
+        return self._driver.action(
+            self.machine.commit_label or self._driver.chrome.save,
+            "save",
+            key=f"{self.machine.key}.save",
+            available=not self.issues,
+        )
+
+    def render(
+        self, *, footer: LayoutNode[RenderTargetT, ContextT] | None = None
+    ) -> DocumentLike[RenderTargetT, ContextT]:
+        """Render the editor, optionally replacing its Save or Back row."""
+        editor = self.machine
+        if self.state.editing is not None:
+            section = editor._sections[self.state.editing]
+            slot = editor._slot(self.state, section.key)
+            assert section.machine is not None and slot is not None
+            nested = Document.of(
+                ScopedDriver(section.machine, self._driver, parent_key=editor.key, scope=section.key).render(
+                    section.state_of(slot)
+                )
+            )
+            if footer is None:
+                footer = build_actions(self.back(), key=f"{editor.key}.workspace", overflow=ControlOverflow.WRAP)
+            workspace = stack(heading(editor.title), heading(section.label, level=3), *nested.children, footer)
+            return replace(nested, children=(workspace,))
+
         preview = (
-            controls.content(normalize_content(self.preview(current_values), name="Editor.preview"))
-            if self.preview is not None
+            self._driver.content(normalize_content(editor.preview(self.values), name="Editor.preview"))
+            if editor.preview is not None
             else ()
         )
-        section_nodes = []
-        for slot in state.sections:
-            section = self._sections[slot.key]
-            value = current_values[slot.key]
-            if section.form is not None:
-                edit = controls.form(
-                    section.form.with_prefill(section.form_prefill(section.state_of(slot))),
-                    keyed_action("submit", section.key),
-                    key=f"{self.key}.edit.{section.key}",
-                    label=controls.chrome.edit,
-                )
-            else:
-                edit = controls.action(
-                    controls.chrome.edit,
-                    keyed_action("edit", section.key),
-                    key=f"{self.key}.edit.{section.key}",
-                )
-            section_nodes.append(
-                stack(
-                    heading(section.label, level=3),
-                    paragraph(section.summary(value)),
-                    build_actions(edit, key=f"{self.key}.section.{section.key}", overflow="menu"),
-                ).unbreakable()
-            )
-
-        issues = self.issues(state)
-        dirty = any(current_values[slot.key] != slot.committed for slot in state.sections)
-        commit = (
-            build_actions(
-                controls.action(
-                    self.commit_label or controls.chrome.save,
-                    "save",
-                    key=f"{self.key}.save",
-                    available=not issues,
-                ),
-                key=f"{self.key}.commit",
-                overflow=ControlOverflow.WRAP,
-            )
-            if self.commit is CommitMode.EXPLICIT and dirty
-            else None
-        )
+        section_nodes = [
+            stack(
+                heading(section.label, level=3),
+                paragraph(section.summary(self.values[section.key])),
+                build_actions(self.edit(section.key), key=f"{editor.key}.section.{section.key}", overflow="menu"),
+            ).unbreakable()
+            for section in editor.sections
+        ]
+        if footer is None and (save := self.save()) is not None:
+            footer = build_actions(save, key=f"{editor.key}.commit", overflow=ControlOverflow.WRAP)
         return stack(
-            heading(self.title),
+            heading(editor.title),
             *preview,
             section_nodes[0]
             if len(section_nodes) == 1
-            else controls.paged(paginated(*section_nodes, key=f"{self.key}.sections"), "page", page=state.page),
-            status(controls.chrome.unsaved, tone=Tone.INFO) if dirty else None,
-            *(status(issue.message, tone=Tone.DANGER) for issue in issues),
-            commit,
+            else self._driver.paged(
+                paginated(*section_nodes, key=f"{editor.key}.sections"), "page", page=self.state.page
+            ),
+            status(self._driver.chrome.unsaved, tone=Tone.INFO) if self.dirty_sections else None,
+            *(status(issue.message, tone=Tone.DANGER) for issue in self.issues),
+            footer,
         )
 
 
 __all__ = [
     "Editor",
     "EditorCommitHandler",
+    "EditorControls",
     "EditorSection",
     "EditorSectionState",
     "EditorState",
