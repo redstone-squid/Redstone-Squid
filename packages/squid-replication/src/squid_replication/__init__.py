@@ -39,7 +39,7 @@ from squid_replication.model import (
     ReplicatedTreeSnapshot,
     ReplicatedValue,
 )
-from squid_replication.reference import ReferenceBackend, ReferenceEngine, ReferenceSnapshot, ReferenceVersion
+from squid_replication.reference import ReferenceBackend, ReferenceEngine, ReferenceVersion
 from squid_replication.transport import ReplicationUpdate
 
 __all__ = [
@@ -47,7 +47,6 @@ __all__ = [
     "PreparedReplicationInverse",
     "ReferenceBackend",
     "ReferenceEngine",
-    "ReferenceSnapshot",
     "ReferenceVersion",
     "Replica",
     "ReplicaBranch",

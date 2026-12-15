@@ -87,9 +87,10 @@ def test_one_action_spans_every_public_container_and_undoes_exactly() -> None:
     token = _record(change)
     snapshot = document.snapshot()
     assert snapshot.counter("votes") == 2**60
-    assert snapshot.sequence("steps")[0]["ticks"] == (1, 2)
+    assert snapshot.sequence("steps") == ({"ticks": (1, 2)},)
     assert snapshot.movable("parts")[0].item_id == movable_id
-    assert snapshot.tree("outline").node(root_id).metadata["label"] == "root"
+    root = snapshot.tree("outline").node(root_id)
+    assert root is not None and root.metadata["label"] == "root"
 
     token = ReplicationChangeToken.decode(document, token.encode())
     _apply_inverse(token)

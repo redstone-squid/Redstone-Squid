@@ -1,13 +1,14 @@
 """Deterministic operation-log backend for counter and tagged-set conformance tests."""
 
 import json
-from collections.abc import Iterable
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass
 from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from squid_reactivity.transactions import ConflictDetail
+from squid_replication.model import ReplicatedSnapshot
 
 _MAX_UPDATE_BYTES = 1_048_576
 _MAX_OPERATIONS = 10_000
@@ -113,26 +114,35 @@ class ReferenceVersion:
 
 
 @dataclass(frozen=True, slots=True)
-class ReferenceSnapshot:
-    counters: tuple[tuple[str, int], ...]
-    sets: tuple[tuple[str, frozenset[str]], ...]
-
-    def counter(self, path: str) -> int:
-        return dict(self.counters).get(path, 0)
-
-    def tagged_set(self, path: str) -> frozenset[str]:
-        return dict(self.sets).get(path, frozenset())
-
-
-@dataclass(frozen=True, slots=True)
 class PreparedReferenceUpdate:
     base: ReferenceVersion | None
     operations: tuple[ReferenceOperation, ...]
 
 
-@dataclass(frozen=True, slots=True)
-class ReferenceChange:
-    operations: tuple[ReferenceOperation, ...]
+def _live_additions(operations: Collection[ReferenceOperation]) -> Iterator[ReferenceOperation]:
+    # Undo cancels only its own removal. A concurrent removal of the same
+    # tag still hides it, regardless of delivery order.
+    cancelled = {op.undoes for op in operations if op.kind == "restore"}
+    removed = {tag for op in operations if op.kind == "remove" and op.identity not in cancelled for tag in op.tags}
+    for op in operations:
+        if op.kind == "add" and op.identity not in removed:
+            yield op
+
+
+def _snapshot(operations: Collection[ReferenceOperation]) -> ReplicatedSnapshot:
+    counters: dict[str, int] = {}
+    sets: dict[str, set[str]] = {}
+    for operation in operations:
+        if operation.kind == "increment":
+            assert isinstance(operation.value, int)
+            counters[operation.path] = counters.get(operation.path, 0) + operation.value
+    for addition in _live_additions(operations):
+        assert isinstance(addition.value, str)
+        sets.setdefault(addition.path, set()).add(addition.value)
+    return ReplicatedSnapshot(
+        counters=tuple(sorted(counters.items())),
+        sets=tuple((path, frozenset(values)) for path, values in sorted(sets.items())),
+    )
 
 
 class ReferenceBranch:
@@ -145,17 +155,24 @@ class ReferenceBranch:
     def base(self) -> ReferenceVersion:
         return self._base
 
+    def _view(self) -> Collection[ReferenceOperation]:
+        # The log is append-only. A later import invalidates this branch at
+        # prepare, but must not change its reads before that check.
+        view = {key: self._engine._operations[key] for key in self._base.operations}
+        view.update((op.identity, op) for op in self._operations)
+        return view.values()
+
     def stage(self, kind: str, path: str, **data: Any) -> None:
         value = data["value"]
         if kind == "discard":
-            tags = self._engine.visible_tags(path, value, self._operations)
+            tags = tuple(op.identity for op in _live_additions(self._view()) if op.path == path and op.value == value)
             if tags:
                 self._operations.append(self._engine.operation("remove", path, value, tags))
         else:
             self._operations.append(self._engine.operation(kind, path, value))
 
-    def snapshot(self) -> ReferenceSnapshot:
-        return self._engine.snapshot_with(self._operations)
+    def snapshot(self) -> ReplicatedSnapshot:
+        return _snapshot(self._view())
 
     def prepare(self, base: object) -> PreparedReferenceUpdate:
         assert isinstance(base, ReferenceVersion)
@@ -202,62 +219,10 @@ class ReferenceEngine:
     def branch(self) -> ReferenceBranch:
         return ReferenceBranch(self)
 
-    def snapshot(self) -> ReferenceSnapshot:
-        return self.snapshot_with(())
+    def snapshot(self) -> ReplicatedSnapshot:
+        return _snapshot(self._operations.values())
 
-    def snapshot_with(self, additions: tuple[ReferenceOperation, ...] | list[ReferenceOperation]) -> ReferenceSnapshot:
-        operations = {**self._operations, **{operation.identity: operation for operation in additions}}
-        ordered = sorted(operations.values(), key=lambda item: item.identity)
-        counters: dict[str, int] = {}
-        added: dict[tuple[str, str], set[OperationId]] = {}
-        for operation in ordered:
-            if operation.kind == "increment":
-                assert isinstance(operation.value, int)
-                counters[operation.path] = counters.get(operation.path, 0) + operation.value
-            elif operation.kind == "add":
-                assert isinstance(operation.value, str)
-                added.setdefault((operation.path, operation.value), set()).add(operation.identity)
-        standing = self._standing_removals(ordered)
-        sets: dict[str, set[str]] = {}
-        for (path, value), tags in added.items():
-            if any(not standing.get(tag) for tag in tags):
-                sets.setdefault(path, set()).add(value)
-        return ReferenceSnapshot(
-            tuple(sorted(counters.items())),
-            tuple((path, frozenset(values)) for path, values in sorted(sets.items())),
-        )
-
-    def visible_tags(self, path: str, value: str, additions: list[ReferenceOperation]) -> tuple[OperationId, ...]:
-        operations = {**self._operations, **{operation.identity: operation for operation in additions}}
-        standing = self._standing_removals(operations.values())
-        return tuple(
-            operation.identity
-            for operation in operations.values()
-            if operation.kind == "add"
-            and operation.path == path
-            and operation.value == value
-            and not standing.get(operation.identity)
-        )
-
-    def _standing_removals(self, operations: Iterable[ReferenceOperation]) -> dict[OperationId, set[OperationId]]:
-        """Map each removed add-tag to the removals still standing against it.
-
-        A tag is live when its entry is empty or absent. Keyed by which removal killed it
-        rather than flattened into one tombstone set, so undoing one replica's removal
-        cancels that removal alone and leaves a concurrent one in force.
-        """
-        removals: dict[OperationId, set[OperationId]] = {}
-        reversed_removals: set[OperationId] = set()
-        for operation in operations:
-            if operation.kind == "remove":
-                for tag in operation.tags:
-                    removals.setdefault(tag, set()).add(operation.identity)
-            elif operation.kind == "restore":
-                assert operation.undoes is not None
-                reversed_removals.add(operation.undoes)
-        return {tag: killers - reversed_removals for tag, killers in removals.items()}
-
-    def apply(self, prepared: PreparedReferenceUpdate) -> ReferenceChange:
+    def apply(self, prepared: PreparedReferenceUpdate) -> None:
         # Checked before anything is recorded, so a rejected update leaves the log untouched.
         for operation in prepared.operations:
             existing = self._operations.get(operation.identity)
@@ -270,16 +235,18 @@ class ReferenceEngine:
                 # A restarted replica must advance past its old IDs; reusing one would make
                 # peers mistake new work for an already-seen operation.
                 self._next_sequence = max(self._next_sequence, operation.identity.sequence)
-        return ReferenceChange(prepared.operations)
 
     def prepare_remote(self, update: bytes) -> PreparedReferenceUpdate:
         operations = self._decode_envelope(update, kind="update")
         novel = tuple(operation for operation in operations if self._operations.get(operation.identity) != operation)
         return PreparedReferenceUpdate(None, novel)
 
-    def encode_token(self, operations: tuple[ReferenceOperation, ...]) -> bytes:
+    def encode_token(self, token: object) -> bytes:
         """Encode one action's opaque change token for durable history tests."""
-        return self._encode_envelope("history-token", operations)
+        if not isinstance(token, tuple) or not all(isinstance(item, ReferenceOperation) for item in token):
+            message = "reference token has the wrong backend type"
+            raise TypeError(message)
+        return self._encode_envelope("history-token", token)
 
     def change_token(self, prepared: PreparedReferenceUpdate) -> object | None:
         return prepared.operations or None
@@ -366,9 +333,13 @@ class ReferenceEngine:
             kind=kind,
             operations=[_OperationWire.from_operation(operation) for operation in operations],
         )
-        return json.dumps(
+        encoded = json.dumps(
             envelope.model_dump(mode="json", by_alias=True), sort_keys=True, separators=(",", ":")
         ).encode()
+        if len(encoded) > _MAX_UPDATE_BYTES:
+            message = "replicated update exceeds the maximum encoded size"
+            raise ValueError(message)
+        return encoded
 
 
 @dataclass(frozen=True, slots=True)

@@ -38,6 +38,7 @@ from squid_replication.containers import (
     ReplicatedTree,
 )
 from squid_replication.engine import ReplicaBranch, ReplicationBackend, ReplicationEngine
+from squid_replication.model import ReplicatedSnapshot
 from squid_replication.transport import ReplicationUpdate
 
 _DEDUP_LIMIT = 10_000
@@ -210,6 +211,13 @@ class ReplicationHistoryLease(HistoryLease):
         self.release()
 
 
+@dataclass(frozen=True, slots=True)
+class _PreparedChange:
+    backend: object
+    token: ReplicationChangeToken
+    outbound: ReplicationUpdate | None
+
+
 class _ReplicationParticipant:
     def __init__(
         self,
@@ -222,48 +230,62 @@ class _ReplicationParticipant:
         self.branch = document.engine.branch() if remote_payload is None else None
         self.remote_payload = remote_payload
         self.remote_update_id = remote_update_id
-        self._transaction_context: TransactionContext | None = None
 
-    def prepare(self, view: TransactionView) -> object:
-        self.document._ensure_open()
-        self._transaction_context = view.context
+    def prepare(self, view: TransactionView) -> _PreparedChange | None:
+        document = self.document
+        document._ensure_open()
+        engine = document.engine
         if self.remote_payload is not None:
-            return self.document.engine.prepare_remote(self.remote_payload)
-        assert self.branch is not None
-        base = self.branch.base
-        if self.document.engine.version() != base:
-            detail = ConflictDetail(self.document.identity, hash(base), hash(self.document.engine.version()))
-            raise ReactiveConflictError(detail, f"{self.document.identity} changed before replicated prepare")
-        return self.branch.prepare(base)
+            prepared = engine.prepare_remote(self.remote_payload)
+        else:
+            assert self.branch is not None
+            base = self.branch.base
+            current = engine.version()
+            if current != base:
+                detail = ConflictDetail(document.identity, hash(base), hash(current))
+                raise ReactiveConflictError(detail, f"{document.identity} changed before replicated prepare")
+            prepared = self.branch.prepare(base)
 
-    def describe_change(self, prepared: object) -> TransactionContribution | None:
-        backend_token = self.document.engine.change_token(prepared)
+        backend_token = engine.change_token(prepared)
         if backend_token is None:
             return None
-        token = ReplicationChangeToken(weakref.ref(self.document), backend_token, self.document.token_epoch)
-        return TransactionContribution(self.document.identity, token)
+        token = ReplicationChangeToken(weakref.ref(document), backend_token, document.token_epoch)
+        outbound = None
+        if self.remote_payload is None:
+            # Serialization can fail. Reject the entire edit before any participant publishes.
+            outbound = ReplicationUpdate.create(
+                document_id=document.document_id,
+                backend_id=engine.backend_id,
+                source_replica_id=engine.replica_id,
+                payload=engine.encode_prepared(prepared),
+                origin_transaction_id=view.context.transaction_id,
+            )
+        return _PreparedChange(prepared, token, outbound)
 
-    def apply(self, prepared: object) -> None:
-        if self.document.engine.change_token(prepared) is not None:
-            self.document.engine.apply(prepared)
+    def describe_change(self, prepared: _PreparedChange | None) -> TransactionContribution | None:
+        return None if prepared is None else TransactionContribution(self.document.identity, prepared.token)
+
+    def apply(self, prepared: _PreparedChange | None) -> None:
+        if prepared is not None:
+            self.document.engine.apply(prepared.backend)
+            self.document._snapshot = None
             self.document._advance_version()
         # A nested import can still roll back until the outer transaction commits.
         if self.remote_update_id is not None:
             self.document._remember_update(self.remote_update_id)
 
-    def abort(self, prepared: object | None, cause: BaseException) -> None:
+    def abort(self, prepared: _PreparedChange | None, cause: BaseException) -> None:
         return None
 
-    def finalize(self, prepared: object) -> None:
-        if self.document.closed or self.document.engine.change_token(prepared) is None:
+    def finalize(self, prepared: _PreparedChange | None) -> None:
+        if self.document.closed or prepared is None:
             return
         # A failing snapshot listener cannot prevent transport of committed edits.
         try:
             self.document._notify()
         finally:
-            if self.remote_update_id is None and not self.document.closed:
-                assert self._transaction_context is not None
-                self.document._publish_update(prepared, self._transaction_context)
+            if prepared.outbound is not None and not self.document.closed:
+                self.document._publish_update(prepared.outbound)
 
 
 class ReplicatedDocument(VersionSource):
@@ -278,12 +300,13 @@ class ReplicatedDocument(VersionSource):
     listeners and buffers. It does not erase backend data.
     """
 
-    def __init__(self, document_id: str, engine: ReplicationEngine[Any, Any, Any]) -> None:
+    def __init__(self, document_id: str, engine: ReplicationEngine[Any]) -> None:
         super().__init__()
         self.document_id = document_id
         self.engine = engine
         self.closed = False
-        self._listeners: set[Any] = set()
+        self._snapshot: ReplicatedSnapshot | None = None
+        self._listeners: set[Callable[[ReplicatedSnapshot], None]] = set()
         self._update_listeners: set[Callable[[ReplicationUpdate], None]] = set()
         self._pending_updates: deque[ReplicationUpdate] = deque(maxlen=_PENDING_UPDATE_LIMIT)
         self._seen_updates: deque[str] = deque(maxlen=_DEDUP_LIMIT)
@@ -326,14 +349,16 @@ class ReplicatedDocument(VersionSource):
         """Return the bounded number of remote update identities retained for deduplication."""
         return len(self._seen_update_ids)
 
-    def snapshot(self) -> Any:
+    def snapshot(self) -> ReplicatedSnapshot:
         """Return the staged snapshot inside an editing transaction, otherwise committed state."""
         self._ensure_open()
         self._track_version()
         participant = transaction_participant(self)
         if isinstance(participant, _ReplicationParticipant) and participant.branch is not None:
             return participant.branch.snapshot()
-        return self.engine.snapshot()
+        if self._snapshot is None:
+            self._snapshot = self.engine.snapshot()
+        return self._snapshot
 
     def counter(self, path: str) -> ReplicatedCounter:
         self._require_container("counter")
@@ -429,7 +454,7 @@ class ReplicatedDocument(VersionSource):
                 message = "a remote import cannot share a document with another update in one transaction"
                 raise RuntimeError(message)
 
-    def subscribe(self, callback: Callable[[Any], None]) -> Callable[[], None]:
+    def subscribe(self, callback: Callable[[ReplicatedSnapshot], None]) -> Callable[[], None]:
         """Receive snapshots after committed backend changes, without an initial callback.
 
         The returned function unsubscribes; closing the document also clears the listener.
@@ -508,6 +533,7 @@ class ReplicatedDocument(VersionSource):
             message = "replicated history cannot be compacted inside a transaction that edits the document"
             raise TypeError(message)
         self.engine.compact()
+        self._snapshot = None
 
     def checkpoint(self) -> bytes:
         """Export current backend state in a transport envelope.
@@ -524,6 +550,7 @@ class ReplicatedDocument(VersionSource):
     def close(self) -> None:
         """Reject future document operations and clear subscriptions and transport buffers."""
         self.closed = True
+        self._snapshot = None
         self._listeners.clear()
         self._clear_version_subscribers()
         self._update_listeners.clear()
@@ -532,7 +559,7 @@ class ReplicatedDocument(VersionSource):
         self._seen_update_ids.clear()
         self._acknowledged_sequence = self._outbound_sequence
 
-    def _branch(self) -> ReplicaBranch[Any, Any]:
+    def _branch(self) -> ReplicaBranch[Any]:
         self._ensure_open()
         participant = enlist(self, lambda: _ReplicationParticipant(self))
         if participant is None:
@@ -548,14 +575,7 @@ class ReplicatedDocument(VersionSource):
         for callback in tuple(self._listeners):
             callback(self.snapshot())
 
-    def _publish_update(self, prepared: object, context: TransactionContext) -> None:
-        update = ReplicationUpdate.create(
-            document_id=self.document_id,
-            backend_id=self.engine.backend_id,
-            source_replica_id=self.engine.replica_id,
-            payload=self.engine.encode_prepared(prepared),
-            origin_transaction_id=context.transaction_id,
-        )
+    def _publish_update(self, update: ReplicationUpdate) -> None:
         self._outbound_sequence += 1
         self._pending_updates.append(update)
         for callback in tuple(self._update_listeners):

@@ -1182,7 +1182,7 @@ class LoroEngine:
     def branch(self) -> LoroDocumentBranch:
         return LoroDocumentBranch(self)
 
-    def apply(self, prepared: LoroDocumentPrepared) -> LoroDocumentToken:
+    def apply(self, prepared: LoroDocumentPrepared) -> None:
         try:
             self.doc.import_(prepared.update)
         except BaseException as error:
@@ -1190,7 +1190,6 @@ class LoroEngine:
                 message = "Loro rejected an update after it passed isolated preparation"
                 raise ReplicationBackendIntegrityError(message) from error
             raise
-        return self._token(prepared)
 
     def prepare_remote(self, update: bytes) -> LoroDocumentPrepared:
         if len(update) > _MAX_UPDATE_BYTES:
@@ -1254,9 +1253,6 @@ class LoroEngine:
     def change_token(self, prepared: LoroDocumentPrepared) -> object | None:
         if prepared.before == prepared.after:
             return None
-        return self._token(prepared)
-
-    def _token(self, prepared: LoroDocumentPrepared) -> LoroDocumentToken:
         return LoroDocumentToken(
             prepared.before,
             prepared.after,
