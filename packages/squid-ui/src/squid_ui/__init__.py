@@ -149,6 +149,7 @@ from squid_ui.interactions import (
 from squid_ui.interactions import forms as forms
 from squid_ui.interactions import guards as guards
 from squid_ui.interactions import ownership as ownership
+from squid_ui.interactions.commands import Command, CommandLike, command
 from squid_ui.interactions.handlers import handlers
 from squid_ui.layout import (
     DocumentScope,
@@ -187,6 +188,8 @@ __all__ = [
     "Axis",
     "ChildLike",
     "ChoiceEvent",
+    "Command",
+    "CommandLike",
     "Component",
     "Conditional",
     "ContextKey",
@@ -261,6 +264,7 @@ __all__ = [
     "code",
     "column",
     "columns",
+    "command",
     "computed",
     "context",
     "contribute",

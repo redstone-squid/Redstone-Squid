@@ -10,6 +10,7 @@ from squid_ui.interactions.forms import FormBinding
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.planning.interaction_handlers import (
     ChoiceCommit,
+    ChooseChoice,
     EntityCommit,
     FlipToggle,
     PresentForm,
@@ -29,6 +30,7 @@ def action_binding(key: str, action: sem.Action[Any]) -> ActionBinding:
         action.on_trigger,
         action.mode,
         guard=action.guard,
+        guard_path=action.on_trigger.owner if isinstance(action.on_trigger, ChooseChoice) else None,
         busy=action.busy,
         label=action.label,
         record=action.record,
@@ -51,17 +53,29 @@ def form_binding(
 
 
 def toggle_binding(key: str, control: sem.Toggle[Any], label: TextLike) -> ActionBinding:
-    return ActionBinding(key, FlipToggle(control, control.on.value), label=label)
+    return control.on.policy.bind(key, FlipToggle(control, control.on.value), label=label)
 
 
-def choice_binding(key: str, control: sem.Choices[Any], window: SelectionWindow | None = None) -> ActionBinding:
-    return ActionBinding(key, SelectChoices(ChoiceCommit(control.selection), window, control.minimum, control.maximum))
+def choice_binding(
+    key: str,
+    control: sem.Choices[Any],
+    window: SelectionWindow | None = None,
+    *,
+    guard_path: tuple[str, ...] | None = None,
+) -> ActionBinding:
+    return control.selection.policy.bind(
+        key,
+        SelectChoices(ChoiceCommit(control.selection), window, control.minimum, control.maximum),
+        guard_path=guard_path,
+    )
 
 
 def entity_binding(key: str, control: sem.EntityPicker[Any], *, fallback: bool) -> ActionBinding:
     commit = EntityCommit(control.selection)
     if not fallback:
-        return ActionBinding(key, SelectEntities(commit))
+        return control.selection.policy.bind(key, SelectEntities(commit))
     by_key = {choice.ref.encode(): choice.ref for choice in control.choices if choice.available}
     selected = tuple(ref.encode() for ref in control.selection.value if ref.encode() in by_key)
-    return ActionBinding(key, SelectChoices(ChoiceCommit(Controlled(selected, SelectEntityFallback(commit, by_key)))))
+    return control.selection.policy.bind(
+        key, SelectChoices(ChoiceCommit(Controlled(selected, SelectEntityFallback(commit, by_key))))
+    )

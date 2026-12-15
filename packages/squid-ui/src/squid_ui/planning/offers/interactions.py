@@ -14,7 +14,6 @@ from squid_ui.authoring.presentations import (
     SemanticRef,
 )
 from squid_ui.content.text import resolve_text
-from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.pages import Continuation
@@ -92,10 +91,12 @@ def _item_back_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: It
         RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "item-back",
-            ControlRealization(label, controls.Action(key)),
+            ControlRealization(label, controls.Action(key, value.items.opened.policy.mode)),
             interaction=True,
-            binding=ActionBinding(
-                key, CloseItem(ItemCommit(value.items.opened, value.items.key, context.presentation))
+            binding=value.items.opened.policy.bind(
+                key,
+                CloseItem(ItemCommit(value.items.opened, value.items.key, context.presentation)),
+                guard_path=occurrence.reference.keys[:-1],
             ),
         ),
     )
@@ -174,7 +175,8 @@ def _items_offers[RenderTargetT](
         summaries.append(ReferencedText(SemanticRef((*ref.keys, "@summary")), nodes))
         item_options.append(controls.Option("".join(tree.plain(node) for node in label), item.key))
     payload = SelectRealization(
-        controls.Select(tuple(item_options), controls.Action(key), "Choose an item"), summaries=tuple(summaries)
+        controls.Select(tuple(item_options), controls.Action(key, value.opened.policy.mode), "Choose an item"),
+        summaries=tuple(summaries),
     )
     pager = cursor_key(occurrence)
     return (
@@ -183,7 +185,11 @@ def _items_offers[RenderTargetT](
             "items.overview",
             payload,
             interaction=True,
-            binding=ActionBinding(key, FocusItem(ItemCommit(value.opened, value.key, context.presentation))),
+            binding=value.opened.policy.bind(
+                key,
+                FocusItem(ItemCommit(value.opened, value.key, context.presentation)),
+                guard_path=occurrence.reference.keys,
+            ),
             fragments=FragmentContract(
                 tuple(frozenset({summary.reference}) for summary in summaries),
                 tuple(range(1, len(summaries) + 1)),
@@ -213,9 +219,9 @@ def _disclosure_toggle_offers[RenderTargetT](
         RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "disclosure-toggle",
-            ControlRealization(label, controls.Action(key)),
+            ControlRealization(label, controls.Action(key, details.open.policy.mode)),
             interaction=True,
-            binding=ActionBinding(key, ToggleDetails(details, open_, context.presentation)),
+            binding=details.open.policy.bind(key, ToggleDetails(details, open_, context.presentation)),
         ),
     )
 
@@ -263,15 +269,16 @@ def _navigation_choice_offers[RenderTargetT](
             "destination",
             ControlRealization(
                 label,
-                controls.Action(key),
+                controls.Action(key, navigation.current.policy.mode),
                 style=ActionStyle.PRIMARY if option.key == current else ActionStyle.SECONDARY,
                 current=option.key == current,
             ),
             interaction=True,
-            binding=ActionBinding(
+            binding=navigation.current.policy.bind(
                 key,
                 GoToDestination(NavigationCommit(navigation.current, navigation.key, context.presentation), option.key),
                 label=option.label,
+                guard_path=occurrence.reference.keys[:-1],
             ),
         ),
     )
@@ -324,7 +331,7 @@ def _navigation_offers[RenderTargetT](
                 )
                 for _, option in available
             ),
-            controls.Action(key),
+            controls.Action(key, value.current.policy.mode),
         ),
         navigation=True,
     )
@@ -333,7 +340,11 @@ def _navigation_offers[RenderTargetT](
         "navigation.grouped",
         payload,
         interaction=True,
-        binding=ActionBinding(key, SelectDestination(NavigationCommit(value.current, value.key, context.presentation))),
+        binding=value.current.policy.bind(
+            key,
+            SelectDestination(NavigationCommit(value.current, value.key, context.presentation)),
+            guard_path=occurrence.reference.keys,
+        ),
         fragments=FragmentContract(
             tuple(frozenset({ref}) for ref, _ in available), tuple(range(1, len(available) + 1)), payload.fragment
         ),
@@ -574,7 +585,7 @@ def _choice_rows_offers[RenderTargetT](
         for index in available
     )
     action = control_key(occurrence, consume=context.work.consume)
-    binding = choice_binding(action, value)
+    binding = choice_binding(action, value, guard_path=occurrence.reference.keys)
     if value.maximum != 1:
         # Splitting a multiple choice across pages would drop the choices made elsewhere.
         return (
@@ -585,7 +596,7 @@ def _choice_rows_offers[RenderTargetT](
                 SelectRealization(
                     controls.Select(
                         options,
-                        controls.Action(action),
+                        controls.Action(action, value.selection.policy.mode),
                         min_values=value.minimum,
                         max_values=value.maximum,
                         disabled=not value.available,
@@ -605,7 +616,10 @@ def _choice_rows_offers[RenderTargetT](
     def fragment(start: int, end: int) -> Realization:
         return SelectRealization(
             controls.Select(
-                options[start:end], controls.Action(action), min_values=value.minimum, disabled=not value.available
+                options[start:end],
+                controls.Action(action, value.selection.policy.mode),
+                min_values=value.minimum,
+                disabled=not value.available,
             ),
             summaries=summaries[boundaries[start] : boundaries[end]],
         )
@@ -660,6 +674,7 @@ def _entity_picker_offers[RenderTargetT](
                 value.conversation_types,
                 value.minimum,
                 value.maximum,
+                mode=value.selection.policy.mode,
             ),
             options,
         ),
@@ -671,7 +686,11 @@ def _entity_picker_offers[RenderTargetT](
     fallback = RealizationOffer[RenderTargetT, Realization](
         occurrence,
         "entity-choices",
-        SelectRealization(controls.Select(options, controls.Action(key), placeholder, value.minimum, value.maximum)),
+        SelectRealization(
+            controls.Select(
+                options, controls.Action(key, value.selection.policy.mode), placeholder, value.minimum, value.maximum
+            )
+        ),
         preference=1,
         interaction=True,
         binding=entity_binding(key, value, fallback=True),
@@ -758,7 +777,7 @@ def action_control_offers[RenderTargetT](
                 )
             payload = ControlRealization(
                 label,
-                controls.Action(key),
+                controls.Action(key, value.on.policy.mode),
                 style=controls.button_style(value.tone, sem.Emphasis.NORMAL),
                 disabled=not value.available,
             )

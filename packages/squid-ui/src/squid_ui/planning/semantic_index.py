@@ -290,8 +290,11 @@ def semantic_graph[RenderTargetT, ContextT](
                         sem.Action(
                             choice.key,
                             choice.label,
-                            ChooseChoice(commit, choice.key, value.maximum),
+                            ChooseChoice(commit, choice.key, value.maximum, root.keys),
                             tone=choice.tone,
+                            mode=value.selection.policy.mode,
+                            guard=value.selection.policy.guard,
+                            busy=value.selection.policy.busy,
                             emphasis=sem.Emphasis.STRONG if choice.key in previous else sem.Emphasis.NORMAL,
                             available=value.available
                             and choice.available

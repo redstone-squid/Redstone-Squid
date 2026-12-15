@@ -85,6 +85,8 @@ class AllocationMatch:
                 | (sem.Choices(selection=before), sem.Choices(selection=after))
                 | (sem.EntityPicker(selection=before), sem.EntityPicker(selection=after))
             ):
+                if before.policy != after.policy:
+                    return False
                 if before.on_change is not after.on_change:
                     self.rebind.add(id(right))
                 return before.value == after.value and all(

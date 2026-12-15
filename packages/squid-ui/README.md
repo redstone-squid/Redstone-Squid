@@ -101,6 +101,31 @@ Use `actions(..., overflow="wrap")` for several rows or `overflow="menu"` to
 allow eligible commands to fold into a menu. Use `paginated()` for a region
 with its own Previous and Next controls.
 
+## Passing interactions to components
+
+Use `sl.command` when a component should place a control and the caller
+should decide when it can run. Accept `sl.CommandLike[EventT]` to also
+allow a plain callback. Forward the value intact to the control factory.
+
+```python
+def toolbar(save: sl.CommandLike[sl.PressEvent]):
+    return sl.action_row(sl.action("Save draft", save, key="save"), key="draft")
+
+def render(self):
+    return toolbar(sl.command(self.save, guard=sl.guards.once(), busy=sl.interactions.BusySpec()))
+```
+
+Actions, toggles, choices, ratings, entity pickers, navigation, details and
+items accept commands. A guard sees the incoming press or selection before
+the handler receives its typed event. Buttons for one choice set share a
+guard ledger. To record a successful change independently of its display
+label, pass `record=self.history, label="Rename"` to `sl.command`.
+
+Put dispatch options on the command when using one. A `form_trigger` takes
+a submit command via `on_submit`. Its mode applies to the form, overriding
+the spec's mode. Keep the opening guard on the trigger. Submit commands
+cannot declare a guard or busy indicator.
+
 ## Component lifetime
 
 For shared layout, construct a `StatelessComponent` directly in `render()`, for example

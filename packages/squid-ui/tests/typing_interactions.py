@@ -3,6 +3,7 @@
 from collections.abc import Awaitable, Callable
 from typing import assert_type
 
+import squid_ui as sl
 from squid_ui.interactions import ActionBinding, PressEvent, SelectionEvent
 from squid_ui.interactions.handlers import _HandlerBinder
 
@@ -20,5 +21,6 @@ assert_type(ActionBinding("select", select), ActionBinding[SelectionEvent])
 async def native_press(_event: PressEvent[str]) -> None: ...
 
 
+assert_type(sl.command(native_press), sl.Command[PressEvent[str]])
 assert_type(_HandlerBinder("native").callback(native_press), Callable[[PressEvent[str]], Awaitable[None]])
 assert_type(_HandlerBinder("native").action(ActionBinding("native", native_press)), ActionBinding[PressEvent[str]])

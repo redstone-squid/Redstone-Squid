@@ -42,6 +42,7 @@ class ActionSlot:
 
     key: str
     toggle_label: TextLike = ""
+    guard_path: tuple[str, ...] | None = None
     entity_fallback: bool = False
     window: SelectionWindow | None = None
 
@@ -131,6 +132,7 @@ class DetachedPage[BodyT: scene.Body]:
                     del forms[key]
                 slots[key] = ActionSlot(
                     key,
+                    guard_path=binding.guard_path,
                     window=binding.handler.window if isinstance(binding.handler, SelectChoices) else None,
                     toggle_label=binding.label if isinstance(control, Toggle) else "",
                     entity_fallback=isinstance(control, EntityPicker) and isinstance(binding.handler, SelectChoices),
@@ -155,7 +157,7 @@ class DetachedPage[BodyT: scene.Body]:
                         case Toggle() as toggle:
                             bindings[key] = toggle_binding(key, toggle, slot.toggle_label)
                         case Choices() as choices:
-                            bindings[key] = choice_binding(key, choices, slot.window)
+                            bindings[key] = choice_binding(key, choices, slot.window, guard_path=slot.guard_path)
                         case EntityPicker() as picker:
                             bindings[key] = entity_binding(key, picker, fallback=slot.entity_fallback)
                         case FormTrigger() as trigger:

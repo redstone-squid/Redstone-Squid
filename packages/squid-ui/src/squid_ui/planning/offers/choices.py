@@ -20,7 +20,7 @@ def choice_select(
         binding = None
     else:
         selected = set(value.selection.value)
-        destination = controls.Action(key)
+        destination = controls.Action(key, value.selection.policy.mode)
         binding = choice_binding(key, value)
 
     options = tuple(

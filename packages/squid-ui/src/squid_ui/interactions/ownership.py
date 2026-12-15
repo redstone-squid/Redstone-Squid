@@ -7,8 +7,9 @@ use `Uncontrolled`, which stores the value in `PresentationState` under the node
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, ClassVar
 
+from squid_ui.interactions.commands import Command, CommandLike, CommandPolicy
 from squid_ui.interactions.handlers import _HandlerBinder
 
 
@@ -22,6 +23,14 @@ class Controlled[ValueT, EventT]:
 
     value: ValueT
     on_change: Callable[[EventT], Awaitable[None]]
+    policy: CommandPolicy = CommandPolicy()
+
+    @staticmethod
+    def bind[V, E](value: V, handler: CommandLike[E]) -> Controlled[V, E]:
+        """Keep host policy available when a planner adapts the typed callback."""
+        if isinstance(handler, Command):
+            return Controlled(value, handler.handler, handler.policy)
+        return Controlled(value, handler)
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,17 +42,16 @@ class Uncontrolled[ValueT]:
     """
 
     initial: ValueT
+    policy: ClassVar[CommandPolicy] = CommandPolicy()
 
 
 type Ownership[ValueT, EventT] = Controlled[ValueT, EventT] | Uncontrolled[ValueT]
 """Explicitly choose author-owned values or state stored in the presentation session."""
 
 
-def layout_owner[ValueT, EventT](
-    value: ValueT, on_change: Callable[[EventT], Awaitable[None]] | None
-) -> Ownership[ValueT, EventT]:
+def layout_owner[ValueT, EventT](value: ValueT, on_change: CommandLike[EventT] | None) -> Ownership[ValueT, EventT]:
     """Keep the layout value in the session when the application supplies no writer."""
-    return Uncontrolled(value) if on_change is None else Controlled(value, on_change)
+    return Uncontrolled(value) if on_change is None else Controlled.bind(value, on_change)
 
 
 def bind_ownership[OwnerT: Controlled[Any, Any] | Uncontrolled[Any]](

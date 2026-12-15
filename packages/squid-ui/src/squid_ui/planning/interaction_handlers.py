@@ -95,6 +95,7 @@ class ChooseChoice[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
 
     key: str
     maximum: int
+    owner: tuple[str, ...]
 
     async def __call__(self, event: PressEvent[ContextT]) -> None:
         previous = self.commit.ownership.value
@@ -293,4 +294,4 @@ class RouteSelection(_HandlerComposition):
     async def __call__(self, event: SelectionEvent) -> None:
         binding = self.routes.get(event.values[0]) if len(event.values) == 1 else None
         if binding is not None:
-            await binding.handler(event)
+            await binding.handler(event.recast(PressEvent))

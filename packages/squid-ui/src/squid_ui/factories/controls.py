@@ -40,11 +40,12 @@ from squid_ui.interactions import (
     EntityEvent,
     NavigateEvent,
     PressEvent,
-    PressHandler,
     ScaleEvent,
+    SubmitEvent,
     ToggleEvent,
 )
-from squid_ui.interactions.forms import FormLike, FormSpec, SubmitHandler
+from squid_ui.interactions.commands import Command, CommandLike
+from squid_ui.interactions.forms import FormLike, FormSpec
 from squid_ui.interactions.guards import Guard
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.palette import Role
@@ -59,7 +60,7 @@ def form_trigger[ContextT](
     spec: FormLike[ContextT],
     *,
     key: str,
-    on_submit: SubmitHandler[ContextT] | None = None,
+    on_submit: CommandLike[SubmitEvent[ContextT]] | None = None,
     mode: ActionMode | None = None,
     tone: Tone | Role = Tone.NEUTRAL,
     emphasis: Emphasis = Emphasis.NORMAL,
@@ -73,6 +74,16 @@ def form_trigger[ContextT](
     already-admitted press and is not checked again.
     """
     label = Text(label)
+    if isinstance(on_submit, Command):
+        policy = on_submit.policy
+        if policy.guard is not None or policy.busy is not None:
+            msg = "submit commands cannot guard or repaint the opening press"
+            raise ValueError(msg)
+        if mode is not None or record is not None:
+            msg = "set mode and recording on the submit command"
+            raise ValueError(msg)
+        mode = policy.mode
+        on_submit = on_submit.handler
     resolved = FormSpec.of(spec, on_submit=on_submit, mode=mode)
     if record is not None and resolved.mode is ActionMode.PARALLEL_READ:
         message = "a parallel-read form submission changes nothing, so it has nothing to record"
@@ -82,14 +93,14 @@ def form_trigger[ContextT](
 
 def action[ContextT = object](
     label: TextLike,
-    on_trigger: PressHandler[ContextT],
+    on_trigger: CommandLike[PressEvent[ContextT]],
     *,
     key: str,
     tone: Tone | Role = Tone.NEUTRAL,
     emphasis: Emphasis = Emphasis.NORMAL,
     available: bool = True,
     allow_grouping: bool | None = None,
-    mode: ActionMode = ActionMode.EXCLUSIVE,
+    mode: ActionMode | None = None,
     guard: Guard | None = None,
     busy: BusySpec | None = None,
     record: History | None = None,
@@ -105,10 +116,29 @@ def action[ContextT = object](
     Only one entry can be reserved on each history per action.
     """
     label = Text(label)
+    if isinstance(on_trigger, Command):
+        if mode is not None or guard is not None or busy is not None or record is not None:
+            msg = "set dispatch policy on the command or the action, not both"
+            raise ValueError(msg)
+        policy = on_trigger.policy
+        mode, guard, busy = policy.mode, policy.guard, policy.busy
+        on_trigger = on_trigger.handler
     if record is not None and mode is ActionMode.PARALLEL_READ:
         message = "a parallel-read action changes nothing, so it has nothing to record"
         raise ValueError(message)
-    return Action(key, label, on_trigger, tone, emphasis, available, allow_grouping, mode, guard, busy, record)
+    return Action(
+        key,
+        label,
+        on_trigger,
+        tone,
+        emphasis,
+        available,
+        allow_grouping,
+        mode or ActionMode.EXCLUSIVE,
+        guard,
+        busy,
+        record,
+    )
 
 
 def history_actions[ContextT = object](
@@ -160,7 +190,7 @@ def toggle[ContextT = object](
     *,
     key: str,
     on: bool = False,
-    on_change: Callable[[ToggleEvent[ContextT]], Awaitable[None]],
+    on_change: CommandLike[ToggleEvent[ContextT]],
     on_label: TextLike | None = None,
     off_label: TextLike | None = None,
     tone: Tone | Role = Tone.NEUTRAL,
@@ -170,7 +200,7 @@ def toggle[ContextT = object](
     label = Text(label)
     on_label = None if on_label is None else Text(on_label)
     off_label = None if off_label is None else Text(off_label)
-    return Toggle(key, label, Controlled(on, on_change), on_label, off_label, tone, available)
+    return Toggle(key, label, Controlled.bind(on, on_change), on_label, off_label, tone, available)
 
 
 def download(
@@ -280,7 +310,7 @@ def choices[ContextT = object](
     *entries: Conditional[Choice] | Conditional[ChoiceRow],
     key: str,
     selection: tuple[str, ...] | None = None,
-    on_change: Callable[[ChoiceEvent[ContextT]], Awaitable[None]],
+    on_change: CommandLike[ChoiceEvent[ContextT]],
     minimum: int = 1,
     maximum: int = 1,
     flexibility: Flexibility = Flexibility.NORMAL,
@@ -302,7 +332,7 @@ def choices[ContextT = object](
     return Choices(
         key,
         flat,
-        Controlled(selection or (), on_change),
+        Controlled.bind(selection or (), on_change),
         minimum,
         maximum,
         flexibility,
@@ -331,7 +361,7 @@ def entity_picker[ContextT = object](
     key: str,
     entity_type: EntityType,
     selection: tuple[EntityRef, ...] = (),
-    on_change: Callable[[EntityEvent[ContextT]], Awaitable[None]],
+    on_change: CommandLike[EntityEvent[ContextT]],
     minimum: int = 1,
     maximum: int = 1,
     conversation_types: tuple[ConversationType, ...] = (),
@@ -344,7 +374,7 @@ def entity_picker[ContextT = object](
         key,
         entity_type,
         _collect(entries, (EntityChoice,), "sl.entity_picker()"),
-        Controlled(selection, on_change),
+        Controlled.bind(selection, on_change),
         minimum,
         maximum,
         conversation_types,
@@ -358,7 +388,7 @@ def rating[ContextT = object](
     key: str,
     maximum: int = 5,
     value: int | None = None,
-    on_change: Callable[[ScaleEvent[ContextT]], Awaitable[None]],
+    on_change: CommandLike[ScaleEvent[ContextT]],
     labels: Mapping[int, TextLike] | None = None,
 ) -> Choices[ContextT]:
     """Build a single-select ordinal scale from 1 through maximum.
@@ -376,7 +406,11 @@ def rating[ContextT = object](
         choice(named[point] if point in named else _stars(point, maximum), key=str(point)) for point in points
     )
     selected = () if value is None else (str(value),)
-    return Choices(key, entries, Controlled(selected, PickScalePoint(on_change)), minimum=1, maximum=1)
+    if isinstance(on_change, Command):
+        selection = Controlled(selected, PickScalePoint(on_change.handler), on_change.policy)
+    else:
+        selection = Controlled(selected, PickScalePoint(on_change))
+    return Choices(key, entries, selection, minimum=1, maximum=1)
 
 
 def _stars(point: int, maximum: int) -> str:
@@ -422,7 +456,7 @@ def navigation[ContextT = object](
     *entries: Conditional[NavOption],
     key: str,
     current: str | None = None,
-    on_change: Callable[[NavigateEvent[ContextT]], Awaitable[None]] | None = None,
+    on_change: CommandLike[NavigateEvent[ContextT]] | None = None,
     display: NavigationDisplay = NavigationDisplay.AUTO,
     flexibility: Flexibility = Flexibility.STABLE,
 ) -> Navigation[ContextT]:

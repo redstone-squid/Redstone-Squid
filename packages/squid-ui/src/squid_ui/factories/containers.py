@@ -25,6 +25,7 @@ from squid_ui.authoring.semantic import (
 from squid_ui.authoring.traversal import namespace_keys
 from squid_ui.factories._inputs import ChildLike, _children
 from squid_ui.interactions import OpenEvent
+from squid_ui.interactions.commands import CommandLike
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.pages import InitialPage, PageEvent, RoutedPage, page_owner
 from squid_ui.palette import INHERIT, Accent, Palette, Role
@@ -118,7 +119,7 @@ def details[RenderTargetT = RenderTarget, ContextT = object](
     *children: ChildLike[RenderTargetT, ContextT],
     key: str,
     open: bool = False,
-    on_change: Callable[[OpenEvent[bool, ContextT]], Awaitable[None]] | None = None,
+    on_change: CommandLike[OpenEvent[bool, ContextT]] | None = None,
 ) -> Details[RenderTargetT, ContextT]:
     """Give readers an expandable label such as “Show wiring notes”.
 

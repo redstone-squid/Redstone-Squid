@@ -23,6 +23,7 @@ from squid_ui.authoring.semantic import (
 )
 from squid_ui.factories._inputs import ChildLike, Conditional, _children, _collect
 from squid_ui.interactions import OpenEvent
+from squid_ui.interactions.commands import CommandLike
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.pages import InitialPage, PageEvent, RoutedPage, page_owner
 from squid_ui.target_types import RenderTarget
@@ -40,7 +41,7 @@ def items[RenderTargetT = RenderTarget, ContextT = object](
     *entries: Conditional[Item[RenderTargetT, ContextT]],
     key: str,
     opened: str | None = None,
-    on_change: Callable[[OpenEvent[str | None, ContextT]], Awaitable[None]] | None = None,
+    on_change: CommandLike[OpenEvent[str | None, ContextT]] | None = None,
     display: ItemDisplay = ItemDisplay.AUTO,
     flexibility: Flexibility = Flexibility.NORMAL,
 ) -> Items[RenderTargetT, ContextT]:

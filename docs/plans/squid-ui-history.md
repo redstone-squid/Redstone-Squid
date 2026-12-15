@@ -35,16 +35,16 @@ sl.actions(
 
 Both a stack and a projection implement `sl.runtime.HistoryRecorder`.
 Its `record(transaction, label)` reserves one entry on the underlying stack.
-`recording(handler, *, label)` returns a callback of the same action event type.
-A reusable component can receive a recorder or accept an already bound
-callback. This works even when the component defines its own event type.
+A reusable component can receive a recorder or accept a typed
+[`sl.command`](../../packages/squid-ui/README.md#passing-interactions-to-components)
+with the recorder already attached.
 
 ```python
 sl.toggle(
     "Public",
     key="public",
     on=self.public,
-    on_change=self.history.recording(self.set_public, label="Change visibility"),
+    on_change=sl.command(self.set_public, record=self.history, label="Change visibility"),
 )
 ```
 
@@ -236,14 +236,11 @@ cannot rebase a full-cell inverse for that draft. Use one strategy per field.
 
 ### 2. Bind handlers and controls
 
-Use [handler composition](../../packages/squid-ui/src/squid_ui/interactions/handlers.py)
-for `recording` and the directions' result handlers so frontend selection
-and placement survive cached plans and grouped actions. Widen existing
-`record` fields to the recorder protocol. Keep one reservation path per
-callback. In [Discord dispatch](../../packages/squid-ui-discord/src/squid_ui/ext/discord/messages/dispatch.py),
-retain the original recorder for retries before clearing it on the invalid
-handler. Exercise this with a mounted form. The direct test helpers bypass
-transactions.
+Widen the `record` fields on commands, actions and forms to the recorder
+protocol. Use the same [handler composition](../../packages/squid-ui/src/squid_ui/interactions/handlers.py)
+as recorded commands for the directions' result handlers. This preserves
+frontend selection and placement across cached plans and grouped actions.
+Exercise retries with a mounted form. The direct test helpers bypass transactions.
 
 Migrate [ReviewerPanel](../../squid/bot/showcase/review.py) and the
 [workbench](../../squid/bot/showcase/workbench.py). Check that a closed room
