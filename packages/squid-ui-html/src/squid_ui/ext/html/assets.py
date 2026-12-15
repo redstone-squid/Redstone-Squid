@@ -9,7 +9,12 @@ from squid_ui.content.assets import Asset, StoredAsset, http_url
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AssetResolver
 
-_MEDIA_TYPE = re.compile(r"[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*")
+# A data URL treats '#' as a fragment and ',' as the start of the payload.
+_MEDIA_TYPE = re.compile(
+    r"(?P<mime>[a-z0-9][a-z0-9!$&^_.+-]*/[a-z0-9][a-z0-9!$&^_.+-]*)"
+    r"(?:[ \t]*;[ \t]*charset=(?P<charset>[a-z0-9][a-z0-9._+-]*))?",
+    re.ASCII | re.IGNORECASE,
+)
 
 
 class AssetUrls:
@@ -50,7 +55,11 @@ class AssetUrls:
             return None
         if isinstance(source.source, StoredAsset):
             return source.url
-        if not _MEDIA_TYPE.fullmatch(source.media_type):
+        media_type = _MEDIA_TYPE.fullmatch(source.media_type)
+        if media_type is None:
             return None
+        mime = media_type["mime"]
+        if charset := media_type["charset"]:
+            mime += f";charset={charset}"
         encoded = base64.b64encode(source.read()).decode("ascii")
-        return f"data:{source.media_type};base64,{encoded}"
+        return f"data:{mime};base64,{encoded}"
