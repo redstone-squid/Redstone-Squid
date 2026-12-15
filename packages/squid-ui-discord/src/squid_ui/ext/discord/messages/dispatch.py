@@ -56,7 +56,7 @@ from squid_ui.interactions import (
     SubmitEvent,
 )
 from squid_ui.interactions.forms import FormResult, FormSpec, FormValidationMode
-from squid_ui.interactions.guards import Challenge, approvals
+from squid_ui.interactions.guards import Challenge
 from squid_ui.interactions.scope import InteractionScope
 from squid_ui.planning.interaction_handlers import RouteSelection
 from squid_ui.profiling import (
@@ -384,8 +384,6 @@ class _Dispatch:
             if self.approved is not None and binding != self.approved:
                 await self.reject(_ControlDisposition.STALE)
                 return
-            # Serialize guards for locked action modes; immediate actions can still run.
-            # Admission precedes the handler transaction.
             admission = await self.admit(binding)
             if not isinstance(admission, Challenge):
                 if admission:
@@ -412,25 +410,19 @@ class _Dispatch:
         if guard is None:
             return True
         key = self.key if binding.guard_path is None else repr(binding.guard_path)
-        ledger = self.root.guards.for_action(key).staged()
-        bucket = approvals(ledger, str(self.interaction.user.id))
-        if self.approval_count:
-            ledger.write(bucket, self.approval_count)
+        ledger = self.root.guards.for_action(key)
         try:
             with self.profile.operation.span(
                 "guard",
                 attributes={"guard": f"{type(guard).__module__}.{type(guard).__qualname__}"},
             ):
                 origin = await _EventOrigin.of(self.root, self.responder())
-                decision = await guard.admit(origin.press(self.selection), ledger)
+                decision = await ledger.check(guard, origin.press(self.selection), approval_count=self.approval_count)
         except Exception as error:
             await self._fail(error, f"guard:{self.key}", DispatchDisposition.GUARD_FAILED)
             return False
         if isinstance(decision, Challenge):
             return decision
-        if self.approval_count:
-            ledger.clear(bucket)
-        ledger.commit()
         if decision.allowed:
             return True
         reason = decision.reason

@@ -13,9 +13,10 @@ that by returning a `Challenge`, and the press is dropped rather than parked; ap
 starts a fresh one. See `docs/plans/squid-ui-redesign/64-challenged-admission.md`.
 """
 
+import asyncio
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from inspect import isawaitable
@@ -113,9 +114,8 @@ class GuardKey[ValueT]:
 class _Staged:
     """Buffer ledger changes for one admission pass, including read-your-writes behavior.
 
-    The frontend commits ordinary admission or denial, but discards a pass ending in a
-    challenge. This prevents an unanswered confirmation from spending earlier cooldowns.
-    Ordinary denial still preserves earlier guards' writes.
+    A challenge discards the pass so an unanswered confirmation cannot spend
+    earlier cooldowns. Ordinary denials preserve earlier guards' writes.
     """
 
     writes: dict[GuardKey[Any], Any] = field(default_factory=dict)
@@ -136,33 +136,35 @@ class GuardLedger:
     action: str = ""
     now: Callable[[], float] = time.monotonic
     _entries: dict[GuardKey[Any], Any] = field(default_factory=dict, repr=False, compare=False)
+    _lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
     _staged: _Staged | None = field(default=None, repr=False, compare=False)
 
     def for_action(self, action: str) -> GuardLedger:
         """A view of this ledger scoped to one action key; the entries are shared."""
-        return GuardLedger(action, self.now, self._entries, self._staged)
+        return replace(self, action=action)
 
-    def staged(self) -> GuardLedger:
-        """A view whose writes are held until `commit`, for one admission pass.
+    async def check(self, guard: Guard, event: ActionEvent, *, approval_count: int = 0) -> GuardResult:
+        """Run one admission pass and commit its writes unless it asks a question.
 
-        The frontend stages every pass and commits the ones that did not end in a challenge.
-        Guards see no difference: they read their own writes back within the pass.
+        All actions share the lock because explicit bucket keys can cross actions.
+        Release it before the host runs the handler or presents a challenge.
         """
-        return GuardLedger(self.action, self.now, self._entries, _Staged())
-
-    def commit(self) -> None:
-        """Apply what a staged pass wrote. A no-op on an unstaged view.
-
-        The view is spent once this returns; the frontend drops it and stages the next pass.
-        """
-        staged = self._staged
-        if staged is None:
-            return
-        if staged.cleared_all:
-            self._entries.clear()
-        for key in staged.cleared:
-            self._entries.pop(key, None)
-        self._entries.update(staged.writes)
+        async with self._lock:
+            staged = _Staged()
+            ledger = replace(self, _staged=staged)
+            if approval_count:
+                ledger.write(approvals(ledger, event.actor.id), approval_count)
+            decision = await guard.admit(event, ledger)
+            if isinstance(decision, Challenge):
+                return decision
+            if approval_count:
+                ledger.clear(approvals(ledger, event.actor.id))
+            if staged.cleared_all:
+                self._entries.clear()
+            for key in staged.cleared:
+                self._entries.pop(key, None)
+            self._entries.update(staged.writes)
+            return decision
 
     def bucket[ValueT](
         self,
@@ -420,7 +422,7 @@ def all_of(*guards: Guard) -> Guard:
     """Run guards in order, stopping at the first denial or challenge; an empty chain admits.
 
     Earlier stateful writes survive an ordinary denial. Put permission checks before
-    cooldowns when denial should not spend them. The frontend discards staged writes
+    cooldowns when denial should not spend them. The ledger discards staged writes
     when a challenge is returned and checks admission again after approval.
     """
     return _AllOf(guards)
@@ -430,7 +432,7 @@ def any_of(*guards: Guard) -> Guard:
     """Run guards until one admits or challenges; otherwise return the last denial.
 
     An empty chain denies. Earlier guards' ledger changes are retained unless the
-    frontend discards a challenged pass. Put unconditional alternatives before a
+    ledger discards a challenged pass. Put unconditional alternatives before a
     confirmation guard when they should admit without prompting.
     """
     return _AnyOf(guards)
