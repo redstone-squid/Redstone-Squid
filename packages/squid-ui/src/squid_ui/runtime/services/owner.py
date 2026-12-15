@@ -132,7 +132,11 @@ class ServiceOwner:
         waiters each receive their captured results. Cancelling a wait leaves cleanup
         running and allows another caller to wait for it.
         """
-        await self._wait(self._shutdown_snapshot())
+        snapshot = self._shutdown_snapshot()
+        if _owns_current_activity(snapshot.pending):
+            message = "service activity cannot await its own owner's shutdown"
+            raise RuntimeError(message)
+        await self._wait(snapshot)
 
     def _shutdown_snapshot(self) -> _ShutdownSnapshot:
         return _ShutdownSnapshot(tuple(self._retired), frozenset(self._current.values()))
@@ -140,26 +144,19 @@ class ServiceOwner:
     def _unfinished_runs(self) -> tuple[ServiceRun, ...]:
         return tuple(run for run in (*self._current.values(), *self._retired) if not run._execution.done)
 
-    def _owns_activity(self) -> bool:
-        return _owns_current_activity((*self._current.values(), *self._retired))
-
     async def _wait(self, snapshot: _ShutdownSnapshot) -> None:
-        pending, observed = snapshot.pending, snapshot.observed
-        if _owns_current_activity(pending):
-            message = "service activity cannot await its own owner's shutdown"
-            raise RuntimeError(message)
+        # The owner or lifecycle has already checked the whole batch for self-waits.
         errors: list[Exception] = []
-        for run in pending:
-            try:
-                await run.wait()
-            except Exception as error:
-                if run in observed:
-                    errors.append(error)
-        self._retired = [run for run in self._retired if run not in pending]
-        # Only release captured runs: a concurrent remount may have replaced them.
-        self._current = {key: run for key, run in self._current.items() if run not in pending}
+        for run in snapshot.pending:
+            failure = await run._execution.wait()
+            if failure is not None and run in snapshot.observed:
+                errors.append(failure)
+        # Only release captured runs. A concurrent remount may have replaced them.
+        released = set(snapshot.pending)
+        self._retired = [run for run in self._retired if run not in released]
+        self._current = {key: run for key, run in self._current.items() if run not in released}
         for service in self._services:
-            if service._service_run is not None and service._service_run in pending:
+            if service._service_run is not None and service._service_run in released:
                 service._service_run = None
         if errors:
             msg = "owned services failed"

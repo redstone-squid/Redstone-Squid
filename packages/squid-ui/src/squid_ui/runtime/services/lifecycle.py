@@ -59,7 +59,7 @@ class ServiceLifecycle:
 
     def check_wait(self) -> None:
         """Reject service activity that would wait for its own component's shutdown."""
-        if any(owner._owns_activity() for owner in self._owners):
+        if _owns_current_activity(run for owner in self._owners for run in owner._unfinished_runs()):
             message = "service activity cannot await its own component's shutdown"
             raise RuntimeError(message)
 

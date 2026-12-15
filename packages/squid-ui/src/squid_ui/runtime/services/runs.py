@@ -197,9 +197,12 @@ class ServiceRun:
         Cancelling this wait leaves the service running. Readiness does not
         guarantee its resources remain available to subsequent operations.
         """
-        if _owns_current_activity((self,)) and not self._ready.is_set():
+        if not self._ready.is_set() and _owns_current_activity((self,)):
             message = "service activity cannot await its own readiness"
             raise RuntimeError(message)
+        await self._await_ready()
+
+    async def _await_ready(self) -> None:
         await self._ready.wait()
         if self._cancelled or self._errors or not self._started:
             await self.wait()
@@ -260,12 +263,14 @@ def _owns_current_activity(runs: Iterable[ServiceRun]) -> bool:
 
 async def _wait_ready(runs: tuple[ServiceRun, ...]) -> None:
     """Wait for setup in parallel so any failure can wake the caller promptly."""
-    if not runs:
+    pending = tuple(run for run in runs if run.status not in (ServiceRunStatus.READY, ServiceRunStatus.COMPLETED))
+    if not pending:
         return
-    if _owns_current_activity(run for run in runs if not run._ready.is_set()):
+    # Check the calling task once, before spawning any waiter tasks.
+    if _owns_current_activity(run for run in pending if not run._ready.is_set()):
         message = "service activity cannot await its own readiness"
         raise RuntimeError(message)
 
     async with anyio.create_task_group() as tasks:
-        for run in runs:
-            tasks.start_soon(run.wait_ready)
+        for run in pending:
+            tasks.start_soon(run._await_ready)
