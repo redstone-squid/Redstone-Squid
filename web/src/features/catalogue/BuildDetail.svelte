@@ -13,44 +13,25 @@
   import GitBranchPlus from "@lucide/svelte/icons/git-branch-plus";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Trophy from "@lucide/svelte/icons/trophy";
-  import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
-  import type { BuildDetail, CreditRole } from "@/generated/types.gen";
-  import { timeUnit } from "@/locales/durations";
-  import { officialTagRoute } from "@/navigation/tags";
-  import { formatList, formatListParts, formatPartialDate } from "@/locales/format";
+  import type { BuildDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
-  import { creditRoleLabel, recordFactLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
-  import List from "@/ui/data/List.svelte";
-  import ListItem from "@/ui/data/ListItem.svelte";
-  import StatGroup from "@/ui/data/StatGroup.svelte";
   import { buildsRoute } from "./builds-route";
   import { categoryName, categoryRecordsHref, contendersHref } from "./category-links";
-  import Chip from "@/ui/feedback/Chip.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Menu from "@/ui/overlays/Menu.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import BuildMedia from "./BuildMedia.svelte";
+  import BuildOverview from "./BuildOverview.svelte";
+  import BuildReference from "./BuildReference.svelte";
   import BuildVersions from "./BuildVersions.svelte";
   import CreatorLinks from "./CreatorLinks.svelte";
   import RecordFamilies from "./RecordFamilies.svelte";
-  import {
-    buildSize,
-    buildVolume,
-    catalogueVolume,
-    buildName,
-    editionLabel,
-    galleryItem,
-    measurement,
-    openingFormula,
-    timing,
-    linkPreview,
-  } from "./presentation";
+  import { buildName, editionLabel } from "./presentation";
 
   /**
    * A build's page: its media, headline timings and size, the records it holds and held,
@@ -112,192 +93,15 @@
       ? build.catalogue_name.formal.second_line
       : build.catalogue_name.inline,
   );
-  const details = $derived(build.details);
-  const timings = $derived.by(() => {
-    const items = [
-      {
-        label: m.buildOpening(),
-        value: build.opening_time,
-        approximate: build.opening_time_approximate,
-      },
-      {
-        label: m.buildClosing(),
-        value: build.closing_time,
-        approximate: build.closing_time_approximate,
-      },
-    ];
-    if ("visible_opening_time" in details) {
-      items.push(
-        {
-          label: m.buildVisibleOpening(),
-          value: details.visible_opening_time,
-          approximate: details.visible_opening_time_approximate,
-        },
-        {
-          label: m.buildVisibleClosing(),
-          value: details.visible_closing_time,
-          approximate: details.visible_closing_time_approximate,
-        },
-        {
-          label: m.buildOpeningReset(),
-          value: details.opening_reset_time ?? null,
-          approximate: details.opening_reset_time_approximate,
-        },
-        {
-          label: m.buildClosingReset(),
-          value: details.closing_reset_time ?? null,
-          approximate: details.closing_reset_time_approximate,
-        },
-      );
-    }
-    if ("extension_time" in details) {
-      items.push(
-        { label: m.buildExtension(), value: details.extension_time, approximate: false },
-        { label: m.buildRetraction(), value: details.retraction_time, approximate: false },
-        {
-          label: recordFactLabel("extension_reset"),
-          value: details.extension_reset_time,
-          approximate: false,
-        },
-        {
-          label: recordFactLabel("retraction_reset"),
-          value: details.retraction_reset_time,
-          approximate: false,
-        },
-      );
-    }
-    const unit = timeUnit(items.map((item) => item.value));
-    return items
-      .filter((item) => item.value !== null)
-      .map((item) => ({ label: item.label, value: timing(item.value, unit, item.approximate) }));
-  });
-  const parameterization = $derived(
-    "parameterization" in details ? details.parameterization : null,
-  );
-  const branches = $derived(parameterization?.branches ?? []);
-  const volume = $derived(catalogueVolume(build));
-  const calculatedVolume = $derived(buildVolume(build.dimensions));
-  const headline = $derived([
-    ...timings,
-    ...(Object.values(build.dimensions).some((axis) => axis !== null)
-      ? [
-          {
-            label: parameterization ? m.buildSampleDimensions() : m.buildDimensions(),
-            value: measurement(buildSize(build.dimensions), build.dimensions_approximate),
-          },
-        ]
-      : []),
-    ...(volume === null
-      ? []
-      : [
-          {
-            label: parameterization ? m.buildSampleVolume() : m.catalogueVolume(),
-            value: volume,
-          },
-        ]),
-  ]);
-  const tagLinks = $derived(
-    (build.tag_links ?? []).map((tag) => ({
-      ...tag,
-      href: officialTagRoute(tag)?.href(),
-      hoverCard: linkPreview.tag(tag),
-    })),
-  );
-
-  function tagList(names: string[], kind: "pattern" | "restriction") {
-    return formatListParts(names).map(({ type, value }) => {
-      const link =
-        type === "element"
-          ? tagLinks.find((tag) => tag.kind === kind && tag.name === value)
-          : undefined;
-      return { text: value, href: link?.href, hoverCard: link?.hoverCard };
-    });
-  }
-
-  const specifications = $derived([
-    ...("door_dimensions" in details
-      ? [{ term: m.buildDoorSize(), value: buildSize(details.door_dimensions), numeric: true }]
-      : []),
-    ...("extension_length" in details && details.extension_length !== null
-      ? [{ term: m.buildExtensionLength(), value: String(details.extension_length), numeric: true }]
-      : []),
-    ...("extender_type" in details && details.extender_type !== null
-      ? [{ term: m.buildExtenderType(), value: details.extender_type }]
-      : []),
-    ...("orientation" in details && details.orientation !== null
-      ? [{ term: m.buildOrientation(), value: details.orientation }]
-      : []),
-    ...("patterns" in details && details.patterns.length > 0
-      ? [{ term: m.buildPatterns(), value: tagList(details.patterns, "pattern") }]
-      : []),
-    ...(build.completed != null && build.completed !== ""
-      ? [{ term: m.buildCompleted(), value: completed(build.completed, build.completion_evidence) }]
-      : []),
-    // Creators are already named under the title; other roles, and creators' own words for
-    // their part, are listed here.
-    ...Object.entries(
-      groupBy(
-        (build.credits ?? []).filter(
-          (credit) => credit.role !== "creator" || credit.display_role != null,
-        ),
-        (credit) => credit.role,
-      ),
-    ).map(([role, credits]) => ({
-      term: creditRoleLabel(role as CreditRole),
-      value: formatList(
-        credits.map((credit) =>
-          credit.display_role == null
-            ? credit.name
-            : m.buildCreditPart({ name: credit.name, part: credit.display_role }),
-        ),
-      ),
-    })),
-    ...[
-      {
-        term: m.buildWiringPlacementRestrictions(),
-        values: build.restrictions.wiring_placement_restrictions,
-      },
-      { term: m.buildAnimationRestrictions(), values: build.restrictions.animated_restrictions },
-      { term: m.buildComponentRestrictions(), values: build.restrictions.component_restrictions },
-      {
-        term: m.buildMiscellaneousRestrictions(),
-        values: build.restrictions.miscellaneous_restrictions,
-      },
-    ].flatMap(({ term, values }) =>
-      values !== undefined && values.length > 0
-        ? [{ term, value: tagList(values, "restriction") }]
-        : [],
-    ),
-  ]);
   const records = $derived(build.records ?? []);
   const relatedRecords = $derived(
     records.length > 0
       ? [{ label: m.catalogueRelatedRecords(), href: "#build-records", icon: Trophy }]
       : [],
   );
-  // A date reads as precisely as it was given; older free-text notes read as written.
-  function completed(when: string, evidence: string | null | undefined): string {
-    const date = formatPartialDate(when) ?? when;
-    return evidence != null && evidence !== ""
-      ? m.buildCompletedEvidence({ date, evidence })
-      : date;
-  }
-  // Links are untrusted input: only HTTPS ones are offered, named by their file.
+  // Links are untrusted input: only HTTPS ones are offered.
   const external = (url: string) =>
     URL.canParse(url) && url.startsWith("https://") ? [new URL(url)] : [];
-  const downloads = $derived(
-    [...build.links.world_downloads, ...build.links.schematics].flatMap(external),
-  );
-  // Videos the gallery cannot play stay links.
-  const videos = $derived(
-    build.media
-      .filter((media) => media.kind === "video" && galleryItem(media) === null)
-      .flatMap((media) => external(media.url)),
-  );
-  const fileName = (url: URL) => {
-    const name = url.pathname.split("/").at(-1) ?? "";
-    return name === "" ? url.host : name;
-  };
   const website = $derived(external(build.sponsor?.website_url ?? "")[0]);
   const history = $derived([
     ...(build.submitted_at != null
@@ -403,84 +207,7 @@
         >{/each}
     </Section>
   {/if}
-  <Layout pattern="grid" min="card-wide" gap="xl" class="@container">
-    <div class="min-w-0">
-      {#if media}
-        {@render media()}
-      {:else}
-        <BuildMedia {build} />
-      {/if}
-    </div>
-    <Layout pattern="stack" gap="lg">
-      {#if build.volume_conflict && calculatedVolume !== null && build.reported_volume != null}
-        <Text size="sm" tone="warning">
-          {m.buildVolumeDiscrepancy({
-            calculated: calculatedVolume,
-            submitted: build.reported_volume,
-          })}
-        </Text>
-      {/if}
-      <StatGroup layout="inline" items={headline} />
-      {#each branches as branch, index (index)}
-        {@const opening = openingFormula(branch)}
-        {#if opening !== null || branch.build_dimensions != null || branch.volume != null}
-          <Layout pattern="stack" gap="xs">
-            {#if branch.label != null || branches.length > 1}
-              <Text weight="semibold"
-                >{branch.label ?? m.buildConfiguration({ number: index + 1 })}</Text
-              >
-            {/if}
-            {#if branch.domain}<Text size="sm">{branch.domain}</Text>{/if}
-            <StatGroup
-              layout="inline"
-              items={[
-                ...(opening === null ? [] : [{ label: m.buildOpeningFormulas(), value: opening }]),
-                ...(branch.build_dimensions
-                  ? [{ label: m.buildDimensions(), value: buildSize(branch.build_dimensions) }]
-                  : []),
-                ...(branch.volume != null
-                  ? [{ label: m.catalogueVolume(), value: branch.volume }]
-                  : []),
-              ]}
-            />
-          </Layout>
-        {/if}
-      {/each}
-      {#each parameterization?.parameters ?? [] as parameter (parameter.name)}
-        {#if parameter.meaning}<Text size="sm">{parameter.name} = {parameter.meaning}</Text>{/if}
-      {/each}
-      {#if build.description}
-        <Text class="whitespace-pre-line">{build.description}</Text>
-      {/if}
-      {#if build.tags.length > 0}
-        <Layout as="ul" pattern="cluster" gap="xs" aria-label={m.buildTags()}>
-          {#each build.tags as tag (tag.key)}
-            {@const link = tagLinks.find((candidate) => candidate.key === tag.key)}
-            <li>
-              <Chip size="xs" href={link?.href} hoverCard={link?.hoverCard}>
-                {tag.value === null || typeof tag.value === "boolean"
-                  ? tag.name
-                  : m.buildTagValue({
-                      name: tag.name,
-                      value: tag.unit === null ? tag.value : `${tag.value} ${tag.unit}`,
-                    })}
-              </Chip>
-            </li>
-          {/each}
-        </Layout>
-      {/if}
-      {#if (build.unofficial_tags ?? []).length > 0}
-        <Layout pattern="cluster" gap="xs">
-          <Text size="sm" tone="muted">{m.buildUnofficialTags()}</Text>
-          <Layout as="ul" pattern="cluster" gap="xs" aria-label={m.buildUnofficialTags()}>
-            {#each build.unofficial_tags ?? [] as name (name)}
-              <li><Chip size="xs" tone="muted">{name}</Chip></li>
-            {/each}
-          </Layout>
-        </Layout>
-      {/if}
-    </Layout>
-  </Layout>
+  <BuildOverview {build} {media} />
   {#if recordsSection}
     {@render recordsSection()}
   {:else if records.length > 0}
@@ -505,33 +232,7 @@
   {:else}
     <BuildVersions {build} />
   {/if}
-  {#if specifications.length > 0}
-    <Section title={m.buildSpecifications()}>
-      <DescriptionList layout="grid" items={specifications} />
-    </Section>
-  {/if}
-  {#if downloads.length > 0 || videos.length > 0}
-    <Section title={m.buildDownloads()}>
-      <List>
-        {#each downloads as url (url.href)}
-          <ListItem
-            title={fileName(url)}
-            href={url.href}
-            description={url.host}
-            density="compact"
-          />
-        {/each}
-        {#each videos as url (url.href)}
-          <ListItem
-            title={m.buildVideo()}
-            href={url.href}
-            description={url.host}
-            density="compact"
-          />
-        {/each}
-      </List>
-    </Section>
-  {/if}
+  <BuildReference {build} />
   {#if build.sponsor}
     <Section title={m.buildSponsor()} surface>
       <Layout pattern="stack" gap="xs">

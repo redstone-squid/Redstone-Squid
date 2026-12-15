@@ -1,6 +1,6 @@
 import { creditedNameRoute, creatorRoute } from "@/navigation/accounts";
 import { buildRoute } from "@/navigation/builds";
-import { tagRoute } from "@/navigation/tags";
+import { officialTagRoute, tagRoute } from "@/navigation/tags";
 import type {
   BuildCategory,
   BuildKind,
@@ -20,10 +20,11 @@ import type {
   RecordCriterion,
   RecordFact,
   RecordMetric,
+  TagLink,
   ReleaseRange,
   CollectionVisibility,
 } from "@/generated/types.gen";
-import { formatList } from "@/locales/format";
+import { formatList, formatListParts } from "@/locales/format";
 import { durationText, TICKS_PER_SECOND, timeUnit, type TimeUnit } from "@/locales/durations";
 import type { TimeText } from "@/ui/content/types";
 import { hoverCard } from "@/ui/overlays/hover-card";
@@ -183,6 +184,20 @@ export const linkPreview = {
       ? hoverCard("name", creator.name)
       : hoverCard("creator", creator.account_id),
 };
+
+/** A tag chip's link and hover card; only pattern and restriction tags have a page. */
+export const officialTagLink = (tag: { kind: string; slug: string }) => ({
+  href: officialTagRoute(tag)?.href(),
+  hoverCard: linkPreview.tag(tag),
+});
+
+/** Tag names as list parts, each linked to the tag among `links` that has its name. */
+export function tagListParts(names: string[], links: readonly TagLink[] = []) {
+  return formatListParts(names).map(({ type, value }) => {
+    const tag = type === "element" ? links.find((link) => link.name === value) : undefined;
+    return { text: value, ...(tag && officialTagLink(tag)) };
+  });
+}
 
 /** The owner's page once someone owns the credit, otherwise the credited name's. */
 export const creatorHref = (creator: Pick<PublicBuildCreator, "name" | "account_id">): string =>
