@@ -104,7 +104,22 @@ class _Escaper:
 
 
 class _Localized(FluentNumber):
-    """Apply display settings without changing numeric selectors."""
+    """Keep number display and plural selection consistent."""
+
+    @override
+    def plural_operand(self) -> Decimal | float | int:
+        fmt = self.options
+        if (
+            fmt.style == "decimal"
+            and fmt.minimumFractionDigits is None
+            and fmt.maximumFractionDigits is None
+            and fmt.minimumSignificantDigits is None
+            and fmt.maximumSignificantDigits is None
+        ):
+            # The default decimal pattern drops trailing zeros and rounds to
+            # three places. Exact numeric variants still see the original value.
+            return Decimal(str(self)).quantize(Decimal("0.001")).normalize()
+        return super().plural_operand()
 
     @override
     def _apply_options(self, pattern: NumberPattern) -> NumberPattern:
@@ -171,7 +186,7 @@ def _number(value: object, **options: Option) -> FluentNone | FluentNumber:
     elif fmt.minimumFractionDigits is not None and fmt.maximumFractionDigits is None:
         fmt.maximumFractionDigits = max(fmt.minimumFractionDigits, 3 if fmt.style == "decimal" else 0)
 
-    if fmt.style == "currency" or not fmt.useGrouping:
+    if fmt.style == "currency" or not fmt.useGrouping or isinstance(number, float | Decimal):
         if isinstance(number, int):
             return _LocalizedInt(number)
         if isinstance(number, float):
@@ -252,7 +267,11 @@ def _arguments(message: text._Translation, localization: text.Localization) -> d
             args[name] = _SafeText(resolved.plain(), (tree.Node("sequence", children=resolved.nodes),))
         elif isinstance(value, bool):
             args[name] = "true" if value else "false"
-        elif isinstance(value, int | float | Decimal | date):
+        elif isinstance(value, float):
+            args[name] = _LocalizedFloat(value)
+        elif isinstance(value, Decimal):
+            args[name] = _LocalizedDecimal(value)
+        elif isinstance(value, int | date):
             args[name] = value
         else:
             assert isinstance(value, str)
