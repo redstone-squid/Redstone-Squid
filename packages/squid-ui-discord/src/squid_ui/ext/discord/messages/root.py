@@ -118,8 +118,11 @@ class _LifecycleHooks:
         if self.finish_fired:
             return
         self.finish_fired = True
+        self.presented.clear()
+        self.committed.clear()
+        callbacks, self.finish = self.finish, []
         errors: list[Exception] = []
-        for hook in tuple(self.finish):
+        for hook in callbacks:
             try:
                 await hook(message_root)
             except Exception as error:
@@ -653,7 +656,8 @@ class MessageRoot[
         The callback runs under the render lock and must not await or call an operation that
         acquires it. Schedule asynchronous follow-up through an owned supervisor or a queue.
         """
-        self._hooks.presented.append(callback)
+        if not self._hooks.finish_fired:
+            self._hooks.presented.append(callback)
 
     def on_committed(self, callback: CommittedHook) -> None:
         """Synchronously observe application commits, including suppressed presentations.
@@ -661,16 +665,18 @@ class MessageRoot[
         The callback runs under the render lock and must not await or call an operation that
         acquires it. Schedule asynchronous follow-up through an owned supervisor or a queue.
         """
-        self._hooks.committed.append(callback)
+        if not self._hooks.finish_fired:
+            self._hooks.committed.append(callback)
 
     def on_finish(self, callback: FinishHook) -> None:
         """Run a callback after service cleanup, before shutdown completes.
 
-        All callbacks are attempted, in registration order. Their failures join the
-        shutdown result. A callback may request another closure with ``wait=False``;
-        awaiting its own panel's completion raises instead of waiting for itself.
+        Callbacks run in registration order. Their failures join the shutdown
+        result. Registration stops when callbacks start. A callback may request
+        another closure with ``wait=False`` but cannot await its own panel.
         """
-        self._hooks.finish.append(callback)
+        if not self._hooks.finish_fired:
+            self._hooks.finish.append(callback)
 
     async def finish(
         self,
