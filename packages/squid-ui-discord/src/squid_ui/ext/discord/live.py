@@ -21,7 +21,7 @@ def track(message_root: AnyMessageRoot) -> None:
     Idempotent, and meant to be called on every commit: the first call registers the
     deregistration hook, every later one is a dict lookup.
     """
-    if _LIVE.get(message_root.id) is message_root:
+    if message_root.finished or _LIVE.get(message_root.id) is message_root:
         return
     _LIVE[message_root.id] = message_root
     # Exact deregistration rather than waiting for the collector: a finished message root is still
