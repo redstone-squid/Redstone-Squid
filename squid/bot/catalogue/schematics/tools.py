@@ -1,8 +1,8 @@
 """Schematic actions and their results within a build detail panel."""
 
 import asyncio
-from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, cast, override
+from collections.abc import Callable, Iterator
+from typing import Any, cast, override
 from uuid import UUID
 
 import anyio
@@ -10,12 +10,15 @@ import anyio
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.actors import invocation_context
+from squid.bot.app import RedstoneSquid
+from squid.bot.catalogue.build_detail import BuildView, build_actions, build_sections
 from squid.bot.catalogue.schematics.presentation import (
     WRITABLE_EXTENSIONS,
     _describe,
 )
 from squid.bot.catalogue.schematics.video import VideoEditor
 from squid.bot.lookup import pick
+from squid.bot.routes import AppRequest
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import Grants
 from squid.core.actors import ActingContext
@@ -32,13 +35,56 @@ from squid.core.suggestions.domain import Suggestion
 from squid_i18n import md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
-if TYPE_CHECKING:
-    from squid.bot.app import RedstoneSquid
 
-type SchematicRequest = sd.Request[Any, RedstoneSquid]
+class _PrivateSchematics(sd.Screen[None, Any, RedstoneSquid]):
+    """Keep downloads and previews off the shared build card."""
+
+    policy = sd.ResponseSpec(audience="personal", timeout=300)
+
+    def __init__(self, build_id: int, request: AppRequest, grants: Grants) -> None:
+        self.tools = SchematicTools(build_id, client=request.client, grants=grants)
+
+    @override
+    def render(self) -> sl.DocumentLike[ComponentsV2Target, AppRequest]:
+        return (self.tools,)
 
 
-class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
+class BuildSchematics(sl.Reactive):
+    """Offer inline tools on personal cards and a private screen on shared cards."""
+
+    expanded: bool = sl.state(False)
+
+    def __init__(self, build_id: int, *, client: RedstoneSquid, grants: Grants, personal: bool) -> None:
+        self.build_id = build_id
+        sl.contribute(build_actions, self.actions)
+        if personal:
+            self.tools = SchematicTools(build_id, client=client, grants=grants, show_details=lambda: self.expanded)
+            sl.contribute(build_sections, self.section)
+        else:
+            self.tools = None
+
+    def actions(self, view: BuildView) -> Iterator[sl.semantic.Action[AppRequest]]:
+        if view.has_schematic:
+            yield sl.action(
+                tr(t"build-schematic-tools-hide = Hide schematic tools")
+                if self.expanded
+                else tr(t"build-schematic-tools-show = Schematic tools"),
+                self.toggle,
+                key="schematic-tools",
+            )
+
+    def section(self, view: BuildView) -> SchematicTools | None:
+        return self.tools if view.has_schematic else None
+
+    async def toggle(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+        if self.tools is None:
+            request = event.context
+            await request.respond(_PrivateSchematics(self.build_id, request, await Grants.load(request)))
+            return
+        self.expanded = not self.expanded
+
+
+class SchematicTools(sl.Component[ComponentsV2Target, AppRequest]):
     """Own schematic actions, permission checks, and the latest generated result."""
 
     _conversion_version: Suggestion | None = sl.state(None)
@@ -64,7 +110,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
         self._video_recipes: dict[int, VideoRenderRequest] = {}
 
     @override
-    def render(self) -> sl.DocumentLike[ComponentsV2Target, SchematicRequest]:
+    def render(self) -> sl.DocumentLike[ComponentsV2Target, AppRequest]:
         if self._show_details is not None and not self._show_details():
             return ()
         nodes = list(self._schematic_nodes())
@@ -85,7 +131,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
             nodes.append(sl.note(tr(t"schematic-convert-selected = Conversion release: {label}")))
         return nodes
 
-    def _schematic_nodes(self) -> tuple[sl.LayoutNode[ComponentsV2Target, SchematicRequest], ...]:
+    def _schematic_nodes(self) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         schematics = self._client.current_application().schematics
         if not schematics.available:
             return ()
@@ -172,7 +218,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
         self._schematic_result = _describe(stored, render_skip=await schematics.explain_render_skip(stored))
 
     async def _schematic_download(self, event: sl.PressEvent) -> None:
-        request = cast(SchematicRequest, event.context)
+        request = cast(AppRequest, event.context)
         request.client.command_limits.check(request.user.id, cost=4)
         if await self._primary(event, BUILD_SCHEMATIC_DOWNLOAD_PRIVATE) is None:
             return
@@ -182,7 +228,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
         self._asset = self._schematic_asset(data, "litematic")
 
     async def _schematic_render(self, event: sl.PressEvent) -> None:
-        request = cast(SchematicRequest, event.context)
+        request = cast(AppRequest, event.context)
         request.client.command_limits.check(request.user.id, cost=4)
         if await self._primary(event, BUILD_SCHEMATIC_VIEW_PRIVATE) is None:
             return
@@ -206,7 +252,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
         await parent.open_child(event, VideoEditor(self._video_recipe), on_result=selected)
 
     async def _submit_recipe(self, event: sd.ActionEvent, recipe: VideoRenderRequest) -> None:
-        request = cast(SchematicRequest, event.context)
+        request = cast(AppRequest, event.context)
         request.client.command_limits.check(request.user.id, cost=4)
         context = invocation_context()
         stored = await self._primary(event, BUILD_SCHEMATIC_VIEW_PRIVATE)
@@ -217,7 +263,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
 
     async def _queue_recipe(
         self,
-        request: SchematicRequest,
+        request: AppRequest,
         stored: StoredSchematic,
         context: ActingContext,
         recipe: VideoRenderRequest,
@@ -237,7 +283,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
             self._follow_video(request, status.id, session_id=context.session_id), name=f"schematic-video-{status.id}"
         )
 
-    async def _follow_video(self, request: SchematicRequest, job_id: int, *, session_id: UUID | None = None) -> None:
+    async def _follow_video(self, request: AppRequest, job_id: int, *, session_id: UUID | None = None) -> None:
         with anyio.move_on_after(600):
             while request.interaction is not None and not request.interaction.is_expired():
                 if await self._deliver_video(request, job_id, session_id=session_id):
@@ -252,7 +298,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
             await event.notice(tr(t"schematic-video-pending = The video is still rendering."))
 
     async def _deliver_video(
-        self, request: SchematicRequest, job_id: int, *, repeat: bool = False, session_id: UUID | None = None
+        self, request: AppRequest, job_id: int, *, repeat: bool = False, session_id: UUID | None = None
     ) -> bool:
         async with self._video_delivery_lock:
             # Explicit checks should show the result even after automatic delivery.
@@ -263,7 +309,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
                 self._delivered_videos.add(job_id)
             return delivered
 
-    async def _deliver_video_once(self, request: SchematicRequest, job_id: int, session_id: UUID | None) -> bool:
+    async def _deliver_video_once(self, request: AppRequest, job_id: int, session_id: UUID | None) -> bool:
         context = await request.client.actors.acting_context(request, session_id, "schematic_video_delivery")
         service = self._client.open(context).schematics.videos
         if service is None or context.effective.linked_account_id is None:
@@ -341,7 +387,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
         await self._convert_output(event, ConvertRequest(target_format=form.format, target_version=form.data_version))
 
     async def _convert_output(self, event: sl.SubmitEvent, request: ConvertRequest) -> None:
-        source = cast(SchematicRequest, event.context)
+        source = cast(AppRequest, event.context)
         source.client.command_limits.check(source.user.id, cost=4)
         if await self._primary(event, BUILD_SCHEMATIC_DOWNLOAD_PRIVATE) is None:
             return

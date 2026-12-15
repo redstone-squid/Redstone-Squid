@@ -1,6 +1,6 @@
 """Canonical build catalogue, review, and schematic workspace."""
 
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from functools import partial
 from typing import Any, Literal, Self, cast, override
 from urllib.parse import urlencode
@@ -12,7 +12,8 @@ import squid_ui_widgets as sp
 from squid.bot.accounts.identity import with_account
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE
-from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
+from squid.bot.catalogue.build_detail import BuildAction, BuildView, build_actions, build_sections
+from squid.bot.catalogue.build_feedback import feedback_actions
 from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.catalogue.build_records import BuildRecordsScreen
 from squid.bot.catalogue.discovery import similar_builds
@@ -20,7 +21,7 @@ from squid.bot.catalogue.library import LibraryScreen
 from squid.bot.catalogue.record_browser import record_browser
 from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.catalogue.rows import build_row
-from squid.bot.catalogue.schematics.tools import SchematicTools
+from squid.bot.catalogue.schematics.tools import BuildSchematics
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.filters import CatalogueSearch, GuidedSearch
 from squid.bot.catalogue.search.help import baseline_search_hint, search_help
@@ -153,17 +154,24 @@ class _NeighbourBuildSource:
         )
 
 
-class _PrivateSchematics(sd.Screen[None, Any, RedstoneSquid]):
-    """Keep downloads and previews off the shared build card."""
-
-    policy = sd.ResponseSpec(audience="personal", timeout=300)
-
-    def __init__(self, build_id: int, request: AppRequest, grants: Grants) -> None:
-        self.tools = SchematicTools(build_id, client=request.client, grants=grants)
-
-    @override
-    def render(self) -> sl.DocumentLike[ComponentsV2Target, AppRequest]:
-        return (self.tools,)
+def _catalogue_actions(view: BuildView) -> Iterator[BuildAction]:
+    if not view.approved:
+        return
+    yield sl.routed_action(
+        tr(t"build-records-action = Records"),
+        BuildRecordsScreen.open.custom_id(build_id=view.id),
+        key="records",
+    )
+    yield sl.routed_action(
+        tr(t"build-save-action = Save"),
+        LibraryScreen.for_build.custom_id(build_id=view.id),
+        key="save",
+    )
+    yield sl.routed_action(
+        tr(t"build-similar-action = Similar"),
+        similar_builds.custom_id(build_id=view.id),
+        key="similar",
+    )
 
 
 class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
@@ -177,7 +185,6 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
     _decision: sp.ComponentDriver[sp.DecisionState, ComponentsV2Target, AppRequest] | None = sl.state(None, opaque=True)
     _review: BoundEdit | None = sl.state(None, opaque=True)
     _pending_review: Literal["approve", "reject"] | None = sl.state(None)
-    _show_schematics: bool = sl.state(False)
     _more_actions: bool = sl.state(False)
 
     def __init__(
@@ -200,22 +207,21 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
             assert build.id is not None
             build_id, seed = build.id, build
         self._changes = changes
-        self._personal = personal
         self._statuses = statuses
         self._build_id = build_id
         self._seed: Build | None = seed
         self.controller = EditController(client, actor, self._refresh_review)
         self._client = client
-        self.schematics = SchematicTools(
-            build_id,
-            client=client,
-            grants=grants,
-            show_details=lambda: self._show_schematics,
-        )
         self._render_build = render_build
         self.grants = grants
         self._actor_account_id = actor_account_id
         self._refresh_posts = refresh_posts
+
+        self.contribute(build_actions, _catalogue_actions)
+        self.install(partial(BuildSchematics, build_id, client=client, grants=grants, personal=personal))
+        self.contribute(build_actions, self._submission_actions)
+        self.contribute(build_actions, feedback_actions)
+        self.contribute(build_actions, self._web_link)
 
     @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
     async def projection(
@@ -263,144 +269,75 @@ class _BuildDetail(sl.Component[ComponentsV2Target, AppRequest]):
         nodes: list[AppNode] = [node]
         if build.credits:
             nodes.append(credit_choices(build.credits, owners))
-        if actions := self._detail_actions(build, has_schematic=has_schematic):
-            nodes.append(actions)
+        view = BuildView(build, has_schematic, expanded=self._more_actions)
+        actions = [action for group in sl.use(build_actions) for action in group(view)]
+        if actions:
+            nodes.append(sl.actions(*actions, key="build-actions", overflow=sl.semantic.ControlOverflow.WRAP))
         nodes.extend(self.controller.controls())
-        if has_schematic and self._personal:
-            nodes.append(self.schematics)
+        nodes.extend(content for section in sl.use(build_sections) if (content := section(view)) is not None)
         return nodes
 
     async def _toggle_actions(self, _event: sl.PressEvent[AppRequest]) -> None:
         self._more_actions = not self._more_actions
 
-    async def _toggle_schematics(self, event: sd.PressEvent[RedstoneSquid]) -> None:
-        if not self._personal:
-            request = event.context
-            await request.respond(_PrivateSchematics(self._build_id, request, await Grants.load(request)))
-            return
-        self._show_schematics = not self._show_schematics
-
-    def _detail_actions(self, build: Build, *, has_schematic: bool) -> AppNode | None:
-        actions: list[sl.semantic.Action[AppRequest] | sl.semantic.RoutedAction | sl.semantic.Link] = []
-        assert build.id is not None
-        if build.submission_status is BuildStatus.APPROVED:
-            actions.extend(
-                (
-                    sl.routed_action(
-                        tr(t"build-records-action = Records"),
-                        BuildRecordsScreen.open.custom_id(build_id=build.id),
-                        key="records",
-                    ),
-                    sl.routed_action(
-                        tr(t"build-save-action = Save"),
-                        LibraryScreen.for_build.custom_id(build_id=build.id),
-                        key="save",
-                    ),
-                    sl.routed_action(
-                        tr(t"build-similar-action = Similar"),
-                        similar_builds.custom_id(build_id=build.id),
-                        key="similar",
-                    ),
-                )
+    def _submission_actions(self, view: BuildView) -> Iterator[BuildAction]:
+        build = view.build
+        if view.approved:
+            yield sl.action(
+                tr(t"build-actions-less = Less") if view.expanded else tr(t"build-actions-more = More"),
+                self._toggle_actions,
+                key="more-actions",
             )
-        if has_schematic:
-            actions.append(
-                sl.action(
-                    tr(t"build-schematic-tools-hide = Hide schematic tools")
-                    if self._show_schematics
-                    else tr(t"build-schematic-tools-show = Schematic tools"),
-                    self._toggle_schematics,
-                    key="schematic-tools",
-                )
-            )
-        if build.submission_status is BuildStatus.APPROVED:
-            actions.append(
-                sl.action(
-                    tr(t"build-actions-less = Less") if self._more_actions else tr(t"build-actions-more = More"),
-                    self._toggle_actions,
-                    key="more-actions",
-                )
-            )
-            if not self._more_actions:
-                return sl.actions(*actions, key="build-actions", overflow=sl.semantic.ControlOverflow.WRAP)
+            if not view.expanded:
+                return
             if (lineage := self.has_lineage.latest_ready) is not None and lineage.value:
-                actions.append(
-                    sl.routed_action(
-                        tr(t"build-lineage-action = Design lineage"),
-                        LineageScreen.open_detail.custom_id(build_id=build.id),
-                        key="lineage",
-                    )
+                yield sl.routed_action(
+                    tr(t"build-lineage-action = Design lineage"),
+                    LineageScreen.open_detail.custom_id(build_id=view.id),
+                    key="lineage",
                 )
             if BUILD_SUBMISSION_CREATE in self.grants:
-                actions.append(
-                    sl.routed_action(
-                        tr(t"build-variation-action = Start a variation"),
-                        start_variation.custom_id(build_id=build.id),
-                        key="variation",
-                    )
+                yield sl.routed_action(
+                    tr(t"build-variation-action = Start a variation"),
+                    start_variation.custom_id(build_id=view.id),
+                    key="variation",
                 )
         if (
             build.edit_access(self._actor_account_id, may_edit_any=BUILD_SUBMISSION_EDIT in self.grants)
             is not EditAccess.NONE
         ):
-            actions.append(
-                sl.routed_action(
-                    tr(t"bot-submission-build-browse-edit = Edit"),
-                    build_controls.edit_build.custom_id(build_id=build.id),
-                    key="edit",
-                )
-            )
-        if build.submission_status is BuildStatus.APPROVED:
-            actions.append(
-                sl.routed_action(
-                    tr(t"build-post-versions = Versions"),
-                    BuildVersionsScreen.open.custom_id(build_id=build.id),
-                    key="versions",
-                )
-            )
-            actions.append(
-                sl.routed_action(
-                    tr(t"build-post-report = Report"),
-                    BuildReportScreen.open.custom_id(build_id=build.id),
-                    key="report",
-                )
-            )
-        if self._client.notification_site_url and build.submission_status is BuildStatus.APPROVED:
-            actions.append(
-                sl.link(
-                    tr(t"build-browse-view-web = View build on web"),
-                    f"{self._client.notification_site_url}/builds/{build.id}",
-                    key="view-web",
-                )
+            yield sl.routed_action(
+                tr(t"bot-submission-build-browse-edit = Edit"),
+                build_controls.edit_build.custom_id(build_id=view.id),
+                key="edit",
             )
         if build.submission_status is BuildStatus.PENDING and BUILD_SUBMISSION_APPROVE in self.grants:
-            actions.append(
-                sl.routed_action(
-                    tr(t"record-impact-action = Record impact"),
-                    review_impact.custom_id(build_id=build.id),
-                    key="impact",
-                )
+            yield sl.routed_action(
+                tr(t"record-impact-action = Record impact"),
+                review_impact.custom_id(build_id=view.id),
+                key="impact",
             )
-            actions.append(
-                sl.action(
-                    tr(t"bot-submission-build-browse-approve = Approve"),
-                    partial(self._request_approve, build.revision),
-                    key="approve",
-                    tone=sl.Tone.SUCCESS,
-                )
+            yield sl.action(
+                tr(t"bot-submission-build-browse-approve = Approve"),
+                partial(self._request_approve, build.revision),
+                key="approve",
+                tone=sl.Tone.SUCCESS,
             )
         if build.submission_status is BuildStatus.PENDING and BUILD_SUBMISSION_REJECT in self.grants:
-            actions.append(
-                sl.action(
-                    tr(t"bot-submission-build-browse-reject = Reject"),
-                    partial(self._request_reject, build.revision),
-                    key="reject",
-                    tone=sl.Tone.DANGER,
-                )
+            yield sl.action(
+                tr(t"bot-submission-build-browse-reject = Reject"),
+                partial(self._request_reject, build.revision),
+                key="reject",
+                tone=sl.Tone.DANGER,
             )
-        if not actions:
-            return None
-        return sl.actions(*actions, key="build-actions", overflow=sl.semantic.ControlOverflow.WRAP)
+
+    def _web_link(self, view: BuildView) -> Iterator[sl.semantic.Link]:
+        if view.approved and view.expanded and self._client.notification_site_url:
+            yield sl.link(
+                tr(t"build-browse-view-web = View build on web"),
+                f"{self._client.notification_site_url}/builds/{view.id}",
+                key="view-web",
+            )
 
     def _review_prompt(self) -> AppNode:
         build_id = self._build_id

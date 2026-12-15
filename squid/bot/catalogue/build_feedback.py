@@ -1,12 +1,13 @@
 """Report what is wrong with a published build, and say which releases it works in."""
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from typing import Any, Self, cast, override
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.app import RedstoneSquid
+from squid.bot.catalogue.build_detail import BuildView
 from squid.bot.catalogue.build_label import build_label
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr
@@ -26,6 +27,21 @@ type _Node = sl.LayoutNode[ComponentsV2Target, AppRequest]
 
 type Acting = Callable[[], Awaitable[BotApplication]]
 """Open the application acting as the screen's opener."""
+
+
+def feedback_actions(view: BuildView) -> Iterator[sl.semantic.RoutedAction]:
+    if not (view.approved and view.expanded):
+        return
+    yield sl.routed_action(
+        tr(t"build-post-versions = Versions"),
+        BuildVersionsScreen.open.custom_id(build_id=view.id),
+        key="versions",
+    )
+    yield sl.routed_action(
+        tr(t"build-post-report = Report"),
+        BuildReportScreen.open.custom_id(build_id=view.id),
+        key="report",
+    )
 
 
 def _acting(request: AppRequest) -> Acting:
