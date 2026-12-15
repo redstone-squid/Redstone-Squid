@@ -1,7 +1,12 @@
-"""Store versioned field values, and versions for state stored elsewhere.
+"""Store field values and connect readers to their notification addresses.
 
-Cell reads combine the active transaction's staged values with dependency capture.
-A version source has no value: signals and topics advance one when their state changes.
+_Cell.read() checks the active transaction for a staged value. A committed
+read can also establish a version check for commit. Independently, the
+evaluation frame records the version the reader saw for cache validation.
+
+CellAddress pairs an owner and field name so Subscriptions can listen for
+publication. VersionSource uses a cell for transaction checks on external
+state. Signals and topics use _Version for immediate changes.
 """
 
 import logging

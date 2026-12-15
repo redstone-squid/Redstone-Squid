@@ -1,9 +1,14 @@
-"""Listen for changes to the reactive state a consumer read.
+"""Keep consumers subscribed to the state they read.
 
-effect() and on_change() are the ready-made consumers. An effect reruns a function
-when the state it read changes; on_change() calls a function when a computed value
-changes. Subscriptions is the part underneath, for a consumer that decides for
-itself when to recompute.
+Effect and ChangeListener inherit delivery from _QueuedConsumer. Each
+keeps the Dependencies from its last read and a Subscriptions object
+listening at the addresses reachable through those inputs.
+
+A notification queues the consumer in _runtime. On delivery it validates
+its inputs and reruns if they changed. Even an equal computed result can
+come from a different branch, so it refreshes subscriptions either way.
+
+Consumers that choose their own delivery time can use Subscriptions directly.
 """
 
 import logging
@@ -119,11 +124,7 @@ class Subscriptions:
 
 
 class _QueuedConsumer:
-    """Subscribe to what a function read and queue a rerun when any of it changes.
-
-    A notification validates the last observation. If its values still match,
-    refresh the subscriptions to its current inputs. Otherwise rerun the consumer.
-    """
+    """Schedule a listener when any of its subscribed addresses publishes a change."""
 
     def __init__(self) -> None:
         self._closed = False

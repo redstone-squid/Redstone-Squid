@@ -1,4 +1,11 @@
-"""Bookkeeping shared by tasks on one thread, independent of copied task contexts."""
+"""Coordinate reactive work shared by all tasks on one thread.
+
+_ThreadState holds the epoch used by computed caches, the waits between
+tasks joining asynchronous work, and the listener queue. A transaction
+keeps its deferred listeners private until it closes. During publication
+hold() lets subscribers queue listeners while delaying their execution
+until notifications and result callbacks finish.
+"""
 
 import logging
 import uuid

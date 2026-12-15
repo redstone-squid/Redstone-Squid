@@ -1,7 +1,12 @@
-"""Capture reactive dependencies and check whether their versions still match.
+"""Track what a reader used and where it should listen for changes.
 
-A capture records the sources read by a computation. Dependencies can validate
-those versions or find the addresses a consumer needs to subscribe to.
+Each _ReactiveSource exposes a version and its own inputs. EvaluationFrame
+routes reads to the current collector. Entering a computed function switches
+collectors so its inputs stay one level below the caller's direct reads.
+
+Listeners in subscriptions.py use the collected Dependencies twice.
+current() checks the versions of direct inputs and may recompute them.
+addresses() follows the resulting graph to find where to subscribe.
 """
 
 from collections.abc import Callable, Generator, Iterable
@@ -15,33 +20,6 @@ from squid_reactivity._errors import ReactiveCycleError
 if TYPE_CHECKING:
     from squid_reactivity.diagnostics import Recording
     from squid_reactivity.topics import DependencyAddress
-
-
-@dataclass(slots=True)
-class _RecordingScope:
-    # Clear this shared reference on exit, including in contexts copied by child tasks.
-    current: Recording | None
-
-
-_RECORDING: ContextVar[_RecordingScope | None] = ContextVar("squid_reactivity_recording", default=None)
-
-
-def _recording() -> Recording | None:
-    scope = _RECORDING.get()
-    return None if scope is None else scope.current
-
-
-class AsyncBinding[StatusT](Protocol):
-    """An observed asynchronous value whose loader runs in the caller's task."""
-
-    __slots__ = ()
-
-    @property
-    def pending(self) -> bool: ...
-
-    async def resolve(self) -> StatusT:
-        """Start or join work and return its status instead of unwrapping its value."""
-        ...
 
 
 @dataclass(slots=True, eq=False)
@@ -61,7 +39,111 @@ class _WriteVersion:
 type _Revision = int | _WriteVersion
 
 
+class _ReactiveSource(Protocol):
+    """A versioned input that can expose its own address, upstream inputs, or both."""
+
+    __slots__ = ()
+
+    @property
+    def address(self) -> DependencyAddress | None: ...
+
+    def dependencies(self) -> Iterable[_ReactiveSource]: ...
+
+    def baseline(self) -> tuple[_ReactiveSource, _Revision]:
+        """Capture a dependency for an authoritative replacement."""
+        return self, self.validated_version()
+
+    def validated_version(self) -> _Revision:
+        """Validate dependencies synchronously and return the resulting version.
+
+        Computed values may recompute; resources may become pending. This method
+        never starts asynchronous work. Cells and `Signal`s simply return their
+        current version, including staged changes where applicable.
+        """
+        ...
+
+
+@dataclass(slots=True)
+class Dependencies:
+    """Direct inputs and the versions a reader saw during one capture."""
+
+    sources: dict[_ReactiveSource, _Revision] = field(default_factory=dict)
+
+    def record(self, source: _ReactiveSource, version: _Revision) -> None:
+        """Keep the last version read from each source."""
+        self.sources[source] = version
+
+    def current(self) -> bool:
+        """Stop at the first changed input, since validation may run user code."""
+        return self._current(self, "Dependencies")
+
+    def _current(self, target: object, name: str) -> bool:
+        # A load or capture may still be recording reads during validation.
+        for source, seen in tuple(self.sources.items()):
+            actual = source.validated_version()
+            if actual != seen:
+                if recording := _recording():
+                    recording._invalidate(target, name, source, int(seen), int(actual))
+                return False
+        return True
+
+    def changed(self) -> tuple[_ReactiveSource, ...]:
+        """Validate all direct inputs and return changed sources in read order."""
+        return tuple(source for source, seen in tuple(self.sources.items()) if source.validated_version() != seen)
+
+    def rebased(self) -> Dependencies:
+        """Take a fresh baseline for the same inputs without changing this capture."""
+        return Dependencies(dict(source.baseline() for source in tuple(self.sources)))
+
+    def addresses(self) -> tuple[DependencyAddress, ...]:
+        """Follow inputs in read order, visiting each source once without evaluating it.
+
+        A resource contributes its own address as well as those of its inputs.
+        A synchronous computed contributes only its inputs' addresses.
+        """
+        found: list[DependencyAddress] = []
+        seen: set[int] = set()
+
+        def walk(sources: Iterable[_ReactiveSource]) -> None:
+            for source in sources:
+                identity = id(source)
+                if identity in seen:
+                    continue
+                seen.add(identity)
+                address = source.address
+                if address is not None:
+                    found.append(address)
+                walk(source.dependencies())
+
+        walk(self.sources)
+        return tuple(found)
+
+
+@dataclass(slots=True)
+class _LoadInputs(Dependencies):
+    """Keep the first version so a second read after an await cannot hide a change."""
+
+    @override
+    def record(self, source: _ReactiveSource, version: _Revision) -> None:
+        self.sources.setdefault(source, version)
+
+
+class AsyncBinding[StatusT](Protocol):
+    """An observed asynchronous value whose loader runs in the caller's task."""
+
+    __slots__ = ()
+
+    @property
+    def pending(self) -> bool: ...
+
+    async def resolve(self) -> StatusT:
+        """Start or join work and return its status instead of unwrapping its value."""
+        ...
+
+
 class EvaluationFrame(NamedTuple):
+    """The active evaluation stack and collection scopes in this execution context."""
+
     collector: Dependencies | None = None
     loading: object | None = None
     bindings: list[AsyncBinding[object]] | None = None
@@ -118,6 +200,41 @@ FRAME = ContextVar("squid_reactivity_evaluation", default=_EMPTY)
 
 
 @contextmanager
+def capture_reads() -> Generator[Dependencies]:
+    """Collect direct reads in a separate scope without changing write permissions."""
+    dependencies = Dependencies()
+    with FRAME.get().collecting(dependencies):
+        yield dependencies
+
+
+@contextmanager
+def observe_reads() -> Generator[Dependencies]:
+    """Collect dependencies of a read-only computation."""
+    dependencies = Dependencies()
+    with FRAME.get().collecting(dependencies, readonly=True):
+        yield dependencies
+
+
+def addresses(read: Callable[[], object]) -> tuple[DependencyAddress, ...]:
+    """Return the addresses read by a callable, raising if none are found.
+
+    For example, ``addresses(lambda: preferences.theme)`` returns the address
+    of that field. Reads through computed values include their source
+    addresses. The callable runs as a read-only computation.
+    """
+    with observe_reads() as observation:
+        read()
+    found = observation.addresses()
+    if not found:
+        message = (
+            "addresses() read no reactive state: the callable must read at least one state() "
+            "field on a Reactive object, directly or through a computed."
+        )
+        raise ValueError(message)
+    return found
+
+
+@contextmanager
 def read_only() -> Generator[None]:
     """Reject reactive writes, except initialization of objects created in this scope.
 
@@ -151,143 +268,18 @@ def observe_async_bindings() -> Generator[list[AsyncBinding[object]]]:
         yield observed
 
 
-class _ReactiveSource(Protocol):
-    """A versioned value with explicit upstream dependencies and a notification address.
-
-    Validation may change the dependency graph without changing the value's version.
-    Address traversal therefore follows the live graph after validation.
-    """
-
-    __slots__ = ()
-
-    @property
-    def address(self) -> DependencyAddress | None: ...
-
-    def dependencies(self) -> Iterable[_ReactiveSource]: ...
-
-    def baseline(self) -> tuple[_ReactiveSource, _Revision]:
-        """Capture a dependency for an authoritative replacement."""
-        return self, self.validated_version()
-
-    def validated_version(self) -> _Revision:
-        """Validate dependencies synchronously and return the resulting version.
-
-        Computed values may recompute; resources may become pending. This method
-        never starts asynchronous work. Cells and `Signal`s simply return their
-        current version, including staged changes where applicable.
-        """
-        ...
-
-
 @dataclass(slots=True)
-class Dependencies:
-    """Record sources and versions read within one dependency-capture scope.
-
-    Computed values and resources remain direct dependencies rather than being flattened
-    into their inputs. Address discovery traverses those inputs to find subscription
-    sources. watch() adds a topic dependency even though that topic has no stored value.
-    """
-
-    sources: dict[_ReactiveSource, _Revision] = field(default_factory=dict)
-
-    def record(self, source: _ReactiveSource, version: _Revision) -> None:
-        """Keep the last version read from each source."""
-        self.sources[source] = version
-
-    def current(self) -> bool:
-        """Stop at the first changed input, since validation may run user code."""
-        return self._current(self, "Dependencies")
-
-    def _current(self, target: object, name: str) -> bool:
-        # A load or capture may still be recording reads during validation.
-        for source, seen in tuple(self.sources.items()):
-            actual = source.validated_version()
-            if actual != seen:
-                if recording := _recording():
-                    recording._invalidate(target, name, source, int(seen), int(actual))
-                return False
-        return True
-
-    def changed(self) -> tuple[_ReactiveSource, ...]:
-        """Validate all direct inputs and return changed sources in read order."""
-        return tuple(source for source, seen in tuple(self.sources.items()) if source.validated_version() != seen)
-
-    def rebased(self) -> Dependencies:
-        """Take a fresh baseline for the same inputs without changing this capture."""
-        return Dependencies(dict(source.baseline() for source in tuple(self.sources)))
-
-    def addresses(self) -> tuple[DependencyAddress, ...]:
-        """Every addressed cell this run reached, deduplicated, in read order.
-
-        Anything with sources of its own is walked rather than re-run -- a cached computed, a
-        settled resource. It did not read its sources again, but a reader that used its value
-        still depends on every one of them, so a topic watched two loaders down is still this
-        consumer's dependency. One that carries an address of its own contributes that too.
-        """
-        found: list[DependencyAddress] = []
-        seen: set[int] = set()
-
-        def walk(sources: Iterable[_ReactiveSource]) -> None:
-            for source in sources:
-                identity = id(source)
-                if identity in seen:
-                    continue
-                seen.add(identity)
-                address = source.address
-                if address is not None:
-                    found.append(address)
-                walk(source.dependencies())
-
-        walk(self.sources)
-        return tuple(found)
+class _RecordingScope:
+    # Clear this shared reference on exit, including in contexts copied by child tasks.
+    current: Recording | None
 
 
-@dataclass(slots=True)
-class _LoadInputs(Dependencies):
-    """Keep the first version so a second read after an await cannot hide a change."""
-
-    @override
-    def record(self, source: _ReactiveSource, version: _Revision) -> None:
-        self.sources.setdefault(source, version)
+_RECORDING: ContextVar[_RecordingScope | None] = ContextVar("squid_reactivity_recording", default=None)
 
 
-@contextmanager
-def capture_reads() -> Generator[Dependencies]:
-    """Collect direct reactive dependencies without changing write permissions.
-
-    Nested captures record their own reads. Computed values and resources remain
-    direct dependencies; their upstream notification addresses are resolved on demand.
-    """
-    dependencies = Dependencies()
-    with FRAME.get().collecting(dependencies):
-        yield dependencies
-
-
-@contextmanager
-def observe_reads() -> Generator[Dependencies]:
-    """Collect dependencies of a read-only computation."""
-    dependencies = Dependencies()
-    with FRAME.get().collecting(dependencies, readonly=True):
-        yield dependencies
-
-
-def addresses(read: Callable[[], object]) -> tuple[DependencyAddress, ...]:
-    """Return the addresses read by a callable, raising if none are found.
-
-    For example, ``addresses(lambda: preferences.theme)`` returns the address
-    of that field. Reads through computed values include their source
-    addresses. The callable runs as a read-only computation.
-    """
-    with observe_reads() as observation:
-        read()
-    found = observation.addresses()
-    if not found:
-        message = (
-            "addresses() read no reactive state: the callable must read at least one state() "
-            "field on a Reactive object, directly or through a computed."
-        )
-        raise ValueError(message)
-    return found
+def _recording() -> Recording | None:
+    scope = _RECORDING.get()
+    return None if scope is None else scope.current
 
 
 def _equal(left: object, right: object) -> bool:

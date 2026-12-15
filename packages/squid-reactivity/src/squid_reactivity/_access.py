@@ -1,7 +1,11 @@
-"""The active transaction and the scoped rules for reading or writing reactive state.
+"""Select the transaction and access rules inherited by the current task.
 
-Cells, tracking, and delivery consult these context variables below the transactions
-package, which builds on them. The transaction type is needed only for annotations.
+transactions._scope opens the transaction. Cells and caches use _active()
+to select the visible state. Writers use _current_transaction() so they can
+reject a closed transaction inherited by a child task.
+
+Read consistency controls commit checks. The evaluation frame in _tracking
+separately controls dependency capture and read-only computations.
 """
 
 import asyncio

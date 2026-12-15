@@ -1,4 +1,10 @@
-"""Declare reactive models and store their state in transaction-aware cells."""
+"""Bind state() declarations to storage on each Reactive instance.
+
+Each _State descriptor finds its instance's _Cell for reads and assignments.
+The transaction engine's _write() stages or publishes the assignment. Both
+paths return to Reactive._state_changed() after publication to notify field
+subscribers and call the model's on_state_commit() once for the changed fields.
+"""
 
 import functools
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
