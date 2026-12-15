@@ -69,7 +69,9 @@ class _Fragment(_SafeText):
     def __ne__(self, other: object) -> bool:
         return self.message_id != other
 
-    __hash__ = _SafeText.__hash__
+    @override
+    def __hash__(self) -> int:
+        return hash(self.message_id)
 
 
 class _Escaper:
