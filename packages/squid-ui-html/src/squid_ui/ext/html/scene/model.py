@@ -114,7 +114,22 @@ class HtmlAttributeName(StrEnum):
     ENTITY_TYPE = "entity-type"
     CONVERSATION_TYPES = "conversation-types"
 
+    @property
+    def is_boolean(self) -> bool:
+        """Whether the attribute is true by presence in HTML."""
+        return self in _BOOLEAN_ATTRIBUTES
 
+
+_BOOLEAN_ATTRIBUTES = frozenset(
+    {
+        HtmlAttributeName.CHECKED,
+        HtmlAttributeName.DISABLED,
+        HtmlAttributeName.MULTIPLE,
+        HtmlAttributeName.OPEN,
+        HtmlAttributeName.REQUIRED,
+        HtmlAttributeName.SELECTED,
+    }
+)
 type HtmlAttributeValue = str | int | float | bool
 
 
@@ -129,6 +144,9 @@ class HtmlAttribute(SceneNode):
         if not isinstance(self.name, HtmlAttributeName):
             message = f"unsupported HTML scene attribute {self.name!r}"
             raise TypeError(message)
+        if self.name.is_boolean and not isinstance(self.value, bool):
+            message = f"HTML attribute {self.name.value!r} requires a boolean value"
+            raise ValueError(message)
         if isinstance(self.value, float) and not math.isfinite(self.value):
             message = "HTML attribute value must be finite"
             raise ValueError(message)

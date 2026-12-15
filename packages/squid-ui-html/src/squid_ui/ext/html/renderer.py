@@ -92,16 +92,6 @@ button:enabled:hover { cursor: pointer; box-shadow: inset 0 0 0 2px currentColor
 .squid-spoiler:is(:focus, :hover, :focus-within) { filter: none }
 """.strip()
 
-_BOOLEAN_ATTRIBUTES = frozenset(
-    {
-        scene.HtmlAttributeName.CHECKED,
-        scene.HtmlAttributeName.DISABLED,
-        scene.HtmlAttributeName.MULTIPLE,
-        scene.HtmlAttributeName.OPEN,
-        scene.HtmlAttributeName.REQUIRED,
-        scene.HtmlAttributeName.SELECTED,
-    }
-)
 _DATA_ATTRIBUTES = {
     scene.HtmlAttributeName.CONVERSATION_TYPES: "data-squid-conversation-types",
     scene.HtmlAttributeName.DISPLAY: "data-squid-display",
@@ -264,8 +254,8 @@ class Renderer:
     def _attributes(self, attributes: Iterable[scene.HtmlAttribute]) -> Iterable[str]:
         for attribute in attributes:
             name = _DATA_ATTRIBUTES.get(attribute.name, attribute.name.value)
-            if attribute.name in _BOOLEAN_ATTRIBUTES:
-                if bool(attribute.value):
+            if attribute.name.is_boolean:
+                if attribute.value:
                     yield name
                 continue
             yield f'{name}="{_attribute(attribute.value)}"'
