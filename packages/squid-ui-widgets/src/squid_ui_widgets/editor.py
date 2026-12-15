@@ -3,6 +3,7 @@
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
+from dataclasses import field as dataclass_field
 from functools import cached_property
 from types import MappingProxyType
 from typing import Any, Generic, TypeVar, cast
@@ -15,12 +16,25 @@ from squid_ui.authoring.semantic import (
     FormTrigger,
     LayoutNode,
     RoutedAction,
+    Status,
     Tone,
 )
+from squid_ui.chrome import Chrome
+from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import heading, paginated, paragraph, stack, status
-from squid_ui.interactions.forms import Form, FormField, FormIssue, FormLike, FormSpec
+from squid_ui.interactions.forms import (
+    ChoiceField,
+    FieldError,
+    Form,
+    FormField,
+    FormIssue,
+    FormLike,
+    FormSpec,
+    MultiChoiceField,
+    TextField,
+)
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._actions import MachineKeySegment, keyed_action, match_keyed_action, page_index
 from squid_ui_widgets._content import ContentLike, answer_text, normalize_content, require_key
@@ -346,9 +360,9 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         """Return sections whose projected value differs from their commit snapshot."""
         return _Draft(self, state).dirty_sections
 
-    def issues(self, state: EditorState) -> tuple[FormIssue, ...]:
-        """Return nested-section and aggregate commit violations."""
-        return _Draft(self, state).issues
+    def issues(self, state: EditorState, *, chrome: Chrome = default_chrome) -> tuple[FormIssue, ...]:
+        """Return missing required answers, nested issues and aggregate commit violations."""
+        return _Draft(self, state, chrome=chrome).issues
 
     def _replace_slot(self, state: EditorState, replacement: EditorSectionState) -> EditorState:
         """Replace one section slot without mutating editor state."""
@@ -463,7 +477,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         """Render the section overview or active nested workspace."""
         if state.editing is not None:
             self._check_sections(state)
-        view = EditorControls(self, self._resolve_workspace(state), controls)
+        view = EditorControls(self, self._resolve_workspace(state), controls, chrome=controls.chrome)
         return self.layout(view) if self.layout is not None else view.render()
 
 
@@ -473,6 +487,7 @@ class _Draft[RenderTargetT: RenderTarget, ContextT]:
 
     machine: Editor[RenderTargetT, ContextT]
     state: EditorState
+    chrome: Chrome = dataclass_field(default=default_chrome, kw_only=True)
 
     @cached_property
     def values(self) -> EditorValues:
@@ -482,16 +497,39 @@ class _Draft[RenderTargetT: RenderTarget, ContextT]:
     def dirty_sections(self) -> frozenset[str]:
         return frozenset(slot.key for slot in self.state.sections if self.values[slot.key] != slot.committed)
 
+    def _section_issues(self, slot: EditorSectionState) -> Iterable[FormIssue]:
+        section = self.machine._sections[slot.key]
+        if section.form is not None:
+            # Initial and restored answers may never have gone through a form.
+            # Check presence without replaying validators on already parsed values.
+            answers = self.values[slot.key]
+            assert isinstance(answers, Mapping)
+            for item in section.form.items:
+                if not isinstance(item, FormField) or not item.requires_input:
+                    continue
+                value = answers.get(item.key)
+                if isinstance(item, TextField) and item.strip and isinstance(value, str):
+                    value = value.strip()
+                elif isinstance(item, ChoiceField | MultiChoiceField):
+                    value = item.format(value)
+                if value is None or (isinstance(value, str | tuple | list) and not value):
+                    yield FieldError(item, message=self.chrome.form_required)
+        if section.issues is not None:
+            yield from section.issues(section.state_of(slot))
+
+    @cached_property
+    def _problems(self) -> tuple[tuple[TextLike | None, FormIssue], ...]:
+        problems: list[tuple[TextLike | None, FormIssue]] = []
+        for slot in self.state.sections:
+            label = self.machine._sections[slot.key].label
+            problems.extend((label, issue) for issue in self._section_issues(slot))
+        if self.machine.validate is not None:
+            problems.extend((None, issue) for issue in self.machine.validate(self.values))
+        return tuple(problems)
+
     @cached_property
     def issues(self) -> tuple[FormIssue, ...]:
-        issues: list[FormIssue] = []
-        for slot in self.state.sections:
-            section = self.machine._sections[slot.key]
-            if section.issues is not None:
-                issues.extend(section.issues(section.state_of(slot)))
-        if self.machine.validate is not None:
-            issues.extend(self.machine.validate(self.values))
-        return tuple(issues)
+        return tuple(issue for _, issue in self._problems)
 
 
 # Routed controls calculate the next state while building a button. Share
@@ -537,6 +575,14 @@ class EditorControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                 available=available,
             )
 
+    @staticmethod
+    def _error(section: TextLike | None, issue: FormIssue) -> Status:
+        labels = [section] if section is not None else []
+        if isinstance(issue, FieldError):
+            labels.extend(item.label for item in issue.fields if item.label is not None)
+        message = Text.join(" · ", labels) + ": " + issue.message if labels else issue.message
+        return status(message, tone=Tone.DANGER)
+
     def render(
         self, *, footer: LayoutNode[RenderTargetT, ContextT] | None = None
     ) -> DocumentLike[RenderTargetT, ContextT]:
@@ -553,7 +599,14 @@ class EditorControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             )
             if footer is None:
                 footer = build_actions(self.back(), key=f"{editor.key}.workspace", overflow=ControlOverflow.WRAP)
-            workspace = stack(heading(editor.title), heading(section.label, level=3), *nested.children, footer)
+            issues = section.issues(section.state_of(slot)) if section.issues is not None else ()
+            workspace = stack(
+                heading(editor.title),
+                heading(section.label, level=3),
+                *(self._error(None, issue) for issue in issues),
+                *nested.children,
+                footer,
+            )
             return replace(nested, children=(workspace,))
 
         preview = (
@@ -580,7 +633,7 @@ class EditorControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                 paginated(*section_nodes, key=f"{editor.key}.sections"), "page", page=self.state.page
             ),
             status(self._driver.chrome.unsaved, tone=Tone.INFO) if self.dirty_sections else None,
-            *(status(issue.message, tone=Tone.DANGER) for issue in self.issues),
+            *(self._error(label, issue) for label, issue in self._problems),
             footer,
         )
 
