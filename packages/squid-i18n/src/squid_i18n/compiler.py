@@ -4,7 +4,7 @@ import ast as py_ast
 import re
 from dataclasses import dataclass
 from functools import lru_cache
-from textwrap import dedent, indent
+from textwrap import dedent
 
 from fluent.syntax import FluentParser, FluentSerializer, ast
 from fluent.syntax.visitor import Transformer, Visitor
@@ -124,11 +124,18 @@ def expression_slot(expression: str) -> Slot:
     return Slot(alias or _leaf(node.args[0]), function, checked_options(function, options))
 
 
+# Fluent syntax only indents LF lines, but its serializer uses str.splitlines().
+# Escape other line separators as literal characters before serialization.
+_BREAKS = "\r\v\f\x1c\x1d\x1e\x85\u2028\u2029"
+_ESCAPES = {ord(char): f"\\u{ord(char):04X}" for char in _BREAKS}
+
+
 class _BindSlots(Transformer):
     def __init__(self, slots: dict[str, Slot]) -> None:
         self.slots = slots
         self.used: set[str] = set()
-        self.tokens = re.compile("(" + "|".join(re.escape("$" + key) for key in slots) + ")" if slots else r"(?!)")
+        tokens = [f"[{_BREAKS}]", *(re.escape("$" + key) for key in slots)]
+        self.tokens = re.compile("(" + "|".join(tokens) + ")")
 
     def _expression(self, key: str) -> ast.InlineExpression:
         self.used.add(key)
@@ -153,11 +160,17 @@ class _BindSlots(Transformer):
                 for part in self.tokens.split(element.value):
                     if part.startswith("$") and part[1:] in self.slots:
                         elements.append(ast.Placeable(self._expression(part[1:])))
+                    elif len(part) == 1 and part in _BREAKS:
+                        elements.append(ast.Placeable(ast.StringLiteral(_ESCAPES[ord(part)])))
                     elif part:
                         elements.append(ast.TextElement(part))
             else:
                 elements.append(self.visit(element))
         node.elements = elements
+        return node
+
+    def visit_StringLiteral(self, node: ast.StringLiteral) -> ast.StringLiteral:
+        node.value = node.value.translate(_ESCAPES)
         return node
 
     def visit_VariableReference(self, node: ast.VariableReference) -> ast.InlineExpression:
@@ -201,14 +214,14 @@ def compile_template(
         if re.match(r"\s*[a-zA-Z][a-zA-Z0-9_-]*\s*=", source):
             msg = "Supply the translation key either in the declaration or with key=, not both"
             raise DeclarationError(msg)
-        body = dedent(source).strip()
+        body = dedent(source).strip(" \t\r\n").replace("\n", "\n    ")
         # Fluent treats a leading '*' on a continuation line as a variant marker.
         # Keep the first value line beside '=' just as an embedded declaration does.
         if re.match(r"\.[a-zA-Z][a-zA-Z0-9_-]*\s*=", body):
-            source = key + " =\n" + indent(body, "    ")
+            source = key + " =\n    " + body
         else:
-            source = key + " = " + indent(body, "    ").removeprefix("    ")
-    resource = parse_resource(dedent(source).strip() + "\n")
+            source = key + " = " + body
+    resource = parse_resource(dedent(source).strip(" \t\r\n") + "\n")
     entries = [node for node in resource.body if isinstance(node, ast.Message | ast.Term)]
     if len(entries) != 1 or not isinstance(entries[0], ast.Message):
         msg = "tr() requires one named Fluent message, optionally with attributes"

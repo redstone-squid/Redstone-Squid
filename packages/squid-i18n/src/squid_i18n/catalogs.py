@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
+from typing import override
 
 from fluent.syntax import ast
 from fluent.syntax.visitor import Visitor
@@ -37,6 +38,7 @@ class _Calls(python.NodeVisitor):
         self.modules: set[str] = set()
         self.calls: list[tuple[python.Call, bool]] = []
 
+    @override
     def visit_Import(self, node: python.Import | python.ImportFrom) -> None:
         for alias in node.names:
             name = alias.asname or alias.name
@@ -53,6 +55,7 @@ class _Calls(python.NodeVisitor):
 
     visit_ImportFrom = visit_Import
 
+    @override
     def visit_Call(self, node: python.Call) -> None:
         function = node.func
         if isinstance(function, python.Name) and function.id in self.names:
@@ -65,6 +68,7 @@ class _Calls(python.NodeVisitor):
             self.calls.append((node, function.attr == "md_tr"))
         self.generic_visit(node)
 
+    @override
     def visit_FunctionDef(self, node: python.AST) -> None:
         names, modules = self.names.copy(), self.modules.copy()
         self.generic_visit(node)
@@ -151,7 +155,7 @@ def english_catalog(found: Iterable[LocatedDeclaration], supplemental: tuple[str
         msg = f"Conflicting declaration for {key} at {previous.location} and {item.location} ({reason})"
         raise CatalogError(msg)
     source = "\n".join(entries[key].declaration.source for key in sorted(entries))
-    source = "\n".join(line if line.strip() else "" for line in source.splitlines()) + "\n" if source else ""
+    source = "\n".join(line if line.strip(" \t\r") else "" for line in source.split("\n"))
     validate("en", (source, *supplemental), (item.declaration for item in entries.values()))
     return source
 
