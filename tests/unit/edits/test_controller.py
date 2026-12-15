@@ -37,7 +37,10 @@ async def test_undo_and_redo_follow_the_controllers_own_revisions() -> None:
     state = CommittedState(Store())
     controller = controller_for(state)
     await controller.execute(command("First"), "First")
+    first = control(controller.controls(), "edit-undo")
     await controller.execute(command("Second", 2), "Second")
+    await first.on_trigger(press_event())
+    assert state.value.revision == 3
     responder = RecordingResponder()
     event = press_event(responder=responder)
     await control(controller.controls(), "edit-undo").on_trigger(event)

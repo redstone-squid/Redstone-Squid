@@ -171,10 +171,13 @@ class EditController:
     async def redo(self) -> sl.runtime.HistoryEntry | None:
         return (await self._step("redo")).unwrap()
 
-    async def _step(self, direction: Literal["undo", "redo"]) -> sl.runtime.HistoryResult:
+    async def _step(self, request: sl.runtime.HistoryRequest | Literal["undo", "redo"]) -> sl.runtime.HistoryResult:
         _require_writable_action()
         async with self._lock:
-            result = await self._history.redo() if direction == "redo" else await self._history.undo()
+            if isinstance(request, sl.runtime.HistoryRequest):
+                result = await request.run()
+            else:
+                result = await self._history.redo() if request == "redo" else await self._history.undo()
             if result.entry is None:
                 return result
             if not result.applied:

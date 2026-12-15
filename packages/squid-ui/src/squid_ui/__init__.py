@@ -151,6 +151,7 @@ from squid_ui.interactions import guards as guards
 from squid_ui.interactions import ownership as ownership
 from squid_ui.interactions.commands import Command, CommandLike, command
 from squid_ui.interactions.handlers import handlers
+from squid_ui.interactions.history import HistoryControls, HistoryEvent
 from squid_ui.layout import (
     DocumentScope,
     ElementRef,
@@ -210,6 +211,8 @@ __all__ = [
     "Focusable",
     "FragmentLocation",
     "History",
+    "HistoryControls",
+    "HistoryEvent",
     "InvalidSubmitEvent",
     "Known",
     "LayoutContext",

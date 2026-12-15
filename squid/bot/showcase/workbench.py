@@ -224,7 +224,10 @@ class Workbench(InspectablePanel):
                     record=self.history,
                 ),
                 *sl.history_actions(
-                    self.history, chrome=CHROME, undo_key="undo", redo_key="redo", on_result=self._report
+                    sl.HistoryControls(self.history, on_result=self._report),
+                    chrome=CHROME,
+                    undo_key="undo",
+                    redo_key="redo",
                 ),
                 key="editing",
                 overflow="menu",
@@ -267,8 +270,8 @@ class Workbench(InspectablePanel):
     async def _large(self, event: sl.PressEvent[sd.Request]) -> None:
         self.draft.build = BuildSample(description=_LONG_DESCRIPTION, oversized=True)
 
-    async def _report(self, event: sl.PressEvent[sd.Request], direction: str, result: sl.runtime.HistoryResult) -> None:
-        self.notice = history_outcome(direction.capitalize(), result)
+    async def _report(self, event: sl.HistoryEvent[sd.Request]) -> None:
+        self.notice = history_outcome(event.direction.capitalize(), event.result)
 
     async def _fail(self, event: sl.PressEvent[sd.Request]) -> None:
         if not self.draft.publishing:
@@ -384,6 +387,8 @@ def history_outcome(verb: str, result: sl.runtime.HistoryResult) -> str:
             return f"{verb} applied."
         case sl.runtime.HistoryResultStatus.CONFLICT:
             return f"{verb} refused: a newer edit must be preserved."
+        case sl.runtime.HistoryResultStatus.STALE:
+            return f"The available edits changed. Try {verb.lower()} again."
         case sl.runtime.HistoryResultStatus.EMPTY:
             return f"Nothing to {verb.lower()}."
         case _:

@@ -100,6 +100,7 @@ class ReviewerPanel(InspectablePanel):
     @override
     def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request]:
         review = self.seat.review
+        controls = sl.HistoryControls(self.history, enabled=lambda: not self.room.closed, on_result=self._report)
         heading = sl.heading(f"{self.seat.name} · {'simulated reviewer' if self.simulated else 'reviewer'}")
         children: tuple[sl.ChildLike[ComponentsV2Target, sd.Request], ...] = (
             sl.paragraph(self.room.totals()),
@@ -117,15 +118,15 @@ class ReviewerPanel(InspectablePanel):
                 ),
                 sl.action(
                     tr(t"layout-review-undo-mine = Undo mine"),
-                    self._undo,
+                    controls.undo,
                     key="undo",
-                    available=self.history.can_undo and not self.room.closed,
+                    available=controls.undo.available,
                 ),
                 sl.action(
                     tr(t"layout-review-redo-mine = Redo mine"),
-                    self._redo,
+                    controls.redo,
                     key="redo",
-                    available=self.history.can_redo and not self.room.closed,
+                    available=controls.redo.available,
                 ),
                 key="review-actions",
                 overflow="menu",
@@ -159,14 +160,9 @@ class ReviewerPanel(InspectablePanel):
         self.history.record(event.transaction, tr(t"layout-review-approve-build = Approve build"))
         self.record_activity(event.transaction, f"{self.seat.name}: Approved")
 
-    async def _undo(self, event: sl.PressEvent[sd.Request]) -> None:
-        if not self.room.closed:
-            self.notice = history_outcome("Undo", await self.history.undo())
-            self.record_activity(event.transaction, f"{self.seat.name}: {self.notice}")
-
-    async def _redo(self, event: sl.PressEvent[sd.Request]) -> None:
-        if not self.room.closed:
-            self.notice = history_outcome("Redo", await self.history.redo())
+    async def _report(self, event: sl.HistoryEvent[sd.Request]) -> None:
+        self.notice = history_outcome(event.direction.capitalize(), event.result)
+        if event.result.applied:
             self.record_activity(event.transaction, f"{self.seat.name}: {self.notice}")
 
 

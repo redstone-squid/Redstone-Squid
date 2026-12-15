@@ -1,6 +1,6 @@
 """Build actions, forms, selection controls, and their ownership bindings."""
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Literal, cast
 
 from squid_i18n import Text, TextLike
@@ -47,12 +47,13 @@ from squid_ui.interactions import (
 from squid_ui.interactions.commands import Command, CommandLike
 from squid_ui.interactions.forms import FormLike, FormSpec
 from squid_ui.interactions.guards import Guard
+from squid_ui.interactions.history import HistoryControls
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.palette import Role
 from squid_ui.planning.interaction_handlers import PickScalePoint
 
 if TYPE_CHECKING:
-    from squid_ui.runtime.histories import History, HistoryRecorder, HistoryResult
+    from squid_ui.runtime.histories import History, HistoryRecorder
 
 
 def form_trigger[ContextT](
@@ -142,47 +143,27 @@ def action[ContextT = object](
 
 
 def history_actions[ContextT = object](
-    stack: History,
+    stack: History | HistoryControls[ContextT],
     *,
     chrome: Chrome = default_chrome,
     undo_key: str = "history.undo",
     redo_key: str = "history.redo",
     hide_unavailable: bool = False,
     describe: Callable[[TextLike, TextLike], TextLike] | None = None,
-    perform: Callable[[Literal["undo", "redo"]], Awaitable[HistoryResult]] | None = None,
-    on_result: Callable[[PressEvent[ContextT], Literal["undo", "redo"], HistoryResult], Awaitable[None]] | None = None,
 ) -> tuple[Action[ContextT], ...]:
-    """Build Undo and Redo for placement alongside other actions or in their own row.
-
-    Unavailable actions are disabled by default. Pass describe to combine a translated
-    verb and entry label. Editors that serialize reversals with saves can supply
-    perform. The result callback receives the press, direction and actual outcome.
-    """
-
-    async def run(event: PressEvent[ContextT], direction: Literal["undo", "redo"]) -> None:
-        if perform is not None:
-            result = await perform(direction)
-        else:
-            result = await stack.undo() if direction == "undo" else await stack.redo()
-        if on_result is not None:
-            await on_result(event, direction, result)
-
-    async def undo(event: PressEvent[ContextT]) -> None:
-        await run(event, "undo")
-
-    async def redo(event: PressEvent[ContextT]) -> None:
-        await run(event, "redo")
-
-    controls: list[Action[ContextT]] = []
-    for key, verb, label, handler in (
-        (undo_key, chrome.undo, stack.undo_label, undo),
-        (redo_key, chrome.redo, stack.redo_label, redo),
+    """Build Undo and Redo from a stack or an owner's bound controls."""
+    controls = stack if isinstance(stack, HistoryControls) else HistoryControls[ContextT](stack)
+    buttons: list[Action[ContextT]] = []
+    for key, verb, handler in (
+        (undo_key, chrome.undo, controls.undo),
+        (redo_key, chrome.redo, controls.redo),
     ):
-        if label is None and hide_unavailable:
+        if not handler.available and hide_unavailable:
             continue
+        label = handler.label
         text = describe(verb, label) if describe is not None and label is not None else verb
-        controls.append(action(text, handler, key=key, available=label is not None))
-    return tuple(controls)
+        buttons.append(action(text, handler, key=key, available=handler.available))
+    return tuple(buttons)
 
 
 def toggle[ContextT = object](

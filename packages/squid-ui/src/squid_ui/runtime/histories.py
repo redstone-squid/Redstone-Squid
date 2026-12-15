@@ -12,7 +12,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Protocol, Self, overload
+from typing import Any, Literal, Protocol, Self, overload
 
 from squid_reactivity import ReactiveConflictError, ReactiveWriteError, Signal
 from squid_reactivity.transactions import (
@@ -72,10 +72,11 @@ class _ProjectedEdit[T]:
     expected: T
     replacement: T
 
-    async def reverse(self) -> _ProjectedEdit[T]:
+    def restore(self) -> _ProjectedEdit[T]:
         projection = self.projection
         if not projection.active or projection.read() != self.expected:
-            raise ReactiveConflictError(ConflictDetail("projection", 0, 1), "the recorded value is no longer current")
+            message = "the recorded value is no longer current"
+            raise _ProjectionConflict(message)
         projection.restore(self.replacement)
         if projection.read() != self.replacement:
             message = "restoring a history projection did not reproduce its recorded value"
@@ -131,6 +132,10 @@ class HistoryError(SquidUiError, RuntimeError):
     """A history operation could not be honoured or was already reserved by this action."""
 
 
+class _ProjectionConflict(HistoryError):
+    """The editor closed or its selected values changed since the edit."""
+
+
 class HistoryEntryState(Enum):
     """Whether a recorded action can be undone, has been undone, or needs attention."""
 
@@ -148,12 +153,13 @@ class HistoryResultStatus(Enum):
 
     APPLIED = "applied"
     EMPTY = "empty"
+    STALE = "stale"
     CONFLICT = "conflict"
     FAILED = "failed"
     NEEDS_RECONCILIATION = "needs_reconciliation"
 
 
-type Reversal = ReversalPlan | ReversibleOperation
+type Reversal = ReversalPlan | _ProjectedEdit[Any] | ReversibleOperation
 
 
 @dataclass(slots=True, eq=False)
@@ -221,6 +227,32 @@ class HistorySnapshot:
     redo: tuple[HistoryEntrySnapshot, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class HistoryRequest:
+    """One undo or redo bound to the displayed stack, safe to run under a save lock."""
+
+    direction: Literal["undo", "redo"]
+    label: TextLike | None
+    available: bool
+    _history: History = field(repr=False)
+    _revision: int
+    _enabled: Callable[[], bool] | None = field(repr=False)
+
+    async def run(self) -> HistoryResult:
+        """Check the displayed revision after any earlier reversal has settled."""
+        stack = self._history
+        async with stack._operation_lock:
+            redo = self.direction == "redo"
+            entry = stack._select(stack._redoable if redo else stack._undoable, None)
+            if (
+                not self.available
+                or self._revision != stack._signal.version
+                or not stack._eligible(entry, self._enabled)
+            ):
+                return HistoryResult(HistoryResultStatus.STALE)
+            return await stack._reverse(entry, redo=redo)
+
+
 class History:
     """Keep recent actions available for undo and redo.
 
@@ -240,6 +272,7 @@ class History:
         self._signal = Signal()
         self._cleared = 0
         self._operation_lock = asyncio.Lock()
+        self._reversing = False
         self.limit = limit
         self._undoable: list[HistoryEntry] = []
         self._redoable: list[HistoryEntry] = []
@@ -377,6 +410,28 @@ class History:
         if removed:
             self._signal.notify()
 
+    def request(
+        self, direction: Literal["undo", "redo"], *, enabled: Callable[[], bool] | None = None
+    ) -> HistoryRequest:
+        """Bind the next edit without exposing a mutable stack entry."""
+        self._signal.track()
+        entry = self._select(self._redoable if direction == "redo" else self._undoable, None)
+        return HistoryRequest(
+            direction,
+            entry.label if entry is not None else None,
+            self._eligible(entry, enabled),
+            self,
+            self._signal.version,
+            enabled,
+        )
+
+    def _eligible(self, entry: HistoryEntry | None, enabled: Callable[[], bool] | None) -> bool:
+        if self._reversing or entry is None or entry.state is HistoryEntryState.NEEDS_RECONCILIATION:
+            return False
+        if enabled is not None and not enabled():
+            return False
+        return not isinstance(entry.reversal, _ProjectedEdit) or entry.reversal.projection.active
+
     async def undo(self, transaction_id: TransactionId | None = None) -> UndoResult:
         """Reverse the latest action or select one by its original action ID."""
         async with self._operation_lock:
@@ -395,6 +450,9 @@ class History:
             return entry.last_result
 
         active = current_transaction()
+        if active is not None and active.readonly:
+            message = "a read-only action cannot reverse an edit"
+            raise ReactiveWriteError(message)
         context = TransactionContext.create(
             f"{'Redo' if redo else 'Undo'} {source_text(entry.label)}",
             kind=TransactionPurpose.REDO if redo else TransactionPurpose.UNDO,
@@ -412,9 +470,17 @@ class History:
         reversal = entry.reversal
         previous = entry.state
         entry.state = HistoryEntryState.REAPPLYING if redo else HistoryEntryState.REVERSING
+        self._reversing = True
+        self._signal.notify()
         try:
             if isinstance(reversal, ReversalPlan):
                 reversal.apply(transaction_context=context, after_commit=committed)
+            elif isinstance(reversal, _ProjectedEdit):
+                with fresh_transaction(transaction_context=context) as tx:
+                    restored = reversal.restore()
+                    tx.after_commit(
+                        lambda _: self._applied(entry, restored, redo=redo, transaction_id=context.transaction_id)
+                    )
             else:
                 with fresh_transaction(transaction_context=context):
                     inverse = await reversal.reverse()
@@ -422,12 +488,12 @@ class History:
         except FreshTransactionError:
             entry.state = previous
             raise
-        except ReactiveConflictError as error:
+        except (ReactiveConflictError, _ProjectionConflict) as error:
             entry.state = HistoryEntryState.CONFLICTED
+            detail = error.detail if isinstance(error, ReactiveConflictError) else None
             entry.last_result = HistoryResult(
-                HistoryResultStatus.CONFLICT, entry, context.transaction_id, error.detail, error
+                HistoryResultStatus.CONFLICT, entry, context.transaction_id, detail, error
             )
-            self._signal.notify()
         except BaseException as error:
             if isinstance(reversal, ReversalPlan | _ProjectedEdit):
                 if isinstance(error, FrameworkIntegrityError) or not isinstance(error, Exception):
@@ -442,10 +508,11 @@ class History:
             entry.last_result = HistoryResult(
                 status, entry, context.transaction_id, error=error if isinstance(error, Exception) else None
             )
-            self._signal.notify()
             if not isinstance(error, Exception):
                 raise
         finally:
+            self._reversing = False
+            self._signal.notify()
             # Invalidation and eviction may detach a receipt during an asynchronous reversal.
             if entry not in self._undoable and entry not in self._redoable:
                 self._release_entry(entry)
@@ -470,7 +537,8 @@ class History:
             if previous is not None:
                 previous.release()
         destination.append(entry)
-        self._signal.notify()
+        if not self._reversing:
+            self._signal.notify()
 
     def delete_conflicted(self, transaction_id: TransactionId | None = None) -> HistoryEntry | None:
         """Remove a matching conflicted entry without changing application state.
@@ -593,9 +661,10 @@ def inspect_histories(owner: object) -> tuple[HistorySnapshot, ...]:
 
 
 def _entry_snapshot(entry: HistoryEntry) -> HistoryEntrySnapshot:
-    conflict = (
-        None if entry.last_result is None or entry.last_result.conflict is None else str(entry.last_result.conflict)
-    )
+    result = entry.last_result
+    conflict = None
+    if result is not None and result.status is HistoryResultStatus.CONFLICT:
+        conflict = str(result.conflict or result.error)
     return HistoryEntrySnapshot(
         source_text(entry.label), entry.recorded_at, str(entry.original_transaction_id), entry.state.value, conflict
     )
@@ -608,6 +677,7 @@ __all__ = [
     "HistoryEntryState",
     "HistoryError",
     "HistoryRecorder",
+    "HistoryRequest",
     "HistoryResult",
     "HistoryResultStatus",
     "HistorySnapshot",
