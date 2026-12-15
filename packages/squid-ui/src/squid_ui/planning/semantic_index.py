@@ -104,6 +104,26 @@ class SemanticUnit[RenderTargetT, ContextT]:
     atomic: bool
     placement: Placement | None = None
 
+    @property
+    def control_name(self) -> str | None:
+        """The short action name, including any owner or generated suffix."""
+        value = self.value
+        if isinstance(value, sem.Action) and isinstance(value.on_trigger, ChooseChoice):
+            return f"{value.on_trigger.owner[-1]}.{value.on_trigger.key}"
+        if isinstance(value, DisclosureToggle):
+            return f"{value.details.key}.toggle"
+        if isinstance(value, NavigationChoice):
+            return f"{value.navigation.key}.{value.option.key}"
+        if isinstance(value, ItemBack):
+            return f"{value.items.key}.back"
+        if isinstance(value, sem.Items):
+            return f"{value.key}.focus"
+        if isinstance(
+            value, sem.Action | sem.Toggle | sem.FormTrigger | sem.Navigation | sem.Choices | sem.EntityPicker
+        ):
+            return self.reference.keys[-1]
+        return None
+
 
 @dataclass(frozen=True)
 class SemanticGraph[RenderTargetT, ContextT]:
@@ -116,7 +136,9 @@ class SemanticGraph[RenderTargetT, ContextT]:
 
     @cached_property
     def name_counts(self) -> Mapping[str, int]:
-        return MappingProxyType(Counter(ref.keys[-1] for ref in self.units))
+        return MappingProxyType(
+            Counter(name for unit in self.units.values() if (name := unit.control_name) is not None)
+        )
 
     @cached_property
     def _atomic_paths(self) -> tuple[SemanticRef, ...]:

@@ -31,7 +31,7 @@ from squid_ui.planning.composition import (
 )
 from squid_ui.planning.composition_input import RootRegion
 from squid_ui.planning.control_bindings import action_binding, form_binding
-from squid_ui.planning.interaction_semantics import DisclosureToggle, ItemBack, NavigationChoice
+from squid_ui.planning.interaction_handlers import ChooseChoice
 from squid_ui.planning.offers.choices import choice_select
 from squid_ui.planning.pagination.navigation import NavFactory, default_nav
 from squid_ui.planning.realizations import (
@@ -248,45 +248,34 @@ def control_key[RenderTargetT](
     occurrence: SemanticOccurrence[RenderTargetT], *, consume: Callable[[int], None] | None = None
 ) -> str:
     """Resolve an authored control's identity independently of its live callback."""
-    sources = occurrence.sources
     if occurrence.origin is None and isinstance(
         occurrence.graph.units[occurrence.reference].value, sem.Navigation | sem.Items | sem.Choices
     ):
         sources = frozenset({occurrence.reference})
+    else:
+        sources = occurrence.sources
+    if consume is not None:
+        consume(len(sources))
     if len(sources) == 1 and occurrence.origin is None:
         source = next(iter(sources))
-        key = source.keys[-1]
-        source_key = key
-        value = occurrence.graph.units[source].value
-        # A rowed choice's button sits in a row under its Choices and is named after both.
-        row = occurrence.graph.units[source].parent
-        owner = occurrence.graph.units[row].parent if row is not None else None
-        if owner is not None and isinstance(choices := occurrence.graph.units[owner].value, sem.Choices):
-            key = f"{choices.key}.{key}"
-        if isinstance(value, DisclosureToggle):
-            source_key = value.details.key
-            key = f"{source_key}.toggle"
-        elif isinstance(value, NavigationChoice):
-            source_key = value.navigation.key
-            key = f"{source_key}.{value.option.key}"
-        elif isinstance(value, ItemBack):
-            source_key = value.items.key
-            key = f"{source_key}.back"
-        elif isinstance(value, sem.Items):
-            key += ".focus"
-        if consume is not None:
-            consume(len(occurrence.graph.units))
-        if not key.startswith("@"):
-            names = occurrence.graph.name_counts
-            matches = names.get(source_key, 0)
-            if source_key != key:
-                matches += names.get(key, 0)
-            if matches == 1:
-                return key
+        unit = occurrence.graph.units[source]
+        name = unit.control_name
+        if name is not None and not name.startswith(("@", "composition.")) and occurrence.graph.name_counts[name] == 1:
+            return name
+        value = unit.value
+        if isinstance(value, sem.Action) and isinstance(value.on_trigger, ChooseChoice):
+            # Rows describe layout. Moving a choice keeps its owner and option key.
+            choice = value.on_trigger
+            return _control_id([(*choice.owner, "@choice", choice.key)])
+        return _control_id([source.keys])
     return grouped_control_key(occurrence)
 
 
 def grouped_control_key[RenderTargetT](occurrence: SemanticOccurrence[RenderTargetT]) -> str:
     """Identify a grouped control from its complete semantic source scope."""
-    encoded = json.dumps(sorted(ref.keys for ref in occurrence.sources), ensure_ascii=True)
+    return _control_id(sorted(ref.keys for ref in occurrence.sources))
+
+
+def _control_id(paths: list[tuple[str, ...]]) -> str:
+    encoded = json.dumps(paths, ensure_ascii=True)
     return "composition." + sha256(encoded.encode()).hexdigest()[:32]
