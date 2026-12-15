@@ -81,6 +81,16 @@ class MultiChoiceState:
 type MultiChoiceCommitHandler = Callable[[TransitionEvent[MultiChoiceState], tuple[str, ...]], Awaitable[None]]
 
 
+@dataclass(frozen=True, slots=True)
+class _PickerSelection:
+    """The visible picks and limits shared by one rendered picker and its submission."""
+
+    window: SelectionWindow
+    selected: tuple[str, ...]
+    retained: tuple[str, ...]
+    maximum: int
+
+
 class MultiChoice:
     """Pick across grouped pages with explicit or immediate local commits.
 
@@ -117,8 +127,9 @@ class MultiChoice:
         if len(self._rivals) != len(self.groups):
             message = f"MultiChoice group keys must be unique: {[group.key for group in self.groups]!r}"
             raise ValueError(message)
-        self._choices = {entry.key: entry for group in self.groups for entry in group.choices}
-        if len(self._choices) != sum(len(group.choices) for group in self.groups):
+        self._choices = tuple(entry for group in self.groups for entry in group.choices)
+        self._position = {entry.key: index for index, entry in enumerate(self._choices)}
+        if len(self._position) != len(self._choices):
             message = "MultiChoice choice keys must be unique across groups"
             raise ValueError(message)
         unknown_rivals = {rival for group in self.groups for rival in group.exclusive_with if rival not in self._rivals}
@@ -154,7 +165,7 @@ class MultiChoice:
         self.minimum = minimum
         self.maximum = len(self._choices) if maximum is None else maximum
         initial = self._ordered(committed)
-        unknown = set(initial) - self._choices.keys()
+        unknown = set(initial) - self._position.keys()
         if unknown:
             message = f"MultiChoice committed values are unknown: {sorted(unknown)!r}"
             raise ValueError(message)
@@ -186,10 +197,8 @@ class MultiChoice:
 
     def _ordered(self, selected: Iterable[str]) -> tuple[str, ...]:
         """Order known selections by declaration and unknown ones stably."""
-        values = set(selected)
-        return tuple(key for key in self._choices if key in values) + tuple(
-            sorted(key for key in values if key not in self._choices)
-        )
+        end = len(self._choices)
+        return tuple(sorted(set(selected), key=lambda key: (self._position.get(key, end), key)))
 
     @property
     def window_size(self) -> int:
@@ -215,16 +224,23 @@ class MultiChoice:
                 break
         return tuple(errors)
 
-    def _retained(self, state: MultiChoiceState, group_key: MachineKeySegment) -> tuple[str, ...]:
+    def _picker_selection(
+        self, state: MultiChoiceState, group_key: MachineKeySegment, visible: frozenset[str]
+    ) -> _PickerSelection:
         """Reserve capacity for picks a nonempty selection here would keep."""
         rivals = self._rivals[group_key]
-        if self.maximum != 1 and not rivals:
-            return state.staged
-        return tuple(
-            key
-            for key in state.staged
-            if key not in self._available or (self.maximum != 1 and self._group_for[key] not in rivals)
-        )
+        retained = state.staged
+        if self.maximum == 1 or rivals:
+            retained = tuple(
+                key
+                for key in state.staged
+                if key not in self._available or (self.maximum != 1 and self._group_for[key] not in rivals)
+            )
+        window = SelectionWindow(visible)
+        selected = tuple(key for key in state.staged if key in visible)
+        _, allowance = window.bounds(retained, 0, self.maximum)
+        # Keep overfull selections editable so a reader can remove picks.
+        return _PickerSelection(window, selected, retained, max(allowance, len(selected)))
 
     def transition(
         self,
@@ -243,6 +259,9 @@ class MultiChoice:
         if action == "apply" and self.commit is CommitMode.EXPLICIT:
             return state if self.errors(state) else replace(state, committed=state.staged)
         if action == "modal" and submitted is not None:
+            bounds = self._modal_bounds(state)
+            if bounds is None:
+                return state
             raw = submitted.get("selection", ())
             # Modal submissions arrive untyped; option keys are strings, and this mirrors how
             # `MultiChoiceField.parse` coerces the same payload.
@@ -252,7 +271,7 @@ class MultiChoice:
                 else (() if raw is None else (str(raw),))
             )
             merged = SelectionWindow(frozenset(self._available)).replace(state.staged, values)
-            if merged is None or self._modal_bounds(state) is None:
+            if merged is None or not bounds[0] <= len(values) <= bounds[1]:
                 return state
             return self._commit_valid(replace(state, staged=self._ordered(merged)))
         if action == "page":
@@ -280,8 +299,11 @@ class MultiChoice:
         window = options.window(scope.page if scope else dict(state.pages).get(group_key, 0))
         if scope is not None and not window.matches(scope):
             return state
-        previous = self._retained(state, group_key) if values else state.staged
-        staged = SelectionWindow(window.keys).replace(previous, values)
+        selection = self._picker_selection(state, group_key, window.keys)
+        if not selection.maximum or len(values) > selection.maximum:
+            return state
+        previous = selection.retained if values else state.staged
+        staged = selection.window.replace(previous, values)
         if staged is None:
             return state
         return self._commit_valid(replace(state, staged=self._ordered(staged)))
@@ -297,7 +319,7 @@ class MultiChoice:
         summary = Text(chrome.multi_choice_selected(len(state.staged)))
         if len(state.staged) > self.window_size:
             return summary
-        labels = [self._choices[key].label for key in state.staged if key in self._choices]
+        labels = [self._choices[self._position[key]].label for key in state.staged if key in self._position]
         return summary + " · " + Text.join(", ", labels) if labels else summary
 
     def _modal_bounds(self, state: MultiChoiceState) -> tuple[int, int] | None:
@@ -340,23 +362,21 @@ class MultiChoice:
     def render(self, state: MultiChoiceState, controls: MachineControls) -> DocumentLike:
         """Render grouped windows, errors, and the commit control."""
         group_nodes = []
-        staged = set(state.staged)
         pages = dict(state.pages)
         for group in self.groups:
             window = self._options[group.key].window(pages.get(group.key, 0))
-            visible_keys = window.keys
-            _, allowance = SelectionWindow(visible_keys).bounds(self._retained(state, group.key), 0, self.maximum)
+            picks = self._picker_selection(state, group.key, window.keys)
             picker = (
                 controls.choices(
                     window.choices,
                     window.selection_action(group.key),
                     key=f"{self.key}.{group.key}.select",
-                    selected=tuple(key for key in state.staged if key in visible_keys),
+                    selected=picks.selected,
                     minimum=0,
-                    maximum=max(1, allowance, len(staged & visible_keys)),
+                    maximum=picks.maximum,
                     placeholder=controls.chrome.multi_choice_select_options,
                 )
-                if window.choices and (allowance > 0 or bool(staged & visible_keys))
+                if picks.maximum
                 else status(
                     controls.chrome.multi_choice_limit if window.choices else controls.chrome.multi_choice_empty,
                     tone=Tone.INFO,
@@ -405,7 +425,7 @@ class MultiChoice:
                 key=f"{self.key}.correction",
                 overflow=ControlOverflow.WRAP,
             )
-            if not staged <= self._available.keys()
+            if any(key not in self._available for key in state.staged)
             else None,
             selection,
             build_actions(
