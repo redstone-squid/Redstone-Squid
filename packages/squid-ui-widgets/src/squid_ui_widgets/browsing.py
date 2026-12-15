@@ -412,8 +412,7 @@ class _Request[ItemT]:
             backward = self.movement == "previous"
             neighbor = await self._neighbor(loader, base.loaded, backward=backward, focus=self.target)
             if neighbor is not None:
-                loaded, focus = neighbor
-                return BrowseSnapshot(loaded, focus, part=-1 if backward else 0, sequence=self.sequence)
+                return neighbor
             # Data may have disappeared after the displayed source advertised another batch.
             old = base.loaded.batch
             batch = replace(old, previous=None) if backward else replace(old, next=None)
@@ -438,7 +437,7 @@ class _Request[ItemT]:
             for backward in (False, True):
                 neighbor = await self._neighbor(loader, loaded, backward=backward)
                 if neighbor is not None:
-                    found, _ = neighbor
+                    found = neighbor.loaded
                     # Do not offer a trip back through a known empty tail.
                     if backward:
                         found = replace(found, batch=replace(found.batch, next=None))
@@ -475,15 +474,17 @@ class _Request[ItemT]:
         # The source may have changed again between locating and fetching.
         return loaded if loaded is not None and key in loaded.keys else None
 
-    @staticmethod
     async def _neighbor(
+        self,
         loader: BatchLoader[ItemT],
         current: LoadedBatch[ItemT],
         *,
         backward: bool,
         focus: str | None = None,
-    ) -> tuple[LoadedBatch[ItemT], str | None] | None:
+    ) -> BrowseSnapshot[ItemT] | None:
         """Skip empty windows and, when stepping in detail, overlap with the focused item."""
+        capabilities = loader.source.capabilities
+        part = -1 if backward else 0
         seen = {current.position}
         batch = current.batch
         while (address := batch.previous if backward else batch.next) is not None:
@@ -494,16 +495,29 @@ class _Request[ItemT]:
             loaded = await loader.load(address)
             assert loaded is not None
             batch = loaded.batch
+            if capabilities.count is CountPrecision.EXACT and batch.item_count == 0:
+                return BrowseSnapshot(loaded, notice="removed" if focus is not None else "end", sequence=self.sequence)
             if not batch.items:
                 continue
             if focus is None:
-                return loaded, None
+                return BrowseSnapshot(loaded, part=part, sequence=self.sequence)
             keys = loaded.keys
-            index = len(keys) - 1 if backward else 0
             if focus in keys:
                 index = keys.index(focus) + (-1 if backward else 1)
-            if 0 <= index < len(keys):
-                return loaded, keys[index]
+                if not 0 <= index < len(keys):
+                    following = batch.previous if backward else batch.next
+                    if following is not None:
+                        continue
+                    return BrowseSnapshot(loaded, focus, notice="end", sequence=self.sequence)
+            elif (loader.numbered or capabilities.fixed_groups) and loaded.position.offset != address.offset:
+                # The group disappeared. Reconnect to the focused detail if it moved.
+                found = await self._locate(loader, focus)
+                if found is not None:
+                    return BrowseSnapshot(found, focus, sequence=self.sequence)
+                return BrowseSnapshot(loaded, notice="removed", sequence=self.sequence)
+            else:
+                index = -1 if backward else 0
+            return BrowseSnapshot(loaded, keys[index], part=part, sequence=self.sequence)
         return None
 
 
