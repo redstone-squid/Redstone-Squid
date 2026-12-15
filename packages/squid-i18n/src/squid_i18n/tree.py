@@ -4,6 +4,7 @@ import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from functools import lru_cache
+from html import unescape
 from types import SimpleNamespace
 
 from markdown_it import MarkdownIt
@@ -42,7 +43,9 @@ def _parse(parts: tuple[str | Node, ...]) -> tuple[Node, ...]:
     """Parse only authored strings, inserting captured nodes after parsing."""
     prefix = "squidTextSlot"
     authored = "".join(part for part in parts if isinstance(part, str))
-    while prefix in authored:
+    # Markdown resolves character references before we restore captured nodes.
+    decoded = unescape(authored)
+    while prefix in authored or prefix in decoded:
         prefix += "X"
     slots: dict[str, Node] = {}
     source: list[str] = []
@@ -98,6 +101,12 @@ def _parse(parts: tuple[str | Node, ...]) -> tuple[Node, ...]:
                 content = token.content
                 if token.type in {"code_inline", "fence", "code_block"}:
                     content = "".join(plain(node) for node in substitute(content))
+                if token.type == "fence" and prefix in token.info:
+                    info = "".join(plain(node) for node in substitute(token.info))
+                    if any(char in info for char in "\r\n`"):
+                        msg = "Markdown fence information must be a single line without backticks"
+                        raise ValueError(msg)
+                    token.info = info
                 attrs = tuple((key, str(value)) for key, value in token.attrs.items())
                 if any(marker in value for _, value in attrs for marker in slots):
                     msg = "Use a link constructor for dynamic destinations"
@@ -129,31 +138,36 @@ def valid_link(destination: str) -> bool:
     return _MARKDOWN.validateLink(destination)
 
 
-def _destination_nodes(nodes: Sequence[Node], discord: bool) -> tuple[Node, ...]:
+def _destination_nodes(nodes: Sequence[Node], discord: bool, escape: Callable[[str], str] | None) -> tuple[Node, ...]:
     result: list[Node] = []
     for node in nodes:
         if node.kind == "mention":
             prefix = {"user": "@", "role": "@&", "channel": "#"}[dict(node.attrs)["kind"]]
-            result.append(Node("html_inline", f"<{prefix}{node.content}>") if discord else literal(plain(node)))
+            node = Node("html_inline", f"<{prefix}{node.content}>") if discord else literal(plain(node))
         elif node.kind == "discord_markup":
-            result.append(Node("html_inline", node.content) if discord else literal(node.content))
+            node = Node("html_inline", node.content) if discord else literal(node.content)
         elif node.kind == "emoji":
             attrs = dict(node.attrs)
-            result.append(
+            node = (
                 Node("html_inline", f"<{attrs['animated']}:{node.content}:{attrs['id']}>")
                 if discord
                 else literal(plain(node))
             )
         elif node.kind == "timestamp":
             attrs = dict(node.attrs)
-            result.append(
-                Node("html_inline", f"<t:{attrs['unix']}:{attrs['style']}>") if discord else literal(node.content)
-            )
+            node = Node("html_inline", f"<t:{attrs['unix']}:{attrs['style']}>") if discord else literal(node.content)
         else:
             content = node.content.replace("\0", "\ufffd")
             if discord and node.kind == "text":
                 content = content.replace("@", "@\u200b").replace("<#", "<\u200b#")
-            result.append(replace(node, content=content, children=_destination_nodes(node.children, discord)))
+            children = _destination_nodes(node.children, discord, escape) if node.children else ()
+            if content != node.content or children != node.children:
+                node = replace(node, content=content, children=children)
+        if escape is not None and node.kind == "text":
+            escaped = escape(node.content)
+            if escaped != node.content:
+                node = replace(node, content=escaped)
+        result.append(node)
     return tuple(result)
 
 
@@ -197,11 +211,13 @@ def tokens(nodes: Sequence[Node]) -> list[Token]:
 
 
 def markdown(nodes: Sequence[Node], *, discord: bool = False, escape: Callable[[str], str] | None = None) -> str:
-    return _markdown(tuple(nodes), discord, escape)
+    # The callback can be stateful or own a mounted view. Cache its output,
+    # never the callable or its owner.
+    return _markdown(_destination_nodes(nodes, discord, escape), escape is not None)
 
 
 @lru_cache(maxsize=2048)
-def _markdown(nodes: tuple[Node, ...], discord: bool, escape: Callable[[str], str] | None) -> str:
+def _markdown(nodes: tuple[Node, ...], escaped: bool) -> str:
     """Serialize a composed tree without interpreting literal nodes as markup."""
 
     def flatten(items: Sequence[Node]) -> list[Node]:
@@ -217,7 +233,6 @@ def _markdown(nodes: tuple[Node, ...], discord: bool, escape: Callable[[str], st
             stream.extend([Token("paragraph_open", "p", 1), inline, Token("paragraph_close", "p", -1)])
             pending.clear()
 
-    nodes = _destination_nodes(nodes, discord)
     for node in flatten(nodes):
         if node.block:
             flush()
@@ -244,10 +259,10 @@ def _markdown(nodes: tuple[Node, ...], discord: bool, escape: Callable[[str], st
 
     protect_raw(stream)
     plugins: list[object] = [PARSER_EXTENSIONS["gfm"], PARSER_EXTENSIONS["tables"]]
-    if escape is not None:
+    if escaped:
 
         def render_literal(node: RenderTreeNode, context: RenderContext) -> str:
-            return escape(node.content)
+            return node.content
 
         def render_paragraph(node: RenderTreeNode, context: RenderContext) -> str:
             return "".join(child.render(context) for child in node.children)
