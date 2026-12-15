@@ -29,13 +29,13 @@ migrate older data without rewriting the row.
 
 Use one scope type per slot with the default SQL encoding. It accepts nonempty strings,
 bytes, integers, booleans and finite floats except negative zero. For mixed or custom
-types, normalize scopes to strings or supply a stable `scope_encoder` to the SQL store.
-Encoded keys must match exactly when the scopes compare equal in Python. For example,
-the default SQL keys for `1` and `"int:1"` collide.
+types, use canonical strings or a stable `scope_encoder` that preserves Python
+equality across all slots. For example, the default keys for `1` and `"int:1"` collide.
 
-The encoder applies to every slot on a store. If all existing keys used a stable
-custom `repr`, pass `scope_encoder=repr` to preserve them. Changing any key format
-requires migrating the corresponding rows yourself.
+Keys must be nonempty UTF-8 text without NUL characters. Keep them compact so
+the slot name and key fit together in a PostgreSQL index entry. If existing keys
+used a stable custom `repr`, pass `scope_encoder=repr` to preserve them. Changing
+the key format requires migrating the corresponding rows yourself.
 
 `await pool.retire(scope)` drains that model's writes and releases it from
 `PersistentStatePool`. The stored value remains available for the next load.

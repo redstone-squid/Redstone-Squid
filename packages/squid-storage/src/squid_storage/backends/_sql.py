@@ -8,6 +8,7 @@ SESSION_SCHEMA_VERSION = 1
 SCOPED_SCHEMA_VERSION = 1
 SESSION_TABLE = "squid_sessions"
 SCOPED_TABLE = "squid_scoped_values"
+_INVALID_SQL_TEXT = re.compile(r"[\0\ud800-\udfff]")
 
 
 def _validate_table_name(table_name: str) -> str:
@@ -33,8 +34,10 @@ def _encode_scope(scope: Hashable, encoder: Callable[[Hashable], str] | None) ->
     if not isinstance(encoded, str):
         msg = "scope encoder must return a string"
         raise TypeError(msg)
-    if not encoded:
-        msg = "encoded scope must not be empty"
+    # SQLite can bind a str subclass through its own SQL adapter.
+    encoded = str.__str__(encoded)
+    if not encoded or _INVALID_SQL_TEXT.search(encoded):
+        msg = "encoded scope must be nonempty UTF-8 text without NUL characters"
         raise ValueError(msg)
     return encoded
 
