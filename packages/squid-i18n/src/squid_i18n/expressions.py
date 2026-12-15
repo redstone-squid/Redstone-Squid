@@ -28,6 +28,7 @@ class DateTimeExpression:
 
 def NUMBER(
     value: Numeric,
+    /,
     *,
     style: Literal["decimal", "percent", "currency"] = "decimal",
     currency: str | None = None,
@@ -64,6 +65,7 @@ def NUMBER(
 
 def DATETIME(
     value: date | datetime,
+    /,
     *,
     date_style: Literal["full", "long", "medium", "short"] | None = None,
     time_style: Literal["full", "long", "medium", "short"] | None = None,

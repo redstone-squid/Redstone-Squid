@@ -67,7 +67,9 @@ def extract(source: str, filename: str = "<source>") -> list[LocatedDeclaration]
             if isinstance(part, python.Constant):
                 strings[-1] += str(part.value)
             elif isinstance(part, python.Interpolation):
-                if part.format_spec is not None:
+                if part.format_spec is not None and (
+                    not isinstance(part.format_spec, python.JoinedStr) or part.format_spec.values
+                ):
                     msg = f"{location}: use NUMBER or DATETIME for formatting"
                     raise DeclarationError(msg)
                 expressions.append(part.str or python.unparse(part.value))

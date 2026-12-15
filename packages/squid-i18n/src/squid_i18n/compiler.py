@@ -64,7 +64,8 @@ def _leaf(node: py_ast.expr) -> str:
     if not isinstance(node, py_ast.Name):
         msg = "Name interpolation values with a local variable or a parenthesized walrus expression"
         raise DeclarationError(msg)
-    return node.id if re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*", node.id) else "v" + node.id.encode().hex()
+    # A hyphen is legal in Fluent but cannot collide with a Python variable.
+    return node.id if re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*", node.id) else "v-" + node.id.encode().hex()
 
 
 def expression_slot(expression: str) -> Slot:
@@ -79,7 +80,7 @@ def expression_slot(expression: str) -> Slot:
         return Slot(alias or _leaf(node))
     assert isinstance(node, py_ast.Call)
     if len(node.args) != 1:
-        msg = "Formatting constructors require exactly one named value"
+        msg = "Formatting constructors require exactly one positional value"
         raise DeclarationError(msg)
     names = OPTION_NAMES[function]
     options: dict[str, Option | None] = {}
@@ -152,6 +153,7 @@ def compile_template(
     conversions: tuple[str | None, ...] = (),
 ) -> Declaration:
     slots = tuple(expression_slot(expression) for expression in expressions)
+    dates = {slot.name for slot in slots if slot.function == "DATETIME"}
     binding_conversions: dict[str, str | None] = {}
     for slot, conversion in zip(slots, conversions or (None,) * len(slots), strict=True):
         if conversion not in (None, "s", "r"):
@@ -159,6 +161,9 @@ def compile_template(
             raise DeclarationError(msg)
         if conversion and slot.function:
             msg = "Apply conversions to the original value, not NUMBER or DATETIME"
+            raise DeclarationError(msg)
+        if slot.name in dates and slot.function != "DATETIME":
+            msg = f"Conflicting DATETIME binding for {slot.name}; give the value a separate name"
             raise DeclarationError(msg)
         if slot.name in binding_conversions and binding_conversions[slot.name] != conversion:
             msg = f"Conflicting conversions for {slot.name}; give the value a separate name"
