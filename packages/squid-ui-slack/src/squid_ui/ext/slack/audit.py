@@ -56,7 +56,8 @@ def action_id(value: scene.SlackElement, index: int = 0) -> str:
         else:
             assert value.asset is not None
             prefix, destination = "asset", value.asset.key
-        digest = hashlib.blake2s(destination.encode(), digest_size=12).hexdigest()
+        # Packing and audit need an ID even for a malformed URL. Let the URL check report it.
+        digest = hashlib.blake2s(destination.encode(errors="surrogatepass"), digest_size=12).hexdigest()
         return f"squid:{prefix}:{digest}:{index}"
     assert value.action_id is not None
     return value.action_id
