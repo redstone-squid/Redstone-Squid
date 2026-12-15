@@ -16,6 +16,7 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from enum import Enum
 from string.templatelib import Template
+from uuid import UUID
 from weakref import WeakKeyDictionary
 
 from squid_ui._fingerprints import digest_parts
@@ -168,6 +169,12 @@ def _digest(value: object, consume: Callable[[], None] | None, cache: Fingerprin
         for key, item in sorted(value.items(), key=lambda pair: str(pair[0])):
             parts.append(str(key).encode())
             child(item)
+    elif isinstance(value, set | frozenset):
+        tag = b"set"
+        immutable = type(value) is frozenset
+        for item in value:
+            child(item)
+        parts.sort()
     elif isinstance(value, Sequence) and not isinstance(value, str | bytes):
         tag = b"sequence"
         immutable = type(value) is tuple
@@ -184,6 +191,10 @@ def _digest(value: object, consume: Callable[[], None] | None, cache: Fingerprin
         tag = type(value).__qualname__.encode()
         immutable = type(value) in (Decimal, timedelta)
         parts.append(str(value).encode())
+    elif isinstance(value, UUID):
+        tag = b"uuid"
+        immutable = type(value) is UUID
+        parts.append(value.bytes)
     elif isinstance(value, bytes):
         tag = b"bytes"
         immutable = type(value) is bytes

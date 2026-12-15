@@ -191,7 +191,7 @@ class ReplicatedSnapshot:
     movable_lists: Mapping[str, tuple[ReplicatedItem, ...]]
     maps: Mapping[str, Mapping[str, ReplicatedValue]]
     trees: Mapping[str, ReplicatedTreeSnapshot]
-    _hash: int | None = field(init=False, repr=False, compare=False)
+    _hash: int | None = field(init=False, repr=False, compare=False, metadata={"stable_identity": False})
 
     def __init__(
         self,
