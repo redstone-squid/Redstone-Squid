@@ -73,13 +73,17 @@ class _ProjectedEdit[T]:
     expected: T
     replacement: T
 
-    def restore(self) -> _ProjectedEdit[T]:
+    def restore(self, revision: int) -> _ProjectedEdit[T]:
         projection = self.projection
-        if not projection.active or projection.read() != self.expected:
+        current = projection.active and projection.read() == self.expected
+        projection.history._require_revision(revision)
+        if not current:
             message = "the recorded value is no longer current"
             raise _ProjectionConflict(message)
         projection.restore(self.replacement)
-        if projection.read() != self.replacement:
+        restored = projection.read() == self.replacement
+        projection.history._require_revision(revision)
+        if not restored:
             message = "restoring a history projection did not reproduce its recorded value"
             raise HistoryError(message)
         return _ProjectedEdit(projection, self.replacement, self.expected)
@@ -131,6 +135,10 @@ class ReversibleOperation(Protocol):
 
 class HistoryError(SquidUiError, RuntimeError):
     """A history operation could not be honoured or was already reserved by this action."""
+
+
+class _StaleReversal(HistoryError):
+    """The stack changed while a synchronous reversal callback was running."""
 
 
 class _ProjectionConflict(HistoryError):
@@ -447,6 +455,10 @@ class History:
             return False
         return revision == self._signal.version
 
+    def _require_revision(self, revision: int) -> None:
+        if self._signal.version != revision:
+            raise _StaleReversal
+
     async def undo(self, transaction_id: TransactionId | None = None) -> HistoryResult:
         """Reverse the latest action or select one by its original action ID."""
         async with self._operation_lock:
@@ -486,13 +498,17 @@ class History:
         previous = entry.state
         entry.state = HistoryEntryState.REAPPLYING if redo else HistoryEntryState.REVERSING
         self._reversing = True
+        # Announcing the reversal advances one revision. A listener can immediately
+        # clear the history or supersede the requested entry before we apply it.
+        revision = self._signal.version + 1
         self._signal.notify()
         try:
+            self._require_revision(revision)
             if isinstance(reversal, ReversalPlan):
                 reversal.apply(transaction_context=context, after_commit=committed)
             elif isinstance(reversal, _ProjectedEdit):
                 with fresh_transaction(transaction_context=context) as tx:
-                    restored = reversal.restore()
+                    restored = reversal.restore(revision)
                     tx.after_commit(
                         lambda _: self._applied(entry, restored, redo=redo, transaction_id=context.transaction_id)
                     )
@@ -500,6 +516,9 @@ class History:
                 with fresh_transaction(transaction_context=context):
                     inverse = await reversal.reverse()
                 self._applied(entry, inverse, redo=redo, transaction_id=context.transaction_id)
+        except _StaleReversal:
+            entry.state = previous
+            return HistoryResult(HistoryResultStatus.STALE)
         except FreshTransactionError:
             entry.state = previous
             raise
