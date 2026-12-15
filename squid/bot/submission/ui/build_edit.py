@@ -17,6 +17,7 @@ proposals instead.
 """
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping
+from functools import partial
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
@@ -27,7 +28,7 @@ from squid.bot.edit_controller import EditController
 from squid.bot.edit_history import history_controls
 from squid.bot.submission.build_card import CardRenderer
 from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
-from squid.bot.submission.ui.impact import ImpactScreen
+from squid.bot.submission.ui.impact import RecordImpact
 from squid.bot.submission.ui.sections import SectionAnswers, form_sections, problem_text
 from squid.bot.ui import tr
 from squid.core.actors import Actor
@@ -277,6 +278,8 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         self._refresh_posts = refresh_posts
         self._recovered = recovered
         self.session_id = session_id
+        self.impact = partial(RecordImpact, self.open_tool, self._record_preview, authorize=self._may_event)
+        self.install(self.impact)
 
     @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
     async def projection(self) -> tuple[Build, sd.ScreenNode | None]:
@@ -439,7 +442,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                         available=has_changes and decision is not BuildEditDecision.DENY,
                         tone=sl.Tone.SUCCESS,
                     ),
-                    sl.action(tr(t"record-impact-action = Record impact"), sd.on_press(self._impact), key="impact"),
+                    sl.use(self.impact).action,
                     sl.action(tr(t"bot-submission-ui-views-back = Back"), self._unconfirm, key="unconfirm"),
                 )
             )
@@ -513,15 +516,9 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             }
         await ws.save_values(event.transaction, {"patterns": [*patterns, match.value]})
 
-    async def _impact(self, event: sd.PressEvent) -> None:
-        if not await self._may_event(event):
-            return
-
-        async def load() -> RecordPreview:
-            proposal = BuildProposal(self._build_id, self._base_revision, self.workspace.changes())
-            return await (await self.controller.application()).record_previews.proposal(proposal)
-
-        await self.open_child(event, ImpactScreen(load), on_result=self._child_closed)
+    async def _record_preview(self) -> RecordPreview:
+        proposal = BuildProposal(self._build_id, self._base_revision, self.workspace.changes())
+        return await (await self.controller.application()).record_previews.proposal(proposal)
 
     async def _preview(self, event: sd.PressEvent) -> None:
         preview = self.build.copy_for_edit()
@@ -529,7 +526,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         preview.apply_spec(staged)
         if staged.compatibility != self.build.compatibility:
             preview.effective_version_names = list(self.build.reported_versions)
-        await self.open_child(event, BuildEditPreview(self._render_build(preview)), on_result=self._child_closed)
+        await self.open_tool(event, BuildEditPreview(self._render_build(preview)))
 
     async def _review(self, event: sl.ActionEventView) -> None:
         if not await self._may_event(event):

@@ -46,7 +46,7 @@ from squid.bot.submission.build_card import BuildCard, CardRenderer
 from squid.bot.submission.ui import controls as build_controls
 from squid.bot.submission.ui.draft_tools import DraftSchematics, draft_checks, draft_file_tools
 from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
-from squid.bot.submission.ui.impact import ImpactScreen
+from squid.bot.submission.ui.impact import RecordImpact
 from squid.bot.submission.ui.sections import (
     DETAIL_SESSION,
     DIMENSION_GROUPS,
@@ -668,7 +668,8 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         super().__init__(workspace)
         self.contribute(draft_checks, self._proof_checks)
         self.contribute(draft_checks, self._door_checks)
-        self.install(partial(DraftSchematics, workspace))
+        self.impact = partial(RecordImpact, self.open_tool, self._record_preview)
+        self.install(partial(DraftSchematics, workspace), self.impact)
 
     @classmethod
     async def load(
@@ -884,8 +885,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                         available=not missing,
                     ),
                     preview,
-                    ws.category in {"door", "extender", "entrance", "utility"}
-                    and sl.action(tr(t"record-impact-action = Record impact"), self._impact, key="impact"),
+                    ws.category in {"door", "extender", "entrance", "utility"} and sl.use(self.impact).action,
                     ws.draft.edit_source is None
                     and sl.action(tr(t"draft-editor-editors = Editors"), self._open_editors, key="editors"),
                     web_link,
@@ -933,26 +933,22 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         return children
 
     async def _open_files(self, event: sd.PressEvent) -> None:
-        await self.open_child(event, FilesEditorScreen(self.workspace), on_result=self._child_closed)
+        await self.open_tool(event, FilesEditorScreen(self.workspace))
 
     async def _add_files(self, event: sd.PressEvent) -> None:
         await present_add_files(self.workspace, event)
 
-    async def _impact(self, event: sd.PressEvent) -> None:
-        async def load() -> RecordPreview:
-            ws = self.workspace
-            draft = ws.draft
-            return await (await ws.application()).record_previews.draft(draft.snapshot.id)
-
-        await self.open_child(event, ImpactScreen(load), on_result=self._child_closed)
+    async def _record_preview(self) -> RecordPreview:
+        ws = self.workspace
+        return await (await ws.application()).record_previews.draft(ws.draft.snapshot.id)
 
     async def _preview(self, event: sd.PressEvent) -> None:
-        await self.open_child(event, BuildPreviewScreen(self.workspace), on_result=self._child_closed)
+        await self.open_tool(event, BuildPreviewScreen(self.workspace))
 
     async def _open_editors(self, event: sd.PressEvent) -> None:
         screen = DraftEditorsScreen(self.workspace)
         await screen.load_names()
-        await self.open_child(event, screen, on_result=self._child_closed)
+        await self.open_tool(event, screen)
 
     async def _refresh(self, event: sd.PressEvent) -> None:
         await self.workspace.reload()

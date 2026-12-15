@@ -18,6 +18,39 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 router = AppRoutes()
 
 
+class RecordImpact:
+    """Open a fresh comparison for an editor, or link a review card to its saved subject."""
+
+    label = tr(t"record-impact-action = Record impact")
+
+    def __init__(
+        self,
+        open_tool: Callable[[sd.PressEvent, ImpactScreen], Awaitable[None]],
+        load: Callable[[], Awaitable[RecordPreview]],
+        *,
+        authorize: Callable[[sd.PressEvent], Awaitable[bool]] | None = None,
+    ) -> None:
+        self.open_tool = open_tool
+        self.load = load
+        self.authorize = authorize
+        self.action = sl.action(self.label, sd.on_press(self.open), key="impact")
+
+    async def open(self, event: sd.PressEvent) -> None:
+        if self.authorize is not None and not await self.authorize(event):
+            return
+        await self.open_tool(event, ImpactScreen(self.load))
+
+    @classmethod
+    def review_action(
+        cls, build_id: int, *, submission: UUID | None = None, vote: int | None = None
+    ) -> sl.semantic.RoutedAction:
+        return sl.routed_action(
+            cls.label,
+            review_impact.custom_id(build_id=build_id, submission=submission, vote=vote),
+            key="impact",
+        )
+
+
 class ImpactScreen(sd.Screen[None, Any, Any]):
     """Recompute while the associated draft or staged answers change."""
 

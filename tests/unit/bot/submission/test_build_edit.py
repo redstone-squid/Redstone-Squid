@@ -3,18 +3,13 @@
 from typing import Any
 
 import squid_ui as sl
-from squid.bot.submission.ui.build_edit import BuildEditScreen
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.models import Door
 from squid_reactivity import transaction
-from squid_ui.testing import texts
+from squid_ui.testing import render_tree, texts
 from tests.support.build_edit_runner import edit_workspace
 from tests.support.build_editor import BuildEditor
-
-
-def rendered(screen: BuildEditScreen) -> str:
-    return "\n".join(texts(screen.render()))
 
 
 def _door(**values: Any) -> Door:
@@ -62,7 +57,7 @@ async def test_review_lists_only_changed_fields_including_cleared_ones() -> None
     assert screen.workspace.prefill({"description": None}) is None
     screen.confirming = True
 
-    review = rendered(screen)
+    review = "\n".join(texts(render_tree(screen)))
 
     assert "Description: *Not set*" in review
     assert "Alice" not in review

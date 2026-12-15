@@ -57,7 +57,11 @@ class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](sd.Screen[ResultT]
             await present_chunk_form(self.workspace, chunks[0], event)
             return
         await self.workspace.load_options(section.fields)
-        await self.open_child(event, SectionEditorScreen(self.workspace, section_id), on_result=self._child_closed)
+        await self.open_tool(event, SectionEditorScreen(self.workspace, section_id))
+
+    async def open_tool(self, event: sd.PressEvent, tool: sd.Screen[None]) -> None:
+        """Attach a child that works directly with the open editor."""
+        await self.open_child(event, tool, on_result=self._child_closed)
 
     async def _child_closed(self, event: sd.ScreenResultEvent[None]) -> None:
         """Child editors share state with the overview; closing needs no additional save."""

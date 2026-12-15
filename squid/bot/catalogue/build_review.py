@@ -12,7 +12,7 @@ from squid.bot.catalogue.build_detail import BuildAction, BuildView, build_actio
 from squid.bot.edit_controller import BoundEdit, EditController
 from squid.bot.routes import AppRequest
 from squid.bot.submission.ui import controls as build_controls
-from squid.bot.submission.ui.impact import review_impact
+from squid.bot.submission.ui.impact import RecordImpact
 from squid.bot.utils.permissions import Grants
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
 from squid.core.builds.domain import BuildStatus, EditAccess
@@ -51,11 +51,7 @@ class BuildReview(sl.Reactive):
         if build.submission_status is not BuildStatus.PENDING:
             return
         if BUILD_SUBMISSION_APPROVE in self.grants:
-            yield sl.routed_action(
-                tr(t"record-impact-action = Record impact"),
-                review_impact.custom_id(build_id=view.id),
-                key="impact",
-            )
+            yield RecordImpact.review_action(view.id)
             yield sl.action(
                 tr(t"bot-submission-build-browse-approve = Approve"),
                 partial(self._request, BuildStatus.APPROVED, view.id, build.revision),

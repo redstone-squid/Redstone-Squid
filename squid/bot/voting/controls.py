@@ -13,7 +13,7 @@ import discord
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.routes import AppRequest, AppRoutes
-from squid.bot.submission.ui.impact import review_impact
+from squid.bot.submission.ui.impact import RecordImpact
 from squid.bot.ui import text_node
 from squid.bot.voting.actors import describe_rejection, resolve_actor
 from squid.core.actors import Actor, UserActor
@@ -68,13 +68,7 @@ def vote_controls(snapshot: VoteSessionSnapshot) -> tuple[sl.semantic.Actions, .
         controls.append(sl.routed_action(tr(t"vote-controls-mine = My vote"), my_vote.custom_id(), key="mine"))
     target = snapshot.target
     if snapshot.is_open and isinstance(target, BuildVoteTarget | BuildEditVoteTarget) and target.submission_id:
-        controls.append(
-            sl.routed_action(
-                tr(t"record-impact-action = Record impact"),
-                review_impact.custom_id(build_id=target.build_id, submission=target.submission_id, vote=snapshot.id),
-                key="impact",
-            )
-        )
+        controls.append(RecordImpact.review_action(target.build_id, submission=target.submission_id, vote=snapshot.id))
     if snapshot.is_open and snapshot.poll is not None:
         controls.append(
             sl.routed_action(
