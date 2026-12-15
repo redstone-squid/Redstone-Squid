@@ -15,6 +15,16 @@ _MIN_INT64 = -(2**63)
 _MAX_INT64 = 2**63 - 1
 
 
+def freeze_uuid(value: object) -> uuid.UUID:
+    """Keep the UUID bits independent of subclass formatting, equality and hashing."""
+    if type(value) is uuid.UUID and type(value.int) is int:
+        return value
+    if not isinstance(value, uuid.UUID):
+        message = "replicated item and node identities must be UUIDs"
+        raise TypeError(message)
+    return uuid.UUID(int=int.__int__(value.int), is_safe=value.is_safe)
+
+
 def freeze_value(value: object, *, depth: int = 0) -> ReplicatedValue:
     """Validate a JSON-like value and copy it into deeply immutable containers.
 
@@ -101,7 +111,7 @@ class ReplicatedItem:
     value: ReplicatedValue
 
     def __init__(self, item_id: uuid.UUID, value: object) -> None:
-        object.__setattr__(self, "item_id", item_id)
+        object.__setattr__(self, "item_id", freeze_uuid(item_id))
         object.__setattr__(self, "value", freeze_value(value))
 
     @override
@@ -128,12 +138,12 @@ class ReplicatedTreeNode:
         self,
         node_id: uuid.UUID,
         parent_id: uuid.UUID | None,
-        children: tuple[uuid.UUID, ...],
+        children: Iterable[uuid.UUID],
         metadata: Mapping[str, object],
     ) -> None:
-        object.__setattr__(self, "node_id", node_id)
-        object.__setattr__(self, "parent_id", parent_id)
-        object.__setattr__(self, "children", tuple(children))
+        object.__setattr__(self, "node_id", freeze_uuid(node_id))
+        object.__setattr__(self, "parent_id", None if parent_id is None else freeze_uuid(parent_id))
+        object.__setattr__(self, "children", tuple(map(freeze_uuid, children)))
         object.__setattr__(self, "metadata", _freeze_entries(metadata))
 
     @override
@@ -159,16 +169,23 @@ class ReplicatedTreeSnapshot:
     roots: tuple[uuid.UUID, ...]
     nodes: Mapping[uuid.UUID, ReplicatedTreeNode]
 
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "roots", tuple(self.roots))
-        object.__setattr__(self, "nodes", MappingProxyType(dict(self.nodes)))
+    def __init__(self, roots: Iterable[uuid.UUID], nodes: Mapping[uuid.UUID, ReplicatedTreeNode]) -> None:
+        indexed: dict[uuid.UUID, ReplicatedTreeNode] = {}
+        for key, node in nodes.items():
+            node_id = freeze_uuid(key)
+            if node_id in indexed:
+                message = f"duplicate replicated node {node_id}"
+                raise ValueError(message)
+            indexed[node_id] = node
+        object.__setattr__(self, "roots", tuple(map(freeze_uuid, roots)))
+        object.__setattr__(self, "nodes", MappingProxyType(indexed))
 
     @override
     def __hash__(self) -> int:
         return hash((self.roots, _value_hash(self.nodes)))
 
     def node(self, node_id: uuid.UUID) -> ReplicatedTreeNode | None:
-        return self.nodes.get(node_id)
+        return self.nodes.get(freeze_uuid(node_id))
 
 
 _EMPTY: Mapping[str, Never] = MappingProxyType({})

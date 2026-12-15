@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 import squid_replication.document as document_model
-from squid_replication.model import ReplicatedItem, ReplicatedTreeSnapshot, ReplicatedValue, freeze_value
+from squid_replication.model import ReplicatedItem, ReplicatedTreeSnapshot, ReplicatedValue, freeze_uuid, freeze_value
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,18 +96,18 @@ class ReplicatedMovableList(_Container):
         return self.document.snapshot().movable(self.path)
 
     def insert(self, index: int, value: object, *, item_id: uuid.UUID | None = None) -> uuid.UUID:
-        logical_id = item_id or uuid.uuid7()
+        logical_id = uuid.uuid7() if item_id is None else freeze_uuid(item_id)
         self._stage("movable_insert", index=index, item_id=str(logical_id), value=freeze_value(value))
         return logical_id
 
     def delete(self, item_id: uuid.UUID) -> None:
-        self._stage("movable_delete", item_id=str(item_id))
+        self._stage("movable_delete", item_id=str(freeze_uuid(item_id)))
 
     def move(self, item_id: uuid.UUID, index: int) -> None:
-        self._stage("movable_move", item_id=str(item_id), index=index)
+        self._stage("movable_move", item_id=str(freeze_uuid(item_id)), index=index)
 
     def replace(self, item_id: uuid.UUID, value: object) -> None:
-        self._stage("movable_replace", item_id=str(item_id), value=freeze_value(value))
+        self._stage("movable_replace", item_id=str(freeze_uuid(item_id)), value=freeze_value(value))
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,11 +143,11 @@ class ReplicatedTree(_Container):
         metadata: Mapping[str, object] | None = None,
         node_id: uuid.UUID | None = None,
     ) -> uuid.UUID:
-        logical_id = node_id or uuid.uuid7()
+        logical_id = uuid.uuid7() if node_id is None else freeze_uuid(node_id)
         self._stage(
             "tree_create",
             node_id=str(logical_id),
-            parent_id=None if parent_id is None else str(parent_id),
+            parent_id=None if parent_id is None else str(freeze_uuid(parent_id)),
             index=index,
             metadata=freeze_value(metadata if metadata is not None else {}),
         )
@@ -156,13 +156,13 @@ class ReplicatedTree(_Container):
     def move(self, node_id: uuid.UUID, *, parent_id: uuid.UUID | None = None, index: int | None = None) -> None:
         self._stage(
             "tree_move",
-            node_id=str(node_id),
-            parent_id=None if parent_id is None else str(parent_id),
+            node_id=str(freeze_uuid(node_id)),
+            parent_id=None if parent_id is None else str(freeze_uuid(parent_id)),
             index=index,
         )
 
     def set_metadata(self, node_id: uuid.UUID, key: str, value: object) -> None:
-        self._stage("tree_metadata", node_id=str(node_id), key=str.__str__(key), value=freeze_value(value))
+        self._stage("tree_metadata", node_id=str(freeze_uuid(node_id)), key=str.__str__(key), value=freeze_value(value))
 
     def delete(self, node_id: uuid.UUID) -> None:
-        self._stage("tree_delete", node_id=str(node_id))
+        self._stage("tree_delete", node_id=str(freeze_uuid(node_id)))

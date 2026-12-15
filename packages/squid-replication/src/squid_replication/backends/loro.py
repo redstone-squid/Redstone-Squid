@@ -1081,7 +1081,7 @@ def _tree_snapshot(tree: Any, path: str) -> ReplicatedTreeSnapshot:
                 raise TypeError(message)
             if register[1]:
                 node_metadata[key] = register[2]
-        children = tuple(
+        children = (
             uuid.UUID(child_id)
             for child in (tree.children(item.id) or [])
             if (child_id := _tree_logical_id(tree, child)) is not None
@@ -1096,7 +1096,7 @@ def _tree_snapshot(tree: Any, path: str) -> ReplicatedTreeSnapshot:
             children,
             node_metadata,
         )
-    roots = tuple(
+    roots = (
         uuid.UUID(logical_id) for root_id in tree.roots if (logical_id := _tree_logical_id(tree, root_id)) is not None
     )
     return ReplicatedTreeSnapshot(roots, nodes)
