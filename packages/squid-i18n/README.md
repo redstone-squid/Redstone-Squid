@@ -16,4 +16,4 @@ Both `tr` and `md_tr` return deferred `Text`. Use `tr` for plain text and `md_tr
 for Markdown. Interpolated strings remain literal in both.
 
 Use literal options in `NUMBER` and `DATETIME` so `squid-i18n check` can validate
-them without running Python declarations. See [the translation guide](../../docs/i18n.md).
+them without running Python declarations. See [the translation guide](https://github.com/redstone-squid/Redstone-Squid/blob/master/docs/i18n.md).

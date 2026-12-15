@@ -6,15 +6,10 @@ routes decoded remote updates through the same runtime commit gate as local acti
 
 This is an alpha release. The Python API may change before 1.0.
 
-The deterministic `ReferenceBackend` is a reference/conformance backend for counters and tagged sets.
-It proves operation identity, idempotent delivery, convergence, semantic inverse planning, and mixed
-ordinary/replicated atomicity; it is not a networking or durable-storage product.
-
-The `loro` extra contains the production generalized backend pinned to the version audited in
-`docs/plans/completed/68-replicated-backend-report.md`. It exposes named text, list, movable-list, map, tree,
-exact counter, and tagged-set containers. The `pycrdt` extra is public but experimental: it is a
-conformance backend for evaluating interoperability and does not carry the production guarantees of
-the Loro adapter.
+Use `ReferenceBackend` to exercise counters, tagged sets and undo in tests.
+For collaborative documents, install the `loro` extra. It also supports text, lists,
+movable lists, maps and trees. The experimental `pycrdt` extra is a standalone
+text adapter for comparing backends.
 
 ```console
 pip install 'squid-replication[loro]==0.1.0a1'
@@ -47,8 +42,9 @@ scope = Replica("worker-7:incarnation-42", backend=LoroBackend(peer_id=stored_pe
 document = scope.open("submission-123")
 ```
 
-Every public value is a deeply immutable Python snapshot; mutable Loro containers never escape the
-adapter. A history entry automatically leases the frontier needed by its action token. Calling
+Reads share an immutable snapshot until a commit. Give each movable item
+and tree node a distinct UUID across peers, or let the container generate one.
+A history entry automatically leases the frontier needed by its action token. Calling
 `document.compact_history()` emits a shallow in-memory document no newer than the oldest lease; a
 released token beyond that boundary returns a typed conflict. `document.checkpoint()` returns a full
 transport envelope suitable for host-owned authenticated storage, and `document.version()` supplies the
@@ -68,13 +64,11 @@ await transport.deliver(resync.payload)
 document.acknowledge_resync(resync)
 ```
 
-Undo policy is type-aware. Text reversals use a frontier diff filtered to the affected text roots;
-counters and sets emit semantic inverse operations; maps, replacements, and moves require their recorded
-action authority still to win. If any guarded path was superseded, planning returns one conflict and the
-whole mixed action changes nothing. Raw document-wide frontier reversal is never used by the production
-adapter.
+Text undo reverses the action at its original revision and merges the result,
+preserving later insertions. Counters and sets reverse individual operations.
+Undoing a replacement or move checks that the action still owns the value.
+Undoing a tree insertion also checks for later changes to its descendants.
+A conflict leaves the entire action unchanged.
 
-The host still owns transport, authentication, authorization, durable storage, and task lifetime. Incoming
-envelopes and tokens are schema-checked and size-bounded, but the payload hash is an integrity checksum, not
-an authentication mechanism. Representative p50/p95/p99 fixtures and generous regression ceilings live in
-`scripts/benchmarks/fixtures/loro_document_v1.json`.
+The host owns storage, transport and access control. Authenticate peers before
+importing updates. The checksum detects corruption and cannot verify who sent an update.

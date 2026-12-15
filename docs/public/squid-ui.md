@@ -1,18 +1,21 @@
 # Squid UI
 
-Squid UI is a Python framework for describing an interface in terms of its
-content and controls. You write headings, paragraphs, and buttons. A platform
-adapter turns them into an interface that fits the platform's limits.
+Describe a screen once in Python. Each adapter plans a layout within its
+platform's limits. The Discord adapter handles interactions and updates
+messages when state changes. For Slack and HTML, your application handles
+delivery and user input.
 
-| If you're building… | Start here |
+| Package | Use it to |
 | --- | --- |
-| A Discord bot with interactive messages | [Build a Discord screen](squid-ui-quickstart.md) |
-| A Slack app that needs Block Kit output | [Render to Slack or HTML](squid-ui-slack-quickstart.md) |
-| An application that needs native HTML | [Render to Slack or HTML](squid-ui-slack-quickstart.md#html) |
+| [`squid-ui`](https://github.com/redstone-squid/Redstone-Squid/blob/master/packages/squid-ui/README.md) | Describe components and [plan a layout](squid-ui-architecture.md) |
+| [`squid-ui-discord`](https://github.com/redstone-squid/Redstone-Squid/blob/master/packages/squid-ui-discord/README.md) | [Build an interactive Discord screen](squid-ui-quickstart.md) |
+| [`squid-ui-slack`](https://github.com/redstone-squid/Redstone-Squid/blob/master/packages/squid-ui-slack/README.md) | [Render Slack Block Kit](squid-ui-slack-quickstart.md) |
+| [`squid-ui-html`](https://github.com/redstone-squid/Redstone-Squid/blob/master/packages/squid-ui-html/README.md) | [Render semantic HTML](squid-ui-slack-quickstart.md#html) |
+| [`squid-ui-widgets`](https://github.com/redstone-squid/Redstone-Squid/blob/master/packages/squid-ui-widgets/README.md) | Compose editors, browsers, wizards and polls |
+| [`squid-i18n`](https://github.com/redstone-squid/Redstone-Squid/blob/master/packages/squid-i18n/README.md) | Translate messages with Fluent catalogs |
+| [`squid-reactivity`](https://github.com/redstone-squid/Redstone-Squid/blob/master/packages/squid-reactivity/README.md) | [Track changes and group writes in transactions](reference/squid-reactivity.md) |
+| [`squid-storage`](https://github.com/redstone-squid/Redstone-Squid/blob/master/packages/squid-storage/README.md) | Persist sessions and application state |
+| [`squid-replication`](https://github.com/redstone-squid/Redstone-Squid/blob/master/packages/squid-replication/README.md) | Merge edits from multiple replicas |
 
-The Discord adapter also runs the interface. It receives button presses and updates
-messages when state changes. With Slack and HTML, your application owns delivery and
-interaction handling.
-
-Squid UI requires Python 3.14 or newer. The packages are in alpha and their Python
-APIs may change. The guides use the versions released together from this repository.
+Use matching versions of the packages with Python 3.14 or newer. The Python
+APIs may change during alpha.

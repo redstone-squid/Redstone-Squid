@@ -1,6 +1,6 @@
 # squid-ui-widgets
 
-Use these [Squid UI](../squid-ui/README.md) components and state machines to
+Use these [Squid UI](https://github.com/redstone-squid/Redstone-Squid/blob/master/packages/squid-ui/README.md) components and state machines to
 browse collections, edit answers, run polls, and guide people through a task.
 
 This is an alpha release. The Python API may change before 1.0.
@@ -47,7 +47,7 @@ def layout(view: widgets.TabsControls):
 ```
 
 Use `Browser(toolbar=...)` to place detail navigation alongside your
-own actions. See [custom components](../../docs/plans/squid-ui-composition.md)
+own actions. See [custom components](https://github.com/redstone-squid/Redstone-Squid/blob/master/docs/plans/squid-ui-composition.md)
 for shared selections, browsing sessions and editor footers.
 
 ## Keeping state between renders

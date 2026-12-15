@@ -124,7 +124,7 @@ choice set share a guard ledger. A confirmation expires if the binding
 changes before approval. For a history label independent of the display
 label, pass `record=self.history, label="Rename"` to `ui.command`.
 For a custom toolbar, build `ui.HistoryControls(self.history)` during
-render. See [composable undo and redo](../../docs/plans/squid-ui-history.md)
+render. See [composable undo and redo](https://github.com/redstone-squid/Redstone-Squid/blob/master/docs/plans/squid-ui-history.md)
 to record selected values across several components.
 
 Put dispatch options on the command when using one. A `form_trigger` takes
