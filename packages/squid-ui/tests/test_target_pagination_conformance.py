@@ -64,7 +64,7 @@ def test_independent_pages_preserve_content_and_reuse_delivered_allocation(targe
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_images_and_choices_remain_bound_to_their_visible_page(target: Target[Any, Any, Any, Any]) -> None:
     node = ui.paginated(
-        ui.figure("https://example.invalid/image.png", caption="Image caption"),
+        ui.figure(ui.media_item("https://example.invalid/image.png", description="A door"), caption="Image caption"),
         ui.choices(ui.choice("First", key="first"), ui.choice("Second", key="second"), key="choose", on_change=_ignore),
         key="r",
         title="R",
