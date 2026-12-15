@@ -1,19 +1,81 @@
-"""Worker reactions for the core domain-event consumer."""
+"""Compile feature subscriptions for a worker event consumer."""
 
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Protocol
 
+from squid.core.actors import ActingContext
+from squid.core.builds.application.embeddings import BuildEmbeddingService
 from squid.core.builds.history import HistoryOperation
 from squid.core.events import DomainEvent, UnsupportedEventVersionError
+from squid.core.events.dispatcher import EventHandler
 from squid.core.notifications import NotificationService
 from squid.core.voting.domain import BuildEditVoteTarget, BuildVoteTarget, VoteSessionResult, VoteSessionSnapshot
 
-_NOTIFICATION_EVENT_SCHEMA_VERSIONS = {
-    "build.submitted": frozenset({1, 2}),
-    "build.confirmed": frozenset({1, 2, 3}),
-    "build.denied": frozenset({1, 2, 3}),
-    "record_run.published": frozenset({2}),
-    "submission_draft.editor_added": frozenset({1}),
-}
+
+@dataclass(frozen=True, slots=True)
+class Subscription:
+    """One reaction to an event. Use None for handlers that ignore the payload version."""
+
+    handler_id: str
+    event_type: str
+    versions: frozenset[int] | None
+    handle: EventHandler
+
+    async def __call__(self, event: DomainEvent, context: ActingContext) -> None:
+        if self.versions is not None and event.schema_version not in self.versions:
+            msg = f"Unsupported {event.event_type} schema version {event.schema_version}"
+            raise UnsupportedEventVersionError(msg)
+        await self.handle(event, context)
+
+
+def compile_handlers(consumer: str, subscriptions: Iterable[Subscription]) -> Mapping[str, tuple[EventHandler, ...]]:
+    """Validate a consumer's routes before polling. Handlers run in declaration order."""
+    if not consumer.strip():
+        msg = "A consumer needs a name"
+        raise ValueError(msg)
+    groups: dict[str, dict[str, Subscription]] = {}
+    for route in subscriptions:
+        if not route.event_type.strip() or not route.handler_id.strip():
+            msg = f"{consumer} needs a nonempty event type and handler ID for {route}"
+            raise ValueError(msg)
+        if route.versions is not None and (not route.versions or min(route.versions) < 1):
+            msg = f"{consumer} needs positive schema versions for {route}"
+            raise ValueError(msg)
+        handlers = groups.setdefault(route.event_type, {})
+        if previous := handlers.get(route.handler_id):
+            msg = f"Duplicate {consumer} subscriptions: {previous} and {route}"
+            raise ValueError(msg)
+        handlers[route.handler_id] = route
+    return MappingProxyType({event: tuple(handlers.values()) for event, handlers in groups.items()})
+
+
+def notification_subscriptions(
+    notifications: Callable[[ActingContext], NotificationService],
+) -> tuple[Subscription, ...]:
+    async def deliver(event: DomainEvent, context: ActingContext) -> None:
+        await notifications(context).materialize(event)
+
+    return (
+        Subscription("notifications", "build.submitted", frozenset({1, 2}), deliver),
+        Subscription("notifications", "build.confirmed", frozenset({1, 2, 3}), deliver),
+        Subscription("notifications", "build.denied", frozenset({1, 2, 3}), deliver),
+        Subscription("notifications", "record_run.published", frozenset({2}), deliver),
+        Subscription("notifications", "submission_draft.editor_added", frozenset({1}), deliver),
+    )
+
+
+def embedding_subscriptions(index: EventHandler) -> tuple[Subscription, ...]:
+    return tuple(
+        Subscription("embeddings", event_type, versions, index)
+        for event_type, versions in BuildEmbeddingService.event_versions.items()
+    )
+
+
+def vote_subscriptions(apply: EventHandler) -> tuple[Subscription, ...]:
+    # Reload the authoritative decision from the session ID regardless of the payload.
+    return (Subscription("vote-outcome", "vote_session.closed", None, apply),)
 
 
 class VoteOutcomeReader(Protocol):
@@ -93,16 +155,3 @@ class ApplyBuildVoteOutcomeHandler:
                 correlation_kind="domain_event",
                 correlation_id=str(event.id),
             )
-
-
-class MaterializeNotificationHandler:
-    """Project supported events into durable inbox and DM work."""
-
-    def __init__(self, notifications: NotificationService) -> None:
-        self._notifications = notifications
-
-    async def handle(self, event: DomainEvent) -> None:
-        if event.schema_version not in _NOTIFICATION_EVENT_SCHEMA_VERSIONS.get(event.event_type, frozenset()):
-            msg = f"Unsupported {event.event_type} schema version {event.schema_version}"
-            raise UnsupportedEventVersionError(msg)
-        await self._notifications.materialize(event)

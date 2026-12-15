@@ -1,6 +1,7 @@
 """Application coordination for build embeddings and semantic lookup."""
 
 import json
+from types import MappingProxyType
 from typing import Protocol
 
 from squid.core.builds.domain import UnresolvedTags
@@ -32,14 +33,15 @@ class BuildVectorIndex(Protocol):
 class BuildEmbeddingService:
     """Index committed builds and resolve semantic queries."""
 
+    event_versions = MappingProxyType({"build.submitted": frozenset({1, 2}), "build.edited": frozenset({1})})
+
     def __init__(self, model: EmbeddingModel, *, uow_factory: UnitOfWorkFactory[BuildVectorUnitOfWork]) -> None:
         self._model = model
         self._uow_factory = uow_factory
 
     async def handle(self, event: DomainEvent) -> None:
         """Generate a missing vector and install it only on the revision read."""
-        versions = (1, 2) if event.event_type == "build.submitted" else (1,)
-        if event.schema_version not in versions:
+        if event.schema_version not in self.event_versions.get(event.event_type, frozenset()):
             raise UnsupportedEventVersionError
         if not self._model.enabled:
             return

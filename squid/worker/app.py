@@ -28,7 +28,10 @@ from squid.observability import configure_observability
 from squid.runtime import BackgroundTaskSupervisor, JobHandle, RuntimeJob, WorkerApplication, start_log_capture
 from squid.worker.events import (
     ApplyBuildVoteOutcomeHandler,
-    MaterializeNotificationHandler,
+    compile_handlers,
+    embedding_subscriptions,
+    notification_subscriptions,
+    vote_subscriptions,
 )
 from squid.worker.rendering import SchematicPreviewWorker
 from squid_reactivity.topics import LocalTopicBus
@@ -85,22 +88,18 @@ class DatabaseWorker:
         self._events = DomainEventRunner(
             lambda context: open(context).events,
             "core",
-            {
-                "build.submitted": (self._materialize_notification,),
-                "build.confirmed": (self._materialize_notification,),
-                "build.denied": (self._materialize_notification,),
-                "record_run.published": (self._materialize_notification,),
-                "submission_draft.editor_added": (self._materialize_notification,),
-                "vote_session.closed": (self._apply_vote_outcome,),
-            },
+            compile_handlers(
+                "core",
+                (
+                    *notification_subscriptions(lambda context: open(context).notifications),
+                    *vote_subscriptions(self._apply_vote_outcome),
+                ),
+            ),
         )
         self._build_embeddings = DomainEventRunner(
             lambda context: open(context).events,
             "build_embeddings",
-            {
-                "build.submitted": (self._index_build_embedding,),
-                "build.edited": (self._index_build_embedding,),
-            },
+            compile_handlers("build_embeddings", embedding_subscriptions(self._index_build_embedding)),
         )
         self._job_specs = self._build_job_specs()
         self._jobs: dict[str, JobHandle] = {}
@@ -308,9 +307,6 @@ class DatabaseWorker:
 
     async def _process_submission_schematics(self, context: ActingContext) -> None:
         await self._open(context).submission_schematics.process_pending()
-
-    async def _materialize_notification(self, event: DomainEvent, context: ActingContext) -> None:
-        await MaterializeNotificationHandler(self._open(context).notifications).handle(event)
 
     async def _apply_vote_outcome(self, event: DomainEvent, context: ActingContext) -> None:
         application = self._open(context)

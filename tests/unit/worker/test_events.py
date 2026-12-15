@@ -1,12 +1,14 @@
 """Core event acknowledgement, retry, and polling behavior without a chat client."""
 
+from dataclasses import replace
 from typing import cast, override
 
 from whenever import Instant
 
 from squid.config import WorkerConfig
-from squid.core.actors import ActingContext, current_acting_context
+from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildService
+from squid.core.builds.application.embeddings import BuildEmbeddingService
 from squid.core.builds.history import HistoryOperation
 from squid.core.builds.models import Build
 from squid.core.events import DomainEvent, DomainEventDelivery, DomainEventService, UnsupportedEventVersionError
@@ -16,7 +18,8 @@ from squid.core.voting.application import VoteService
 from squid.core.voting.domain import BuildVoteTarget, VoteSessionResult, VoteSessionSnapshot, VoteStatus
 from squid.worker.events import (
     ApplyBuildVoteOutcomeHandler,
-    MaterializeNotificationHandler,
+    Subscription,
+    compile_handlers,
 )
 from tests.support.database import TEST_WORKER
 from tests.support.voting import build_snapshot
@@ -77,7 +80,7 @@ class EventRecorder(DomainEventService):
 
     @override
     async def claim(self, consumer: str, limit: int = 20) -> tuple[DomainEventDelivery, ...]:
-        return self.deliveries
+        return tuple(delivery for delivery in self.deliveries if delivery.consumer == consumer)
 
     @override
     async def complete(self, delivery: DomainEventDelivery) -> bool:
@@ -95,12 +98,13 @@ class EventRecorder(DomainEventService):
         return True
 
 
-class FailingHandler:
-    def __init__(self, error: Exception) -> None:
-        self.error = error
+class EmbeddingRecorder(BuildEmbeddingService):
+    def __init__(self) -> None:
+        self.indexed: list[DomainEvent] = []
 
-    async def handle(self, event: DomainEvent, context: ActingContext) -> None:
-        raise self.error
+    @override
+    async def handle(self, event: DomainEvent) -> None:
+        self.indexed.append(event)
 
 
 class NotificationRecorder(NotificationService):
@@ -146,22 +150,14 @@ async def test_apply_build_vote_outcome_names_no_chat_client() -> None:
     assert builds.denied == []
 
 
-async def test_core_runner_acknowledges_unhandled_events() -> None:
-    delivery = DomainEventDelivery(event=_event(), consumer="core", attempts=0, claimed_at=Instant.now())
-    events = EventRecorder(delivery)
-    runner = DomainEventRunner(lambda _context: events, "core", {})
-
-    await runner.process_batch(ActingContext.worker("test-worker"))
-
-    assert events.completed == [delivery]
-    assert events.failed == []
-
-
 async def test_core_runner_retries_handler_failure() -> None:
+    async def fail(event: DomainEvent, context: ActingContext) -> None:
+        raise RuntimeError("boom")
+
     delivery = DomainEventDelivery(event=_event(), consumer="core", attempts=0, claimed_at=Instant.now())
     events = EventRecorder(delivery)
-    handler = FailingHandler(RuntimeError("boom"))
-    runner = DomainEventRunner(lambda _context: events, "core", {"vote_session.closed": (handler.handle,)})
+    handlers = compile_handlers("core", [Subscription("failing", "vote_session.closed", None, fail)])
+    runner = DomainEventRunner(lambda _context: events, "core", handlers)
 
     await runner.process_batch(ActingContext.worker("test-worker"))
 
@@ -171,61 +167,27 @@ async def test_core_runner_retries_handler_failure() -> None:
     assert events.completed == []
 
 
-async def test_core_runner_rejects_unsupported_event_versions_without_retry() -> None:
-    delivery = DomainEventDelivery(event=_event(), consumer="core", attempts=0, claimed_at=Instant.now())
-    events = EventRecorder(delivery)
-    error = UnsupportedEventVersionError("future")
-    handler = FailingHandler(error)
-    runner = DomainEventRunner(lambda _context: events, "core", {"vote_session.closed": (handler.handle,)})
+async def test_periodic_polls_route_supported_events_and_reject_unknown_versions() -> None:
+    def claim(event_type: str, version: int) -> DomainEventDelivery:
+        event = DomainEvent(event_type=event_type, aggregate_kind="build", aggregate_id=42, schema_version=version)
+        return DomainEventDelivery(event=event, consumer="core", attempts=0, claimed_at=Instant.now())
 
-    await runner.process_batch(ActingContext.worker("test-worker"))
-
-    assert events.rejected == [(delivery, error)]
-    assert events.failed == []
-    assert events.completed == []
-
-
-async def test_notification_handler_accepts_current_account_keyed_build_event_versions() -> None:
+    supported = [
+        claim("build.submitted", 2),
+        claim("build.confirmed", 3),
+        claim("build.denied", 3),
+        claim("record_run.published", 2),
+        claim("submission_draft.editor_added", 1),
+    ]
+    edited = claim("build.edited", 1)
+    future = claim("build.confirmed", 4)
+    embedding_claims = [replace(delivery, consumer="build_embeddings") for delivery in (supported[0], edited)]
+    events = EventRecorder(*supported, edited, future, *embedding_claims)
     notifications = NotificationRecorder()
-    handler = MaterializeNotificationHandler(notifications)
-
-    events = tuple(
-        DomainEvent(
-            id=index,
-            event_type=event_type,
-            aggregate_kind="build",
-            aggregate_id=42,
-            occurred_at=Instant.now(),
-            schema_version=schema_version,
-        )
-        for index, (event_type, schema_version) in enumerate(
-            (("build.submitted", 2), ("build.confirmed", 3), ("build.denied", 3)),
-            start=1,
-        )
-    )
-
-    with current_acting_context.set(ActingContext.worker("notifications")):
-        for event in events:
-            await handler.handle(event)
-
-    assert notifications.materialized == list(events)
-
-
-async def test_periodic_poll_materializes_an_event_without_a_listen_wake_hint() -> None:
-    event = DomainEvent(
-        id=1,
-        event_type="build.confirmed",
-        aggregate_kind="build",
-        aggregate_id=42,
-        occurred_at=Instant.now(),
-        schema_version=3,
-    )
-    delivery = DomainEventDelivery(event=event, consumer="core", attempts=0, claimed_at=Instant.now())
-    events = EventRecorder(delivery)
-    notifications = NotificationRecorder()
+    embeddings = EmbeddingRecorder()
     supervisor = SupervisorRecorder()
     worker = make_worker(
-        worker_application(events=events, notifications=notifications),
+        replace(worker_application(events=events, notifications=notifications), embeddings=embeddings),
         config=WorkerConfig(event_interval_seconds=7),
         supervisor=supervisor,
     )
@@ -235,5 +197,13 @@ async def test_periodic_poll_materializes_an_event_without_a_listen_wake_hint() 
     await periodic_poll.operation(TEST_WORKER)
 
     assert periodic_poll.interval == 7
-    assert notifications.materialized == [event]
-    assert events.completed == [delivery]
+    assert notifications.materialized == [delivery.event for delivery in supported]
+    assert events.completed == [*supported, edited]  # Unrelated deliveries are acknowledged.
+    assert events.failed == []
+    [(rejected, error)] = events.rejected
+    assert rejected == future
+    assert isinstance(error, UnsupportedEventVersionError)
+
+    await supervisor.job("build-embeddings").operation(TEST_WORKER)
+    assert embeddings.indexed == [supported[0].event, edited.event]
+    assert events.completed == [*supported, edited, *embedding_claims]
