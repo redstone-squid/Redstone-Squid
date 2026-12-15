@@ -290,7 +290,7 @@ def semantic_graph[RenderTargetT, ContextT](
                         sem.Action(
                             choice.key,
                             t"{row.label} · {choice.label}" if row.label is not None else choice.label,
-                            ChooseChoice(commit, choice.key, value.maximum, root.keys),
+                            ChooseChoice(commit, choice.key, value.maximum, root.keys, selected=choice.key in previous),
                             tone=choice.tone,
                             mode=value.selection.policy.mode,
                             guard=value.selection.policy.guard,

@@ -221,6 +221,7 @@ class ControlRealization:
     disabled: bool = False
     emoji: Emoji | None = None
     current: bool | None = None
+    selected: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)

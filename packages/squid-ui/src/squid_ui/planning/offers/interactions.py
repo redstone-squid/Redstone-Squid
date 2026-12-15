@@ -36,6 +36,7 @@ from squid_ui.planning.control_bindings import (
     toggle_binding,
 )
 from squid_ui.planning.interaction_handlers import (
+    ChooseChoice,
     CloseItem,
     FocusItem,
     GoToDestination,
@@ -723,6 +724,7 @@ def action_display(key: str, action: sem.Action[Any], label: str) -> ControlReal
         controls.Action(key, action.mode),
         style=controls.button_style(action.tone, action.emphasis),
         disabled=not action.available,
+        selected=action.on_trigger.selected if isinstance(action.on_trigger, ChooseChoice) else None,
     )
 
 

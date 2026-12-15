@@ -194,6 +194,9 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                         return
                     if control.disabled:
                         violations.append(UnsupportedCapability(identity, "disabled Slack button"))
+                    caption = control.label
+                    if control.current or control.selected:
+                        caption += " · " + resolve_text(context.chrome.selected, context.localization).plain()
                     style = (
                         scene.SlackButtonStyle.DANGER
                         if control.style == ActionStyle.DANGER
@@ -205,7 +208,7 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                         scene.SlackActions(
                             (
                                 scene.SlackButton(
-                                    scene.SlackText(control.label, scene.SlackTextKind.PLAIN, emoji=False),
+                                    scene.SlackText(caption, scene.SlackTextKind.PLAIN, emoji=False),
                                     *_references(control.destination),
                                     style=style,
                                 ),

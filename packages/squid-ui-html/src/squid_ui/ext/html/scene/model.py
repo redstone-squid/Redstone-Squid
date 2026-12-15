@@ -81,6 +81,7 @@ class HtmlAttributeName(StrEnum):
     ARIA_LABEL = "aria-label"
     ARIA_DESCRIBEDBY = "aria-describedby"
     ARIA_CURRENT = "aria-current"
+    ARIA_PRESSED = "aria-pressed"
     ARIA_DISABLED = "aria-disabled"
     ALT = "alt"
     TITLE = "title"

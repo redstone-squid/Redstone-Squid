@@ -826,6 +826,7 @@
         "aria-label",
         "aria-describedby",
         "aria-current",
+        "aria-pressed",
         "aria-disabled",
         "alt",
         "title",

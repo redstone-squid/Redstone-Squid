@@ -96,10 +96,11 @@ class ChooseChoice[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
     key: str
     maximum: int
     owner: tuple[str, ...]
+    selected: bool
 
     async def __call__(self, event: PressEvent[ContextT]) -> None:
         previous = self.commit.ownership.value
-        if self.key in previous:
+        if self.selected:
             selected = tuple(key for key in previous if key != self.key)
         else:
             selected = (self.key,) if self.maximum == 1 else (*previous, self.key)

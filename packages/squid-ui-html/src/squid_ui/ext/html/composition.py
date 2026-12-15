@@ -152,6 +152,10 @@ class HtmlCompositionRules[RenderTargetT]:
                     attributes = _attributes(
                         (scene.HtmlAttributeName.DISABLED, control.disabled or None),
                         (scene.HtmlAttributeName.ARIA_CURRENT, "page" if control.current else None),
+                        (
+                            scene.HtmlAttributeName.ARIA_PRESSED,
+                            str(control.selected).lower() if control.selected is not None else None,
+                        ),
                         (scene.HtmlAttributeName.TONE, control.style.value),
                     )
                     action, route, url = _references(control.destination)
