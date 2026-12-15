@@ -6,7 +6,7 @@ from typing import Literal, override
 
 from squid_ui.content.emoji import EmojiLike, normalize_emoji
 from squid_ui.content.text import TextLike
-from squid_ui.interactions.forms.fields import FormField, _invalid
+from squid_ui.interactions.forms.fields import FormField, _check_integer_bounds, _invalid
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,10 +91,11 @@ class MultiChoiceField[ValueT, RequiredT: (Literal[True], Literal[False]) = Lite
             message = f"MultiChoiceField option keys must be unique: {keys!r}"
             raise ValueError(message)
         maximum = len(self.options) if self.maximum is None else self.maximum
+        _check_integer_bounds(self.minimum, maximum, allow_none=False)
         if self.requires_input and maximum < 1:
             message = "A required MultiChoiceField must allow at least one selection"
             raise ValueError(message)
-        if self.minimum < 0 or maximum < self.minimum or maximum > len(self.options):
+        if self.minimum < 0 or maximum > len(self.options):
             message = "MultiChoiceField bounds must satisfy 0 <= minimum <= maximum <= len(options)"
             raise ValueError(message)
 

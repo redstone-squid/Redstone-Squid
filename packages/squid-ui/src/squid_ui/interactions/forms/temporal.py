@@ -22,7 +22,14 @@ from squid_ui.content.temporal import (
     timezone_from_name,
 )
 from squid_ui.content.text import TextLike
-from squid_ui.interactions.forms.fields import FormField, PrefillValue, _check_bounds, _invalid, _prefill
+from squid_ui.interactions.forms.fields import (
+    FormField,
+    PrefillValue,
+    _check_bounds,
+    _check_integer_bounds,
+    _invalid,
+    _prefill,
+)
 
 _DURATION = re.compile(r"^(\d+(?:\.\d+)?)\s*([smhdwSMHDW])$")
 _DURATION_UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}
@@ -44,7 +51,7 @@ class DurationField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](
     """Replaces the compact-duration grammar; signals bad input with `ValueError`."""
 
     def __post_init__(self) -> None:
-        _check_bounds(self.minimum, self.maximum)
+        _check_integer_bounds(self.minimum, self.maximum)
 
     @override
     def parse(self, raw: object) -> int | None:

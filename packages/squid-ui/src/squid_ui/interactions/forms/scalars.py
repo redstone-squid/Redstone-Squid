@@ -3,10 +3,11 @@
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
+from sys import float_info
 from typing import Literal, override
 
 from squid_ui.content.text import TextLike
-from squid_ui.interactions.forms.fields import FormField, FormValueError, _check_bounds, _invalid
+from squid_ui.interactions.forms.fields import FormField, FormValueError, _check_bounds, _check_integer_bounds, _invalid
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,20 +21,21 @@ class TextField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Form
 
     def __post_init__(self) -> None:
         minimum = self.minimum if self.minimum is not None else 0
+        _check_integer_bounds(minimum, self.maximum)
         if minimum < 0:
             message = "Minimum text length cannot be negative"
             raise ValueError(message)
-        _check_bounds(max(minimum, int(self.requires_input)), self.maximum)
+        if self.requires_input and self.maximum == 0:
+            message = "A required text field must allow at least one character"
+            raise ValueError(message)
 
     @override
     def parse(self, raw: object) -> str | None:
-        if self._optional(raw):
-            return None
-        value = str(raw)
+        value = "" if self._missing(raw) else str(raw)
         if self.strip:
             value = value.strip()
-        if self.requires_input and not value:
-            _invalid(self.chrome.form_required)
+        if self._optional(value):
+            return None
         if self.minimum is not None and len(value) < self.minimum:
             minimum = self.minimum
             _invalid(self.chrome.form_text_minimum(minimum))
@@ -57,7 +59,7 @@ class IntField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](FormF
     placeholder: TextLike | None = None
 
     def __post_init__(self) -> None:
-        _check_bounds(self.minimum, self.maximum)
+        _check_integer_bounds(self.minimum, self.maximum)
 
     @override
     def parse(self, raw: object) -> int | None:
@@ -85,9 +87,10 @@ class FloatField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](For
     placeholder: TextLike | None = None
 
     def __post_init__(self) -> None:
-        if any(bound is not None and not math.isfinite(bound) for bound in (self.minimum, self.maximum)):
-            message = "FloatField bounds must be finite"
-            raise ValueError(message)
+        for bound in (self.minimum, self.maximum):
+            if bound is not None and (isinstance(bound, bool) or not -float_info.max <= bound <= float_info.max):
+                message = "FloatField bounds must be finite numbers in range"
+                raise ValueError(message)
         _check_bounds(self.minimum, self.maximum)
 
     @override
@@ -123,7 +126,8 @@ class ScaleField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](For
     labels: Mapping[int, TextLike] | None = None
 
     def __post_init__(self) -> None:
-        if self.maximum <= self.minimum:
+        _check_integer_bounds(self.minimum, self.maximum, allow_none=False)
+        if self.maximum == self.minimum:
             message = f"ScaleField {self.key!r} needs maximum greater than minimum"
             raise ValueError(message)
 

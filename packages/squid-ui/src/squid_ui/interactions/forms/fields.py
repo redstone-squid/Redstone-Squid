@@ -37,6 +37,16 @@ def _check_bounds[T: (int, float, date, time)](minimum: T | None, maximum: T | N
         raise ValueError(message)
 
 
+def _check_integer_bounds(minimum: int | None, maximum: int | None, *, allow_none: bool = True) -> None:
+    for bound in (minimum, maximum):
+        if allow_none and bound is None:
+            continue
+        if isinstance(bound, bool) or not isinstance(bound, int):
+            message = "Field bounds must be integers"
+            raise TypeError(message)
+    _check_bounds(minimum, maximum)
+
+
 def _invalid(message: TextLike) -> NoReturn:
     raise FormValueError(message)
 
