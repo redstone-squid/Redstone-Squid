@@ -224,31 +224,29 @@ def routed_select(
 
 def row[ContextT = object](*items: Conditional[Control[ContextT]]) -> Row[ContextT]:
     """Build exactly one Discord action row."""
-    return Row(_controls(items, "row"))
+    return Row(_controls(items))
 
 
 def controls[ContextT = object](*items: Conditional[Control[ContextT]]) -> ControlGroup[ContextT]:
     """Build controls that the planner may arrange across valid rows."""
-    return ControlGroup(_controls(items, "controls"))
+    return ControlGroup(_controls(items))
 
 
-def _controls[ContextT = object](
-    items: tuple[Conditional[Control[ContextT]], ...], origin: str
-) -> tuple[Control[ContextT], ...]:
+def _controls[ContextT = object](items: tuple[Conditional[Control[ContextT]], ...]) -> tuple[Control[ContextT], ...]:
     collected: list[Control[ContextT]] = []
     for index, item in enumerate(items):
         if item is None or item is False:
             continue
         if not isinstance(item, LinkButton | PremiumButton | Button | RoutedButton | RawItem):
-            message = f"{origin} argument {index} is not a Discord button"
+            message = f"Expected a Discord button at index {index}, got {type(item).__name__}"
             raise TypeError(message)
         collected.append(item)
     return tuple(collected)
 
 
-def check_content(value: object, origin: str, index: int) -> None:
+def check_content(value: object, index: int) -> None:
     if value is True:
-        message = f"{origin} argument {index}: True is not content"
+        message = f"Unexpected True at index {index}. Use None or False to omit a child."
         raise TypeError(message)
 
 

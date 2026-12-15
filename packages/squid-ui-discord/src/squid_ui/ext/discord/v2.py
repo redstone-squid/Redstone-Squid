@@ -91,12 +91,13 @@ def section[ContextT = object](
     accessory: Thumbnail | LinkButton | PremiumButton | Button[ContextT] | RoutedButton | RawItem,
 ) -> Section[ContextT]:
     """Build exact text beside a Discord section accessory."""
-    normalized = tuple(
-        _text_child(value, "section", index)
-        for index, value in enumerate(texts)
-        if value is not None and value is not False
-    )
-    return Section(normalized, accessory)
+    normalized: list[Text | Heading | Footer] = []
+    for index, value in enumerate(texts):
+        if value is None or value is False:
+            continue
+        check_content(value, index)
+        normalized.append(value if isinstance(value, Text | Heading | Footer) else text(value))
+    return Section(tuple(normalized), accessory)
 
 
 def panel[ContextT = object](
@@ -107,20 +108,12 @@ def panel[ContextT = object](
     for index, child in enumerate(children):
         if child is None or child is False:
             continue
-        check_content(child, "panel", index)
+        check_content(child, index)
         if isinstance(child, Renderable):
             normalized.append(cast(Node[ContextT], child))
         else:
             normalized.append(text(child))
     return Panel(tuple(normalized), accent, spoiler)
-
-
-def _text_child(value: SectionText, origin: str, index: int) -> Text | Heading | Footer:
-    if value is None or value is False:
-        message = f"{origin} argument {index}: omitted content reached normalization"
-        raise TypeError(message)
-    check_content(value, origin, index)
-    return value if isinstance(value, Text | Heading | Footer) else text(value)
 
 
 __all__ = [

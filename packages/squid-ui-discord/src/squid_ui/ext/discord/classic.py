@@ -137,7 +137,7 @@ def card(
     for index, child in enumerate(children):
         if child is None or child is False:
             continue
-        check_content(child, "card", index)
+        check_content(child, index)
         if isinstance(child, Renderable):
             normalized.append(cast(Node, child))
         else:

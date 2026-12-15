@@ -40,7 +40,7 @@ def stack[RenderTargetT = RenderTarget, ContextT = object](
     key: str | None = None,
 ) -> Stack[RenderTargetT, ContextT]:
     """Put children in reading order, such as a warning above a row of actions."""
-    return Stack(_children(children, "ui.stack()"), key=key)
+    return Stack(_children(children), key=key)
 
 
 def cluster[RenderTargetT = RenderTarget, ContextT = object](
@@ -53,7 +53,7 @@ def cluster[RenderTargetT = RenderTarget, ContextT = object](
     For repeated rows, scope supplies the cluster key and prefixes its authored controls'
     local keys. For example, scope="credits" turns an Edit button's key into "credits.edit".
     """
-    nodes = _children(children, "ui.cluster()")
+    nodes = _children(children)
     if scope is None:
         return Cluster(nodes, key=key)
     if not scope or key is not None:
@@ -66,7 +66,7 @@ def themed[RenderTargetT = RenderTarget, ContextT = object](
     palette: Palette, *children: ChildLike[RenderTargetT, ContextT]
 ) -> Themed[RenderTargetT, ContextT]:
     """Apply a presentation palette to one semantic subtree."""
-    return Themed(_children(children, "ui.themed()"), palette)
+    return Themed(_children(children), palette)
 
 
 def section[RenderTargetT = RenderTarget, ContextT = object](
@@ -89,11 +89,11 @@ def section[RenderTargetT = RenderTarget, ContextT = object](
     heading = title if isinstance(title, Heading) else Heading(Text(title)) if title is not None else None
     return Section(
         heading,
-        _children(children, "ui.section()"),
+        _children(children),
         accent,
         thumbnail,
         key,
-        footer=_children(tuple(footer), "ui.section(footer=...)"),
+        footer=_children(tuple(footer), parameter="footer"),
     )
 
 
@@ -104,14 +104,14 @@ def article[RenderTargetT = RenderTarget, ContextT = object](
     thumbnail: str | None = None,
 ) -> Article[RenderTargetT, ContextT]:
     """Present standalone content, such as a release announcement with its own heading."""
-    return Article(heading, _children(children, "ui.article()"), accent, thumbnail)
+    return Article(heading, _children(children), accent, thumbnail)
 
 
 def aside[RenderTargetT = RenderTarget, ContextT = object](
     *children: ChildLike[RenderTargetT, ContextT], tone: Tone | Role = Tone.NEUTRAL
 ) -> Aside[RenderTargetT, ContextT]:
     """Set supporting text apart, such as a tip beside the main instructions."""
-    return Aside(_children(children, "ui.aside()"), tone)
+    return Aside(_children(children), tone)
 
 
 def details[RenderTargetT = RenderTarget, ContextT = object](
@@ -125,7 +125,7 @@ def details[RenderTargetT = RenderTarget, ContextT = object](
 
     Without ``on_change``, the runtime remembers whether the reader opened it.
     """
-    return Details(key, Summary(Text(label)), _children(children, "ui.details()"), layout_owner(open, on_change))
+    return Details(key, Summary(Text(label)), _children(children), layout_owner(open, on_change))
 
 
 def paginated[RenderTargetT = RenderTarget, ContextT = object](
@@ -147,7 +147,7 @@ def paginated[RenderTargetT = RenderTarget, ContextT = object](
     """
     title = Text(title) if title is not None else Text("")
     return Paginated(
-        _children(children, "ui.paginated()"),
+        _children(children),
         key,
         title,
         tuple(header),

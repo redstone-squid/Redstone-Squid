@@ -245,7 +245,7 @@ def action_row[ContextT = object](
     Each control stays visible. On Discord, a row can hold up to five buttons.
     Use separate rows for separate steps. An empty row uses no space.
     """
-    return ActionRow(key, _collect(entries, (Action, Link, RoutedAction, Toggle, FormTrigger), "ui.action_row()"))
+    return ActionRow(key, _collect(entries, (Action, Link, RoutedAction, Toggle, FormTrigger)))
 
 
 def actions[ContextT](
@@ -261,7 +261,7 @@ def actions[ContextT](
     is available. Forms, toggles, and links keep their own controls.
     """
     return Actions(
-        _collect(entries, (Action, Link, RoutedAction, Toggle, FormTrigger), "ui.actions()"),
+        _collect(entries, (Action, Link, RoutedAction, Toggle, FormTrigger)),
         key,
         ControlOverflow(overflow),
         flexibility,
@@ -284,7 +284,7 @@ def choice(
 
 def choice_row(*entries: Conditional[Choice], label: TextLike | None = None) -> ChoiceRow:
     """Choices that sit side by side in `choices`, like one row of seats named ``label``."""
-    return ChoiceRow(_collect(entries, (Choice,), "ui.choice_row()"), None if label is None else Text(label))
+    return ChoiceRow(_collect(entries, (Choice,)), None if label is None else Text(label))
 
 
 def choices[ContextT = object](
@@ -304,10 +304,10 @@ def choices[ContextT = object](
     then prefer buttons laid out in those rows. With ``on_change`` alone the selection
     stays empty, so each pick acts as a command.
     """
-    collected = _collect(entries, (Choice, ChoiceRow), "ui.choices()")
+    collected = _collect(entries, (Choice, ChoiceRow))
     rows = tuple(entry for entry in collected if isinstance(entry, ChoiceRow))
     if rows and len(rows) != len(collected):
-        message = "ui.choices() takes either choices or choice rows, not both"
+        message = "Cannot mix Choice and ChoiceRow entries"
         raise TypeError(message)
     flat = tuple(choice for row in rows for choice in row.choices) if rows else cast(tuple[Choice, ...], collected)
     return Choices(
@@ -354,7 +354,7 @@ def entity_picker[ContextT = object](
     return EntityPicker(
         key,
         entity_type,
-        _collect(entries, (EntityChoice,), "ui.entity_picker()"),
+        _collect(entries, (EntityChoice,)),
         Controlled.bind(selection, on_change),
         minimum,
         maximum,
@@ -379,7 +379,7 @@ def rating[ContextT = object](
     control representation.
     """
     if maximum < 2:
-        message = "ui.rating() needs a maximum of at least 2"
+        message = "maximum must be at least 2"
         raise ValueError(message)
     points = range(1, maximum + 1)
     named = {} if labels is None else labels
@@ -417,7 +417,7 @@ def routed_choices(
     placeholder = None if placeholder is None else Text(placeholder)
     return RoutedChoices(
         key,
-        _collect(entries, (Choice,), "ui.routed_choices()"),
+        _collect(entries, (Choice,)),
         route_id,
         placeholder,
         minimum,
@@ -447,7 +447,7 @@ def navigation[ContextT = object](
     """
     return Navigation(
         key,
-        _collect(entries, (NavOption,), "ui.navigation()"),
+        _collect(entries, (NavOption,)),
         layout_owner(current, on_change),
         display,
         flexibility,

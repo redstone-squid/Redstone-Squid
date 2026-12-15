@@ -34,7 +34,7 @@ def item[RenderTargetT = RenderTarget, ContextT = object](
 ) -> Item[RenderTargetT, ContextT]:
     """Give a browseable entry a label and a body, such as a build name and its details."""
     summary = None if summary is None else Text(summary)
-    return Item(key, ItemLabel(Text(label)), _children(children, "ui.item()"), summary)
+    return Item(key, ItemLabel(Text(label)), _children(children), summary)
 
 
 def items[RenderTargetT = RenderTarget, ContextT = object](
@@ -51,7 +51,7 @@ def items[RenderTargetT = RenderTarget, ContextT = object](
     """
     return Items(
         key,
-        _collect(entries, (Item,), "ui.items()"),
+        _collect(entries, (Item,)),
         layout_owner(opened, on_change),
         display,
         flexibility,
@@ -72,7 +72,7 @@ def field(
 
 def fields(*entries: Conditional[Field]) -> Fields:
     """Collect related facts, such as width, depth, and height, into one display."""
-    return Fields(_collect(entries, (Field,), "ui.fields()"))
+    return Fields(_collect(entries, (Field,)))
 
 
 def bullet(
@@ -102,7 +102,7 @@ def bullets(
     ``page`` is where it opens; with ``on_change`` the application keeps the page.
     With ``flows=True`` the list has no pager and continues in the enclosing region instead.
     """
-    collected = _collect(entries, (ListItem, str, Text, Template), "ui.bullets()")
+    collected = _collect(entries, (ListItem, str, Text, Template))
     return List(
         tuple(entry if isinstance(entry, ListItem) else bullet(entry) for entry in collected),
         key,
@@ -122,9 +122,9 @@ def column(heading: TextLike, *, key: str = "") -> Column:
 
 def columns(*entries: Conditional[Column]) -> Columns:
     """The ordered schema that precedes a `table`'s rows."""
-    collected = _collect(entries, (Column,), "ui.columns()")
+    collected = _collect(entries, (Column,))
     if not collected:
-        message = "ui.columns() needs at least one column"
+        message = "Provide at least one column"
         raise ValueError(message)
     return Columns(collected)
 
@@ -144,7 +144,7 @@ def table(
     """Compare rows against the same column labels, such as builds by size and speed."""
     return Table(
         columns,
-        _collect(rows, (TableRow,), "ui.table()"),
+        _collect(rows, (TableRow,)),
         key,
         display,
         flexibility,

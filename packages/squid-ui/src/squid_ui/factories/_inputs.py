@@ -33,27 +33,20 @@ plain inference over an overload ladder, and for the one case it does not catch.
 """
 
 
-def _reject(value: object, origin: str, index: int) -> NoReturn:
+def _reject(value: object, location: str, expected: str) -> NoReturn:
+    actual = "True" if value is True else type(value).__name__
+    message = f"Expected {expected} at {location}, got {actual}."
     if value is True:
-        detail = (
-            "True is not content; `cond and node` evaluates to the node or to the condition, "
-            "so only None and False can stand for an omitted child"
-        )
-    elif isinstance(value, str | Text | Template):
-        # Only collection factories reject text; container children promote it to a Paragraph.
-        detail = "text is not an entry here; build one with the matching factory"
+        message += " Use None or False to omit an entry."
     elif isinstance(value, Mapping):
-        detail = f"a mapping is not content; unpack what you meant, e.g. {origin[:-1]}*mapping.values())"
-    elif isinstance(value, Iterable):
-        detail = f"a {type(value).__name__} is not content; unpack it, e.g. {origin[:-1]}*entries)"
-    else:
-        detail = f"{type(value).__name__} is not content"
-    message = f"{origin} argument {index}: {detail}"
+        message += " To pass the values, unpack them with *mapping.values()."
+    elif isinstance(value, Iterable) and not isinstance(value, str | Text | Template):
+        message += " Unpack the entries with *entries."
     raise TypeError(message)
 
 
 def _children[RenderTargetT = RenderTarget, ContextT = object](
-    values: tuple[ChildLike[RenderTargetT, ContextT], ...], origin: str
+    values: tuple[ChildLike[RenderTargetT, ContextT], ...], *, parameter: str = "children"
 ) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
     collected: list[LayoutNode[RenderTargetT, ContextT]] = []
     for index, value in enumerate(values):
@@ -66,11 +59,11 @@ def _children[RenderTargetT = RenderTarget, ContextT = object](
         elif is_layout_node(value):
             collected.append(value)
         else:
-            _reject(value, origin, index)
+            _reject(value, f"{parameter}[{index}]", "a layout node or text")
     return tuple(collected)
 
 
-def _collect[ItemT](values: Iterable[Conditional[ItemT]], kinds: tuple[type, ...], origin: str) -> tuple[ItemT, ...]:
+def _collect[ItemT](values: Iterable[Conditional[ItemT]], kinds: tuple[type, ...]) -> tuple[ItemT, ...]:
     """Drop omitted entries and reject anything that is not one of `kinds`.
 
     `kinds` is the erased runtime table, not `type[ItemT]`: a generic entry such as `Item`
@@ -84,5 +77,5 @@ def _collect[ItemT](values: Iterable[Conditional[ItemT]], kinds: tuple[type, ...
         if isinstance(value, kinds):
             collected.append(value)
         else:
-            _reject(value, origin, index)
+            _reject(value, f"index {index}", " or ".join(kind.__name__ for kind in kinds))
     return tuple(collected)
