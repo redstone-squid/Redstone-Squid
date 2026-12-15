@@ -77,6 +77,9 @@ class BrowseSession[ItemT](Reactive):
         initial: Batch[ItemT] | None = None,
         initial_position: Position | None = None,
     ) -> None:
+        if initial is not None and initial_position is not None:
+            message = "initial already supplies a position, omit initial_position"
+            raise ValueError(message)
         self.pagination = pagination or pages.auto()
         self.displayed = pages.ReadingPosition()
         self._validate_source(source)
@@ -224,17 +227,21 @@ class BrowseSession[ItemT](Reactive):
         self.go_to_page(max(1, self.total_pages))
 
     def refresh(self) -> None:
+        """Fetch current data even if an earlier read of the same page is still running."""
         current = self.snapshot
         if current is None:
             # Until the first batch arrives, the request owns the starting position.
-            if self._request is not None and self._request.movement in ("refresh", "seek"):
-                self.retry()
-            else:
-                self._start(_Request(None, "refresh"))
-            return
-        target = current.anchor if self.displayed.sequence <= current.sequence else None
-        target = current.focus or target or self._anchor()
-        self._start(_Request(current, "refresh", target=target))
+            pending = self._request
+            request = (
+                replace(pending, movement="refresh", sequence=next(navigation_sequence))
+                if pending is not None and pending.movement in ("refresh", "seek")
+                else _Request(None, "refresh")
+            )
+        else:
+            target = current.anchor if self.displayed.sequence <= current.sequence else None
+            target = current.focus or target or self._anchor()
+            request = _Request(current, "refresh", target=target)
+        self._start(request)
 
     def go_to_page(self, page: int, *, size: int | None = None) -> None:
         """Request a one-based page, optionally changing the group size in the same fetch."""
@@ -367,7 +374,7 @@ class BrowseSession[ItemT](Reactive):
             batch = self.source.window(request.position or ORIGIN, self.page_size, numbered=self.numbered)
             self.replace(batch)
             return
-        if self.busy and self._request == request and request.movement != "reveal":
+        if request.movement in ("previous", "next", "seek") and self.busy and self._request == request:
             return
         with transaction() as tx:
             loader = self._loader(request.size)
@@ -447,7 +454,7 @@ class _Request[ItemT]:
                     break
         if target is not None and target not in loaded.keys:
             # An insertion or deletion may have pushed the anchor onto another page.
-            found = await self._locate(loader, target)
+            found = await self._refind(loader, target, loaded)
             if found is not None:
                 loaded = found
             elif current is not None:
@@ -474,6 +481,36 @@ class _Request[ItemT]:
         # The source may have changed again between locating and fetching.
         return loaded if loaded is not None and key in loaded.keys else None
 
+    async def _refind(
+        self, loader: BatchLoader[ItemT], key: str, fetched: LoadedBatch[ItemT]
+    ) -> LoadedBatch[ItemT] | None:
+        """Recover a missing row without scanning the collection."""
+        source = loader.source
+        caps = source.capabilities
+        total = fetched.batch.item_count if caps.count is CountPrecision.EXACT else None
+        if total == 0:
+            return None
+        if isinstance(source, Locatable):
+            return await self._locate(loader, key)
+        if self.base is None or not caps.jumpable or not (loader.numbered or caps.fixed_groups):
+            return None
+
+        # Without a locator, check the old page and the one a prefix insertion
+        # or deletion would move this row to. Never repeat the read just made.
+        previous = self.base.loaded
+        offsets = [previous.position.offset // loader.fetch_size * loader.fetch_size]
+        old_total = previous.batch.item_count
+        if old_total is not None and total is not None:
+            shifted = max(0, previous.position.offset + previous.keys.index(key) + total - old_total)
+            offsets.append(shifted // loader.fetch_size * loader.fetch_size)
+        for offset in dict.fromkeys(offsets):
+            if offset == fetched.position.offset or (total is not None and offset >= total):
+                continue
+            candidate = await loader.load(Position(offset=offset))
+            if candidate is not None and key in candidate.keys:
+                return candidate
+        return None
+
     async def _neighbor(
         self,
         loader: BatchLoader[ItemT],
@@ -487,6 +524,7 @@ class _Request[ItemT]:
         part = -1 if backward else 0
         seen = {current.position}
         batch = current.batch
+        reconciled = False
         while (address := batch.previous if backward else batch.next) is not None:
             if address in seen or len(seen) > 32:
                 msg = "source navigation repeated an address or exceeded 32 empty batches"
@@ -501,23 +539,42 @@ class _Request[ItemT]:
                 continue
             if focus is None:
                 return BrowseSnapshot(loaded, part=part, sequence=self.sequence)
-            keys = loaded.keys
-            if focus in keys:
-                index = keys.index(focus) + (-1 if backward else 1)
-                if not 0 <= index < len(keys):
-                    following = batch.previous if backward else batch.next
-                    if following is not None:
-                        continue
-                    return BrowseSnapshot(loaded, focus, notice="end", sequence=self.sequence)
-            elif (loader.numbered or capabilities.fixed_groups) and loaded.position.offset != address.offset:
-                # The group disappeared. Reconnect to the focused detail if it moved.
-                found = await self._locate(loader, focus)
-                if found is not None:
-                    return BrowseSnapshot(found, focus, sequence=self.sequence)
-                return BrowseSnapshot(loaded, notice="removed", sequence=self.sequence)
-            else:
-                index = -1 if backward else 0
-            return BrowseSnapshot(loaded, keys[index], part=part, sequence=self.sequence)
+            cached = None
+            if (
+                not reconciled
+                and (loader.numbered or capabilities.fixed_groups)
+                and focus not in loaded.keys
+                and (
+                    loaded.position.offset != address.offset
+                    or (capabilities.count is CountPrecision.EXACT and batch.item_count != current.batch.item_count)
+                    or not set(current.keys).isdisjoint(loaded.keys)
+                )
+            ):
+                # A still-valid page number can now begin several rows beyond
+                # the intended neighbor. Step from the focused identity instead.
+                found = await self._refind(loader, focus, loaded)
+                if found is None:
+                    return BrowseSnapshot(loaded, notice="removed", sequence=self.sequence)
+                cached, loaded = loaded, found
+                batch = loaded.batch
+                seen = {loaded.position}
+                reconciled = True
+
+            if focus not in loaded.keys:
+                return BrowseSnapshot(loaded, loaded.keys[-1 if backward else 0], part=part, sequence=self.sequence)
+            index = loaded.keys.index(focus) + (-1 if backward else 1)
+            if 0 <= index < len(loaded.keys):
+                return BrowseSnapshot(loaded, loaded.keys[index], part=part, sequence=self.sequence)
+            following = batch.previous if backward else batch.next
+            if following is None:
+                return BrowseSnapshot(loaded, focus, notice="end", sequence=self.sequence)
+            if (
+                cached is not None
+                and following.offset == cached.position.offset
+                and cached.batch.item_count == batch.item_count
+            ):
+                return BrowseSnapshot(cached, cached.keys[-1 if backward else 0], part=part, sequence=self.sequence)
+            reconciled = True
         return None
 
 

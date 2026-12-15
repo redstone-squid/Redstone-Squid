@@ -5715,7 +5715,7 @@ ui-chrome-continue = Continue
 
 ui-chrome-end-of-entries = No more entries in this direction.
 
-ui-chrome-entry-removed = That item is no longer in these results.
+ui-chrome-entry-removed = Could not find that item.
 
 ui-chrome-full = Full
 

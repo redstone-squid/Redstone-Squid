@@ -267,7 +267,7 @@ CHROME = ui.chrome.Chrome(
     loading=tr(t"ui-chrome-loading = Loading…"),
     load_failed=tr(t"ui-chrome-load-failed = Could not load entries."),
     retry=tr(t"bot-submission-search-view-retry = Retry"),
-    entry_removed=tr(t"ui-chrome-entry-removed = That item is no longer in these results."),
+    entry_removed=tr(t"ui-chrome-entry-removed = Could not find that item."),
     end_of_entries=tr(t"ui-chrome-end-of-entries = No more entries in this direction."),
     decided=lambda label: md_tr(t"bot-ui-you-chose = You chose {label}."),
     add=tr(t"bot-ui-add = Add"),

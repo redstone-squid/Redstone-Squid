@@ -221,7 +221,7 @@ class Chrome:
     loading: TextLike = "Loading…"
     load_failed: TextLike = "Could not load entries."
     retry: TextLike = "Retry"
-    entry_removed: TextLike = "That item is no longer in these results."
+    entry_removed: TextLike = "Could not find that item."
     end_of_entries: TextLike = "No more entries in this direction."
     decided: Callable[[TextLike], TextLike] = _default_decided
     add: TextLike = "Add"
