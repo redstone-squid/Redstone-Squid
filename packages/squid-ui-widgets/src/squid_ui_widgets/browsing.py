@@ -98,15 +98,21 @@ class BrowseSession[ItemT](Reactive):
     def controls(self, *, key: str, chronology: Chronology | None = None) -> BrowseControls[ItemT]:
         """Bind actions and pagination to this render's revision and host labels."""
         return BrowseControls(
-            self,
-            require_key(key, name="BrowseControls.key"),
-            ui.use(ui.chrome.current, default=ui.chrome.default),
-            self.revision,
-            self.snapshot,
-            self.focused_item,
-            self.operation,
-            self.pagination.controls or ui.use(nav.factory, default=nav.auto),
-            chronology,
+            session=self,
+            key=require_key(key, name="BrowseControls.key"),
+            chrome=ui.use(ui.chrome.current, default=ui.chrome.default),
+            revision=self.revision,
+            snapshot=self.snapshot,
+            focused_item=self.focused_item,
+            capabilities=self.capabilities,
+            page_size=self.page_size,
+            displayed=self.displayed,
+            can_step_back=self.can_step(-1),
+            can_step_forward=self.can_step(1),
+            _operation=self.operation,
+            _status=self.operation.status if self.operation is not None else None,
+            _factory=self.pagination.controls or ui.use(nav.factory, default=nav.auto),
+            _chronology=chronology,
         )
 
     @computed

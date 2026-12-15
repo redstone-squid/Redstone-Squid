@@ -6,7 +6,7 @@ from enum import StrEnum
 from functools import partial
 from typing import TYPE_CHECKING, cast
 
-from squid_reactivity.operations import Failed, OperationExecution, Pending
+from squid_reactivity.operations import Failed, OperationExecution, OperationStatus, Pending
 from squid_ui import pages
 from squid_ui.authoring.adaptations import Truncated
 from squid_ui.authoring.semantic import Action, Actions, Choice, List, ListItem, Note, Paragraph
@@ -142,7 +142,7 @@ class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderT
             await self.session.operation
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class BrowseControls[ItemT]:
     """Navigation for one displayed batch. Build with BrowseSession.controls during render."""
 
@@ -152,7 +152,13 @@ class BrowseControls[ItemT]:
     revision: int
     snapshot: BrowseSnapshot[ItemT] | None
     focused_item: ItemT | None
+    capabilities: SourceCapabilities
+    page_size: int
+    displayed: pages.ReadingPosition
+    can_step_back: bool
+    can_step_forward: bool
     _operation: OperationExecution[None, None] | None
+    _status: OperationStatus[None, None] | None
     _factory: NavFactory
     _chronology: Chronology | None
 
@@ -200,23 +206,22 @@ class BrowseControls[ItemT]:
             return ()
         previous, following = step_labels(self.chrome, self._chronology)
         return (
-            action(previous, self.previous_item, key=f"{self.key}.item-previous", available=self.session.can_step(-1)),
-            action(following, self.next_item, key=f"{self.key}.item-next", available=self.session.can_step(1)),
+            action(previous, self.previous_item, key=f"{self.key}.item-previous", available=self.can_step_back),
+            action(following, self.next_item, key=f"{self.key}.item-next", available=self.can_step_forward),
         )
 
     def footer(self) -> tuple[Note, ...]:
         """Report counts only when the pagination policy and source support them."""
-        session = self.session
-        if not session.pagination.footer or self.snapshot is None:
+        if not self.session.pagination.footer or self.snapshot is None:
             return ()
-        text = batch_footer(self.chrome, session.capabilities, self.snapshot.loaded, session.page_size)
+        text = batch_footer(self.chrome, self.capabilities, self.snapshot.loaded, self.page_size)
         return (note(text),) if text is not None else ()
 
     def feedback(
         self, copy: LoadingCopy = DEFAULT_LOADING_COPY, *, quiet_refresh: bool = False
     ) -> tuple[Note | Actions, ...]:
         """Give a new request priority over notices from the last accepted batch."""
-        status = None if self._operation is None else self._operation.status
+        status = self._status
         current = self.snapshot
         if isinstance(status, Failed):
             return (
@@ -244,9 +249,9 @@ class BrowseControls[ItemT]:
     async def retry(self, _event: ActionEvent) -> None:
         """Retry only the request that failed on this display."""
         if (
-            self._operation is not None
+            isinstance(self._status, Failed)
+            and self._operation is not None
             and self._operation is self.session.operation
-            and isinstance(self._operation.status, Failed)
         ):
             self.session.retry(revision=self.revision)
 
@@ -282,9 +287,9 @@ class BrowseControls[ItemT]:
         chrome = self.chrome
         state = source_navigation_state(
             snapshot.loaded,
-            session.capabilities,
+            self.capabilities,
             key=self.key,
-            fetch_size=session.page_size,
+            fetch_size=self.page_size,
             chrome=chrome,
             chronology=self._chronology,
         )
@@ -296,7 +301,7 @@ class BrowseControls[ItemT]:
         size = (
             fetch_size_button(
                 self.key,
-                session.page_size,
+                self.page_size,
                 self._resize,
                 maximum=session.pagination.maximum,
                 chrome=chrome,
@@ -308,7 +313,7 @@ class BrowseControls[ItemT]:
             state,
             partial(self._move, "previous"),
             partial(self._move, "next"),
-            self._seek if session.numbered else None,
+            self._seek if self.capabilities.jumpable else None,
             chrome=chrome,
             fetch_size=size,
             on_configure=self._configure,
@@ -318,7 +323,7 @@ class BrowseControls[ItemT]:
             anchor=element_ref(item_kind, snapshot.anchor) if snapshot.anchor else "",
             revision=self.revision,
             sequence=snapshot.sequence,
-            displayed=session.displayed,
+            displayed=self.displayed,
             controls=SourceControls(self._factory, context),
         )
 
