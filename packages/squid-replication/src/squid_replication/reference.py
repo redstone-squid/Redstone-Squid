@@ -1,7 +1,7 @@
 """Deterministic operation-log backend for counter and tagged-set conformance tests."""
 
 import json
-from collections.abc import Collection, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any, Literal, cast
 
@@ -237,14 +237,26 @@ class ReferenceEngine:
     def snapshot(self) -> ReplicatedSnapshot:
         return _snapshot(self._operations.values())
 
-    def apply(self, prepared: PreparedReferenceUpdate) -> None:
-        # Checked before anything is recorded, so a rejected update leaves the log untouched.
-        for operation in prepared.operations:
-            existing = self._operations.get(operation.identity)
-            if existing is not None and existing != operation:
-                message = f"replicated operation identity {operation.identity.encode()!r} was reused"
+    def _checked_operations(
+        self, operations: Iterable[ReferenceOperation], *, history: bool = False
+    ) -> tuple[ReferenceOperation, ...]:
+        """Coalesce replayed updates, rejecting conflicts before anything is applied."""
+        batch: dict[OperationId, ReferenceOperation] = {}
+        for operation in operations:
+            identity = operation.identity
+            if history and identity in batch:
+                # A repeated increment in a token would apply its inverse twice.
+                message = f"replicated history token repeats operation {identity.encode()!r}"
                 raise ValueError(message)
-        for operation in prepared.operations:
+            existing = batch.get(identity) or self._operations.get(identity)
+            if existing is not None and existing != operation:
+                message = f"replicated operation identity {identity.encode()!r} was reused"
+                raise ValueError(message)
+            batch[identity] = operation
+        return tuple(batch.values())
+
+    def apply(self, prepared: PreparedReferenceUpdate) -> None:
+        for operation in self._checked_operations(prepared.operations):
             self._operations.setdefault(operation.identity, operation)
             if operation.identity.replica == self.replica_id:
                 # A restarted replica must advance past its old IDs; reusing one would make
@@ -327,17 +339,9 @@ class ReferenceEngine:
         if envelope.kind != kind:
             message = "replicated update has the wrong backend or schema"
             raise ValueError(message)
-        operations: list[ReferenceOperation] = []
-        identities: dict[OperationId, ReferenceOperation] = {}
-        for item in envelope.operations:
-            operation = item.to_operation()
-            existing = identities.get(operation.identity) or self._operations.get(operation.identity)
-            if existing is not None and existing != operation:
-                message = f"replicated operation identity {operation.identity.encode()!r} was reused"
-                raise ValueError(message)
-            identities[operation.identity] = operation
-            operations.append(operation)
-        return tuple(operations)
+        return self._checked_operations(
+            (item.to_operation() for item in envelope.operations), history=kind == "history-token"
+        )
 
     def _encode_envelope(
         self, kind: Literal["update", "history-token"], operations: tuple[ReferenceOperation, ...]
