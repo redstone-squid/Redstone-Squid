@@ -1,6 +1,7 @@
 # Context and plugins in Squid UI
 
-Read a dependency with `ui.use(source)`. The owner decides how to supply it.
+Read a dependency with `ui.use(source)` in render. In a handler,
+`event.use(plugin)` reads a plugin installed by the control’s owner or an ancestor.
 
 A browser already has a navigation session. It shares that session during
 render. A workspace can instead install a plugin to construct a clipboard
@@ -9,7 +10,8 @@ once and share it for the workspace's lifetime.
 | | Navigation | Clipboard |
 | --- | --- | --- |
 | Owner | `ui.provide(nav.current, session)` | `self.install(Clipboard, Notices)` |
-| Reader | `ui.use(nav.current)` | `ui.use(Clipboard)` |
+| Render | `ui.use(nav.current)` | `ui.use(Clipboard)` |
+| Handler | Capture the session during render | `event.use(Clipboard)` |
 | Instance can change when | The browser renders again | A different workspace supplies it |
 | Who manages its lifetime | The original owner | The installing component |
 
@@ -96,20 +98,17 @@ class Toolbar(ui.Component):
     def __init__(self, text: str) -> None:
         self.text = text
 
+    async def copy(self, event: ui.PressEvent) -> None:
+        event.use(Clipboard).copy(self.text)
+
     @override
     def render(self) -> ui.LayoutNode:
-        target = ui.use(Clipboard)
-        text = self.text
-
-        async def copy(event: ui.PressEvent) -> None:
-            target.copy(text)
-
-        return ui.stack(ui.paragraph(text), ui.action_row(ui.action("Copy", copy, key="copy")))
+        return ui.stack(ui.paragraph(self.text), ui.action_row(ui.action("Copy", self.copy, key="copy")))
 ```
 
-**Bind the action during render.** A toolbar can appear in two workspaces.
-Each placement captures its clipboard and displayed text. Storing the
-clipboard on the toolbar would let the last render win.
+A toolbar can appear in two workspaces. Each press uses the clipboard
+of the workspace containing that button. Storing a clipboard on the
+toolbar would let the last render win.
 
 ## Rules for resolving a value
 
@@ -141,7 +140,7 @@ clipboard on the toolbar would let the last render win.
    both locally to change that relationship. Pass shared clients explicitly
    into construction when they outlive a workspace.
 
-The [runtime](../../packages/squid-ui/src/squid_ui/runtime/context.py)
+The [runtime](../../packages/squid-ui/src/squid_ui/_context.py)
 restores the previous scope on exit. A copied Python context cannot extend
 the render's lifetime. Inline components can only read values so they cannot
 change a sibling's context. Replacing an installation invalidates cached
@@ -162,33 +161,28 @@ delivery activates services once. Removing the last placement cancels them.
 Remounting the same owner keeps model state and waits for prior cleanup before
 starting fresh runs.
 
-## Proposed handler lookup
+## Handler lookup
 
-`event.use(Notices)` would let a named handler access a plugin without
-writing a closure. Keep `ui.use` limited to construction and render.
-Start with installed plugins. Continue capturing displayed values and
-ordinary context in render, where a component can read an inherited value
-before providing a different one to its children.
+The [planner](../../packages/squid-ui/src/squid_ui/planning/composition.py)
+tracks which component produced each control. A root button named
+`left.other` still belongs to the root when a sibling is keyed `left`.
+The [interaction scope](../../packages/squid-ui/src/squid_ui/interactions/scope.py)
+binds that placement and its installed models to the action. It also
+resolves `event.reveal(ref)` relative to the control after a successful commit.
 
-Two cases rule out looking up plugins from the current placement at press time.
+A handler keeps the same model references across an await, even if a new
+workspace replaces its ancestor. The next accepted press uses the delivered
+binding. A discarded redraw leaves that binding unchanged. A reference
+doesn't prolong a managed service's run.
 
-- A root button named `left.other` beside a child keyed `left` resolves to
-  the child through [for_key](../../packages/squid-ui/src/squid_ui/_placements.py).
-  The [semantic graph](../../packages/squid-ui/src/squid_ui/planning/semantic_capture.py)
-  identifies the root correctly. Carry that owner through planning.
-- Replacing a workspace can preserve the toolbar instance and its path.
-  An action already waiting on I/O must keep the original workspace's
-  plugins across the await. The next accepted press uses the new binding.
+Recast events share the original invocation. Lookup expires when the
+handler exits. A form submission gets a fresh invocation using its form's
+binding. Ad hoc forms keep the binding that opened them. A Discord child
+screen returns its result to a fresh action on the parent screen.
 
-Capture the installation references with the control's binding during
-planning. Publish them together on delivery. A discarded redraw leaves
-both untouched. Keep existing stale-action checks and use the accepted
-binding after a rebase. Capturing a reference does not keep a service running.
-
-A temporary prototype verified these cases for planned Discord buttons.
-Before shipping, cover grouped controls, cached plans, event recasts, forms
-and test helpers that call handlers directly. End lookup when the handler
-returns, including in copied task contexts.
+Capture ordinary context and any displayed value that must stay fixed
+during render. A component can read an inherited key and then provide
+a different value to its children, so that key has no single handler value.
 
 ## Design choices
 

@@ -86,14 +86,13 @@ import squid_ui as sl
 class CounterModel(sl.Reactive):
     count: int = sl.state(0)
 
-    async def increment(self, event: sl.PressEvent) -> None:
-        self.count += 1
-
 
 class AddButton(sl.Component):
+    async def increment(self, event: sl.PressEvent) -> None:
+        event.use(CounterModel).count += 1
+
     def render(self) -> sl.LayoutNode:
-        increment = sl.use(CounterModel).increment
-        return sl.action_row(sl.action("Add", increment, key="add"))
+        return sl.action_row(sl.action("Add", self.increment, key="add"))
 
 
 class Panel(sl.Component):
@@ -105,9 +104,15 @@ class Panel(sl.Component):
         return sl.stack(sl.paragraph(str(sl.use(CounterModel).count)), self.button)
 ```
 
-Each panel owns its counter. A button reads the nearest counter during
-render and captures its bound method for the press. The same button instance
-can appear under two panels with different counters.
+Each panel owns its counter. The panel reads it with `sl.use(CounterModel)`
+during render. The handler uses `event.use(CounterModel)` to update the
+counter for the button that was pressed. The same button instance can appear
+under two panels with different counters.
+
+`event.use` accepts installed plugins while the handler runs. A missing
+plugin raises `LookupError`. The binding keeps the same models across an
+`await`. Use `event.reveal(ref)` to navigate from the same placement once
+the action commits.
 
 Call `install` once during setup with all the classes or zero-argument
 functions for that owner. A factory can read another installed value with
