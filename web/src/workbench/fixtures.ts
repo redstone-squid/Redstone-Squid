@@ -466,13 +466,19 @@ const nineteenToTwenty = {
   through_newest: false,
 };
 const release1204 = { version_id: 4, major: 1, minor: 20, patch: 4 };
+/** A title's name, as the catalogue names a record: its family narrowed by its restrictions. */
+export const irisName = (restrictions: string[]) =>
+  restrictions.length === 0
+    ? m.storySmallestIris()
+    : `${m.storySmallestIris()} (${restrictions.join(", ")})`;
+
 const irisTitle = (
   record_id: number,
   restrictions: string[],
   scope: Partial<BuildTitle>,
 ): BuildTitle => ({
   record_id,
-  catalogue_name: fixtureName(m.storySmallestIris()),
+  catalogue_name: fixtureName(irisName(restrictions)),
   family: fixtureName(m.storySmallestIris()),
   restrictions,
   edition: "Java",

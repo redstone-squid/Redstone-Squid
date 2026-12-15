@@ -10,13 +10,13 @@ import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
 import { buildName, buildShareImage, recordDestination } from "@/features/catalogue/presentation";
 import type { PublicRecordSummary } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
-import { formatList } from "@/locales/format";
 import {
   buildDetailScenarios,
   buildFixtures,
   recordDetail,
   recordDetailScenarios,
   recordFixtures,
+  irisName,
 } from "@/workbench/fixtures";
 
 const java = (minor: number, patch: number) =>
@@ -703,7 +703,7 @@ describe("build category links", () => {
 });
 
 describe("build records", () => {
-  it("names a lone record in full and lists a family's records by restrictions", () => {
+  it("names each record in full, a family's under when they were held", () => {
     const { door } = buildDetailScenarios();
     render(BuildDetailPage, { build: door });
     const records = screen.getByRole("region", { name: m.buildRecords() });
@@ -713,12 +713,14 @@ describe("build records", () => {
     expect(within(records).getByText(m.recordFamilyNow())).toBeInTheDocument();
     expect(
       within(records).getByRole("link", {
-        name: formatList([m.storyNoSlime(), m.storyNoObservers()]),
+        name: irisName([m.storyNoSlime(), m.storyNoObservers()]),
       }),
     ).toBeInTheDocument();
     // A record held only in older releases links to the newest of them.
     expect(
-      within(records).getByRole("link", { name: m.storyNoSlime() }).getAttribute("href"),
+      within(records)
+        .getByRole("link", { name: irisName([m.storyNoSlime()]) })
+        .getAttribute("href"),
     ).toMatch(/\?version=4$/);
     expect(within(records).getByText(m.recordFormer())).toBeInTheDocument();
   });
