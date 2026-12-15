@@ -1,0 +1,157 @@
+import type { BuildKind, CategorySearch, SetMatchMode } from "@/generated/types.gen";
+import { type QueryState, integer, oneOf, repeated, trimmedText } from "@/navigation/query";
+
+/** Build kinds in tab order. */
+export const BUILD_KINDS = [
+  "door",
+  "entrance",
+  "extender",
+  "utility",
+] as const satisfies readonly BuildKind[];
+
+/** Door types in choice order. */
+export const DOOR_TYPES = ["Door", "Skydoor", "Trapdoor"] as const;
+type DoorType = (typeof DOOR_TYPES)[number];
+
+/** Extender directions in choice order. */
+export const EXTENDER_DIRECTIONS = [
+  "Horizontal",
+  "Upward",
+  "Downward",
+] as const satisfies readonly NonNullable<CategorySearch["extender_direction"]>[];
+type ExtenderDirection = (typeof EXTENDER_DIRECTIONS)[number];
+
+const SIZE = ["width", "height", "depth", "volume"] as const;
+const EXTENDER_SIZE = ["length", ...SIZE] as const;
+const ENTRANCE_SPEED = ["opening_time", "closing_time"] as const;
+const EXTENDER_SPEED = ["extension_time", "retraction_time"] as const;
+const MEASUREMENTS = [...EXTENDER_SIZE, ...ENTRANCE_SPEED, ...EXTENDER_SPEED] as const;
+export type Measurement = (typeof MEASUREMENTS)[number];
+export type Bound = `${Measurement}_${"min" | "max"}`;
+export const boundsFor = (measures: readonly Measurement[]): Bound[] =>
+  measures.flatMap((m) => [`${m}_min`, `${m}_max`] as const);
+export function measurementsFor(kind: BuildKind | "all") {
+  const speed =
+    kind === "all"
+      ? [...ENTRANCE_SPEED, ...EXTENDER_SPEED]
+      : kind === "extender"
+        ? EXTENDER_SPEED
+        : kind === "utility"
+          ? []
+          : ENTRANCE_SPEED;
+  return { size: kind === "extender" ? EXTENDER_SIZE : SIZE, speed };
+}
+const bounds = boundsFor(MEASUREMENTS);
+const boundFields = Object.fromEntries(bounds.map((key) => [key, integer])) as Record<
+  Bound,
+  typeof integer
+>;
+export type CatalogueFilters = {
+  /** The door opening expression to list, such as `3x3`; empty for any, and for other kinds. */
+  opening: string;
+  /** The door type to list; null for any, and always null for other kinds. */
+  doorType: DoorType | null;
+  /** The extender direction to list; null for any, and always null for other kinds. */
+  direction: ExtenderDirection | null;
+  patterns: string[];
+  patternMatch: SetMatchMode;
+  /**
+   * Restriction slugs. Under `any` and `all` a stronger tier also matches; `exact` with none
+   * chosen lists only unrestricted ones.
+   */
+  restrictions: string[];
+  restrictionMatch: SetMatchMode;
+  /** Other tag slugs, such as showcase labels, every one of which a record must have. */
+  tags: string[];
+  /** Creator name IDs on the same build. */
+  creators: string[];
+  creatorMatch: SetMatchMode;
+  measurements: Partial<Record<Bound, number>>;
+};
+
+/** Whether `state` narrows the listing beyond its kind and scope. */
+export function hasFilters(state: CatalogueFilters): boolean {
+  return (
+    Object.keys(state.measurements).length > 0 ||
+    state.opening !== "" ||
+    state.doorType !== null ||
+    state.direction !== null ||
+    state.patterns.length > 0 ||
+    state.restrictionMatch === "exact" ||
+    state.restrictions.length > 0 ||
+    state.tags.length > 0 ||
+    state.creators.length > 0
+  );
+}
+
+const filters = {
+  ...boundFields,
+  opening: trimmedText,
+  door_type: oneOf(DOOR_TYPES),
+  direction: oneOf(EXTENDER_DIRECTIONS),
+  pattern: repeated,
+  pattern_match: oneOf(["all", "exact"]),
+  restriction: repeated,
+  restriction_match: oneOf(["any", "exact"]),
+  tag: repeated,
+  creator: repeatedIds,
+  creator_match: oneOf(["all", "exact"]),
+} as const;
+
+export const filterFields = { ...filters, q: trimmedText };
+
+/** Clear the catalogue filters while keeping the search and listing preferences. */
+export const NO_FILTERS = Object.fromEntries(
+  Object.keys(filters).map((field) => [field, null]),
+) as Record<keyof typeof filters, null>;
+
+function repeatedIds(params: URLSearchParams, key: string): readonly string[] {
+  return repeated(params, key).filter((value) => /^[1-9]\d{0,8}$/.test(value));
+}
+
+export function readCatalogueFilters(
+  query: QueryState<typeof filterFields>,
+  kind: BuildKind | "all" | null,
+): CatalogueFilters {
+  const { size, speed } = measurementsFor(kind ?? "all");
+  const measurements: CatalogueFilters["measurements"] = {};
+  for (const bound of boundsFor([...size, ...speed])) {
+    const value = query[bound];
+    if (value !== undefined && value >= 0) measurements[bound] = value;
+  }
+  return {
+    measurements,
+    opening: kind === "door" ? query.opening : "",
+    doorType: kind === "door" ? (query.door_type ?? null) : null,
+    direction: kind === "extender" ? (query.direction ?? null) : null,
+    patterns: [...new Set(query.pattern)],
+    patternMatch: query.pattern_match ?? "any",
+    restrictions: [...new Set(query.restriction)],
+    restrictionMatch: query.restriction_match ?? "all",
+    tags: [...new Set(query.tag)],
+    creators: [...new Set(query.creator)],
+    creatorMatch: query.creator_match ?? "any",
+  };
+}
+
+export function catalogueFilterQuery(state: CatalogueFilters) {
+  return {
+    ...state.measurements,
+    opening: state.opening === "" ? undefined : state.opening,
+    door_orientation: state.doorType === null ? undefined : [state.doorType],
+    extender_direction: state.direction === null ? undefined : [state.direction],
+    tag_slug: state.tags.length > 0 ? state.tags : undefined,
+    pattern_slug: state.patterns.length > 0 ? state.patterns : undefined,
+    pattern_match:
+      state.patterns.length > 0 && state.patternMatch !== "any" ? state.patternMatch : undefined,
+    restriction_slug: state.restrictions.length > 0 ? state.restrictions : undefined,
+    restriction_match:
+      (state.restrictions.length > 0 || state.restrictionMatch === "exact") &&
+      state.restrictionMatch !== "all"
+        ? state.restrictionMatch
+        : undefined,
+    creator_name_id: state.creators.length > 0 ? state.creators.map(Number) : undefined,
+    creator_match:
+      state.creators.length > 0 && state.creatorMatch !== "any" ? state.creatorMatch : undefined,
+  };
+}

@@ -659,21 +659,6 @@ export function buildsClearFilters(locale: Locale = getLocale()): string {
   }
 }
 
-/** Remove { $filter } */
-export function buildsRemoveFilter(
-  args: { filter: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return "Remove " + formatValue(locale, args.filter);
-    case "zh-CN":
-      return "移除 " + formatValue(locale, args.filter);
-    case "en-XA":
-      return "[" + "Ŕéɱöṽé " + formatValue(locale, args.filter) + "···]";
-  }
-}
-
 /** Any edition */
 export function buildsScopeAny(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -745,18 +730,6 @@ export function buildsLastPage(args: { last: number }, locale: Locale = getLocal
       return "前往第 " + formatNumber(locale, args.last) + " 页";
     case "en-XA":
       return "[" + "Ĝö ţö þåĝé " + formatNumber(locale, args.last) + "·····]";
-  }
-}
-
-/** Apply */
-export function buildsApply(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Apply";
-    case "zh-CN":
-      return "应用";
-    case "en-XA":
-      return "[" + "Åþþļý" + "··]";
   }
 }
 

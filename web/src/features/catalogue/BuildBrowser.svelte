@@ -24,7 +24,7 @@
     type BuildsState,
     type BuildView,
   } from "./builds-route";
-  import { BUILD_KINDS, hasFilters, NO_FILTERS } from "./records-route";
+  import { BUILD_KINDS, hasFilters, NO_FILTERS } from "./catalogue-filters";
 
   /**
    * Builds to browse: kind tabs, the `filters` bar (`BuildFilters`), then the count, order and

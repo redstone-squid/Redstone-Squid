@@ -18,12 +18,11 @@
   import ResultsToolbar from "@/ui/patterns/ResultsToolbar.svelte";
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
   import RecordSeriesCards from "./RecordSeriesCards.svelte";
+  import { hasFilters, NO_FILTERS } from "./catalogue-filters";
   import {
     RECORD_KINDS,
     RECORD_SORTS,
     CRITERION_COLUMNS,
-    hasFilters,
-    NO_FILTERS,
     RECORD_VIEWS,
     recordsRoute,
     type RecordsSort,

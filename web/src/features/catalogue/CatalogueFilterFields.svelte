@@ -41,7 +41,7 @@
     type Bound,
     hasFilters,
     NO_FILTERS,
-  } from "./records-route";
+  } from "./catalogue-filters";
 
   type Props = {
     url: URL;
@@ -111,7 +111,7 @@
   ): ChoiceOption[] => [
     ...chosen
       .filter((value) => !list.some((option) => option.value === value))
-      .map((value) => ({ value, label: unknown ?? value })),
+      .map((value) => ({ value, label: unknown ?? names.get(value) ?? value })),
     ...list.map((option) => ({
       value: option.value,
       label: option.name,
@@ -476,6 +476,8 @@
     </FilterPanel>
   </FilterButton>
 {/each}
-{#if !builds && hasFilters(filters)}
-  <Link href={go(NO_FILTERS)} variant="standalone">{m.recordsClearFilters()}</Link>
+{#if hasFilters(filters) || (builds && url.searchParams.has("q"))}
+  <Link href={go(builds ? { ...NO_FILTERS, q: null } : NO_FILTERS)} variant="standalone"
+    >{builds ? m.buildsClearFilters() : m.recordsClearFilters()}</Link
+  >
 {/if}
