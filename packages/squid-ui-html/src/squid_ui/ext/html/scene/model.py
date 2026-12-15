@@ -84,6 +84,7 @@ class HtmlAttributeName(StrEnum):
     ARIA_DISABLED = "aria-disabled"
     ALT = "alt"
     TITLE = "title"
+    TABINDEX = "tabindex"
     FOR = "for"
     TYPE = "type"
     NAME = "name"

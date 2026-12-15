@@ -4,16 +4,18 @@ from squid_i18n import tree
 from squid_ui.ext.html import scene
 
 
-def html_text(nodes: tuple[tree.Node, ...]) -> scene.HtmlNode:
-    children = tuple(child for node in nodes for child in _html_nodes(node))
+def html_text(nodes: tuple[tree.Node, ...], *, in_link: bool = False) -> scene.HtmlNode:
+    children = tuple(child for node in nodes for child in _html_nodes(node, in_link=in_link))
     if len(children) == 1:
         return children[0]
     return scene.HtmlElement(scene.HtmlTag.SPAN, children)
 
 
-def _html_nodes(node: tree.Node) -> tuple[scene.HtmlNode, ...]:
+def _html_nodes(node: tree.Node, *, in_link: bool) -> tuple[scene.HtmlNode, ...]:
     attrs = dict(node.attrs)
-    children = tuple(child for item in node.children for child in _html_nodes(item))
+    children = tuple(
+        child for item in node.children for child in _html_nodes(item, in_link=in_link or node.kind == "link")
+    )
     match node.kind:
         case "inline" | "sequence":
             return children
@@ -32,6 +34,9 @@ def _html_nodes(node: tree.Node) -> tuple[scene.HtmlNode, ...]:
                 ),
             )
         case "link":
+            if in_link:
+                # A nested anchor would close the enclosing link in the browser.
+                return children
             title = attrs.get("title")
             attributes = () if title is None else (scene.HtmlAttribute(scene.HtmlAttributeName.TITLE, title),)
             return (

@@ -130,13 +130,13 @@ class HtmlCompositionRules[RenderTargetT]:
             if part.offer.interaction:
                 interactions.update(part.offer.occurrence.sources)
 
-            def text(nodes: tuple[tree.Node, ...]) -> scene.HtmlNode:
+            def text(nodes: tuple[tree.Node, ...], *, in_link: bool = False) -> scene.HtmlNode:
                 if not _inline_supported(nodes, context):
                     violations.append(
                         UnsupportedCapability(part.offer.occurrence.identity, "HTML block or entity text")
                     )
                     return scene.HtmlText("")
-                result = html_text(nodes)
+                result = html_text(nodes, in_link=in_link)
                 texts.extend(_text_leaves(result))
                 return result
 
@@ -384,13 +384,10 @@ class HtmlCompositionRules[RenderTargetT]:
                         scene.HtmlElement(
                             scene.HtmlTag.IMG,
                             (),
-                            attributes=(
-                                scene.HtmlAttribute(scene.HtmlAttributeName.ALT, media.description),
-                                *(
-                                    (scene.HtmlAttribute(scene.HtmlAttributeName.CLASS, "squid-spoiler"),)
-                                    if media.spoiler
-                                    else ()
-                                ),
+                            attributes=_attributes(
+                                (scene.HtmlAttributeName.ALT, media.description),
+                                (scene.HtmlAttributeName.CLASS, "squid-spoiler" if media.spoiler else None),
+                                (scene.HtmlAttributeName.TABINDEX, 0 if media.spoiler else None),
                             ),
                             url=scene.HtmlUrlRef(media.source) if isinstance(media.source, str) else None,
                             asset=scene.HtmlAssetRef(asset.key, asset.name, asset.media_type)
@@ -401,13 +398,17 @@ class HtmlCompositionRules[RenderTargetT]:
                 case DownloadRealization() as download:
                     asset = download.asset
                     uses.append(SharedUse.attachment(asset))
-                    label = download.label or (tree.literal(asset.name),)
+                    visible = "".join(map(tree.plain, download.label)).strip()
+                    label = download.label if visible else (tree.literal(asset.name),)
+                    accessible = f"{visible} ({asset.name})" if visible and asset.name not in visible else None
                     link = scene.HtmlElement(
                         scene.HtmlTag.A,
-                        (text(label),),
-                        attributes=(
-                            scene.HtmlAttribute(scene.HtmlAttributeName.DOWNLOAD, asset.name),
-                            scene.HtmlAttribute(
+                        (text(label, in_link=True),),
+                        attributes=_attributes(
+                            (scene.HtmlAttributeName.DOWNLOAD, asset.name),
+                            (scene.HtmlAttributeName.ARIA_LABEL, accessible),
+                            (scene.HtmlAttributeName.TABINDEX, 0 if download.spoiler else None),
+                            (
                                 scene.HtmlAttributeName.CLASS,
                                 "squid-download squid-spoiler" if download.spoiler else "squid-download",
                             ),
