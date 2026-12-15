@@ -105,7 +105,7 @@
         labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
       />
     </Layout>
-  {:else if !queryError}
+  {:else if queryError === undefined}
     <EmptyState
       size="page"
       icon={Search}
