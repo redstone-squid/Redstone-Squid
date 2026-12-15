@@ -182,6 +182,48 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                     violations.append(UnsupportedCapability(identity, "rich Slack text"))
                 return value
 
+            def sections(sequence: TextSequenceRealization) -> None:
+                pending = [sequence]
+                while pending:
+                    sequence = pending.pop()
+                    items = sequence.display_items
+                    nodes = (
+                        *tuple(
+                            node
+                            for index, item in enumerate(items)
+                            for node in (
+                                tree.literal((sequence.separator if index else sequence.prefix) + item.prefix),
+                                *item.nodes,
+                            )
+                        ),
+                        tree.literal(sequence.suffix),
+                        *((tree.literal("\n"), *sequence.notice) if sequence.notice else ()),
+                    )
+                    plain = _plain(nodes)
+                    rendered = plain if plain is not None else _mrkdwn(nodes)
+                    # A menu of 100 valid options can exceed a single section.
+                    # Split only between rows, preserving markup within each one.
+                    if (
+                        (rendered is None or len(rendered) > limits.components.section_text)
+                        and sequence.separator == "\n"
+                        and len(items) > 1
+                    ):
+                        context.work.consume()
+                        middle = len(items) // 2
+                        pending.append(replace(sequence, items=items[middle:], prefix=""))
+                        pending.append(replace(sequence, items=items[:middle], suffix="", notice=()))
+                    elif rendered is None:
+                        violations.append(
+                            UnsupportedCapability(identity, "Slack text has no lossless mrkdwn representation")
+                        )
+                    elif rendered:
+                        kind = scene.SlackTextKind.PLAIN if plain is not None else scene.SlackTextKind.MARKDOWN
+                        emit(
+                            scene.SlackSection(
+                                scene.SlackText(rendered, kind, emoji=False if plain is not None else None)
+                            )
+                        )
+
             match part.offer.payload:
                 case ControlRealization() as control:
                     if (
@@ -248,16 +290,7 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                     emit(scene.SlackActions((selector,)))
                 case SelectRealization(node=control, summaries=summaries):
                     if summaries is not None:
-                        nodes = tuple(
-                            node
-                            for index, summary in enumerate(summaries)
-                            for node in ((tree.literal("\n"),) if index else ()) + summary.nodes
-                        )
-                        overview = _mrkdwn(nodes)
-                        if overview is None:
-                            violations.append(UnsupportedCapability(identity, "Slack item summary text"))
-                            overview = ""
-                        emit(scene.SlackSection(scene.SlackText(overview, scene.SlackTextKind.MARKDOWN)))
+                        sections(TextSequenceRealization(summaries))
                     if control.disabled:
                         violations.append(UnsupportedCapability(identity, "disabled Slack select"))
                     options = tuple(
@@ -286,43 +319,7 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                     for child in part.children:
                         visit(child)
                 case TextSequenceRealization() as sequence:
-                    nodes = (
-                        *tuple(
-                            node
-                            for index, item in enumerate(sequence.display_items)
-                            for node in (
-                                tree.literal(
-                                    (
-                                        sequence.separator
-                                        if index and not item.continuation
-                                        else sequence.prefix
-                                        if not index
-                                        else ""
-                                    )
-                                    + item.prefix
-                                ),
-                                *item.nodes,
-                            )
-                        ),
-                        tree.literal(sequence.suffix),
-                        *((tree.literal("\n"), *sequence.notice) if sequence.notice else ()),
-                    )
-                    plain = _plain(nodes)
-                    rendered = plain if plain is not None else _mrkdwn(nodes)
-                    if rendered is None:
-                        violations.append(
-                            UnsupportedCapability(identity, "Slack text has no lossless mrkdwn representation")
-                        )
-                    elif rendered:
-                        emit(
-                            scene.SlackSection(
-                                scene.SlackText(
-                                    rendered,
-                                    scene.SlackTextKind.PLAIN if plain is not None else scene.SlackTextKind.MARKDOWN,
-                                    emoji=False if plain is not None else None,
-                                )
-                            )
-                        )
+                    sections(sequence)
                     for child in part.children:
                         visit(child)
                 case TimeRealization() as time:
