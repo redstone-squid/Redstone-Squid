@@ -256,8 +256,18 @@ class MessageRootScheduler(Scheduler):
         async def finish(finished: AnyMessageRoot) -> None:
             subscriptions.close()
 
+        def unfollow() -> None:
+            # Drop this registration now, even on a long-lived root. A finish
+            # already in progress has its own snapshot and close is idempotent.
+            if (current := message_root_ref()) is not None:
+                for index, hook in enumerate(current._hooks.finish):
+                    if hook is finish:
+                        del current._hooks.finish[index]
+                        break
+            subscriptions.close()
+
         message_root.on_finish(finish)
-        return subscriptions.close
+        return unfollow
 
     async def run(self) -> None:
         """Own refresh and expiry workers until host cancellation ends them."""
