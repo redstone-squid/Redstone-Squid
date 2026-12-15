@@ -17,7 +17,10 @@ from squid_reactivity.transactions import Transaction, TransactionCommit, Transa
 from squid_ui.content.text import TextLike, discord_text, resolve_text, strong
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord.acknowledgement import defer_once
+from squid_ui.ext.discord.conformance import conform
 from squid_ui.ext.discord.form_planning import DiscordFormPlan
+from squid_ui.ext.discord.limits import V2Limits
+from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.modal import build_form_modal, render_form_modal
 from squid_ui.interactions import ActionEvent, ActionMode, Visibility
 from squid_ui.interactions.forms import FieldError, FormField, FormIssue, FormLike, FormSpec, SubmitHandler
@@ -181,10 +184,11 @@ class ActionResponder:
         view = discord.ui.LayoutView(timeout=300)
         view.add_item(discord.ui.TextDisplay("\n".join(lines)))
         view.add_item(discord.ui.ActionRow(retry))
-        if self.interaction.response.is_done():
-            await self.interaction.followup.send(view=view, ephemeral=True)
-        else:
-            await self.interaction.response.send_message(view=view, ephemeral=True)
+        # Validation feedback always uses a V2 view, even on a classic mount.
+        limits = root.limits if isinstance(root.limits, V2Limits) else V2Limits(components=root.limits.components)
+        conform(view, strict=root.strict, limits=limits)
+        destination = deliver.respond_to(self.interaction, ephemeral=True, adapter=root.target.adapter)
+        await destination(MessagePayload.components_v2(view))
 
     async def redirect(self, url: str) -> None:
         await self.notice(url)
