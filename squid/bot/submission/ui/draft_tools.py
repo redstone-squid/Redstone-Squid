@@ -1,18 +1,16 @@
-"""Advisory checks and tools for the editable draft overview."""
+"""Schematic checks and file tools for the draft editor."""
 
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
+from squid.bot.submission import draft
 from squid.core.i18n import tr
 from squid_ui.content.text import TextLike
 
 if TYPE_CHECKING:
     from squid.bot.submission.ui.drafts import DraftWorkspace
-
-draft_checks = sl.ExtensionPoint[Callable[[], Iterable[TextLike]]]("draft checks")
-draft_file_tools = sl.ExtensionPoint[Callable[[], Iterable[sd.ScreenNode]]]("draft file tools")
 
 
 class DraftSchematics:
@@ -20,8 +18,8 @@ class DraftSchematics:
 
     def __init__(self, workspace: DraftWorkspace) -> None:
         self.workspace = workspace
-        sl.contribute(draft_checks, self.checks)
-        sl.contribute(draft_file_tools, self.tools)
+        sl.contribute(draft.checks, self.checks)
+        sl.contribute(draft.file_tools, self.tools)
 
     def checks(self) -> Iterator[TextLike]:
         ws = self.workspace

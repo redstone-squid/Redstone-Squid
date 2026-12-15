@@ -41,10 +41,10 @@ from squid.bot.accounts.identity import ensure_account
 from squid.bot.chrome import CHROME
 from squid.bot.edit_controller import EditController
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
-from squid.bot.submission import draft_intake
+from squid.bot.submission import draft, draft_intake
 from squid.bot.submission.build_card import BuildCard, CardRenderer
 from squid.bot.submission.ui import controls as build_controls
-from squid.bot.submission.ui.draft_tools import DraftSchematics, draft_checks, draft_file_tools
+from squid.bot.submission.ui.draft_tools import DraftSchematics
 from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
 from squid.bot.submission.ui.impact import RecordImpact
 from squid.bot.submission.ui.sections import (
@@ -666,8 +666,8 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
     def __init__(self, workspace: DraftWorkspace) -> None:
         self.session_id: UUID | None = None
         super().__init__(workspace)
-        self.contribute(draft_checks, self._proof_checks)
-        self.contribute(draft_checks, self._door_checks)
+        self.contribute(draft.checks, self._proof_checks)
+        self.contribute(draft.checks, self._door_checks)
         self.impact = partial(RecordImpact, self.open_tool, self._record_preview)
         self.install(partial(DraftSchematics, workspace), self.impact)
 
@@ -820,7 +820,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 key="draft-files",
             ).unbreakable()
         ]
-        for tools in sl.use(draft_file_tools):
+        for tools in sl.use(draft.file_tools):
             files.extend(tools())
         children: list[Any] = [
             sl.paginated(*sections, sl.stack(*files).unbreakable(), key="draft-sections", title=""),
@@ -871,7 +871,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             footer = tr(t"draft-editor-owner-submits = Ready. Only the draft's owner can submit it.")
         else:
             footer = tr(t"draft-editor-ready = Ready to submit.")
-        checks = [line for check in sl.use(draft_checks) for line in check()]
+        checks = [line for check in sl.use(draft.checks) for line in check()]
         children.extend(
             (
                 sl.paragraph(Text.join("\n", (*checks, footer))),

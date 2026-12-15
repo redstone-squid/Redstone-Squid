@@ -5,9 +5,9 @@ what the reader gets.
 
 | | Borrowed context | Installed plugin | Extension point |
 | --- | --- | --- | --- |
-| Owner | `ui.provide(nav.current, session)` | `self.install(Clipboard, Notices)` | `self.contribute(checks, check_date)` |
-| Render | `ui.use(nav.current)` | `ui.use(Clipboard)` | `ui.use(checks)` |
-| Handler | Capture the session in render | `event.use(Clipboard)` | `event.use(checks)` |
+| Owner | `ui.provide(nav.current, session)` | `self.install(Clipboard, Notices)` | `self.contribute(draft.checks, check_date)` |
+| Render | `ui.use(nav.current)` | `ui.use(Clipboard)` | `ui.use(draft.checks)` |
+| Handler | Capture the session in render | `event.use(Clipboard)` | `event.use(draft.checks)` |
 | Nested owners | Nearest value | Nearest instance | All contributions, outermost first |
 
 Keep a field on one component as `state`. Pass a shared model directly when
@@ -107,20 +107,21 @@ toolbar would let the last render win.
 
 ## Contributing to a screen
 
-The [build card](../../squid/bot/catalogue/browse.py) always shows shortcuts
-such as [schematic tools](../../squid/bot/catalogue/schematics/tools.py).
-On approved builds it waits for **More** before reading `build_actions`,
+Group points in the module for the feature that receives contributions.
+The [build card](../../squid/bot/catalogue/browse.py) places
+[`build.shortcuts`](../../squid/bot/catalogue/build.py) first in the action
+row and `build.sections` below the controls. On approved builds it waits
+for **More** before reading `build.actions`,
 so [BuildLineage](../../squid/bot/submission/ui/lineage.py) can skip the
 successor query until then. [BuildReview](../../squid/bot/catalogue/build_review.py)
-contributes actions and owns the confirmation. The card reads
-`sl.use(self.review).decision` to show that prompt in place of its controls.
+owns the confirmation that replaces the controls during review.
 
-The [draft editor](../../squid/bot/submission/ui/drafts.py) collects checks
-and file tools from [DraftSchematics](../../squid/bot/submission/ui/draft_tools.py).
-It also installs [RecordImpact](../../squid/bot/submission/ui/impact.py),
-as does the [saved build editor](../../squid/bot/submission/ui/build_edit.py).
-Each editor places `sl.use(self.impact).action` in its own row and supplies
-the function that loads its current answers.
+[DraftSchematics](../../squid/bot/submission/ui/draft_tools.py) contributes
+to [`draft.checks` and `draft.file_tools`](../../squid/bot/submission/draft.py).
+The [draft editor](../../squid/bot/submission/ui/drafts.py) and
+[saved build editor](../../squid/bot/submission/ui/build_edit.py) both install
+[RecordImpact](../../squid/bot/submission/ui/impact.py). Each places
+`sl.use(self.impact).action` in its own row and supplies its own preview loader.
 
 Declare each point once. A component can call `self.contribute(point, value)`
 during setup even if it installs no plugins. A plugin factory calls
