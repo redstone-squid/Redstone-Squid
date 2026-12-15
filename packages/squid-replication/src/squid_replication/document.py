@@ -312,6 +312,7 @@ class ReplicatedDocument(VersionSource):
         super().__init__()
         self.document_id = document_id
         self.engine = engine
+        self._owner: weakref.ReferenceType[Replica] | None = None
         self.closed = False
         self._snapshot: ReplicatedSnapshot | None = None
         self._listeners: set[Callable[[ReplicatedSnapshot], None]] = set()
@@ -567,8 +568,12 @@ class ReplicatedDocument(VersionSource):
             raise ReactiveConflictError(detail, "replicated history changed after inverse planning")
 
     def close(self) -> None:
-        """Reject future document operations and clear subscriptions and transport buffers."""
+        """Release this document and retire its ID for the rest of the replica's lifetime."""
         self.closed = True
+        if self._owner is not None:
+            owner, self._owner = self._owner(), None
+            if owner is not None:
+                owner._documents[self.document_id] = None
         self._snapshot = None
         self._listeners.clear()
         self._clear_version_subscribers()
@@ -651,7 +656,8 @@ class Replica:
     def __init__(self, replica_id: str, *, backend: ReplicationBackend) -> None:
         self.replica_id = replica_id
         self.backend = backend
-        self._documents: dict[str, ReplicatedDocument] = {}
+        # A retired ID cannot start a second operation clock on the same peer.
+        self._documents: dict[str, ReplicatedDocument | None] = {}
         self.closed = False
 
     def open(self, document_id: str) -> ReplicatedDocument:
@@ -659,19 +665,26 @@ class Replica:
         if self.closed:
             message = "replicated scope is closed"
             raise ReplicaClosedError(message)
-        document = self._documents.get(document_id)
-        if document is None:
+        if document_id not in self._documents:
             engine = self.backend.open_engine(self.replica_id, document_id)
-            document = self._documents[document_id] = ReplicatedDocument(document_id, engine)
+            document = ReplicatedDocument(document_id, engine)
+            document._owner = weakref.ref(self)
+            self._documents[document_id] = document
+            return document
+        document = self._documents[document_id]
+        if document is None:
+            message = f"document {document_id!r} is closed; restore its checkpoint in a new replica"
+            raise ReplicaClosedError(message)
         return document
 
     @property
     def active_documents(self) -> tuple[str, ...]:
         """Return the document identities whose authority this scope still owns."""
-        return tuple(self._documents)
+        return tuple(name for name, document in self._documents.items() if document is not None)
 
     def close(self) -> None:
         for document in self._documents.values():
-            document.close()
+            if document is not None:
+                document.close()
         self._documents.clear()
         self.closed = True
