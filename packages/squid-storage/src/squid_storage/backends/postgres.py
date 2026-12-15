@@ -420,34 +420,29 @@ class PostgresScopedStore(_PostgresStore):
     async def get[S: Hashable, V](self, slot: Slot[S, V], scope: S, *, touch: bool = False) -> V | None:
         scope_key = _encode_scope(scope, self._scope_encoder)
         await self._initialize()
-        async with self.pool.acquire() as connection, connection.transaction():
-            row = await connection.fetchrow(
-                f"""
-                    SELECT payload, version, ttl_seconds
-                    FROM {self.table_name}
-                    WHERE slot_name = $1 AND scope_key = $2
-                      AND (expires_at IS NULL OR expires_at > clock_timestamp())
-                    {"FOR UPDATE" if touch else ""}
-                    """,
-                slot.name,
-                scope_key,
-            )
-            if row is None:
-                return None
-            ttl_seconds = row["ttl_seconds"]
-            if touch and ttl_seconds is not None:
-                slot.check_version(row["version"])
-                await connection.execute(
-                    f"""
+        query = f"""
+            SELECT payload, version, ttl_seconds IS NOT NULL AS expiring
+            FROM {self.table_name}
+            WHERE slot_name = $1 AND scope_key = $2
+              AND (expires_at IS NULL OR expires_at > clock_timestamp())
+            """
+        if touch:
+            async with self.pool.acquire() as connection, connection.transaction():
+                row = await connection.fetchrow(f"{query} FOR UPDATE", slot.name, scope_key)
+                if row is not None and row["expiring"]:
+                    slot.check_version(row["version"])
+                    await connection.execute(
+                        f"""
                         UPDATE {self.table_name}
-                        SET expires_at = clock_timestamp() + ($3 * INTERVAL '1 second')
+                        SET expires_at = clock_timestamp() + (ttl_seconds * INTERVAL '1 second')
                         WHERE slot_name = $1 AND scope_key = $2
                         """,
-                    slot.name,
-                    scope_key,
-                    float(ttl_seconds),
-                )
-        return slot.decode(str(row["payload"]), int(row["version"]))
+                        slot.name,
+                        scope_key,
+                    )
+        else:
+            row = await self.pool.fetchrow(query, slot.name, scope_key)
+        return None if row is None else slot.decode(str(row["payload"]), int(row["version"]))
 
     async def put[S: Hashable, V](
         self,
@@ -461,54 +456,48 @@ class PostgresScopedStore(_PostgresStore):
         payload = slot.encode(value)
         ttl_seconds = slot.ttl_seconds(ttl)
         await self._initialize()
-        async with self.pool.acquire() as connection, connection.transaction():
-            written = await connection.fetchval(
-                f"""
-                INSERT INTO {self.table_name} AS live
-                    (slot_name, scope_key, payload, version, ttl_seconds, expires_at)
-                VALUES (
-                    $1, $2, $3, $4, $5,
-                    CASE WHEN $5::double precision IS NULL THEN NULL
-                         ELSE clock_timestamp() + ($5 * INTERVAL '1 second') END
-                )
-                ON CONFLICT(slot_name, scope_key) DO UPDATE SET
-                    payload = excluded.payload,
-                    version = excluded.version,
-                    ttl_seconds = excluded.ttl_seconds,
-                    expires_at = excluded.expires_at
-                WHERE live.version <= excluded.version OR live.expires_at <= clock_timestamp()
-                RETURNING TRUE
-                """,
-                slot.name,
-                scope_key,
-                payload,
-                slot.version,
-                ttl_seconds,
+        written = await self.pool.fetchval(
+            f"""
+            INSERT INTO {self.table_name} AS live
+                (slot_name, scope_key, payload, version, ttl_seconds, expires_at)
+            VALUES (
+                $1, $2, $3, $4, $5,
+                CASE WHEN $5::double precision IS NULL THEN NULL
+                     ELSE clock_timestamp() + ($5 * INTERVAL '1 second') END
             )
-            if not written:
-                raise SlotVersionError.newer(slot)
+            ON CONFLICT(slot_name, scope_key) DO UPDATE SET
+                payload = excluded.payload,
+                version = excluded.version,
+                ttl_seconds = excluded.ttl_seconds,
+                expires_at = excluded.expires_at
+            WHERE live.version <= excluded.version OR live.expires_at <= clock_timestamp()
+            RETURNING TRUE
+            """,
+            slot.name,
+            scope_key,
+            payload,
+            slot.version,
+            ttl_seconds,
+        )
+        if not written:
+            raise SlotVersionError.newer(slot)
 
     async def delete[S: Hashable, V](self, slot: Slot[S, V], scope: S) -> bool:
         scope_key = _encode_scope(scope, self._scope_encoder)
         await self._initialize()
-        async with self.pool.acquire() as connection, connection.transaction():
-            result = await connection.execute(
-                f"DELETE FROM {self.table_name} WHERE slot_name = $1 AND scope_key = $2",
-                slot.name,
-                scope_key,
-            )
-        return result.endswith("1")
+        deleted = await self.pool.fetchval(
+            f"DELETE FROM {self.table_name} WHERE slot_name = $1 AND scope_key = $2 RETURNING TRUE",
+            slot.name,
+            scope_key,
+        )
+        return deleted is True
 
     async def purge(self) -> int:
         await self._initialize()
-        async with self.pool.acquire() as connection, connection.transaction():
-            result = await connection.execute(
-                f"DELETE FROM {self.table_name} WHERE expires_at IS NOT NULL AND expires_at <= clock_timestamp()"
-            )
-        try:
-            return int(result.rsplit(" ", 1)[-1])
-        except TypeError, ValueError:
-            return 0
+        status = await self.pool.execute(
+            f"DELETE FROM {self.table_name} WHERE expires_at IS NOT NULL AND expires_at <= clock_timestamp()"
+        )
+        return int(status.removeprefix("DELETE "))
 
     @override
     async def _create_schema(self, connection: Connection) -> None:
