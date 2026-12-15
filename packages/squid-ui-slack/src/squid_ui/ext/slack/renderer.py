@@ -61,6 +61,7 @@ from squid_ui.ext.slack.adapter import (
     require_slack_sdk_capability,
 )
 from squid_ui.ext.slack.audit import action_id
+from squid_ui.ext.slack.limits import SLACK_COMPONENT_LIMITS
 from squid_ui.ext.slack.surfaces import HomeSurface, MessageSurface, ModalSurface, SlackSurface
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AssetResolver, Renderer
@@ -120,7 +121,7 @@ class _Drawer:
         asset_resolver: AssetResolver | None,
     ) -> None:
         self.assets = scene.Asset.index_by_key(assets)
-        self._asset_urls: dict[scene.Asset, str] = {}
+        self._asset_urls: dict[str, str] = {}
         self.plan = plan
         self.asset_resolver = asset_resolver
 
@@ -382,15 +383,15 @@ class _Drawer:
     def resolve_asset(self, reference: scene.SlackAssetRef) -> str:
         """Resolve matching scene asset metadata to an absolute HTTPS URL.
 
-        Try the custom resolver first, then a StoredAsset in plan.resources. This checks
-        URL syntax only; the host must make the asset publicly reachable.
+        Try the custom resolver first, then a StoredAsset in plan.resources.
+        The host must make the asset publicly reachable.
         """
         metadata = self.assets.get(reference.key)
         if metadata is None or (metadata.name, metadata.media_type) != (reference.name, reference.media_type):
             message = f"Slack asset {reference.key!r} has no matching scene metadata"
             raise DrawInvariantError(message)
-        if metadata in self._asset_urls:
-            return self._asset_urls[metadata]
+        if (cached := self._asset_urls.get(reference.key)) is not None:
+            return cached
         resolved = self.asset_resolver(metadata) if self.asset_resolver is not None else None
         if resolved is None and self.plan is not None:
             resource = self.plan.asset(reference.key)
@@ -399,10 +400,13 @@ class _Drawer:
                     message = f"Slack asset {reference.key!r} does not match the supplied plan"
                     raise DrawInvariantError(message)
                 resolved = resource.source.reference
+        if resolved is not None and len(resolved) > SLACK_COMPONENT_LIMITS.url:
+            message = f"Slack asset {reference.key!r} URL exceeds {SLACK_COMPONENT_LIMITS.url} characters"
+            raise DrawInvariantError(message)
         if resolved is None or http_url(resolved, https_only=True) is None:
             message = f"Slack asset {reference.key!r} requires a public HTTPS URL from StoredAsset or asset_resolver"
             raise DrawInvariantError(message)
-        self._asset_urls[metadata] = resolved
+        self._asset_urls[reference.key] = resolved
         return resolved
 
 
