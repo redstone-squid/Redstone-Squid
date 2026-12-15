@@ -7,7 +7,7 @@ import hmac
 import uuid
 from dataclasses import dataclass
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 MAX_UPDATE_BYTES = 1_048_576
 # Loro checkpoints encode state, history, and native metadata together.
@@ -38,6 +38,9 @@ class _UpdateEnvelope(BaseModel):
         if payload_bytes > limit or routing_bytes > _MAX_ROUTING_BYTES:
             message = "replicated envelope exceeds the maximum encoded size"
             raise ValueError(message)
+
+
+_ENVELOPE = TypeAdapter(_UpdateEnvelope)
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,7 +100,7 @@ class ReplicationUpdate:
             source_replica=self.source_replica_id,
             update_id=self.update_id,
         )
-        encoded = envelope.model_dump_json(by_alias=True).encode()
+        encoded = _ENVELOPE.dump_json(envelope, by_alias=True)
         envelope.check_size(len(self.payload), len(encoded) - len(envelope.payload), envelope.origin_action)
         return encoded
 
@@ -106,11 +109,14 @@ class ReplicationUpdate:
         """Decode and verify an untrusted envelope before it reaches the commit gate."""
         # Bound JSON parsing before allocating the Base64 payload.
         limit = min(max_checkpoint_bytes, MAX_CHECKPOINT_BYTES)
-        if len(encoded) > _MAX_ROUTING_BYTES + 4 * ((limit + 2) // 3):
+        # The origin is inside the envelope. A smaller checkpoint budget
+        # must still admit a full-sized action at this stage.
+        largest = max(MAX_UPDATE_BYTES, limit)
+        if len(encoded) > _MAX_ROUTING_BYTES + 4 * ((largest + 2) // 3):
             message = "replicated envelope exceeds the maximum encoded size"
             raise ValueError(message)
         try:
-            envelope = _UpdateEnvelope.model_validate_json(encoded, strict=True)
+            envelope = _ENVELOPE.validate_json(encoded, strict=True)
         except ValidationError as error:
             errors = error.errors(include_input=False, include_url=False)
             if any(item["type"] == "json_invalid" for item in errors):
@@ -129,7 +135,7 @@ class ReplicationUpdate:
         expected = 3 * (size // 4) - padding
         envelope.check_size(expected, len(encoded) - size, envelope.origin_action, limit)
         try:
-            payload = base64.b64decode(envelope.payload, validate=True)
+            payload = binascii.a2b_base64(envelope.payload, strict_mode=True)
         except (binascii.Error, ValueError, TypeError) as error:
             message = "replicated envelope has invalid encoded identifiers or payload"
             raise ValueError(message) from error
