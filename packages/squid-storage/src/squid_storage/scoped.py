@@ -8,10 +8,25 @@ encode and decode at this boundary; they do not retain live application objects.
 
 import json
 import math
+import re
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any, Protocol, Self, runtime_checkable
+
+_INVALID_KEY = re.compile(r"[\0\ud800-\udfff]")
+
+
+def _key_text(value: object, label: str) -> str:
+    if not isinstance(value, str):
+        msg = f"{label} must be a string"
+        raise TypeError(msg)
+    # A str subclass can bind through its own SQL adapter in SQLite.
+    value = str.__str__(value)
+    if not value or _INVALID_KEY.search(value):
+        msg = f"{label} must be nonempty UTF-8 text without NUL characters"
+        raise ValueError(msg)
+    return value
 
 
 class StorageError(Exception):
@@ -56,9 +71,7 @@ class Slot[ScopeT: Hashable, ValueT]:
     version: int = 1
 
     def __post_init__(self) -> None:
-        if not isinstance(self.name, str) or not self.name:
-            msg = "slot name must be a non-empty string"
-            raise ValueError(msg)
+        object.__setattr__(self, "name", _key_text(self.name, "slot name"))
         if type(self.version) is not int or self.version < 1:
             msg = "slot version must be a positive integer"
             raise ValueError(msg)

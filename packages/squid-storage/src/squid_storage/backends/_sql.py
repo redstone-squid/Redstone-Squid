@@ -4,11 +4,12 @@ import math
 import re
 from collections.abc import Callable, Hashable
 
+from squid_storage.scoped import _key_text
+
 SESSION_SCHEMA_VERSION = 1
 SCOPED_SCHEMA_VERSION = 1
 SESSION_TABLE = "squid_sessions"
 SCOPED_TABLE = "squid_scoped_values"
-_INVALID_SQL_TEXT = re.compile(r"[\0\ud800-\udfff]")
 
 
 def _validate_table_name(table_name: str) -> str:
@@ -31,15 +32,7 @@ def _check_schema_version(raw: str, expected: int, table_name: str) -> None:
 
 def _encode_scope(scope: Hashable, encoder: Callable[[Hashable], str] | None) -> str:
     encoded = _default_scope_key(scope) if encoder is None else encoder(scope)
-    if not isinstance(encoded, str):
-        msg = "scope encoder must return a string"
-        raise TypeError(msg)
-    # SQLite can bind a str subclass through its own SQL adapter.
-    encoded = str.__str__(encoded)
-    if not encoded or _INVALID_SQL_TEXT.search(encoded):
-        msg = "encoded scope must be nonempty UTF-8 text without NUL characters"
-        raise ValueError(msg)
-    return encoded
+    return _key_text(encoded, "encoded scope")
 
 
 def _default_scope_key(scope: Hashable) -> str:

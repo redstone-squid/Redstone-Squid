@@ -32,10 +32,10 @@ bytes, integers, booleans and finite floats except negative zero. For mixed or c
 types, use canonical strings or a stable `scope_encoder` that preserves Python
 equality across all slots. For example, the default keys for `1` and `"int:1"` collide.
 
-Keys must be nonempty UTF-8 text without NUL characters. Keep them compact so
-the slot name and key fit together in a PostgreSQL index entry. If existing keys
-used a stable custom `repr`, pass `scope_encoder=repr` to preserve them. Changing
-the key format requires migrating the corresponding rows yourself.
+Slot names and encoded scopes must be nonempty UTF-8 text without NUL characters.
+Keep both compact enough to fit together in a PostgreSQL index entry.
+The encoder applies to every slot in the store. Use `scope_encoder=repr` only if
+all existing keys used a stable `repr`. Migrate rows whose key format changes.
 
 `await pool.retire(scope)` drains that model's writes and releases it from
 `PersistentStatePool`. The stored value remains available for the next load.
