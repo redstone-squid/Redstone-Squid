@@ -226,9 +226,12 @@ class CursorSource[ItemT]:
         raise NotImplementedError
 
     async def fetch(self, position: Position, fetch_size: int) -> Batch[ItemT]:
+        if fetch_size < 1:
+            message = "fetch_size must be positive"
+            raise ValueError(message)
         window = await self.read(position.anchor, fetch_size)
         return Batch(
-            position,
+            Position(position.anchor),
             window.items,
             previous=Position(window.previous) if window.previous is not None else None,
             next=Position(window.next) if window.next is not None else None,
@@ -251,9 +254,11 @@ class OffsetSource[ItemT]:
             raise ValueError(message)
         offset = max(0, position.offset) // fetch_size * fetch_size
         result = await self.read(offset, fetch_size)
-        if offset and offset >= result.total:
-            offset = max(0, (result.total - 1) // fetch_size * fetch_size)
+        if 0 < result.total <= offset:
+            offset = (result.total - 1) // fetch_size * fetch_size
             result = await self.read(offset, fetch_size)
+        if result.total == 0:
+            offset = 0
         return Batch(
             Position(offset=offset),
             result.items,
@@ -278,6 +283,9 @@ class ListSource[ItemT]:
         )
 
     async def locate(self, key: str, identity: Callable[[ItemT], str], size: int) -> Position | None:
+        if size < 1:
+            message = "size must be positive"
+            raise ValueError(message)
         for index, item in enumerate(self.items):
             if identity(item) == key:
                 return Position(offset=index // size * size)
