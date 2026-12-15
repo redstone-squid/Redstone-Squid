@@ -63,20 +63,21 @@ def select(node: scene.Select | scene.RoutedSelect | scene.EntitySelect) -> h.El
         ]
     multiple = node.max_values > 1
     clearable = not multiple and node.min_values == 0
+    placeholder = (node.placeholder or "").strip()
+    label = placeholder or source_text(default_chrome.multi_choice_select_options)
     prompt = None
-    if node.placeholder is not None or clearable:
-        prompt = h.option(value="", disabled=not clearable, selected=not multiple and not has_defaults)[
-            node.placeholder or source_text(default_chrome.unanswered)
-        ]
-    elif not has_defaults and not multiple:
-        # Without a placeholder the browser would select the first real option.
-        prompt = h.option(value="", disabled=True, selected=True, hidden=True)
+    if placeholder or clearable or (not has_defaults and not multiple):
+        # A real option can also have an empty value. Mark the prompt so
+        # preview hosts can tell clearing the selection from choosing it.
+        prompt = h.option(
+            value="", disabled=not clearable, selected=not multiple and not has_defaults, data_squid_prompt="true"
+        )[source_text(default_chrome.unanswered) if clearable and not placeholder else label]
     return h.select(
         class_="squid-select",
         **_binding(node),
         data_squid_min=node.min_values,
         data_squid_max=node.max_values,
-        aria_label=node.placeholder or (node.route_id if isinstance(node, scene.RoutedSelect) else node.action),
+        aria_label=label,
         multiple=multiple,
         disabled=node.disabled,
     )[prompt, options]

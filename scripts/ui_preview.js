@@ -63,8 +63,11 @@ function showModal(modal) {
     if (component.options) {
       input = document.createElement("select");
       input.multiple = component.type === 22 || component.max_values > 1;
-      if (!input.multiple)
-        input.add(new Option(component.placeholder || "Choose…", ""));
+      if (!input.multiple) {
+        const prompt = new Option(component.placeholder || "Choose…", "");
+        prompt.dataset.squidPrompt = "true";
+        input.add(prompt);
+      }
       for (const option of component.options) {
         input.add(
           new Option(option.label, option.value, false, option.default),
@@ -100,20 +103,21 @@ dialog.querySelector("form").onsubmit = (event) => {
   for (const input of fields.querySelectorAll("input,textarea,select")) {
     if (input.type === "checkbox") values[input.name] = input.checked;
     else if (input.tagName === "SELECT")
-      values[input.name] = Array.from(
-        input.selectedOptions,
-        (o) => o.value,
-      ).filter(Boolean);
+      values[input.name] = selectedValues(input);
     else values[input.name] = input.value;
   }
   send({ submit: frame.modal.custom_id, fields: values });
   dialog.close();
 };
 
-function choose(select) {
-  const values = Array.from(select.selectedOptions)
-    .filter((o) => !o.disabled)
+function selectedValues(select) {
+  return Array.from(select.selectedOptions)
+    .filter((o) => !o.disabled && !o.dataset.squidPrompt)
     .map((o) => o.value);
+}
+
+function choose(select) {
+  const values = selectedValues(select);
   const { squidAction, squidMin, squidMax } = select.dataset;
   if (values.length < Number(squidMin) || values.length > Number(squidMax)) {
     feedback.textContent = `Select ${squidMin}–${squidMax} options.`;
