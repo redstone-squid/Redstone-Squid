@@ -51,7 +51,7 @@ from slack_sdk.models.blocks import (
 )
 from slack_sdk.models.views import View
 
-from squid_ui.content.assets import StoredAsset
+from squid_ui.content.assets import StoredAsset, http_url
 from squid_ui.content.entity import ConversationType
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.slack import scene
@@ -61,7 +61,6 @@ from squid_ui.ext.slack.adapter import (
     SlackSdkProfile,
     require_slack_sdk_capability,
 )
-from squid_ui.ext.slack.audit import valid_url
 from squid_ui.ext.slack.surfaces import HomeSurface, MessageSurface, ModalSurface, SlackSurface
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AssetResolver, Renderer
@@ -418,7 +417,7 @@ class _Drawer:
             resource = self.plan.asset(reference.key)
             if resource is not None and isinstance(resource.source, StoredAsset):
                 resolved = resource.source.reference
-        if resolved is None or not valid_url(resolved, https_only=True):
+        if resolved is None or http_url(resolved, https_only=True) is None:
             message = f"Slack asset {reference.key!r} requires a public HTTPS URL from StoredAsset or asset_resolver"
             raise DrawInvariantError(message)
         return resolved

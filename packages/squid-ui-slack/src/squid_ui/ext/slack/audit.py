@@ -8,8 +8,8 @@ renderers refuse to draw one. The audit reports problems and repairs nothing.
 from collections.abc import Iterable
 from dataclasses import dataclass
 from html import escape
-from urllib.parse import urlsplit
 
+from squid_ui.content.assets import http_url
 from squid_ui.ext.slack import scene
 from squid_ui.ext.slack.limits import SlackLimits
 from squid_ui.selectors.tree import scene_children
@@ -40,18 +40,6 @@ class InvalidShape:
 
 
 type Problem = LimitExceeded | InvalidShape
-
-
-def valid_url(value: str, *, https_only: bool = False) -> bool:
-    """Check a Slack destination without fetching it."""
-    try:
-        parsed = urlsplit(value)
-        # urlsplit defers port validation until the attribute is read.
-        _ = parsed.port
-    except ValueError:
-        return False
-    schemes = ("https",) if https_only else ("http", "https")
-    return parsed.scheme in schemes and bool(parsed.hostname) and not any(char.isspace() for char in value)
 
 
 class BlockAudit:
@@ -104,7 +92,7 @@ class BlockAudit:
                     self.length("button.value", value.value, components.button_value)
                 if value.url is not None:
                     self.length("button.url", value.url, components.url)
-                    if not valid_url(value.url):
+                    if http_url(value.url) is None:
                         self.shape("Slack URL buttons require an absolute HTTP or HTTPS URL")
                 identifier = (
                     value.action.action
@@ -192,7 +180,7 @@ class BlockAudit:
                 self.element(element)
             case scene.SlackImage(image_url=url, alt_text=alt, title=title):
                 self.length("image.url", url, components.url)
-                if not valid_url(url, https_only=True):
+                if http_url(url, https_only=True) is None:
                     self.shape("Slack images require an absolute HTTPS URL")
                 self.length("image.alt_text", alt, components.image_text)
                 if title is not None:
@@ -208,7 +196,7 @@ class BlockAudit:
             case scene.SlackCard(title=title, description=description, actions=actions, image_url=url):
                 if url is not None:
                     self.length("card.image.url", url, components.url)
-                    if not valid_url(url, https_only=True):
+                    if http_url(url, https_only=True) is None:
                         self.shape("Slack card images require an absolute HTTPS URL")
                 if title is not None:
                     self.length("card.title", title.content, components.card_title)
