@@ -16,7 +16,7 @@ from squid_ui.factories import choice, heading, paragraph, stack, status
 from squid_ui.interactions.forms import Form, FormLike, FormSpec
 from squid_ui.planning.identity import stable_fingerprint
 from squid_ui_widgets._actions import MachineKeySegment, WindowSelection
-from squid_ui_widgets._option_window import OptionPages, OptionWindow
+from squid_ui_widgets._option_window import OptionWindow
 from squid_ui_widgets.drivers import ComponentDriver, FormValues, MachineControls, TransitionEvent
 
 
@@ -42,6 +42,7 @@ class CollectionState:
     page: int = 0
     # An outstanding edit must not overwrite newer values or a reused key.
     generation: int = 0
+    source_revision: str | int | None = None
 
     @cached_property
     def selected_index(self) -> int | None:
@@ -50,16 +51,18 @@ class CollectionState:
             return None
         return next((index for index, entry in enumerate(self.entries) if entry.key == self.selected), None)
 
-    @cached_property
+    @property
     def _entry_revision(self) -> str | None:
         if self.selected_index is None:
             return None
         # Restoring a draft can reuse both the numeric key and the generation.
-        return stable_fingerprint((self.entries[self.selected_index], self.generation))
+        return stable_fingerprint(
+            (self.entries[self.selected_index], self.selected_index, self.generation, self.source_revision)
+        )
 
     def entry_action(self, action: Literal["edit", "remove", "up", "down"]) -> str:
         """Bind an action to this selection, including across a frontend rebase."""
-        return action if self._entry_revision is None else f"{action}:{self._entry_revision}"
+        return f"{action}:{self._entry_revision or 'unselected'}"
 
 
 type CollectionChangeHandler = Callable[[TransitionEvent[CollectionState], tuple[FormValues, ...]], Awaitable[None]]
@@ -130,10 +133,13 @@ class CollectionEditor:
         """Expose an entry through a read-only mapping copy."""
         return MappingProxyType(dict(entry.values))
 
-    def initial_from(self, entries: Iterable[FormValues]) -> CollectionState:
-        """Build state from public values, rejecting empty or duplicate identities.
+    def initial_from(
+        self, entries: Iterable[FormValues], *, source_revision: str | int | None = None
+    ) -> CollectionState:
+        """Load immutable records with unique keys. Use errors to check cardinality.
 
-        Initial cardinality may violate the configured bounds; ``errors`` reports those issues.
+        Pass a new source_revision when reloading opaque application values
+        whose contents cannot be compared structurally.
         """
         collected: list[CollectionEntry] = []
         keys: set[str] = set()
@@ -146,7 +152,7 @@ class CollectionEditor:
                 raise ValueError(message)
             keys.add(key)
             collected.append(entry)
-        return CollectionState(tuple(collected))
+        return CollectionState(tuple(collected), source_revision=source_revision)
 
     def build_component(
         self,
@@ -188,8 +194,12 @@ class CollectionEditor:
         return str(ordinal)
 
     def _window(self, state: CollectionState, page: int | None = None) -> OptionWindow[CollectionEntry]:
-        options = OptionPages(state.entries, self.window_size, generation=state.generation)
-        return options.window(state.page if page is None else page)
+        page, pages = OptionWindow.bounds(len(state.entries), state.page if page is None else page, self.window_size)
+        start = page * self.window_size
+        visible = state.entries[start : start + self.window_size]
+        # Only displayed records can be selected. A reload can reuse their keys.
+        revision = stable_fingerprint((self.window_size, state.generation, state.source_revision, visible))
+        return OptionWindow(visible, page, pages, revision)
 
     def transition(
         self,
@@ -199,7 +209,7 @@ class CollectionEditor:
         values: tuple[str, ...] = (),
         submitted: FormValues | None = None,
     ) -> CollectionState:
-        """Apply a collection action without mutating the input state."""
+        """Apply an action. Bind row operations with state.entry_action before dispatch."""
         scope = WindowSelection.parse(action)
         if action == _Action.SELECT or scope is not None:
             window = self._window(state, None if scope is None else scope.page)
@@ -226,21 +236,21 @@ class CollectionEditor:
             return replace(state, page=max(0, min(page + delta, pages - 1)))
         selected_index = state.selected_index
         verb, scoped, revision = action.partition(":")
-        if scoped and revision != state._entry_revision:
+        if not scoped or selected_index is None or revision != state._entry_revision:
             return state
-        if verb == "edit" and scoped and submitted is not None and selected_index is not None:
+        if verb == "edit" and submitted is not None:
             entries = list(state.entries)
             current = entries[selected_index]
             merged = dict(current.values)
             merged.update(submitted)
             entries[selected_index] = replace(current, values=tuple(merged.items()))
             return replace(state, entries=tuple(entries), generation=state.generation + 1)
-        if verb == _Action.REMOVE and selected_index is not None and len(state.entries) > self.minimum:
+        if verb == _Action.REMOVE and len(state.entries) > self.minimum:
             entries = list(state.entries)
             del entries[selected_index]
             page, _ = OptionWindow.bounds(len(entries), state.page, self.window_size)
-            return CollectionState(tuple(entries), page=page, generation=state.generation + 1)
-        if verb in {_Action.UP, _Action.DOWN} and self.reorder and selected_index is not None:
+            return replace(state, entries=tuple(entries), selected=None, page=page, generation=state.generation + 1)
+        if verb in {_Action.UP, _Action.DOWN} and self.reorder:
             target = selected_index + (-1 if verb == _Action.UP else 1)
             if not 0 <= target < len(state.entries):
                 return state

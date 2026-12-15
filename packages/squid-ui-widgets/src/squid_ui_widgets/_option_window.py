@@ -20,10 +20,10 @@ class _Keyed(Protocol):
 class OptionPages[ItemT: _Keyed]:
     """Reuse an immutable set of available items and its revision across page turns."""
 
-    def __init__(self, available: tuple[ItemT, ...], per: int, *, generation: int = 0) -> None:
+    def __init__(self, available: tuple[ItemT, ...], per: int) -> None:
         self.available = available
         self.per = per
-        self.revision = content_fingerprint(chain((str(per), str(generation)), (item.key for item in available)))
+        self.revision = content_fingerprint(chain((str(per),), (item.key for item in available)))
 
     def window(self, page: int) -> OptionWindow[ItemT]:
         page, pages = OptionWindow.bounds(len(self.available), page, self.per)
@@ -35,9 +35,8 @@ class OptionPages[ItemT: _Keyed]:
 class OptionWindow[ItemT: _Keyed = Choice]:
     """One page of available choices and the scope of its replacement submission.
 
-    The revision covers the ordered available keys and window size. Labels may change
-    without invalidating a submission; membership, availability, and order may not.
-    This is a stale-input check, not authentication of a routed action.
+    The revision covers the choices the picker can change. Hosts must still
+    authenticate routed actions.
     """
 
     choices: tuple[ItemT, ...]

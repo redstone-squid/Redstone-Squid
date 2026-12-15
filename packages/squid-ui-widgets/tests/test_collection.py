@@ -61,7 +61,7 @@ def test_remove_and_add_are_gated_by_minimum_and_maximum() -> None:
     state = editor.initial_from(({"name": "Only"},))
     selected = editor.transition(state, "select", values=("1",))
 
-    assert editor.transition(selected, "remove") is selected
+    assert editor.transition(selected, selected.entry_action("remove")) is selected
     assert editor.transition(selected, "add", submitted={"name": "Extra"}) is selected
     assert editor.form_for(selected, "add") is None
 
@@ -76,8 +76,8 @@ def test_reorder_moves_the_selected_entry_up_and_down() -> None:
     state = editor.initial_from(({"name": "A"}, {"name": "B"}, {"name": "C"}))
     state = editor.transition(state, "select", values=("2",))
 
-    up = editor.transition(state, "up")
-    down = editor.transition(up, "down")
+    up = editor.transition(state, state.entry_action("up"))
+    down = editor.transition(up, up.entry_action("down"))
 
     assert [entry.key for entry in up.entries] == ["2", "1", "3"]
     assert down == state
@@ -138,7 +138,7 @@ def test_collection_reordering_rejects_an_old_window_submission() -> None:
     state = editor.initial_from({"name": str(index)} for index in range(4))
     state = editor.transition(state, "select", values=("1",))
     route = next(route for route in wt.routed(editor, state).routes if route.action.startswith("select_window:"))
-    reordered = editor.transition(state, "down")
+    reordered = editor.transition(state, state.entry_action("down"))
     assert editor.transition(reordered, route.action, values=("2",)) == reordered
 
 
@@ -147,7 +147,7 @@ def test_collection_removal_clamps_before_the_next_page_turn() -> None:
     state = editor.initial_from({"name": str(index)} for index in range(3))
     state = editor.transition(state, "page:next")
     state = editor.transition(state, "select", values=("3",))
-    removed = editor.transition(state, "remove")
+    removed = editor.transition(state, state.entry_action("remove"))
     assert removed.page == 0
     assert removed.selected is None
     assert len(removed.entries) == 2
