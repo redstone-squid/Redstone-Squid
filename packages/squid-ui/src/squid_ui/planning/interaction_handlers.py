@@ -68,7 +68,7 @@ class PresentForm[ContextT = object](_HandlerComposition):
 
     @override
     def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        spec = binder.form_spec(self.spec, self.key)
+        spec = binder.form_spec(self.spec)
         return replace(self, spec=spec) if spec is not self.spec else self
 
     async def __call__(self, event: PressEvent[ContextT]) -> None:

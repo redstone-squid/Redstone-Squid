@@ -80,7 +80,7 @@ async def test_failed_delivery_preserves_the_request_and_old_cursor(monkeypatch:
 async def test_rollback_discards_reveal_commands(cancel: bool) -> None:
     runtime = ComponentRuntime(Rows())
     runtime.commit(runtime.prepare())
-    scope = runtime.placements.for_key("reveal")
+    scope = runtime.placements.selected.get("$")
     assert scope is not None
     error = anyio.get_cancelled_exc_class() if cancel else ValueError
     with pytest.raises(error), scope.activate(), transaction() as tx:
@@ -113,7 +113,7 @@ async def test_older_candidate_does_not_consume_a_newer_request_for_the_same_tar
     root = MessageRoot(Rows(), access=Everyone(), timeout=None)
     message = sd.message_harness()
     await root.send(sd.delivered_to(message))
-    scope = root.runtime.placements.for_key("reveal")
+    scope = root.runtime.placements.selected.get("$")
     assert scope is not None
     reference = sl.ElementRef[object](sl.semantic.Action, ("row-2",))
     root.presentation.request_reveal(scope, reference)
@@ -259,7 +259,7 @@ async def test_reveal_can_certify_a_partial_destination() -> None:
 async def test_readonly_action_cannot_queue_a_reveal() -> None:
     runtime = ComponentRuntime(Rows())
     runtime.commit(runtime.prepare())
-    scope = runtime.placements.for_key("reveal")
+    scope = runtime.placements.selected.get("$")
     assert scope is not None
     with scope.activate(), readonly_transaction() as tx:
         event = PressEvent(Actor("reader"), RecordingResponder(), context=object(), _transaction=tx)

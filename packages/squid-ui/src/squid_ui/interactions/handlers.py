@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Self, cast, override
 
-from squid_ui._placements import PlacementScope, PlacementScopes
+from squid_ui._placements import PlacementScope
 from squid_ui.interactions import ActionBinding, ActionEvent
 
 if TYPE_CHECKING:
@@ -96,11 +96,10 @@ class _HandlerBinder:
     action and form bindings; backreferences retain the original object as before.
     """
 
-    def __init__(self, frontend: str, placements: PlacementScopes | None = None) -> None:
+    def __init__(self, frontend: str, scope: PlacementScope | None = None) -> None:
         self.frontend = frontend
-        self.placements = placements
+        self.scope = scope
         self._visited: dict[int, object] = {}
-        self._scoped_specs: dict[tuple[int, int], FormSpec[Any]] = {}
 
     def cached[T](self, source: T, resolve: Callable[[], T]) -> T:
         """Preserve sharing for one explicitly declared framework value."""
@@ -135,28 +134,16 @@ class _HandlerBinder:
             return self.cached(value, lambda: value._bind_handlers(self))
         return value
 
-    def _mapping[ValueT](self, values: Mapping[str, ValueT], bind: Callable[[ValueT], ValueT]) -> Mapping[str, ValueT]:
-        def resolve() -> Mapping[str, ValueT]:
-            mapped = {key: bind(value) for key, value in values.items()}
-            return mapped if any(mapped[key] is not value for key, value in values.items()) else values
-
-        return self.cached(values, resolve)
-
     def actions[EventT: ActionEvent[Any]](
         self, bindings: Mapping[str, ActionBinding[EventT]]
     ) -> Mapping[str, ActionBinding[EventT]]:
-        return self._mapping(bindings, self.action)
+        return self.cached(bindings, lambda: _map_bindings(bindings, lambda _, route: self.action(route)))
 
     def action[EventT: ActionEvent[Any]](self, binding: ActionBinding[EventT]) -> ActionBinding[EventT]:
         def resolve() -> ActionBinding[EventT]:
             handler = self.callback(binding.handler)
-            if (
-                self.placements is not None
-                and not binding.routes
-                and (scope := self.placements.for_key(binding.key)) is not None
-                and not isinstance(handler, _ScopedHandler)
-            ):
-                handler = _ScopedHandler(handler, scope)
+            if self.scope is not None and not binding.routes:
+                handler = _ScopedHandler(handler, self.scope)
             routes = self.actions(binding.routes)
             return (
                 replace(binding, handler=handler, routes=routes)
@@ -166,54 +153,57 @@ class _HandlerBinder:
 
         return self.cached(binding, resolve)
 
-    def form_spec[ContextT](self, spec: FormSpec[ContextT], key: str) -> FormSpec[ContextT]:
-        """Bind a spec's callbacks and run them in the placement scope of the form's ``key``.
-
-        The trigger that presents a form and the form's binding resolve to the same spec,
-        so a frontend can recognize the form it prepared for that key.
-        """
+    def form_spec[ContextT](self, spec: FormSpec[ContextT]) -> FormSpec[ContextT]:
+        """The trigger and its form binding must share one prepared spec per placement."""
 
         def resolve() -> FormSpec[ContextT]:
             submit = None if spec.on_submit is None else self.callback(spec.on_submit)
             invalid = None if spec.on_invalid is None else self.callback(spec.on_invalid)
+            if self.scope is not None:
+                if submit is not None:
+                    submit = _ScopedHandler(submit, self.scope)
+                if invalid is not None:
+                    invalid = _ScopedHandler(invalid, self.scope)
             if submit is spec.on_submit and invalid is spec.on_invalid:
                 return spec
             return replace(spec, on_submit=submit, on_invalid=invalid)
 
-        bound = self.cached(spec, resolve)
-        if self.placements is None or (scope := self.placements.for_key(key)) is None:
-            return bound
-        identity = (id(bound), id(scope))
-        if (scoped := self._scoped_specs.get(identity)) is None:
-            submit = bound.on_submit
-            if submit is not None and (not isinstance(submit, _ScopedHandler) or submit.scope is not scope):
-                submit = _ScopedHandler(submit, scope)
-            invalid = None if bound.on_invalid is None else _ScopedHandler(bound.on_invalid, scope)
-            scoped = self._scoped_specs[identity] = replace(bound, on_submit=submit, on_invalid=invalid)
-        # Each entry is stored from the spec it is keyed by.
-        return cast("FormSpec[ContextT]", scoped)
+        return self.cached(spec, resolve)
 
     def form[ContextT](self, binding: FormBinding[ContextT]) -> FormBinding[ContextT]:
         def resolve() -> FormBinding[ContextT]:
-            spec = self.form_spec(binding.spec, binding.key)
+            spec = self.form_spec(binding.spec)
             return replace(binding, spec=spec) if spec is not binding.spec else binding
 
         return self.cached(binding, resolve)
 
-    def forms[ContextT](self, bindings: Mapping[str, FormBinding[ContextT]]) -> Mapping[str, FormBinding[ContextT]]:
-        return self._mapping(bindings, self.form)
+
+def _map_bindings[T](bindings: Mapping[str, T], bind: Callable[[str, T], T]) -> Mapping[str, T]:
+    mapped = {key: bind(key, value) for key, value in bindings.items()}
+    return mapped if any(mapped[key] is not value for key, value in bindings.items()) else bindings
 
 
 def bind_handlers(
     actions: Mapping[str, ActionBinding],
     forms: Mapping[str, FormBinding],
     frontend: str,
-    placements: PlacementScopes | None = None,
+    scopes: Mapping[str, PlacementScope] | None = None,
+    owners: Mapping[str, str] | None = None,
 ) -> tuple[Mapping[str, ActionBinding], Mapping[str, FormBinding]]:
-    """Resolve frontend registrations along framework-declared callback edges.
+    """Bind each control and all of its routes in the authoring placement.
 
-    Application callback objects and their data remain opaque. Generated adapters
-    explicitly declare their children rather than exposing every dataclass field.
+    Sharing is local to a placement. In particular, two placements can present
+    the same form spec with different submission callbacks.
     """
-    binder = _HandlerBinder(frontend, placements)
-    return binder.actions(actions), binder.forms(forms)
+    binders: dict[str, _HandlerBinder] = {}
+
+    def binder(key: str) -> _HandlerBinder:
+        path = owners[key] if owners else "$"
+        if path not in binders:
+            binders[path] = _HandlerBinder(frontend, scopes.get(path) if scopes else None)
+        return binders[path]
+
+    return (
+        _map_bindings(actions, lambda key, action: binder(key).action(action)),
+        _map_bindings(forms, lambda key, form: binder(key).form(form)),
+    )

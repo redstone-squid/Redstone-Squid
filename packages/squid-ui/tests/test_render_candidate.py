@@ -68,13 +68,13 @@ def test_superseded_candidate_cannot_release_its_successors_subscriptions() -> N
 def test_finish_discards_an_outstanding_candidate() -> None:
     runtime = ComponentRuntime(Panel(Model()))
     runtime.commit(runtime.prepare())
-    scope = runtime.placements.for_key("action")
+    scope = runtime.placements.selected.get("$")
     assert scope is not None
     candidate = runtime.prepare()
     runtime.finish()
     assert candidate.settled
     assert not scope.active
-    assert runtime.placements.for_key("action") is None
+    assert runtime.placements.selected.get("$") is None
     assert runtime.subscriptions.subscribed_addresses == ()
     with pytest.raises(LayoutInvariantError, match="already settled"):
         runtime.commit(candidate)

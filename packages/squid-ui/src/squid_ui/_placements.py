@@ -3,6 +3,7 @@
 from collections.abc import Awaitable, Callable, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
+from types import MappingProxyType
 
 from squid_reactivity import Reactive
 from squid_ui.errors import LayoutInvariantError
@@ -49,16 +50,7 @@ class PlacementScopes:
     def __init__(self) -> None:
         self.on_reveal: Callable[[PlacementScope, ElementRef[object], int], None] | None = None
         self.scopes: dict[tuple[Reactive, str], PlacementScope] = {}
-        self._selected: dict[str, PlacementScope] = {}
-
-    def for_key(self, key: str) -> PlacementScope | None:
-        """Find the nearest enclosing placement, allowing dots in a local control key."""
-        path, _, _ = key.rpartition(".")
-        while path:
-            if scope := self._selected.get(path):
-                return scope
-            path, _, _ = path.rpartition(".")
-        return self._selected.get("$")
+        self.selected: Mapping[str, PlacementScope] = MappingProxyType({})
 
     def select(self, components: Mapping[str, Reactive]) -> None:
         selected = {}
@@ -68,7 +60,8 @@ class PlacementScopes:
             if scope is None:
                 scope = self.scopes[key] = PlacementScope(path, self)
             selected[path] = scope
-        self._selected = selected
+        if self.selected != selected:
+            self.selected = MappingProxyType(selected)
 
     def retain(self, components: Mapping[str, Reactive]) -> None:
         removed = [key for key in self.scopes if components.get(key[1]) is not key[0]]

@@ -631,6 +631,7 @@ class BuiltComposition[ResourceT, BodyT, PreparationT = None]:
     layout: LayoutContext | None = field(default=None, kw_only=True)
     choices: tuple[tuple[OccurrenceId, str], ...] = field(default=(), kw_only=True)
     visible_components: frozenset[str] = field(default=frozenset(), kw_only=True)
+    interaction_owners: Mapping[str, str] = field(default_factory=dict, kw_only=True)
 
 
 def select_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT](
@@ -684,6 +685,7 @@ def evaluate_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
     interactions: set[SemanticRef] = set()
     atoms: dict[OccurrenceId, AtomicContract] = {}
     visible_components: set[str] = set()
+    interaction_owners: dict[str, str] = {}
     preflight: list[CandidateViolation] = []
     while pending:
         context.work.consume()
@@ -696,16 +698,25 @@ def evaluate_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         allowed.update(part.offer.effects)
         if part.offer.interaction:
             interactions.update(part.offer.occurrence.sources)
-        if (binding := part.offer.binding) is not None:
-            if binding.key in bindings:
-                message = f"duplicate visible interaction binding {binding.key!r}"
-                raise LayoutInvariantError(message)
-            bindings[binding.key] = binding
-        if (form := part.offer.form) is not None:
-            if form.key in forms:
-                message = f"duplicate visible form binding {form.key!r}"
-                raise LayoutInvariantError(message)
-            forms[form.key] = form
+        binding, form = part.offer.binding, part.offer.form
+        if binding is not None or form is not None:
+            # Control keys can contain dots. Only component boundaries identify the owner.
+            owner = next(
+                (node.placement for node in part.offer.occurrence.ancestors() if isinstance(node, ComponentPlacement)),
+                "$",
+            )
+            if binding is not None:
+                if binding.key in bindings:
+                    message = f"duplicate visible interaction binding {binding.key!r}"
+                    raise LayoutInvariantError(message)
+                bindings[binding.key] = binding
+                interaction_owners[binding.key] = owner
+            if form is not None:
+                if form.key in forms:
+                    message = f"duplicate visible form binding {form.key!r}"
+                    raise LayoutInvariantError(message)
+                forms[form.key] = form
+                interaction_owners[form.key] = owner
         semantic = part.offer.occurrence.graph.units[part.offer.occurrence.reference].value
         if isinstance(semantic, ComponentPlacement):
             visible_components.add(semantic.placement)
@@ -818,6 +829,7 @@ def evaluate_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         MappingProxyType(forms),
         frozenset(visible_components),
         has_budgets=bool(budgets),
+        interaction_owners=MappingProxyType(interaction_owners),
     )
 
 
@@ -828,6 +840,7 @@ class AdmittedComposition[ResourceT, PreparationT]:
     forms: Mapping[str, FormBinding[Any]]
     visible_components: frozenset[str] = frozenset()
     has_budgets: bool = field(default=False, kw_only=True)
+    interaction_owners: Mapping[str, str] = field(default_factory=dict, kw_only=True)
 
 
 def construct_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT](
@@ -843,7 +856,12 @@ def construct_composition[RenderTargetT, PayloadT, ResourceT, BodyT, Preparation
     context.work.consume()
     rules.validate(body, evaluation, context)
     return BuiltComposition(
-        body, evaluation, admitted.bindings, admitted.forms, visible_components=admitted.visible_components
+        body,
+        evaluation,
+        admitted.bindings,
+        admitted.forms,
+        visible_components=admitted.visible_components,
+        interaction_owners=admitted.interaction_owners,
     )
 
 

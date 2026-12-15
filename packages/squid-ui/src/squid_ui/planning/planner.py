@@ -506,5 +506,6 @@ def _output[RenderTargetT, AdapterT, BodyT: scene.Body, ResourceT, PreparationT]
         effects=effects,
         layout=built.layout,
         _choices=built.choices,
+        _interaction_owners=built.interaction_owners,
         visible_components=built.visible_components,
     )

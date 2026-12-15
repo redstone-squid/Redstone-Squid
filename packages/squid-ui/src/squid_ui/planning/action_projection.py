@@ -17,7 +17,6 @@ from squid_ui.content.text import TextLike
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.choices import SelectionWindow
-from squid_ui.interactions.handlers import _ScopedHandler
 from squid_ui.native import NativeTraits
 from squid_ui.planning.allocation import AllocationSelection, AllocationSnapshot, RegionPages
 from squid_ui.planning.composition import OccurrenceId, SemanticOccurrence
@@ -92,14 +91,10 @@ class ControlTable:
                     groups.setdefault(grouped_control_key(group), {})[unit.value.key] = key
         return cls(MappingProxyType(by_key), MappingProxyType(groups))
 
-    def route(self, slot: ActionSlot, request: PlanRequest[Any, Any, Any], key: str) -> ActionBinding:
+    def route(self, slot: ActionSlot, key: str) -> ActionBinding:
         control = self.by_key[slot.key]
         assert isinstance(control, Action)
-        binding = action_binding(key, control)
-        # A grouped route's own key is local; its placement scope follows the control key.
-        if (scope := request.presentation.placements.for_key(slot.key)) is not None:
-            return replace(binding, handler=_ScopedHandler(binding.handler, scope))
-        return binding
+        return action_binding(key, control)
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,7 +162,7 @@ class DetachedPage[BodyT: scene.Body]:
                             bindings[key], forms[key] = form_binding(key, trigger, request.target.capabilities)
                 case ActionGroupSlot():
                     routes = MappingProxyType(
-                        {route: controls.route(target, request, route) for route, target in slot.routes.items()}
+                        {route: controls.route(target, route) for route, target in slot.routes.items()}
                     )
                     bindings[key] = ActionBinding(slot.key, RouteSelection(routes), slot.mode, routes=routes)
         return prepare_bindings(

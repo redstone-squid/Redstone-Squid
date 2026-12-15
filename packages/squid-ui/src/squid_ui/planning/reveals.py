@@ -95,7 +95,7 @@ class RevealResolver:
             if isinstance(scope, RegionRef):
                 matches = self.capture.elements(request.reference, within=scope)
                 coordinates = self.coordinates(request.reference, matches, regions)
-            elif scope.active and scope.placements.for_key(scope.path + ".") is scope:
+            elif scope.active and scope.placements.selected.get(scope.path) is scope:
                 lineage = sorted(
                     {
                         candidate.path

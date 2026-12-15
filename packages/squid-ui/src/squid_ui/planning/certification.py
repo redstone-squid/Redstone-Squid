@@ -388,9 +388,11 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
             )
             cost = EMPTY_COST
             bindings: dict[str, ActionBinding] = {}
+            owners: dict[str, str] = {}
             for part in selected:
                 cost += part.evaluation.cost
                 bindings.update(part.bindings)
+                owners.update(part.interaction_owners)
             built = BuiltComposition[ResourceT, BodyT, PreparationT](
                 join(tuple(part.body for part in selected)),
                 Evaluation(
@@ -398,6 +400,7 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
                     text=tuple(text for part in selected for text in part.evaluation.text),
                 ),
                 bindings,
+                interaction_owners=owners,
             )
             return finalize(built, replace(context, work=WorkBudget(work_limit)))
 

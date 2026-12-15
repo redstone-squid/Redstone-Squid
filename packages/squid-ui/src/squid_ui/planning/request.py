@@ -20,6 +20,7 @@ from squid_ui.planning.target import PlanningTarget
 from squid_ui.presentation_state import PresentationState
 
 if TYPE_CHECKING:
+    from squid_ui._placements import PlacementScope
     from squid_ui.planning.caches import PreparedFragmentCache
 
 DEFAULT_SEARCH_BUDGET = 512
@@ -168,6 +169,7 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
     presentation: PresentationState = field(init=False, compare=False, repr=False)
     """`session`, or the empty state standing in for it -- resolved once, so that a request
     without a session still has one stable presentation identity for exact replay."""
+    scopes: Mapping[str, PlacementScope] = field(init=False, compare=False, repr=False)
     mounted: bool = field(init=False, compare=False, repr=False)
     """`mount` resolved. A mounted view gets the dialect's default navigation, always publishes
     session updates, and adapts its forms to fit; a one-off composition does none of these."""
@@ -177,6 +179,7 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
             message = "planner search budget must be positive"
             raise ValueError(message)
         object.__setattr__(self, "presentation", self.session if self.session is not None else PresentationState())
+        object.__setattr__(self, "scopes", self.presentation.placements.selected)
         object.__setattr__(self, "mounted", self.composition is None if self.mount is None else self.mount)
 
     @property
@@ -196,6 +199,7 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
     def allocation_key(self) -> tuple[object, ...]:
         """Capture the environment shared by exact replay and allocation reuse."""
         return (
+            Identity(self.scopes),
             Identity(self.target),
             Identity(self.chrome),
             Identity(self.localization),
