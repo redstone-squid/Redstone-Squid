@@ -963,13 +963,13 @@ def _table_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Ta
         preferred = TableForm.MATRIX
         table_forms = (TableForm.MATRIX,) if TableForm.MATRIX in table_forms else ()
     offers: list[RealizationOffer[RenderTargetT, Realization]] = []
+    records = tuple(rows)
+    units = tuple(frozenset(cell.reference for cell in row.cells) for row in records)
+    repeated = frozenset(column.reference for column in columns)
+    ends = tuple(range(1, len(records) + 1))
     for index, form in enumerate(table_forms):
-        payload = TableRealization(columns, tuple(rows), form)
-        units = tuple(frozenset(cell.reference for cell in row.cells) for row in rows)
-        repeated = frozenset(column.reference for column in columns)
-        fragments = (
-            FragmentContract(units, tuple(range(1, len(rows) + 1)), payload.fragment, repeated) if rows else None
-        )
+        payload = TableRealization(columns, records, form)
+        fragments = FragmentContract[Realization](units, ends, payload.fragment, repeated) if records else None
         offers.append(
             RealizationOffer[RenderTargetT, Realization](
                 occurrence,
