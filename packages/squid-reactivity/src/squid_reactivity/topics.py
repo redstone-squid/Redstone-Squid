@@ -231,6 +231,8 @@ class LocalTopicBus(TopicBus):
         for address in addresses:
             if (reference := self._topics.get(address)) is not None and (handle := reference()) is not None:
                 handle._advance()
+        if deliveries:
+            self._snapshot_marker = None
         for address, state, tokens in deliveries:
             for token in tokens:
                 if (callback := state.subscriptions.get(token)) is None:
@@ -244,8 +246,8 @@ class LocalTopicBus(TopicBus):
                     state.delivered += 1
 
     def snapshot(self) -> TopicBusStats:
-        # Allocating stats can collect a listener subscribed to many addresses.
-        # Retry if it disappeared halfway through counting its subscriptions.
+        # Allocating stats can run a finalizer that unsubscribes or publishes.
+        # Retry if that changed membership or delivery counts midway through.
         while True:
             if self._snapshot_marker is None:
                 self._snapshot_marker = object()
