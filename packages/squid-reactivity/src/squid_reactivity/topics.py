@@ -263,9 +263,9 @@ class TopicCodec(Protocol):
 class DelimitedTopicCodec(TopicCodec):
     """Encode topics as ``kind<separator>key`` without escaping.
 
-    The kind and key must be nonempty. The kind cannot contain the separator;
-    the key can, because decoding splits only at the first occurrence. Invalid
-    inputs return None. An empty separator raises ValueError at construction.
+    The kind and key must be nonempty. The first separator must begin exactly
+    after the kind. Keys may contain any further separators. Invalid inputs
+    return None. An empty separator raises ValueError at construction.
     """
 
     def __init__(self, separator: str = ":") -> None:
@@ -276,9 +276,10 @@ class DelimitedTopicCodec(TopicCodec):
 
     @override
     def encode(self, topic: TopicName) -> str | None:
-        if not topic.kind or not topic.key or self.separator in topic.kind:
+        if not topic.kind or not topic.key:
             return None
-        return f"{topic.kind}{self.separator}{topic.key}"
+        encoded = f"{topic.kind}{self.separator}{topic.key}"
+        return encoded if encoded.find(self.separator) == len(topic.kind) else None
 
     @override
     def decode(self, text: str) -> TopicName | None:
