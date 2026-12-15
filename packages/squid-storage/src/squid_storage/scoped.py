@@ -46,7 +46,8 @@ class Slot[ScopeT: Hashable, ValueT]:
     The name identifies the slot across declarations. The default SQL encoding
     requires one concrete scope type per name. For mixed or custom scopes, use
     canonical strings or a stable scope_encoder that preserves Python equality.
-    TTL defaults to no expiry. A configured duration and version must be positive.
+    TTL defaults to no expiry. Durations and versions must be positive. Use
+    versions up to 2**31 - 1 for compatibility with PostgreSQL INTEGER.
     """
 
     name: str
@@ -90,16 +91,14 @@ class Slot[ScopeT: Hashable, ValueT]:
 class ScopedStore(Protocol):
     """Store encoded values by slot name and application scope.
 
-    Get returns None for missing or expired values, so a stored None is indistinguishable
-    from absence. Touch extends a live value by the TTL saved with that value. Expired
-    rows remain until deleted, overwritten, or purged.
+    Get returns None for missing, expired or stored None values. A touch renews
+    the saved TTL before decoding, even if the decoder then fails. Put records
+    the declared version and uses the slot TTL when no override is given.
 
-    Put uses the slot's default TTL when its ttl argument is None and records the slot's
-    current version. Decode may migrate older versions. Get and put reject newer live
-    versions with SlotVersionError without extending or replacing the row.
-    Separate get and put calls do not provide atomic read-modify-write semantics.
-    Delete reports whether a row existed, including an expired row; purge counts removed
-    expired rows.
+    Get and put reject newer live versions with SlotVersionError before touching
+    or replacing the row. Separate calls do not provide atomic read-modify-write.
+    Delete removes any version, even an expired one, and reports whether a row
+    existed. Purge returns the number of expired rows removed.
     """
 
     async def get[S: Hashable, V](self, slot: Slot[S, V], scope: S, *, touch: bool = False) -> V | None: ...
@@ -132,9 +131,10 @@ def _ttl_seconds(ttl: timedelta | None) -> float | None:
 class JsonSlotCodec[ValueT]:
     """Store finite JSON values with string object keys.
 
-    Use encoder to convert an application value to JSON data. The decoder receives
-    parsed data and its stored version, including for current-version reads.
-    Migrating on read leaves the stored row unchanged until the next put.
+    By default, reads return json.loads types, so tuples become lists. For
+    application types, supply an encoder and a decoder. The decoder receives
+    parsed data and the stored version on every read. Migration does not rewrite
+    the stored value until the next put.
     """
 
     decoder: Callable[[Any, int], ValueT] | None = None
