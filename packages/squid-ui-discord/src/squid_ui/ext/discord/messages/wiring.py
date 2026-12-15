@@ -273,6 +273,8 @@ class _Wiring:
             if self.relabel is not None and self.relabel[0] == key:
                 node = replace(node, label=self.relabel[1])
             return _WiredButton(node, self.root, key, self.generation)
+        if self.relabel is not None and self.relabel[0] == key:
+            node = replace(node, placeholder=self.relabel[1])
         if isinstance(node, scene.EntitySelect):
             return _wired_entity_select(node, self.root, key, self.generation)
         return _WiredSelect(node, self.root, key, self.generation)

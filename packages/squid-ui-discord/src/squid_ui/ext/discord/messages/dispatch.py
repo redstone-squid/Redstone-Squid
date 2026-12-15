@@ -29,6 +29,7 @@ from squid_reactivity.transactions import (
 from squid_ui.content.text import TextLike
 from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
+from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.access import Allowed, Denied
 from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.ext.discord.actions import ActionResponder
@@ -57,6 +58,7 @@ from squid_ui.interactions import (
 from squid_ui.interactions.forms import FormResult, FormSpec, FormValidationMode
 from squid_ui.interactions.guards import Challenge, approvals
 from squid_ui.interactions.scope import InteractionScope
+from squid_ui.planning.interaction_handlers import RouteSelection
 from squid_ui.profiling import (
     ActionStatus,
     AttributeValue,
@@ -183,6 +185,8 @@ class _Dispatch:
     """
 
     kind = InteractionKind.PRESS
+    approved: ActionBinding | None = None
+    approval_count = 0
     control_message: int | None = None
     """The message the control came from, when its generation is checked per message."""
 
@@ -200,6 +204,8 @@ class _Dispatch:
         self.presenter = root._presenter
         self.actions = root._actions
         self.interaction = interaction
+        # A grouped action has a visible menu key and its own dispatch key.
+        self.control_key = key
         self.key = key
         self.generation = generation
         """The generation the control carried, or None when no particular render was seen."""
@@ -373,6 +379,11 @@ class _Dispatch:
                     await self.reject(_ControlDisposition.STALE)
                     return
                 binding = refreshed
+            # Approval belongs to the challenged control. Reusing its key for a
+            # different target must not transfer consent, even under REBASE.
+            if self.approved is not None and binding is not self.approved:
+                await self.reject(_ControlDisposition.STALE)
+                return
             # Serialize guards for locked action modes; immediate actions can still run.
             # Admission precedes the handler transaction.
             admission = await self.admit(binding)
@@ -385,7 +396,7 @@ class _Dispatch:
         # Only a challenge falls out of the block above rather than returning from inside it.
         # The dialog is opened with the lock released and the press already over, so every
         # other control on the panel stays live while the actor reads the question.
-        await self.challenge(admission)
+        await self.challenge(admission, binding)
 
     async def admit(self, binding: ActionBinding) -> bool | Challenge:
         """Evaluate the action guard before starting the handler transaction.
@@ -400,7 +411,11 @@ class _Dispatch:
         guard = binding.guard
         if guard is None:
             return True
-        ledger = self.root.guards.for_action(self.key).staged()
+        key = self.key if binding.guard_path is None else repr(binding.guard_path)
+        ledger = self.root.guards.for_action(key).staged()
+        bucket = approvals(ledger, str(self.interaction.user.id))
+        if self.approval_count:
+            ledger.write(bucket, self.approval_count)
         try:
             with self.profile.operation.span(
                 "guard",
@@ -413,6 +428,8 @@ class _Dispatch:
             return False
         if isinstance(decision, Challenge):
             return decision
+        if self.approval_count:
+            ledger.clear(bucket)
         ledger.commit()
         if decision.allowed:
             return True
@@ -423,7 +440,7 @@ class _Dispatch:
         await self._refuse(reason, "guard_denied", DispatchDisposition.GUARD_DENIED)
         return False
 
-    async def challenge(self, challenge: Challenge) -> None:
+    async def challenge(self, challenge: Challenge, binding: ActionBinding) -> None:
         """Put the guard's question to the actor outside the action lock."""
         source = f"guard:{self.key}"
         presenter = self.root.challenge
@@ -439,10 +456,16 @@ class _Dispatch:
             error = LayoutInvariantError(f"a form trigger cannot be challenged, and the guard on {self.key!r} did")
             await self._fail(error, source, DispatchDisposition.GUARD_FAILED)
             return
-        actor = str(self.interaction.user.id)
 
         async def approve() -> None:
-            await self.approve(actor)
+            # Keep approvals on this particular submission, even when several
+            # options share the same cooldown or a menu vanishes before admission.
+            resumed = _PressDispatch(
+                self.root, self.interaction, self.control_key, None, selection=self.selection, resumed=True
+            )
+            resumed.approved = binding
+            resumed.approval_count = self.approval_count + 1
+            await resumed()
 
         async def decline() -> None:
             await self.decline(challenge)
@@ -457,21 +480,6 @@ class _Dispatch:
         self.profile.presentation = PresentationStatus.WRITTEN
         self.profile.acknowledge("challenge_issued")
         self.profile.finish(DispatchDisposition.CHALLENGE_ISSUED)
-
-    async def approve(self, actor: str) -> None:
-        """Record one approval and re-enter the funnel from the top.
-
-        Approval re-enters rather than resuming mid-funnel on purpose: the actor may have
-        lost access and the panel may have re-rendered while the dialog was open, so every
-        stage runs again against current truth. `generation=None` too: a dialog outlives
-        renders, and the actor confirmed an intent rather than a pixel. That is the contract
-        `ActionMode.REBASE` already offers, and `EXCLUSIVE` would otherwise reject the press
-        it just asked about.
-        """
-        ledger = self.root.guards.for_action(self.key)
-        bucket = approvals(ledger, actor)
-        ledger.write(bucket, ledger.read(bucket, 0) + 1)
-        await self.root.dispatch(self.key, self.interaction, self.selection, generation=None, resumed=True)
 
     async def decline(self, challenge: Challenge) -> None:
         """Note the refusal, and say so when the challenge asked for wording.
@@ -516,7 +524,7 @@ class _Dispatch:
         # was grouped into a select menu and access is still being checked.
         publication = self.presenter.publication
         if self.kind is not InteractionKind.SUBMIT and publication.form_bindings:
-            key = self.key
+            key = self.control_key
             binding = publication.handlers.get(key)
             if binding is not None and isinstance(self.selection, list):
                 routed = binding.routed(tuple(self.selection))
@@ -675,6 +683,7 @@ class _PressDispatch(_Dispatch):
         resumed: bool = False,
     ) -> None:
         super().__init__(root, interaction, key, generation, selection=selection, resumed=resumed)
+        self.grouped_press = False
         self.kind = InteractionKind.PRESS if selection is None else InteractionKind.SELECTION
         self.control_message = self.presenter.delivery.message_index(interaction)
 
@@ -685,7 +694,22 @@ class _PressDispatch(_Dispatch):
 
     @override
     def rebase(self, binding: ActionBinding) -> ActionBinding | None:
-        return self.presenter.publication.handlers.get(self.key)
+        publication = self.presenter.publication
+        # A picker can switch between native entities and encoded menu values.
+        if self.selection is None:
+            expected = scene.Button
+        elif isinstance(self.selection, list):
+            expected = scene.Select
+        else:
+            expected = scene.EntitySelect
+        if publication.control_type(self.control_key) is not expected:
+            return None
+        current = publication.handlers.get(self.control_key)
+        if current is not None and isinstance(self.selection, list):
+            if self.grouped_press != isinstance(current.handler, RouteSelection):
+                return None
+            current = current.routed(tuple(self.selection))
+        return current if current is not None and current.key == self.key and current.mode is binding.mode else None
 
     @override
     async def route(self) -> None:
@@ -719,6 +743,7 @@ class _PressDispatch(_Dispatch):
             await self._restore_renewal(binding)
             return
         if isinstance(self.selection, list):
+            self.grouped_press = isinstance(binding.handler, RouteSelection)
             with self.profile.operation.span("selection"):
                 binding = binding.routed(tuple(self.selection))
             if binding is None:
@@ -734,12 +759,13 @@ class _PressDispatch(_Dispatch):
         busy = (
             None
             if binding.busy is None
-            else _BusyPaint(self.presenter, self.key, binding.busy, self.interaction, resumed=self.resumed)
+            else _BusyPaint(self.presenter, self.control_key, binding.busy, self.interaction, resumed=self.resumed)
         )
         if busy is not None:
             self.tasks.start_soon(self.paint_when_slow, busy)
         responder = self.responder()
-        event = (await _EventOrigin.of(self.root, responder)).press(self.selection)
+        # An action still receives a press when the planner placed it in a menu.
+        event = (await _EventOrigin.of(self.root, responder)).press(None if self.grouped_press else self.selection)
         try:
             handled = await self.act(binding, event, responder)
         except Exception as error:
@@ -899,18 +925,18 @@ class _SubmitDispatch(_Dispatch):
             responder = self.responder()
             origin = await _EventOrigin.of(self.root, responder)
             event = origin.submit(evaluation)
-            submission_handler = binding.handler
+            submission = binding
 
             async def retry() -> None:
                 await responder.retry_form(
-                    replace(spec.for_retry(evaluation), on_submit=submission_handler, mode=binding.mode),
+                    replace(spec.for_retry(evaluation), on_submit=submission.handler, mode=submission.mode),
                     evaluation.errors,
                     key=self.key,
                     generation=self.presenter.publication.generation if self.generation is None else self.generation,
                     actor_id=self.interaction.user.id,
-                    label=binding.label,
-                    record=binding.record,
-                    unavailable=binding.unavailable if isinstance(binding, _SubmitBinding) else None,
+                    label=submission.label,
+                    record=submission.record,
+                    unavailable=submission.unavailable if isinstance(submission, _SubmitBinding) else None,
                 )
 
             if evaluation.errors and spec.on_invalid is not None:
@@ -921,7 +947,7 @@ class _SubmitDispatch(_Dispatch):
                     assert isinstance(submission, InvalidSubmitEvent)
                     await invalid_handler(submission)
 
-                binding = replace(binding, handler=handle_invalid)
+                binding = replace(binding, handler=handle_invalid, record=None)
             elif evaluation.errors and spec.validation is FormValidationMode.RETRY:
                 await retry()
                 self.profile.presentation = PresentationStatus.WRITTEN

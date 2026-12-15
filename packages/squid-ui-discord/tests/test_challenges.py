@@ -23,6 +23,7 @@ class _Panel(Component[ComponentsV2Target]):
     """One guarded action that counts the presses it was actually allowed to run."""
 
     count: int = state(0)
+    edits = sl.history()
 
     def __init__(self, *, guard: sl.guards.Guard, mode: ActionMode = ActionMode.EXCLUSIVE) -> None:
         self.guard = guard
@@ -30,11 +31,15 @@ class _Panel(Component[ComponentsV2Target]):
 
     @override
     def render(self):
+        go = sl.command(self.go, guard=self.guard, mode=self.mode, record=self.edits, label="Increment")
         return sl.actions(
-            sl.action("Go", self.go, key="go", guard=self.guard, mode=self.mode), key="panel", overflow="menu"
+            sl.action("Go", go, key="go"),
+            key="panel",
+            overflow="menu_first" if self.mode is ActionMode.REBASE else "menu",
         )
 
     async def go(self, event: ActionEvent) -> None:
+        assert isinstance(event, sl.PressEvent)
         self.count += 1
 
 
@@ -76,12 +81,15 @@ class TestIssuing:
 
 class TestResuming:
     async def test_approval_runs_the_press_the_actor_confirmed(self):
-        panel, message_root, presenter = _panel(sp.guards.confirm("Sure?"))
-        await message_root.dispatch("go", interaction_harness())
+        panel, message_root, presenter = _panel(sp.guards.confirm("Sure?"), mode=ActionMode.REBASE)
+        (menu,) = message_root._presenter.publication.handlers
+        await message_root.dispatch(menu, interaction_harness(), ["go"])
+        assert not panel.edits.can_undo
 
         await presenter.only.approve()
 
         assert panel.count == 1
+        assert panel.edits.undo_label == "Increment"
 
     async def test_approval_admits_exactly_one_press(self):
         panel, message_root, presenter = _panel(sp.guards.confirm("Sure?"))

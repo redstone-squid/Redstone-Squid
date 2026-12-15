@@ -101,6 +101,7 @@ async def test_file_reader_wraps_discord_attachments_in_portable_values() -> Non
 
 class DurationPanel(sl.Component[ComponentsV2Target]):
     seconds: int = sl.state(0)
+    edits = sl.history()
 
     def __init__(self, *, validation: sl.forms.FormValidationMode = sl.forms.FormValidationMode.RETRY) -> None:
         self.events: list[sl.SubmitEvent] = []
@@ -112,7 +113,8 @@ class DurationPanel(sl.Component[ComponentsV2Target]):
 
     @override
     def render(self) -> sl.LayoutNode:
-        return sl.form_trigger("Duration", self.spec, key="duration", on_submit=self.submitted)
+        submit = sl.command(self.submitted, record=self.edits, label="Set duration")
+        return sl.form_trigger("Duration", self.spec, key="duration", on_submit=submit)
 
     async def submitted(self, event: sl.SubmitEvent) -> None:
         self.events.append(event)
@@ -178,6 +180,7 @@ async def test_valid_submission_dispatches_typed_event_and_commits_the_runtime()
 
     await modal.on_submit(interaction_harness())
 
+    assert panel.edits.undo_label == "Set duration"
     assert panel.seconds == 7200
     assert len(panel.events) == 1
     assert isinstance(panel.events[0], sl.SubmitEvent)

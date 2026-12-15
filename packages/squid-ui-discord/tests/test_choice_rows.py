@@ -29,9 +29,12 @@ async def test_buttons_toggle_within_the_selection_bounds() -> None:
     async def change(event: sl.ChoiceEvent) -> None:
         seen.append(event.selected)
 
+    guard = sl.guards.once()
+    pick = sl.command(change, guard=guard, mode=sl.interactions.ActionMode.IMMEDIATE)
+
     def plan(selection: tuple[str, ...], minimum: int) -> sl.planning.PlanResult[Any]:
         node = sl.choices(
-            _row("a", "b", "c"), key="board", selection=selection, minimum=minimum, maximum=2, on_change=change
+            _row("a", "b", "c"), key="board", selection=selection, minimum=minimum, maximum=2, on_change=pick
         )
         return sl.planning.plan(node, target=TARGET)
 
@@ -39,6 +42,10 @@ async def test_buttons_toggle_within_the_selection_bounds() -> None:
         return {button.action: button for button in _buttons(result)}
 
     picked = plan(("a",), minimum=0)
+    binding = picked.bindings["board.a"]
+    assert binding.guard is guard
+    assert binding.guard_path is not None and binding.guard_path == picked.bindings["board.b"].guard_path
+    assert binding.mode == buttons(picked)["board.a"].mode == sl.interactions.ActionMode.IMMEDIATE
     assert buttons(picked)["board.a"].style is ActionStyle.PRIMARY
     assert buttons(picked)["board.b"].style is ActionStyle.SECONDARY
     await picked.bindings["board.a"].handler(_press())

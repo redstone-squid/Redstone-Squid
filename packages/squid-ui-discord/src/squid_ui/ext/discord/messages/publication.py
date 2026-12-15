@@ -21,6 +21,7 @@ import discord
 from squid_ui.content.assets import Asset
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import delivery as deliver
+from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.delivery import DeleteHandle, DeliveryResult, EditHandle, StaleHandleError, _is_stale
 from squid_ui.ext.discord.messages.candidates import (
     _Candidate,
@@ -258,6 +259,13 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
             confirmed = self.messages[0].confirmed
             return {} if confirmed is None else confirmed.bindings
         return {} if self._adopted is None else self._adopted.planned.handlers
+
+    def control_type(self, key: str) -> type[scene.Button | scene.Select | scene.EntitySelect] | None:
+        if self._adopted is not None and self.status is not MessageRootStatus.RENEWAL_ARMED:
+            for message in self._adopted.planned.messages:
+                if key in message.control_types:
+                    return message.control_types[key]
+        return None
 
     @property
     def form_bindings(self) -> Mapping[str, FormBinding]:
