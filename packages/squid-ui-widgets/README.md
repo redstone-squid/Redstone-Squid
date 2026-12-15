@@ -71,7 +71,7 @@ and a state codec. A mounted component exposes its definition through
 
 Pass a sequence, source, or existing reactive `BrowseSession` to `Browser`.
 Keep the browser on the parent component so returning preserves its page.
-Local sequences and `list_source` show their rows on the first render.
+Local sequences and `ListSource` show their rows on the first render.
 
 ```python
 self.browser = widgets.Browser(

@@ -264,7 +264,10 @@ class OffsetSource[ItemT]:
 
 
 class ListSource[ItemT]:
-    """A local snapshot that can supply a page before the first render."""
+    """Snapshot an iterable without copying its items.
+
+    Windows ignore anchors and direction and clamp offsets to existing items.
+    Set fixed_groups to align windows to complete groups of fetch_size items."""
 
     capabilities: SourceCapabilities
 
@@ -299,16 +302,6 @@ class ListSource[ItemT]:
             next=Position(offset=offset + len(visible)) if offset + len(visible) < len(self.items) else None,
             item_count=len(self.items),
         )
-
-
-def list_source[ItemT](items: Iterable[ItemT], *, fixed_groups: bool = False) -> BatchSource[ItemT]:
-    """Snapshot the iterable into an exact offset-addressed source.
-
-    fixed_groups aligns fetches to complete groups of the requested fetch_size.
-    Items themselves are not copied. Fetches ignore anchors and direction and clamp
-    an out-of-range offset to the last item, or zero for an empty source.
-    """
-    return ListSource(items, fixed_groups=fixed_groups)
 
 
 @dataclass(frozen=True, slots=True)
@@ -428,5 +421,4 @@ __all__ = [
     "Slice",
     "SourceCapabilities",
     "Window",
-    "list_source",
 ]

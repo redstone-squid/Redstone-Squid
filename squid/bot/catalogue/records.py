@@ -119,7 +119,7 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
 
     def _gap_browser(self, gaps: Sequence[RecordGap]) -> widgets.Browser[RecordGap, ComponentsV2Target, AppRequest]:
         return widgets.Browser(
-            ui.sources.list_source(gaps),
+            ui.sources.ListSource(gaps),
             key="evidence-gaps",
             identity=lambda gap: str(gap.record_id),
             label=lambda gap: truncate_display_text(gap.catalogue_name.inline, 80),
@@ -134,7 +134,7 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
         self, titles: Sequence[RecordNameDiagnostic]
     ) -> widgets.Browser[RecordNameDiagnostic, ComponentsV2Target, AppRequest]:
         return widgets.Browser(
-            ui.sources.list_source(titles),
+            ui.sources.ListSource(titles),
             key="title-issues",
             identity=lambda gap: str(gap.record_id),
             label=lambda gap: truncate_display_text(gap.title, 80),

@@ -131,7 +131,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             self._restriction = (item, await application.restrictions.alias_revision(item.value))
         definitions = tuple(await application.tags.public_definitions())
         self._catalogue = widgets.Browser(
-            ui.sources.list_source(definitions),
+            ui.sources.ListSource(definitions),
             key="tag-catalogue",
             identity=lambda tag: str(tag.id),
             label=lambda tag: tag.display_name,
@@ -152,7 +152,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
                 if node in self.grants
             )
             self._pending = widgets.Browser(
-                ui.sources.list_source(pending),
+                ui.sources.ListSource(pending),
                 key="pending-tags",
                 identity=lambda tag: str(tag.id),
                 label=lambda tag: tag.display_name,
@@ -165,7 +165,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         if TAG_PROPOSAL_APPROVE in self.grants:
             names = tuple(await application.tag_review.names())
             self._unofficial = widgets.Browser(
-                ui.sources.list_source(names),
+                ui.sources.ListSource(names),
                 key="unofficial-tags",
                 identity=lambda item: f"{item.kind}:{item.name}",
                 label=lambda item: item.name,

@@ -252,7 +252,7 @@ class ErrorReportScreen(Screen[int]):
             list_actions=self._list_actions,
         )
         self._browser = widgets.Browser(
-            ui.sources.list_source(self._reports),
+            ui.sources.ListSource(self._reports),
             key="error-reports",
             identity=lambda report: str(report.id),
             label=lambda report: report.reference,

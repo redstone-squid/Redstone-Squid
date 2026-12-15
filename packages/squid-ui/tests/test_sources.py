@@ -12,11 +12,11 @@ from squid_ui.sources import (
     BatchLoader,
     CountPrecision,
     Direction,
+    ListSource,
     OffsetSource,
     Position,
     Slice,
     SourceCapabilities,
-    list_source,
 )
 
 
@@ -25,7 +25,7 @@ class Entry:
     key: str
 
 
-class ListSource:
+class AnchoredSource:
     """Resolve stable anchors against mutable fixture keys, falling back to offsets when an anchor disappears."""
 
     capabilities = SourceCapabilities(backward=True, offsets=True, jumpable=True, count=CountPrecision.EXACT)
@@ -60,7 +60,7 @@ class ListSource:
 
 
 async def test_loader_navigates_by_boundaries_and_accepts_resolved_positions() -> None:
-    source = ListSource(("a", "b", "c", "d", "e"))
+    source = AnchoredSource(("a", "b", "c", "d", "e"))
     loader = BatchLoader(source, 2, lambda entry: entry.key)
 
     first = await loader.load()
@@ -123,7 +123,7 @@ async def test_out_of_order_result_cannot_publish_state() -> None:
 
 
 async def test_loader_rejects_results_that_contradict_capabilities() -> None:
-    source = ListSource(("a", "b"))
+    source = AnchoredSource(("a", "b"))
     source.capabilities = SourceCapabilities()
     with pytest.raises(ValueError, match="uncountable source returned a total"):
         await BatchLoader(source, 2, lambda entry: entry.key).load()
@@ -140,7 +140,7 @@ async def test_loader_rejects_results_that_contradict_capabilities() -> None:
 
 
 async def test_fixed_source_groups_are_aligned_and_counted_without_claiming_fit() -> None:
-    source = list_source(tuple(str(i) for i in range(23)), fixed_groups=True)
+    source = ListSource(tuple(str(i) for i in range(23)), fixed_groups=True)
     loader = BatchLoader(source, 10, str)
     loaded = await loader.load(Position(offset=21))
     assert loaded is not None
@@ -150,7 +150,7 @@ async def test_fixed_source_groups_are_aligned_and_counted_without_claiming_fit(
     previous = await loader.previous(loaded)
     assert previous is not None and previous.position.offset == 10
     assert source.capabilities.group_count(previous.batch, 10) == 3
-    ordinary = list_source(tuple(str(i) for i in range(23)))
+    ordinary = ListSource(tuple(str(i) for i in range(23)))
     assert ordinary.capabilities.group_count(loaded.batch, 10) is None
 
 

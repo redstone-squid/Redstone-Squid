@@ -108,7 +108,7 @@ class HelpScreen(Screen):
         self._commands = tuple(_public_commands(commands_))
         self._path = (command,) if command is not None else ()
         self._browser = widgets.Browser(
-            ui.sources.list_source(item for item in self._commands if item.parent is None),
+            ui.sources.ListSource(item for item in self._commands if item.parent is None),
             key="commands",
             identity=lambda item: item.qualified_name,
             label=lambda item: f"/{item.qualified_name}",

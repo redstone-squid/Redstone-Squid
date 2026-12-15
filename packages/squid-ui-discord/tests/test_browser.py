@@ -7,7 +7,7 @@ import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid_ui.ext.discord.messages.reconciliation import _MessageReconciliation
 from squid_ui.ext.discord.testing import interaction_harness, stage
-from squid_ui.sources import Batch, Position, SourceCapabilities, list_source
+from squid_ui.sources import Batch, ListSource, Position, SourceCapabilities
 
 
 async def test_selection_is_acknowledged_before_building_the_detail() -> None:
@@ -17,7 +17,7 @@ async def test_selection_is_acknowledged_before_building_the_detail() -> None:
         interaction.response.defer.assert_awaited_once()
         return f"Detail {item}"
 
-    browser = widgets.Browser(list_source(("a", "b")), identity=str, label=str, detail=detail)
+    browser = widgets.Browser(ListSource(("a", "b")), identity=str, label=str, detail=detail)
     async with stage(browser) as staged:
         await staged.root.dispatch("browser.open", interaction, ["b"])
         assert "Detail b" in staged.texts()
@@ -25,7 +25,7 @@ async def test_selection_is_acknowledged_before_building_the_detail() -> None:
 
 async def test_detail_steps_cross_windows_and_return_to_the_containing_overview() -> None:
     browser = widgets.Browser(
-        list_source(("a", "b", "c")),
+        ListSource(("a", "b", "c")),
         identity=str,
         label=str,
         detail=lambda item: f"Detail {item}",
@@ -117,7 +117,7 @@ async def test_failed_back_delivery_keeps_the_reveal_pending_for_retry(monkeypat
 def _long_entries(**options: object) -> widgets.Browser[str]:
     # Eight entries of about 1200 characters need three messages of 4000.
     return widgets.Browser(
-        list_source(tuple(str(index) for index in range(8))),
+        ListSource(tuple(str(index) for index in range(8))),
         identity=str,
         label=str,
         summary=lambda item: f"Entry {item}: " + "content " * 150,

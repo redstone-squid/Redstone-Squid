@@ -43,7 +43,7 @@ class VersionScreen(Screen):
         versions = self._client.current_application().versions
         entries = await versions.list_all()
         self._browser = widgets.Browser(
-            ui.sources.list_source(entries),
+            ui.sources.ListSource(entries),
             key="versions",
             identity=lambda item: str(item.id),
             label=str,

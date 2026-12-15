@@ -35,7 +35,7 @@ def _lookup(
         commits.append(values)
 
     return widgets.SearchPicker(
-        lambda query: ui.sources.list_source(tuple(item for item in items if query.lower() in item.label.lower())),
+        lambda query: ui.sources.ListSource(tuple(item for item in items if query.lower() in item.label.lower())),
         identity=lambda item: item.key,
         label=lambda item: item.label,
         description=lambda item: f"ID {item.key}",

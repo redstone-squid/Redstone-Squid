@@ -309,7 +309,7 @@ async def test_page_form_jumps_to_a_source_offset_beyond_25_pages() -> None:
 @pytest.mark.parametrize("show_fetch_size", [False, True])
 async def test_optional_fetch_size_form_can_shrink_a_single_page(show_fetch_size: bool) -> None:
     ranked = widgets.SourceRankedList(
-        ui.sources.list_source(("a", "b", "c")),
+        ui.sources.ListSource(("a", "b", "c")),
         key="ranked",
         identity=str,
         label=str,

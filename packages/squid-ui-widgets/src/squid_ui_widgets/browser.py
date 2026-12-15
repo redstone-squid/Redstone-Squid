@@ -26,8 +26,8 @@ from squid_ui.factories import (
 from squid_ui.sources import (
     BatchSource,
     Chronology,
+    ListSource,
     LoadedBatch,
-    list_source,
 )
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key
@@ -102,7 +102,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                 message = "Browser requires identity when given a source"
                 raise ValueError(message)
             if isinstance(source, Sequence):
-                source = list_source(source, fixed_groups=True)
+                source = ListSource(source, fixed_groups=True)
             self.session = BrowseSession(source, identity=identity, pagination=pagination)
         self.label = label
         self.detail = detail

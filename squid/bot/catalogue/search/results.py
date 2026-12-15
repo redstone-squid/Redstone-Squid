@@ -272,7 +272,7 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
         self, records: tuple[RecordSearchHit, ...]
     ) -> widgets.Browser[RecordSearchHit, ComponentsV2Target, AppRequest]:
         return widgets.Browser(
-            ui.sources.list_source(records),
+            ui.sources.ListSource(records),
             key="search-records",
             identity=lambda record: record.source_id,
             label=lambda record: truncate_display_text(record.catalogue_name.inline, 80),

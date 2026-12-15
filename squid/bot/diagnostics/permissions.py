@@ -52,7 +52,7 @@ class GuildPermissionDiagnostics(ui.Component[ComponentsV2Target, Request]):
             findings.append(self.role(redstoner_role_id))
         self.findings = tuple(findings)
         self.browser = widgets.Browser[PermissionFinding, ComponentsV2Target, Request](
-            ui.sources.list_source(self.findings),
+            ui.sources.ListSource(self.findings),
             key="permission-findings",
             identity=lambda finding: finding.key,
             label=lambda finding: finding.title,

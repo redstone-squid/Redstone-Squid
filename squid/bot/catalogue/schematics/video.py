@@ -38,7 +38,7 @@ class VideoEditor(Screen[VideoRenderRequest]):
         self.submit = submit
         self.candidates = (
             widgets.Browser(
-                ui.sources.list_source(candidates),
+                ui.sources.ListSource(candidates),
                 key="inputs",
                 identity=lambda item: str(item),
                 label=lambda item: " ".join(map(str, item)),

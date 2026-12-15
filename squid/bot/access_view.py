@@ -362,7 +362,7 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
         count = len(allowed)
         results: list[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]] = [
             widgets.Browser(
-                ui.sources.list_source(allowed),
+                ui.sources.ListSource(allowed),
                 key="privileges",
                 identity=lambda d: d.node,
                 label=lambda d: CATALOGUE[d.node].description,
@@ -622,7 +622,7 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
             return tr(t"access-subject-rule-summary = {name} · {effect} · {where} · by {author}")
 
         return widgets.Browser(
-            ui.sources.list_source((*rules, *assignments)),
+            ui.sources.ListSource((*rules, *assignments)),
             key="subject-access",
             identity=lambda row: f"{type(row).__name__}:{row.id}",
             label=_subject_item_label,
@@ -761,7 +761,7 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
         roles: tuple[PermissionRole, ...],
     ) -> widgets.Browser[PermissionRole, ComponentsV2Target, Request[Any, RedstoneSquid]]:
         return widgets.Browser(
-            ui.sources.list_source(roles),
+            ui.sources.ListSource(roles),
             key="roles",
             identity=lambda role: str(role.id),
             label=lambda role: role.name,
@@ -1082,7 +1082,7 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
     ) -> widgets.Browser[Any, ComponentsV2Target, Request[Any, RedstoneSquid]]:
         nodes = tuple(CATALOGUE[name] for name in names)
         return widgets.Browser(
-            ui.sources.list_source(nodes),
+            ui.sources.ListSource(nodes),
             key="permission-catalogue",
             identity=lambda node: node.name,
             label=lambda node: node.description,
@@ -1176,7 +1176,7 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
             return accounts.get(row.actor_account_id or 0) or _audit_actor_fallback(row.actor_account_id)
 
         return widgets.Browser(
-            ui.sources.list_source(rows),
+            ui.sources.ListSource(rows),
             key="permission-audit",
             identity=lambda row: str(row.id),
             label=action,

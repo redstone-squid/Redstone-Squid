@@ -89,7 +89,7 @@ class StarboardScreen(Screen):
                 snapshots[snapshot.id] = snapshot
         self._snapshots = snapshots
         boards = tuple(snapshot.config() for snapshot in snapshots.values())
-        source = ui.sources.list_source(boards)
+        source = ui.sources.ListSource(boards)
         self._browser = widgets.Browser(
             source,
             key="boards",
@@ -170,7 +170,7 @@ class StarboardScreen(Screen):
                             on_submit=partial(self._edit_emoji, snapshot),
                         ),
                         widgets.Browser(
-                            ui.sources.list_source(snapshot.aliases()),
+                            ui.sources.ListSource(snapshot.aliases()),
                             key="emojis",
                             identity=lambda item: item.emoji,
                             label=lambda item: item.emoji,
@@ -201,7 +201,7 @@ class StarboardScreen(Screen):
                             on_submit=partial(self._edit_weight, snapshot),
                         ),
                         widgets.Browser(
-                            ui.sources.list_source(snapshot.weights),
+                            ui.sources.ListSource(snapshot.weights),
                             key="weights",
                             identity=lambda item: str(item[0]),
                             label=lambda item: self._role_label(item[0]),

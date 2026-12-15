@@ -61,7 +61,7 @@ async def test_search_picker_keeps_picks_across_large_source_pages(
         changes.append(entries)
 
     picker = widgets.SearchPicker(
-        lambda _query: ui.sources.list_source(range(120)),
+        lambda _query: ui.sources.ListSource(range(120)),
         identity=str,
         label=str,
         maximum=2,
@@ -107,7 +107,7 @@ def test_minimum_selection_is_readable_on_slack() -> None:
     async def picked(_event: ui.ActionEvent, _entries: tuple[str, ...]) -> None: ...
 
     picker = widgets.SearchPicker(
-        lambda _query: ui.sources.list_source(("one", "two")),
+        lambda _query: ui.sources.ListSource(("one", "two")),
         identity=str,
         label=str,
         minimum=1,

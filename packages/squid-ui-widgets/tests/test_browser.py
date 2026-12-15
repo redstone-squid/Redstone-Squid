@@ -65,7 +65,7 @@ async def test_stepping_between_items_follows_the_list_order_in_time() -> None:
 
 
 async def test_search_picker_accumulates_selections_across_menu_windows() -> None:
-    source = ui.sources.list_source(tuple(str(index) for index in range(90)), fixed_groups=True)
+    source = ui.sources.ListSource(tuple(str(index) for index in range(90)), fixed_groups=True)
     picks: list[tuple[str, ...]] = []
 
     async def picked(_event: ui.ActionEvent, items: tuple[str, ...]) -> None:
@@ -103,7 +103,7 @@ async def test_grid_and_picker_share_ordered_picks_and_swap_without_a_partial_co
         changes.append(entries)
 
     picker = widgets.SearchPicker(
-        ui.sources.list_source,
+        ui.sources.ListSource,
         identity=str,
         label=str,
         minimum=2,
@@ -127,7 +127,7 @@ async def test_grid_and_picker_share_ordered_picks_and_swap_without_a_partial_co
 @pytest.mark.parametrize("maximum", [25, 40])
 async def test_every_picked_result_can_be_removed_after_a_full_menu_submission(maximum: int) -> None:
     entries = tuple(str(i) for i in range(60))
-    source = ui.sources.list_source(entries)
+    source = ui.sources.ListSource(entries)
 
     async def picked(_event: ui.ActionEvent, _entries: tuple[str, ...]) -> None: ...
 
