@@ -173,11 +173,19 @@ class HtmlFormRenderer:
                     (scene.HtmlAttributeName.MAX, None if field.maximum is None else field.maximum.isoformat()),
                 )
             elif isinstance(field, form_types.TimeField):
-                input_type = "time"
-                extra = _attributes(
-                    (scene.HtmlAttributeName.MIN, None if field.minimum is None else field.minimum.isoformat()),
-                    (scene.HtmlAttributeName.MAX, None if field.maximum is None else field.maximum.isoformat()),
-                )
+                # HTML allows at most three fractional digits in values and bounds.
+                if all(bound is None or bound.microsecond % 1000 == 0 for bound in (field.minimum, field.maximum)):
+                    input_type = "time"
+                    extra = _attributes(
+                        (
+                            scene.HtmlAttributeName.MIN,
+                            field.minimum.isoformat(timespec="milliseconds") if field.minimum else None,
+                        ),
+                        (
+                            scene.HtmlAttributeName.MAX,
+                            field.maximum.isoformat(timespec="milliseconds") if field.maximum else None,
+                        ),
+                    )
             elif isinstance(field, form_types.DateTimeField | form_types.ZonedDateTimeField):
                 input_type = "datetime-local"
                 if isinstance(field, form_types.ZonedDateTimeField):
