@@ -26,12 +26,28 @@ panel = sp.confirm("Delete this build?", on_confirm=chosen)
 | `CollectionEditor` | add, remove and reorder a typed collection |
 | `Decision`, `confirm` | a one-way choice, and the two-option shell over it |
 | `Editor` | sectioned form editing with unsaved-change tracking |
-| `SearchPicker` | search a source and pick from it |
+| `SearchPicker`, `Selection` | search a source and share ordered picks with other controls |
 | `Menu`, `Tabs` | routed navigation between panels |
 | `MultiChoice` | grouped multi-select with a commit policy |
 | `RankedList`, `SourceRankedList` | ordered lists, in memory or paged from a source |
 | `Wizard` | multi-step flow with a review step |
 | `StateMachine`, `ComponentDriver`, `RouteDriver` | the shells the rest are composed from |
+
+## Custom layouts
+
+Pass `layout=` to tabs, a wizard, an editor or a decision. A layout
+receives the current state and builders for the same controls used by
+the default widget. For example, put the active tab's content first
+and always use a menu for navigation.
+
+```python
+def layout(view: sp.TabsControls):
+    return sl.stack(*view.content, view.menu())
+```
+
+Use `Browser(toolbar=...)` to place detail navigation alongside your
+own actions. See [custom components](../../docs/plans/squid-ui-composition.md)
+for shared selections, browsing sessions and editor footers.
 
 ## Keeping state between renders
 

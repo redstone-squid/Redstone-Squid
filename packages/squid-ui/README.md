@@ -121,6 +121,9 @@ selection before the handler receives its typed event. Buttons for one
 choice set share a guard ledger. A confirmation expires if the binding
 changes before approval. For a history label independent of the display
 label, pass `record=self.history, label="Rename"` to `sl.command`.
+For a custom toolbar, build `sl.HistoryControls(self.history)` during
+render. See [composable undo and redo](../../docs/plans/squid-ui-history.md)
+to record selected values across several components.
 
 Put dispatch options on the command when using one. A `form_trigger` takes
 a submit command via `on_submit`. Its mode applies to the form, overriding

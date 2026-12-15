@@ -37,11 +37,12 @@ For a modal, `record=` on `sl.form_trigger` records the accepted submission.
 For a custom control, pass a [command](../packages/squid-ui/README.md#passing-interactions-to-components)
 such as `sl.command(self.rename, record=self.history, label="Rename")`.
 
-[`sl.history_actions`](../packages/squid-ui/src/squid_ui/factories/controls.py)
-disables unavailable buttons by default. Pass `hide_unavailable=True` to
-omit them, `describe` to label the edit, or `on_result` to report a conflict.
-The [build workbench](../squid/bot/showcase/workbench.py) shows these controls
-beside a live preview.
+`sl.history_actions` disables unavailable buttons by default. Pass
+`hide_unavailable=True` to omit them or `describe` to label the edit.
+The [build workbench](../squid/bot/showcase/workbench.py) passes
+`sl.HistoryControls(self.history, on_result=self._report)` to receive
+the result. See [composable undo and redo](plans/squid-ui-history.md)
+for custom toolbars and recording just the values an editor changes.
 
 ## Understand a conflict
 

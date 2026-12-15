@@ -75,8 +75,9 @@ controller's last known revisions. Each successful reversal adds to the
 
 A failed reversal, a final change such as deletion, or saving after another
 editor's change invalidates history for the affected targets. On an uncertain
-save, Discord drops that history and reloads. For unsaved widget values use
-[`track_local_edits`](../squid/bot/edit_history.py).
+save, Discord drops that history and reloads. A toolbar click that waited
+behind a newer save leaves its receipt intact. For unsaved widget values
+use [`driver.track`](plans/squid-ui-history.md#track-a-mounted-widget).
 
 Removing a draft attachment marks its reference discarded. An open draft
 [keeps discarded and staged files](../squid/core/media/infrastructure/references.py)

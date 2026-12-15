@@ -1,103 +1,109 @@
 # Reusing widget behavior in custom components
 
-[Pagination](navigation.md) lets a component choose its own layout while
-the framework handles page turns. Apply the same rule to the controls below.
-Interaction bindings are available now. The remaining sections propose
-APIs to land alongside a caller that needs a different layout. Each
-default widget should use the same path as an application component.
+Widgets follow the same pattern as [pagination](navigation.md). The widget
+supplies the controls and your component decides where they go. Keep the
+widget or session for the life of the mount. Build its controls during render.
 
-## 1. Interaction bindings
+## Choose a layout
+
+Pass `layout=` a function that receives a view of the current state and
+returns ordinary Squid UI content. The [profile editor](../../squid/bot/accounts/profile_editor.py)
+keeps the editor body and puts its own actions beside Save or Back.
+
+```python
+def layout(self, view):
+    return view.render(
+        footer=sl.action_row(
+            view.save(),
+            view.back(),
+            *sl.history_actions(self.history, hide_unavailable=True),
+            sl.action("Cancel", self.cancel, key="cancel"),
+            key="draft",
+        )
+    )
+```
+
+| Widget | Read | Build |
+| --- | --- | --- |
+| `sp.Tabs` | `current.key` and `content` | `select(key)`, `menu()` or the adaptive `render()` |
+| `sp.Decision`, `sp.confirm` | `prompt`, keyed `options` and `selected` | `choose(key)` for each option |
+| `sp.Editor` | `values`, `dirty_sections` and `issues` | `edit(key)`, `save()`, `back()` or `render(footer=...)` |
+| `sp.Wizard` | `steps`, `current`, live `answers` and `answered` | `primary()`, `back()`, `goto(key)`, `finish()` or `render(footer=...)` |
+
+Use these builders for machine actions. They preserve key scopes, form
+prefill and route encoding. A `RouteDriver` layout must use routable
+content throughout. Keep mounted components and callbacks such as the
+Cancel button above in mounted layouts.
+
+- The [account workspace](../../squid/bot/accounts/workspace.py) gives rebuilt
+  tabs the previous `initial_state`. If the selected tab disappeared, the
+  configured initial tab wins. Programmatic `focus(key)` is silent.
+- [Access management](../../squid/bot/access_view.py) and [starboard](../../squid/bot/starboard/screen.py)
+  keep one pending decision with the target and expected revision. A
+  decision accepts one verdict. Check authority and revisions at the write.
+  For a private challenge before an action, use `sp.guards.confirm`.
+- An editor offers Save for a dirty draft in explicit commit mode. Issues
+  disable it. An open nested section offers Back. Absent controls return
+  `None` and an action row omits them.
+- On Review, `current` is `None`. The [poll wizard](../../squid/bot/voting/poll_wizard.py)
+  uses `primary()` for both forms and Finish. Finish requires answers to all
+  live forms. Hidden branches keep their answers.
+
+## Share a selection
+
+Keep an `sp.Selection` or use `picker.selection` from `sp.SearchPicker`.
+For example, a row of shortcuts can edit the same ordered picks as a menu.
+
+```python
+def shortcuts(self, items):
+    controls = self.picker.selection.controls(items, revision=lambda: self.results_version)
+    return sl.actions(
+        *(sl.action(item.name, controls.toggle(key), key=key)
+          for key, item in controls.visible.items()),
+        key="shortcuts",
+        overflow="menu",
+    )
+```
+
+For a controlled `sl.choices` menu, pass `selection=controls.selected` and
+`on_change=controls.change`. Take minimum and maximum from `controls.bounds`
+and omit the menu at zero capacity. A change replaces visible picks and
+keeps picks on other pages. A single selection replaces globally.
+`add` accumulates menu results, `remove(key)` drops a pick and
+`replace(key)` swaps one in place from a single-choice menu.
+
+Change the revision when the query, order or available identities change.
+Paging within the same results can keep it. Use `retain=False` for
+independent commands such as [choosing a sort order](../../squid/bot/catalogue/search/filters.py).
+[MultiChoice](../../packages/squid-ui-widgets/src/squid_ui_widgets/multi_choice.py)
+also checks the option window and owns staging, rival groups and validation.
+
+## Browse a collection
+
+Supply `toolbar=` on `sp.Browser` to replace detail navigation. The
+[catalogue](../../squid/bot/catalogue/browse.py) takes Back to the parent
+screen. To return to the overview, bind `back` directly.
+
+```python
+def toolbar(view):
+    return sl.action_row(
+        *view.item_steps(),
+        sl.action("All records", view.back, key="overview"),
+        key="detail",
+    )
+```
+
+For a custom mounted browser, build `view = session.controls(key="records")`.
+Use `feedback()` for loading, retry and removal notices. Once `loaded`
+exists, use `open(key)` or `choose` for the overview, `continuation()` to
+split the batch and `footer()` for counts. In detail, `focused_item`,
+`previous_item` and `next_item` refer to the displayed revision. Navigation
+ignores superseded commands. Check `view.current` before your own side effects.
+
+## Pass behavior to a child
 
 Use [`sl.command`](../../packages/squid-ui/README.md#passing-interactions-to-components)
-to let the caller choose admission, concurrency, pending feedback and
-recording. The component chooses the control, label, key and placement.
-
-- [Notification preferences](../../squid/bot/notifications_view.py) request
-  busy feedback when a toggle takes time to save.
-- [BuildPreview](../../squid/bot/showcase/workbench.py) records tag edits
-  with the same undo label whether a tag appears as a button or a menu
-  option. Recording starts when accepted input reaches the typed callback.
-- [AccountOverview](../../squid/bot/accounts/overview.py) binds the identity
-  and revision shown in a confirmation. Rechecking the binding on approval
-  protects against a different action taking over the same key.
-
-Mounted widgets retain the frontend context. The [poll wizard](../../squid/bot/voting/poll_wizard.py)
-can complete its screen with `event.source` directly. Keep mounted events
-out of pure transitions and persistent route data.
-
-## 2. Selecting items
-
-Separate the value being selected from the visible subset. A custom grid
-and a standard picker should be able to share the same selection.
-
-- A `Selection[ItemT]` model owns ordered picks, identity, minimum and
-  maximum. `selection.controls(visible, ...)` captures the visible identities
-  and source revision. It offers a change handler and individual toggle,
-  remove and replace commands. Recheck membership and capacity on use.
-- Reuse [SelectionWindow](../../packages/squid-ui/src/squid_ui/interactions/choices.py)
-  for bounds and replacing only visible picks. Keep the widget's
-  [window identity](../../packages/squid-ui-widgets/src/squid_ui_widgets/_option_window.py)
-  for delayed input. A page turn alone is safe. A different query, reordered
-  options or changed availability invalidates the old input.
-- Keep replacement atomic at fixed capacity. [MultiChoice](../../packages/squid-ui-widgets/src/squid_ui_widgets/multi_choice.py)
-  owns rival groups, validation and staging. Its Apply commits a valid set.
-  [SearchPicker](../../packages/squid-ui-widgets/src/squid_ui_widgets/search_picker.py)
-  also needs the command behavior of `sl.choices` with omitted selection.
-  Use it for [sort selection](../../squid/bot/catalogue/search/filters.py)
-  so choosing an order can leave the picker open without resetting `picked`.
-
-## 3. History and editors
-
-Follow the [history binding design](squid-ui-history.md). An editor can
-give the same recorder to its own transitions and to a custom child.
-Check that a page turn leaves redo available.
-
-For pure machines, build typed controls from the current state and the
-[driver's controls](../../packages/squid-ui-widgets/src/squid_ui_widgets/drivers/contracts.py)
-during render. A custom render function receives the same controls as the
-default layout. Builders return ordinary semantic controls through that
-driver. This preserves nested key scopes and lets a route driver encode
-destinations while planning. Do not retain these controls on the machine.
-
-[Editor](../../packages/squid-ui-widgets/src/squid_ui_widgets/editor.py)
-should expose values, dirty sections, issues, section openers, Back and
-Save together. Save checks validity in the transition as well as displaying
-availability. Keep the committed baseline when restoring values. Let the
-[profile screen](../../squid/bot/accounts/profile_editor.py) place Save,
-Undo, Redo and Cancel together. Cancel discards the screen's draft. The
-application owns persistence and the outcome of a failed save.
-
-## 4. Decisions and confirmations
-
-[Decision](../../packages/squid-ui-widgets/src/squid_ui_widgets/decision.py)
-can offer `controls.choose(key)` and the selected verdict to an inline
-renderer. A late press must acknowledge without repeating the effect.
-Use a single pending decision holding the target and expected revision in
-[access management](../../squid/bot/access_view.py) and
-[starboard](../../squid/bot/starboard/screen.py). Cancellation drops it.
-Confirmation rechecks authority and target revisions at the write.
-
-Keep `sp.guards.confirm` for private admission challenges. Those repeat the
-original admission checks after approval. An inline decision can instead
-replace part of the current screen and show a preview of the pending edit.
-
-## 5. Browsing and navigation
-
-- Give [BrowseSession](../../packages/squid-ui-widgets/src/squid_ui_widgets/browsing.py)
-  a `controls(key=...)` method that captures one revision, focused item and
-  batch. Expose open, back, previous item, next item, footer, loading feedback,
-  retry and the existing pagination continuation. Replace private bindings
-  in Browser, SearchPicker and SourceRankedList. Exercise a custom catalogue
-  toolbar across split pages, a failed load and a refresh that removes focus.
-  Ignore commands against a replaced batch.
-- [Tabs](../../packages/squid-ui-widgets/src/squid_ui_widgets/machines/tabs.py)
-  can offer the active key, current content and selectors for individual
-  tabs or a menu. Keep programmatic focus silent. When the [account
-  workspace](../../squid/bot/accounts/workspace.py) rebuilds permission-dependent
-  tabs, retain a surviving key or fall back to the first live one.
-- [Wizard](../../packages/squid-ui-widgets/src/squid_ui_widgets/machines/wizard.py)
-  should expose the current step, live answers, review state and completion
-  conditions alongside primary, Back, go-to and Finish controls. Keep
-  prefill and branch resolution in the machine. Let the [poll screen](../../squid/bot/voting/poll_wizard.py)
-  assemble one row with its own actions. Verify a branch change preserves
-  hidden answers and prevents Finish until every live form is answered.
+to package admission, concurrency, feedback and recording with a callback.
+The child chooses the label, key and placement. To share undo and redo
+between a widget and a separate child, give both the same
+[history recorder](squid-ui-history.md).

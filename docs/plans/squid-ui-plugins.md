@@ -23,7 +23,7 @@ it with its children and reads the parent's choice of navigation controls.
 
 ```python
 ui.provide(nav.current, session)
-bindings = SourceBindings(session, self.key, chrome, ui.use(nav.factory, default=nav.auto))
+bindings = session.controls(key=self.key)
 ```
 
 A descendant can now read `navigator = ui.use(nav.current)`. It gets the same
