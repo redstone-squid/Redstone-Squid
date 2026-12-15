@@ -3,7 +3,8 @@
 Retained submission-draft editing is covered in ``test_draft_editor.py``.
 """
 
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager
 from typing import Any, cast, override
 
 import discord
@@ -120,8 +121,9 @@ class OwnerCheck:
         return False
 
 
-def _bot(build: Any, *, allowed: bool = True, account_id: int | None = 1) -> Any:
-    return make_layout_bot(
+@asynccontextmanager
+async def _bot(build: Any, *, allowed: bool = True, account_id: int | None = 1) -> AsyncGenerator[Any]:
+    bot = make_layout_bot(
         application=bot_application(
             settings=SettingsRecorder(),
             accounts=AccountRecorder(account_id),
@@ -134,6 +136,8 @@ def _bot(build: Any, *, allowed: bool = True, account_id: int | None = 1) -> Any
         is_owner=OwnerCheck(),
         media_previews=MediaPreviewClient(),
     )
+    async with bot.ui.running():
+        yield bot
 
 
 async def _run(bot: Any) -> discord.Interaction[Any]:
@@ -164,15 +168,13 @@ def _door() -> Door:
 
 
 async def test_edit_route_opens_the_workspace() -> None:
-    bot = _bot(_door())
-
-    assert _component(_sent_view(await _run(bot))) is not None
+    async with _bot(_door()) as bot:
+        assert _component(_sent_view(await _run(bot))) is not None
 
 
 async def test_someone_else_without_the_node_is_denied() -> None:
-    bot = _bot(_door(), allowed=False, account_id=99)
-
-    assert _component(_sent_view(await _run(bot))) is None
+    async with _bot(_door(), allowed=False, account_id=99) as bot:
+        assert _component(_sent_view(await _run(bot))) is None
 
 
 async def test_recovery_route_reloads_current_state_before_authorizing() -> None:
@@ -183,13 +185,13 @@ async def test_recovery_route_reloads_current_state_before_authorizing() -> None
         submitter_account_id=1,
         version_spec="1.21.4",
     )
-    bot = _bot(latest, allowed=False, account_id=1)
-    interaction = _interaction(bot)
+    async with _bot(latest, allowed=False, account_id=1) as bot:
+        interaction = _interaction(bot)
 
-    await recover_build_editor(await sd.request(interaction), 1)
+        await recover_build_editor(await sd.request(interaction), 1)
 
-    component = _component(_sent_view(interaction))
-    assert component is not None
-    assert component.build is latest
-    assert cast(StubBuilds, bot.application.builds).gets == 1
-    assert "Unsaved changes from the previous editor were discarded" in str(component.render())
+        component = _component(_sent_view(interaction))
+        assert component is not None
+        assert component.build is latest
+        assert cast(StubBuilds, bot.application.builds).gets == 1
+        assert "Unsaved changes from the previous editor were discarded" in str(component.render())
