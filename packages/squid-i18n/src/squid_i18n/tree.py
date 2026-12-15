@@ -140,9 +140,7 @@ def valid_link(destination: str) -> bool:
     return _MARKDOWN.validateLink(destination)
 
 
-def _destination_nodes(
-    nodes: Sequence[Node], discord: bool, escape: Callable[[str], str] | None, *, in_link: bool = False
-) -> tuple[Node, ...]:
+def _destination_nodes(nodes: Sequence[Node], discord: bool, escape: Callable[[str], str] | None) -> tuple[Node, ...]:
     result: list[Node] = []
     for node in nodes:
         if node.kind == "image":
@@ -172,19 +170,14 @@ def _destination_nodes(
             content = node.content.replace("\0", "\ufffd")
             if discord and node.kind == "text":
                 content = content.replace("@", "@\u200b").replace("<#", "<\u200b#")
-            children = (
-                _destination_nodes(node.children, discord, escape, in_link=in_link or node.kind == "link")
-                if node.children
-                else ()
-            )
+            children = _destination_nodes(node.children, discord, escape) if node.children else ()
             if content != node.content or children != node.children:
                 node = replace(node, content=content, children=children)
         if escape is not None and node.kind == "text":
             escaped = escape(node.content)
-            if in_link:
-                # A custom escaper bypasses mdformat's literal renderer. Keep
-                # existing escapes intact and quote bare label delimiters.
-                escaped = re.sub(r"\\.|[\[\]]", lambda m: m[0] if m[0].startswith("\\") else "\\" + m[0], escaped)
+            # A custom escaper bypasses mdformat's literal renderer. Adjacent
+            # text nodes can form a link even when neither is a link by itself.
+            escaped = re.sub(r"\\.|[\[\]]", lambda m: m[0] if m[0].startswith("\\") else "\\" + m[0], escaped)
             if escaped != node.content:
                 node = replace(node, content=escaped)
         result.append(node)
@@ -274,20 +267,40 @@ def _markdown(nodes: tuple[Node, ...], escaped: bool) -> str:
                 marker = f"{prefix}{len(raw)}End"
                 raw[marker] = token.content
                 token.content = marker
+            if token.type == "link_open" and isinstance(title := token.attrs.get("title"), str):
+                # mdformat escapes the quotes in titles, but Markdown also
+                # consumes backslash escapes and character references.
+                token.attrs["title"] = title.replace("\\", "\\\\").replace("&", "&amp;")
             if token.children:
                 protect_raw(token.children)
 
+    def render_children(node: RenderTreeNode, context: RenderContext) -> str:
+        return "".join(child.render(context) for child in node.children)
+
+    def render_style(node: RenderTreeNode, context: RenderContext) -> str:
+        content = render_children(node, context)
+        body = content.strip()
+        if not body:
+            return content
+        # A captured value can put whitespace next to a delimiter, which
+        # turns emphasis markers into visible punctuation.
+        left, _, right = content.partition(body)
+        mark = "~~" if node.type == "s" else node.markup
+        return f"{left}{mark}{body}{mark}{right}"
+
+    def render_literal(node: RenderTreeNode, context: RenderContext) -> str:
+        return node.content
+
     protect_raw(stream)
-    plugins: list[object] = [PARSER_EXTENSIONS["gfm"], PARSER_EXTENSIONS["tables"]]
+    # Our parser enables strikethrough and tables. The full GFM plugin
+    # treats an ordinary link labelled [x] as a task-list checkbox.
+    renderers = dict.fromkeys(("em", "strong", "s"), render_style)
     if escaped:
-
-        def render_literal(node: RenderTreeNode, context: RenderContext) -> str:
-            return node.content
-
-        def render_paragraph(node: RenderTreeNode, context: RenderContext) -> str:
-            return "".join(child.render(context) for child in node.children)
-
-        plugins.insert(0, SimpleNamespace(RENDERERS={"text": render_literal, "paragraph": render_paragraph}))
+        renderers.update(text=render_literal, paragraph=render_children)
+    plugin = SimpleNamespace(
+        RENDERERS=renderers, POSTPROCESSORS={"text": PARSER_EXTENSIONS["gfm"].POSTPROCESSORS["text"]}
+    )
+    plugins = [plugin, PARSER_EXTENSIONS["tables"]]
     rendered = MDRenderer().render(stream, {"parser_extension": plugins}, {}, finalize=False)
     if raw:
         return re.sub("|".join(map(re.escape, raw)), lambda match: raw[match[0]], rendered)
