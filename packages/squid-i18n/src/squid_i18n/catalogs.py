@@ -42,19 +42,16 @@ def extract(source: str, filename: str = "<source>") -> list[LocatedDeclaration]
         if not isinstance(node.func, python.Name) or node.func.id not in names:
             continue
         location = f"{filename}:{node.lineno}"
-        if len(node.args) != 1 or any(keyword.arg not in {"key", "markdown"} for keyword in node.keywords):
-            msg = f"{location}: use one literal declaration with optional literal key= and markdown="
+        if len(node.args) != 1 or len(node.keywords) > 1 or (node.keywords and node.keywords[0].arg != "key"):
+            msg = f"{location}: use one literal declaration with optional key="
             raise DeclarationError(msg)
         key = None
-        for keyword in node.keywords:
-            if keyword.arg == "key":
-                if not isinstance(keyword.value, python.Constant) or not isinstance(keyword.value.value, str):
-                    msg = f"{location}: key= must be a literal string"
-                    raise DeclarationError(msg)
-                key = keyword.value.value
-            elif not isinstance(keyword.value, python.Constant) or not isinstance(keyword.value.value, bool):
-                msg = f"{location}: markdown= must be a literal bool"
+        if node.keywords:
+            value = node.keywords[0].value
+            if not isinstance(value, python.Constant) or not isinstance(value.value, str):
+                msg = f"{location}: key= must be a literal string"
                 raise DeclarationError(msg)
+            key = value.value
         argument = node.args[0]
         if isinstance(argument, python.Constant) and isinstance(argument.value, str):
             parts = [argument]

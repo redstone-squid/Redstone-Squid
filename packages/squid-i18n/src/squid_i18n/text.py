@@ -309,16 +309,21 @@ class _Document:
         return "".join(tree.plain(node) for node in self.nodes)
 
 
-def tr(template: Template | LiteralString, /, *, key: LiteralString | None = None, markdown: bool = False) -> Text:
-    """Capture a Fluent declaration with literal bindings and explicit source syntax.
+def tr(template: Template | LiteralString, /, *, key: LiteralString | None = None) -> Text:
+    """Declare plain text with key= or an embedded Fluent identifier.
 
-    Supply its identity with key= or an embedded Fluent identifier. Markdown is
-    parsed after translation, independently of the eventual rendering target.
-    Use !s for literal identifiers and !r for diagnostics; unconverted numbers retain locale formatting.
+    Use !s for literal identifiers and !r for diagnostics. Unconverted numbers
+    retain locale formatting.
     """
-    if not isinstance(markdown, bool):
-        msg = "markdown must be a bool"
-        raise DeclarationError(msg)
+    return _translate(template, key, markdown=False)
+
+
+def md_tr(template: Template | LiteralString, /, *, key: LiteralString | None = None) -> Text:
+    """Declare Markdown parsed after translation, keeping captured values literal."""
+    return _translate(template, key, markdown=True)
+
+
+def _translate(template: Template | str, key: str | None, *, markdown: bool) -> Text:
     if isinstance(template, str):
         template = Template(template)
     if any(slot.format_spec for slot in template.interpolations):
@@ -358,11 +363,6 @@ def tr(template: Template | LiteralString, /, *, key: LiteralString | None = Non
             raise DeclarationError(msg)
         bindings[slot.name] = value
     return Text._from_parts((_Translation(declaration, MappingProxyType(bindings), markdown),))
-
-
-def md_tr(template: Template | LiteralString, /, *, key: LiteralString | None = None) -> Text:
-    """Declare translated Markdown using the same deferred Text representation."""
-    return tr(template, key=key, markdown=True)
 
 
 def plain(value: object) -> Text:

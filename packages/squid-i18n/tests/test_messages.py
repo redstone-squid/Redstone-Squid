@@ -8,6 +8,7 @@ from squid_i18n import (
     Localization,
     Markup,
     localization_scope,
+    md_tr,
     resolve_text,
     source_text,
     tr,
@@ -16,7 +17,7 @@ from squid_i18n import (
 
 def test_values_remain_data_and_attributes_share_bindings() -> None:
     name = "}\ninjected = @everyone *x*"
-    message = tr(t"greeting = Hello {name}\n    .label = Label {name}", markdown=True)
+    message = md_tr(t"greeting = Hello {name}\n    .label = Label {name}")
     assert source_text(message) == "Hello }\ninjected = @everyone *x*"
     assert source_text(message.attribute("label")).startswith("Label }")
     with pytest.raises(DeclarationError, match="Unknown attribute"):
@@ -57,7 +58,7 @@ def test_fallback_retains_reader_locale_for_nested_messages() -> None:
 def test_plain_and_markdown_declarations_have_explicit_interpolation_rules() -> None:
     name = "*Ada* @everyone"
     literal = tr(t"plain-greeting = Hello {name}")
-    formatted = tr(t"markdown-greeting = **Hello** {name}", markdown=True)
+    formatted = md_tr(t"markdown-greeting = **Hello** {name}")
 
     assert resolve_text(literal, Localization()).markup is Markup.PLAIN
     assert source_text(literal) == "Hello *Ada* @everyone"
@@ -67,12 +68,11 @@ def test_plain_and_markdown_declarations_have_explicit_interpolation_rules() -> 
 
 def test_markdown_selectors_compare_original_bindings_before_escaping_output() -> None:
     state = "needs-review"
-    message = tr(
+    message = md_tr(
         t"""markdown-status = {{ {state} ->
         [needs-review] {state}
        *[other] wrong
-    }}""",
-        markdown=True,
+    }}"""
     )
 
     assert source_text(message) == "needs-review"
