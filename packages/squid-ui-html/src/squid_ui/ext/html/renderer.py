@@ -85,6 +85,7 @@ button {
 button:enabled:is([data-squid-tone=primary], [aria-current=page]) { background: #3651ba; color: white }
 button:enabled[data-squid-tone=danger] { background: #ac2434; color: white }
 button:enabled[data-squid-tone=success] { background: #176745; color: white }
+button:is([aria-pressed=true], [aria-current=page]) { text-decoration: underline .15em; text-underline-offset: .2em }
 button:enabled:hover { cursor: pointer; box-shadow: inset 0 0 0 2px currentColor }
 :disabled:is(button, textarea, select, input) { color: GrayText; cursor: not-allowed }
 :focus-visible { outline: .1875rem solid Highlight; outline-offset: .125rem }

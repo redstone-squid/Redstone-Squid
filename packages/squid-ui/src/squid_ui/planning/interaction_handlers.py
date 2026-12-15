@@ -96,7 +96,8 @@ class ChooseChoice[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
     key: str
     maximum: int
     owner: tuple[str, ...]
-    selected: bool
+    selected: bool | None
+    """None for a command that keeps no selection."""
 
     async def __call__(self, event: PressEvent[ContextT]) -> None:
         previous = self.commit.ownership.value
