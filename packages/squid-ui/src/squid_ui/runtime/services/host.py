@@ -66,7 +66,9 @@ class UIExecutionHost:
                 finally:
                     self._closed = True
                     with anyio.CancelScope(shield=True):
-                        await self._callbacks_done.wait()
+                        # A service can submit cleanup after the wakeup but before we resume.
+                        while self._pending_callbacks:
+                            await self._callbacks_done.wait()
                     for run in tuple(self._runs):
                         run._cancel()
         finally:
