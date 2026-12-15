@@ -27,8 +27,18 @@ _DEFAULT_TOPIC_CHANNEL = "squid_topics"
 _ORIGIN_SEPARATOR = ":"
 _NORMAL_DELIVERY = "normal"
 _TRANSACTION_DELIVERY = "transaction"
-_MAX_NOTIFY_PAYLOAD = 8000
-"""Exclusive upper bound for the complete encoded NOTIFY payload, in bytes."""
+_MAX_CHANNEL_BYTES = 63
+_MAX_NOTIFY_BYTES = 7999
+
+
+def _fits_notify(value: str, limit: int) -> bool:
+    # PostgreSQL text rejects NUL even in otherwise valid UTF-8.
+    if len(value) > limit or "\0" in value:
+        return False
+    try:
+        return len(value.encode()) <= limit
+    except UnicodeEncodeError:
+        return False
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,14 +97,18 @@ class PostgresTopicBridge:
         queue_size: int = 1024,
         origin: str | None = None,
     ) -> None:
-        if not channel:
-            message = "topic bridge channel must be a non-empty name"
+        if not channel or not _fits_notify(channel, _MAX_CHANNEL_BYTES):
+            message = f"topic bridge channel must be a valid name of 1-{_MAX_CHANNEL_BYTES} UTF-8 bytes"
             raise ValueError(message)
         if queue_size < 1:
             message = "topic bridge queue size must be at least one"
             raise ValueError(message)
         if origin is not None and _ORIGIN_SEPARATOR in origin:
             message = f"topic bridge origin cannot contain {_ORIGIN_SEPARATOR!r}"
+            raise ValueError(message)
+        # Reserve two separators and at least one topic byte in the longer transaction envelope.
+        if origin and not _fits_notify(origin, _MAX_NOTIFY_BYTES - len(_TRANSACTION_DELIVERY) - 3):
+            message = "topic bridge origin must leave space for a valid UTF-8 notification"
             raise ValueError(message)
         self.pool = pool
         self.bus = bus
@@ -174,8 +188,8 @@ class PostgresTopicBridge:
         if encoded is None:
             return None
         payload = f"{self.origin}{_ORIGIN_SEPARATOR}{delivery}{_ORIGIN_SEPARATOR}{encoded}"
-        if len(payload.encode()) >= _MAX_NOTIFY_PAYLOAD:
-            logger.warning("topic bridge payload for %r exceeds the %d byte NOTIFY limit", topic, _MAX_NOTIFY_PAYLOAD)
+        if not _fits_notify(payload, _MAX_NOTIFY_BYTES):
+            logger.warning("topic bridge payload cannot fit in a valid PostgreSQL notification")
             return None
         return payload
 
