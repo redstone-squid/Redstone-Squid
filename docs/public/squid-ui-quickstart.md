@@ -6,9 +6,10 @@ Each press updates the same message.
 You need Python 3.14 or newer and a Discord bot token. Install your bot in a test
 server with application commands enabled. Set `DISCORD_TOKEN` to the token and
 `DISCORD_GUILD_ID` to the test server's ID.
+[Build the wheels](squid-ui.md#install-from-source), then install the Discord adapter.
 
 ```console
-python -m pip install squid-ui-discord==0.1.0a1
+python -m pip install --find-links dist squid-ui-discord==0.1.0a1
 ```
 
 ## Describe the screen

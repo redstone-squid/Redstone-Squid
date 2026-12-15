@@ -17,5 +17,19 @@ delivery and user input.
 | [`squid-storage`](https://github.com/redstone-squid/Redstone-Squid/blob/master/packages/squid-storage/README.md) | Persist sessions and application state |
 | [`squid-replication`](https://github.com/redstone-squid/Redstone-Squid/blob/master/packages/squid-replication/README.md) | Merge edits from multiple replicas |
 
-Use matching versions of the packages with Python 3.14 or newer. The Python
-APIs may change during alpha.
+## Install from source
+
+Use Python 3.14 or newer. The alpha packages share one version and the APIs
+may change. Build the matching wheels from a [repository checkout](https://github.com/redstone-squid/Redstone-Squid)
+with Git and uv installed. Git is also needed to install the pinned Fluent compiler.
+
+```console
+python -m scripts.build_squid_ui_dist dist
+```
+
+From the same directory, install the packages you need in your application's
+virtual environment. For example, to use the core with the HTML adapter, run
+
+```console
+python -m pip install --find-links dist squid-ui-html==0.1.0a1
+```

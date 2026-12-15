@@ -4,14 +4,15 @@ Use the planner and a renderer directly when your application already handles
 delivery. The same portable nodes can produce Slack blocks or native HTML.
 A target describes the controls and layout rules available to the planner. The
 planner produces a scene describing what to display. A renderer turns that scene
-into a payload or markup.
+into a payload or markup. [Build the wheels](squid-ui.md#install-from-source)
+before installing either adapter.
 
 ## Slack
 
 Install the Slack adapter.
 
 ```console
-python -m pip install squid-ui-slack==0.1.0a1 'slack-sdk>=3.43,<3.49'
+python -m pip install --find-links dist squid-ui-slack==0.1.0a1 'slack-sdk>=3.43,<3.49'
 ```
 
 Plan a message, then draw the scene into a payload for the Slack SDK.
@@ -39,7 +40,7 @@ the plan's bindings.
 Install the HTML adapter.
 
 ```console
-python -m pip install squid-ui-html==0.1.0a1
+python -m pip install --find-links dist squid-ui-html==0.1.0a1
 ```
 
 Describe the content and plan it for the HTML target.
