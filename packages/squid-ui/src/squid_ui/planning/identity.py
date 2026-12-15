@@ -15,6 +15,7 @@ from dataclasses import dataclass, fields, is_dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from enum import Enum
+from pathlib import PurePath
 from string.templatelib import Template
 from uuid import UUID
 from weakref import WeakKeyDictionary
@@ -187,7 +188,7 @@ def _digest(value: object, consume: Callable[[], None] | None, cache: Fingerprin
         if isinstance(value, datetime | time):
             # A user-defined timezone can change a local time's offset or name.
             parts.append((value.tzname() or "").encode())
-    elif isinstance(value, Decimal | timedelta):
+    elif isinstance(value, Decimal | timedelta | PurePath):
         tag = type(value).__qualname__.encode()
         immutable = type(value) in (Decimal, timedelta)
         parts.append(str(value).encode())
