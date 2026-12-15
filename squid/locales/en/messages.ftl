@@ -6346,7 +6346,7 @@ widgets-multi-choice-empty = No available options.
 
 widgets-multi-choice-exclusive = { $group_label } cannot be combined with an exclusive group.
 
-widgets-multi-choice-limit = Selection limit reached in another group.
+widgets-multi-choice-limit = Remove a selection to choose another option.
 
 widgets-multi-choice-options = Options
 

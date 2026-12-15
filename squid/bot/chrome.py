@@ -189,7 +189,7 @@ CHROME = ui.chrome.Chrome(
     multi_choice_remove_unavailable=tr(t"widgets-multi-choice-remove-unavailable = Remove unavailable options"),
     multi_choice_exclusive=_multi_choice_exclusive,
     multi_choice_selected=_multi_choice_selected,
-    multi_choice_limit=tr(t"widgets-multi-choice-limit = Selection limit reached in another group."),
+    multi_choice_limit=tr(t"widgets-multi-choice-limit = Remove a selection to choose another option."),
     multi_choice_empty=tr(t"widgets-multi-choice-empty = No available options."),
     multi_choice_options=tr(t"widgets-multi-choice-options = Options"),
     form_invalid_boolean=tr(t"ui-form-invalid-boolean = Choose yes or no."),

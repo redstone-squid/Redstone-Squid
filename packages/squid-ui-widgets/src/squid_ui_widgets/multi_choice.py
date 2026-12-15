@@ -97,8 +97,8 @@ class MultiChoice:
     ``staged`` holds the current selection; ``committed`` holds the last accepted selection.
     EXPLICIT mode waits for Apply, while IMMEDIATE accepts each valid change. A pick
     replaces the current window and clears exclusive rivals. With maximum one, it
-    replaces the previous pick on any page. Unavailable picks stay staged until
-    the reader removes them.
+    replaces the previous pick on any page. Groups open at their first available
+    pick. Unavailable picks stay staged until the reader removes them.
 
     ``build_component(on_commit=...)`` notifies the host when committed values change.
     That callback owns persistence; the machine itself performs no durable write.
@@ -145,8 +145,8 @@ class MultiChoice:
         if minimum < 0:
             message = "MultiChoice.minimum must not be negative"
             raise ValueError(message)
-        if maximum is not None and maximum < minimum:
-            message = "MultiChoice.maximum must be at least minimum"
+        if maximum is not None and maximum < max(1, minimum):
+            message = "MultiChoice.maximum must be positive and at least minimum"
             raise ValueError(message)
         if window_size < 1 or window_size > 25:
             message = "MultiChoice.window_size must be between 1 and 25"
@@ -162,14 +162,34 @@ class MultiChoice:
         if minimum > len(self._available):
             message = "MultiChoice.minimum exceeds the number of available options"
             raise ValueError(message)
+        if minimum > 1:
+            # A group cannot participate if excluding its rivals leaves too few picks.
+            spare = len(self._available) - minimum
+            usable = sum(
+                len(options.available)
+                for key, options in self._options.items()
+                if sum(len(self._options[rival].available) for rival in self._rivals[key]) <= spare
+            )
+            if usable < minimum:
+                message = "MultiChoice.minimum cannot be met with these exclusive groups"
+                raise ValueError(message)
         self.minimum = minimum
         self.maximum = len(self._choices) if maximum is None else maximum
         initial = self._ordered(committed)
-        unknown = set(initial) - self._position.keys()
+        selected = set(initial)
+        unknown = selected - self._position.keys()
         if unknown:
             message = f"MultiChoice committed values are unknown: {sorted(unknown)!r}"
             raise ValueError(message)
-        self._initial_state = MultiChoiceState(initial, initial)
+        pages: list[tuple[MachineKeySegment, int]] = []
+        for key in dict.fromkeys(self._group_for[pick] for pick in initial):
+            options = self._options[key]
+            if len(options.available) <= window_size:
+                continue
+            first = next((i for i, choice in enumerate(options.available) if choice.key in selected), 0)
+            if first >= window_size:
+                pages.append((key, first // window_size))
+        self._initial_state = MultiChoiceState(initial, initial, tuple(pages))
 
     @property
     def initial_state(self) -> MultiChoiceState:
@@ -283,7 +303,11 @@ class MultiChoice:
                 return state
             pages = dict(state.pages)
             window = options.window(pages.get(page_action.key, 0))
-            pages[page_action.key] = min(window.pages - 1, max(0, window.page + page_action.direction.delta))
+            index = min(window.pages - 1, max(0, window.page + page_action.direction.delta))
+            if index:
+                pages[page_action.key] = index
+            else:
+                pages.pop(page_action.key, None)
             return replace(state, pages=tuple(pages.items()))
         # Direct machine callers may still select the current window. Rendered controls
         # always bind a page and revision so delayed input cannot replace another page.

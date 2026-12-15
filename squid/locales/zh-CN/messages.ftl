@@ -2906,7 +2906,7 @@ widgets-collection-too-many =
     }
 widgets-multi-choice-empty = 暂无可用选项。
 widgets-multi-choice-exclusive = { $group_label } 与其他互斥组不能同时选择。
-widgets-multi-choice-limit = 已在其他组中选满。
+widgets-multi-choice-limit = 请先取消一项选择，再选择其他选项。
 widgets-multi-choice-options = 选项
 widgets-multi-choice-remove-unavailable = 移除不可用的选项
 widgets-multi-choice-select-options = 选择选项
