@@ -1,7 +1,7 @@
 """Add, edit, remove, and reorder records through forms and selection controls."""
 
 from collections.abc import Awaitable, Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Any
@@ -33,6 +33,8 @@ class CollectionState:
     entries: tuple[CollectionEntry, ...] = ()
     selected: str | None = None
     page: int = 0
+    # After removal a new entry can take the same key and position as the old one.
+    generation: int = 0
 
 
 type CollectionChangeHandler = Callable[[TransitionEvent[CollectionState], tuple[FormValues, ...]], Awaitable[None]]
@@ -154,22 +156,21 @@ class CollectionEditor:
 
     def _selected_index(self, state: CollectionState) -> int | None:
         """Locate the selected entry, if it is still present."""
+        if state.selected is None:
+            return None
         return next((index for index, entry in enumerate(state.entries) if entry.key == state.selected), None)
 
     @staticmethod
-    def _mint(entries: tuple[CollectionEntry, ...]) -> str:
+    def _mint(used: set[str]) -> str:
         """Choose the first unused numeric identity."""
-        used = {entry.key for entry in entries}
         ordinal = 1
         while str(ordinal) in used:
             ordinal += 1
         return str(ordinal)
 
-    def _window(self, state: CollectionState, page: int | None = None) -> OptionWindow:
-        return OptionWindow.resolve(
-            tuple(choice(self.label(self._mapping(entry)), key=entry.key) for entry in state.entries),
-            state.page if page is None else page,
-            self.window_size,
+    def _window(self, state: CollectionState, page: int | None = None) -> OptionWindow[CollectionEntry]:
+        return OptionWindow[CollectionEntry].from_available(
+            state.entries, state.page if page is None else page, self.window_size, generation=state.generation
         )
 
     def transition(
@@ -186,38 +187,42 @@ class CollectionEditor:
             window = self._window(state, None if scope is None else scope.page)
             if scope is not None and (scope.group != "entries" or not window.matches(scope)):
                 return state
-            selected = values[0] if len(values) == 1 and values[0] in window.keys else None
-            return CollectionState(state.entries, selected, state.page)
+            if values and (len(values) != 1 or values[0] not in window.keys):
+                return state
+            return replace(state, selected=values[0] if values else None)
         if action == _Action.ADD and submitted is not None:
             if self.maximum is not None and len(state.entries) >= self.maximum:
                 return state
             copied = MappingProxyType(dict(submitted))
-            key = self.identity(copied) if self.identity is not None else self._mint(state.entries)
-            if not key or key in {entry.key for entry in state.entries}:
+            used = {entry.key for entry in state.entries}
+            key = self.identity(copied) if self.identity is not None else self._mint(used)
+            if not key or key in used:
                 return state
             entry = CollectionEntry(key, tuple(copied.items()))
-            return CollectionState((*state.entries, entry), key, len(state.entries) // self.window_size)
+            return replace(
+                state, entries=(*state.entries, entry), selected=key, page=len(state.entries) // self.window_size
+            )
+        if action in {_Action.PREVIOUS, _Action.NEXT}:
+            delta = -1 if action == _Action.PREVIOUS else 1
+            page, pages = OptionWindow.bounds(len(state.entries), state.page, self.window_size)
+            return replace(state, page=max(0, min(page + delta, pages - 1)))
         selected_index = self._selected_index(state)
         if action == _Action.EDIT and submitted is not None and selected_index is not None:
             entries = list(state.entries)
             entries[selected_index] = CollectionEntry(entries[selected_index].key, tuple(submitted.items()))
-            return CollectionState(tuple(entries), state.selected, state.page)
+            return replace(state, entries=tuple(entries))
         if action == _Action.REMOVE and selected_index is not None and len(state.entries) > self.minimum:
             entries = list(state.entries)
             del entries[selected_index]
-            updated = CollectionState(tuple(entries), None, state.page)
-            return CollectionState(updated.entries, None, self._window(updated).page)
+            page, _ = OptionWindow.bounds(len(entries), state.page, self.window_size)
+            return CollectionState(tuple(entries), page=page, generation=state.generation + 1)
         if action in {_Action.UP, _Action.DOWN} and self.reorder and selected_index is not None:
             target = selected_index + (-1 if action == _Action.UP else 1)
             if not 0 <= target < len(state.entries):
                 return state
             entries = list(state.entries)
             entries[selected_index], entries[target] = entries[target], entries[selected_index]
-            return CollectionState(tuple(entries), state.selected, target // self.window_size)
-        if action in {_Action.PREVIOUS, _Action.NEXT}:
-            delta = -1 if action == _Action.PREVIOUS else 1
-            window = self._window(state)
-            return CollectionState(state.entries, state.selected, max(0, min(window.page + delta, window.pages - 1)))
+            return replace(state, entries=tuple(entries), page=target // self.window_size)
         return state
 
     def form_for(self, state: CollectionState, action: str) -> FormSpec[Any] | None:
@@ -249,7 +254,7 @@ class CollectionEditor:
         )
         picker = (
             controls.choices(
-                window.choices,
+                tuple(choice(self.label(self._mapping(entry)), key=entry.key) for entry in window.choices),
                 window.selection_action(MachineKeySegment("entries")),
                 key=f"{self.key}.select",
                 selected=visible,

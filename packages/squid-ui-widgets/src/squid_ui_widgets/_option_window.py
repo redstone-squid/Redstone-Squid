@@ -2,6 +2,8 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import chain
+from typing import Protocol
 
 from squid_ui.authoring.semantic import Choice, LayoutNode
 from squid_ui.factories import actions as build_actions
@@ -11,8 +13,13 @@ from squid_ui_widgets._actions import MachineKeySegment, WindowSelection
 from squid_ui_widgets.drivers import MachineControls
 
 
+class _Keyed(Protocol):
+    @property
+    def key(self) -> str: ...
+
+
 @dataclass(frozen=True, slots=True)
-class OptionWindow:
+class OptionWindow[ItemT: _Keyed = Choice]:
     """One page of available choices and the scope of its replacement submission.
 
     The revision covers the ordered available keys and window size. Labels may change
@@ -20,20 +27,32 @@ class OptionWindow:
     This is a stale-input check, not authentication of a routed action.
     """
 
-    choices: tuple[Choice, ...]
+    choices: tuple[ItemT, ...]
     page: int
     pages: int
     revision: str
 
-    @classmethod
-    def resolve(cls, choices: Sequence[Choice], page: int, per: int) -> OptionWindow:
+    @staticmethod
+    def bounds(count: int, page: int, per: int) -> tuple[int, int]:
+        """Clamp the page and return the page count without building a menu."""
         if per < 1 or per > 25:
             message = "option window size must be between 1 and 25"
             raise ValueError(message)
+        pages = max(1, (count + per - 1) // per)
+        return max(0, min(page, pages - 1)), pages
+
+    @staticmethod
+    def resolve(choices: Sequence[Choice], page: int, per: int) -> OptionWindow[Choice]:
         available = tuple(choice for choice in choices if choice.available)
-        pages = max(1, (len(available) + per - 1) // per)
-        page = max(0, min(page, pages - 1))
-        revision = content_fingerprint([str(per), *(choice.key for choice in available)])
+        return OptionWindow[Choice].from_available(available, page, per)
+
+    @classmethod
+    def from_available(
+        cls, available: tuple[ItemT, ...], page: int, per: int, *, generation: int = 0
+    ) -> OptionWindow[ItemT]:
+        """Window keyed items before formatting any labels."""
+        page, pages = cls.bounds(len(available), page, per)
+        revision = content_fingerprint(chain((str(per), str(generation)), (item.key for item in available)))
         return cls(available[page * per : (page + 1) * per], page, pages, revision)
 
     @property
