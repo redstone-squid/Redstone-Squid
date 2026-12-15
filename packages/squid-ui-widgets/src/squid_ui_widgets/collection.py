@@ -79,17 +79,19 @@ class CollectionState:
         return self._positions.get(self.selected) if self.selected is not None else None
 
     @property
-    def _entry_revision(self) -> str | None:
-        if self.selected_index is None:
-            return None
-        # Restoring a draft can reuse both the numeric key and the generation.
-        return stable_fingerprint(
-            (self.entries[self.selected_index], self.selected_index, self.generation, self.source_revision)
-        )
+    def _entry_actions(self) -> dict[str, str]:
+        index = self.selected_index
+        revision = "unselected"
+        if index is not None:
+            # Reloading can reuse both the key and generation. A move also
+            # depends on the record that will trade places with this one.
+            nearby = self.entries[max(index - 1, 0) : index + 2]
+            revision = stable_fingerprint((nearby, index, len(self.entries), self.generation, self.source_revision))
+        return {verb: f"{verb}:{revision}" for verb in ("edit", "remove", "up", "down")}
 
     def entry_action(self, action: Literal["edit", "remove", "up", "down"]) -> str:
         """Bind an action to this selection, including across a frontend rebase."""
-        return f"{action}:{self._entry_revision or 'unselected'}"
+        return self._entry_actions[action]
 
 
 type CollectionChangeHandler = Callable[[TransitionEvent[CollectionState], tuple[FormValues, ...]], Awaitable[None]]
@@ -223,6 +225,10 @@ class CollectionEditor:
         revision = stable_fingerprint((self.window_size, state.generation, state.source_revision, visible))
         return OptionWindow(visible, page, pages, revision)
 
+    def selection_action(self, state: CollectionState) -> str:
+        """Bind a custom picker to the displayed page and its current entries."""
+        return self._window(state).selection_action(MachineKeySegment("entries"))
+
     def transition(
         self,
         state: CollectionState,
@@ -262,8 +268,8 @@ class CollectionEditor:
             page, pages = OptionWindow.bounds(len(state.entries), state.page, self.window_size)
             return replace(state, page=max(0, min(page + delta, pages - 1)))
         selected_index = state.selected_index
-        verb, scoped, revision = action.partition(":")
-        if not scoped or selected_index is None or revision != state._entry_revision:
+        verb, scoped, _ = action.partition(":")
+        if not scoped or selected_index is None or action != state._entry_actions.get(verb):
             return state
         if verb == "edit" and submitted is not None:
             entries = list(state.entries)
@@ -295,7 +301,10 @@ class CollectionEditor:
         index = state.selected_index
         if index is None or action != state.entry_action("edit"):
             return None
-        values = self._mapping(state.entries[index])
+        return self._edit_form(state.entries[index])
+
+    def _edit_form(self, entry: CollectionEntry) -> FormSpec[Any]:
+        values = self._mapping(entry)
         if self.edit is None:
             return self.create.with_prefill(values)
         form = self.edit(values)
@@ -325,8 +334,9 @@ class CollectionEditor:
             else None
         )
         add_form = self.form_for(state, _Action.ADD)
-        edit_action = state.entry_action("edit")
-        edit_form = self.form_for(state, edit_action)
+        bound = state._entry_actions
+        edit_action = bound["edit"]
+        edit_form = self._edit_form(state.entries[selected_index]) if selected_index is not None else None
         add = (
             controls.form(add_form, _Action.ADD.value, key=f"{self.key}.add", label=controls.chrome.add)
             if add_form is not None
@@ -338,9 +348,7 @@ class CollectionEditor:
             else controls.action(controls.chrome.edit, edit_action, key=f"{self.key}.edit", available=False)
         )
         reorder = self.reorder and len(state.entries) > 1
-        remove = state.entry_action("remove")
-        up = state.entry_action("up")
-        down = state.entry_action("down")
+        remove, up, down = bound["remove"], bound["up"], bound["down"]
         actions = build_actions(
             add,
             edit,

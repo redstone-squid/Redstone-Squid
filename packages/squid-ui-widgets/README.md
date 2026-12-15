@@ -31,9 +31,10 @@ panel = widgets.confirm("Delete this build?", on_confirm=chosen)
 | `Wizard` | multi-step flow with a review step |
 | `StateMachine`, `ComponentDriver`, `RouteDriver` | the shells the rest are composed from |
 
-For custom collection controls, bind `state.entry_action("remove")` while
-rendering. The editor ignores it if the selection, record or position changes.
-When loading opaque values, pass `source_revision=` to `initial_from` on reload.
+Bind custom pickers with `editor.selection_action(state)` and row controls with
+`state.entry_action("remove")` while rendering. Reloads invalidate actions when
+the affected rows change. Base custom identities on unique, immutable fields.
+For opaque values, pass a fresh `source_revision=` to `initial_from` on reload.
 
 ## Custom layouts
 
