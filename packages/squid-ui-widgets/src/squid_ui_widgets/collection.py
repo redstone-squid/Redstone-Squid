@@ -1,9 +1,10 @@
 """Add, edit, remove, and reorder records through forms and selection controls."""
 
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Container, Iterable
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from functools import cached_property
+from itertools import chain
 from types import MappingProxyType
 from typing import Any, Literal
 
@@ -31,9 +32,26 @@ class CollectionEntry:
         if not isinstance(self.key, str):
             message = "CollectionEditor entry keys must be strings"
             raise TypeError(message)
+        if not self.key:
+            message = "CollectionEditor entry keys must not be empty"
+            raise ValueError(message)
 
 
-@dataclass(frozen=True)
+class _Entries(tuple[CollectionEntry, ...]):
+    """Share the validated key index across selection and page changes."""
+
+    @cached_property
+    def positions(self) -> dict[str, int]:
+        positions: dict[str, int] = {}
+        for index, entry in enumerate(self):
+            if entry.key in positions:
+                message = f"Duplicate CollectionEditor entry key: {entry.key!r}"
+                raise ValueError(message)
+            positions[entry.key] = index
+        return positions
+
+
+@dataclass(frozen=True, slots=True)
 class CollectionState:
     """Ordered records, current selection, and visible page."""
 
@@ -44,12 +62,21 @@ class CollectionState:
     generation: int = 0
     source_revision: str | int | None = None
 
-    @cached_property
+    def __post_init__(self) -> None:
+        if not isinstance(self.entries, _Entries):
+            object.__setattr__(self, "entries", _Entries(self.entries))
+        # Reject ambiguous restored selections before rendering a picker.
+        _ = self._positions
+
+    @property
+    def _positions(self) -> dict[str, int]:
+        assert isinstance(self.entries, _Entries)
+        return self.entries.positions
+
+    @property
     def selected_index(self) -> int | None:
         """Locate the selected entry, if it is still present."""
-        if self.selected is None:
-            return None
-        return next((index for index, entry in enumerate(self.entries) if entry.key == self.selected), None)
+        return self._positions.get(self.selected) if self.selected is not None else None
 
     @property
     def _entry_revision(self) -> str | None:
@@ -84,7 +111,8 @@ class CollectionEditor:
     """Add, edit, remove, and reorder form-value records in local state.
 
     Identities are assigned on creation and retained through edits. The default numeric
-    identity may be reused after deletion. Edits preserve fields omitted by the form.
+    identity may be reused after deletion. For reloads from values(), base custom
+    identities on unique, immutable fields. Edits preserve fields omitted by the form.
     The form pipeline must parse and validate submissions before transition.
     """
 
@@ -142,17 +170,11 @@ class CollectionEditor:
         whose contents cannot be compared structurally.
         """
         collected: list[CollectionEntry] = []
-        keys: set[str] = set()
         for index, values in enumerate(entries, start=1):
             copied = MappingProxyType(dict(values))
             key = self.identity(copied) if self.identity is not None else str(index)
-            entry = CollectionEntry(key, tuple(copied.items()))
-            if not key or key in keys:
-                message = f"CollectionEditor entry keys must be non-empty and unique: {key!r}"
-                raise ValueError(message)
-            keys.add(key)
-            collected.append(entry)
-        return CollectionState(tuple(collected), source_revision=source_revision)
+            collected.append(CollectionEntry(key, tuple(copied.items())))
+        return CollectionState(_Entries(collected), source_revision=source_revision)
 
     def build_component(
         self,
@@ -186,7 +208,7 @@ class CollectionEditor:
         return tuple(errors)
 
     @staticmethod
-    def _mint(used: set[str]) -> str:
+    def _mint(used: Container[str]) -> str:
         """Choose the first unused numeric identity."""
         ordinal = 1
         while str(ordinal) in used:
@@ -222,13 +244,18 @@ class CollectionEditor:
             if self.maximum is not None and len(state.entries) >= self.maximum:
                 return state
             copied = MappingProxyType(dict(submitted))
-            used = {entry.key for entry in state.entries}
+            used = state._positions
             key = self.identity(copied) if self.identity is not None else self._mint(used)
+            if key == "":
+                return state
             entry = CollectionEntry(key, tuple(copied.items()))
-            if not key or key in used:
+            if key in used:
                 return state
             return replace(
-                state, entries=(*state.entries, entry), selected=key, page=len(state.entries) // self.window_size
+                state,
+                entries=_Entries(chain(state.entries, (entry,))),
+                selected=key,
+                page=len(state.entries) // self.window_size,
             )
         if action in {_Action.PREVIOUS, _Action.NEXT}:
             delta = -1 if action == _Action.PREVIOUS else 1
@@ -244,19 +271,19 @@ class CollectionEditor:
             merged = dict(current.values)
             merged.update(submitted)
             entries[selected_index] = replace(current, values=tuple(merged.items()))
-            return replace(state, entries=tuple(entries), generation=state.generation + 1)
+            return replace(state, entries=_Entries(entries), generation=state.generation + 1)
         if verb == _Action.REMOVE and len(state.entries) > self.minimum:
             entries = list(state.entries)
             del entries[selected_index]
             page, _ = OptionWindow.bounds(len(entries), state.page, self.window_size)
-            return replace(state, entries=tuple(entries), selected=None, page=page, generation=state.generation + 1)
+            return replace(state, entries=_Entries(entries), selected=None, page=page, generation=state.generation + 1)
         if verb in {_Action.UP, _Action.DOWN} and self.reorder:
             target = selected_index + (-1 if verb == _Action.UP else 1)
             if not 0 <= target < len(state.entries):
                 return state
             entries = list(state.entries)
             entries[selected_index], entries[target] = entries[target], entries[selected_index]
-            return replace(state, entries=tuple(entries), page=target // self.window_size)
+            return replace(state, entries=_Entries(entries), page=target // self.window_size)
         return state
 
     def form_for(self, state: CollectionState, action: str) -> FormSpec[Any] | None:
