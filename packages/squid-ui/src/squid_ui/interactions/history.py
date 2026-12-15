@@ -47,7 +47,9 @@ class _Direction[ContextT](_HandlerComposition):
 
     async def __call__(self, event: ActionEvent[ContextT]) -> None:
         result = await self.request.run() if self.perform is None else await self.perform(self.request)
-        if self.on_result is not None:
+        if self.on_result is None:
+            result.unwrap()
+        else:
             await self.on_result(event.recast(HistoryEvent, direction=self.request.direction, result=result))
 
 
@@ -56,6 +58,8 @@ class HistoryControls[ContextT = object]:
 
     Each direction has an edit label and availability. To serialize with saves,
     supply a perform callback that awaits request.run() under the editor lock.
+    Failures propagate by default. Supply on_result to handle them, for example
+    to offer History.delete_conflicted after the reader reviews a conflict.
     """
 
     def __init__(

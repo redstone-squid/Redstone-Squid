@@ -234,6 +234,11 @@ class HistoryRequest:
     _revision: int
     _enabled: Callable[[], bool] | None = field(repr=False)
 
+    def __post_init__(self) -> None:
+        if self.direction not in ("undo", "redo"):
+            message = f"unknown history direction: {self.direction!r}"
+            raise ValueError(message)
+
     async def run(self) -> HistoryResult:
         """Check the displayed revision after any earlier reversal has settled."""
         stack = self._history
@@ -276,12 +281,12 @@ class History:
     @property
     def can_undo(self) -> bool:
         self._signal.track()
-        return bool(self._undoable)
+        return self._eligible(self._select(self._undoable, None), None)
 
     @property
     def can_redo(self) -> bool:
         self._signal.track()
-        return bool(self._redoable)
+        return self._eligible(self._select(self._redoable, None), None)
 
     @property
     def undo_label(self) -> TextLike | None:
