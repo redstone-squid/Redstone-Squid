@@ -39,6 +39,14 @@ class _Calls(python.NodeVisitor):
         self.calls: list[tuple[python.Call, bool]] = []
 
     @override
+    def visit_Module(self, node: python.Module) -> None:
+        # A function can use a module imported below its definition.
+        for statement in node.body:
+            if isinstance(statement, python.Import | python.ImportFrom):
+                self.visit_Import(statement)
+        self.generic_visit(node)
+
+    @override
     def visit_Import(self, node: python.Import | python.ImportFrom) -> None:
         for alias in node.names:
             if isinstance(node, python.Import):
@@ -76,12 +84,44 @@ class _Calls(python.NodeVisitor):
         self.generic_visit(node)
 
     @override
-    def visit_FunctionDef(self, node: python.AST) -> None:
-        names = self.names.copy()
+    def visit_Assign(self, node: python.Assign | python.AnnAssign | python.NamedExpr) -> None:
         self.generic_visit(node)
-        self.names = names
+        if node.value is None:
+            return
+        reference = self._reference(node.value)
+        for target in node.targets if isinstance(node, python.Assign) else (node.target,):
+            if isinstance(target, python.Name):
+                if reference is None:
+                    self.names.pop(target.id, None)
+                else:
+                    self.names[target.id] = reference
 
-    visit_AsyncFunctionDef = visit_ClassDef = visit_FunctionDef
+    visit_AnnAssign = visit_NamedExpr = visit_Assign
+
+    @override
+    def visit_FunctionDef(
+        self, node: python.FunctionDef | python.AsyncFunctionDef | python.ClassDef | python.Lambda
+    ) -> None:
+        # Defaults, annotations, bases and decorators use the enclosing scope.
+        for child in python.iter_child_nodes(node):
+            if not isinstance(child, python.stmt) and child is not node.body:
+                self.visit(child)
+        if not isinstance(node, python.Lambda):
+            self.names.pop(node.name, None)
+        outer = self.names
+        self.names = outer.copy()
+        if not isinstance(node, python.ClassDef):
+            for parameter in python.iter_child_nodes(node.args):
+                if isinstance(parameter, python.arg):
+                    self.names.pop(parameter.arg, None)
+        if isinstance(node, python.Lambda):
+            self.visit(node.body)
+        else:
+            for statement in node.body:
+                self.visit(statement)
+        self.names = outer
+
+    visit_AsyncFunctionDef = visit_ClassDef = visit_Lambda = visit_FunctionDef
 
 
 def extract(source: str, filename: str = "<source>") -> list[LocatedDeclaration]:
