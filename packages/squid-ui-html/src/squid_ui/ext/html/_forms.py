@@ -18,7 +18,8 @@ from squid_ui.palette import ActionStyle
 
 # Keep percentage scales selectable. Larger ranges use a bounded number input.
 _MAX_SCALE_OPTIONS = 101
-_NATIVE_NUMBER = re.compile(r"-?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+_NATIVE_INTEGER = re.compile(r"-?[0-9]+")
+_NATIVE_FLOAT = re.compile(r"-?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 
 
 def _attributes(
@@ -207,20 +208,19 @@ class HtmlFormRenderer:
         else:
             input_type = "text"
             extra: tuple[scene.HtmlAttribute, ...] = ()
-            if isinstance(field, form_types.IntField | form_types.ScaleField):
-                input_type = "number"
-                extra = _attributes(
-                    (scene.HtmlAttributeName.MIN, field.minimum),
-                    (scene.HtmlAttributeName.MAX, field.maximum),
-                    (scene.HtmlAttributeName.STEP, 1),
-                )
-            elif isinstance(field, form_types.FloatField):
-                input_type = "number"
-                extra = _attributes(
-                    (scene.HtmlAttributeName.MIN, field.minimum),
-                    (scene.HtmlAttributeName.MAX, field.maximum),
-                    (scene.HtmlAttributeName.STEP, "any"),
-                )
+            if isinstance(field, form_types.IntField | form_types.ScaleField | form_types.FloatField):
+                # Browsers clear malformed numbers and can normalize exponent or decimal
+                # spellings that the integer parser rejects. Keep those retries as text.
+                floating = isinstance(field, form_types.FloatField)
+                pattern = _NATIVE_FLOAT if floating else _NATIVE_INTEGER
+                number = _scalar(prefill)
+                if not number or (pattern.fullmatch(number) and math.isfinite(float(number))):
+                    input_type = "number"
+                    extra = _attributes(
+                        (scene.HtmlAttributeName.MIN, field.minimum),
+                        (scene.HtmlAttributeName.MAX, field.maximum),
+                        (scene.HtmlAttributeName.STEP, "any" if floating else 1),
+                    )
             elif isinstance(
                 field,
                 form_types.DateField | form_types.TimeField | form_types.DateTimeField | form_types.ZonedDateTimeField,
@@ -233,14 +233,6 @@ class HtmlFormRenderer:
             elif isinstance(field, form_types.BoolField):
                 input_type = "checkbox"
                 extra = _attributes((scene.HtmlAttributeName.CHECKED, True if prefill else None))
-            # Browsers silently clear a number input with an invalid value on retry.
-            if (
-                input_type == "number"
-                and (number := _scalar(prefill))
-                and (not _NATIVE_NUMBER.fullmatch(number) or not math.isfinite(float(number)))
-            ):
-                input_type = "text"
-                extra = ()
             placeholder = getattr(field, "placeholder", None)
             control = self.element(
                 scene.HtmlTag.INPUT,
