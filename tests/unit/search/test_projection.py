@@ -58,8 +58,8 @@ def test_search_indexes_the_chinese_title_and_its_individual_terms() -> None:
     ]
     projection = build_record_projection(_record_source(title_parts=parts))
     assert projection.title == "Fastest 2x2 Door"
-    assert FieldValue("title", "最快2x2门") in projection.values
-    assert FieldValue("title", "最快") in projection.values
+    assert FieldValue("title", "最快2x2门", locale="zh-CN") in projection.values
+    assert FieldValue("title", "最快", locale="zh-CN") in projection.values
     assert projection.document_data["title_parts"] == parts
 
 

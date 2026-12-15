@@ -22,7 +22,7 @@ from decimal import Decimal
 from sqlalchemy import case, cast, delete, func, select
 from sqlalchemy.dialects.postgresql import TSVECTOR, insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
 from squid.core.accounts.models import CreatorAlias
@@ -69,8 +69,8 @@ from squid.core.search.models import (
 )
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.infrastructure.loading import assignment_display_options
-from squid.core.tags.models import TagAlias, TagDefinition
 from squid.core.tags.models import TagAssignment as TagAssignment
+from squid.core.tags.models import TagDefinition
 from squid.core.versions.models import Version
 from squid.core.worker_context import worker_execution
 from squid_i18n import localization_scope
@@ -127,7 +127,7 @@ class RecordHolderProjectionSource:
         holder = self.build_id
         values = [
             FieldValue("holder", str(holder), holder),
-            FieldValue("holder_title", self.title, holder),
+            FieldValue("holder_title", self.title, holder, locale=DEFAULT_LOCALE),
             *(FieldValue("holder_creator", name, holder) for name in self.creators),
         ]
         values.extend(
@@ -151,6 +151,34 @@ class TagProjectionSource:
     value_type: str
     query_name: str | None
     aliases: tuple[str, ...] = ()
+    translations: tuple[tuple[str, str], ...] = ()
+
+    @classmethod
+    def from_definition(cls, definition: TagDefinition) -> TagProjectionSource:
+        return cls(
+            tag_id=definition.id,
+            slug=definition.slug,
+            display_name=definition.display_name,
+            semantic_kind=definition.semantic_kind,
+            moderation_status=definition.moderation_status,
+            authority=definition.authority,
+            value_type=definition.value_type,
+            query_name=definition.query_name,
+            aliases=tuple(definition.alias_names),
+            translations=tuple(sorted((t.locale, t.label) for t in definition.translations)),
+        )
+
+    def names(self, fields: Sequence[str], *, rendered: str | None = None) -> tuple[FieldValue, ...]:
+        """Share each tag's spellings across metadata, assigned builds and record categories."""
+        names: dict[str, str | None] = {self.display_name: DEFAULT_LOCALE if self.authority == "official" else None}
+        for locale, label in self.translations:
+            names.setdefault(label, locale)
+        for alias in self.aliases:
+            names.setdefault(alias, None)
+        values = [FieldValue(field, name, locale=locale) for field in fields for name, locale in names.items()]
+        if rendered and rendered not in names:
+            values.append(FieldValue("tag", rendered))
+        return tuple(values)
 
 
 class SearchProjectionRepository:
@@ -448,7 +476,7 @@ class SearchProjectionLoader:
         assert build.submission_time is not None and build.edited_time is not None
         # The inline name already contains both lines of the formal heading.
         values = [
-            FieldValue("title", title),
+            FieldValue("title", title, locale=DEFAULT_LOCALE),
             *_translated_title_values(title_parts),
             *((FieldValue("name", build.display_name),) if build.display_name else ()),
             *((FieldValue("description", description),) if description else ()),
@@ -640,7 +668,7 @@ class SearchProjectionLoader:
             values.extend(FieldValue("category_tag_id", Decimal(tag_id)) for tag_id in sorted(tag_ids))
             definitions = await self._session.scalars(
                 select(TagDefinition)
-                .options(selectinload(TagDefinition.aliases))
+                .options(joinedload(TagDefinition.aliases), joinedload(TagDefinition.translations))
                 .where(
                     TagDefinition.id.in_(tag_ids),
                     TagDefinition.moderation_status == "approved",
@@ -648,43 +676,25 @@ class SearchProjectionLoader:
                 )
                 .order_by(TagDefinition.id)
             )
-            for definition in definitions:
+            for definition in definitions.unique():
                 kind = definition.semantic_kind
                 if not (
                     (definition.id in pattern_ids and kind == TagSemanticKind.PATTERN)
                     or (definition.id in restriction_ids and kind == TagSemanticKind.RESTRICTION)
                 ):
                     continue
-                names = {definition.display_name, *(alias.alias for alias in definition.aliases)}
                 fields = tag_name_fields(kind, definition.authority, SearchScope.RECORDS)
-                values.extend(FieldValue(field, name) for field in fields for name in sorted(names))
+                values.extend(TagProjectionSource.from_definition(definition).names(fields))
         return tuple(values)
 
     async def _metadata(self, subtype: str, source_id: int) -> SearchProjection | None:
         if subtype == "tag":
-            definition = await self._session.get(TagDefinition, source_id)
-            if definition is None or definition.moderation_status != "approved":
-                return None
-            aliases = tuple(
-                (
-                    await self._session.scalars(
-                        select(TagAlias.alias).where(TagAlias.tag_id == source_id).order_by(TagAlias.alias)
-                    )
-                ).all()
+            definition = await self._session.scalar(
+                select(TagDefinition)
+                .where(TagDefinition.id == source_id, TagDefinition.moderation_status == "approved")
+                .options(joinedload(TagDefinition.aliases), joinedload(TagDefinition.translations))
             )
-            return build_tag_projection(
-                TagProjectionSource(
-                    tag_id=source_id,
-                    slug=definition.slug,
-                    display_name=definition.display_name,
-                    semantic_kind=TagSemanticKind(definition.semantic_kind).value,
-                    moderation_status=definition.moderation_status,
-                    authority=definition.authority,
-                    value_type=definition.value_type,
-                    query_name=definition.query_name,
-                    aliases=aliases,
-                )
-            )
+            return build_tag_projection(TagProjectionSource.from_definition(definition)) if definition else None
         if subtype == "creator":
             creator = await self._session.scalar(
                 select(CreatorAlias).where(
@@ -704,6 +714,7 @@ class SearchProjectionLoader:
                 source_key=f"creator:{source_id}",
                 title=creator_name,
                 subtype="creator",
+                names=(FieldValue("creator", creator_name),),
                 data={"alias_id": source_id},
             )
         if subtype == "version":
@@ -715,6 +726,7 @@ class SearchProjectionLoader:
                 source_key=f"version:{source_id}",
                 title=title,
                 subtype="version",
+                names=(FieldValue("version", title),),
                 data={"version_id": source_id, "edition": version.edition},
             )
         return None
@@ -799,17 +811,17 @@ def _translated_title_values(parts: list[StoredTitleTerm] | None) -> tuple[Field
     if not parts:
         return ()
     title = FormattedTitle.from_parts(parts)
-    values: dict[str, None] = {}
+    values: dict[str, str] = {}
     for locale in sorted(SUPPORTED_LOCALES - {DEFAULT_LOCALE}):
         with localization_scope(localization_for(locale)):
             name = title.render()
-            values[name.inline] = values[name.formal.first_line] = None
-            # A Chinese title has no spaces between terms. Index each translated
-            # term as well so searching for the door type alone finds it.
+            values.setdefault(name.inline, locale)
+            values.setdefault(name.formal.first_line, locale)
+            # Keep standalone labels when the complete heading reorders or omits them.
             for token in (*title.title_tokens, *title.subtitle_tokens):
                 if (label := token.label()) != token.value:
-                    values[label] = None
-    return tuple(FieldValue("title", value) for value in values)
+                    values.setdefault(label, locale)
+    return tuple(FieldValue("title", value, locale=locale) for value, locale in values.items())
 
 
 def build_record_projection(
@@ -844,15 +856,15 @@ def build_record_projection(
             "tied_build_ids": source.tied_build_ids,
         },
         values=(
-            FieldValue("title", source.catalogue_name.formal.first_line),
+            FieldValue("title", source.catalogue_name.formal.first_line, locale=DEFAULT_LOCALE),
             *_translated_title_values(source.title_parts),
             *(
-                (FieldValue("title", source.catalogue_name.inline),)
+                (FieldValue("title", source.catalogue_name.inline, locale=DEFAULT_LOCALE),)
                 if source.catalogue_name.inline != source.catalogue_name.formal.first_line
                 else ()
             ),
             *(
-                (FieldValue("subtitle", source.catalogue_name.formal.second_line),)
+                (FieldValue("subtitle", source.catalogue_name.formal.second_line, locale=DEFAULT_LOCALE),)
                 if source.catalogue_name.formal.second_line
                 else ()
             ),
@@ -883,16 +895,18 @@ def build_tag_projection(source: TagProjectionSource) -> SearchProjection | None
     return _metadata_projection(
         source_key=f"tag:{source.tag_id}",
         title=source.display_name,
+        title_locale=DEFAULT_LOCALE if source.authority == "official" else None,
         subtype=source.semantic_kind,
-        extra_values=(
+        names=(
             FieldValue("kind", "tag"),
-            *(FieldValue(source.semantic_kind, alias) for alias in source.aliases),
-            *(FieldValue("tag", name) for name in (source.display_name, *source.aliases)),
+            *source.names((source.semantic_kind, "tag")),
+            *(FieldValue("title", label, locale=locale) for locale, label in source.translations),
         ),
         data={
             "tag_id": source.tag_id,
             "slug": source.slug,
             "aliases": source.aliases,
+            "translations": dict(source.translations),
             "authority": source.authority,
             "semantic_kind": source.semantic_kind,
             "value_type": source.value_type,
@@ -906,8 +920,9 @@ def _metadata_projection(
     source_key: str,
     title: str,
     subtype: str,
-    extra_values: Sequence[FieldValue] = (),
+    names: Sequence[FieldValue],
     data: dict[str, object],
+    title_locale: str | None = None,
 ) -> SearchProjection:
     return SearchProjection(
         resource_kind="metadata",
@@ -915,10 +930,9 @@ def _metadata_projection(
         title=title,
         document_data={"metadata_kind": subtype, **data},
         values=(
-            FieldValue("title", title),
+            FieldValue("title", title, locale=title_locale),
             FieldValue("kind", subtype),
-            FieldValue(subtype, title),
-            *extra_values,
+            *names,
         ),
     )
 
@@ -928,10 +942,8 @@ def build_tag_name_values(assignments: Sequence[TagAssignment]) -> tuple[FieldVa
     values: list[FieldValue] = []
     for assignment in assignments:
         definition = assignment.definition
-        names = tuple(dict.fromkeys((definition.display_name, *(alias.alias for alias in definition.aliases))))
-        tag_names = tuple(dict.fromkeys((assignment.rendered, *names)))
-        for field in tag_name_fields(definition.semantic_kind, definition.authority, SearchScope.BUILDS):
-            values.extend(FieldValue(field, name) for name in (tag_names if field == "tag" else names))
+        fields = tag_name_fields(definition.semantic_kind, definition.authority, SearchScope.BUILDS)
+        values.extend(TagProjectionSource.from_definition(definition).names(fields, rendered=assignment.rendered))
     return tuple(values)
 
 

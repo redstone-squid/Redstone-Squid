@@ -18,7 +18,7 @@ from squid.core.search.domain.text import normalize_text
 from squid.core.search.infrastructure.projection import SearchProjectionWorker
 from squid.core.search.models import SearchDocument, SearchProjectionQueueItem, SearchValue
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
-from squid.core.tags.models import TagAlias, TagAssignment, TagDefinition, TagSlug
+from squid.core.tags.models import TagAlias, TagAssignment, TagDefinition, TagSlug, TagTranslation
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
 from tests.support.public_builds import public_builds
@@ -59,6 +59,7 @@ async def catalogue(migrated_session_factory: async_sessionmaker[AsyncSession]) 
                 )
             )
         ]
+        definitions[0].translations.append(TagTranslation(locale="zh-CN", label="无侦测器"))
         session.add_all(definitions)
         await session.flush()
         target = OtherBuild(
@@ -106,6 +107,7 @@ async def test_keyword_aliases_and_exact_filters_keep_display_names(
 
     for query in (
         "restriction:observerless",
+        "restriction:无侦测器",
         'restriction:"  NO   OBSERVERS  "',
         'restriction:"  OBSERVERLESS  "',
         'tag:"No Observers"',
@@ -134,8 +136,9 @@ async def test_keyword_aliases_and_exact_filters_keep_display_names(
         SearchRequest("restriction:observerless", scope=SearchScope.BUILDS, sort=SearchSort("created_at"))
     )
     assert _ids(sorted_page) == {target_id}
-    metadata = await service.search(SearchRequest("restriction:observerless", scope=SearchScope.METADATA))
-    assert [hit.title for hit in metadata.hits if hit.resource_kind == "metadata"] == ["No Observers"]
+    for query in ("restriction:observerless", "restriction:无侦测器"):
+        metadata = await service.search(SearchRequest(query, scope=SearchScope.METADATA))
+        assert [hit.title for hit in metadata.hits if hit.resource_kind == "metadata"] == ["No Observers"]
 
 
 async def test_alias_addition_rename_and_removal_refresh_assigned_builds(

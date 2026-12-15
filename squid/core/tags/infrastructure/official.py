@@ -128,6 +128,15 @@ async def sync_official_tags(session: AsyncSession, tags: OfficialTags) -> SyncR
     await session.execute(
         text("SELECT public.upsert_search_projection_request('build', id::text, 'upsert') FROM builds")
     )
+    # Translation-only edits leave the tag definition unchanged. Refresh the tag
+    # documents too so records that read their spellings get queued.
+    await session.execute(
+        text("""
+            SELECT public.upsert_search_projection_requests(
+                'metadata', array_agg('tag:' || id), 'upsert'
+            ) FROM tag_definitions WHERE authority = 'official'
+        """)
+    )
     session.add(OfficialTagSync(revision=tags.revision))
     await session.flush()
     return SyncResult(tags.revision, applied=True)
