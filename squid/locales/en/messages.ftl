@@ -1070,13 +1070,9 @@ bot-tags-view-approve = Approve
 
 bot-tags-view-archive = Archive
 
-bot-tags-view-cancel = Cancel
-
 bot-tags-view-catalogue = Catalogue
 
 bot-tags-view-choose-official-tag = Choose the official tag
-
-bot-tags-view-confirm = Confirm
 
 bot-tags-view-confirm-action =
     { $action ->
@@ -1100,8 +1096,6 @@ bot-tags-view-dropped-partly = Removed **{ $name }** from { $removed } builds. {
 bot-tags-view-id = ID
 
 bot-tags-view-kind = Kind
-
-bot-tags-view-loading-tags = Loading tags.
 
 bot-tags-view-map-unofficial = Map to official tag…
 

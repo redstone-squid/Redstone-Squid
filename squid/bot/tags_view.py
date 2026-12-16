@@ -13,6 +13,7 @@ import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid.bot.app import RedstoneSquid
 from squid.bot.edit_controller import EditController
+from squid.bot.frame import Confirmation, ScreenFrame
 from squid.bot.lookup import pick
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import Grants, requires_grant
@@ -98,10 +99,6 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
     _tabs: widgets.ComponentDriver[widgets.TabsState, ComponentsV2Target, Request[Any, RedstoneSquid]] | None = (
         ui.state(default=None)
     )
-    _decision: (
-        widgets.ComponentDriver[widgets.DecisionState, ComponentsV2Target, Request[Any, RedstoneSquid]] | None
-    ) = ui.state(default=None)
-    _pending_action: tuple[TagDefinition, str] | None = ui.state(default=None)
     _unofficial: widgets.Browser[UnofficialName, ComponentsV2Target, Request[Any, RedstoneSquid]] | None = ui.state(
         default=None
     )
@@ -119,6 +116,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         self.edits = EditController(client, actor, self._refresh)
         self._actor_account_id = actor_account_id
         self.grants = grants
+        self.confirmation = Confirmation(grants)
 
     @override
     async def on_load(self) -> None:
@@ -198,39 +196,16 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         )
 
     @override
-    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
-        if self._pending_action is not None and self._decision is not None:
-            tag, action = self._pending_action
-            tag_name = tag.display_name
-            return (
-                ui.section(
-                    ui.paragraph(
-                        md_tr(t"""
-                        bot-tags-view-confirm-action = {{ {action} ->
-                            [approve] Approve **{tag_name}**?
-                            [reject] Reject **{tag_name}**?
-                           *[archive] Archive **{tag_name}**?
-                        }}
-                        """)
-                    ),
-                    title=ui.heading(tr(t"bot-tags-view-confirm-tag-moderation = Confirm tag moderation")),
-                ),
-                self._decision,
-            )
-        if self._tabs is None:
-            return (ui.status(tr(t"bot-tags-view-loading-tags = Loading tags.")),)
-        return (
-            ui.section(
-                ui.paragraph(
-                    md_tr(
-                        t"tags-workspace-help = Browse the tag library and propose new tags. "
-                        t"To tag one of your builds, open the build and choose **Edit**."
-                    )
-                ),
-                title=ui.heading(tr(t"tags-workspace-heading = Tags")),
+    def render(self) -> ScreenFrame[Request[Any, RedstoneSquid]]:
+        return ScreenFrame(
+            title=tr(t"tags-workspace-heading = Tags"),
+            intro=md_tr(
+                t"tags-workspace-help = Browse the tag library and propose new tags. "
+                t"To tag one of your builds, open the build and choose **Edit**."
             ),
-            self._tabs,
-            *self.edits.refresh_controls(),
+            body=self._tabs,
+            interrupt=self.confirmation.pending,
+            edits=self.edits,
         )
 
     def _contribution_nodes(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
@@ -424,39 +399,28 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             )
         )
 
-    async def _request_moderation(
-        self,
-        tag: TagDefinition,
-        action: str,
-    ) -> None:
-        self._pending_action = (tag, action)
-        self._decision = widgets.Decision[ComponentsV2Target, Request[Any, RedstoneSquid]](
-            tr(t"tags-public-catalogue-warning = This changes the public tag catalogue and cannot be undone here."),
-            (
-                widgets.DecisionOption("confirm", tr(t"bot-tags-view-confirm = Confirm"), ui.Tone.DANGER),
-                widgets.DecisionOption("cancel", tr(t"bot-tags-view-cancel = Cancel")),
+    async def _request_moderation(self, tag: TagDefinition, action: str) -> None:
+        tag_name = tag.display_name
+        self.confirmation.ask(
+            tr(t"bot-tags-view-confirm-tag-moderation = Confirm tag moderation"),
+            md_tr(t"""
+            bot-tags-view-confirm-action = {{ {action} ->
+                [approve] Approve **{tag_name}**?
+                [reject] Reject **{tag_name}**?
+               *[archive] Archive **{tag_name}**?
+            }}
+            """),
+            confirm=_action_label(action),
+            on_confirm=partial(self._moderate, tag, action),
+            note=tr(
+                t"tags-public-catalogue-warning = This changes the public tag catalogue and cannot be undone here."
             ),
+            requires=(_MODERATION_GRANTS[action],),
+            tone=ui.Tone.SUCCESS if action == "approve" else ui.Tone.DANGER,
             key="tag-moderation",
-        ).build_component(on_decide=self._decide)
+        )
 
-    async def _decide(
-        self, event: widgets.TransitionEvent[widgets.DecisionState, Request[Any, RedstoneSquid]], choice: str
-    ) -> None:
-        pending = self._pending_action
-        if pending is None or choice == "cancel":
-            self._pending_action = None
-            self._decision = None
-            return
-        tag, action = pending
-        node = {
-            "approve": TAG_PROPOSAL_APPROVE,
-            "reject": TAG_PROPOSAL_REJECT,
-            "archive": TAG_PROPOSAL_ARCHIVE,
-        }[action]
-        if not await self.grants.confirm(event.source, node):
-            self._pending_action = None
-            self._decision = None
-            return
+    async def _moderate(self, tag: TagDefinition, action: str, event: ActionEvent[RedstoneSquid]) -> None:
         status = {
             "approve": TagModerationStatus.APPROVED,
             "reject": TagModerationStatus.REJECTED,
@@ -472,9 +436,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
                 _action_label(action),
             )
         tag_name = tag.display_name
-        self._pending_action = None
-        self._decision = None
-        await event.source.notice(
+        await event.notice(
             md_tr(t"""
             bot-tags-view-moderated = {{ {action} ->
                 [approve] Approved **{tag_name}**.
@@ -485,6 +447,11 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         )
 
 
+_MODERATION_GRANTS = {
+    "approve": TAG_PROPOSAL_APPROVE,
+    "reject": TAG_PROPOSAL_REJECT,
+    "archive": TAG_PROPOSAL_ARCHIVE,
+}
 _UNOFFICIAL_SOURCES: dict[UnofficialKind, str] = {
     "restriction": "approved_restrictions",
     "pattern": "approved_patterns",
