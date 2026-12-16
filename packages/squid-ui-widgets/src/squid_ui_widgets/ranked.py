@@ -97,18 +97,34 @@ class RankedListState:
             raise ValueError(message)
 
 
-type ContentHook[RenderTargetT: RenderTarget = RenderTarget, ContextT = object] = (
-    ContentLike[RenderTargetT, ContextT] | Callable[[int], ContentLike[RenderTargetT, ContextT]]
-)
+@dataclass(frozen=True, slots=True)
+class RankedListView[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
+    """The displayed ranking, for a `layout` that places it among other content.
+
+    `total` counts the ranking after `top_n`. `rows` is the paged listing, or the empty
+    content when there are no entries.
+    """
+
+    title: Text | None
+    total: int
+    rows: tuple[LayoutNode[RenderTargetT, ContextT], ...]
+
+    def render(self) -> DocumentLike[RenderTargetT, ContextT]:
+        """Place the title above the rows."""
+        return stack(heading(self.title) if self.title is not None else None, *self.rows)
+
+
+type RankedListLayout[RenderTargetT: RenderTarget = RenderTarget, ContextT = object] = Callable[
+    [RankedListView[RenderTargetT, ContextT]], DocumentLike[RenderTargetT, ContextT]
+]
 
 
 class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
     """Page a snapshot of entries in their supplied ranking order.
 
     Entries are not sorted. top_n caps the snapshot before paging, and page_size=None
-    shows it all. Header and footer callbacks receive the count after the cap. Rows are
-    numbered across the whole ranking, so the first row on page two of a ten-row page
-    is `11.`.
+    shows it all. Rows are numbered across the whole ranking, so the first row on page
+    two of a ten-row page is `11.`. Pass `layout` to put content around the rows.
     """
 
     def __init__(
@@ -119,12 +135,11 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
         label: Projector[EntryT] | None = None,
         value: Projector[EntryT] | None = None,
         title: TextLike | None = None,
-        header: ContentHook[RenderTargetT, ContextT] | None = None,
-        footer: ContentHook[RenderTargetT, ContextT] | None = None,
         page_size: int | None = None,
         top_n: int | None = None,
         empty: ContentLike[RenderTargetT, ContextT] | None = None,
         initial_page: int = 0,
+        layout: RankedListLayout[RenderTargetT, ContextT] | None = None,
     ) -> None:
         title = None if title is None else Text(title)
         self.key = require_key(key, name="RankedList.key")
@@ -137,11 +152,10 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
         self.entries = tuple(entries)
         self.rows = RankedRows(label, value, None)
         self.title = title
-        self.header = header
-        self.footer = footer
         self.page_size = page_size
         self.top_n = top_n
         self.empty = None if empty is None else normalize_content(empty, name="RankedList.empty")
+        self.layout = layout
         self._initial_state = RankedListState(initial_page)
 
     @property
@@ -171,27 +185,14 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
             return RankedListState(page)
         return state
 
-    def _hook(
-        self,
-        hook: ContentHook[RenderTargetT, ContextT],
-        total: int,
-        controls: MachineControls[RenderTargetT, ContextT],
-        *,
-        name: str,
-    ) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
-        """Resolve and normalize header or footer content."""
-        value = hook(total) if callable(hook) else hook
-        return controls.content(normalize_content(value, name=name))
-
     def render(
         self, state: RankedListState, controls: MachineControls[RenderTargetT, ContextT]
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the ranking, leaving the page slice to the driver's pager."""
         displayed = self.entries if self.top_n is None else self.entries[: self.top_n]
-        total = len(displayed)
         lines = self.rows.lines(displayed, 0)
         if not displayed:
-            body = controls.content(self.empty) if self.empty is not None else (paragraph(controls.chrome.no_entries),)
+            rows = controls.content(self.empty) if self.empty is not None else (paragraph(controls.chrome.no_entries),)
         else:
             listing = List(
                 tuple(
@@ -202,13 +203,9 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
                 markers=False,
                 page_size=self.page_size,
             )
-            body = (controls.paged(listing, "page", page=state.page) if self.page_size is not None else listing,)
-        return stack(
-            heading(self.title) if self.title is not None else None,
-            *(self._hook(self.header, total, controls, name="header") if self.header is not None else ()),
-            *body,
-            *(self._hook(self.footer, total, controls, name="footer") if self.footer is not None else ()),
-        )
+            rows = (controls.paged(listing, "page", page=state.page) if self.page_size is not None else listing,)
+        view = RankedListView(self.title, len(displayed), rows)
+        return self.layout(view) if self.layout is not None else view.render()
 
 
-__all__ = ["RankedEntry", "RankedList", "RankedListState"]
+__all__ = ["RankedEntry", "RankedList", "RankedListLayout", "RankedListState", "RankedListView"]

@@ -1,7 +1,8 @@
 """An explicitly asynchronous ranking component backed by a batch source."""
 
 from collections.abc import Callable
-from typing import override
+from dataclasses import dataclass
+from typing import Any, override
 
 import squid_ui as ui
 from squid_ui import nav, pages
@@ -18,6 +19,7 @@ from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key
 from squid_ui_widgets._source_page import (
     DEFAULT_LOADING_COPY,
+    BrowseControls,
     LoadingCopy,
     PageOverflow,
     SourcePage,
@@ -25,9 +27,34 @@ from squid_ui_widgets._source_page import (
 from squid_ui_widgets.browsing import BrowseSession
 from squid_ui_widgets.ranked import Projector, RankedEntry, RankedRows
 
-type SourceContentHook[RenderTargetT: RenderTarget = RenderTarget, ContextT = object] = (
-    ContentLike[RenderTargetT, ContextT] | Callable[[int | None], ContentLike[RenderTargetT, ContextT]]
-)
+
+@dataclass(frozen=True, slots=True)
+class SourceRankedListView[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
+    """The loaded ranking, for a `layout` that places it among other content.
+
+    `total` is None while loading or when the source does not count its entries. `rows` is
+    empty while loading. `controls` builds the session's footer, feedback and page steps.
+    """
+
+    title: TextLike | None
+    total: int | None
+    rows: tuple[LayoutNode[RenderTargetT, ContextT], ...]
+    controls: BrowseControls[RankedEntry | Any]
+    copy: LoadingCopy
+
+    def render(self) -> DocumentLike[RenderTargetT, ContextT]:
+        """Place the title, rows, count footer, then loading or error feedback."""
+        return stack(
+            heading(self.title) if self.title is not None else None,
+            *self.rows,
+            *(self.controls.footer() if self.controls.loaded is not None else ()),
+            *self.controls.feedback(self.copy),
+        )
+
+
+type SourceRankedListLayout[RenderTargetT: RenderTarget = RenderTarget, ContextT = object] = Callable[
+    [SourceRankedListView[RenderTargetT, ContextT]], DocumentLike[RenderTargetT, ContextT]
+]
 
 
 class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
@@ -35,9 +62,9 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
 ):
     """Render source-ordered ranking batches, retaining the last page during reloads.
 
-    The source's absolute offset determines row numbers. Header and footer callbacks
-    receive None when the source does not supply a total count. Each batch is one page.
-    Use an adjustable pagination policy to let readers change the page size.
+    The source's absolute offset determines row numbers. Each batch is one page. Use an
+    adjustable pagination policy to let readers change the page size. Pass `layout` to put
+    content around the rows.
     """
 
     def __init__(
@@ -50,19 +77,16 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
         label: Projector[EntryT] | None = None,
         value: Projector[EntryT] | None = None,
         title: TextLike | None = None,
-        header: SourceContentHook[RenderTargetT, ContextT] | None = None,
-        footer: SourceContentHook[RenderTargetT, ContextT] | None = None,
         empty: ContentLike[RenderTargetT, ContextT] | None = None,
         initial_position: Position = ORIGIN,
         overflow: PageOverflow = PageOverflow.SPLIT,
         copy: LoadingCopy = DEFAULT_LOADING_COPY,
+        layout: SourceRankedListLayout[RenderTargetT, ContextT] | None = None,
     ) -> None:
         title = None if title is None else Text(title)
         self.key = require_key(key, name="SourceRankedList.key")
         self.rows = RankedRows(label, value, identity)
         self.title = title
-        self.header = header
-        self.footer = footer
         self.empty = None if empty is None else normalize_content(empty, name="SourceRankedList.empty")
         self.session = BrowseSession(
             source,
@@ -70,52 +94,39 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
             identity=self.rows.identity_of,
             initial_position=initial_position,
         )
-
         self.overflow = overflow
         self.copy = copy
-
-    def _hook(
-        self, hook: SourceContentHook[RenderTargetT, ContextT], total: int | None, *, name: str
-    ) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
-        """Resolve and normalize source-aware header or footer content."""
-        value = hook(total) if callable(hook) else hook
-        return normalize_content(value, name=name)
+        self.layout = layout
 
     @override
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
         """Render ready, pending, or failed ranking state."""
         ui.provide(nav.current, self.session)
-        bindings = self.session.controls(key=self.key, chronology=self.chronology)
-        loaded = bindings.loaded
-        feedback = bindings.feedback(self.copy)
-        title = heading(self.title) if self.title is not None else None
-        if loaded is None:
-            return stack(title, *feedback)
-        chrome = bindings.chrome
-        batch = loaded.batch
-        capabilities = self.source.capabilities
-        total = batch.item_count if capabilities.count is not CountPrecision.NONE else None
-        if batch.items:
-            listing = List(
-                tuple(
-                    ListItem(key, line)
-                    for key, line in zip(loaded.keys, self.rows.lines(batch.items, batch.position.offset), strict=True)
-                ),
-                key=f"{self.key}.rows",
-                markers=False,
-                page=bindings.continuation(),
-            )
-            body = (self.overflow.listing(listing, fetch_size=self.page_size, chrome=chrome),)
-        else:
-            body = self.empty if self.empty is not None else (paragraph(chrome.no_entries),)
-        return stack(
-            title,
-            *(self._hook(self.header, total, name="header") if self.header is not None else ()),
-            *body,
-            *bindings.footer(),
-            *(self._hook(self.footer, total, name="footer") if self.footer is not None else ()),
-            *feedback,
-        )
+        controls = self.session.controls(key=self.key, chronology=self.chronology)
+        loaded = controls.loaded
+        total: int | None = None
+        rows: tuple[LayoutNode[RenderTargetT, ContextT], ...] = ()
+        if loaded is not None:
+            batch = loaded.batch
+            if self.source.capabilities.count is not CountPrecision.NONE:
+                total = batch.item_count
+            if batch.items:
+                listing = List(
+                    tuple(
+                        ListItem(key, line)
+                        for key, line in zip(
+                            loaded.keys, self.rows.lines(batch.items, batch.position.offset), strict=True
+                        )
+                    ),
+                    key=f"{self.key}.rows",
+                    markers=False,
+                    page=controls.continuation(),
+                )
+                rows = (self.overflow.listing(listing, fetch_size=self.page_size, chrome=controls.chrome),)
+            else:
+                rows = self.empty if self.empty is not None else (paragraph(controls.chrome.no_entries),)
+        view = SourceRankedListView(self.title, total, rows, controls, self.copy)
+        return self.layout(view) if self.layout is not None else view.render()
 
 
-__all__ = ["SourceRankedList"]
+__all__ = ["SourceRankedList", "SourceRankedListLayout", "SourceRankedListView"]

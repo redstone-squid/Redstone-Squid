@@ -1,7 +1,7 @@
 """Allocate signup entries to named slots and show who holds each one.
 
 Each RosterEntry requests one RosterSlot. place_roster fills slots in signup order,
-then waitlists or rejects entries whose requested slot is full. roster lays the
+then waitlists or rejects entries whose requested slot is full. Roster lays the
 resulting RosterPlacement out as one section per slot; the application still owns
 storing and changing signups.
 """
@@ -164,47 +164,79 @@ def place_roster(
     )
 
 
-def roster[ContextT = object](
-    placement: RosterPlacement,
-    *,
-    key: str,
-    on_join: Callable[[str, ui.PressEvent[ContextT]], Awaitable[None]] | None = None,
-    routes: Mapping[str, str] | None = None,
-    locked: bool = False,
-    show_waitlist: bool = True,
-    chrome: Chrome = default_chrome,
-) -> ui.LayoutNode[RenderTarget, ContextT]:
-    """Show one section per slot with its members and a join control, then the waitlist.
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Roster[ContextT = object]:
+    """Lay out a placement: one section per slot with its members and join control, then the waitlist.
 
     ``on_join`` receives the slot key. For a card that must keep working after a restart,
-    pass ``routes`` instead: one route id per slot key. Members of a long slot continue
-    onto later pages under the repeated slot heading, with the join control repeated too.
-    Pass the active chrome, ``ui.use(ui.chrome.current, default=ui.chrome.default)`` in a component,
-    to localize the counts and labels.
+    pass ``routes`` instead: one route id per slot key. With neither, slots have no join
+    control. Members of a long slot continue onto later pages under the repeated slot
+    heading, with the join control repeated too. Pass the active chrome,
+    ``ui.use(ui.chrome.current, default=ui.chrome.default)`` in a component, to localize
+    the counts and labels. Use the builders to arrange the slots yourself.
     """
-    if on_join is not None and routes is not None:
-        message = "Specify at most one of on_join or routes"
-        raise ValueError(message)
-    if routes is not None and set(routes) != {group.slot.key for group in placement.groups}:
-        message = "routes must contain exactly one route for every slot"
-        raise ValueError(message)
 
-    def join(slot: RosterSlot, *, full: bool) -> ui.semantic.ActionRow[ContextT] | None:
-        available = not locked and not full
-        control_key = f"{key}.{slot.key}"
-        if on_join is not None:
-            control = ui.action(
-                slot.label, partial(on_join, slot.key), key=control_key, available=available, tone=slot.tone
-            )
-        elif routes is not None:
-            control = ui.routed_action(
-                slot.label, routes[slot.key], key=control_key, available=available, tone=slot.tone
-            )
-        else:
+    placement: RosterPlacement
+    key: str
+    on_join: Callable[[str, ui.PressEvent[ContextT]], Awaitable[None]] | None = None
+    routes: Mapping[str, str] | None = None
+    locked: bool = False
+    chrome: Chrome = default_chrome
+
+    def __post_init__(self) -> None:
+        if self.on_join is not None and self.routes is not None:
+            message = "Specify at most one of on_join or routes"
+            raise ValueError(message)
+        if self.routes is not None and set(self.routes) != {group.slot.key for group in self.placement.groups}:
+            message = "routes must contain exactly one route for every slot"
+            raise ValueError(message)
+
+    def full(self, slot: str) -> bool:
+        """Whether the slot is at capacity and turns away new entries."""
+        group = self.placement.group(slot)
+        capacity = group.slot.capacity
+        return self.placement.rejects_overflow and capacity is not None and len(group.members) >= capacity
+
+    def join(self, slot: str) -> ui.semantic.Action[ContextT] | ui.semantic.RoutedAction | None:
+        """Build the slot's join button, disabled while locked or full."""
+        target = self.placement.group(slot).slot
+        available = not self.locked and not self.full(slot)
+        key = f"{self.key}.{slot}"
+        if self.on_join is not None:
+            return ui.action(target.label, partial(self.on_join, slot), key=key, available=available, tone=target.tone)
+        if self.routes is not None:
+            return ui.routed_action(target.label, self.routes[slot], key=key, available=available, tone=target.tone)
+        return None
+
+    def section(self, slot: str) -> ui.LayoutNode[RenderTarget, ContextT]:
+        """Show the slot's count and members, with a full notice and its join control beneath."""
+        group = self.placement.group(slot)
+        join = self.join(slot)
+        footer = (
+            self.full(slot) and ui.paragraph(self.chrome.full),
+            join is not None and ui.action_row(join),
+        )
+        return self._section(
+            t"{group.slot.label} — {self.chrome.slot_count(len(group.members), group.slot.capacity)}",
+            group.members,
+            tuple(node for node in footer if node),
+            f"{self.key}.{slot}.members",
+        )
+
+    def waitlist(self) -> ui.LayoutNode[RenderTarget, ContextT] | None:
+        """Show the waitlist, or None when it is empty."""
+        if not self.placement.waitlist:
             return None
-        return ui.action_row(control)
+        return self._section(self.chrome.waitlist, self.placement.waitlist, (), f"{self.key}.waitlist")
 
-    def section(
+    def render(self) -> ui.LayoutNode[RenderTarget, ContextT]:
+        """Stack every slot's section, then the waitlist."""
+        return ui.stack(
+            *(self.section(group.slot.key) for group in self.placement.groups), self.waitlist(), key=self.key
+        )
+
+    @staticmethod
+    def _section(
         heading: TextLike,
         members: tuple[RosterEntry, ...],
         footer: tuple[ui.LayoutNode[RenderTarget, ContextT], ...],
@@ -220,27 +252,9 @@ def roster[ContextT = object](
         node = ui.section(lines, title=heading, footer=footer)
         return node if members else node.unbreakable()
 
-    sections = []
-    for group in placement.groups:
-        slot = group.slot
-        count = len(group.members)
-        full = slot.capacity is not None and count >= slot.capacity
-        rejecting = full and placement.rejects_overflow
-        footer = (ui.paragraph(chrome.full) if rejecting else None, join(slot, full=rejecting))
-        sections.append(
-            section(
-                t"{slot.label} — {chrome.slot_count(count, slot.capacity)}",
-                group.members,
-                tuple(node for node in footer if node is not None),
-                f"{key}.{slot.key}.members",
-            )
-        )
-    if show_waitlist and placement.waitlist:
-        sections.append(section(chrome.waitlist, placement.waitlist, (), f"{key}.waitlist"))
-    return ui.stack(*sections, key=key)
-
 
 __all__ = [
+    "Roster",
     "RosterEntry",
     "RosterGroup",
     "RosterOverflow",
@@ -248,5 +262,4 @@ __all__ = [
     "RosterSlot",
     "RosterStatus",
     "place_roster",
-    "roster",
 ]

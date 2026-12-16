@@ -34,9 +34,8 @@ def _leaderboard() -> widgets.RankedList:
         [("Ada", 30), ("Grace", 20), ("Edsger", 10)],
         key="leaderboard",
         title="Leaderboard",
-        header=lambda total: ui.paragraph(f"Showing {total} entries"),
-        footer=lambda total: ui.note(f"Total: {total}"),
         page_size=2,
+        layout=lambda view: ui.stack(ui.paragraph(f"Showing {view.total} entries"), *view.rows),
     )
 
 

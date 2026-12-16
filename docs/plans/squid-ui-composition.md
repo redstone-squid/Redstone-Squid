@@ -30,6 +30,12 @@ def layout(self, view):
 | `widgets.Editor` | `values`, `dirty_sections` and `issues` | `edit(key)`, `save()`, `back()` or `render(footer=...)` |
 | `widgets.Wizard` | `steps`, `current`, live `answers` and `answered` | `primary()`, `back()`, `goto(key)`, `finish()` or `render(footer=...)` |
 | `widgets.SearchPicker` | `query`, `complete` and `full` | `picks()`, `search(label)`, `results()` and `feedback()` |
+| `widgets.Menu` | `path`, `current`, child `entries` and `content` | `open(key)`, `destinations()`, `back()`, `home()` and `close()` |
+| `widgets.Agreement` | `approved` and `resolved` | `participants()`, `progress()`, `approve()` and `withdraw()` |
+| `widgets.RankedList`, `widgets.SourceRankedList` | `total` and the numbered `rows` | `controls` for the source list's `footer()` and `feedback()` |
+
+`widgets.Roster` is a plain view of a placement: call `section(slot)`, `join(slot)` and
+`waitlist()` where you want them, or `render()` for all of them.
 
 Use these builders for machine actions. They preserve key scopes, form
 prefill and route encoding. A `RouteDriver` layout must use routable

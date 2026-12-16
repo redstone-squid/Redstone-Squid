@@ -81,7 +81,9 @@ def test_roster_renders_routed_slots() -> None:
         SLOTS,
         overflow=widgets.RosterOverflow.REJECT,
     )
-    node = widgets.roster(placement, key="raid", routes={"tank": "raid:tank", "healer": "raid:healer"}, chrome=CHROME)
+    node = widgets.Roster(
+        placement=placement, key="raid", routes={"tank": "raid:tank", "healer": "raid:healer"}, chrome=CHROME
+    ).render()
     result = plan(node, target=squid_ui.ext.discord.DISCORD_V2_DPY27)
     text = [match.node.content for match in query(result.scene, select(discord_scene.Text)).all()]
     buttons = [match.node for match in query(result.scene, select(discord_scene.RoutedButton)).all()]
@@ -98,7 +100,7 @@ async def test_mounted_roster_delivers_the_slot_key() -> None:
         seen.append(slot)
 
     result = plan(
-        widgets.roster(widgets.place_roster((), SLOTS), key="raid", on_join=join),
+        widgets.Roster(placement=widgets.place_roster((), SLOTS), key="raid", on_join=join).render(),
         target=squid_ui.ext.discord.DISCORD_V2_DPY27,
     )
     button = query(result.scene, select(discord_scene.Button)).all()[1].node
@@ -112,10 +114,18 @@ async def test_mounted_roster_delivers_the_slot_key() -> None:
 def test_roster_membership_and_availability_changes_invalidate_reuse() -> None:
     session = PresentationState()
     placement = widgets.place_roster((), (widgets.RosterSlot("tank", "Tank"),))
-    first = plan(widgets.roster(placement, key="raid", on_join=_join), target=TARGETS[0], session=session)
+    first = plan(
+        widgets.Roster(placement=placement, key="raid", on_join=_join).render(), target=TARGETS[0], session=session
+    )
     session.apply_updates(first.session_updates)
-    again = plan(widgets.roster(placement, key="raid", on_join=_join), target=TARGETS[0], session=session)
+    again = plan(
+        widgets.Roster(placement=placement, key="raid", on_join=_join).render(), target=TARGETS[0], session=session
+    )
     # A rebuilt roster carries fresh join callbacks: they are rebound onto the retained pages.
     assert retained_allocation(again).identity == retained_allocation(first).identity
-    locked = plan(widgets.roster(placement, key="raid", on_join=_join, locked=True), target=TARGETS[0], session=session)
+    locked = plan(
+        widgets.Roster(placement=placement, key="raid", on_join=_join, locked=True).render(),
+        target=TARGETS[0],
+        session=session,
+    )
     assert retained_allocation(locked).identity != retained_allocation(first).identity

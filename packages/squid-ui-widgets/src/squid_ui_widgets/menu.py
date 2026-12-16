@@ -1,11 +1,20 @@
 """Navigate nested destinations with either a ComponentDriver or RouteDriver."""
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from string.templatelib import Template
 
 from squid_i18n import Text as TextExpression
-from squid_ui.authoring.semantic import ControlOverflow, DocumentLike, LayoutNode
+from squid_ui.authoring.semantic import (
+    Action,
+    Actions,
+    Choices,
+    ControlOverflow,
+    DocumentLike,
+    LayoutNode,
+    RoutedAction,
+    RoutedChoices,
+)
 from squid_ui.content.text import TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import choice, heading, stack
@@ -80,12 +89,93 @@ class MenuState:
     path: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True, slots=True)
+class MenuControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
+    """The open destination and the controls for moving through the menu in this render.
+
+    `current` is None at the top level. `entries` are the open destination's children.
+    Controls that do not apply, such as Back at the top level, are None.
+    """
+
+    machine: Menu[RenderTargetT, ContextT]
+    path: tuple[str, ...]
+    current: MenuEntry[RenderTargetT, ContextT] | None
+    entries: tuple[MenuEntry[RenderTargetT, ContextT], ...]
+    _driver: MachineControls[RenderTargetT, ContextT]
+
+    @property
+    def content(self) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
+        return self._driver.content(self.current.content) if self.current is not None else ()
+
+    def open(self, key: str) -> Action[ContextT] | RoutedAction:
+        """Build a button for one child destination."""
+        entry = next((entry for entry in self.entries if entry.key == key), None)
+        if entry is None:
+            raise KeyError(key)
+        return self._driver.action(entry.label, f"open:{key}", key=f"{self.machine.key}.open.{key}")
+
+    def destinations(self) -> Actions[ContextT] | Choices[ContextT] | RoutedChoices | None:
+        """Offer the children as buttons, or as one picker when there are more than five."""
+        if not self.entries:
+            return None
+        if len(self.entries) <= 5:
+            return build_actions(
+                *(self.open(entry.key) for entry in self.entries),
+                key=f"{self.machine.key}.destinations",
+                overflow=ControlOverflow.WRAP,
+            )
+        return self._driver.choices(
+            tuple(choice(entry.label, key=entry.key) for entry in self.entries),
+            "open",
+            key=f"{self.machine.key}.destinations",
+            selected=(),
+            minimum=1,
+            maximum=1,
+            placeholder=self.current.label if self.current is not None else self.machine.title,
+        )
+
+    def back(self) -> Action[ContextT] | RoutedAction | None:
+        return (
+            self._driver.action(self._driver.chrome.back, "back", key=f"{self.machine.key}.back") if self.path else None
+        )
+
+    def home(self) -> Action[ContextT] | RoutedAction | None:
+        """Return to the top level from two or more levels down."""
+        if len(self.path) < 2:
+            return None
+        return self._driver.action(self._driver.chrome.home, "home", key=f"{self.machine.key}.home")
+
+    def close(self) -> Action[ContextT] | RoutedAction | None:
+        if not self.machine.show_close:
+            return None
+        return self._driver.action(self._driver.chrome.close, "close", key=f"{self.machine.key}.close")
+
+    def render(self) -> DocumentLike[RenderTargetT, ContextT]:
+        """Place the title and destination above its content, children, then Back, Home and Close."""
+        navigation = (self.back(), self.home(), self.close())
+        return stack(
+            heading(self.machine.title),
+            heading(self.current.label, level=3) if self.current is not None else None,
+            *self.content,
+            self.destinations(),
+            build_actions(*navigation, key=f"{self.machine.key}.chrome", overflow=ControlOverflow.WRAP)
+            if any(navigation)
+            else None,
+        )
+
+
+type MenuLayout[RenderTargetT: RenderTarget = RenderTarget, ContextT = object] = Callable[
+    [MenuControls[RenderTargetT, ContextT]], DocumentLike[RenderTargetT, ContextT]
+]
+
+
 class Menu[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
     """Show a destination's content and offer its child destinations.
 
     MenuState stores the path of selected entry keys. Back removes the last key; Home
     returns to the top level. ``build_component`` creates the local driver and makes Close
     finish its presentation when show_close is enabled. RouteDriver can instead carry the path in routed controls.
+    Pass `layout` to place the controls yourself.
     """
 
     def __init__(
@@ -96,8 +186,10 @@ class Menu[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         key: str = "menu",
         initial: Iterable[str] = (),
         show_close: bool = False,
+        layout: MenuLayout[RenderTargetT, ContextT] | None = None,
     ) -> None:
         title = TextExpression(title)
+        self.layout = layout
         self.key = require_key(key, name="Menu.key")
         self.show_close = show_close
         self.title = title
@@ -173,42 +265,5 @@ class Menu[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the current destination and navigation chrome."""
         current, entries = self._resolve_path(state.path)
-        if len(entries) <= 5:
-            destinations = (
-                build_actions(
-                    *(
-                        controls.action(entry.label, f"open:{entry.key}", key=f"{self.key}.open.{entry.key}")
-                        for entry in entries
-                    ),
-                    key=f"{self.key}.destinations",
-                    overflow=ControlOverflow.WRAP,
-                )
-                if entries
-                else None
-            )
-        else:
-            destinations = controls.choices(
-                tuple(choice(entry.label, key=entry.key) for entry in entries),
-                "open",
-                key=f"{self.key}.destinations",
-                selected=(),
-                minimum=1,
-                maximum=1,
-                placeholder=current.label if current is not None else self.title,
-            )
-        chrome = None
-        if state.path or self.show_close:
-            chrome = build_actions(
-                bool(state.path) and controls.action(controls.chrome.back, "back", key=f"{self.key}.back"),
-                len(state.path) > 1 and controls.action(controls.chrome.home, "home", key=f"{self.key}.home"),
-                self.show_close and controls.action(controls.chrome.close, "close", key=f"{self.key}.close"),
-                key=f"{self.key}.chrome",
-                overflow=ControlOverflow.WRAP,
-            )
-        return stack(
-            heading(self.title),
-            heading(current.label, level=3) if current is not None else None,
-            *(controls.content(current.content) if current is not None else ()),
-            destinations,
-            chrome,
-        )
+        view = MenuControls(self, state.path, current, entries, controls)
+        return self.layout(view) if self.layout is not None else view.render()
