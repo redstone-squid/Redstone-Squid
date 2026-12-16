@@ -318,13 +318,9 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
     assert title is not None
     assert (title.category.identity, title.base_title) == (CategoryIdentity(DoorShape("2x2", "Door")), "smallest")
     assert smallest.edition == "Java"
-    pinned = [row.release for row in result.records if row.release is not None]
-    assert all(release.version_id == pinned[0].version_id for release in pinned)
     assert [holder.build_id for holder in smallest.current_holders] == [incumbent]
     assert next(delta.difference for delta in smallest.current_holders[0].deltas if delta.metric == "volume") == -94
-    first = next(row for row in result.records if row.criterion == "first")
-    assert first.outcome == "undecided"
-    assert first.missing[0].fields == ("completion",)
+    assert result.missing_fields == ("opening_time",)
     drafts.get_accessible.assert_awaited_once_with(key)
     # New drafts keep their family formula in answers, with no fixed opening required.
     draft = drafts.get_accessible.return_value
@@ -353,7 +349,7 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
         ),
     )
     family = await previews.draft(key)
-    assert not family.missing_fields
+    assert family.missing_fields == ("opening_time",)
     award = next(row for row in family.records if row.record_id == smallest.record_id and row.release is None)
     assert award.outcome == "holds"
     assert next(delta.difference for delta in award.current_holders[0].deltas if delta.metric == "volume") == -20
@@ -377,12 +373,9 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
     )
     archived = await previews.submission(key, 42)
     views.submission.assert_awaited_once_with(key, review_session_id=42)
-    edited = next(row for row in archived.records if row.criterion == "smallest")
-    assert edited.outcome == "holds"
-    assert edited.current_holders == smallest.current_holders
-    # The incumbent already holds its record, so the edit is compared with that result.
+    # The incumbent already holds its record and keeps it, so the edit changes nothing.
     assert archived.compared
-    assert edited.previous_outcome == "holds"
+    assert archived.records == archived.left == ()
     async with sessions() as session:
         stored = await session.get(Door, incumbent)
         assert stored is not None

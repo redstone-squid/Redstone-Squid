@@ -5,10 +5,10 @@ from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import partial
-from typing import TYPE_CHECKING, Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol, Self
 from uuid import UUID
 
-from squid.core.builds.application.queries import BuildQueries
+from squid.core.builds.application.queries import BuildQueries, PublicBuildSummary
 from squid.core.builds.domain.models import PublicBuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import JSONValue
@@ -17,7 +17,7 @@ from squid.core.records.application.computation.results import ComputedRecordRes
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.metrics import snapshot_values
-from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordFact
+from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.frontier import FrontierPoint
 from squid.core.records.domain.models import RecordRelease
@@ -30,13 +30,6 @@ if TYPE_CHECKING:
     from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
     from squid.core.submissions.application.reviews import SubmissionDetail
     from squid.core.versions.application.services import VersionService
-
-
-@dataclass(frozen=True)
-class PreviewGap:
-    fact: RecordFact
-    fields: tuple[str, ...]
-    build_id: int | None
 
 
 @dataclass(frozen=True)
@@ -63,11 +56,12 @@ type PreviewOutcome = Literal["holds", "shares", "ties_later", "loses", "undecid
 
 @dataclass(frozen=True)
 class PreviewRecord:
-    """A record the build would enter, at all-time (`release` None) or at one release.
+    """A build's result for one record, at all-time (`release` None) or at one release.
 
     `record_id` is the title's, or None when the title has never been published. In a
     preview of an edit, `previous_outcome` is the build's result before the edit, or None
-    when the build is not in this record yet.
+    when the build is not in this record yet. `missing` has the build's own absent facts that
+    leave it undecided; like publication, a missing fact of another build does not.
     """
 
     record_id: int | None
@@ -76,18 +70,12 @@ class PreviewRecord:
     criterion: RecordCriterion
     release: RecordRelease | None
     outcome: PreviewOutcome
-    missing: tuple[PreviewGap, ...]
+    missing: tuple[RecordFact, ...]
     current_holders: tuple[PreviewHolder, ...]
     frontier_gained: tuple[FrontierPoint, ...] = ()
     frontier_matched: tuple[FrontierPoint, ...] = ()
     frontier_displaced: tuple[FrontierPoint, ...] = ()
     previous_outcome: PreviewOutcome | None = None
-
-    @property
-    def identity(self) -> tuple[Edition, str, RecordCriterion, int | None]:
-        """What makes this the same record in two previews of one build."""
-        release = self.release.version_id if self.release is not None else None
-        return self.edition, self.catalogue_name.inline, self.criterion, release
 
 
 @dataclass(frozen=True)
@@ -101,42 +89,128 @@ class RecordPreview:
     compared: bool = False
     """Whether this previews an edit against the build as it stands, filling `previous_outcome`."""
     left: tuple[PreviewRecord, ...] = ()
-    """When compared, the records the build is in now and would leave, at their current result."""
-
-    def compared_with(self, current: RecordPreview) -> RecordPreview:
-        """This preview of an edit, with each record's result in `current`, the build before it."""
-        before = {record.identity: record for record in current.records}
-        after = {record.identity for record in self.records}
-        return replace(
-            self,
-            compared=True,
-            records=tuple(
-                replace(
-                    record, previous_outcome=previous.outcome if (previous := before.get(record.identity)) else None
-                )
-                for record in self.records
-            ),
-            left=tuple(record for identity, record in before.items() if identity not in after),
-        )
+    """When compared, the records the build would give up by leaving their category, at their current result."""
 
 
-_FACT_FIELDS = {
-    RecordFact.COMPLETION_AT: ("completion",),
-    RecordFact.FIXED_VOLUME: ("capture_width", "capture_height", "capture_depth"),
-    RecordFact.OPENING: ("opening_time",),
-    RecordFact.OPENING_VISIBLE: ("visible_opening_time",),
-    RecordFact.CLOSING: ("closing_time",),
-    RecordFact.CLOSING_VISIBLE: ("visible_closing_time",),
-    RecordFact.OPENING_RESET: ("opening_reset_time",),
-    RecordFact.CLOSING_RESET: ("closing_reset_time",),
-    RecordFact.EXTENSION: ("extension_time",),
-    RecordFact.RETRACTION: ("retraction_time",),
-    RecordFact.EXTENSION_RESET: ("extension_reset_time",),
-    RecordFact.RETRACTION_RESET: ("retraction_reset_time",),
+_FACT_METRICS = {
+    RecordFact.COMPLETION_AT: "completion_at",
+    RecordFact.FIXED_VOLUME: "volume",
+    RecordFact.OPENING: "opening_time",
+    RecordFact.OPENING_VISIBLE: "visible_opening_time",
+    RecordFact.CLOSING: "closing_time",
+    RecordFact.CLOSING_VISIBLE: "visible_closing_time",
+    RecordFact.OPENING_RESET: "opening_reset_time",
+    RecordFact.CLOSING_RESET: "closing_reset_time",
+    RecordFact.EXTENSION: "extension_time",
+    RecordFact.RETRACTION: "retraction_time",
+    RecordFact.EXTENSION_RESET: "extension_reset_time",
+    RecordFact.RETRACTION_RESET: "retraction_reset_time",
 }
 
 
 type TitleKey = tuple[CategoryIdentity, RecordCriterion]
+type PreviewRow = tuple[TitleKey, PreviewRecord]
+
+# A build that takes one of the titles on the right normally takes the one on the left too.
+_SETTLED_BY = {
+    RecordCriterion.FASTEST_SMALLEST: {RecordCriterion.SMALLEST},
+    RecordCriterion.SMALLEST_FASTEST: {RecordCriterion.FASTEST},
+    RecordCriterion.FRONTIER: {
+        RecordCriterion.SMALLEST,
+        RecordCriterion.FASTEST,
+        RecordCriterion.FASTEST_SMALLEST,
+        RecordCriterion.SMALLEST_FASTEST,
+    },
+}
+_TAKEN: tuple[PreviewOutcome, ...] = ("holds", "shares", "ties_later")
+"""Results worth reporting, best first."""
+
+
+@dataclass(frozen=True)
+class RecordImpact:
+    """The records worth telling a submitter or reviewer about, out of every title a build competes for.
+
+    A build competes in each combination of its restrictions, under every criterion. Most of
+    those titles are ones it loses or ones that follow from another: the fastest 2x2 door is
+    also the fastest 2x2 door of every narrower category. Both are left out, as are undecided
+    titles, whose missing facts are named once in `missing`, and "first" titles, which age
+    decides rather than the design.
+    """
+
+    records: tuple[PreviewRow, ...]
+    missing: tuple[str, ...]
+    """Facts the build lacks that keep some of its titles undecided, as metric names."""
+    left: tuple[PreviewRow, ...] = ()
+
+    @classmethod
+    def of_submission(cls, rows: Sequence[PreviewRow]) -> Self:
+        return cls(cls._headlines(cls._taken(rows)), cls._missing(rows))
+
+    @classmethod
+    def of_edit(cls, proposed: Sequence[PreviewRow], current: Sequence[PreviewRow]) -> Self:
+        """Only what the edit changes, with each record's result before it."""
+        before, after = dict(current), dict(proposed)
+        taken = cls._taken(proposed)
+        kept = {key for key, _ in taken}
+        lost = [(key, record) for key, record in cls._taken(current) if key not in kept]
+        # Headlines come first, so a title that follows from an unchanged one is not news.
+        changed = [
+            (key, replace(record, previous_outcome=previous.outcome if (previous := before.get(key)) else None))
+            for key, record in cls._headlines(taken)
+            if key not in before or before[key].outcome != record.outcome
+        ]
+        beaten = [
+            (key, replace(after[key], previous_outcome=record.outcome))
+            for key, record in cls._headlines([row for row in lost if row[0] in after])
+        ]
+        already_missing = cls._missing(current)
+        return cls(
+            (*changed, *beaten),
+            tuple(name for name in cls._missing(proposed) if name not in already_missing),
+            cls._headlines([row for row in lost if row[0] not in after]),
+        )
+
+    @staticmethod
+    def _taken(rows: Sequence[PreviewRow]) -> list[PreviewRow]:
+        return [row for row in rows if row[1].outcome in _TAKEN]
+
+    @staticmethod
+    def _missing(rows: Sequence[PreviewRow]) -> tuple[str, ...]:
+        """Name the first fact each title waits for; later ones only matter if it ends in a tie."""
+        facts: set[RecordFact] = set()
+        for (category, criterion), record in rows:
+            # The frontier asks for nothing the size and speed titles do not.
+            if record.missing and criterion is not RecordCriterion.FRONTIER:
+                facts.add(min(record.missing, key=criterion.comparison_fields(category.kind).index))
+        return tuple(_FACT_METRICS[fact] for fact in RecordFact if fact in facts)
+
+    @classmethod
+    def _headlines(cls, rows: Sequence[PreviewRow]) -> tuple[PreviewRow, ...]:
+        """Drop titles that follow from another with the same result; best results, then broadest, come first."""
+        headlines = [
+            (key, record)
+            for key, record in rows
+            if not any(record.outcome == other.outcome and cls._settles(other_key, key) for other_key, other in rows)
+        ]
+        return tuple(
+            sorted(
+                headlines,
+                key=lambda row: (
+                    _TAKEN.index(row[1].outcome),
+                    len(row[0][0].restriction_ids),
+                    row[1].catalogue_name.inline,
+                    row[1].edition,
+                ),
+            )
+        )
+
+    @staticmethod
+    def _settles(title: TitleKey, other: TitleKey) -> bool:
+        (category, criterion), (other_category, other_criterion) = title, other
+        simpler = criterion in _SETTLED_BY.get(other_criterion, ())
+        if category == other_category:
+            return simpler
+        return (simpler or criterion == other_criterion) and category.is_broader_than(other_category)
 
 
 def preview_record(
@@ -148,11 +222,6 @@ def preview_record(
     release: RecordRelease | None,
 ) -> PreviewRecord:
     resolution = proposed.resolution
-    relevant = tuple(
-        gap
-        for gap in resolution.gaps
-        if gap.build_id == build_id or build_id in resolution.holder_ids or build_id in resolution.tied_ids
-    )
     mine = preview_metrics(proposed, build_id)
     # Publication omits candidates lacking the entry metric. An incomplete proposal can still supply it.
     kind = proposed.category.identity.kind
@@ -174,7 +243,7 @@ def preview_record(
             omitted.append(RecordFact.FIXED_VOLUME)
         if timing_key not in mine:
             omitted.append(primary_time)
-    relevant = tuple(dict.fromkeys((*relevant, *(CandidateGap(build_id, field) for field in omitted))))
+    missing = tuple(dict.fromkeys((*(gap.field for gap in resolution.gaps if gap.build_id == build_id), *omitted)))
     outcome: PreviewOutcome
     before = existing.frontier.points if existing and existing.frontier else ()
     after = proposed.frontier.points if proposed.frontier else ()
@@ -183,7 +252,7 @@ def preview_record(
     gained = tuple(p for p in after if build_id in p.holder_ids and (p.volume, p.timings) not in old)
     matched = tuple(p for p in after if build_id in (*p.holder_ids, *p.tied_ids) and (p.volume, p.timings) in old)
     displaced = tuple(p for p in before if (p.volume, p.timings) not in current)
-    if relevant:
+    if missing:
         outcome = "undecided"
     elif build_id in resolution.holder_ids:
         shares = (
@@ -221,10 +290,7 @@ def preview_record(
         proposed.criterion,
         release,
         outcome,
-        tuple(
-            PreviewGap(gap.field, _FACT_FIELDS[gap.field], gap.build_id if gap.build_id > 0 else None)
-            for gap in relevant
-        ),
+        missing,
         tuple(holders),
         gained,
         matched,
@@ -290,10 +356,13 @@ class BuildProposal:
     changes: dict[str, JSONValue]
 
 
+type PreviewSubject = StoredDraft | SubmissionDetail | BuildProposal
+
+
 class PreviewReader(Protocol):
     async def capture(
         self,
-        subject: StoredDraft | SubmissionDetail | BuildProposal,
+        subject: PreviewSubject,
         resolve_versions: Callable[[str], Awaitable[list[str]]],
         cache: CandidateCache,
     ) -> RecordPreview | PreviewInputs: ...
@@ -333,27 +402,24 @@ class RecordPreviews:
 
     async def draft(self, identifier: UUID) -> RecordPreview:
         draft = await self.drafts.get_accessible(identifier)
-        proposed = await self._evaluate(draft)
         if draft.edit_source is None:
-            return proposed
+            return await self._submission(draft)
         original = replace(draft.snapshot, answers=draft.edit_source.answers)
-        return proposed.compared_with(await self._evaluate(replace(draft, snapshot=original)))
+        return await self._edit(draft, replace(draft, snapshot=original))
 
     async def proposal(self, proposal: BuildProposal) -> RecordPreview:
         """Evaluate a private editor's staged changes against its saved revision."""
-        proposed = await self._evaluate(proposal)
         if not proposal.changes:
-            return proposed
-        return proposed.compared_with(await self._evaluate(replace(proposal, changes={})))
+            return await self._submission(proposal)
+        return await self._edit(proposal, replace(proposal, changes={}))
 
     async def submission(self, identifier: UUID, review_session_id: int | None) -> RecordPreview:
-        """Preview a submission's records. An edit is also compared with the build before it."""
+        """Preview a submission's records. An edit is compared with the build before it."""
         submission = await self.views.submission(identifier, review_session_id=review_session_id)
-        proposed = await self._evaluate(submission)
         if submission.submission.kind != "edit":
-            return proposed
+            return await self._submission(submission)
         # Without its facts, an edit previews the reviewed revision as it stands.
-        return proposed.compared_with(await self._evaluate(replace(submission, facts={})))
+        return await self._edit(submission, replace(submission, facts={}))
 
     async def build(self, build_id: int, release_id: int | None) -> RecordPreview:
         """Evaluate an approved build all-time or on a single Minecraft release."""
@@ -362,39 +428,82 @@ class RecordPreviews:
         if isinstance(inputs, RecordPreview):
             return inputs
         rows = await self.engine.results(inputs.snapshot, inputs.candidate, inputs.releases)
-        return await self._describe(inputs, rows)
+        return RecordPreview(
+            inputs.revision, inputs.snapshot.captured_at, (), await self._describe(rows), inputs.catalogue_name
+        )
 
-    async def _evaluate(self, subject: StoredDraft | SubmissionDetail | BuildProposal) -> RecordPreview:
+    async def _submission(self, subject: PreviewSubject) -> RecordPreview:
+        inputs, rows = await self._evaluate(subject)
+        if isinstance(inputs, RecordPreview):
+            return inputs
+        impact = RecordImpact.of_submission(rows)
+        return RecordPreview(
+            inputs.revision,
+            inputs.snapshot.captured_at,
+            impact.missing,
+            await self._describe(impact.records, dates=False),
+            inputs.catalogue_name,
+        )
+
+    async def _edit(self, subject: PreviewSubject, original: PreviewSubject) -> RecordPreview:
+        inputs, rows = await self._evaluate(subject)
+        before, current = await self._evaluate(original)
+        # Either side can lack what it takes to enter a category, and then it has no rows.
+        source = inputs if isinstance(inputs, PreviewInputs) else before
+        if isinstance(source, RecordPreview):
+            assert isinstance(inputs, RecordPreview)
+            return replace(inputs, compared=True)
+        impact = RecordImpact.of_edit(rows, current)
+        return RecordPreview(
+            inputs.revision,
+            source.snapshot.captured_at,
+            inputs.missing_fields if isinstance(inputs, RecordPreview) else impact.missing,
+            await self._describe(impact.records, dates=False),
+            inputs.catalogue_name,
+            compared=True,
+            left=await self._describe(impact.left, dates=False),
+        )
+
+    async def _evaluate(self, subject: PreviewSubject) -> tuple[RecordPreview | PreviewInputs, tuple[PreviewRow, ...]]:
+        """Every size or speed title `subject` competes for, or a preview without records when it cannot enter a category."""
         async with self._uow_factory() as uow:
             inputs = await uow.record_previews.capture(subject, partial(self.versions.resolve_spec), self._candidates)
         if isinstance(inputs, RecordPreview):
-            return inputs
+            return inputs, ()
         rows = await self.engine.preview(inputs.snapshot, inputs.candidate, inputs.releases)
-        return await self._describe(inputs, rows)
+        return inputs, tuple((key, record) for key, record in rows if record.criterion is not RecordCriterion.FIRST)
 
-    async def _describe(self, inputs: PreviewInputs, rows: Sequence[tuple[TitleKey, PreviewRecord]]) -> RecordPreview:
+    async def _describe(self, rows: Sequence[PreviewRow], *, dates: bool = True) -> tuple[PreviewRecord, ...]:
+        """Fill in each title's ID and its holders' names, without `dates` leaving out completion dates."""
+        if not rows:
+            return ()
         holder_ids = sorted({holder.build_id for _, record in rows for holder in record.current_holders})
         async with self._uow_factory() as uow:
             titles = await uow.record_previews.title_ids({key for key, _ in rows})
             summaries = await uow.build_queries.get_public_summaries(holder_ids) if holder_ids else ()
         builds = {build.id: build for build in summaries}
-        results = tuple(
+        return tuple(
             replace(
                 record,
                 record_id=titles.get(key),
                 current_holders=tuple(
-                    replace(
-                        holder,
-                        catalogue_name=build.catalogue_name,
-                        given_name=build.given_name,
-                        status=build.status,
-                        details_need_verification=build.details_need_verification,
-                    )
-                    if (build := builds.get(holder.build_id))
-                    else holder
+                    self._name_holder(holder, builds.get(holder.build_id), dates=dates)
                     for holder in record.current_holders
                 ),
             )
             for key, record in rows
         )
-        return RecordPreview(inputs.revision, inputs.snapshot.captured_at, (), results, inputs.catalogue_name)
+
+    @staticmethod
+    def _name_holder(holder: PreviewHolder, build: PublicBuildSummary | None, *, dates: bool) -> PreviewHolder:
+        if not dates:
+            holder = replace(holder, deltas=tuple(delta for delta in holder.deltas if delta.metric != "completion_at"))
+        if build is None:
+            return holder
+        return replace(
+            holder,
+            catalogue_name=build.catalogue_name,
+            given_name=build.given_name,
+            status=build.status,
+            details_need_verification=build.details_need_verification,
+        )

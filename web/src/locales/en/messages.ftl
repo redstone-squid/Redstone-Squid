@@ -1532,11 +1532,6 @@ submission-records-holds = Would hold
 submission-records-shares = Would share
 submission-records-ties = Would tie
 submission-records-loses = Would lose
-submission-records-loses-summary = { $count ->
-    [one] Doesn't beat 1 record
-   *[other] Doesn't beat { $count } records
-}
-submission-records-none-contested = It wouldn't hold or share any record.
 submission-records-now-holds = Holds
 submission-records-now-shares = Shares
 submission-records-now-ties = Tied
@@ -1544,11 +1539,6 @@ submission-records-now-loses = Not held
 submission-records-not-entered = Not entered
 submission-records-then = then
 submission-records-leaves = Would leave
-submission-records-none-changed = This edit doesn't change any record.
-submission-records-unchanged = { $count ->
-    [one] 1 record unchanged
-   *[other] { $count } records unchanged
-}
 submission-records-compared-explanation = How the edit changes the build's records compared with builds approved today.
 submission-records-undecided = Undecided
 submission-records-current-holder = Current record:
@@ -1862,8 +1852,6 @@ record-frontier-holders =
     }
 record-more-holders = { $count } more
 submission-records-missing-fields = Add { $fields } to see every record.
-submission-records-missing-this = Add { $fact } to decide this record.
-submission-records-missing-other = { $build } has no { $fact }, so this can't be decided yet.
 submission-records-delta = { $holder } → { $candidate }
 submission-records-better = { $amount } better
 submission-records-worse = { $amount } worse

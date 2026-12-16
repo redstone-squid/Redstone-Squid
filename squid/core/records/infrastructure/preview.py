@@ -212,27 +212,19 @@ class PostgresPreviewReader:
         if candidate is None:
             return RecordPreview(revision, at, tuple(missing), (), name)
         kind = candidate.kind
-        pin = await self._settings.active_current_version_id()
-        bedrock_pin = await self._settings.active_current_version_id("Bedrock")
         generation = await self._publication.input_generation(kind)
         snapshot = RecordSnapshot(
             rules_revision_id=await self._settings.active_rules_revision_id(),
             kind=kind,
-            version_ids=tuple(dict.fromkeys((None, pin, bedrock_pin))),
+            # Few builds state every release they work in, so release records would mislead.
+            version_ids=(None,),
             bedrock_version_ids=bedrock,
-            java_pin=pin,
             sources=await cache.get(kind, generation, partial(candidates.list_confirmed, kind)),
-            bedrock_pin=bedrock_pin,
             requested=tuple(await self._publication.list_requested_categories(kind)),
             captured_at=at,
             input_generation=generation,
         )
-        ranked = [version for version in snapshot.version_ids if version is not None]
-        releases = {
-            release.id: RecordRelease.from_version(release.id, release.release)
-            for release in await session.scalars(select(Version).where(Version.id.in_(ranked)))
-        }
-        return PreviewInputs(revision, snapshot, candidate, releases, name)
+        return PreviewInputs(revision, snapshot, candidate, {}, name)
 
     async def capture_build(
         self, build_id: int, release_id: int | None, queries: BuildQueries, cache: CandidateCache

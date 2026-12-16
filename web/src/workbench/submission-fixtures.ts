@@ -162,8 +162,8 @@ function previewed(
 }
 
 /**
- * What a submission would do to the records: every outcome, facts still unknown, and an edit
- * compared with the build before it.
+ * What a submission would do to the records: every result it could take, facts still unknown, and
+ * the results an edit changes.
  */
 export function previewScenarios(): Record<"outcomes" | "missingFacts" | "edit", RecordPreview> {
   const evaluated_at = "2026-01-12T09:30:00Z";
@@ -198,22 +198,6 @@ export function previewScenarios(): Record<"outcomes" | "missingFacts" | "edit",
           release: { version_id: 7, major: 1, minor: 21, patch: 7 },
         }),
         previewed(m.storySlimExtender(), "ties_later"),
-        previewed(m.storySmallestIris(), "loses"),
-        previewed(m.storySlimExtender(), "loses", {
-          release: { version_id: 7, major: 1, minor: 21, patch: 7 },
-        }),
-        previewed(m.storyCopperBolt55(), "loses", {
-          current_holders: [
-            {
-              build_id: 2,
-              catalogue_name: null,
-              given_name: null,
-              deltas: [
-                { metric: "volume", unit: "blocks", candidate: 252, holder: 180, difference: 72 },
-              ],
-            },
-          ],
-        }),
       ],
     },
     edit: {
@@ -223,27 +207,19 @@ export function previewScenarios(): Record<"outcomes" | "missingFacts" | "edit",
       compared: true,
       records: [
         previewed(m.storyFastestFlushDoor(), "holds", { previous_outcome: "loses" }),
-        previewed(m.storySlimExtender(), "loses", { previous_outcome: null }),
+        previewed(m.storySlimExtender(), "loses", { previous_outcome: "holds" }),
         previewed(m.storySmallestIris(), "shares", {
-          previous_outcome: "shares",
+          previous_outcome: "holds",
           release: { version_id: 7, major: 1, minor: 21, patch: 7 },
         }),
-        previewed(m.storyCopperBolt55(), "loses", { previous_outcome: "loses" }),
       ],
       left: [previewed(m.storySmallestIris(), "holds")],
     },
     missingFacts: {
       revision: null,
       evaluated_at,
-      missing_fields: ["opening_time", "capture_width"],
-      records: [
-        previewed(m.storyFastestFlushDoor(), "undecided", {
-          missing: [
-            { fact: "opening", fields: ["opening_time"], build_id: null },
-            { fact: "completion_at", fields: ["completion_date"], build_id: 2 },
-          ],
-        }),
-      ],
+      missing_fields: ["opening_time", "volume"],
+      records: [],
     },
   };
 }

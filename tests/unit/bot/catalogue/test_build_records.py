@@ -14,7 +14,7 @@ from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.models import Door
 from squid.core.records.application.metrics import MetricUnit, RecordHolderSummary, RecordMetric
-from squid.core.records.application.preview import MetricDelta, PreviewGap, PreviewHolder, PreviewRecord, RecordPreview
+from squid.core.records.application.preview import MetricDelta, PreviewHolder, PreviewRecord, RecordPreview
 from squid.core.records.application.read_models import PublicRecordDetail
 from squid.core.records.application.results import RecordHolderPeriod
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordRelease
@@ -51,13 +51,13 @@ async def test_compare_holder_and_another_build_without_losing_category() -> Non
         criterion=RecordCriterion.FIRST,
         catalogue_name=catalogue_name("First 2x2 door"),
         outcome="undecided",
-        missing=(PreviewGap(RecordFact.COMPLETION_AT, ("completion",), 2),),
+        missing=(RecordFact.COMPLETION_AT,),
         current_holders=(),
     )
     preview = RecordPreview(1, NOW, (), (first, ROW), catalogue_name("2x2 door"))
     async with stage(BuildRecordsScreen(preview, 2)) as ui:
         serve(ui._client, bot_application(build_queries=queries))
-        assert ui.has_text("Missing \\#2")
+        assert ui.has_text("Missing Completion date")
         await ui.select("category", ["1"])
         assert ui.has_text("51 blocks / 49 blocks (+2 blocks)")
         assert ui.is_visible(selector='Button[custom_id="ui:/records/10/history"]')

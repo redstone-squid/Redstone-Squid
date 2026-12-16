@@ -4536,7 +4536,11 @@ record-impact-heading = If approved
 
 record-impact-loading = Comparing records…
 
+record-impact-none = It wouldn't take any record.
+
 record-impact-unavailable = This build is no longer pending.
+
+record-impact-unchanged = This edit doesn't change any record.
 
 record-more-holders = { $remaining } more holders
 

@@ -27,7 +27,7 @@ class SampleRecords(RecordPreviews):
                 None, "Java", catalogue_name("Smallest 2x2 door"), RecordCriterion.SMALLEST, None, "holds", (), ()
             ),
             PreviewRecord(
-                None, "Java", catalogue_name("Fastest 2x2 door"), RecordCriterion.FASTEST, None, "undecided", (), ()
+                None, "Java", catalogue_name("Fastest 2x2 door"), RecordCriterion.FASTEST, None, "shares", (), ()
             ),
         )
 

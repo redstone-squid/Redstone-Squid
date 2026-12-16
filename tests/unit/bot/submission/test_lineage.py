@@ -1,5 +1,7 @@
 """Private draft and attribution screens."""
 
+from dataclasses import replace
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -13,9 +15,10 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.errors import BuildRevisionMismatchError
 from squid.core.builds.models import Door
 from squid.core.errors import AuthorizationError
+from squid.core.records.application.preview import RecordPreview
 from squid.core.submissions.application.build_drafts import BuildDraftEditor
 from squid_ui.ext.discord.testing import stage
-from tests.unit.records.application.test_edit_preview import preview, record
+from tests.unit.records.application.test_preview import FASTEST, row
 
 
 def door(identifier: int) -> Door:
@@ -58,9 +61,10 @@ async def test_lineage_keeps_the_source_and_confirmation_above_variations() -> N
 
 
 async def test_record_impact_compares_proposed_and_current_results() -> None:
-    proposal = preview(record("Fastest door", "holds")).compared_with(preview(record("Fastest door", "loses")))
+    _, record = row(FASTEST, "holds")
+    proposal = RecordPreview(3, datetime.now(UTC), (), (replace(record, previous_outcome="loses"),), compared=True)
     screen = ImpactScreen(AsyncMock(return_value=proposal))
     await screen.comparison.reload()
     async with stage(screen) as ui:
-        assert ui.has_text("Fastest door")
+        assert ui.has_text("Behind → Holds")
         ui.assert_within_limits()

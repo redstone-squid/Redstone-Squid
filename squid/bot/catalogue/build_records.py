@@ -300,7 +300,13 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
             nodes.append(ui.note(tr(t"record-result-missing = Missing {fields}")))
         if not self.records:
             if not nodes:
-                nodes.append(ui.note(tr(t"record-result-none = No matching record category.")))
+                if self.build_id is not None:
+                    empty = tr(t"record-result-none = No matching record category.")
+                elif self.preview.compared:
+                    empty = tr(t"record-impact-unchanged = This edit doesn't change any record.")
+                else:
+                    empty = tr(t"record-impact-none = It wouldn't take any record.")
+                nodes.append(ui.note(empty))
             if compare:
                 nodes.append(ui.action_row(compare))
             return tuple(nodes)
@@ -312,12 +318,8 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
         )
         nodes.append(ui.heading(record.catalogue_name.inline))
         nodes.append(ui.paragraph(Text.join(" · ", (self._outcome(self.index), scope))))
-        if record.missing:
-            missing = []
-            for gap in record.missing:
-                field = RECORD_FACTS[gap.fact].resolve()
-                missing.append(f"#{gap.build_id} {field}" if gap.build_id else field)
-            fields = ", ".join(missing)
+        if record.missing and self.build_id is not None:
+            fields = ", ".join(RECORD_FACTS[fact].resolve() for fact in record.missing)
             nodes.append(ui.note(tr(t"record-result-missing = Missing {fields}")).truncate())
         pages: list[Node] = []
         for page, holders in enumerate(batched(record.current_holders, HOLDER_LIMIT, strict=False)):

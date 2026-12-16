@@ -3519,15 +3519,6 @@ export type PortfolioBuild = {
 };
 
 /**
- * PreviewGap
- */
-export type PreviewGap = {
-    fact: RecordFact;
-    fields: Array<string>;
-    build_id: number | null;
-};
-
-/**
  * PreviewHolder
  */
 export type PreviewHolder = {
@@ -3549,7 +3540,7 @@ export type PreviewRecord = {
     criterion: RecordCriterion;
     release: RecordRelease | null;
     outcome: 'holds' | 'shares' | 'ties_later' | 'loses' | 'undecided';
-    missing: Array<PreviewGap>;
+    missing: Array<RecordFact>;
     current_holders: Array<PreviewHolder>;
     frontier_gained?: Array<FrontierPoint>;
     frontier_matched?: Array<FrontierPoint>;

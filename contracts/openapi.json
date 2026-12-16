@@ -74470,36 +74470,6 @@
         ],
         "title": "PortfolioBuild"
       },
-      "PreviewGap": {
-        "properties": {
-          "fact": {
-            "$ref": "#/components/schemas/RecordFact"
-          },
-          "fields": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "build_id": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "build_id",
-          "fact",
-          "fields"
-        ],
-        "title": "PreviewGap"
-      },
       "PreviewHolder": {
         "properties": {
           "build_id": {
@@ -74601,7 +74571,7 @@
           },
           "missing": {
             "items": {
-              "$ref": "#/components/schemas/PreviewGap"
+              "$ref": "#/components/schemas/RecordFact"
             },
             "type": "array"
           },
