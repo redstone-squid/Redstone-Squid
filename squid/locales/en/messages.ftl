@@ -5031,8 +5031,6 @@ search-grouped-build-details = Build details
 
 search-grouped-loading-build = Loading build…
 
-search-grouped-matching-records = Matching records
-
 search-grouped-records = Records
 
 search-grouped-result-count =

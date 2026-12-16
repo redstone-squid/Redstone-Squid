@@ -2382,7 +2382,6 @@ search-filter-not = 否:{ $inner }
 search-filter-range = { $name }{ $lower }改为{ $upper }
 search-grouped-build-details = 作品详情
 search-grouped-loading-build = 正在装入构建...
-search-grouped-matching-records = 匹配记录
 search-grouped-records = 纪录
 search-grouped-result-count = { $total } 条结果
 search-grouped-tied-holders = 共同保持此纪录的作品

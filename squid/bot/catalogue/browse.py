@@ -24,7 +24,7 @@ from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.filters import CatalogueSearch, GuidedSearch
 from squid.bot.catalogue.search.help import search_help
 from squid.bot.catalogue.search.labels import filter_label
-from squid.bot.catalogue.search.results import SearchFocus, SearchScreen
+from squid.bot.catalogue.search.results import SearchScreen
 from squid.bot.edit_controller import EditController
 from squid.bot.follows import follow_control
 from squid.bot.routes import AppNode, AppRequest, AppRoutes, ScreenUnavailable
@@ -897,9 +897,9 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             visible_statuses=frozenset(status.name.lower() for status in self._statuses),
             group_by_build=self._search_scope is SearchScope.BUILDS,
             include_record_index_health=self._search_scope is SearchScope.RECORDS,
-            related_record_limit=2 if self._search_scope is SearchScope.BUILDS and focus is None else None,
+            related_record_limit=2 if self._search_scope is SearchScope.BUILDS else None,
             parsed_query=query.effective_query(self._search_parser),
-            anchor=focus.anchor if focus is not None else None,
+            anchor=focus,
         )
         async with task_group() as tasks:
             names = tasks.start_soon(self._load_creator_names, expression)
@@ -913,10 +913,10 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             build_detail=self._detail,
             open_holder=self._open_holder,
         )
-        restored = focus is not None and await results.restore_focus(focus)
+        restored = focus is not None and results.restore_focus(focus)
         self._results = results
         # A holder opened from a record still has that record to return to.
-        keep_selected = focus is not None and (focus.record_id is not None or not restored)
+        keep_selected = focus is not None and (focus.resource_kind == "record" or not restored)
         self._accept_search(query, sort, names.return_value, keep_selected=keep_selected)
 
     async def _load_creator_names(self, expression: QueryExpression | None) -> dict[str, str]:
@@ -936,7 +936,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
                 names[str(value)] = profile.name
         return names
 
-    def _search_focus(self) -> SearchFocus | None:
+    def _search_focus(self) -> SearchResultAnchor | None:
         if self._mode == "records":
             if self._results is not None:
                 focus = self._results.focus
@@ -944,15 +944,14 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
                     return focus
             elif (browser := self._record_browser) is not None and (record := browser.opened) is not None:
                 version_id = record.release.version_id if record.release else None
-                record_id = str(RecordDocumentKey(record.record_id, version_id))
-                return SearchFocus(SearchResultAnchor("record", record_id), record_id=record_id, show_records=True)
+                return SearchResultAnchor("record", str(RecordDocumentKey(record.record_id, version_id)))
         if self._selected is not None:
             build = self._selected.opened
         elif self._results is not None:
             return self._results.focus
         else:
             build = self._browser.opened if self._mode == "builds" else None
-        return SearchFocus(SearchResultAnchor("build", str(build.id))) if build is not None else None
+        return SearchResultAnchor("build", str(build.id)) if build is not None else None
 
     def _accept_search(
         self,

@@ -1,6 +1,6 @@
 """Mounted squid-ui component for interactive search results."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, Protocol, override
@@ -56,16 +56,6 @@ type BuildDetailFactory = Callable[[int], AppNode]
 """Build the full, interactive view of one build, given its ID, for a host that has one."""
 
 
-@dataclass(frozen=True, slots=True)
-class SearchFocus:
-    """The selected result and any record or holder open inside it."""
-
-    anchor: SearchResultAnchor
-    record_id: str | None = None
-    holder_id: int | None = None
-    show_records: bool = False
-
-
 def _hit_identity(hit: SearchHit) -> str:
     return f"{hit.resource_kind}:{hit.source_id}"
 
@@ -107,12 +97,11 @@ class _SearchSource:
         count=ui.sources.CountPrecision.EXACT,
     )
 
-    def __init__(self, client: RedstoneSquid, request: SearchRequest, initial: SearchPage) -> None:
+    def __init__(self, client: RedstoneSquid, request: SearchRequest) -> None:
         self._client = client
         # An anchor locates the first page after restoring focus. Reusing it
         # would override the offset on every subsequent page turn.
         self.base_request = replace(request, anchor=None)
-        self._query = request.parsed_query or initial.query
 
     async def fetch(self, position: ui.sources.Position, fetch_size: int) -> _SearchBatch:
         offset = min(position.offset, MAX_PAGE_OFFSET) // fetch_size * fetch_size
@@ -123,11 +112,6 @@ class _SearchSource:
             request = replace(request, offset=max(0, (page.total - 1) // fetch_size * fetch_size))
             page = await search.search(request)
         return _SearchBatch.from_page(request, page)
-
-    async def build_records(self, hit: BuildSearchHit) -> tuple[RecordSearchHit, ...]:
-        return await self._client.current_application().search.build_records(
-            hit.source_id, self.base_request, self._query
-        )
 
 
 class _SearchDetail(ui.Component[ComponentsV2Target, AppRequest]):
@@ -206,8 +190,9 @@ def _build_card_failed(
 
 
 class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
+    """A build's card and its records, for hosts without a full build view to offer them."""
+
     _records: widgets.Browser[RecordSearchHit, ComponentsV2Target, AppRequest] = ui.state(opaque=True)
-    _load_records: Callable[[], Awaitable[tuple[RecordSearchHit, ...]]] | None = ui.state(None, opaque=True)
     _show_records: bool = ui.state(False)
     _holder_id: int | None = ui.state(None)
     _holder_build: AppNode | None = ui.state(None, opaque=True)
@@ -215,31 +200,17 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
     def __init__(
         self,
         hit: BuildSearchHit,
-        scope: SearchScope,
         *,
         load_build: BuildLoader | None,
         render_build: CardRenderer | None,
-        load_records: Callable[[], Awaitable[tuple[RecordSearchHit, ...]]],
-        build_detail: BuildDetailFactory | None = None,
     ) -> None:
         self.hit = hit
         self._load_build = load_build
         self._render_build = render_build
-        self._build_detail = build_detail
-        self._full_build = self._build_view(int(hit.source_id))
-        self._records_label = (
-            tr(t"search-grouped-matching-records = Matching records")
-            if scope is SearchScope.RECORDS
-            else tr(t"search-grouped-records = Records")
-        )
-        self._load_records = load_records if hit.remaining_records else None
-        self._records = self._record_browser(hit.records)
-
-    def _record_browser(
-        self, records: tuple[RecordSearchHit, ...]
-    ) -> widgets.Browser[RecordSearchHit, ComponentsV2Target, AppRequest]:
-        return widgets.Browser(
-            ui.sources.ListSource(records),
+        self._build_card = self._build_view(int(hit.source_id))
+        self._records_label = tr(t"search-grouped-records = Records")
+        self._records = widgets.Browser(
+            ui.sources.ListSource(hit.records),
             key="search-records",
             identity=lambda record: record.source_id,
             label=lambda record: truncate_display_text(record.catalogue_name.inline, 80),
@@ -249,33 +220,8 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
             title=self._records_label,
         )
 
-    async def _expand_records(self) -> None:
-        if self._load_records is not None:
-            records = await self._load_records()
-            self._records = self._record_browser(records)
-            self._load_records = None
-
-    @property
-    def focus(self) -> SearchFocus:
-        return SearchFocus(
-            SearchResultAnchor("build", self.hit.source_id),
-            self._records.session.focus,
-            self._holder_id,
-            self._show_records,
-        )
-
-    async def restore_focus(self, focus: SearchFocus) -> None:
-        await self._expand_records()
-        if focus.record_id is not None:
-            record = await self._records.session.restore_focus(focus.record_id)
-            if record is not None and focus.holder_id is not None and focus.holder_id in record.holder_build_ids:
-                self._select_holder(focus.holder_id)
-        self._show_records = focus.show_records
-
     def _build_view(self, build_id: int) -> AppNode:
-        """The host's full build view, or a card that loads after the rest of the message."""
-        if self._build_detail is not None:
-            return self._build_detail(build_id)
+        """A card that loads after the rest of the message."""
         loading = ui.note(tr(t"search-grouped-loading-build = Loading build…"))
         return ui.ErrorBoundary(ui.Suspense.load(partial(self._load_card, build_id), loading), _build_card_failed)
 
@@ -303,7 +249,7 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
                     overflow="menu",
                 ),
             )
-        node = self._holder_build if self._holder_build is not None else self._full_build
+        node = self._holder_build if self._holder_build is not None else self._build_card
         if self._holder_id is not None:
             return (
                 node,
@@ -351,14 +297,10 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
         )
 
     async def _open_holder(self, build_id: int, _event: ui.ActionEvent[AppRequest]) -> None:
-        self._select_holder(build_id)
-
-    def _select_holder(self, build_id: int) -> None:
         self._holder_id = build_id
         self._holder_build = self._build_view(build_id)
 
     async def _back_to_records(self, _event: ui.ActionEvent[AppRequest]) -> None:
-        await self._expand_records()
         self._holder_id = None
         self._holder_build = None
         self._show_records = True
@@ -385,9 +327,8 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
     ) -> None:
         self._build_detail = build_detail
         self._open_holder = open_holder
-        self._restored_detail: tuple[int, _GroupedBuildDetail] | None = None
         request = replace(request, offset=request.offset if page.offset is None else page.offset, anchor=None)
-        self._source = _SearchSource(client, request, page)
+        self._source = _SearchSource(client, request)
         self._load_build = load_build
         self._render_build = render_build
         title = tr(t"bot-submission-search-view-search-results = Search results")
@@ -424,39 +365,20 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
         )
 
     @property
-    def focus(self) -> SearchFocus | None:
+    def focus(self) -> SearchResultAnchor | None:
+        """Return the opened build or record."""
         hit = self._browser.opened
-        if isinstance(hit, BuildSearchHit):
-            detail = self._browser.detail_content.status
-            if isinstance(detail, ui.resources.Ready) and isinstance(detail.value, _GroupedBuildDetail):
-                return detail.value.focus
-            return SearchFocus(SearchResultAnchor("build", hit.source_id))
-        if isinstance(hit, RecordSearchHit):
-            return SearchFocus(SearchResultAnchor("record", hit.source_id), record_id=hit.source_id, show_records=True)
+        if isinstance(hit, BuildSearchHit | RecordSearchHit):
+            return SearchResultAnchor(hit.resource_kind, hit.source_id)
         return None
 
-    async def restore_focus(self, focus: SearchFocus) -> bool:
-        anchor = focus.anchor
+    def restore_focus(self, anchor: SearchResultAnchor) -> bool:
+        """Open the anchored result, returning whether this page has it."""
         for hit in self.hits:
             if hit.resource_kind == anchor.resource_kind and hit.source_id == anchor.source_id:
-                break
-            if (
-                anchor.resource_kind == "record"
-                and isinstance(hit, BuildSearchHit)
-                and any(record.source_id == anchor.source_id for record in hit.records)
-            ):
-                break
-        else:
-            return False
-        session = self._browser.session
-        session.open(_hit_identity(hit))
-        if isinstance(hit, BuildSearchHit) and (focus.show_records or focus.record_id is not None):
-            detail = self._detail(hit)
-            if isinstance(detail, _GroupedBuildDetail):
-                await detail.restore_focus(focus)
-                # The browser may build its detail again when the focus transaction publishes.
-                self._restored_detail = (session.visit, detail)
-        return True
+                self._browser.session.open(_hit_identity(hit))
+                return True
+        return False
 
     @property
     def request(self) -> SearchRequest:
@@ -511,21 +433,11 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
                 render_line=lambda line: _highlighted(hit.evidence.highlight(line, "title", "subtitle")),
                 details=details,
             )
-        if isinstance(hit, BuildSearchHit) and self._source.base_request.group_by_build:
-            restored = self._restored_detail
-            if restored is not None and restored[0] == self._browser.session.visit:
-                return restored[1]
+        if self._build_detail is None and isinstance(hit, BuildSearchHit) and self._source.base_request.group_by_build:
             # The nested browser owns its state; reading it while constructing the
             # detail must not make the outer browser recreate it on navigation.
             with untracked():
-                return _GroupedBuildDetail(
-                    hit,
-                    self._source.base_request.scope,
-                    load_records=lambda: self._source.build_records(hit),
-                    load_build=self._load_build,
-                    render_build=self._render_build,
-                    build_detail=self._build_detail,
-                )
+                return _GroupedBuildDetail(hit, load_build=self._load_build, render_build=self._render_build)
         return _SearchDetail(
             hit,
             load_build=self._load_build,
