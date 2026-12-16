@@ -25,6 +25,7 @@ from squid_ui.ext.discord import ChoiceEvent, PressEvent, ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
+_PAGE_SIZE = 5
 type Node = ui.LayoutNode[ComponentsV2Target, AppRequest]
 
 SPECIALTIES = {
@@ -110,22 +111,31 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
         self.name = name
         self.portfolio = portfolio
         self.query = query
-        tabs = tuple(
-            widgets.Tab[ComponentsV2Target, AppRequest](key, label, partial(self._entries, key))
-            for key, label, items in (
-                (
-                    "best",
-                    tr(t"portfolio-credit-bests = Best under this name")
-                    if credited_name
-                    else tr(t"portfolio-best = Personal bests"),
-                    portfolio.bests,
-                ),
-                ("current", tr(t"portfolio-current = Current records"), portfolio.current),
-                ("former", tr(t"portfolio-former = Former records"), portfolio.former),
-                ("people", tr(t"portfolio-people = Collaborators"), portfolio.builds.collaborators),
+        tabs: list[widgets.Tab[ComponentsV2Target, AppRequest]] = []
+        # Each tab pages over entry indices, so only the shown page's rows are drawn and planned.
+        self.sessions: dict[str, widgets.BrowseSession[int]] = {}
+        for key, label, count in (
+            (
+                "best",
+                tr(t"portfolio-credit-bests = Best under this name")
+                if credited_name
+                else tr(t"portfolio-best = Personal bests"),
+                len(portfolio.bests),
+            ),
+            ("current", tr(t"portfolio-current = Current records"), len(portfolio.current)),
+            ("former", tr(t"portfolio-former = Former records"), len(portfolio.former)),
+            ("people", tr(t"portfolio-people = Collaborators"), len(portfolio.builds.collaborators)),
+        ):
+            if not count:
+                continue
+            source = ui.sources.ListSource(range(count), fixed_groups=True)
+            self.sessions[key] = widgets.BrowseSession(
+                source,
+                identity=str,
+                pagination=ui.pages.auto(size=_PAGE_SIZE),
+                initial=source.window(ui.sources.ORIGIN, _PAGE_SIZE),
             )
-            if items
-        )
+            tabs.append(widgets.Tab(key, label, partial(self._entries, key)))
         self.tabs = widgets.Tabs(tabs, key="portfolio-tabs") if tabs else None
 
     @router.route("/creators/{public_id}/portfolio")
@@ -200,55 +210,66 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
             ),
         )
 
-    def _entries(self, tab: str) -> Node:
-        rows: list[tuple[str, str]] = []
-        if tab == "best":
-            prompt = tr(t"portfolio-build = Open a build")
-            for best in self.portfolio.bests:
-                unit = MetricUnit.BLOCKS if best.measurement == RecordFact.FIXED_VOLUME else MetricUnit.GAME_TICKS
-                points = []
-                for point in best.improvements[-3:]:
-                    metric = RecordMetric.render(point.value, unit).display
-                    points.append(f"{point.submitted.year} · {metric}" if point.submitted else metric)
-                title = f"{best.category} · {best.edition}" if best.edition else best.category
-                rows.append((title, f"{RECORD_FACTS[best.measurement].resolve()}   {' → '.join(points)}"))
-        elif tab == "people":
-            prompt = tr(t"portfolio-collaborator = Open a collaborator")
-            rows.extend((p.name, build_count(p.shared_builds).resolve()) for p in self.portfolio.builds.collaborators)
-        else:
-            prompt = tr(t"portfolio-history = Open record history")
-            for title_record in self.portfolio.current if tab == "current" else self.portfolio.former:
-                scope = (
-                    title_record.release.name(title_record.edition) if title_record.release else title_record.edition
-                )
-                if title_record.until:
-                    end = str(title_record.until.date())
-                    scope += " · " + tr(t"portfolio-until = Until {end}").resolve()
-                elif title_record.since:
-                    start = str(title_record.since.date())
-                    scope += " · " + tr(t"record-history-since = Since {start}").resolve()
-                rows.append((title_record.catalogue_name.inline, scope))
-        pages: list[Node] = []
-        for n, batch in enumerate(batched(enumerate(rows), 5, strict=False)):
-            pages.append(
-                ui.stack(
-                    *(
-                        ui.stack(ui.paragraph(truncate_display_text(label, 240)), ui.note(detail))
-                        for _, (label, detail) in batch
-                    ),
-                    ui.choices(
+    def _entries(self, tab: str) -> tuple[Node, ...]:
+        controls = self.sessions[tab].controls(key=f"{tab}-pages")
+        steps = controls.page_steps()
+        loaded = controls.loaded
+        rows = [(index, *self._row(tab, index)) for index in (loaded.batch.items if loaded is not None else ())]
+        prompts = {
+            "best": tr(t"portfolio-build = Open a build"),
+            "people": tr(t"portfolio-collaborator = Open a collaborator"),
+        }
+        return (
+            *(
+                (
+                    ui.stack(
                         *(
-                            ui.choice(
-                                truncate_display_text(label, 95),
-                                key=str(index),
-                                description=truncate_display_text(detail, 95),
-                            )
-                            for index, (label, detail) in batch
+                            ui.stack(ui.paragraph(truncate_display_text(label, 240)), ui.note(detail))
+                            for _, label, detail in rows
                         ),
-                        key=f"open-{tab}-{n}",
-                        placeholder=prompt,
-                        on_change=ui.command(partial(self._open, tab), mode=ui.NAVIGATION_MODE),
-                    ),
-                ).unbreakable()
-            )
-        return pages[0] if len(pages) == 1 else ui.paginated(*pages, key=tab + "-pages", title="", page_size=1)
+                        ui.choices(
+                            *(
+                                ui.choice(
+                                    truncate_display_text(label, 95),
+                                    key=str(index),
+                                    description=truncate_display_text(detail, 95),
+                                )
+                                for index, label, detail in rows
+                            ),
+                            # A fresh key per page, so a page never shows another page's pick.
+                            key=f"open-{tab}-{loaded.position.offset}",
+                            placeholder=prompts.get(tab, tr(t"portfolio-history = Open record history")),
+                            on_change=ui.command(partial(self._open, tab), mode=ui.NAVIGATION_MODE),
+                        ),
+                    ).unbreakable(),
+                )
+                if loaded is not None and rows
+                else ()
+            ),
+            *((ui.action_row(*steps, key=f"{tab}-steps"),) if steps else ()),
+            *controls.feedback(),
+        )
+
+    def _row(self, tab: str, index: int) -> tuple[str, str]:
+        """One entry's label and detail line."""
+        if tab == "best":
+            best = self.portfolio.bests[index]
+            unit = MetricUnit.BLOCKS if best.measurement == RecordFact.FIXED_VOLUME else MetricUnit.GAME_TICKS
+            points = []
+            for point in best.improvements[-3:]:
+                metric = RecordMetric.render(point.value, unit).display
+                points.append(f"{point.submitted.year} · {metric}" if point.submitted else metric)
+            title = f"{best.category} · {best.edition}" if best.edition else best.category
+            return title, f"{RECORD_FACTS[best.measurement].resolve()}   {' → '.join(points)}"
+        if tab == "people":
+            person = self.portfolio.builds.collaborators[index]
+            return person.name, build_count(person.shared_builds).resolve()
+        title_record = (self.portfolio.current if tab == "current" else self.portfolio.former)[index]
+        scope = title_record.release.name(title_record.edition) if title_record.release else title_record.edition
+        if title_record.until:
+            end = str(title_record.until.date())
+            scope += " · " + tr(t"portfolio-until = Until {end}").resolve()
+        elif title_record.since:
+            start = str(title_record.since.date())
+            scope += " · " + tr(t"record-history-since = Since {start}").resolve()
+        return title_record.catalogue_name.inline, scope
