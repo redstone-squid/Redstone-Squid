@@ -96,7 +96,8 @@ def toolbar(view):
 For a custom mounted browser, build `view = session.controls(key="records")`.
 Use `feedback()` for loading, retry and removal notices. Once `loaded`
 exists, use `open(key)` or `choose` for the overview, `continuation()` to
-split the batch and `footer()` for counts. In detail, `focused_item`,
+split the batch and `footer()` for counts. When each row carries its own
+controls, draw the rows yourself and place `page_steps()` below them. In detail, `focused_item`,
 `previous_item` and `next_item` refer to the displayed revision. Navigation
 ignores superseded commands. Check `view.current` before your own side effects.
 

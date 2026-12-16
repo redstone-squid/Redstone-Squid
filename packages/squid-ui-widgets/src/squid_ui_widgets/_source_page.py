@@ -212,6 +212,19 @@ class BrowseControls[ItemT]:
             action(following, self.next_item, key=f"{self.key}.item-next", available=self.can_step_forward),
         )
 
+    def page_steps(self) -> tuple[Action, ...]:
+        """Previous and Next batch, for rows a layout draws itself, or nothing when one batch holds every item."""
+        if self.snapshot is None:
+            return ()
+        batch = self.snapshot.loaded.batch
+        if not (batch.has_previous or batch.has_next):
+            return ()
+        previous, following = step_labels(self.chrome, self._chronology)
+        return (
+            action(previous, self.previous, key=f"{self.key}.previous", available=batch.has_previous),
+            action(following, self.next, key=f"{self.key}.next", available=batch.has_next),
+        )
+
     def footer(self) -> tuple[Note, ...]:
         """Report counts only when the pagination policy and source support them."""
         if not self.session.pagination.footer or self.snapshot is None:
