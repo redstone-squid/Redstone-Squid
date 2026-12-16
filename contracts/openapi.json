@@ -54400,7 +54400,8 @@
             "name": "message_id",
             "in": "path",
             "schema": {
-              "type": "integer"
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,19}$"
             },
             "required": true,
             "deprecated": false
@@ -61634,7 +61635,8 @@
           "scope_guild_id": {
             "oneOf": [
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
               },
               {
                 "type": "null"
@@ -61823,7 +61825,8 @@
           "subject_guild_id": {
             "oneOf": [
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
               },
               {
                 "type": "null"
@@ -61853,7 +61856,8 @@
           "scope_guild_id": {
             "oneOf": [
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
               },
               {
                 "type": "null"
@@ -65870,7 +65874,8 @@
           "source_message_id": {
             "oneOf": [
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
               },
               {
                 "type": "null"
@@ -66315,10 +66320,12 @@
             "default": "discord_role"
           },
           "guild_id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
           },
           "discord_role_id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
           }
         },
         "type": "object",
@@ -69427,8 +69434,8 @@
       "ExpansionEvidence": {
         "properties": {
           "source_message_id": {
-            "type": "integer",
-            "minimum": 1.0
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
           },
           "text": {
             "type": "string",
@@ -70634,7 +70641,8 @@
           "scope_guild_id": {
             "oneOf": [
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
               },
               {
                 "type": "null"
@@ -76531,7 +76539,8 @@
             "format": "uuid"
           },
           "source_message_id": {
-            "type": "integer"
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
           },
           "source_content": {
             "oneOf": [
@@ -78886,7 +78895,8 @@
           "guild_id": {
             "oneOf": [
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
               },
               {
                 "type": "null"
@@ -79019,7 +79029,8 @@
           "scope_guild_id": {
             "oneOf": [
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
               },
               {
                 "type": "null"

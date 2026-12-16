@@ -2125,7 +2125,7 @@ export type ExpansionDiagnosticResponse = {
  * ExpansionEvidence
  */
 export type ExpansionEvidence = {
-    source_message_id: number;
+    source_message_id: string;
     text: string;
 };
 
@@ -3975,7 +3975,7 @@ export type RecalculationMatchRequest = {
 export type RecalculationProposalResponse = {
     id: string;
     run_id: string;
-    source_message_id: number;
+    source_message_id: string;
     source_content: string | null;
     source_link: string | null;
     linked_builds: Array<PublicBuildSummary>;
@@ -19012,7 +19012,7 @@ export type SubmissionRevisionHistoryData = {
         'Idempotency-Key'?: string | null;
     };
     path: {
-        message_id: number;
+        message_id: string;
     };
     query?: {
         sort?: ChronologicalSort;

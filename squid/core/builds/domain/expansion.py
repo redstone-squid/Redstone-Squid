@@ -11,6 +11,8 @@ from typing import Annotated, Literal, Self
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
+from squid.core.snowflake import Snowflake
+
 _INVALID_VALUE = "value_error"
 
 SourceText = Annotated[str, Field(min_length=1, max_length=10_000)]
@@ -24,7 +26,7 @@ class ExpansionFact(BaseModel):
 class ExpansionEvidence(ExpansionFact):
     """A source excerpt supporting the surrounding expansion facts."""
 
-    source_message_id: PositiveInteger
+    source_message_id: Snowflake
     text: SourceText
 
 

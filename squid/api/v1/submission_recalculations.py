@@ -30,6 +30,7 @@ from squid.core.builds.domain import BuildSpec
 from squid.core.errors import JSONValue
 from squid.core.pagination import ChronologicalSort
 from squid.core.pagination import Page as PageResult
+from squid.core.snowflake import Snowflake
 from squid.core.submissions.application.recalculation import RecalculationProposalService
 from squid.core.submissions.application.recalculation_values import (
     RecalculationProposal,
@@ -44,7 +45,7 @@ class RecalculationProposalResponse(BaseModel):
 
     id: UUID
     run_id: UUID
-    source_message_id: int
+    source_message_id: Snowflake
     source_content: str | None
     source_link: str | None
     linked_builds: list[PublicBuildSummary]
@@ -152,7 +153,7 @@ async def list_proposals(
 )
 @private_response
 async def history(
-    message_id: FromPath[int],
+    message_id: FromPath[Snowflake],
     caller: CurrentCaller,
     proposals: Proposals,
     application: Application,

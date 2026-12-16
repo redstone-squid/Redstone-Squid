@@ -1695,7 +1695,7 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
         {
           id: "00000000-0000-4000-8000-000000000041",
           run_id: "00000000-0000-4000-8000-000000000042",
-          source_message_id: 1,
+          source_message_id: "1",
           source_content: null,
           source_link: null,
           linked_builds: [detail],

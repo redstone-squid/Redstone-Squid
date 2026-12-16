@@ -6,6 +6,7 @@ from enum import StrEnum
 from uuid import UUID
 
 from squid.core.errors import JSONValue, ValidationError
+from squid.core.snowflake import OPTIONAL_SNOWFLAKE, Snowflake
 
 
 class CreditKind(StrEnum):
@@ -51,7 +52,7 @@ class Credit:
     role: CreditRole = CreditRole.CREATOR
     display_role: str | None = None
     attribution: CreditAttribution = CreditAttribution.EXPLICIT
-    source_message_id: int | None = None
+    source_message_id: Snowflake | None = None
     proposed_account_id: UUID | None = None
     name_id: int | None = field(default=None, compare=False)
     credit_id: UUID | None = field(default=None, compare=False)
@@ -116,8 +117,7 @@ class Credit:
             "role": self.role.value,
             **({"display_role": self.display_role} if self.display_role is not None else {}),
             "attribution": self.attribution.value,
-            # A string, because browsers round numbers this large.
-            "source_message_id": None if self.source_message_id is None else str(self.source_message_id),
+            "source_message_id": OPTIONAL_SNOWFLAKE.dump_python(self.source_message_id, mode="json"),
         }
 
     def public(self) -> Credit:
@@ -144,9 +144,6 @@ class Credit:
         subject = value.get("subject")
         credit_id = value.get("credit_id")
         proposed = value.get("proposed_account_id")
-        message_id = value.get("source_message_id")
-        if isinstance(message_id, str) and message_id.isascii() and message_id.isdecimal():
-            message_id = int(message_id)
         display_role = value.get("display_role")
         if (
             not isinstance(name, str)
@@ -155,7 +152,6 @@ class Credit:
             or (username is not None and not isinstance(username, str))
             or (subject is not None and not isinstance(subject, str))
             or (display_role is not None and not isinstance(display_role, str))
-            or (message_id is not None and (not isinstance(message_id, int) or isinstance(message_id, bool)))
         ):
             msg = "Invalid credit values."
             raise ValidationError(msg)
@@ -170,10 +166,10 @@ class Credit:
                 role=CreditRole(value.get("role", "creator")),
                 display_role=display_role,
                 attribution=CreditAttribution(value.get("attribution", "explicit")),
-                source_message_id=message_id,
+                source_message_id=OPTIONAL_SNOWFLAKE.validate_python(value.get("source_message_id")),
             )
         except (TypeError, ValueError) as error:
-            msg = "Invalid credit kind, role, or attribution."
+            msg = "Invalid credit kind, role, attribution, or source message."
             raise ValidationError(msg) from error
 
 

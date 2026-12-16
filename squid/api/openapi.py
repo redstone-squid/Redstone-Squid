@@ -28,6 +28,7 @@ from squid.api.v1.schemas.submissions import StoredDraftResponse
 from squid.api.validation import ValidationContext
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.errors import JSONValue
+from squid.core.snowflake import SNOWFLAKE_PATTERN, Snowflake
 from squid.core.submissions.domain import (
     DRAFT_CHANGE_KEY_MAX_LENGTH,
     DRAFT_CHANGE_KEY_MIN_LENGTH,
@@ -175,8 +176,6 @@ def _postprocess(document: dict[str, Any]) -> None:
     for name, prop in expansion["properties"].items():
         if "items" in prop:
             schemas["DoorParameterization"]["properties"][name]["items"] = prop["items"]
-    # `Credit.to_json` writes this ID as a string, so browsers do not round it.
-    schemas["Credit"]["properties"]["source_message_id"] = {"oneOf": [{"type": "string"}, {"type": "null"}]}
     for model in _EXTENDED_MODELS:
         rendered = schemas[model.__name__]["properties"]
         for name, prop in model.model_json_schema()["properties"].items():
@@ -239,15 +238,19 @@ class ApplicationValueSchemaPlugin(OpenAPISchemaPlugin):
 
     @override
     def is_plugin_supported_field(self, field_definition: FieldDefinition) -> bool:
-        return field_definition.annotation == JSONValue.__value__ or field_definition.annotation in (
-            DraftChangeKey,
-            Instant,
+        # Litestar unwraps type aliases before asking, and only `raw` keeps their metadata.
+        return (
+            field_definition.annotation == JSONValue.__value__
+            or field_definition.raw == Snowflake.__value__
+            or field_definition.annotation in (DraftChangeKey, Instant)
         )
 
     @override
     def to_openapi_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema:
         if field_definition.annotation is Instant:
             return Schema(type=OpenAPIType.STRING, format=OpenAPIFormat.DATE_TIME)
+        if field_definition.raw == Snowflake.__value__:
+            return Schema(type=OpenAPIType.STRING, pattern=SNOWFLAKE_PATTERN)
         if field_definition.annotation is DraftChangeKey:
             return Schema(
                 type=OpenAPIType.STRING,

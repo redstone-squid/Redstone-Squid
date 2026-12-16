@@ -21,9 +21,11 @@ from squid.core.permissions.models import (
     PermissionRole,
     PermissionRoleAssignment,
 )
+from squid.core.snowflake import SNOWFLAKE_PATTERN, Snowflake
 
-SNOWFLAKE_PATTERN = r"^[1-9][0-9]{0,19}$"
-Snowflake = Annotated[str, Field(pattern=SNOWFLAKE_PATTERN)]
+# Requests must send text: a client may already have rounded a number, and the rule would
+# then apply to the wrong guild or role.
+SnowflakeText = Annotated[str, Field(pattern=SNOWFLAKE_PATTERN)]
 EffectName = Literal["allow", "deny", "forbid"]
 _EFFECTS: Mapping[int, EffectName] = {
     int(Effect.ALLOW): "allow",
@@ -37,10 +39,6 @@ _ORIGINS: Mapping[Origin, Literal["guild_admin_bridge", "role", "discord_role_gr
     Origin.DISCORD_ROLE_GRANT: "discord_role_grant",
     Origin.ACCOUNT_GRANT: "account_grant",
 }
-
-
-def _snowflake(value: int | None) -> str | None:
-    return None if value is None else str(value)
 
 
 class PermissionNodeDetail(BaseModel):
@@ -104,7 +102,8 @@ type SubjectDetail = Annotated[AccountSubject | DiscordRoleSubject, Field(discri
 def subject_detail(row: PermissionGrant | PermissionRoleAssignment, accounts: AccountIds) -> SubjectDetail:
     if row.subject_account_id is not None:
         return AccountSubject(account_id=accounts.get(row.subject_account_id))
-    return DiscordRoleSubject(guild_id=str(row.subject_guild_id), discord_role_id=str(row.subject_role_id))
+    assert row.subject_guild_id is not None and row.subject_role_id is not None  # A rule has exactly one subject.
+    return DiscordRoleSubject(guild_id=row.subject_guild_id, discord_role_id=row.subject_role_id)
 
 
 class GrantDetail(BaseModel):
@@ -116,7 +115,7 @@ class GrantDetail(BaseModel):
     subject: SubjectDetail
     pattern: str
     effect: EffectName
-    scope_guild_id: str | None
+    scope_guild_id: Snowflake | None
     """The guild the rule applies in, or null for everywhere."""
     expires_at: datetime | None
     granted_at: datetime
@@ -130,7 +129,7 @@ class GrantDetail(BaseModel):
             subject=subject_detail(grant, accounts),
             pattern=grant.pattern,
             effect=_EFFECTS[grant.effect],
-            scope_guild_id=_snowflake(grant.scope_guild_id),
+            scope_guild_id=grant.scope_guild_id,
             expires_at=None if grant.expires_at is None else grant.expires_at.to_stdlib(),
             granted_at=grant.granted_at.to_stdlib(),
             granted_by_account_id=accounts.get(grant.granted_by_account_id or 0),
@@ -146,7 +145,7 @@ class AssignmentDetail(BaseModel):
     id: int
     role_id: int
     subject: SubjectDetail
-    scope_guild_id: str | None
+    scope_guild_id: Snowflake | None
     expires_at: datetime | None
     granted_at: datetime
     granted_by_account_id: UUID | None
@@ -158,7 +157,7 @@ class AssignmentDetail(BaseModel):
             id=assignment.id,
             role_id=assignment.role_id,
             subject=subject_detail(assignment, accounts),
-            scope_guild_id=_snowflake(assignment.scope_guild_id),
+            scope_guild_id=assignment.scope_guild_id,
             expires_at=None if assignment.expires_at is None else assignment.expires_at.to_stdlib(),
             granted_at=assignment.granted_at.to_stdlib(),
             granted_by_account_id=accounts.get(assignment.granted_by_account_id or 0),
@@ -175,7 +174,7 @@ class RoleDetail(BaseModel):
     slug: str
     name: str
     description: str | None
-    guild_id: str | None
+    guild_id: Snowflake | None
     """The guild that owns the role, or null for a global role."""
     rank: int
     builtin: bool
@@ -192,7 +191,7 @@ class RoleDetail(BaseModel):
             slug=role.slug,
             name=role.name,
             description=role.description,
-            guild_id=_snowflake(role.guild_id),
+            guild_id=role.guild_id,
             rank=role.rank,
             builtin=role.builtin_key is not None,
             protected=role.protected,
@@ -212,17 +211,17 @@ class AuditEntryDetail(BaseModel):
     subject_kind: str | None
     subject_id: str | None
     """A public account ID or a Discord role ID, as `subject_kind` says."""
-    subject_guild_id: str | None
+    subject_guild_id: Snowflake | None
     pattern: str | None
     role_id: int | None
-    scope_guild_id: str | None
+    scope_guild_id: Snowflake | None
     effect: EffectName | None
     expires_at: datetime | None
     reason: str | None
 
     @classmethod
     def of(cls, entry: PermissionAuditEntry, accounts: AccountIds) -> Self:
-        subject_id: str | None = _snowflake(entry.subject_id)
+        subject_id = None if entry.subject_id is None else str(entry.subject_id)
         if entry.subject_kind == "account" and entry.subject_id is not None:
             public = accounts.get(entry.subject_id)
             subject_id = None if public is None else str(public)
@@ -233,10 +232,10 @@ class AuditEntryDetail(BaseModel):
             actor_account_id=accounts.get(entry.actor_account_id or 0),
             subject_kind=entry.subject_kind,
             subject_id=subject_id,
-            subject_guild_id=_snowflake(entry.subject_guild_id),
+            subject_guild_id=entry.subject_guild_id,
             pattern=entry.pattern,
             role_id=entry.role_id,
-            scope_guild_id=_snowflake(entry.scope_guild_id),
+            scope_guild_id=entry.scope_guild_id,
             effect=None if entry.effect is None else _EFFECTS.get(entry.effect),
             expires_at=None if entry.expires_at is None else entry.expires_at.to_stdlib(),
             reason=entry.reason,
@@ -255,7 +254,7 @@ class RuleDetail(BaseModel):
     source: str
     via: str | None
     """The permission role the rule came through, if any."""
-    scope_guild_id: str | None
+    scope_guild_id: Snowflake | None
     decisive: bool
     lost_on: LossReason | None
 
@@ -281,7 +280,7 @@ class DecisionDetail(BaseModel):
                     origin=_ORIGINS[step.rule.origin],
                     source=step.rule.source,
                     via=step.rule.via,
-                    scope_guild_id=_snowflake(step.rule.scope_guild_id),
+                    scope_guild_id=step.rule.scope_guild_id,
                     decisive=step.decisive,
                     lost_on=step.lost_on,
                 )
@@ -304,8 +303,8 @@ class DiscordRoleSubjectRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["discord_role"]
-    guild_id: Snowflake
-    discord_role_id: Snowflake
+    guild_id: SnowflakeText
+    discord_role_id: SnowflakeText
 
 
 type SubjectRequest = Annotated[AccountSubjectRequest | DiscordRoleSubjectRequest, Field(discriminator="kind")]
@@ -317,7 +316,7 @@ class GrantRequest(BaseModel):
     subject: SubjectRequest
     pattern: str = Field(min_length=1, max_length=200)
     effect: EffectName = "allow"
-    scope_guild_id: Snowflake | None = None
+    scope_guild_id: SnowflakeText | None = None
     expires_at: AwareDatetime | None = None
     reason: str | None = Field(default=None, max_length=500)
     """Required for `forbid`, which only the bot owner may write."""
@@ -329,7 +328,7 @@ class RoleCreateRequest(BaseModel):
     slug: str = Field(min_length=1, max_length=64)
     name: str = Field(min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=500)
-    guild_id: Snowflake | None = None
+    guild_id: SnowflakeText | None = None
     rank: int = Field(default=0, ge=0)
 
 
@@ -351,6 +350,6 @@ class AssignmentRequest(BaseModel):
 
     role_id: int
     subject: SubjectRequest
-    scope_guild_id: Snowflake | None = None
+    scope_guild_id: SnowflakeText | None = None
     expires_at: AwareDatetime | None = None
     reason: str | None = Field(default=None, max_length=500)

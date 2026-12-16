@@ -25,7 +25,6 @@ from squid.api.idempotency import reserve_idempotent_before_request
 from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.security import Caller, requires
 from squid.api.v1.schemas.permissions import (
-    SNOWFLAKE_PATTERN,
     AccountSubjectRequest,
     AssignmentDetail,
     AssignmentRequest,
@@ -61,6 +60,7 @@ from squid.core.permissions.domain.models import (
     PermissionSubjectFilters,
     RoleListSort,
 )
+from squid.core.snowflake import SNOWFLAKE_PATTERN
 from squid.core.validation import FieldErrorCode, SimpleIssue
 
 _READ = [WEB, DEVICE, SERVICE]
