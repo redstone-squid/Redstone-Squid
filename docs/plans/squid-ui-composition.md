@@ -29,6 +29,7 @@ def layout(self, view):
 | `widgets.Decision`, `widgets.confirm` | `prompt`, keyed `options` and `selected` | `choose(key)` for each option |
 | `widgets.Editor` | `values`, `dirty_sections` and `issues` | `edit(key)`, `save()`, `back()` or `render(footer=...)` |
 | `widgets.Wizard` | `steps`, `current`, live `answers` and `answered` | `primary()`, `back()`, `goto(key)`, `finish()` or `render(footer=...)` |
+| `widgets.SearchPicker` | `query`, `complete` and `full` | `picks()`, `search(label)`, `results()` and `feedback()` |
 
 Use these builders for machine actions. They preserve key scopes, form
 prefill and route encoding. A `RouteDriver` layout must use routable

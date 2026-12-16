@@ -13,7 +13,7 @@ import squid_ui_widgets as widgets
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.labels import filter_label
-from squid.bot.lookup import RequestAuthorizer, SuggestionSource
+from squid.bot.lookup import suggestion_picker
 from squid.bot.routes import AppNode, AppRequest
 from squid.bot.ui import tr
 from squid.core.search.application.fields import FieldRegistry
@@ -35,7 +35,7 @@ from squid.core.search.domain.query import (
     replace_clause,
 )
 from squid.core.search.domain.scope import SearchScope
-from squid.core.suggestions.domain import Suggestion, SuggestionRequest
+from squid.core.suggestions.domain import Suggestion
 from squid_ui.ext.discord import ActionEvent, PressEvent, SubmitEvent
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -431,49 +431,6 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
         self.pending_fields = ()
         self.pending_clauses = ()
 
-    async def _picker(
-        self,
-        event: ActionEvent[RedstoneSquid],
-        source: str,
-        on_pick: widgets.SearchPickHandler[Suggestion, AppRequest],
-        *,
-        key: str,
-        label: Callable[[Suggestion], ui.TextLike],
-        search_label: ui.TextLike,
-        context: Mapping[str, str] | None = None,
-        maximum: int = 1,
-    ) -> widgets.SearchPicker[Suggestion, AppRequest]:
-        """Build an inline picker over a suggestion source; choosing an item calls `on_pick`."""
-        request = event.context
-        viewer = await request.client.actors.resolve(request)
-        source_context = dict(context or {})
-        if viewer.guild_id is not None:
-            source_context["guild_id"] = str(viewer.guild_id)
-
-        def search(query: str) -> SuggestionSource:
-            suggestion = SuggestionRequest(
-                source, query=query, context=source_context, viewer=viewer, locale=str(event.locale)
-            )
-            return SuggestionSource(request.client, suggestion, RequestAuthorizer(request))
-
-        initial_source = search("")
-        return widgets.SearchPicker(
-            search,
-            key=key,
-            identity=lambda item: item.value,
-            label=label,
-            description=lambda item: item.description,
-            on_pick=on_pick,
-            retain=False,
-            maximum=maximum,
-            pagination=ui.pages.auto(size=_PICKER_PAGE_SIZE),
-            initial_source=initial_source,
-            show_heading=False,
-            show_query=True,
-            search_label=search_label,
-            hide_search_when_complete=initial_source.enumerable,
-        )
-
     async def _toggle_filter(self, event: PressEvent[RedstoneSquid]) -> None:
         if self.filter_open:
             self._close_filter()
@@ -482,11 +439,13 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
         self.filter_open = True
 
     async def _fields_picker(self, event: ActionEvent[RedstoneSquid]) -> widgets.SearchPicker[Suggestion, AppRequest]:
-        return await self._picker(
+        return await suggestion_picker(
             event,
             "search_fields",
             self._fields_picked,
             key="filter-lookup",
+            retain=False,
+            page_size=_PICKER_PAGE_SIZE,
             label=lambda item: self.parser.registry.display_name(item.value),
             search_label=tr(t"guided-search-search-filter = Search fields"),
             context={"scope": self.scope},
@@ -497,11 +456,13 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
         if self.sort_picker is not None:
             self.sort_picker = None
             return
-        self.sort_picker = await self._picker(
+        self.sort_picker = await suggestion_picker(
             event,
             "search_sorts",
             self._sort_picked,
             key="sort-lookup",
+            retain=False,
+            page_size=_PICKER_PAGE_SIZE,
             label=lambda item: self.parser.registry.sort_label(item.value),
             search_label=tr(t"guided-search-search-options = Search sort orders"),
             context={"scope": self.scope},
@@ -522,13 +483,14 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
                     await self._add_choices(field, tuple(value.value for value in values), action)
 
             name = field.display_name
-            picker = await self._picker(
+            picker = await suggestion_picker(
                 event,
                 VALUE_SOURCES[field.name],
                 chosen,
                 key="value-lookup",
+                retain=False,
+                page_size=_PICKER_PAGE_SIZE,
                 maximum=_PICKER_PAGE_SIZE,
-                label=lambda value: value.label,
                 search_label=tr(t"guided-search-search-values = Search {name}"),
             )
         self.filter_picker = picker

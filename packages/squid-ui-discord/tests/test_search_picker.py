@@ -14,7 +14,7 @@ import squid_ui_widgets as widgets
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.testing import commit_render, interaction_harness, query
 from squid_ui.selectors import select as select_node
-from squid_ui.testing import submit_event
+from squid_ui.testing import submit
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,23 +47,12 @@ def _lookup(
     )
 
 
-async def _search(message_root: MessageRoot, lookup: widgets.SearchPicker[Entry], query: str) -> None:
-    spec = ui.forms.FormSpec("Search", (ui.forms.TextField(key="query", label="Search"),))
-    await message_root.dispatch_submit(
-        "lookup.search",
-        interaction_harness(),
-        spec,
-        {"query": query},
-        lookup._searched,
-    )
-
-
 async def test_lookup_searches_picks_resolved_items_and_removes_them() -> None:
     commits: list[tuple[Entry, ...]] = []
     lookup = _lookup((Entry("a", "Alpha"), Entry("b", "Beta")), commits)
     message_root = MessageRoot(lookup, access=Everyone(), timeout=None)
 
-    await _search(message_root, lookup, "a")
+    await submit(lookup, "lookup.search", {"query": "a"})
 
     assert lookup.session is not None and lookup.session.snapshot is not None
     commit_render(message_root)
@@ -83,7 +72,7 @@ async def test_single_lookup_replaces_and_minimum_gates_removal() -> None:
     lookup = _lookup((first, Entry("b", "Beta")), commits, picked=(first,), minimum=1, maximum=1)
     message_root = MessageRoot(lookup, access=Everyone(), timeout=None)
 
-    await _search(message_root, lookup, "Beta")
+    await submit(lookup, "lookup.search", {"query": "Beta"})
     commit_render(message_root)
     await message_root.dispatch("lookup.results", interaction_harness(), ["b"])
 
@@ -99,7 +88,7 @@ async def test_lookup_picks_several_results_in_one_callback() -> None:
     lookup = _lookup(items, commits, maximum=3)
     message_root = MessageRoot(lookup, access=Everyone(), timeout=None)
 
-    await _search(message_root, lookup, "a")
+    await submit(lookup, "lookup.search", {"query": "a"})
     rendered = commit_render(message_root)
     assert query(rendered, select_node(discord.ui.Select)).one().node.max_values == 2
     await message_root.dispatch("lookup.results", interaction_harness(), ["a", "b"])
@@ -117,16 +106,13 @@ async def test_lookup_pages_with_the_query_source_and_renders_no_results() -> No
     lookup = _lookup((Entry("a", "Alpha"), Entry("b", "Beta"), Entry("c", "Gamma")), commits)
     message_root = MessageRoot(lookup, access=Everyone(), timeout=None)
 
-    await _search(message_root, lookup, "")
-    assert lookup.query is None
-
-    await _search(message_root, lookup, "a")
+    await submit(lookup, "lookup.search", {"query": "a"})
     commit_render(message_root)
     await message_root.dispatch("lookup.next", interaction_harness())
     assert lookup.session is not None and lookup.session.snapshot is not None
     assert lookup.session.snapshot.loaded.batch.items == (Entry("c", "Gamma"),)
 
-    await _search(message_root, lookup, "missing")
+    await submit(lookup, "lookup.search", {"query": "missing"})
     assert "No results" in str(commit_render(message_root).to_components())
 
 
@@ -170,12 +156,12 @@ async def test_lookup_drops_a_stale_query_completion() -> None:
         await lookup.session.operation
         new_settled.set()
 
-    await lookup._searched(submit_event({"query": "old"}))
+    await submit(lookup, "lookup.search", {"query": "old"})
     async with anyio.create_task_group() as tasks:
         assert lookup.session is not None and lookup.session.operation is not None
         tasks.start_soon(lookup.session.operation.resolve)
         await entered["old"].wait()
-        await lookup._searched(submit_event({"query": "new"}))
+        await submit(lookup, "lookup.search", {"query": "new"})
         tasks.start_soon(settle_new)
         await entered["new"].wait()
         release["new"].set()

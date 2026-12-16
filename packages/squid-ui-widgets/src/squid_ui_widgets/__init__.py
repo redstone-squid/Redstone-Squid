@@ -74,7 +74,13 @@ from squid_ui_widgets.roster import (
     place_roster,
     roster,
 )
-from squid_ui_widgets.search_picker import SearchPicker, SearchPickHandler, SearchProvider
+from squid_ui_widgets.search_picker import (
+    SearchPicker,
+    SearchPickerLayout,
+    SearchPickerView,
+    SearchPickHandler,
+    SearchProvider,
+)
 from squid_ui_widgets.selection import Selection, SelectionControls, SelectionHandler
 from squid_ui_widgets.source_ranked import SourceRankedList
 from squid_ui_widgets.tabs import Tab, Tabs, TabsControls, TabsState
@@ -152,6 +158,8 @@ __all__ = [
     "ScopedDriver",
     "SearchPickHandler",
     "SearchPicker",
+    "SearchPickerLayout",
+    "SearchPickerView",
     "SearchProvider",
     "Selection",
     "SelectionControls",
