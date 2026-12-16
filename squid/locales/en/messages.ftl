@@ -4550,6 +4550,8 @@ record-impact-unavailable = This build is no longer pending.
 
 record-more-holders = { $remaining } more holders
 
+record-result-add-target = Compare with #{ $build_id }
+
 record-result-back = Back
 
 record-result-behind = Behind
@@ -4563,6 +4565,8 @@ record-result-compare = Compare builds
 record-result-compare-holder = Compare with #{ $build_id }
 
 record-result-compare-other = Compare by ID
+
+record-result-comparing = Comparing with #{ $other_id }.
 
 record-result-enters = Enters
 

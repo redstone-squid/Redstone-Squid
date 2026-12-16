@@ -3289,3 +3289,5 @@ volume-result = { $dimensions } · 体积 { $volume } 方块
 volume-rules = 不计门框和输入装置。门块和表面方块仅在维持开放通道所必需时计入。通道外的线路须测量开门和关门两个过程，通道内的物体仅在门完全打开时计入。
 volume-title = 测量累计体积
 welcome-relay-greeting = 欢迎，{ $member }！
+record-result-add-target = 与 #{ $build_id } 比较
+record-result-comparing = 正在与 #{ $other_id } 比较。

@@ -6,10 +6,13 @@ from itertools import batched
 from typing import Any, Self, override
 
 import squid_ui as ui
+import squid_ui.ext.discord as sd
 from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.catalogue.discovery import open_build
+from squid.bot.navigation.screen_input import ADD
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr, truncate_display_text
+from squid.bot.utils.autocomplete import BotInteraction, suggest
 from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain.timing import TimingConvention
@@ -389,6 +392,24 @@ class BuildRecordsScreen(Screen[None, Any, Any]):
 
     def __init__(self, preview: RecordPreview, build_id: int) -> None:
         self.content = BuildRecords(preview, build_id)
+
+    def command_input(self, command: sd.ScreenCommand) -> sd.CommandInput[int] | None:
+        """/add takes a build to compare this one with."""
+        if command is not ADD:
+            return None
+        build_id = self.content.build_id
+        return sd.CommandInput(tr(t"record-result-add-target = Compare with #{build_id}"), self._suggest, self._compare)
+
+    async def _suggest(self, interaction: BotInteraction, query: str) -> list[tuple[str, int]]:
+        source = interaction.client.current_application().suggestions.registry.resolve("builds")
+        matches = (await suggest(interaction, source, query, {})).items
+        return [(match.label, int(match.value)) for match in matches if int(match.value) != self.content.build_id]
+
+    async def _compare(self, event: ui.ActionEvent[AppRequest], other_id: int) -> None:
+        before = self.content.comparison
+        await self.content._compare(other_id, event)
+        if self.content.comparison is not before:
+            await event.notice(tr(t"record-result-comparing = Comparing with #{other_id}."))
 
     @router.route("/builds/{build_id}/records")
     @classmethod

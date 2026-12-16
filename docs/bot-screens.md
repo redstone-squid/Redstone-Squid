@@ -13,7 +13,7 @@ command's ID, which it fetches when ready, the mention shows the name as code.
 
 To let `/add` put something in an open screen, implement `command_input(command)` and return
 an `sd.CommandInput` for [`ADD`](../squid/bot/navigation/screen_input.py). The build editors
-take catalogue choices and credits this way.
+take catalogue choices and credits this way, and build records take a build to compare.
 
 Register the cog in `setup`. For a new extension, add its module to
 [`EXTENSIONS`](../squid/bot/app.py). Mount [addressable destinations](#addressable-destinations)
