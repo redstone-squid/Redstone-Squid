@@ -17,7 +17,7 @@ from squid.core.search.application.query_analysis import is_filter_only
 from squid.core.search.application.results import BuildSearchHit, RecordSearchHit, SearchHit, SearchPage
 from squid.core.search.domain import QueryClause, SearchMode, SearchQuery, SearchRequest, SearchScope
 from squid.core.search.domain.models import SearchRange
-from squid.core.search.domain.query import BooleanOperator, combine_clauses
+from squid.core.search.domain.query import BooleanOperator, QueryExpression, combine_clauses, has_holder_clauses
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from squid.core.validation import (
     AboveMaximum,
@@ -206,24 +206,29 @@ class SearchService:
         backend: SearchBackend, registry: FieldRegistry, request: SearchRequest, current: SearchQuery, total: int
     ) -> dict[SearchScope, int | None]:
         """Count ungrouped matches without the ranking limit, skipping incompatible scopes."""
-        counts: dict[SearchScope, int | None] = {}
+        counts: dict[SearchScope, int | None] = dict.fromkeys(SearchScope)
+        # Most queries read the same in every scope, so one scan can count them together.
+        # Holder filters apply to records but not to a query parsed for builds.
+        shared: dict[tuple[QueryExpression | None, bool], tuple[SearchQuery, list[SearchScope]]] = {}
         for scope in SearchScope:
+            query = current
             if scope is request.scope:
                 # Ranked pages can omit candidates and grouping can merge documents.
                 one_per_document = not request.group_by_build or scope is SearchScope.BUILDS
                 if one_per_document and (request.sort is not None or is_filter_only(current)):
                     counts[scope] = total
-                else:
-                    counts[scope] = await backend.count(request, current)
-                continue
-            try:
-                parser = SearchQueryParser(registry, scope=scope, lenient=request.lenient)
-                query = _apply_ranges(parser, parser.parse(request.query), request.ranges)
-            except ValidationError:
-                counts[scope] = None
-                continue
-            scoped = replace(request, scope=scope, parsed_query=None, related_record_limit=None)
-            counts[scope] = await backend.count(scoped, query)
+                    continue
+            else:
+                try:
+                    parser = SearchQueryParser(registry, scope=scope, lenient=request.lenient)
+                    query = _apply_ranges(parser, parser.parse(request.query), request.ranges)
+                except ValidationError:
+                    continue
+            key = query.expression, has_holder_clauses(query)
+            shared.setdefault(key, (query, []))[1].append(scope)
+        unscoped = replace(request, parsed_query=None, related_record_limit=None)
+        for query, scopes in shared.values():
+            counts |= await backend.counts(unscoped, query, scopes)
         return counts
 
     async def suggest(self, query: str | SearchQuery, *, limit: int = 5) -> tuple[str, ...]:

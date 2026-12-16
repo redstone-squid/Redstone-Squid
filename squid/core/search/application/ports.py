@@ -1,10 +1,11 @@
 """Search application extension points implemented by persistence adapters."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Protocol
 
 from squid.core.search.application.results import SearchHit
-from squid.core.search.domain import FieldDefinition, SearchQuery, SearchRequest
+from squid.core.search.domain import FieldDefinition, SearchQuery, SearchRequest, SearchScope
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,8 +46,10 @@ class SearchBackend(Protocol):
         """Return occupied half-open bins with distinct document counts."""
         ...
 
-    async def count(self, request: SearchRequest, query: SearchQuery) -> int:
-        """Count every document `query` matches in `request.scope`, without ranking limits or grouping."""
+    async def counts(
+        self, request: SearchRequest, query: SearchQuery, scopes: Collection[SearchScope]
+    ) -> dict[SearchScope, int]:
+        """Count every document `query` matches in each of `scopes`, without ranking limits or grouping."""
         ...
 
     async def suggest(self, query: SearchQuery, *, limit: int) -> tuple[str, ...]: ...

@@ -1,5 +1,6 @@
 """Search application service tests."""
 
+from collections.abc import Collection
 from functools import partial
 from types import TracebackType
 from typing import Self, override
@@ -53,9 +54,11 @@ class FakeSearchBackend:
         self.calls.append((request, query, None))
         return [(1, 2, 3)]
 
-    async def count(self, request: SearchRequest, query: SearchQuery) -> int:
+    async def counts(
+        self, request: SearchRequest, query: SearchQuery, scopes: Collection[SearchScope]
+    ) -> dict[SearchScope, int]:
         assert self.active_scopes == 1
-        return len(request.scope.value)
+        return {scope: len(scope.value) for scope in scopes}
 
     async def suggest(self, query: SearchQuery, *, limit: int) -> tuple[str, ...]:
         return self.suggestions[:limit]

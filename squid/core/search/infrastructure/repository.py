@@ -1,12 +1,13 @@
 """PostgreSQL search backend."""
 
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 from itertools import batched
-from typing import override
+from typing import Any, override
 
 from sqlalchemy import BigInteger, Select, case, func, or_, select, true
+from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession, AsyncSessionTransaction
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
@@ -44,6 +45,7 @@ from squid.core.search.infrastructure.vocabulary import expand_words, title_matc
 from squid.core.search.models import SearchDocument, SearchValue
 
 _CANDIDATE_LIMIT = 200
+_KIND_SCOPES = {"record": SearchScope.RECORDS, "build": SearchScope.BUILDS}
 _PUBLIC_BUILD_STATUSES = frozenset({"approved"})
 _SEMANTIC_WARNING = "Semantic search is temporarily unavailable; showing lexical results."
 logger = logging.getLogger(__name__)
@@ -89,7 +91,7 @@ class PostgresSearchBackend(SearchBackend):
         query_embedding: QueryEmbedding | None = None,
     ) -> SearchSlice:
         """Search indexed documents and return the window starting at `request.offset`."""
-        session = self._active_session()
+        session = await self._session()
         expansion = await self._expansion(session, query)
         predicate = self.compile_predicate(request, query, expansion)
         order: ResultOrder = sort_field
@@ -112,7 +114,7 @@ class PostgresSearchBackend(SearchBackend):
 
     async def matching_searches(self, build_id: int, searches: Sequence[str]) -> list[str]:
         """Match one newly approved document against distinct saved build queries."""
-        session = self._active_session()
+        session = await self._session()
         registry = await PostgresFieldRegistryProvider(self._active_session).registry()
         parser = SearchQueryParser(registry, scope=SearchScope.BUILDS, group_text=False)
         matched: list[str] = []
@@ -145,7 +147,7 @@ class PostgresSearchBackend(SearchBackend):
         """Select every matching document for a catalogue-ordered listing."""
         registry = await PostgresFieldRegistryProvider(self._active_session).registry()
         query = SearchQueryParser(registry, scope=request.scope, lenient=request.lenient).parse(request.query)
-        expansion = await self._expansion(self._active_session(), query)
+        expansion = await self._expansion(await self._session(), query)
         predicate = self.compile_predicate(request, query, expansion)
         keys = select(SearchDocument.source_key).where(predicate)
         if request.scope is SearchScope.RECORDS:
@@ -154,7 +156,7 @@ class PostgresSearchBackend(SearchBackend):
 
     @override
     async def histogram(self, request: SearchRequest, query: SearchQuery, field: str) -> list[tuple[int, int, int]]:
-        session = self._active_session()
+        session = await self._session()
         expansion = await self._expansion(session, query)
         measurement = aliased(SearchValue)
         value = measurement.numeric_value
@@ -184,10 +186,18 @@ class PostgresSearchBackend(SearchBackend):
         return [(int(lo), int(hi), count) for lo, hi, count in await session.execute(stmt)]
 
     @override
-    async def count(self, request: SearchRequest, query: SearchQuery) -> int:
-        session = self._active_session()
-        predicate = self.compile_predicate(request, query, await self._expansion(session, query))
-        return await session.scalar(select(func.count(SearchDocument.id)).where(predicate)) or 0
+    async def counts(
+        self, request: SearchRequest, query: SearchQuery, scopes: Collection[SearchScope]
+    ) -> dict[SearchScope, int]:
+        session = await self._session()
+        scope = next(iter(scopes)) if len(scopes) == 1 else SearchScope.ALL
+        predicate = self.compile_predicate(replace(request, scope=scope), query, await self._expansion(session, query))
+        kind = SearchDocument.resource_kind
+        counts = dict.fromkeys(SearchScope, 0)
+        for found, count in await session.execute(select(kind, func.count()).where(predicate).group_by(kind)):
+            counts[SearchScope.ALL] += count
+            counts[_KIND_SCOPES.get(found, SearchScope.METADATA)] += count
+        return {scope: counts[scope] for scope in scopes}
 
     def compile_predicate(
         self, request: SearchRequest, query: SearchQuery, expansion: TermExpansion | None = None
@@ -208,7 +218,7 @@ class PostgresSearchBackend(SearchBackend):
         text = _ranking_text(query)
         if not text:
             return ()
-        session = self._active_session()
+        session = await self._session()
         titles = await title_matches(session, text)
         # Many builds share a category. The text endpoint needs one suggestion
         # per title even when the first page of builds all have the same name.
@@ -230,6 +240,16 @@ class PostgresSearchBackend(SearchBackend):
         rows = await session.execute(statement)
         labels = (FormattedTitle.from_parts(row.parts).render().inline if row.parts else row.title for row in rows)
         return tuple(dict.fromkeys(labels))
+
+    async def _session(self) -> AsyncSession:
+        """Return the active session, planning the rest of its transaction's statements for their actual terms.
+
+        PostgreSQL reuses one plan for a prepared statement it has seen five times. That plan
+        cannot tell a rare term from one in every title, and can take seconds instead of milliseconds.
+        """
+        session = self._active_session()
+        await session.execute(sql_text("SET LOCAL plan_cache_mode = force_custom_plan"))
+        return session
 
     async def _expansion(self, session: AsyncSession, query: SearchQuery) -> TermExpansion:
         """Share vocabulary lookups across a page, its histograms and its scope counts."""
@@ -287,27 +307,21 @@ class PostgresSearchBackend(SearchBackend):
             if 1 < len(lookups) <= 16:
                 for hit in lookups.values():
                     score = score + case((hit, 2.0), else_=0.0)
-            branches[RankingBranch.FULL_TEXT] = await self._candidate_rows(session, predicate, score, heading_terms)
+            branches[RankingBranch.FULL_TEXT] = await self._candidate_rows(
+                session, predicate, score.desc(), heading_terms
+            )
         if record_query and heading_terms:
             # A holder can match the same words as a category. Prefer records whose own
             # heading has every word, and among those the most general category.
-            heading_rank = -func.cardinality(SearchDocument.heading_terms)
-            if request.scope is SearchScope.RECORDS and not request.group_by_build:
-                # Select candidates in browse order before the branch limit cuts off equally relevant headings.
-                category_id = SearchDocument.document_data["category_id"].astext.cast(BigInteger)
-                category = (
-                    select(RecordCategory.catalogue_order).where(RecordCategory.id == category_id).scalar_subquery()
-                )
-                heading_rank = -func.dense_rank().over(
-                    order_by=(category, func.cardinality(SearchDocument.heading_terms))
-                )
             branches[RankingBranch.RECORD_TITLE] = await self._candidate_rows(
                 session,
                 predicate
                 & (SearchDocument.resource_kind == "record")
                 & SearchDocument.heading_terms.contains(heading_terms),
-                heading_rank,
+                func.cardinality(SearchDocument.heading_terms).asc(),
                 heading_terms,
+                # Select candidates in browse order before the branch limit cuts off equally relevant headings.
+                by_category=request.scope is SearchScope.RECORDS and not request.group_by_build,
             )
         warnings: tuple[str, ...] = ()
         if request.mode is SearchMode.SEMANTIC:
@@ -357,8 +371,8 @@ class PostgresSearchBackend(SearchBackend):
         if len(lookups) <= 1 or len(lookups) > 16:
             return Relevance(dict.fromkeys(lookups, 1.0))
         visible = visible_documents(request.scope, statuses=request.visible_statuses)
-        corpus = select(func.count()).select_from(SearchDocument).where(visible)
-        counts = select(corpus.scalar_subquery(), *(corpus.where(hit).scalar_subquery() for hit in lookups.values()))
+        # Common words match most of the catalogue, so count every clue in one scan.
+        counts = select(func.count(), *(func.count().filter(hit) for hit in lookups.values())).where(visible)
         total, *frequencies = (await session.execute(counts)).one()
         return Relevance.from_counts(total, dict(zip(lookups, frequencies, strict=True)))
 
@@ -366,16 +380,19 @@ class PostgresSearchBackend(SearchBackend):
         self,
         session: AsyncSession,
         predicate: ColumnElement[bool],
-        score: ColumnElement[float] | ColumnElement[int],
+        order: ColumnElement[Any],
         heading_terms: list[str],
+        *,
+        by_category: bool = False,
     ) -> tuple[_Candidate, ...]:
         exact = SearchDocument.heading_terms == heading_terms
-        statement = (
-            select(SearchDocument.id, SearchDocument.resource_kind, exact)
-            .where(predicate)
-            .order_by(exact.desc(), score.desc(), SearchDocument.resource_kind, SearchDocument.source_key)
-            .limit(_CANDIDATE_LIMIT)
-        )
+        statement = select(SearchDocument.id, SearchDocument.resource_kind, exact).where(predicate)
+        ordering = [exact.desc(), order, SearchDocument.resource_kind, SearchDocument.source_key]
+        if by_category:
+            category_id = SearchDocument.document_data["category_id"].astext.cast(BigInteger)
+            statement = statement.outerjoin(RecordCategory, RecordCategory.id == category_id)
+            ordering.insert(1, RecordCategory.catalogue_order)
+        statement = statement.order_by(*ordering).limit(_CANDIDATE_LIMIT)
         return tuple(_Candidate(key, kind, heading=heading) for key, kind, heading in await session.execute(statement))
 
     async def _semantic_candidates(
