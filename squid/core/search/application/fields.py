@@ -1,5 +1,6 @@
 """Allowlisted search field definitions and value coercion."""
 
+import re
 from collections.abc import Iterable
 from dataclasses import replace
 from datetime import datetime
@@ -12,7 +13,13 @@ from squid.core.errors import InvalidStateError, ValidationError
 from squid.core.i18n import tr
 from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.search.domain.fields import FieldDefinition, FieldGroup, FieldType, FreeTextWeight, TextMatch
-from squid.core.search.domain.query import ACCOUNT_ID_STORAGE, ScalarValue
+from squid.core.search.domain.query import (
+    ACCOUNT_ID_STORAGE,
+    ComparisonOperator,
+    FieldExpression,
+    RangeValue,
+    ScalarValue,
+)
 from squid.core.search.domain.scope import CATALOGUE_SCOPES, SearchScope
 from squid_i18n import Text, md_tr, plain
 
@@ -185,6 +192,39 @@ class FieldRegistry:
         field_name = field.name
         raise ValidationError(md_tr(t"search-expects-boolean = {field_name} expects a boolean"))
 
+    @staticmethod
+    def comparison(field: FieldDefinition, written: str, *, scope: SearchScope = SearchScope.ALL) -> FieldExpression:
+        """Read a value typed for one field, such as `5`, `<=5`, `3..7` or `3 to 7`.
+
+        Comparisons and ranges need a field that supports ranges. Other fields take
+        the text as written, so a title can contain `<`. Number fields also accept `3-7`.
+
+        Raises:
+            ValidationError: If a value does not meet the field's requirements.
+        """
+        text = written.strip()
+        if field.supports_range:
+            for operator, symbol in _WRITTEN_OPERATORS.items():
+                if symbol and text.startswith(symbol):
+                    value = FieldRegistry.coerce(field, text.removeprefix(symbol).strip(), scope=scope)
+                    return FieldExpression(field, operator, value)
+            separator = _NUMBER_RANGE if field.value_type is FieldType.NUMBER else _RANGE
+            if len(bounds := separator.split(text, maxsplit=1)) == 2:
+                lower, upper = (FieldRegistry.coerce(field, bound, scope=scope) for bound in bounds)
+                return FieldExpression(field, ComparisonOperator.EQUAL, RangeValue(lower, upper))
+        value = FieldRegistry.coerce(
+            field, text.removeprefix("=").strip() if field.supports_range else text, scope=scope
+        )
+        return FieldExpression(field, ComparisonOperator.EQUAL, value, phrase=isinstance(value, str))
+
+    @staticmethod
+    def written(expression: FieldExpression) -> str:
+        """Write a comparison the way `comparison` reads it."""
+        value = expression.value
+        if isinstance(value, RangeValue):
+            return f"{_written_scalar(value.lower)}..{_written_scalar(value.upper)}"
+        return _WRITTEN_OPERATORS[expression.operator] + _written_scalar(value)
+
     @property
     def names(self) -> tuple[str, ...]:
         """Return canonical registered names."""
@@ -194,6 +234,24 @@ class FieldRegistry:
     def definitions(self) -> tuple[FieldDefinition, ...]:
         """Return canonical field definitions without alias duplicates."""
         return tuple(dict.fromkeys(self._fields.values()))
+
+
+# Two-character symbols come first, so `<=5` is not read as `<` and `=5`.
+_WRITTEN_OPERATORS = {
+    ComparisonOperator.LESS_THAN_OR_EQUAL: "<=",
+    ComparisonOperator.GREATER_THAN_OR_EQUAL: ">=",
+    ComparisonOperator.LESS_THAN: "<",
+    ComparisonOperator.GREATER_THAN: ">",
+    ComparisonOperator.EQUAL: "",
+}
+_RANGE = re.compile(r"\s*\.\.\s*|\s+to\s+", re.IGNORECASE)
+# A hyphen after a value separates bounds; a leading one stays a minus sign. Dates keep
+# their hyphens because only number fields use this.
+_NUMBER_RANGE = re.compile(r"\s*\.\.\s*|\s+to\s+|(?<=[^\s-])\s*-\s*", re.IGNORECASE)
+
+
+def _written_scalar(value: ScalarValue) -> str:
+    return str(value).lower() if isinstance(value, bool) else str(value)
 
 
 _GAME_TICK_UNITS = (("gt", Decimal(1)), ("s", Decimal(20)))

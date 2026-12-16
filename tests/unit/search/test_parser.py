@@ -63,6 +63,36 @@ def test_parser_supports_not_comparisons_and_typed_ranges() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("field", "written", "operator", "value", "rewritten"),
+    [
+        ("volume", "12", ComparisonOperator.EQUAL, Decimal(12), "12"),
+        ("volume", "<= 12", ComparisonOperator.LESS_THAN_OR_EQUAL, Decimal(12), "<=12"),
+        ("volume", "3-7", ComparisonOperator.EQUAL, RangeValue(Decimal(3), Decimal(7)), "3..7"),
+        ("volume", "3 TO 7", ComparisonOperator.EQUAL, RangeValue(Decimal(3), Decimal(7)), "3..7"),
+        ("created_at", "2026-01-01..2026-02-01", ComparisonOperator.EQUAL, None, None),
+        ("title", "<3 door", ComparisonOperator.EQUAL, "<3 door", "<3 door"),
+    ],
+)
+def test_field_comparisons_read_and_write_typed_values(
+    field: str,
+    written: str,
+    operator: ComparisonOperator,
+    value: object,
+    rewritten: str | None,
+) -> None:
+    comparison = FieldRegistry.comparison(_field(field), written)
+
+    assert comparison.operator is operator
+    if value is None:
+        assert isinstance(comparison.value, RangeValue)
+    else:
+        assert comparison.value == value
+    if rewritten is not None:
+        assert FieldRegistry.written(comparison) == rewritten
+        assert FieldRegistry.comparison(_field(field), rewritten) == comparison
+
+
 def test_parser_supports_parentheses_and_escaped_phrases() -> None:
     parsed = SearchQueryParser().parse('(tag:slim OR tag:"no observer") NOT "Bob\'s \\"door\\""')
 
