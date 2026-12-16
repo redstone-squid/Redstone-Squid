@@ -13,7 +13,7 @@ from discord.ext import commands
 import squid_ui.ext.discord as sd
 from squid.bot.help_cog import HelpCog, HelpScreen
 from squid_ui.ext.discord import Cog, DiscordUIRuntime
-from squid_ui.testing import texts
+from squid_ui.testing import render_tree, texts
 from tests.support.discord import make_command_interaction
 
 
@@ -41,8 +41,8 @@ def _client() -> Any:
 
 
 def test_help_screen_renders_focused_and_missing_commands() -> None:
-    focused = HelpScreen(_client(), [cast(Any, example)], "example").render()
-    missing = HelpScreen(_client(), [cast(Any, example)], "missing").render()
+    focused = render_tree(HelpScreen(_client(), [cast(Any, example)], "example"))
+    missing = render_tree(HelpScreen(_client(), [cast(Any, example)], "missing"))
 
     assert "`/example`" in texts(focused)
     assert any("No command named `missing`" in text for text in texts(missing))
@@ -122,10 +122,11 @@ async def test_open_subcommand_help_and_return_to_the_group() -> None:
         screen = HelpScreen(_client(), cog._all_commands(), None)
         async with sd.testing.stage(screen) as ui:
             await ui.select("commands.open", ["build"])
-            await ui.select("subcommands", ["build show"])
+            await ui.select("commands-build.open", ["build show"])
             assert "## `/build show`" in ui.texts()
             assert "Show a build." in ui.texts()
             await ui.press("back")
             assert "## `/build`" in ui.texts()
-            await ui.press("commands.back")
+            await ui.press("back")
             assert ui.is_visible("commands.open")
+            assert not ui.is_visible("back")

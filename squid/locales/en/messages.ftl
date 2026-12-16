@@ -3338,8 +3338,6 @@ help-administration-setup = Administration & setup
 
 help-build = Build
 
-help-choose-subcommand = Choose a subcommand
-
 help-command-not-found = Command not found
 
 help-command-unavailable = No command named `{ $needle }` is available.

@@ -14,6 +14,7 @@ import squid_ui as ui
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as widgets
 from squid.bot.actors import user_install_only
+from squid.bot.frame import ScreenFrame
 from squid.bot.ui import tr
 from squid.bot.utils.autocomplete import AUTOCOMPLETE_CHOICE_LIMIT
 from squid.core.suggestions.application import Candidate, rank
@@ -56,6 +57,7 @@ DIRECTORY_CATEGORIES: tuple[tuple[Any, frozenset[str]], ...] = (
 
 
 type AnyCommand = Command[Any, ..., Any] | app_commands.Command[Any, ..., Any] | app_commands.Group
+type _Content = ui.LayoutNode[ComponentsV2Target, Request] | Sequence[ui.LayoutNode[ComponentsV2Target, Request]]
 
 SUBMISSION_FORM_URL = "https://forms.gle/i9Nf6apGgPGTUohr9"
 REGULATIONS_URL = "https://docs.google.com/document/d/1kDNXIvQ8uAMU5qRFXIk6nLxbVliIjcMu1MjHjLJrRH4/edit"
@@ -101,11 +103,15 @@ class HelpClient(Protocol):
 
 
 class HelpScreen(Screen):
-    """A command browser that ends when replaced or timed out."""
+    """A command browser that ends when replaced or timed out.
+
+    Opening a command records a Back step, and so does each subcommand opened inside it.
+    A command named on open is shown as one step above the directory.
+    """
 
     policy = ResponseSpec(timeout=300, audience="public", session=SessionSpec("help"))
 
-    _path: tuple[str, ...] = ui.state(())
+    _focus: str | None = ui.state(None)
 
     def __init__(
         self, bot: HelpClient, commands_: Sequence[AnyCommand], command: str | None, *, guild: Snowflake | None = None
@@ -113,22 +119,37 @@ class HelpScreen(Screen):
         self._bot = bot
         self._guild = guild
         self._commands = tuple(_public_commands(commands_))
-        self._path = (command,) if command is not None else ()
-        self._browser = widgets.Browser(
-            ui.sources.ListSource(item for item in self._commands if item.parent is None),
-            key="commands",
+        self.navigation = widgets.Navigation()
+        self._subcommands: dict[str, widgets.Browser[AnyCommand, ComponentsV2Target, Request]] = {}
+        self._browser = self._commands_browser(
+            None,
+            title=tr(t"help-redstone-squid-help = Redstone Squid help"),
+            empty=tr(t"help-no-commands-are-available = No commands are available."),
+        )
+        if command is not None:
+            self._focus = command
+            self.navigation.enter(self, scope=(), is_open=lambda: self._focus is not None, close=self._unfocus)
+
+    def _unfocus(self) -> None:
+        self._focus = None
+
+    def _commands_browser(
+        self, parent: AnyCommand | None, *, title: TextLike | None = None, empty: TextLike | None = None
+    ) -> widgets.Browser[AnyCommand, ComponentsV2Target, Request]:
+        name = parent.qualified_name if parent is not None else None
+        return widgets.Browser(
+            ui.sources.ListSource(item for item in self._commands if _parent_name(item) == name),
+            key="commands" if name is None else f"commands-{name.replace(' ', '-')}",
             identity=lambda item: item.qualified_name,
             label=lambda item: f"/{item.qualified_name}",
             summary=lambda item: md(t"{self._name(item)} — {_description(item)}"),
             detail=self._detail,
             pagination=ui.pages.auto(size=10),
-            title=tr(t"help-redstone-squid-help = Redstone Squid help"),
-            empty=tr(t"help-no-commands-are-available = No commands are available."),
+            title=title,
+            empty=None if empty is None else ui.paragraph(empty),
         )
 
-    def _find(self, needle: str | None) -> AnyCommand | None:
-        if needle is None:
-            return None
+    def _find(self, needle: str) -> AnyCommand | None:
         folded = needle.casefold().removeprefix("/")
         return next((item for item in self._commands if item.qualified_name.casefold() == folded), None)
 
@@ -139,78 +160,59 @@ class HelpScreen(Screen):
             return self._bot.tree.mention(app_command, guild=self._guild)
         return inline_code(f"/{command.qualified_name}")
 
-    def _detail(self, command: AnyCommand) -> ui.LayoutNode[ComponentsV2Target, Request]:
+    def _detail(self, command: AnyCommand) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         signature = getattr(command, "signature", "")
-        qualified_name = command.qualified_name
         heading = md(t"{self._name(command)} {signature}") if signature else self._name(command)
-        description = _description(command, detailed=True)
-        children = tuple(
-            item
-            for item in self._commands
-            if isinstance(item.parent, Command | app_commands.Group)
-            and item.parent.qualified_name == command.qualified_name
+        name = command.qualified_name
+        if name not in self._subcommands and any(_parent_name(item) == name for item in self._commands):
+            self._subcommands[name] = self._commands_browser(command)
+        return (
+            ui.section(ui.paragraph(_description(command, detailed=True)), title=ui.heading(heading)),
+            *((self._subcommands[name],) if name in self._subcommands else ()),
         )
-        return ui.section(
-            ui.paginated(
-                ui.paragraph(description, key="description"),
-                bool(children)
-                and ui.choices(
-                    *(ui.choice(f"/{child.qualified_name}", key=child.qualified_name) for child in children),
-                    key="subcommands",
-                    placeholder=tr(t"help-choose-subcommand = Choose a subcommand"),
-                    on_change=self._open_child_help,
-                ).windowed(),
-                key=f"help:{qualified_name}",
-                title=heading,
-            ),
-            title=ui.heading(heading),
-        )
-
-    async def _open_child_help(self, event: ui.ChoiceEvent) -> None:
-        if event.selected:
-            self._path = (*self._path, event.selected[0])
-
-    async def _back(self, _event: ui.PressEvent) -> None:
-        self._path = self._path[:-1]
 
     @override
-    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
-        needle = self._path[-1] if self._path else None
-        focused = self._find(needle)
-        if needle is not None and focused is None:
-            body: ui.LayoutNode[ComponentsV2Target, Request] = ui.section(
+    def render(self) -> ScreenFrame[Request]:
+        ui.provide(widgets.navigation.current, self.navigation)
+        if self._focus is None:
+            body: _Content = self._browser
+        elif (focused := self._find(self._focus)) is not None:
+            body = self._detail(focused)
+        else:
+            needle = self._focus
+            body = ui.section(
                 ui.paragraph(md_tr(t"help-command-unavailable = No command named `{needle}` is available.")),
                 title=ui.heading(tr(t"help-command-not-found = Command not found")),
             )
-        elif focused is not None:
-            body = self._detail(focused)
-        else:
-            body = self._browser
         project_url = self._bot.source_code_url or PROJECT_URL
-        links: list[ui.semantic.Link] = [
-            ui.link(tr(t"help-source = Source"), project_url, key="source"),
-            ui.link(tr(t"help-submission-form = Submission form"), SUBMISSION_FORM_URL, key="form"),
-            ui.link(
-                tr(t"help-documentation = Documentation"),
-                f"{project_url}/blob/master/docs/public/index.md",
-                key="docs",
-            ),
-            ui.link(tr(t"help-regulations = Regulations"), REGULATIONS_URL, key="regulations"),
-        ]
-        if self._bot.user is not None:
-            links.insert(
-                0,
-                ui.link(
-                    tr(t"help-invite = Invite"),
-                    f"https://discord.com/oauth2/authorize?client_id={self._bot.user.id}",
-                    key="invite",
+        return ScreenFrame(
+            body=body,
+            actions=(
+                *(
+                    (
+                        ui.link(
+                            tr(t"help-invite = Invite"),
+                            f"https://discord.com/oauth2/authorize?client_id={self._bot.user.id}",
+                            key="invite",
+                        ),
+                    )
+                    if self._bot.user is not None
+                    else ()
                 ),
-            )
-        return (
-            body,
-            *((ui.action_row(ui.action(tr(t"bot-ui-back = Back"), self._back, key="back")),) if self._path else ()),
-            ui.actions(*links, key="help-links", overflow="menu"),
+                ui.link(tr(t"help-source = Source"), project_url, key="source"),
+                ui.link(tr(t"help-submission-form = Submission form"), SUBMISSION_FORM_URL, key="form"),
+                ui.link(
+                    tr(t"help-documentation = Documentation"),
+                    f"{project_url}/blob/master/docs/public/index.md",
+                    key="docs",
+                ),
+                ui.link(tr(t"help-regulations = Regulations"), REGULATIONS_URL, key="regulations"),
+            ),
         )
+
+
+def _parent_name(command: AnyCommand) -> str | None:
+    return command.parent.qualified_name if isinstance(command.parent, Command | app_commands.Group) else None
 
 
 def _description(command: AnyCommand, *, detailed: bool = False) -> TextLike:
