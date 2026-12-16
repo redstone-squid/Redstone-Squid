@@ -104,7 +104,7 @@ class SettingsPanel(Screen):
     """Compose server and voting editors with one guild revision and edit history."""
 
     policy = ResponseSpec(timeout=SESSION_SECONDS, session=SessionSpec("settings", scope=ScopeKind.USER_GUILD))
-    diagnostics: GuildPermissionDiagnostics | None = ui.state(None, opaque=True)
+    diagnostics: ui.ErrorBoundary[ComponentsV2Target, Request] | None = ui.state(None, opaque=True)
     tabs: widgets.Tabs[ComponentsV2Target, Request] | None = ui.state(None, opaque=True)
 
     def __init__(
@@ -179,12 +179,16 @@ class SettingsPanel(Screen):
                     assert self.tabs is not None
                     self.tabs.focus(event.previous.selected)
                     return
-                await self._load_diagnostics()
+                await self.settings.refresh()
+                # A fresh Suspense on each visit, so the tab shows current diagnostics.
+                self.diagnostics = ui.ErrorBoundary(
+                    ui.Suspense.load(self._load_diagnostics, ui.status(CHROME.loading)), self._diagnostics_failed
+                )
+                self._build_tabs()
             case _:
                 await self.settings.refresh()
 
-    async def _load_diagnostics(self) -> None:
-        await self.settings.refresh()
+    async def _load_diagnostics(self) -> GuildPermissionDiagnostics:
         snapshot = self.settings.snapshot
         assert snapshot is not None
         application = await self.edits.application()
@@ -196,8 +200,18 @@ class SettingsPanel(Screen):
         role_id = None
         if self._guild.id == self._owner_guild_id:
             role_id = (await application.settings.get_runtime()).redstoner_role_id
-        self.diagnostics = GuildPermissionDiagnostics(self._guild, snapshot, boards, redstoner_role_id=role_id)
-        self._build_tabs()
+        return GuildPermissionDiagnostics(self._guild, snapshot, boards, redstoner_role_id=role_id)
+
+    @staticmethod
+    def _diagnostics_failed(boundary: ui.ErrorBoundary[ComponentsV2Target, Request]) -> ui.LayoutNode:
+        return ui.stack(
+            ui.status(CHROME.load_failed, tone=ui.Tone.DANGER),
+            ui.actions(
+                ui.action(CHROME.retry, boundary.retry, key="diagnostics-retry"),
+                key="diagnostics-retry-actions",
+                overflow="menu",
+            ),
+        )
 
 
 class SettingsEditor(ui.Reactive):
