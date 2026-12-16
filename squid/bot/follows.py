@@ -35,12 +35,13 @@ async def _follow(target: SubscriptionTarget, event: ui.PressEvent[AppRequest]) 
             EditValues.of({"create": SubscriptionTargetValues.of(target).model_dump(mode="json")}),
         )
     )
+    notifications = event.context.mention("notifications")
     if target.kind is SubscriptionKind.BUILD_SEARCH:
         preferences = await application.notifications.preferences()
         await event.notice(
             tr(t"catalogue-search-alert = Saved. You'll hear about new matches.")
             if preferences.web_enabled or (preferences.dm_enabled and preferences.dm_suspended_at is None)
-            else tr(t"catalogue-search-muted = Saved. Turn on alerts in /notifications.")
+            else tr(t"catalogue-search-muted = Saved. Turn on alerts in {notifications}.")
         )
         return
-    await event.notice(tr(t"context-follow-saved = Following. Manage your follows in /notifications."))
+    await event.notice(tr(t"context-follow-saved = Following. Manage your follows in {notifications}."))

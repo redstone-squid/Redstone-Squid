@@ -1,5 +1,6 @@
 """List retained submission drafts and inferred build candidates."""
 
+from collections.abc import Callable
 from functools import partial
 from typing import Any, Protocol, Self, override
 from uuid import UUID
@@ -60,12 +61,13 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
         screen.showing_runs = not screen.drafts.items
         if screen.drafts.items or screen.runs.items:
             return screen
-        raise ScreenUnavailable(screen._empty())
+        raise ScreenUnavailable(screen._empty(request.mention))
 
-    def _empty(self) -> ui.TextLike:
+    def _empty(self, mention: Callable[[str], Text]) -> ui.TextLike:
         if self.inbox:
             return tr(t"build-drafts-inbox-empty = No drafts are waiting for staff correction.")
-        return md_tr(t"build-drafts-empty = You have no drafts in progress. Start one with `/build submit`.")
+        submit = mention("build submit")
+        return tr(t"build-drafts-empty = You have no drafts in progress. Start one with {submit}.")
 
     async def _tab(self, event: NavigateEvent[RedstoneSquid]) -> None:
         runs = event.destination == "runs"
@@ -83,8 +85,9 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
         application = request.client.application_for(actor)
         if actor.require_account_id() != self.account_id:
             # The session belongs to the account that opened it.
+            drafts = request.mention("build drafts")
             await event.notice(
-                tr(t"build-drafts-account-changed = Your linked account changed. Reopen this list with /build drafts.")
+                tr(t"build-drafts-account-changed = Your linked account changed. Reopen this list with {drafts}.")
             )
             return
         # If the requested list emptied, check the other list under the same current authority.
@@ -115,7 +118,7 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
     @override
     def render(self) -> tuple[ScreenNode[RedstoneSquid], ...]:
         if not self.runs.items and not self.drafts.items:
-            return (ui.paragraph(self._empty()),)
+            return (ui.paragraph(self._empty(self.mention)),)
         nodes: list[ScreenNode[RedstoneSquid]] = []
         if self.drafts.items and self.runs.items:
             nodes.append(

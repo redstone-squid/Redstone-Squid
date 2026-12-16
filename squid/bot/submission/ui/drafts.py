@@ -778,7 +778,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 ),
             )
         phase = ws.phase
-        children: list[Any] = [_header(ws, phase), ui.divider().keep_with_next()]
+        children: list[Any] = [_header(ws, phase, self.mention), ui.divider().keep_with_next()]
         children.extend(self._overview(phase) if phase in EDITABLE_PHASES else self._summary(phase))
         accent = {
             Phase.EDITING: ui.AccentRole.BRAND,
@@ -1273,7 +1273,7 @@ class BuildPreviewScreen(Screen[None]):
 # Text shared by the panel and its editor messages
 
 
-def _header(ws: DraftWorkspace, phase: Phase) -> Any:
+def _header(ws: DraftWorkspace, phase: Phase, mention: Callable[[str], Text]) -> Any:
     """Title, a sentence about the current phase, and any problems to fix."""
     category = ws.manifest.category(ws.category).label
     match phase:
@@ -1288,11 +1288,12 @@ def _header(ws: DraftWorkspace, phase: Phase) -> Any:
     match phase:
         case Phase.EDITING if ws.draft.expires_at is not None:
             expires = ws.draft.expires_at.to_stdlib()
+            drafts = mention("build drafts")
             status = md_tr(
                 t"""
                 draft-editor-status-editing =
                     Your answers are saved as you go.
-                    -# Reopen this draft with `/build drafts` until {expires}.
+                    -# Reopen this draft with {drafts} until {expires}.
                 """,
             )
         case Phase.EDITING:
@@ -1326,9 +1327,10 @@ def _header(ws: DraftWorkspace, phase: Phase) -> Any:
                 else tr(t"draft-editor-status-done-unknown = ✅ Your build was saved and is now pending review.")
             )
         case Phase.EXPIRED:
+            submit = mention("build submit")
             status = md_tr(
                 t"draft-editor-status-expired = This draft expired before it was submitted. "
-                t"Start a new one with `/build submit`; your answers are listed below for reference.",
+                t"Start a new one with {submit}; your answers are listed below for reference.",
             )
     lines: list[TextLike] = [title, status]
     if predecessor := ws.draft.predecessor_id:
@@ -1341,7 +1343,7 @@ def _header(ws: DraftWorkspace, phase: Phase) -> Any:
     ]
     if phase in {Phase.NEEDS_CHANGES, Phase.WAITING_FOR_FILES} and issues:
         labels = {field.id: field.label for field in ws.manifest.fields_for(ws.category)}
-        lines.extend(Text(t"- {_issue_text(issue, labels)}") for issue in issues)
+        lines.extend(Text(t"- {_issue_text(issue, labels, mention)}") for issue in issues)
     if ws.notice:
         lines.append(Text(t"⚠️ {ws.notice}"))
     return ui.paragraph(Text.join("\n", lines)).truncate()
@@ -1451,7 +1453,7 @@ _FIELD_REASONS = frozenset(
 )
 
 
-def _issue_text(issue: SubmissionAttentionIssue, labels: Mapping[str, str]) -> TextLike:
+def _issue_text(issue: SubmissionAttentionIssue, labels: Mapping[str, str], mention: Callable[[str], Text]) -> TextLike:
     """Explain one submission issue as a line the submitter can act on.
 
     Field problems read "Label: problem". Issues about files or the submission as a whole
@@ -1462,9 +1464,10 @@ def _issue_text(issue: SubmissionAttentionIssue, labels: Mapping[str, str]) -> T
         return Text(t"{label}: {problem_text(issue.reason)}")
     match issue.reason:
         case SubmissionAttentionReason.SCHEMA_UNSUPPORTED:
+            drafts = mention("build drafts")
             return md_tr(
                 t"draft-editor-issue-schema-unsupported = This draft uses an old version of the form. "
-                t"Choose Get help in `/build drafts`.",
+                t"Choose Get help in {drafts}.",
             )
         case SubmissionAttentionReason.SCHEMATIC_REQUIRED:
             return md_tr(t"draft-editor-issue-schematic-required = Add a schematic under **Files**.")

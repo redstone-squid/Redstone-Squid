@@ -102,9 +102,8 @@ class AttachmentReview(Screen[None]):
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
         build = self.build
         if build is None:
-            return (
-                ui.note(tr(t"attachment-review-end = End of the attachment queue. Open /build issues to start again.")),
-            )
+            issues = self.mention("build issues")
+            return (ui.note(tr(t"attachment-review-end = End of the attachment queue. Open {issues} to start again.")),)
         failures = build.extra_info.get("attachment_failures", [])
         build_id = build.id
         label = build_label(build)

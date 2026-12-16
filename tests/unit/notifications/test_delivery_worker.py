@@ -105,6 +105,7 @@ async def worker(mocker: MockerFixture) -> AsyncIterator[DeliveryWorker]:
             ),
         )
         mocker.patch.object(client, "notification_site_url", "https://example.test", create=True)
+        mocker.patch.object(client, "tree", sd.CommandTree(client), create=True)
         try:
             yield DeliveryWorker(NotificationCog(cast(RedstoneSquid, client)), repository, user.send)
         finally:

@@ -7,8 +7,8 @@ Follow [SettingsCog](../squid/bot/settings/cog.py). Declare the command with
 and choose who can see the reply. Keep permission checks and business rules in
 core. A hidden command can still be invoked.
 
-To tell readers to run a command, put `bot.tree.mention(MyCog.my_command)` in the text.
-Discord shows a mention that fills in the command when clicked. Until the bot knows the
+To tell readers to run a command, put `request.mention("build submit")` in the text, or
+`self.mention(...)` inside a screen. Discord shows a mention that fills in the command when clicked. Until the bot knows the
 command's ID, which it fetches when ready, the mention shows the name as code.
 
 To let `/add` put something in an open screen, implement `command_input(command)` and return

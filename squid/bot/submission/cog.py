@@ -58,7 +58,8 @@ async def open_saved_search(request: AppRequest, identifier: int) -> BuildBrowse
     for follow in follows:
         if follow.id == identifier and follow.search_query:
             return await BuildBrowseScreen.create_search(request, query=follow.search_query)
-    raise ScreenUnavailable(tr(t"library-query-gone = That search is no longer saved."))
+    search = request.mention("search")
+    raise ScreenUnavailable(tr(t"library-query-gone = That search is no longer saved. Run it again with {search}."))
 
 
 class SearchModeChoice(StrEnum):

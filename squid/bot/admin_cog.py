@@ -94,7 +94,7 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         if request.guild is None or message.guild != request.guild:
             return text_node(tr(t"admin-that-message-is-not-from-this-server = That message is not from this server."))
         self._pending_archives[request.guild.id, request.user.id] = message
-        paste = self.bot.tree.mention(self.paste, guild=request.guild)
+        paste = request.mention(self.paste)
         return text_node(
             tr(t"admin-message-queued = Message selected. Run {paste} in the destination channel to move it.")
         )
@@ -126,7 +126,7 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             if not permissions.view_channel or not permissions.read_message_history:
                 return text_node(tr(t"admin-paste-source-hidden = You no longer have access to the source message."))
             if request.channel == message.channel:
-                paste = self.bot.tree.mention(self.paste, guild=request.guild)
+                paste = request.mention(self.paste)
                 return text_node(
                     tr(t"admin-paste-same-channel = Run {paste} in a different channel to move this message.")
                 )
@@ -283,9 +283,10 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         if (
             account is None or account.id is None  # pyright: ignore[reportUnnecessaryComparison]
         ):
+            account_command = request.mention("account")
             return text_node(
                 tr(
-                    t"runtime-settings-account-required = Create your account with /account before changing runtime settings."
+                    t"runtime-settings-account-required = Create your account with {account_command} before changing runtime settings."
                 )
             )
         if revision is not None and revision < 1:

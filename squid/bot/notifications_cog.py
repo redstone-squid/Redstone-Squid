@@ -1,7 +1,7 @@
 """Slash-only notification management and durable Discord DM delivery."""
 
 import logging
-from typing import TYPE_CHECKING, Self, override
+from typing import TYPE_CHECKING, Any, Self, override
 
 import anyio
 import discord
@@ -17,7 +17,7 @@ from squid.core.notifications import PendingNotificationDelivery
 from squid.core.notifications.domain import NotificationKind
 from squid.core.worker_context import worker_execution
 from squid.runtime import JobHandle
-from squid_i18n import discord_text, md_tr, resolve_text
+from squid_i18n import Text, discord_text, md_tr, resolve_text
 from squid_ui.content.text import localization_scope
 from squid_ui.ext.discord import Cog, Request
 
@@ -80,7 +80,7 @@ class NotificationCog(Cog["squid.bot.app.RedstoneSquid"]):
                     with anyio.fail_after(DELIVERY_TIMEOUT_SECONDS):
                         user = self.bot.get_user(delivery.discord_id) or await self.bot.fetch_user(delivery.discord_id)
                         action = notification_action(delivery.message)
-                        content = render_delivery(delivery, self.bot.notification_site_url)
+                        content = render_delivery(delivery, self.bot.notification_site_url, commands=self.bot.tree)
                         nonce = str(delivery.nonce.int & ((1 << 63) - 1))
                         if action is None:
                             await user.send(content, allowed_mentions=discord.AllowedMentions.none(), nonce=nonce)
@@ -120,12 +120,18 @@ def render_delivery(
     site_url: str | None,
     *,
     locale: str = DEFAULT_LOCALE,
+    commands: sd.CommandTree[Any] | None = None,
 ) -> str:
     """Localize a delivery and append its public link when available.
 
     Staff-review notifications retain their Discord instructions and do not receive
-    a site link, even when `site_url` is configured.
+    a site link, even when `site_url` is configured. With `commands`, the instructions
+    mention the commands they name.
     """
+
+    def mention(name: str) -> Text:
+        return sd.CommandTree.unknown(name) if commands is None else commands.mention(name)
+
     localization = localization_for(locale)
     with localization_scope(localization):
         message = delivery.message
@@ -143,12 +149,16 @@ def render_delivery(
                     t"notifications-open-in-discord = Open it in Discord with `/build browse id:{build_id!s}`."
                 ).resolve()
             )
+        notifications = mention("notifications")
         lines.extend(
             (
                 "",
-                md_tr(
-                    t"notifications-manage-hint = View your inbox and manage updates with `/notifications`."
-                ).resolve(),
+                discord_text(
+                    resolve_text(
+                        tr(t"notifications-manage-hint = View your inbox and manage updates with {notifications}."),
+                        localization,
+                    )
+                ),
             )
         )
         return "\n".join(lines)

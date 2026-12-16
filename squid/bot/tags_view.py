@@ -235,11 +235,11 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
 
     def _contribution_nodes(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
         if self._actor_account_id is None:
+            account = self.mention("account")
             return (
                 ui.note(
-                    md_tr(
-                        t"tags-link-account-instructions = Link and consent an account in "
-                        t"`/account` before proposing tags.",
+                    tr(
+                        t"tags-link-account-instructions = Link and consent an account in {account} before proposing tags."
                     )
                 ),
             )

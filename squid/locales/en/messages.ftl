@@ -702,7 +702,7 @@ attachment-review-changed = This build changed. Reopen attachment review.
 
 attachment-review-complete = All attachments on this build have been reviewed.
 
-attachment-review-end = End of the attachment queue. Open /build issues to start again.
+attachment-review-end = End of the attachment queue. Open { $issues } to start again.
 
 attachment-review-exclude = Exclude from this build
 
@@ -1536,7 +1536,7 @@ build-credit-portfolio = Explore this credited name
 
 build-credit-search-name = Builds credited to this name
 
-build-drafts-account-changed = Your linked account changed. Reopen this list with /build drafts.
+build-drafts-account-changed = Your linked account changed. Reopen this list with { $drafts }.
 
 build-drafts-build-log = Build-log posts
 
@@ -1544,7 +1544,7 @@ build-drafts-detected = **Builds found in your build-log posts**
 
 build-drafts-edited = Edited { $updated }
 
-build-drafts-empty = You have no drafts in progress. Start one with `/build submit`.
+build-drafts-empty = You have no drafts in progress. Start one with { $submit }.
 
 build-drafts-inbox-empty = No drafts are waiting for staff correction.
 
@@ -1902,7 +1902,7 @@ catalogue-search-help = Search help
 
 catalogue-search-help-close = Close help
 
-catalogue-search-muted = Saved. Turn on alerts in /notifications.
+catalogue-search-muted = Saved. Turn on alerts in { $notifications }.
 
 catalogue-term-ceiling-trapdoor = Ceiling Trapdoor
 
@@ -2474,7 +2474,7 @@ context-follow-creator = Follow creator
 
 context-follow-record = Follow record
 
-context-follow-saved = Following. Manage your follows in /notifications.
+context-follow-saved = Following. Manage your follows in { $notifications }.
 
 core-account-required-action = A linked account is required for this action.
 
@@ -2774,7 +2774,7 @@ draft-editor-issue-permission = You no longer have permission to submit this dra
 
 draft-editor-issue-retry-exhausted = Creating the build failed several times. Try submitting again or ask staff for help if it keeps failing.
 
-draft-editor-issue-schema-unsupported = This draft uses an old version of the form. Choose Get help in `/build drafts`.
+draft-editor-issue-schema-unsupported = This draft uses an old version of the form. Choose Get help in { $drafts }.
 
 draft-editor-issue-schematic-primary = You added several schematics. Choose the main one under **Files**.
 
@@ -2888,11 +2888,11 @@ draft-editor-status-done-unknown = ✅ Your build was saved and is now pending r
 
 draft-editor-status-editing =
     Your answers are saved as you go.
-    -# Reopen this draft with `/build drafts` until { $expires }.
+    -# Reopen this draft with { $drafts } until { $expires }.
 
 draft-editor-status-editing-kept = Your answers are saved as you go.
 
-draft-editor-status-expired = This draft expired before it was submitted. Start a new one with `/build submit`; your answers are listed below for reference.
+draft-editor-status-expired = This draft expired before it was submitted. Start a new one with { $submit }; your answers are listed below for reference.
 
 draft-editor-status-needs-changes = ⚠️ **Your draft needs changes.** Review the problems below before resubmitting.
 
@@ -3610,7 +3610,7 @@ library-new = New collection
 
 library-private = Only me
 
-library-query-gone = That search is no longer saved.
+library-query-gone = That search is no longer saved. Run it again with { $search }.
 
 library-remove = Remove from { $name }
 
@@ -4030,7 +4030,7 @@ notifications-invalid-exact-tag-value = invalid exact tag value
 
 notifications-list-nonempty-strings = { $name } must be a list of non-empty strings
 
-notifications-manage-hint = View your inbox and manage updates with `/notifications`.
+notifications-manage-hint = View your inbox and manage updates with { $notifications }.
 
 notifications-match = { $build } matches a saved search.
 
@@ -4840,7 +4840,7 @@ reports-note-length = Keep the note under 2000 characters.
 
 reports-note-required = Say what is wrong so it can be fixed.
 
-runtime-settings-account-required = Create your account with /account before changing runtime settings.
+runtime-settings-account-required = Create your account with { $account_command } before changing runtime settings.
 
 runtime-settings-choose = Choose a setting to change.
 
@@ -5733,7 +5733,7 @@ tags-history-alias = Add restriction alias
 
 tags-history-proposal = Propose showcase tag
 
-tags-link-account-instructions = Link and consent an account in `/account` before proposing tags.
+tags-link-account-instructions = Link and consent an account in { $account } before proposing tags.
 
 tags-names-start-letter = query names must start with a letter and contain only lowercase letters, digits, or underscores
 
@@ -5877,7 +5877,7 @@ ui-tally-voters =
        *[other] { NUMBER($count) } voters
     }
 
-variation-created = Draft created. Reopen it with /build drafts.
+variation-created = Draft created. Reopen it with { $drafts }.
 
 variation-describe = Describe your changes
 
