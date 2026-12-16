@@ -78,6 +78,15 @@ exec docker exec --interactive "$container" pg_dump "\${args[@]}"
 EOF
 chmod +x "$work/pg_dump"
 
+# The splitter cannot file extended statistics under a table. They stay in schema_dump.sql.
+docker exec "$container" psql --quiet --username=postgres --dbname=redstone_squid --command "DO \$\$
+DECLARE name text;
+BEGIN
+    FOR name IN SELECT format('%I.%I', stxnamespace::regnamespace, stxname) FROM pg_statistic_ext LOOP
+        EXECUTE 'DROP STATISTICS ' || name;
+    END LOOP;
+END \$\$"
+
 "$splitter" \
     --pg-dump-binary="$work/pg_dump" \
     --no-owner \

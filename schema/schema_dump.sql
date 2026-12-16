@@ -11488,6 +11488,20 @@ CREATE INDEX work_activity_item_idx ON public.work_activity USING btree (relatio
 
 
 --
+-- Name: search_values_numeric_stats; Type: STATISTICS; Schema: public; Owner: -
+--
+
+CREATE STATISTICS public.search_values_numeric_stats (mcv) ON field_name, numeric_value FROM public.search_values;
+
+
+--
+-- Name: search_values_text_stats; Type: STATISTICS; Schema: public; Owner: -
+--
+
+CREATE STATISTICS public.search_values_text_stats (mcv) ON field_name, normalized_text FROM public.search_values;
+
+
+--
 -- Name: account_identities account_identities_enqueue_credited_builds; Type: TRIGGER; Schema: public; Owner: -
 --
 
