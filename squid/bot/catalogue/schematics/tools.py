@@ -57,7 +57,7 @@ class BuildSchematics(ui.Reactive):
 
     def __init__(self, build_id: int, *, client: RedstoneSquid, grants: Grants, personal: bool) -> None:
         self.build_id = build_id
-        ui.contribute(build.shortcuts, self.actions)
+        ui.contribute(build.primary, self.actions)
         if personal:
             self.tools = SchematicTools(build_id, client=client, grants=grants, show_details=lambda: self.expanded)
             ui.contribute(build.sections, self.section)

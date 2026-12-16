@@ -31,7 +31,8 @@ class BuildLineage(ui.Reactive):
         self.projection = projection
         self.client = client
         self.grants = grants
-        ui.contribute(build.actions, self.actions)
+        ui.contribute(build.related, self.lineage)
+        ui.contribute(build.manage, self.variation)
 
     @ui.resource(pending=ui.resources.PendingMode.ATOMIC)
     async def has_lineage(self) -> bool:
@@ -43,16 +44,16 @@ class BuildLineage(ui.Reactive):
         successors, _ = await self.client.current_application().build_queries.iterations(view.build)
         return bool(successors)
 
-    def actions(self, view: build.View) -> Iterator[ui.semantic.RoutedAction]:
-        if not view.approved:
-            return
-        if (lineage := self.has_lineage.latest_ready) is not None and lineage.value:
+    def lineage(self, view: build.View) -> Iterator[ui.semantic.RoutedAction]:
+        if view.approved and (lineage := self.has_lineage.latest_ready) is not None and lineage.value:
             yield ui.routed_action(
                 tr(t"build-lineage-action = Design lineage"),
                 LineageScreen.open_detail.custom_id(build_id=view.id),
                 key="lineage",
             )
-        if BUILD_SUBMISSION_CREATE in self.grants:
+
+    def variation(self, view: build.View) -> Iterator[ui.semantic.RoutedAction]:
+        if view.approved and BUILD_SUBMISSION_CREATE in self.grants:
             yield ui.routed_action(
                 tr(t"build-variation-action = Start a variation"),
                 start_variation.custom_id(build_id=view.id),

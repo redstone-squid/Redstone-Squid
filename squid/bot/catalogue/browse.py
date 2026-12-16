@@ -10,7 +10,7 @@ import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE, build
-from squid.bot.catalogue.build_feedback import feedback_actions
+from squid.bot.catalogue.build_feedback import report_action, versions_action
 from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.catalogue.build_records import BuildRecordsScreen
 from squid.bot.catalogue.build_review import BuildReview
@@ -168,35 +168,6 @@ def _catalogue_actions(view: build.View) -> Iterator[build.Action]:
     )
 
 
-# Plugins contribute in install order, so the card decides where each action goes. Reading actions
-# lead, review decisions come before secondary tools, and Report stays last. Unlisted keys follow.
-_ACTION_ORDER = {
-    key: index
-    for index, key in enumerate(
-        (
-            "schematic-tools",
-            "records",
-            "save",
-            "similar",
-            "approve",
-            "reject",
-            "impact",
-            "edit",
-            "versions",
-            "lineage",
-            "variation",
-            "view-web",
-            "report",
-        )
-    )
-}
-
-
-def _ordered(groups: Sequence[build.ActionGroup], view: build.View) -> list[build.Action]:
-    actions = [action for group in groups for action in group(view)]
-    return sorted(actions, key=lambda action: _ACTION_ORDER.get(action.key, len(_ACTION_ORDER)))
-
-
 class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
     """Show one build and refresh its card when the build topic changes.
 
@@ -235,14 +206,15 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
         self.review = partial(
             BuildReview, EditController(client, actor, self._refresh_review), grants, actor_account_id
         )
-        self.contribute(build.shortcuts, _catalogue_actions)
+        self.contribute(build.reading, _catalogue_actions)
         self.install(
             partial(BuildSchematics, build_id, client=client, grants=grants, personal=personal),
             partial(BuildLineage, self.projection, client=client, grants=grants),
             self.review,
         )
-        self.contribute(build.actions, feedback_actions)
-        self.contribute(build.actions, self._web_link)
+        self.contribute(build.related, versions_action)
+        self.contribute(build.related, self._web_link)
+        self.contribute(build.flags, report_action)
 
     @ui.resource(pending=ui.resources.PendingMode.ATOMIC)
     async def projection(self) -> build.View | None:
@@ -277,7 +249,7 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
         nodes: list[AppNode] = [view.card]
         if view.build.credits:
             nodes.append(credit_choices(view.build.credits, view.owners))
-        actions = _ordered(ui.use(build.shortcuts), view)
+        actions = self._actions(build.main_row, view)
         if view.approved:
             actions.append(
                 ui.action(
@@ -287,12 +259,16 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
                 )
             )
         if not view.approved or self._more_actions:
-            actions.extend(_ordered(ui.use(build.actions), view))
+            actions.extend(self._actions(build.more, view))
         if actions:
             nodes.append(ui.actions(*actions, key="build-actions", overflow=ui.semantic.ControlOverflow.WRAP))
         nodes.extend(review.edits.controls())
         nodes.extend(content for section in ui.use(build.sections) if (content := section(view)) is not None)
         return nodes
+
+    @staticmethod
+    def _actions(points: Sequence[ui.ExtensionPoint[build.ActionGroup]], view: build.View) -> list[build.Action]:
+        return [action for point in points for group in ui.use(point) for action in group(view)]
 
     async def _toggle_actions(self, _event: ui.PressEvent[AppRequest]) -> None:
         self._more_actions = not self._more_actions

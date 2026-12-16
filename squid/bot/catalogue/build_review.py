@@ -38,9 +38,10 @@ class BuildReview(ui.Reactive):
         self.edits = edits
         self.grants = grants
         self.actor_account_id = actor_account_id
-        ui.contribute(build.actions, self.actions)
+        ui.contribute(build.review, self.decisions)
+        ui.contribute(build.manage, self.edit)
 
-    def actions(self, view: build.View) -> Iterator[build.Action]:
+    def edit(self, view: build.View) -> Iterator[build.Action]:
         access = view.build.edit_access(self.actor_account_id, may_edit_any=BUILD_SUBMISSION_EDIT in self.grants)
         if access is not EditAccess.NONE:
             yield ui.routed_action(
@@ -48,6 +49,8 @@ class BuildReview(ui.Reactive):
                 build_controls.edit_build.custom_id(build_id=view.id),
                 key="edit",
             )
+
+    def decisions(self, view: build.View) -> Iterator[build.Action]:
         if view.build.submission_status is not BuildStatus.PENDING:
             return
         if BUILD_SUBMISSION_APPROVE in self.grants:

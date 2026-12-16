@@ -30,19 +30,22 @@ type Acting = Callable[[], Awaitable[BotApplication]]
 """Open the application acting as the screen's opener."""
 
 
-def feedback_actions(view: build.View) -> Iterator[ui.semantic.RoutedAction]:
-    if not view.approved:
-        return
-    yield ui.routed_action(
-        tr(t"build-post-versions = Versions"),
-        BuildVersionsScreen.open.custom_id(build_id=view.id),
-        key="versions",
-    )
-    yield ui.routed_action(
-        tr(t"build-post-report = Report"),
-        BuildReportScreen.open.custom_id(build_id=view.id),
-        key="report",
-    )
+def versions_action(view: build.View) -> Iterator[ui.semantic.RoutedAction]:
+    if view.approved:
+        yield ui.routed_action(
+            tr(t"build-post-versions = Versions"),
+            BuildVersionsScreen.open.custom_id(build_id=view.id),
+            key="versions",
+        )
+
+
+def report_action(view: build.View) -> Iterator[ui.semantic.RoutedAction]:
+    if view.approved:
+        yield ui.routed_action(
+            tr(t"build-post-report = Report"),
+            BuildReportScreen.open.custom_id(build_id=view.id),
+            key="report",
+        )
 
 
 def _acting(request: AppRequest) -> Acting:
