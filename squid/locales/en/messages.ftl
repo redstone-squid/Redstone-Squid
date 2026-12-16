@@ -640,6 +640,16 @@ accounts-verification-attempts-exceeded = Too many incorrect verification codes.
 
 accounts-verification-code-invalid = The verification code is invalid or expired.
 
+add-cancel = Cancel
+
+add-no-matches = Nothing matches { $value }.
+
+add-no-target = Nothing open in this channel takes additions. Open a draft or build editor first.
+
+add-pick = Select a match to add it
+
+add-target-gone = That screen closed. Run the command again.
+
 admin-build-spreadsheet = Build spreadsheet
 
 admin-message-queued = Message selected. Run { $paste } in the destination channel to move it.
@@ -1560,6 +1570,8 @@ build-duration-seconds = { NUMBER($seconds, maximumFractionDigits: 2) } s
 
 build-edit-add-range = Add release or range
 
+build-edit-add-target = Build #{ $build_id }
+
 build-edit-comment = Public edit comment (optional)
 
 build-edit-editions = Editions
@@ -1628,12 +1640,6 @@ build-edit-include-exclude = Include or exclude
 
 build-edit-last-release = Ending release (for a closed range)
 
-build-edit-pattern-added = Added { $pattern } to build #{ $build_id }.
-
-build-edit-pattern-edition = This pattern does not apply to the selected Minecraft edition.
-
-build-edit-pattern-present = Build #{ $build_id } already has { $pattern }.
-
 build-edit-release-between = Between releases
 
 build-edit-release-exact = Exact release
@@ -1647,12 +1653,6 @@ build-edit-release-unknown = Release unknown
 build-edit-remove-range = Remove release or range…
 
 build-edit-review-queued = Submitted for review as vote #{ $vote_id }.
-
-build-edit-search-patterns = Search patterns
-
-build-edit-search-target = Build #{ $build_id } patterns
-
-build-edit-search-unavailable = Return to the editor before adding a pattern.
 
 build-edit-submit-for-review = Submit for review
 
@@ -2088,6 +2088,18 @@ command-account-help = Manage your profile, linked accounts, and build credits
 
 command-account-name = account
 
+command-add-help = Add something to the screen you have open, such as a pattern to a draft.
+
+command-add-name = add
+
+command-add-target-help = Which open screen to add to. Leave empty for the latest.
+
+command-add-target-name = to
+
+command-add-value-help = What to add. Pick a suggestion or type a name.
+
+command-add-value-name = value
+
 command-archive-message-name = Archive Message
 
 command-bug-help = Report a bug with the bot. Your message will be public.
@@ -2378,10 +2390,6 @@ command-search-scope-name = scope
 
 command-search-sort-name = sort
 
-command-search-target-help = An open editor to add the result to. Leave empty for the latest.
-
-command-search-target-name = to
-
 command-server-settings-help = Configure this server
 
 command-server-settings-name = server-settings
@@ -2467,16 +2475,6 @@ context-follow-creator = Follow creator
 context-follow-record = Follow record
 
 context-follow-saved = Following. Manage your follows in /notifications.
-
-contextual-search-cancel = Cancel search
-
-contextual-search-empty = No matches. Try another query with { $command }.
-
-contextual-search-expired = This search ended. Use Search in the editor to start again.
-
-contextual-search-pick = Select a match to add it
-
-contextual-search-prompt = Use { $command } here within two minutes. Leave { $scope } empty.
 
 core-account-required-action = A linked account is required for this action.
 
@@ -2695,6 +2693,10 @@ discord-indexing-manage = Manage automatic indexing
 discord-indexing-off = Automatic indexing is off.
 
 discord-indexing-on = Automatic indexing is on.
+
+draft-add-target = Draft { $name }
+
+draft-add-target-untitled = Your build draft
 
 draft-check-bounds = Schematic X x Y x Z · { $dimensions } · { $count } non-air blocks
 
@@ -3011,6 +3013,18 @@ edit-history-failed = The edit could not be reversed.
 edit-history-stale = The available edits changed. Please try again.
 
 edit-history-uncertain = The saved result needs checking. Refresh before editing again.
+
+editor-add-field-gone = { $target } no longer asks for { $label }.
+
+editor-add-new-name = { $name } (new name in { $field_label })
+
+editor-add-not-a-choice = { $label } isn't a choice for { $target }.
+
+editor-add-present = { $target } already has { $label }.
+
+editor-add-unavailable = { $target } isn't open for editing right now.
+
+editor-added = Added { $label } to { $target }.
 
 editor-detail-closed = Done. You can dismiss this message.
 

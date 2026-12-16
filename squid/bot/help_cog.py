@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, Protocol, Self, cast, override
 
 import discord
 from discord import app_commands
+from discord.abc import Snowflake
 from discord.ext import commands
 from discord.ext.commands import Cog as DiscordCog
 from discord.ext.commands import Command, Group
@@ -25,7 +26,7 @@ if TYPE_CHECKING:
     import squid.bot.app
 
 DIRECTORY_CATEGORIES: tuple[tuple[Any, frozenset[str]], ...] = (
-    (tr(t"help-build = Build"), frozenset({"build"})),
+    (tr(t"help-build = Build"), frozenset({"add", "build"})),
     (
         tr(t"help-discover = Discover"),
         frozenset({"creator", "daily", "random", "records", "search", "specialists", "tags"}),
@@ -107,10 +108,10 @@ class HelpScreen(Screen):
     _path: tuple[str, ...] = ui.state(())
 
     def __init__(
-        self, bot: HelpClient, commands_: Sequence[AnyCommand], command: str | None, *, guild_id: int | None = None
+        self, bot: HelpClient, commands_: Sequence[AnyCommand], command: str | None, *, guild: Snowflake | None = None
     ) -> None:
         self._bot = bot
-        self._guild_id = guild_id
+        self._guild = guild
         self._commands = tuple(_public_commands(commands_))
         self._path = (command,) if command is not None else ()
         self._browser = widgets.Browser(
@@ -135,7 +136,7 @@ class HelpScreen(Screen):
         """Mention a slash command so the reader can run it, or show other commands' names as code."""
         app_command = getattr(command, "app_command", command)
         if isinstance(app_command, app_commands.Command):
-            return self._bot.tree.mention(app_command, guild_id=self._guild_id)
+            return self._bot.tree.mention(app_command, guild=self._guild)
         return inline_code(f"/{command.qualified_name}")
 
     def _detail(self, command: AnyCommand) -> ui.LayoutNode[ComponentsV2Target, Request]:
@@ -251,8 +252,7 @@ class HelpCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         """Show a grouped command directory or focused command details."""
         if user_install_only(request.interaction):
             await request.defer("private")
-        guild_id = None if request.guild is None else request.guild.id
-        return HelpScreen(self.bot, self._all_commands(request.interaction), command, guild_id=guild_id)
+        return HelpScreen(self.bot, self._all_commands(request.interaction), command, guild=request.guild)
 
     def _all_commands(self, interaction: discord.Interaction[BotT] | None = None) -> list[AnyCommand]:
         """Combine loaded prefix and app commands, preferring prefix entries for duplicate names.

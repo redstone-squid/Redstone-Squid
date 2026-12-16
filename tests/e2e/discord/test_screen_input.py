@@ -1,4 +1,4 @@
-"""Search the catalogue for an open editor through /search."""
+"""Add catalogue choices and credits to an open editor through /add."""
 
 from typing import override
 
@@ -6,7 +6,7 @@ from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.actors import Actor
 from squid.core.builds.application import BuildService
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.form import FormManifest, build_edit_manifest
+from squid.core.builds.form import ChoiceOption, FormManifest, build_edit_manifest
 from squid.core.builds.models import Build, Door
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionUnitOfWork
@@ -41,7 +41,8 @@ class EditForms(SubmissionFormService):
 
     @override
     async def options(self, source: str, category: str, *, locale: str | None) -> FormOptionSet:
-        return FormOptionSet(source, category, 1, ())
+        patterns = (ChoiceOption("full_lamp", "Full Lamp"), ChoiceOption("regular", "Regular"))
+        return FormOptionSet(source, category, 1, patterns if source == "approved_patterns" else ())
 
 
 class Allowed(PermissionService):
@@ -61,19 +62,18 @@ class Allowed(PermissionService):
         )
 
 
-async def test_a_pattern_picked_in_search_autocomplete_joins_the_open_editor() -> None:
+async def test_add_puts_patterns_and_credits_in_the_open_editor() -> None:
     accounts = FakeAccountRepository()
-    patterns = SuggestionSource(
-        id="approved_patterns",
-        provider=StaticProvider.labelled([("full_lamp", "Full Lamp"), ("regular", "Regular")]),
-        kind=SourceKind.ENUMERABLE,
+    creators = SuggestionSource(
+        id="creators", provider=StaticProvider.labelled([("alice", "Alice")]), kind=SourceKind.ENUMERABLE
     )
+    profiles = SuggestionSource(id="creator_profiles", provider=StaticProvider.labelled([]), kind=SourceKind.ENUMERABLE)
     application = bot_application(
         accounts=InMemoryAccountService(accounts),
         builds=OneBuild(Door(id=1, submission_status=BuildStatus.PENDING, submitter_account_id=7)),
         submission_forms=EditForms(),
         permissions=Allowed(),
-        suggestions=SuggestionService(SuggestionRegistry.of((patterns,)), actor=TEST_WORKER.effective),
+        suggestions=SuggestionService(SuggestionRegistry.of((creators, profiles)), actor=TEST_WORKER.effective),
     )
     async with command_environment("squid.bot.submission.cog", "squid.bot.navigation.cog", application=application) as (
         _,
@@ -86,22 +86,23 @@ async def test_a_pattern_picked_in_search_autocomplete_joins_the_open_editor() -
         opened = await author.slash(channel, "open", address="/builds/1/edit")
         assert opened.response is not None
         editor = opened.response
-        assert not any("Full Lamp" in line for line in displayed_text(editor.message))
-        hint = await author.click(editor.message, label="Search patterns")
-        assert hint.response is not None
-        assert any("</search:" in line for line in displayed_text(hint.response.message))
 
-        choices = await author.autocomplete(channel, "search", "query", "lamp")
-        assert [choice["name"] for choice in choices] == ["Full Lamp → Build #1 patterns"]
-        picked = await author.slash(channel, "search", query=choices[0]["value"])
+        choices = await author.autocomplete(channel, "add", "value", "lamp")
+        assert choices[0]["name"].startswith("Full Lamp (")
+        assert choices[0]["name"].endswith(" → Build #1")
+        picked = await author.slash(channel, "add", value=choices[0]["value"])
         assert picked.response is not None
-        assert any("Added Full Lamp to build #1." in line for line in displayed_text(picked.response.message))
-        assert any("Full Lamp" in line for line in displayed_text(editor.message))
+        assert "Added Full Lamp to Build #1." in displayed_text(picked.response.message)
 
-        typed = await author.slash(channel, "search", query="regular")
+        typed = await author.slash(channel, "add", value="Alice")
         assert typed.response is not None
-        assert "## Build #1 patterns" in displayed_text(typed.response.message)
-        chosen = await author.select(typed.response.message, ["0"])
+        assert "Added Alice to Build #1." in displayed_text(typed.response.message)
+
+        several = await author.slash(channel, "add", value="regular")
+        assert several.response is not None
+        assert "## Build #1" in displayed_text(several.response.message)
+        chosen = await author.select(several.response.message, ["0"])
         assert chosen.followups
-        assert any("Added Regular to build #1." in line for line in displayed_text(chosen.followups[-1].message))
-        assert any("Regular" in line for line in displayed_text(editor.message))
+        assert "Added Regular to Build #1." in displayed_text(chosen.followups[-1].message)
+        assert any("Full Lamp" in line and "Regular" in line for line in displayed_text(editor.message))
+        assert any("Alice" in line for line in displayed_text(editor.message))

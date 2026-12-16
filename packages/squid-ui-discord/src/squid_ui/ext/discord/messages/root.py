@@ -305,6 +305,11 @@ class MessageRoot[
         return self._presenter.publication.first.handle
 
     @property
+    def active_at(self) -> float:
+        """When this mount was last sent or accepted a press, by its `clock`."""
+        return self._presenter.delivery.active
+
+    @property
     def address(self) -> MessageAddress | None:
         """Where this mount's message is, once it has one. Read `handle` to write to it."""
         return self._presenter.delivery.address

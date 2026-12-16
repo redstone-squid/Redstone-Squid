@@ -10,9 +10,12 @@ from dataclasses import dataclass
 from functools import partial
 
 import squid_ui as ui
+import squid_ui.ext.discord as sd
+from squid.bot.navigation.screen_input import ADD
+from squid.bot.submission.ui.additions import Addition, EditorAdditions
 from squid.bot.submission.ui.sections import AnswerWorkspace, SectionEditorScreen, modal_chunks, present_chunk_form
 from squid.core.i18n import tr
-from squid_ui.ext.discord import PressEvent, Screen, ScreenNode, ScreenResultEvent
+from squid_ui.ext.discord import PressEvent, Request, Screen, ScreenNode, ScreenResultEvent
 
 
 @dataclass(frozen=True)
@@ -24,12 +27,37 @@ class EditorSection:
 
 
 class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](Screen[ResultT]):
-    """Keep all sections visible while editing one section at a time."""
+    """Keep all sections visible while editing one section at a time.
+
+    /add puts catalogue choices and credits into the editor while `takes_additions` holds.
+    """
 
     workspace: WorkspaceT
 
     def __init__(self, workspace: WorkspaceT) -> None:
         self.workspace = workspace
+        self.additions = EditorAdditions(workspace)
+
+    @property
+    def addition_target(self) -> ui.TextLike:
+        """Names this editor in /add suggestions and replies."""
+        raise NotImplementedError
+
+    @property
+    def takes_additions(self) -> bool:
+        return self.workspace.editable
+
+    def command_input(self, command: sd.ScreenCommand) -> sd.CommandInput[Addition] | None:
+        if command is not ADD or not self.takes_additions or not self.additions.fields():
+            return None
+        return sd.CommandInput(self.addition_target, self.additions.suggest, self._add)
+
+    async def _add(self, event: ui.ActionEvent[Request], addition: Addition) -> None:
+        if not self.takes_additions:
+            target = self.addition_target
+            await event.notice(tr(t"editor-add-unavailable = {target} isn't open for editing right now."))
+            return
+        await self.additions.add(event, addition, self.addition_target)
 
     def section_overview(self, sections: Sequence[EditorSection]) -> list[ScreenNode]:
         return [

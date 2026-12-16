@@ -1,11 +1,14 @@
 """An application command tree that can mention its slash commands."""
 
+import logging
 from typing import Any, override
 
 import discord
 from discord import app_commands
 from discord.abc import Snowflake
 from squid_i18n import Text, discord_markup, inline_code
+
+logger = logging.getLogger(__name__)
 
 
 class CommandTree[ClientT: discord.Client](app_commands.CommandTree[ClientT]):
@@ -38,15 +41,32 @@ class CommandTree[ClientT: discord.Client](app_commands.CommandTree[ClientT]):
             command.name: command.id for command in commands if command.type is discord.AppCommandType.chat_input
         }
 
-    def mention(self, command: app_commands.Command[Any, ..., Any], *, guild_id: int | None = None) -> Text:
+    def mention(self, command: app_commands.Command[Any, ..., Any] | str, *, guild: Snowflake | None = None) -> Text:
         """Return text that puts `command` in the reader's message box when clicked.
 
-        A copy synced to `guild_id` wins over the global command. Until the tree knows the
-        command's ID, the text shows the command's name as code.
+        Prefer the command object. A qualified name such as "build submit" suits a module the
+        command's own module imports; an unregistered name logs a warning. A copy synced to
+        `guild` wins over the global command. Until the tree knows the command's ID, the text
+        shows the command's name as code.
         """
-        root = command.root_parent or command
-        for scope in (guild_id, None):
-            identifier = self._command_ids.get(scope, {}).get(root.name)
+        name = command if isinstance(command, str) else command.qualified_name
+        if isinstance(command, str) and not isinstance(self._resolve(command), app_commands.Command):
+            logger.warning("Mentioned an unregistered slash command", extra={"command": command})
+        root = name.split(" ", 1)[0]
+        for scope in (None if guild is None else guild.id, None):
+            identifier = self._command_ids.get(scope, {}).get(root)
             if identifier is not None:
-                return discord_markup(f"</{command.qualified_name}:{identifier}>")
-        return inline_code(f"/{command.qualified_name}")
+                return discord_markup(f"</{name}:{identifier}>")
+        return self.unknown(name)
+
+    @staticmethod
+    def unknown(name: str) -> Text:
+        """How a mention reads before the command's ID is known."""
+        return inline_code(f"/{name}")
+
+    def _resolve(self, name: str) -> object:
+        root, *rest = name.split(" ")
+        command: object = self.get_command(root)
+        for part in rest:
+            command = command.get_command(part) if isinstance(command, app_commands.Group) else None
+        return command

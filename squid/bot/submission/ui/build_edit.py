@@ -24,10 +24,10 @@ from uuid import UUID
 
 import squid_ui as ui
 import squid_ui.ext.discord as sd
-from squid.bot.catalogue.search.contextual import offer_search
 from squid.bot.edit_controller import EditController
 from squid.bot.edit_history import history_controls
 from squid.bot.submission.build_card import CardRenderer
+from squid.bot.submission.ui.additions import Addition
 from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
 from squid.bot.submission.ui.impact import RecordImpact
 from squid.bot.submission.ui.sections import SectionAnswers, form_sections, problem_text
@@ -45,7 +45,6 @@ from squid.core.builds.models import Build
 from squid.core.edits.domain import EditValues, RevisionConflictError
 from squid.core.errors import JSONValue
 from squid.core.records.application.preview import BuildProposal, RecordPreview
-from squid.core.suggestions.domain import Suggestion
 from squid_i18n import Text
 from squid_reactivity.topics import Topic
 from squid_reactivity.transactions import Transaction
@@ -466,14 +465,6 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                     available=has_changes and not self.conflict,
                 )
             )
-            if not self.conflict and self.workspace.section("patterns") is not None:
-                actions.append(
-                    ui.action(
-                        tr(t"build-edit-search-patterns = Search patterns"),
-                        sd.on_press(self._search_patterns),
-                        key="search-patterns",
-                    )
-                )
         actions.append(ui.action(tr(t"draft-editor-preview = Preview"), sd.on_press(self._preview), key="preview"))
         if self.conflict:
             actions.append(
@@ -488,50 +479,21 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             return
         await super()._edit_section(section_id, event)
 
-    async def _search_patterns(self, event: PressEvent[RedstoneSquid]) -> None:
-        if not await self._may_event(event) or self.confirming or self.conflict:
-            return
+    @property
+    @override
+    def addition_target(self) -> TextLike:
         build_id = self._build_id
-        await offer_search(
-            event.context,
-            self,
-            source="approved_patterns",
-            target=tr(t"build-edit-search-target = Build #{build_id} patterns"),
-            context=self._pattern_search_context,
-            accept=self._add_search_pattern,
-        )
+        return tr(t"build-edit-add-target = Build #{build_id}")
 
-    def _pattern_search_context(self) -> dict[str, str]:
-        editions = self.workspace.editions
-        return {"edition": next(iter(editions))} if len(editions) == 1 else {}
+    @property
+    @override
+    def takes_additions(self) -> bool:
+        return super().takes_additions and not self.confirming and not self.conflict
 
-    async def _add_search_pattern(self, event: ui.ActionEvent[Request], match: Suggestion) -> None:
-        if not await self._may_event(event):
-            return
-        ws = self.workspace
-        if self.confirming or self.conflict or ws.section("patterns") is None:
-            await event.notice(tr(t"build-edit-search-unavailable = Return to the editor before adding a pattern."))
-            return
-        current = ws.stored_answers.get("patterns")
-        patterns = current if isinstance(current, list) else []
-        if not ws.editions.allows(match.edition):
-            await event.notice(
-                tr(t"build-edit-pattern-edition = This pattern does not apply to the selected Minecraft edition.")
-            )
-            return
-        pattern = match.label
-        build_id = self._build_id
-        if match.value in patterns:
-            await event.notice(tr(t"build-edit-pattern-present = Build #{build_id} already has {pattern}."))
-            return
-        options = ws.option_sets.get("approved_patterns", ())
-        if all(option.value != match.value for option in options):
-            ws.option_sets = {
-                **ws.option_sets,
-                "approved_patterns": (*options, ChoiceOption(match.value, match.label, edition=match.edition)),
-            }
-        await ws.save_values(event.transaction, {"patterns": [*patterns, match.value]})
-        await event.notice(tr(t"build-edit-pattern-added = Added {pattern} to build #{build_id}."))
+    @override
+    async def _add(self, event: ui.ActionEvent[Request], addition: Addition) -> None:
+        if await self._may_event(event):
+            await super()._add(event, addition)
 
     async def _record_preview(self) -> RecordPreview:
         proposal = BuildProposal(self._build_id, self._base_revision, self.workspace.changes())

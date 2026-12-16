@@ -28,8 +28,7 @@ to investigate a new occurrence.
 ## Autocomplete
 
 - **Search scope.** Select `scope: restrictions` and type `width` in the
-  query field. [Discord](../squid/bot/catalogue/search/contextual.py) uses
-  the presence of a scope to bypass a contextual picker, then passes no
+  query field. [`/search`](../squid/bot/submission/cog.py) passes no
   scope to [the query provider](../squid/core/suggestions/infrastructure/providers/search_query.py).
   Pass the [mapped search scope](../squid/bot/catalogue/search/entry.py)
   in the suggestion context. Patterns and restrictions both use `metadata`.

@@ -133,10 +133,11 @@ reason without interaction authority. Commands can await `screen.wait()` for `Co
 or `Cancelled`; waiting inside an active UI action transaction is rejected.
 
 `screen.act(request, action)` runs an action on an open screen for another interaction, such
-as a slash command. `sd.ScreenCommand` builds on it so a command can deliver what the reader
-picks in autocomplete: a screen calls `offer(...)`, and the command wires the offer's
-autocomplete and `resolve` into its options and handler. `sd.CommandTree.mention(command)`
-gives the text that puts a command in the reader's message box.
+as a slash command. `sd.ScreenCommand` builds on it: a screen that implements
+`command_input(command)` takes the command's value. The command offers suggestions from the
+reader's most recently used such screen in the channel, and delivers the pick through
+`screen.act`. `sd.CommandTree.mention(command)` gives the text that puts a command in the
+reader's message box.
 
 `root.close_reason` and `screen.close_reason` expose an `sd.CloseReason` once message
 closure is accepted, including during the final render. They are `None` while the root

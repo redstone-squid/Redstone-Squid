@@ -17,7 +17,6 @@ from squid.bot.catalogue.build_records import BuildRecordsScreen, HistoryScreen
 from squid.bot.catalogue.discovery import similar_builds
 from squid.bot.catalogue.library import LibraryScreen
 from squid.bot.catalogue.report_inbox import ReportInboxScreen
-from squid.bot.catalogue.search.contextual import SEARCH, SEARCH_SCOPE_NAME, search_autocomplete, search_into_screen
 from squid.bot.catalogue.search.entry import SearchTarget, open_search
 from squid.bot.catalogue.search.results import SearchScreen
 from squid.bot.i18n import to_locale_str
@@ -100,7 +99,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     @discord.app_commands.allowed_installs(guilds=True, users=True)
     @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
-        name=SEARCH.name,
+        name=tr(t"command-search-name = search"),
         description=tr(t"command-search-help = Search builds, records, and tags"),
         options={
             "private": Option(
@@ -110,7 +109,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 ),
             ),
             "scope": Option(
-                name=SEARCH_SCOPE_NAME,
+                name=tr(t"command-search-scope-name = scope"),
                 description=tr(
                     t"build-search-target-types-help = What to look through: records, builds, patterns, restrictions, or all."
                 ),
@@ -140,14 +139,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             "query": Option(
                 name=tr(t"command-search-query-name = query"),
                 description=md_tr(t"build-search-query-help = Search text and filters, e.g. `width:5`."),
-                autocomplete=search_autocomplete,
-            ),
-            "target": Option(
-                name=SEARCH.target,
-                description=tr(
-                    t"command-search-target-help = An open editor to add the result to. Leave empty for the latest."
-                ),
-                autocomplete=SEARCH.target_autocomplete,
+                autocomplete=suggests("search_query"),
             ),
         },
     )
@@ -158,17 +150,10 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         sort: str | None = None,
         mode: SearchModeChoice = SearchModeChoice.keyword,
         private: bool | None = None,
-        target: str | None = None,
         *,
         query: str,
     ) -> BuildBrowseScreen | SearchScreen | None:
         """Search records, builds, patterns, and restrictions using text and field filters."""
-        if (
-            not private
-            and request.interaction is not None
-            and await search_into_screen(request, query, target=target, scoped=scope is not None)
-        ):
-            return None
         interaction = request.interaction
         if interaction is not None and user_install_only(interaction):
             # External apps can only share when both the user and channel allow it.

@@ -672,6 +672,14 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         self.impact = partial(RecordImpact, self.open_tool, self._record_preview)
         self.install(partial(DraftSchematics, workspace), self.impact)
 
+    @property
+    @override
+    def addition_target(self) -> TextLike:
+        name = self.workspace.answers.get("display_name")
+        if isinstance(name, str) and name.strip():
+            return tr(t"draft-add-target = Draft {name}")
+        return tr(t"draft-add-target-untitled = Your build draft")
+
     @classmethod
     async def load(
         cls,

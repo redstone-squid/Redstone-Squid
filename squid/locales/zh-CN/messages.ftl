@@ -25,16 +25,26 @@ admin-synced-commands =
        *[global] 已全局同步 { $count } 个命令。
     }
 admin-synced-the-tree-to = 已同步命令树至 { $synced }/{ $total }。
-build-edit-pattern-added = 已将 { $pattern } 添加到构建 #{ $build_id }。
-
-build-edit-pattern-present = 构建 #{ $build_id } 已有 { $pattern }。
-
-build-edit-search-target = 构建 #{ $build_id } 的图案
-
-command-search-target-help = 要添加结果的已打开编辑器。留空则添加到最新的编辑器。
-
-command-search-target-name = 目标
-
+add-cancel = 取消
+add-no-matches = 没有与 { $value } 匹配的内容。
+add-no-target = 此频道中没有可添加内容的已打开界面。请先打开草稿或构建编辑器。
+add-pick = 选择要添加的匹配项
+add-target-gone = 该界面已关闭。请重新运行命令。
+build-edit-add-target = 构建 #{ $build_id }
+command-add-help = 向已打开的界面添加内容，例如向草稿添加图案。
+command-add-name = 添加
+command-add-target-help = 要添加到哪个已打开的界面。留空则为最近使用的界面。
+command-add-target-name = 目标
+command-add-value-help = 要添加的内容。选择建议或输入名称。
+command-add-value-name = 内容
+draft-add-target = 草稿 { $name }
+draft-add-target-untitled = 你的构建草稿
+editor-add-field-gone = { $target } 不再需要 { $label }。
+editor-add-new-name = { $name }（{ $field_label } 中的新名称）
+editor-add-not-a-choice = { $label } 不是 { $target } 的可选项。
+editor-add-present = { $target } 已有 { $label }。
+editor-add-unavailable = { $target } 当前无法编辑。
+editor-added = 已将 { $label } 添加到 { $target }。
 command-server-settings-help = 配置此服务器
 command-server-settings-name = 服务器设置
 consent-cancel = 取消
@@ -996,7 +1006,6 @@ build-edit-history-save = 保存构建更改
 build-edit-include = 包含
 build-edit-include-exclude = 包括或排除
 build-edit-last-release = 结束释放( 封闭范围)
-build-edit-pattern-edition = 此模式不适用于所选Minecraft版。
 build-edit-release-between = 版本范围
 build-edit-release-exact = 指定版本
 build-edit-release-onward = 从某个版本起
@@ -1004,8 +1013,6 @@ build-edit-release-range = 释放范围
 build-edit-release-unknown = 具体版本未知
 build-edit-remove-range = 删除释放或范围...
 build-edit-review-queued = 以表决结果提交审查{ $vote_id }。
-build-edit-search-patterns = 搜索图案
-build-edit-search-unavailable = 在添加图案前返回编辑器。
 build-edit-submit-for-review = 提交审核
 build-edit-volume = { $value }区块
 build-edit-vote-title = 拟议编辑
@@ -1312,11 +1319,6 @@ consent-value-2 = { $user_mention } (`{ $user_id }`)
 context-follow-creator = 跟随作者
 context-follow-record = 跟踪记录
 context-follow-saved = 如下。请在/notifications中管理您的以下内容。
-contextual-search-cancel = 取消搜索
-contextual-search-empty = 无匹配。 尝试用{ $command }进行另一个查询。
-contextual-search-expired = 搜索结束。 使用编辑器中的搜索重新开始。
-contextual-search-pick = 选择要添加的匹配
-contextual-search-prompt = 在两分钟内使用{ $command }。 离开{ $scope }空。
 core-account-required-action = 这一行动需要有一个链接的账户。
 core-errors-page-cursor-invalid = 页面链接过时
 core-errors-revision-conflict = 项目已更改

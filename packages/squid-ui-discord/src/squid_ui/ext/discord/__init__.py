@@ -137,7 +137,7 @@ from squid_ui.ext.discord.runtime import (
     install,
 )
 from squid_ui.ext.discord.screen import Cancelled, Completed, Screen, ScreenCancelReason, ScreenNode, ScreenResultEvent
-from squid_ui.ext.discord.screen_commands import CommandOffer, ScreenCommand
+from squid_ui.ext.discord.screen_commands import CommandInput, CommandTarget, ScreenCommand, TakesCommandInput
 from squid_ui.ext.discord.session_specs import OpenContext, ScopeKind, SessionSpec
 from squid_ui.ext.discord.sessions import (
     AdmissionSpec,
@@ -180,9 +180,10 @@ __all__ = [
     "ClassicTarget",
     "CloseReason",
     "Cog",
-    "CommandOffer",
+    "CommandInput",
     "CommandPolicy",
     "CommandResult",
+    "CommandTarget",
     "CommandTree",
     "Completed",
     "ComponentsV2Target",
@@ -236,6 +237,7 @@ __all__ = [
     "SessionSpec",
     "StackNavigator",
     "SubmitEvent",
+    "TakesCommandInput",
     "ToggleEvent",
     "Users",
     "access",

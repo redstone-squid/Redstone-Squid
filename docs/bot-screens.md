@@ -11,9 +11,9 @@ To tell readers to run a command, put `bot.tree.mention(MyCog.my_command)` in th
 Discord shows a mention that fills in the command when clicked. Until the bot knows the
 command's ID, which it fetches when ready, the mention shows the name as code.
 
-To let an open screen take a value from a command's autocomplete, as the build editor does
-with `/search`, declare an `sd.ScreenCommand`. See
-[contextual search](../squid/bot/catalogue/search/contextual.py).
+To let `/add` put something in an open screen, implement `command_input(command)` and return
+an `sd.CommandInput` for [`ADD`](../squid/bot/navigation/screen_input.py). The build editors
+take catalogue choices and credits this way.
 
 Register the cog in `setup`. For a new extension, add its module to
 [`EXTENSIONS`](../squid/bot/app.py). Mount [addressable destinations](#addressable-destinations)
