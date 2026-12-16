@@ -14,7 +14,6 @@ api-errors-internal-server-error = 内部服务器错误
 api-errors-invalid-request = 请求无效
 api-errors-service-unavailable = 服务不可用
 api-request-validation-failed = 请求未通过验证。
-access-cancel = 取消
 account-view-cancel = 取消
 account-workspace-cancel = 取消
 admin-build-spreadsheet = 构造电子表格

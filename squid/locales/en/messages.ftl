@@ -54,8 +54,6 @@ access-audit-when = When
 
 access-bulk-assign = Choose multiple recipients
 
-access-cancel = Cancel
-
 access-change-forbidden = You are no longer allowed to change access controls.
 
 access-change-subject = Change member or Discord role

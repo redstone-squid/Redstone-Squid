@@ -12,6 +12,7 @@ import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid.bot.app import RedstoneSquid
 from squid.bot.edit_controller import EditController
+from squid.bot.frame import Confirmation, ScreenFrame
 from squid.bot.lookup import pick
 from squid.bot.ui import tr
 from squid.bot.utils.accounts import get_or_create_discord_account_id
@@ -70,6 +71,8 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 type ActorProvider = Callable[[], Awaitable[Actor]]
 
 _DENIED = tr(t"access-change-forbidden = You are no longer allowed to change access controls.")
+_RULE_GRANTS = (PERM_GRANT_GUILD, PERM_GRANT_GLOBAL)
+_ROLE_GRANTS = (ROLE_DEFINITION_MANAGE_GUILD, ROLE_DEFINITION_MANAGE)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -116,9 +119,6 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
     _target_chosen: bool = ui.state(True)
     _member_id: int | None = ui.state(None)
     _action: str | None = ui.state(None)
-    _decision: (
-        widgets.ComponentDriver[widgets.DecisionState, ComponentsV2Target, Request[Any, RedstoneSquid]] | None
-    ) = ui.state(default=None)
 
     def __init__(
         self,
@@ -145,6 +145,7 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
         self._subject_label = subject_label
         self.grants = grants
         self.edits = EditController(bot, actor, self._refresh)
+        self.confirmation = Confirmation(grants)
 
     async def _admin(self) -> PermissionAdministrationService:
         return (await self.edits.application()).permission_admin
@@ -477,7 +478,7 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
         await self._reset_selection()
 
     async def _reset_selection(self) -> None:
-        self._decision = None
+        self.confirmation.pending = None
         self._action = None
         self._selected_role = None
         self._selected_pattern = None
@@ -493,28 +494,8 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
         return ROLE_DEFINITION_MANAGE_GUILD in self.grants or ROLE_DEFINITION_MANAGE in self.grants
 
     @override
-    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
-        if self._decision is not None:
-            return (self._decision,)
-        return (*self._content, *self.edits.controls())
-
-    def _ask(
-        self,
-        decision: widgets.Decision[ComponentsV2Target, Request[Any, RedstoneSquid]],
-        confirm: Callable[[ActionEvent[RedstoneSquid]], Awaitable[None]],
-    ) -> None:
-        async def decided(
-            event: widgets.TransitionEvent[widgets.DecisionState, Request[Any, RedstoneSquid]], choice: str
-        ) -> None:
-            if self._decision is not pending:
-                await event.source.acknowledge()
-                return
-            self._decision = None
-            if choice == "confirm":
-                await confirm(event.source)
-
-        pending = decision.build_component(on_decide=decided)
-        self._decision = pending
+    def render(self) -> ScreenFrame[Request[Any, RedstoneSquid]]:
+        return ScreenFrame(body=self._content, interrupt=self.confirmation.pending, edits=self.edits, undo=True)
 
     def _review_change(self, review: AccessChange) -> None:
         verb = {
@@ -526,57 +507,43 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
             "unassign": tr(t"access-ui-remove-role = Remove role"),
         }[review.operation]
         where = self._guild_name if review.values.scope_guild_id is not None else "All servers"
-        decision = widgets.Decision[ComponentsV2Target, Request[Any, RedstoneSquid]](
-            (
-                ui.heading(tr(t"access-ui-review-access-change = Review access change")),
-                ui.fields(
-                    ui.field(tr(t"access-ui-change = Change"), verb),
-                    ui.field(tr(t"access-ui-for = For"), review.subject),
-                    ui.field(
-                        tr(t"access-ui-action-or-bot-role = Action or bot role"),
-                        CATALOGUE[review.item].description
-                        if isinstance(review.values, GrantValues) and review.item in CATALOGUE
-                        else review.item,
-                    ),
-                    ui.field(tr(t"access-ui-where = Where"), where),
-                    ui.field(
-                        tr(t"access-ui-reason = Reason"),
-                        review.values.reason or tr(t"access-ui-none-given = None given"),
-                    ),
+        rule = isinstance(review.values, GrantValues)
+        self.confirmation.ask(
+            tr(t"access-ui-review-access-change = Review access change"),
+            ui.fields(
+                ui.field(tr(t"access-ui-change = Change"), verb),
+                ui.field(tr(t"access-ui-for = For"), review.subject),
+                ui.field(
+                    tr(t"access-ui-action-or-bot-role = Action or bot role"),
+                    CATALOGUE[review.item].description if rule and review.item in CATALOGUE else review.item,
                 ),
-                ui.note(
-                    tr(
-                        t"access-ui-removing-a-rule-leaves-any-access-from-other-rules-in-place = Removing a rule leaves any access from other rules in place."
-                    )
-                    if review.operation == "revoke"
-                    else tr(
-                        t"access-ui-bot-wide-rules-can-have-different-outcomes-in-each-server = Bot-wide rules can have different outcomes in each server."
-                    )
-                    if review.values.scope_guild_id is None
-                    else tr(
-                        t"access-ui-this-change-applies-in-the-selected-server = This change applies in the selected server."
-                    )
+                ui.field(tr(t"access-ui-where = Where"), where),
+                ui.field(
+                    tr(t"access-ui-reason = Reason"),
+                    review.values.reason or tr(t"access-ui-none-given = None given"),
                 ),
             ),
-            (
-                widgets.DecisionOption("confirm", verb),
-                widgets.DecisionOption("back", tr(t"access-ui-back = Back")),
+            confirm=verb,
+            on_confirm=partial(self._confirm_change, review),
+            note=tr(
+                t"access-ui-removing-a-rule-leaves-any-access-from-other-rules-in-place = Removing a rule leaves any access from other rules in place."
+            )
+            if review.operation == "revoke"
+            else tr(
+                t"access-ui-bot-wide-rules-can-have-different-outcomes-in-each-server = Bot-wide rules can have different outcomes in each server."
+            )
+            if review.values.scope_guild_id is None
+            else tr(
+                t"access-ui-this-change-applies-in-the-selected-server = This change applies in the selected server."
             ),
+            requires=_RULE_GRANTS if rule else _ROLE_GRANTS,
+            denied=_DENIED,
+            tone=ui.Tone.NEUTRAL,
             key="review",
-            layout=lambda controls: (
-                *controls.prompt,
-                ui.action_row(controls.choose("confirm"), controls.choose("back"), key="review-actions"),
-            ),
         )
-        self._ask(decision, partial(self._confirm_change, review))
 
     async def _confirm_change(self, review: AccessChange, event: ActionEvent[RedstoneSquid]) -> None:
         rule = isinstance(review.values, GrantValues)
-        grants = (
-            (PERM_GRANT_GUILD, PERM_GRANT_GLOBAL) if rule else (ROLE_DEFINITION_MANAGE_GUILD, ROLE_DEFINITION_MANAGE)
-        )
-        if not await self.grants.confirm(event, *grants, denied=_DENIED):
-            return
         guild = self._bot.get_guild(self._guild_id)
         role_id = review.values.discord_role_id
         if guild is None or (role_id is not None and guild.get_role(role_id) is None):
@@ -1036,25 +1003,17 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
 
     async def _delete_selected(self, role: PermissionRole, revision: int, _event: PressEvent[RedstoneSquid]) -> None:
         slug = role.slug
-        decision = widgets.Decision[ComponentsV2Target, Request[Any, RedstoneSquid]](
-            (
-                ui.section(
-                    ui.paragraph(
-                        md_tr(t"access-view-delete-and-its-assignments = Delete **{slug}** and its assignments?")
-                    ),
-                    title=ui.heading(tr(t"access-view-delete-internal-role = Delete internal role")),
-                ),
-                ui.note(tr(t"access-role-delete-warning = Deleting an internal role removes every assignment of it.")),
-            ),
-            (
-                widgets.DecisionOption("confirm", tr(t"access-view-delete-role = Delete role"), ui.Tone.DANGER),
-                widgets.DecisionOption("cancel", tr(t"access-cancel = Cancel")),
-            ),
+        self.confirmation.ask(
+            tr(t"access-view-delete-internal-role = Delete internal role"),
+            md_tr(t"access-view-delete-and-its-assignments = Delete **{slug}** and its assignments?"),
+            confirm=tr(t"access-view-delete-role = Delete role"),
+            on_confirm=partial(self._delete_role, slug, role.id, revision),
+            note=tr(t"access-role-delete-warning = Deleting an internal role removes every assignment of it."),
+            requires=_ROLE_GRANTS,
+            denied=_DENIED,
             key="delete-role",
         )
-        self._ask(decision, partial(self._delete_role, slug, role.id, revision))
 
-    @requires_grant(ROLE_DEFINITION_MANAGE_GUILD, ROLE_DEFINITION_MANAGE, denied=_DENIED)
     async def _delete_role(self, slug: str, identity: int, revision: int, event: ActionEvent[RedstoneSquid]) -> None:
         label = md_tr(t"access-view-deleted-internal-role = Deleted internal role **{slug}**.")
         await self._save(ROLE_DELETE, RoleDeletionValues(role_id=identity), revision, label)
