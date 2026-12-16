@@ -203,7 +203,9 @@ class LinkReservationExpiredError(ValidationError):
     default_title = tr(t"accounts-errors-prompt-expired = Prompt expired")
     default_code = ErrorCode.LINK_RESERVATION_EXPIRED
     default_resource = "verification_code"
-    default_end_user_action = tr(t"accounts-link-restart = Run /account link again with a fresh code from the game.")
+    default_end_user_action = tr(
+        t"accounts-link-restart = Run `/link` in Minecraft for a fresh code, then enter it again."
+    )
 
 
 class VerificationAttemptsExhaustedError(RateLimitedError):

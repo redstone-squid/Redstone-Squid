@@ -574,7 +574,7 @@ accounts-link-minecraft-first = Link a Minecraft account first, then try again.
 
 accounts-link-prompt-expired = The linking prompt expired before you answered it.
 
-accounts-link-restart = Run /account link again with a fresh code from the game.
+accounts-link-restart = Run `/link` in Minecraft for a fresh code, then enter it again.
 
 accounts-link-url-required = Every link needs a URL.
 
