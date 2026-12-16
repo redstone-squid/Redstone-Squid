@@ -24,7 +24,7 @@ def test_compiler_preserves_full_boolean_semantics_with_bound_values() -> None:
     assert "search_documents.search_vector @@ CAST" in sql
     assert "search_values.term_vector @@ CAST" in sql
     assert "NOT" in sql
-    assert {"('door')", "approved", "'slow' <-> 'door'"}.issubset(set(parameters.values()))
+    assert {"('door')", "approved", "'slow' <1> 'door'"}.issubset(set(parameters.values()))
     assert "slow" not in sql
 
 
@@ -44,7 +44,7 @@ def test_compiler_treats_injection_text_as_a_bound_value() -> None:
     sql, parameters = _compile(f'title:"{value}"')
 
     assert "DROP TABLE" not in sql
-    assert "'door' <-> 'drop' <-> 'table' <-> 'builds'" in parameters.values()
+    assert "'door' <1> 'drop' <1> 'table' <1> 'builds'" in parameters.values()
 
 
 def test_explicit_status_cannot_override_confirmed_visibility_default() -> None:

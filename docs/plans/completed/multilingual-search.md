@@ -25,7 +25,7 @@ come from indexed translations and aliases. There is no automatic transliteratio
   preserve kana voicing and Hangul syllables, and keep original source offsets.
   Treat dimensions, versions and tick counts as units. Digits prevent fuzzy matches.
 - Index Han, kana and Hangul as individual graphemes and adjacent pairs in PostgreSQL.
-  For `活塞门`, look up both `活塞` and `塞门`, then verify the sequence in one value.
+  For `活塞门`, require `活塞` and `塞门` at consecutive positions in one value.
   This rejects `活塞式塞门`. A single character uses its own posting. Each contiguous
   run counts as one clue. A space lets the user search for two independent runs.
 - For ordinary words, [look up](../../../squid/core/search/infrastructure/vocabulary.py)

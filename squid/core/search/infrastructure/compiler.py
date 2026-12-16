@@ -8,6 +8,7 @@ spellings, so `NOT slime` excludes only what was typed.
 """
 
 from decimal import Decimal
+from itertools import pairwise
 from re import fullmatch
 from typing import cast
 
@@ -224,13 +225,15 @@ def _text_predicate(
 def clue_query(value: str, expansion: TermExpansion, *, phrase: bool = False) -> ColumnElement[object]:
     analysis = analyze(value)
     cjk = any(is_cjk(term) for term in analysis.terms)
-    if cjk:
-        # Pairs narrow the GIN lookup. A run can still be scattered across
-        # different titles or holders, so verify it against one stored value.
-        keys = {pair for _, pair in analysis.pairs} or set(analysis.terms)
-        source = " & ".join(f"'{key}'" for key in sorted(keys))
-    elif phrase:
-        source = " <-> ".join(f"'{term}'" for term in analysis.terms)
+    if cjk or phrase:
+        # A pair sits at the position of its first character, so overlapping pairs at
+        # consecutive positions spell the run. Positions skip one between values, so
+        # the words cannot be scattered across different titles or holders.
+        paired = {index for start, _ in analysis.pairs for index in (start, start + 1)}
+        keys = sorted((*analysis.pairs, *((i, term) for i, term in enumerate(analysis.terms) if i not in paired)))
+        source = f"'{keys[0][1]}'"
+        for (previous, _), (position, key) in pairwise(keys):
+            source += f" <{position - previous}> '{key}'"
     else:
         source = "(" + " | ".join(f"'{match}'" for match in sorted(expansion.matches(value))) + ")"
     return sql_cast(source, TSQUERY)
@@ -248,15 +251,16 @@ def clue_lookup(word: str, expansion: TermExpansion) -> ColumnElement[bool]:
 
 def _contains(value: str, expansion: TermExpansion, field: str | None, *, phrase: bool = False) -> ColumnElement[bool]:
     analysis = analyze(value)
-    cjk = any(is_cjk(term) for term in analysis.terms)
     query = clue_query(value, expansion, phrase=phrase)
+    # Positions do not record where punctuation or a space separates two CJK runs.
+    separated_runs = "  " in analysis.unit_sequence
     if field is not None:
         conditions: list[ColumnElement[bool]] = [SearchValue.term_vector.bool_op("@@")(query)]
-        if cjk:
+        if separated_runs:
             conditions.append(func.strpos(SearchValue.unit_sequence, analysis.unit_sequence) > 0)
         return _values(field, *conditions).exists()
     lookup = SearchDocument.search_vector.bool_op("@@")(query)
-    if not cjk or len(analysis.terms) == 1:
+    if not separated_runs:
         return lookup
     occurrence = (
         select(SearchValue.document_id)
