@@ -148,11 +148,6 @@ def notices(event: ui.ActionEventView) -> list[ui.TextLike]:
     return cast(TextResponder, event.responder).texts
 
 
-class TransitionSource:
-    def __init__(self, source: ui.ActionEventView) -> None:
-        self.source = source
-
-
 class LinkAccountService(InMemoryAccountService):
     def __init__(self) -> None:
         super().__init__()
@@ -387,10 +382,9 @@ async def test_merge_requires_the_workspace_decision() -> None:
     await workspace._request_merge(submit)
 
     assert accounts.completed == []
-    assert workspace._merge_decision is not None
+    assert workspace.confirmation.pending is not None
     workspace._rebuild = no_refresh  # type: ignore[method-assign]
-    source = notice_source()
-    await workspace._finish_merge(cast(Any, TransitionSource(source)), "confirm")
+    await workspace._merge("merge-me", notice_source())
     assert accounts.completed == [(ACCOUNT_ID, "merge-me")]
 
 

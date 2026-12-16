@@ -430,8 +430,6 @@ account-workspace-account = Account
 
 account-workspace-accounts = Accounts
 
-account-workspace-cancel = Cancel
-
 account-workspace-claim-an-older-creator-name = Claim an older creator name
 
 account-workspace-claim-creator-credit = Enter a name manually
@@ -449,8 +447,6 @@ account-workspace-discord-member = Discord member
 account-workspace-in-game-link-code = In-game link code
 
 account-workspace-link-minecraft-account = Link Minecraft account
-
-account-workspace-loading-account = Loading account.
 
 account-workspace-merge-accounts = Merge accounts
 

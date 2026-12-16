@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
+from functools import partial
 from typing import Any, Literal, Self, cast, override
 
 import anyio
@@ -16,6 +17,7 @@ from squid.bot.accounts.overview import AccountOverview, LinkConfirmationAnswer,
 from squid.bot.accounts.presentation import link_message, refresh_message
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
+from squid.bot.frame import Confirmation, ScreenFrame
 from squid.bot.lookup import pick
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.indexing import open_indexing_settings
@@ -54,10 +56,6 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
     _pending_focus: AccountTab | None = ui.state(None)
     _overview: AccountOverview | None = ui.state(None, opaque=True)
     _tabs: widgets.Tabs[ComponentsV2Target, AppRequest] | None = ui.state(None, opaque=True)
-    _merge_code: str | None = ui.state(None)
-    _merge_decision: widgets.ComponentDriver[widgets.DecisionState, ComponentsV2Target, AppRequest] | None = ui.state(
-        None, opaque=True
-    )
 
     def __init__(
         self,
@@ -77,6 +75,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         self._account = account
         self._request_link_confirmation = request_link_confirmation
         self.grants = grants
+        self.confirmation = Confirmation(grants)
 
     @classmethod
     async def create(cls, request: AppRequest) -> Self:
@@ -165,8 +164,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
             self._pending_focus = target
         else:
             self._tabs.focus(target)
-        self._merge_code = None
-        self._merge_decision = None
+        self.confirmation.pending = None
 
     @override
     async def on_load(self) -> None:
@@ -222,17 +220,13 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         if self._pending_focus is not None:
             previous = widgets.TabsState(self._pending_focus)
             self._pending_focus = None
-        self._tabs = widgets.Tabs(
-            tabs, initial_state=previous, key="account-tabs", title=tr(t"account-workspace-account = Account")
-        )
+        self._tabs = widgets.Tabs(tabs, initial_state=previous, key="account-tabs")
 
     @override
-    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
-        if self._merge_code is not None and self._merge_decision is not None:
-            return (self._merge_decision,)
-        if self._tabs is None:
-            return (ui.status(tr(t"account-workspace-loading-account = Loading account.")),)
-        return (self._tabs,)
+    def render(self) -> ScreenFrame[AppRequest]:
+        return ScreenFrame(
+            title=tr(t"account-workspace-account = Account"), body=self._tabs, interrupt=self.confirmation.pending
+        )
 
     def _privacy_control(self) -> ui.semantic.Action[Request]:
         return ui.action(
@@ -532,36 +526,22 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         aliases = len(preview.alias_names)
         identities = preview.identity_count
         builds = preview.build_count
-        self._merge_code = code
-        self._merge_decision = widgets.Decision[ComponentsV2Target, AppRequest](
+        merge = tr(t"account-workspace-merge-accounts = Merge accounts")
+        self.confirmation.ask(
+            merge,
             md_tr(
                 t"account-merge-transfer-preview = Move {aliases} creator "
                 t"names, {identities} identities, and {builds} build credits here? This cannot be undone.",
             ),
-            (
-                widgets.DecisionOption(
-                    "confirm", tr(t"account-workspace-merge-accounts = Merge accounts"), ui.Tone.DANGER
-                ),
-                widgets.DecisionOption("cancel", tr(t"account-workspace-cancel = Cancel")),
-            ),
+            confirm=merge,
+            on_confirm=partial(self._merge, code),
             key="merge-account",
-        ).build_component(on_decide=self._finish_merge)
-
-    async def _finish_merge(
-        self, event: widgets.TransitionEvent[widgets.DecisionState, AppRequest], choice: str
-    ) -> None:
-        code = self._merge_code
-        if code is None or choice == "cancel":
-            self._merge_code = None
-            self._merge_decision = None
-            return
-        result = await self._client.application_for(await self._edit_actor()).accounts.complete_merge(code)
-        self._merge_code = None
-        self._merge_decision = None
-        await self._rebuild(changed_account_id=result.surviving_account_id)
-        await event.source.notice(
-            tr(t"account-merge-complete = The other account's creator page now redirects to yours.")
         )
+
+    async def _merge(self, code: str, event: ActionEvent) -> None:
+        result = await self._client.application_for(await self._edit_actor()).accounts.complete_merge(code)
+        await self._rebuild(changed_account_id=result.surviving_account_id)
+        await event.notice(tr(t"account-merge-complete = The other account's creator page now redirects to yours."))
 
     def _account_id(self) -> int:
         account = self._account
