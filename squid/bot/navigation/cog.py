@@ -1,46 +1,108 @@
 """Open screens by address, and add to the screen you have open."""
 
+import logging
 from typing import TYPE_CHECKING, Self
+from uuid import UUID
+
+import anyio
+from discord import app_commands
 
 import squid_ui.ext.discord as sd
+from squid.bot.accounts.creator_page import CreatorPage
+from squid.bot.accounts.portfolio import Specialists
+from squid.bot.accounts.workspace import AccountWorkspace
+from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.navigation.screen_input import ADD, add_to_screen
+from squid.bot.settings.personal import PersonalSettings, open_server_settings
+from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
 from squid.bot.ui import text_node
+from squid.bot.utils.autocomplete import (
+    AUTOCOMPLETE_CHOICE_LIMIT,
+    CHOICE_NAME_LIMIT,
+    RESPONSE_BUDGET_SECONDS,
+    BotInteraction,
+    suggest,
+)
 from squid.core.i18n import tr
+from squid.core.suggestions.application import Candidate, rank
+from squid_i18n import resolve_text
 from squid_ui.ext.discord import Cog, CommandResult, Option, Request, Response
 from squid_ui.routing import InvalidAddress
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
 
+logger = logging.getLogger(__name__)
+
+_DESTINATIONS = (
+    (tr(t"open-account = Your account"), AccountWorkspace.open_account.address()),
+    (tr(t"open-drafts = Your drafts"), SavedDraftsScreen.open_drafts.address()),
+    (tr(t"open-builds = Browse builds"), BuildBrowseScreen.open_index.address()),
+    (tr(t"open-settings = Your settings"), PersonalSettings.open.address()),
+    (tr(t"open-specialists = Specialists"), Specialists.open.address()),
+)
+_SERVER_SETTINGS = (tr(t"open-server-settings = Server settings"), open_server_settings.address())
+
+
+async def destination_choices(interaction: BotInteraction, current: str) -> list[app_commands.Choice[str]]:
+    """Main screens matching `current`, then builds and creators by name."""
+    localization = (await sd.request(interaction)).localization
+    destinations = (*_DESTINATIONS, _SERVER_SETTINGS) if interaction.guild_id is not None else _DESTINATIONS
+    candidates = [
+        Candidate.create(address, resolve_text(label, localization).plain()) for label, address in destinations
+    ]
+    choices = [(match.label, match.value) for match in rank(current, candidates, limit=AUTOCOMPLETE_CHOICE_LIMIT)]
+    if current.strip():
+        registry = interaction.client.current_application().suggestions.registry
+        try:
+            with anyio.move_on_after(RESPONSE_BUDGET_SECONDS):
+                builds = await suggest(interaction, registry.resolve("builds"), current, {})
+                choices += [
+                    (m.label, BuildBrowseScreen.open_detail.address(build_id=int(m.value))) for m in builds.items
+                ]
+                creators = await suggest(interaction, registry.resolve("creator_profiles"), current, {})
+                choices += [(m.label, CreatorPage.open.address(public_id=UUID(m.value))) for m in creators.items]
+        except Exception:
+            logger.exception("Destination autocomplete failed", extra={"current": current})
+    return [
+        app_commands.Choice(name=label[:CHOICE_NAME_LIMIT], value=address)
+        for label, address in choices[:AUTOCOMPLETE_CHOICE_LIMIT]
+    ]
+
 
 class NavigationCommands(Cog):
     @sd.command(
         name=tr(t"command-open-name = open"),
-        description=tr(t"command-open-help = Open a screen address, such as /builds/123 or /account."),
+        description=tr(t"command-open-help = Open a screen, such as your drafts or a build by name."),
         defer="private",
         options={
             "address": Option(
                 name=tr(t"command-open-address-name = address"),
-                description=tr(t"command-open-address-help = A screen address, such as /builds/123."),
+                description=tr(
+                    t"command-open-address-help = A screen or build name, or an address such as /builds/123."
+                ),
+                autocomplete=destination_choices,
             )
         },
     )
     async def open_screen(self, request: Request[Self, RedstoneSquid], address: str) -> CommandResult:
         address = address.strip()
-        if not address.startswith("/"):
-            address = f"/{address}"
         router = request.client.ui_router
         try:
-            match = router.resolve(address)
+            match = router.resolve(address if address.startswith("/") else f"/{address}")
         except InvalidAddress:
-            return Response(
-                text_node(
-                    tr(
-                        t"navigation-invalid-address = That screen address is invalid. Try /builds, /drafts, or /account."
-                    )
-                ),
-                audience="personal",
-            )
+            # A typed name opens its best match, as if the reader had picked it.
+            best = None if request.interaction is None else await destination_choices(request.interaction, address)
+            if not best:
+                return Response(
+                    text_node(
+                        tr(
+                            t"navigation-invalid-address = Nothing matches that. Try a build name, /builds, or /account."
+                        )
+                    ),
+                    audience="personal",
+                )
+            match = router.resolve(best[0].value)
         return await router.dispatch(request, match)
 
     @sd.command(

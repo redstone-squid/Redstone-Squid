@@ -2296,11 +2296,11 @@ command-merge-name = merge
 
 command-notifications-name = notifications
 
-command-open-address-help = A screen address, such as /builds/123.
+command-open-address-help = A screen or build name, or an address such as /builds/123.
 
 command-open-address-name = address
 
-command-open-help = Open a screen address, such as /builds/123 or /account.
+command-open-help = Open a screen, such as your drafts or a build by name.
 
 command-open-name = open
 
@@ -3906,7 +3906,7 @@ navigation-build-unavailable = That build is unavailable.
 
 navigation-draft-unavailable = That draft is unavailable.
 
-navigation-invalid-address = That screen address is invalid. Try /builds, /drafts, or /account.
+navigation-invalid-address = Nothing matches that. Try a build name, /builds, or /account.
 
 navigation-tab-unavailable = That account tab is unavailable.
 
@@ -4087,6 +4087,18 @@ notifications-tag-predicate-operator = tag predicate operator must be 'present' 
 notifications-tag-predicates-objects = tag predicates must be objects
 
 notifications-tags-list = tags must be a list
+
+open-account = Your account
+
+open-builds = Browse builds
+
+open-drafts = Your drafts
+
+open-server-settings = Server settings
+
+open-settings = Your settings
+
+open-specialists = Specialists
 
 permission-add-reactions = Add Reactions
 
