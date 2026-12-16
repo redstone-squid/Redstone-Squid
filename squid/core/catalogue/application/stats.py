@@ -75,7 +75,9 @@ class _BuildReads(Protocol):
 class _RecordReads(Protocol):
     async def count_record_holders(self) -> int: ...
 
-    async def build_titles(self, build_ids: Collection[int]) -> Mapping[int, BuildRecords]: ...
+    async def build_titles(
+        self, build_ids: Collection[int], *, headlines_only: bool = False
+    ) -> Mapping[int, BuildRecords]: ...
 
 
 class CatalogueStatsUnitOfWork(ReadUnitOfWork, Protocol):
@@ -104,7 +106,7 @@ class CatalogueStatsService:
         """Summarize the approved builds in a creator's catalogue listing and the records they hold."""
         async with self._uow_factory() as uow:
             builds = await uow.build_queries.creator_builds(filters)
-            titles = await uow.record_queries.build_titles(builds.build_ids)
+            titles = await uow.record_queries.build_titles(builds.build_ids, headlines_only=True)
             holders = await uow.build_queries.get_public_summaries(
                 sorted({t.build_id for r in titles.values() for t in r.held if t.headline and t.build_id is not None})
             )

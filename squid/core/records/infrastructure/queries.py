@@ -213,8 +213,12 @@ class PostgresRecordQueries:
             await self._active_session().scalar(select(exists().where(RecordRecomputeQueueItem.build_kind == kind)))
         )
 
-    async def build_titles(self, build_ids: Collection[int]) -> dict[int, BuildRecords]:
-        return await reads.build_titles(self._active_session(), await self._approved(build_ids))
+    async def build_titles(
+        self, build_ids: Collection[int], *, headlines_only: bool = False
+    ) -> dict[int, BuildRecords]:
+        return await reads.build_titles(
+            self._active_session(), await self._approved(build_ids), headlines_only=headlines_only
+        )
 
     async def record_holders(self, build_ids: Collection[int]) -> set[int]:
         if not build_ids:

@@ -65,9 +65,9 @@ class PublicRecordQueryService:
         self._choices: RecordChoiceCache = OrderedDict() if choices is None else choices
 
     async def build_titles(self, build_id: int) -> BuildRecords:
-        """Return the titles a build holds, ties or held; a build that is not approved has none."""
+        """Return the headline titles a build holds or held; a build that is not approved has none."""
         async with self._uow_factory() as uow:
-            titles = await uow.record_queries.build_titles((build_id,))
+            titles = await uow.record_queries.build_titles((build_id,), headlines_only=True)
         return titles.get(build_id, BuildRecords())
 
     async def build_categories(self, build_id: int) -> tuple[CategorySearch, ...]:

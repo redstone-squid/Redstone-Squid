@@ -465,22 +465,58 @@ def record_holders(build_ids: Collection[int] | None = None) -> Select[int]:
     return holders if build_ids is None else holders.where(TimelineOutcomeBuild.build_id.in_(build_ids))
 
 
-async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dict[int, BuildRecords]:
+async def build_titles(
+    session: AsyncSession, build_ids: Collection[int], *, headlines_only: bool = False
+) -> dict[int, BuildRecords]:
     """Return the titles each build holds, ties or held, each once with its scopes.
 
     A build holds a title where a current outcome lists it as a holder, and held it
     where a reconstructed period did. A title held before but in no scope now is former.
+    With `headlines_only`, only headline titles are returned, so no ties; a build can
+    hold thousands of titles that a broader one implies, and naming them is most of the cost.
     """
     if not build_ids:
         return {}
     held = await _results(session, build_ids)
-    if not held:
-        return {}
-    titles = await title_definitions(session, {title_id for _, title_id, _ in held})
     headlines = select(TimelineHeadline.build_id, TimelineHeadline.title_id).where(
         TimelineHeadline.build_id.in_(build_ids)
     )
     headline_keys = {(build_id, title_id) for build_id, title_id in await session.execute(headlines)}
+    if headlines_only:
+        # Telling a former headline apart takes every category the build holds or held.
+        compared = {build_id for (build_id, _, tied), r in held.items() if not (tied or r.all_time or r.releases)}
+        held = {
+            key: result
+            for key, result in held.items()
+            if not key[2] and (key[0] in compared or key[:2] in headline_keys)
+        }
+    if not held:
+        return {}
+    titles = await title_definitions(session, {title_id for _, title_id, _ in held})
+
+    group_of: dict[tuple[int, int, bool], str] = {}
+    standings: dict[int, list[tuple[str, CategoryIdentity]]] = defaultdict(list)
+    for (build_id, title_id, tied), result in held.items():
+        if (named := titles.get(title_id)) is None:
+            continue
+        title = named[0]
+        group = "tied" if tied else "held" if result.all_time or result.releases else "former"
+        group_of[build_id, title_id, tied] = group
+        if group != "tied":
+            standings[build_id].append((title.base_title, title.category.identity))
+
+    def is_headline(build_id: int, title_id: int, group: str) -> bool:
+        # Only held titles have stored headlines. A former title is one unless a broader
+        # title the build holds or held implies it.
+        if group != "former":
+            return (build_id, title_id) in headline_keys
+        title = titles[title_id][0]
+        identity = title.category.identity
+        return not any(
+            criterion == title.base_title and category.is_broader_than(identity)
+            for criterion, category in standings[build_id]
+        )
+
     snapshot = await ReleaseSnapshot.load(session)
     releases = snapshot.releases
     aliases: dict[int, list[str]] = defaultdict(list)
@@ -492,20 +528,21 @@ async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dic
         aliases[type_cast(int, version_id)].append(name)
 
     found: dict[int, dict[str, list[BuildTitle]]] = defaultdict(lambda: defaultdict(list))
-    for (build_id, title_id, tied), result in held.items():
-        if (named := titles.get(title_id)) is None:
+    for (build_id, title_id, tied), group in group_of.items():
+        headline = is_headline(build_id, title_id, group)
+        if headlines_only and not headline:
             continue
-        title, definition = named
+        result = held[build_id, title_id, tied]
+        title, definition = titles[title_id]
         identity = title.category.identity
         family, restrictions = definition.family_for_category(identity, title.base_title)
-        current = result.all_time or bool(result.releases)
-        since, until = (None, None) if tied else result.dates(current=current)
+        since, until = (None, None) if tied else result.dates(current=group == "held")
         newest = max(
             (id_ for id_ in result.releases if id_ in releases and not result.all_time),
             key=lambda id_: releases[id_].sort_key,
             default=None,
         )
-        found[build_id]["tied" if tied else "held" if current else "former"].append(
+        found[build_id][group].append(
             BuildTitle(
                 title.id,
                 definition.name_for_category(identity, title.base_title),
@@ -520,27 +557,10 @@ async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dic
                 until=until,
                 retired=not title.fingerprint,
                 release=None if newest is None else RecordRelease.from_version(newest, releases[newest]),
-                headline=(build_id, title_id) in headline_keys,
+                headline=headline,
                 build_id=build_id,
             )
         )
-    # Only held titles have stored headlines. A former title is one unless a broader title the
-    # build holds or held implies it.
-    for groups in found.values():
-        categories = [
-            (t.criterion, titles[t.record_id][0].category.identity) for t in (*groups["held"], *groups["former"])
-        ]
-        groups["former"] = [
-            replace(
-                former,
-                headline=not any(
-                    criterion == former.criterion
-                    and category.is_broader_than(titles[former.record_id][0].category.identity)
-                    for criterion, category in categories
-                ),
-            )
-            for former in groups["former"]
-        ]
     return {
         build_id: BuildRecords(
             *(

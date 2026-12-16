@@ -202,8 +202,13 @@ class RecordQueryRepository(Protocol):
         """Whether the kind has queued work that could still change its records."""
         ...
 
-    async def build_titles(self, build_ids: Collection[int]) -> Mapping[int, BuildRecords]:
-        """Return the titles each approved build holds, ties or held; builds with none are left out."""
+    async def build_titles(
+        self, build_ids: Collection[int], *, headlines_only: bool = False
+    ) -> Mapping[int, BuildRecords]:
+        """Return the titles each approved build holds, ties or held; builds with none are left out.
+
+        `headlines_only` leaves out titles that a broader one the build holds or held implies, and ties.
+        """
         ...
 
     async def record_holders(self, build_ids: Collection[int]) -> Collection[int]:
