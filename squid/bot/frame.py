@@ -1,0 +1,136 @@
+"""The layout shared by bot screens, and the confirmation that can interrupt it.
+
+See [the screen guide](../../docs/bot-screens.md#screen-frame).
+"""
+
+from collections.abc import Awaitable, Callable, Collection, Sequence
+from dataclasses import dataclass
+from typing import Any, override
+
+import squid_ui as ui
+import squid_ui_widgets as widgets
+from squid.bot.chrome import CHROME
+from squid.bot.edit_controller import EditController
+from squid.bot.utils.permissions import Grants
+from squid.core.permissions.domain import PermissionNode
+from squid_ui.ext.discord import Request
+from squid_ui.ext.discord.target_types import ComponentsV2Target
+
+type _Node = ui.LayoutNode[ComponentsV2Target, Request]
+type _Content[ContextT] = (
+    ui.LayoutNode[ComponentsV2Target, ContextT] | Sequence[ui.LayoutNode[ComponentsV2Target, ContextT]]
+)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ScreenFrame[ContextT: Request = Request](ui.StatelessComponent[ComponentsV2Target, ContextT]):
+    """Lay out a screen: heading and intro, body, edit controls, a note, then the screen's actions.
+
+    The body is usually `widgets.Tabs`, whose tabs may hold their own tabs or a `widgets.Browser`.
+    While `body` is `None` the frame shows a loading status under the heading. A pending
+    `interrupt`, usually a `Confirmation`, replaces the whole frame until it is answered.
+
+    `edits` adds Refresh when reloading after a save failed. Editors that stage changes also
+    pass `undo=True` for Undo and Redo. Settings that save on each change leave it off.
+    Put the action that leaves the screen last in `actions`.
+    """
+
+    body: _Content[ContextT] | None
+    title: ui.TextLike | None = None
+    intro: ui.TextLike | None = None
+    interrupt: ui.LayoutNode[ComponentsV2Target, ContextT] | None = None
+    edits: EditController | None = None
+    undo: bool = False
+    note: ui.TextLike | None = None
+    actions: ui.LayoutNode[ComponentsV2Target, ContextT] | None = None
+
+    @override
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, ContextT], ...]:
+        if self.interrupt is not None:
+            return (self.interrupt,)
+        header: list[ui.LayoutNode[ComponentsV2Target, ContextT]] = []
+        if self.title is not None:
+            header.append(ui.heading(self.title).keep_with_next())
+        if self.intro is not None:
+            header.append(ui.paragraph(self.intro))
+        if self.body is None:
+            return (*header, ui.status(CHROME.loading))
+        edits: tuple[_Node, ...] = ()
+        if self.edits is not None:
+            edits = self.edits.controls() if self.undo else self.edits.refresh_controls()
+        return (
+            *header,
+            *(self.body if isinstance(self.body, Sequence) else (self.body,)),
+            *edits,
+            *((ui.note(self.note),) if self.note is not None else ()),
+            *((self.actions,) if self.actions is not None else ()),
+        )
+
+
+class Confirmation(ui.Reactive):
+    """Hold at most one question that must be confirmed before a change is made.
+
+    Pass `pending` to `ScreenFrame(interrupt=...)`. Confirming rechecks `requires`, if
+    given, then runs the callback. Cancel, or a press on a question that a newer one
+    replaced, changes nothing.
+    """
+
+    pending: widgets.ComponentDriver[widgets.DecisionState, ComponentsV2Target, Any] | None = ui.state(
+        None, opaque=True
+    )
+
+    def __init__(self, grants: Grants) -> None:
+        self._grants = grants
+
+    def ask(
+        self,
+        title: ui.TextLike,
+        prompt: ui.TextLike | _Content[Any],
+        *,
+        confirm: ui.TextLike,
+        on_confirm: Callable[[ui.ActionEvent[Any]], Awaitable[None]],
+        note: ui.TextLike | None = None,
+        requires: Collection[PermissionNode] = (),
+        denied: ui.TextLike | None = None,
+        tone: ui.Tone = ui.Tone.DANGER,
+        key: str = "confirm",
+    ) -> None:
+        """Replace any open question with this one.
+
+        Args:
+            title: What is being confirmed, such as "Delete starboard".
+            prompt: The question and any details the reader needs to decide.
+            confirm: The confirm button's label, naming the change.
+            on_confirm: Makes the change. It receives the press, for notices.
+            note: A consequence shown just above the buttons, such as "This cannot be undone."
+            requires: The viewer must still hold one of these when confirming.
+            denied: Replaces the generic refusal when `requires` fails.
+        """
+
+        async def confirmed(event: widgets.TransitionEvent[widgets.DecisionState, Any]) -> None:
+            if self.pending is not question:
+                await event.source.acknowledge()
+                return
+            self.pending = None
+            if requires and not await self._grants.confirm(event.source, *requires, denied=denied):
+                return
+            await on_confirm(event.source)
+
+        async def cancelled(event: widgets.TransitionEvent[widgets.DecisionState, Any]) -> None:
+            if self.pending is question:
+                self.pending = None
+
+        question = widgets.confirm(
+            prompt,
+            key=key,
+            on_confirm=confirmed,
+            on_cancel=cancelled,
+            confirm_label=confirm,
+            tone=tone,
+            layout=lambda controls: (
+                ui.section(*controls.prompt, title=ui.heading(title)),
+                *((ui.note(note),) if note is not None else ()),
+                ui.action_row(controls.choose("confirm"), controls.choose("cancel"), key=f"{key}-actions"),
+            ),
+        )
+        self.pending = question

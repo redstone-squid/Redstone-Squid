@@ -38,10 +38,10 @@ Cancel button above in mounted layouts.
 - The [account workspace](../../squid/bot/accounts/workspace.py) gives rebuilt
   tabs the previous `initial_state`. If the selected tab disappeared, the
   configured initial tab wins. Programmatic `focus(key)` is silent.
-- [Access management](../../squid/bot/access_view.py) and [starboard](../../squid/bot/starboard/screen.py)
-  keep one pending decision with the target and expected revision. A
-  decision accepts one verdict. Check authority and revisions at the write.
-  For a private challenge before an action, use `widgets.guards.confirm`.
+- Bot screens ask before a change with [`Confirmation`](../../squid/bot/frame.py),
+  which holds one pending decision. Bind the expected revision when asking and
+  check authority again at the write. For a private challenge before an action,
+  use `widgets.guards.confirm`.
 - An editor offers Save for a dirty draft in explicit commit mode. Issues
   disable it. An open nested section offers Back. Absent controls return
   `None` and an action row omits them.

@@ -892,8 +892,6 @@ bot-starboard-render-replying-to-message = -# Replying to message `{ $message_id
 
 bot-starboard-screen-boards = Boards
 
-bot-starboard-screen-cancel = Cancel
-
 bot-starboard-screen-channel = Channel
 
 bot-starboard-screen-create = Create
@@ -917,8 +915,6 @@ bot-starboard-screen-edit-role-weight = Edit role weight
 bot-starboard-screen-emoji = Emoji
 
 bot-starboard-screen-emojis = Emojis
-
-bot-starboard-screen-loading-starboards = Loading starboards.
 
 bot-starboard-screen-multiplier = Multiplier
 

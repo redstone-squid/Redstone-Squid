@@ -57,6 +57,20 @@ the record's `catalogue_name.inline` and name holders by `build_label` alone.
 For example, **Smallest Observerless 2x2 Door (Not Directional)** has the formal
 first line **Smallest 2x2 Door** and second line **Observerless Not Directional**.
 
+## Screen frame
+
+Most screens render a [`ScreenFrame`](../squid/bot/frame.py). It puts the
+heading and intro first, then the body, usually `widgets.Tabs` holding nested
+tabs or a `widgets.Browser`. Edit controls, a note and the screen's own actions
+follow. Leave `body` as `None` while loading. Pass `undo=True` only for editors
+that stage changes.
+
+Ask before a destructive or moderation change with `Confirmation.ask`, and pass
+its `pending` question as the frame's `interrupt`. The question replaces the
+screen until it is answered. Give `requires` so confirming rechecks the
+permission. Put the consequence, such as "This cannot be undone", in `note`.
+The [starboard](../squid/bot/starboard/screen.py) shows both.
+
 ## Rows of controls
 
 Each select menu takes a row. Use `action_row()` for up to five visible buttons

@@ -10,6 +10,7 @@ import discord
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid.bot.edit_controller import EditController
+from squid.bot.frame import Confirmation, ScreenFrame
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.actors import Actor
@@ -53,9 +54,6 @@ class StarboardScreen(Screen):
     _snapshots: Mapping[int, StarboardSnapshot] = ui.state({})
     _browser: widgets.Browser[StarboardConfig, ComponentsV2Target, Request] | None = ui.state(default=None)
     _tabs: widgets.ComponentDriver[widgets.TabsState, ComponentsV2Target, Request] | None = ui.state(default=None)
-    _decision: widgets.ComponentDriver[widgets.DecisionState, ComponentsV2Target, Request] | None = ui.state(
-        default=None
-    )
 
     policy = ResponseSpec(timeout=300, session=SessionSpec("starboard", scope=ScopeKind.USER_GUILD))
 
@@ -74,6 +72,7 @@ class StarboardScreen(Screen):
         self._validate_channel = validate_channel
         self._role_label = role_label or (lambda _id: tr(t"starboard-unknown-role = Deleted role"))
         self.edits = EditController(client, actor, self._refresh)
+        self.confirmation = Confirmation(grants)
 
     @override
     async def on_load(self) -> None:
@@ -106,19 +105,16 @@ class StarboardScreen(Screen):
             tabs.append(widgets.Tab("create", tr(t"bot-starboard-screen-create = Create"), self._create_nodes()))
         if focus is not None:
             await self._browser.session.restore_focus(focus)
-        self._tabs = widgets.Tabs(
-            tabs,
-            key="starboard-tabs",
-            title=tr(t"bot-starboard-screen-starboard-configuration = Starboard configuration"),
-        )
+        self._tabs = widgets.Tabs(tabs, key="starboard-tabs")
 
     @override
-    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
-        if self._decision is not None:
-            return (self._decision,)
-        if self._tabs is None:
-            return (ui.status(tr(t"bot-starboard-screen-loading-starboards = Loading starboards.")),)
-        return (self._tabs, *self.edits.refresh_controls())
+    def render(self) -> ScreenFrame:
+        return ScreenFrame(
+            title=tr(t"bot-starboard-screen-starboard-configuration = Starboard configuration"),
+            body=self._tabs,
+            interrupt=self.confirmation.pending,
+            edits=self.edits,
+        )
 
     def _create_nodes(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         return (
@@ -326,37 +322,19 @@ class StarboardScreen(Screen):
         delete = self.edits.bind(STARBOARD_DELETE, starboard_target(snapshot.id), snapshot.revision)
         title = tr(t"bot-starboard-screen-delete-starboard = Delete starboard")
 
-        async def decided(event: widgets.TransitionEvent[widgets.DecisionState, Request], choice: str) -> None:
-            if self._decision is not pending:
-                await event.source.acknowledge()
-                return
-            self._decision = None
-            if choice == "cancel" or not await self.grants.confirm(event.source, STARBOARD_BOARD_DELETE):
-                return
+        async def confirmed(event: ui.ActionEvent[Any]) -> None:
             await delete.save(EditValues.of({}), title)
-            await event.source.notice(tr(t"bot-starboard-screen-starboard-deleted = Starboard deleted."))
+            await event.notice(tr(t"bot-starboard-screen-starboard-deleted = Starboard deleted."))
 
-        pending = widgets.Decision[ComponentsV2Target, Request](
-            (
-                ui.paragraph(
-                    md_tr(t"starboard-delete-confirmation = Delete **{board_name}** and stop mirroring new entries?")
-                ),
-                ui.note(
-                    tr(t"starboard-delete-audit-retention = Deleting a starboard cannot be undone from this session.")
-                ),
-            ),
-            (
-                widgets.DecisionOption("confirm", tr(t"bot-starboard-screen-delete = Delete"), ui.Tone.DANGER),
-                widgets.DecisionOption("cancel", tr(t"bot-starboard-screen-cancel = Cancel")),
-            ),
+        self.confirmation.ask(
+            title,
+            md_tr(t"starboard-delete-confirmation = Delete **{board_name}** and stop mirroring new entries?"),
+            confirm=tr(t"bot-starboard-screen-delete = Delete"),
+            on_confirm=confirmed,
+            note=tr(t"starboard-delete-audit-retention = Deleting a starboard cannot be undone from this session."),
+            requires=(STARBOARD_BOARD_DELETE,),
             key="delete-starboard",
-            layout=lambda controls: ui.section(
-                *controls.prompt,
-                ui.action_row(controls.choose("confirm"), controls.choose("cancel")),
-                title=ui.heading(title),
-            ),
-        ).build_component(on_decide=decided)
-        self._decision = pending
+        )
 
 
 def _board_detail(board: StarboardConfig) -> ui.semantic.Fields:
