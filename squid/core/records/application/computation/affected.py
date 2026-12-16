@@ -22,7 +22,7 @@ categories that come out unchanged.
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from squid.core.records.application.computation.results import CategoryCandidates
+from squid.core.records.application.computation.results import CategoryTable
 from squid.core.records.application.computation.snapshots import PriorPublication
 from squid.core.records.domain.categories import CategoryIdentity
 
@@ -40,7 +40,7 @@ class ScopeCategories:
     """
 
     version_id: int | None
-    categories: Mapping[CategoryIdentity, CategoryCandidates]
+    categories: CategoryTable
     thresholds: Mapping[int, frozenset[Threshold]]
     fixed_categories: Mapping[int, CategoryIdentity]
     requested_bases: frozenset[CategoryIdentity]
@@ -60,9 +60,7 @@ class ScopeCategories:
             if version == self.version_id
         }
         affected.update(
-            key
-            for key, category in self.categories.items()
-            if any(candidate.build_id in changed for candidate in category.candidates)
+            key for key in self.categories if any(build_id in changed for build_id in self.categories.build_ids(key))
         )
 
         thresholds_now = _union(self.thresholds.values())

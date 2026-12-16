@@ -9,7 +9,7 @@ from squid.core.errors import DataIntegrityError
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag, serialize_category_value
 from squid.core.records.application.computation.affected import ScopeCategories, Threshold
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
-from squid.core.records.application.computation.results import CategoryCandidates
+from squid.core.records.application.computation.results import CategoryCandidates, CategoryTable
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import family_at_category
 from squid.core.records.application.restrictions import (
@@ -206,7 +206,7 @@ class RecordPlanner:
         for identity in snapshot.requested:
             category = self.requested_category(identity, pool.candidates, competing_only=True)
             if category is not None:
-                categories[identity] = category
+                categories.add(category)
         thresholds: dict[int, frozenset[Threshold]] = {}
         for source in contributors:
             values = frozenset(
@@ -270,7 +270,7 @@ class RecordPlanner:
         self,
         candidates: Sequence[CandidateBuild],
         edition: Edition,
-    ) -> dict[CategoryIdentity, CategoryCandidates]:
+    ) -> CategoryTable:
         """Generate categories from observed restrictions, bounded by category_limit.
 
         A build can compete in several categories, including the unrestricted one.
@@ -284,10 +284,9 @@ class RecordPlanner:
             for selected in restriction_combinations(choices, max_size=self.category_limit):
                 identity = category_identity(source, edition, selected)
                 grouped[identity].append((source, selected))
-        return {
-            key: self._make_category(items, edition, source=MaterializationSource.EAGER)
-            for key, items in grouped.items()
-        }
+        return CategoryTable(
+            grouped, lambda items: self._make_category(items, edition, source=MaterializationSource.EAGER)
+        )
 
     def requested_category(
         self,

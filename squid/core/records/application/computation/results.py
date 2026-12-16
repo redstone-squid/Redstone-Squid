@@ -1,10 +1,11 @@
 """Computed titles of one category, before they are published."""
 
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Self
 
-from squid.core.records.application.candidates import CandidateTag
+from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.domain import Candidate, FormattedTitle, RecordCriterion, RecordResolution
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
@@ -23,6 +24,52 @@ class CategoryCandidates:
     dimensions: tuple[int, ...]
     """Door opening axes or an extender's length, empty for a variable size."""
     source: MaterializationSource = MaterializationSource.EAGER
+
+
+type CategoryMembers = Sequence[tuple[CandidateBuild, tuple[CandidateTag, ...]]]
+"""The builds in one category, each with the restrictions it qualifies with."""
+
+
+class CategoryTable(Mapping[CategoryIdentity, CategoryCandidates]):
+    """A scope's categories, each built from its members when first read.
+
+    A scope can have tens of thousands of categories while a batch ranks a few,
+    and naming a category costs far more than finding its members.
+    """
+
+    def __init__(
+        self,
+        members: Mapping[CategoryIdentity, CategoryMembers],
+        make: Callable[[CategoryMembers], CategoryCandidates],
+    ) -> None:
+        self._members = members
+        self._make = make
+        self._built: dict[CategoryIdentity, CategoryCandidates] = {}
+
+    def add(self, category: CategoryCandidates) -> None:
+        """Add or replace a category built elsewhere, such as a requested one."""
+        self._built[category.identity] = category
+
+    def build_ids(self, identity: CategoryIdentity) -> Iterator[int]:
+        """The builds in `identity`, without building it."""
+        if (built := self._built.get(identity)) is not None:
+            return (candidate.build_id for candidate in built.candidates)
+        return (source.candidate.build_id for source, _ in self._members[identity])
+
+    def __getitem__(self, identity: CategoryIdentity) -> CategoryCandidates:
+        if (built := self._built.get(identity)) is None:
+            built = self._built[identity] = self._make(self._members[identity])
+        return built
+
+    def __contains__(self, identity: object) -> bool:
+        return identity in self._members or identity in self._built
+
+    def __iter__(self) -> Iterator[CategoryIdentity]:
+        yield from self._members
+        yield from (identity for identity in self._built if identity not in self._members)
+
+    def __len__(self) -> int:
+        return len(self._members.keys() | self._built.keys())
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,5 +1,6 @@
 """Recompute and publish records from approved builds."""
 
+import gc
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -118,11 +119,22 @@ class RecordComputationService(RecordCalculator):
         return snapshot
 
     async def _compute(self, snapshot: RecordSnapshot) -> ComputationBatch:
-        """Run `compute_snapshot` in a worker thread, one computation at a time."""
+        """Run `compute_snapshot` in a worker thread, one computation at a time, with garbage collection paused."""
+
+        def compute() -> ComputationBatch:
+            # A batch allocates millions of objects that live until it ends and almost
+            # never form cycles. Full collections rescanning them took most of a batch.
+            enabled = gc.isenabled()
+            gc.disable()
+            try:
+                return self.compute_snapshot(snapshot)
+            finally:
+                if enabled:
+                    gc.enable()
 
         # Non-abandoning cancellation keeps the capacity token until arithmetic
         # finishes, so repeated cancelled requests cannot spawn unbounded work.
-        return await anyio.to_thread.run_sync(self.compute_snapshot, snapshot, limiter=self._compute_limiter)
+        return await anyio.to_thread.run_sync(compute, limiter=self._compute_limiter)
 
     async def preview(
         self,
