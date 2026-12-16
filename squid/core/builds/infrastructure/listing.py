@@ -19,6 +19,7 @@ from squid.core.builds.domain import (
     DoorOpeningFilter,
 )
 from squid.core.builds.domain.opening_filter import SUGGESTED_OPENINGS, OpeningChoice
+from squid.core.builds.domain.timing import ENTRANCE_MOVEMENTS, ENTRANCE_RESETS, EXTENDER_TIMINGS, TIMING_FIELDS
 from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit, Door, Entrance, Extender
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.tags.domain import TagSemanticKind
@@ -158,11 +159,13 @@ def filter_measurements[S: Select[*tuple[Any, ...]]](statement: S, measurements:
         "height": (Build.height, None),
         "depth": (Build.depth, None),
         "volume": (Build.catalogue_volume_order(), None),
-        "opening_time": (Build.newest_timing_expression(Entrance.normal_opening_time), Entrance),
-        "closing_time": (Build.newest_timing_expression(Entrance.normal_closing_time), Entrance),
         "length": (Extender.extension_length, Extender),
-        "extension_time": (Extender.extension_time, Extender),
-        "retraction_time": (Extender.retraction_time, Extender),
+        **{
+            TIMING_FIELDS[name]: (Build.newest_timing_expression(getattr(Entrance, name)), Entrance)
+            for name in ENTRANCE_MOVEMENTS
+        },
+        **{TIMING_FIELDS[name]: (getattr(Entrance, name), Entrance) for name in ENTRANCE_RESETS},
+        **{TIMING_FIELDS[name]: (getattr(Extender, name), Extender) for name in EXTENDER_TIMINGS},
     }
     for name, low, high in measurements:
         column, subtype = columns[name]

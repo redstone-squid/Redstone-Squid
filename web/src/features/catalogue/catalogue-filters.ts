@@ -23,8 +23,20 @@ type ExtenderDirection = (typeof EXTENDER_DIRECTIONS)[number];
 
 const SIZE = ["width", "height", "depth", "volume"] as const;
 const EXTENDER_SIZE = ["length", ...SIZE] as const;
-const ENTRANCE_SPEED = ["opening_time", "closing_time"] as const;
-const EXTENDER_SPEED = ["extension_time", "retraction_time"] as const;
+const ENTRANCE_SPEED = [
+  "opening_time",
+  "closing_time",
+  "visible_opening_time",
+  "visible_closing_time",
+  "opening_reset_time",
+  "closing_reset_time",
+] as const;
+const EXTENDER_SPEED = [
+  "extension_time",
+  "retraction_time",
+  "extension_reset_time",
+  "retraction_reset_time",
+] as const;
 const MEASUREMENTS = [...EXTENDER_SIZE, ...ENTRANCE_SPEED, ...EXTENDER_SPEED] as const;
 export type Measurement = (typeof MEASUREMENTS)[number];
 export type Bound = `${Measurement}_${"min" | "max"}`;

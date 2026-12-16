@@ -8652,6 +8652,38 @@ export type BuildsExportData = {
          */
         closing_time_max?: number | null;
         /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_max?: number | null;
+        /**
          * Inclusive bound in blocks.
          */
         length_min?: number | null;
@@ -8675,6 +8707,22 @@ export type BuildsExportData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
         submitted_by?: 'me' | null;
@@ -9307,6 +9355,38 @@ export type BuildsOpeningsData = {
          */
         closing_time_max?: number | null;
         /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_max?: number | null;
+        /**
          * Inclusive bound in blocks.
          */
         length_min?: number | null;
@@ -9330,6 +9410,22 @@ export type BuildsOpeningsData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_max?: number | null;
     };
     url: '/v1/builds/openings';
 };
@@ -9457,6 +9553,38 @@ export type BuildsChoicesData = {
          */
         closing_time_max?: number | null;
         /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_max?: number | null;
+        /**
          * Inclusive bound in blocks.
          */
         length_min?: number | null;
@@ -9480,6 +9608,22 @@ export type BuildsChoicesData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
         submitted_by?: 'me' | null;
@@ -9651,6 +9795,38 @@ export type BuildsListData = {
          */
         closing_time_max?: number | null;
         /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_max?: number | null;
+        /**
          * Inclusive bound in blocks.
          */
         length_min?: number | null;
@@ -9674,6 +9850,22 @@ export type BuildsListData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_max?: number | null;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
         submitted_by?: 'me' | null;
@@ -13679,6 +13871,38 @@ export type RecordsExportData = {
          */
         closing_time_max?: number | null;
         /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_max?: number | null;
+        /**
          * Inclusive bound in blocks.
          */
         length_min?: number | null;
@@ -13702,6 +13926,22 @@ export type RecordsExportData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         status?: Array<RecordStatus> | null;
         /**
@@ -13952,6 +14192,38 @@ export type RecordsListData = {
          */
         closing_time_max?: number | null;
         /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_max?: number | null;
+        /**
          * Inclusive bound in blocks.
          */
         length_min?: number | null;
@@ -13975,6 +14247,22 @@ export type RecordsListData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         q?: string;
         status?: Array<RecordStatus> | null;
@@ -14127,6 +14415,38 @@ export type RecordsChoicesData = {
          */
         closing_time_max?: number | null;
         /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_max?: number | null;
+        /**
          * Inclusive bound in blocks.
          */
         length_min?: number | null;
@@ -14150,6 +14470,22 @@ export type RecordsChoicesData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
     };
     url: '/v1/records/choices';
@@ -14275,6 +14611,38 @@ export type RecordsChangesData = {
          */
         closing_time_max?: number | null;
         /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_max?: number | null;
+        /**
          * Inclusive bound in blocks.
          */
         length_min?: number | null;
@@ -14298,6 +14666,22 @@ export type RecordsChangesData = {
          * Inclusive duration bound in game ticks (20 per second).
          */
         retraction_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         /**
          * Maximum number of changes to return.

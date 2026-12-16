@@ -512,6 +512,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
                 height=4,
                 depth=size,
                 normal_opening_time=10,
+                opening_reset_time=size * 4,
             )
             build.tags.extend(TagAssignment(definition) for definition in tags)
             build.build_credits.append(BuildCredit(position=0, name=creator.name, alias_id=creator.id))
@@ -570,7 +571,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
     assert await holders(replace(exact_funnel, pattern_slugs=(funnel.slug, no_slime.slug))) == []
 
     # Both listings and their opening suggestions narrow to the same 3x3 door.
-    bounds = (("volume", 33, None), ("opening_time", None, 10))
+    bounds = (("volume", 33, None), ("opening_time", None, 10), ("opening_reset_time", 12, 12))
     matching = replace(smallest, measurements=bounds)
     assert await holders(matching) == [ids["funnel"], ids["funnel"]]
     async with factory() as uow:
