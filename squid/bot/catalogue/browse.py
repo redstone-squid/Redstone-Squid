@@ -250,6 +250,8 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
         if view.build.credits:
             nodes.append(credit_choices(view.build.credits, view.owners))
         actions = self._actions(build.main_row, view)
+        if not view.approved or self._more_actions:
+            actions.extend(self._actions(build.more, view))
         if view.approved:
             actions.append(
                 ui.action(
@@ -258,8 +260,6 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
                     key="more-actions",
                 )
             )
-        if not view.approved or self._more_actions:
-            actions.extend(self._actions(build.more, view))
         if actions:
             nodes.append(ui.actions(*actions, key="build-actions", overflow=ui.semantic.ControlOverflow.WRAP))
         nodes.extend(review.edits.controls())
