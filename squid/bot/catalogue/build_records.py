@@ -289,7 +289,7 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
                     compare,
                     None
                     if self._navigation is not None
-                    else ui.action(tr(t"record-result-back = Back"), self._back, key="back"),
+                    else ui.action(tr(t"record-result-back = Back"), self._back, key="back", mode=ui.NAVIGATION_MODE),
                 ),
             )
         nodes: list[Node] = []

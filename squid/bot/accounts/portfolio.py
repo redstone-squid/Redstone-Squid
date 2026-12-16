@@ -92,7 +92,7 @@ class Specialists(Screen[None, Any, RedstoneSquid]):
                         ),
                         key=f"specialists-{n}",
                         placeholder=tr(t"specialists-open = Open a creator or credited name"),
-                        on_change=self._open,
+                        on_change=ui.command(self._open, mode=ui.NAVIGATION_MODE),
                     ),
                 ).unbreakable()
             )
@@ -247,7 +247,7 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
                         ),
                         key=f"open-{tab}-{n}",
                         placeholder=prompt,
-                        on_change=partial(self._open, tab),
+                        on_change=ui.command(partial(self._open, tab), mode=ui.NAVIGATION_MODE),
                     ),
                 ).unbreakable()
             )

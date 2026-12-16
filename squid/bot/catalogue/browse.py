@@ -253,11 +253,20 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
         if not view.approved or self._more_actions:
             actions.extend(self._actions(build.more, view))
         if view.approved:
+            # Each state has its own key, so a press on an older draw cannot undo itself.
             actions.append(
                 ui.action(
-                    tr(t"build-actions-less = Less") if self._more_actions else tr(t"build-actions-more = More"),
-                    self._toggle_actions,
+                    tr(t"build-actions-less = Less"),
+                    partial(self._show_more_actions, shown=False),
+                    key="less-actions",
+                    mode=ui.NAVIGATION_MODE,
+                )
+                if self._more_actions
+                else ui.action(
+                    tr(t"build-actions-more = More"),
+                    partial(self._show_more_actions, shown=True),
                     key="more-actions",
+                    mode=ui.NAVIGATION_MODE,
                 )
             )
         if actions:
@@ -270,8 +279,8 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
     def _actions(points: Sequence[ui.ExtensionPoint[build.ActionGroup]], view: build.View) -> list[build.Action]:
         return [action for point in points for group in ui.use(point) for action in group(view)]
 
-    async def _toggle_actions(self, _event: ui.PressEvent[AppRequest]) -> None:
-        self._more_actions = not self._more_actions
+    async def _show_more_actions(self, _event: ui.PressEvent[AppRequest], *, shown: bool) -> None:
+        self._more_actions = shown
 
     def _web_link(self, view: build.View) -> Iterator[ui.semantic.Link]:
         if view.approved and self._client.notification_site_url:
@@ -970,7 +979,12 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             *view.detail(),
             ui.action_row(
                 *view.steps(),
-                ui.action(controls.chrome.back, partial(self._back, controls), key=f"{controls.key}.back"),
+                ui.action(
+                    controls.chrome.back,
+                    partial(self._back, controls),
+                    key=f"{controls.key}.back",
+                    mode=ui.NAVIGATION_MODE,
+                ),
                 key=f"{controls.key}.detail-navigation",
             ),
             *view.feedback(),

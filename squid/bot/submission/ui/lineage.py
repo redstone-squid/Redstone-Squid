@@ -115,7 +115,10 @@ class LineageScreen(Screen[None, Any, RedstoneSquid]):
                 ui.paragraph(truncate_display_text(title.resolve(), 550)),
                 ui.action_row(
                     ui.action(
-                        tr(t"lineage-open = Open build"), partial(self._open, relative.id), key=f"build-{relative.id}"
+                        tr(t"lineage-open = Open build"),
+                        partial(self._open, relative.id),
+                        key=f"build-{relative.id}",
+                        mode=ui.NAVIGATION_MODE,
                     ),
                     ui.routed_action(
                         tr(t"lineage-explore = Explore lineage"),
