@@ -21,6 +21,7 @@ from anyio.abc import TaskStatus
 import discord
 from discord.ext import commands
 from squid_ui.content.text import plain
+from squid_ui.ext.discord import live
 from squid_ui.ext.discord.access import AccessPolicy
 from squid_ui.ext.discord.challenges import ChallengeRunner, DialogPresenter
 from squid_ui.ext.discord.config import Config
@@ -46,6 +47,9 @@ from squid_ui.runtime.services import UIExecutionHost
 
 type RuntimeSource = discord.Client | discord.Interaction[Any] | Replyable | discord.Message
 """Anything an installation can be found from: the client, or something carrying one."""
+
+
+_CONTROL_ID = re.compile(r"ctl:(?P<root>[A-Za-z0-9_-]{8}):(?P<generation>[0-9]+):(?P<key>.+)")
 
 
 class DiscordUIRuntime[ClientT: discord.Client]:
@@ -115,13 +119,25 @@ class DiscordUIRuntime[ClientT: discord.Client]:
         return root
 
     @staticmethod
-    async def acknowledge_unmatched_control(interaction: discord.Interaction) -> None:
-        """Acknowledge a click whose mounted view was replaced before discord.py could route it."""
+    async def dispatch_unmatched_control(interaction: discord.Interaction) -> None:
+        """Route a click whose mounted view was replaced before discord.py could match it.
+
+        The click goes to its live root, which judges it by the generation it was drawn in.
+        When that root has finished or cannot identify the control, the click is only
+        acknowledged, so Discord does not report it as failed.
+        """
         if interaction.type is not discord.InteractionType.component or _MOUNTED_DISPATCH in interaction.extras:
             return
         data = interaction.data
         custom_id = data.get("custom_id") if data else None
-        if isinstance(custom_id, str) and re.fullmatch(r"ctl:[A-Za-z0-9_-]{8}:[0-9]+:.+", custom_id):
+        if not isinstance(custom_id, str):
+            return
+        if (control := _CONTROL_ID.fullmatch(custom_id)) is not None:
+            root = live.find(control["root"])
+            if root is not None and await root.dispatch_superseded(
+                interaction, int(control["generation"]), control["key"]
+            ):
+                return
             try:
                 await _acknowledge(interaction)
             except discord.NotFound as error:

@@ -10,7 +10,7 @@ from discord.ui.view import ViewStore
 
 import squid_ui as ui
 from squid_ui import Component, field, fields, paragraph, section
-from squid_ui.ext.discord import Everyone, MessageRoot
+from squid_ui.ext.discord import Everyone, MessageRoot, live
 from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.planning import components_v2_target
 from squid_ui.ext.discord.primitives import Code, Heading, Lines
@@ -104,6 +104,7 @@ class TestMountPagination:
         tasks = []
         monkeypatch.setattr(store, "add_task", tasks.append)
         view = commit_render(root)
+        live.track(root)
         store.add_view(view, 42)
         next_button = next(button for button in self._nav_buttons(view) if button.label == "Next")
 
@@ -113,28 +114,26 @@ class TestMountPagination:
             interaction.data = {"custom_id": custom_id, "component_type": 2}
             store.dispatch_view(2, custom_id, interaction)
             # Exercise the gateway event even before a matched callback gets CPU time.
-            await DiscordUIRuntime.acknowledge_unmatched_control(interaction)
+            await DiscordUIRuntime.dispatch_unmatched_control(interaction)
             return interaction
 
-        live = await click(next_button.custom_id)
-        assert not live.response.is_done()
+        first = await click(next_button.custom_id)
+        assert not first.response.is_done()
         await tasks.pop()
-        assert live.response.is_done()
         assert root.presentation.cursor("entries").position.page == 1
 
-        replacement = live.response.edit_message.await_args.kwargs["view"]
+        replacement = first.response.edit_message.await_args.kwargs["view"]
         store.add_view(replacement, 42)
+        # Presses on the replaced view rebase onto the current draw until Next disables.
         for _ in range(10):
-            stale = await click(next_button.custom_id)
-            assert stale.response.defer.await_count == 1
+            superseded = await click(next_button.custom_id)
+            assert superseded.response.is_done()
         assert not tasks
-        assert root.presentation.cursor("entries").position.page == 1
+        assert root.presentation.cursor("entries").position.page == 3
 
         current = next(button for button in self._nav_buttons(replacement) if button.label == "Previous")
-        back = await click(current.custom_id)
-        assert not back.response.is_done()
-        await tasks.pop()
-        assert root.presentation.cursor("entries").position.page == 0
+        await click(current.custom_id)
+        assert root.presentation.cursor("entries").position.page == 2
         unrelated = await click("another:button")
         assert not unrelated.response.is_done()
 

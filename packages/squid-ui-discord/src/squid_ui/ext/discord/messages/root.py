@@ -23,6 +23,7 @@ from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord._shutdown import Shutdown
 from squid_ui.ext.discord.access import AccessPolicy
+from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.ext.discord.adapter import require_discord_py_target
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
 from squid_ui.ext.discord.lifetime import CloseReason, DiscordUIRuntimeMissing, Lifetime
@@ -47,7 +48,7 @@ from squid_ui.ext.discord.messages.dispatch import (
 )
 from squid_ui.ext.discord.messages.presenter import _DiscordBinding, _Presenter
 from squid_ui.ext.discord.messages.reconciliation import _Send
-from squid_ui.ext.discord.messages.wiring import AnyMountedView, _SelectionValues
+from squid_ui.ext.discord.messages.wiring import AnyMountedView, _SelectionValues, control_id
 from squid_ui.ext.discord.request import Request, _resolve_request
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordPy27Adapter, DiscordPyAdapter, DiscordTarget
 from squid_ui.interactions import ActionEvent, ActionMode
@@ -574,6 +575,40 @@ class MessageRoot[
         """Dispatch a control press. An approved challenge repeats all admission checks."""
         self._report_missed_redraw("pressed")
         await _PressDispatch(self, interaction, key, generation, selection=values, resumed=resumed)()
+
+    async def dispatch_superseded(self, interaction: discord.Interaction, generation: int, control: str) -> bool:
+        """Dispatch a press on a control from a view this root has since replaced.
+
+        discord.py routes presses only to a message's current view, so a press made just
+        before a redraw arrives with no callback. Dispatched at the generation it was drawn
+        in, it is refused by exclusive actions and rebased by rebasing ones.
+
+        Returns False, dispatching nothing, when the control cannot be identified: a digested
+        key the current draw no longer holds, or an entity select, whose values only its view
+        can resolve.
+        """
+        data = cast(Mapping[str, Any], interaction.data or {})
+        match data.get("component_type"):
+            case discord.ComponentType.button.value:
+                values = None
+            case discord.ComponentType.select.value:
+                values = list(data.get("values", ()))
+            case _:
+                return False
+        key = control
+        if control.startswith("#"):
+            custom_id = data.get("custom_id")
+            handlers = self._presenter.publication.handlers
+            key = next((key for key in handlers if control_id(self.id, generation, key) == custom_id), None)
+            if key is None:
+                return False
+        try:
+            await self.dispatch(key, interaction, values, generation=generation)
+        except Exception as error:
+            # What a view's on_error would have done had the view still been there.
+            async with watch_acknowledgement(interaction):
+                await self.handle_error(interaction, error, "superseded")
+        return True
 
     async def _dispatch_screen_result(
         self, interaction: discord.Interaction, callback: Callable[[ActionEvent[Request[Any]]], Awaitable[None]]
