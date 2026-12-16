@@ -85,8 +85,8 @@ def test_a_public_credit_comes_back_with_its_identity_and_edited_role() -> None:
     )
     answer = stored.public().to_json()
     assert answer["source_message_id"] == "1361841520314945819"
-    # Drafts saved before IDs were strings hold the number a browser rounded.
-    public = Credit.from_json(answer | {"source_message_id": 1361841520314945800})
+    # Drafts from when IDs were numbers hold the one a browser rounded.
+    public = Credit.from_json(answer | {"source_message_id": "1361841520314945800"})
     assert public.subject is None
 
     edited = replace(public, role=CreditRole.DESIGNER)

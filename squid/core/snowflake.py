@@ -19,10 +19,7 @@ type Snowflake = Annotated[
     PlainSerializer(str, return_type=str, when_used="json"),
     WithJsonSchema({"type": "string", "pattern": SNOWFLAKE_PATTERN}),
 ]
-"""A Discord ID: an `int` in Python and a string in JSON, because browsers round numbers this large.
-
-Reading also accepts a JSON number, which older stored documents hold.
-"""
+"""A Discord ID: an `int` in Python and a string in JSON, because browsers round numbers this large."""
 
 OPTIONAL_SNOWFLAKE: TypeAdapter[int | None] = TypeAdapter(Snowflake | None)
 """Converts an ID for types that write their own JSON."""
