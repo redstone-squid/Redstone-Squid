@@ -12,8 +12,9 @@ from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.edit_controller import EditController
 from squid.bot.lookup import pick
 from squid.bot.notification_text import notification_details, notification_summary
+from squid.bot.page_source import PageSource
 from squid.bot.submission.ui.drafts import DraftEditorScreen
-from squid.bot.ui import CHROME, tr
+from squid.bot.ui import tr
 from squid.core.actors import Actor
 from squid.core.builds.domain.opening_filter import DoorOpeningFilter
 from squid.core.edits.domain import EditValues, Revision
@@ -34,7 +35,7 @@ from squid.core.notifications.edits import (
     inbox_target,
     notification_target,
 )
-from squid.core.pagination import FIRST_PAGE, Page, PageAnchor, PageSelector
+from squid.core.pagination import Page, PageSelector
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.suggestions.domain import Suggestion
 from squid.core.tags.domain import TagValueType
@@ -460,38 +461,39 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
 
 
 class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSquid]]):
-    """Own visible inbox items, selection, and read-state changes."""
+    """Own visible inbox items, selection, and read-state changes.
+
+    Selection applies to the visible page only; picks on other pages are ignored.
+    """
 
     selected_inbox_ids: tuple[str, ...] = ui.state(())
-    page: Page[InboxEntry] = ui.state(Page((), 0, None, None))
-    _selector: PageSelector = ui.state(FIRST_PAGE)
     unread_count: int = ui.state(0)
 
     def __init__(self, edits: EditController) -> None:
         self.edits = edits
+        self.session = widgets.BrowseSession[InboxEntry](
+            PageSource(self._read), identity=lambda entry: str(entry.id), pagination=ui.pages.auto(size=INBOX_PAGE_SIZE)
+        )
+
+    async def _read(self, selector: PageSelector, page_size: int) -> Page[InboxEntry]:
+        inbox = await (await self.edits.application()).notifications.inbox(selector=selector, page_size=page_size)
+        self.unread_count = inbox.unread_count
+        return inbox.page
+
+    @property
+    def entries(self) -> tuple[InboxEntry, ...]:
+        snapshot = self.session.snapshot
+        return snapshot.loaded.batch.items if snapshot is not None else ()
 
     async def refresh(self) -> None:
-        notifications = (await self.edits.application()).notifications
-        inbox = await notifications.inbox(selector=self._selector, page_size=INBOX_PAGE_SIZE)
-        if self._selector != FIRST_PAGE and not inbox.page.items and inbox.page.total:
-            # Retention or a visibility change can remove the page while the inbox is open.
-            inbox = await notifications.inbox(page_size=INBOX_PAGE_SIZE)
-        if inbox.page.prev is None:
-            self._selector = FIRST_PAGE
-        self.page = inbox.page
-        self.unread_count = inbox.unread_count
-        visible = {str(item.id) for item in self.page.items}
-        self.selected_inbox_ids = tuple(selected for selected in self.selected_inbox_ids if selected in visible)
-
-    async def _turn_page(self, anchor: PageAnchor | None, event: PressEvent) -> None:
-        if anchor is not None:
-            await event.acknowledge()
-            self._selector = anchor.selector()
-            await self.refresh()
+        self.session.refresh()
+        if self.session.operation is not None:
+            await self.session.operation.resolve()
 
     @override
     def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
-        if not self.page.items:
+        entries = self.entries
+        if not entries:
             return (
                 ui.section(
                     ui.paragraph(
@@ -500,24 +502,8 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
                     title=ui.heading(tr(t"notifications-inbox-empty = Your inbox is empty")),
                 ),
             )
-        navigation = []
-        if self.page.prev or self.page.next:
-            navigation.append(
-                ui.action_row(
-                    ui.action(
-                        CHROME.newer,
-                        partial(self._turn_page, self.page.prev),
-                        key="newer",
-                        available=self.page.prev is not None,
-                    ),
-                    ui.action(
-                        CHROME.older,
-                        partial(self._turn_page, self.page.next),
-                        key="older",
-                        available=self.page.next is not None,
-                    ),
-                )
-            )
+        steps = self.session.controls(key="inbox-pages", chronology=ui.sources.Chronology.NEWEST_FIRST).page_steps()
+        visible = {str(item.id) for item in entries}
         return (
             ui.section(
                 ui.note(
@@ -536,15 +522,15 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
                         if notification.read_at is None
                         else tr(t"bot-notifications-view-read = Read"),
                     )
-                    for notification in self.page.items
+                    for notification in entries
                 ),
                 key="inbox",
-                selection=self.selected_inbox_ids,
+                selection=tuple(selected for selected in self.selected_inbox_ids if selected in visible),
                 on_change=self._inbox_selection_changed,
                 minimum=0,
-                maximum=len(self.page.items),
+                maximum=len(entries),
             ),
-            *navigation,
+            *((ui.action_row(*steps, key="inbox-pages"),) if steps else ()),
             *self._selected_details(),
             ui.actions(
                 ui.action(
@@ -575,7 +561,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
 
     async def _set_selected_read_state(self, event: PressEvent, *, read: bool) -> None:
         await event.acknowledge()
-        rows = tuple(row for row in self.page.items if str(row.id) in self.selected_inbox_ids)
+        rows = tuple(row for row in self.entries if str(row.id) in self.selected_inbox_ids)
         if not rows:
             return
         await self.edits.bind_many(
@@ -592,7 +578,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
     def _selected_details(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
         if len(self.selected_inbox_ids) != 1:
             return ()
-        notification = next((item for item in self.page.items if str(item.id) == self.selected_inbox_ids[0]), None)
+        notification = next((item for item in self.entries if str(item.id) == self.selected_inbox_ids[0]), None)
         if notification is None:
             return ()
         details = ui.paragraph(notification_details(notification.message)).truncate()
