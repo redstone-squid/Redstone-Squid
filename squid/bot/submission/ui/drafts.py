@@ -40,6 +40,7 @@ import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.chrome import CHROME
 from squid.bot.edit_controller import EditController
+from squid.bot.frame import Confirmation, ScreenFrame
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission import draft, draft_intake
 from squid.bot.submission.build_card import BuildCard, CardRenderer
@@ -90,7 +91,6 @@ from squid_reactivity.transactions import Transaction
 from squid_ui.content.text import TextLike, md
 from squid_ui.ext.discord import PressEvent, Request, ResponseSpec, Screen, ScreenNode, SessionKey, SessionSpec
 from squid_ui.ext.discord.modal import FileField
-from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
@@ -533,15 +533,17 @@ class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
     """Offer recovery without loading the form or its attachments."""
 
     policy = ResponseSpec(audience="personal")
-    mode: str = ui.state("retry")
-    notice: ui.TextLike = ui.state("")
+    mode: Literal["retry", "help", "done"] = ui.state("retry")
+    notice: ui.TextLike | None = ui.state(None)
 
-    def __init__(self, draft_id: UUID, draft: StoredDraft | None, account_id: int, mode: str) -> None:
+    def __init__(self, draft_id: UUID, draft: StoredDraft | None, account_id: int, *, delete: bool = False) -> None:
         self.draft_id = draft_id
         self.name = str(draft.snapshot.answers.get("display_name") or draft_id) if draft else str(draft_id)
         self.can_delete = draft is not None and draft.viewer(account_id).can_discard
         self.edit = draft is not None and draft.edit_source is not None
-        self.mode = mode
+        self.confirmation = Confirmation()
+        if delete and self.can_delete:
+            self._ask_delete()
 
     @router.route("/drafts/{draft_id}/recovery")
     @classmethod
@@ -549,10 +551,13 @@ class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
         cls, request: AppRequest, draft_id: UUID, mode: Literal["retry", "help", "delete"] = "retry"
     ) -> Self:
         await ensure_account(request)
-        return await cls.load(request, draft_id, mode)
+        screen = await cls.load(request, draft_id, delete=mode == "delete")
+        if mode == "help":
+            screen.mode = "help"
+        return screen
 
     @classmethod
-    async def load(cls, request: AppRequest, draft_id: UUID, mode: str) -> Self:
+    async def load(cls, request: AppRequest, draft_id: UUID, *, delete: bool = False) -> Self:
         actor = await request.client.actors.resolve(request)
         try:
             draft = await request.client.application_for(actor).submission_drafts.get_accessible(draft_id)
@@ -563,10 +568,10 @@ class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
         except Exception:
             logging.getLogger(__name__).exception("Could not load draft recovery details")
             draft = None
-        return cls(draft_id, draft, draft_actor_id(actor), mode)
+        return cls(draft_id, draft, draft_actor_id(actor), delete=delete)
 
     @override
-    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+    def render(self) -> ScreenFrame[AppRequest]:
         name, identifier = self.name, str(self.draft_id)
         # The list also links back into this editor.
         from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
@@ -575,19 +580,13 @@ class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
             tr(t"draft-recovery-list = My drafts"), SavedDraftsScreen.open_drafts.custom_id(), key="drafts"
         )
         if self.mode == "done":
-            return (ui.status(tr(t"draft-recovery-deleted = Draft deleted.")), ui.action_row(drafts))
-        retry = ui.routed_action(
-            tr(t"draft-recovery-retry = Try again"),
-            DraftEditorScreen.open_draft.custom_id(draft_id=self.draft_id),
-            key="retry",
-        )
-        help_action = ui.action(tr(t"draft-recovery-help = Get help"), self._help, key="help")
+            return ScreenFrame(body=ui.status(tr(t"draft-recovery-deleted = Draft deleted.")), actions=(drafts,))
         if self.mode == "help":
-            return (
-                ui.paragraph(
+            return ScreenFrame(
+                body=ui.paragraph(
                     md_tr(t"draft-recovery-request = I need help with {name} on Discord. Draft ID: {identifier}")
                 ),
-                ui.action_row(
+                actions=(
                     ui.link(
                         tr(t"draft-recovery-community = Open community Discord"),
                         "https://discord.gg/redstone",
@@ -596,30 +595,24 @@ class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
                     drafts,
                 ),
             )
-        delete = tr(t"draft-recovery-delete = Delete draft")
-        if self.mode == "delete" and self.can_delete:
-            return (
-                ui.paragraph(md_tr(t"draft-recovery-confirm = Permanently delete the answers and files in {name}?")),
+        return ScreenFrame(
+            body=(
+                ui.paragraph(md_tr(t"draft-recovery-failed = Could not open {name}.")),
+                *((ui.status(self.notice, tone=ui.Tone.DANGER),) if self.notice is not None else ()),
+            ),
+            interrupt=self.confirmation.pending,
+            actions=(
+                ui.routed_action(
+                    tr(t"draft-recovery-retry = Try again"),
+                    DraftEditorScreen.open_draft.custom_id(draft_id=self.draft_id),
+                    key="retry",
+                ),
+                ui.action(tr(t"draft-recovery-help = Get help"), self._help, key="help"),
                 *(
-                    (ui.paragraph(tr(t"draft-recovery-published = Your published build will stay in the catalogue.")),)
-                    if self.edit
+                    (ui.action(tr(t"draft-recovery-delete = Delete draft"), self._confirm, key="delete"),)
+                    if self.can_delete
                     else ()
                 ),
-                ui.status(self.notice)
-                if self.notice
-                else ui.paragraph(tr(t"draft-recovery-final = This cannot be undone.")),
-                ui.action_row(
-                    ui.action(tr(t"draft-recovery-keep = Keep draft"), self._back, key="keep"),
-                    ui.action(delete, self._delete, key="confirm"),
-                    help_action,
-                ),
-            )
-        return (
-            ui.paragraph(md_tr(t"draft-recovery-failed = Could not open {name}.")),
-            ui.action_row(
-                retry,
-                help_action,
-                *((ui.action(delete, self._confirm, key="delete"),) if self.can_delete else ()),
                 drafts,
             ),
         )
@@ -627,15 +620,30 @@ class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
     async def _help(self, event: PressEvent[RedstoneSquid]) -> None:
         self.mode = "help"
 
-    async def _back(self, event: PressEvent[RedstoneSquid]) -> None:
-        self.mode = "retry"
-
     async def _confirm(self, event: PressEvent[RedstoneSquid]) -> None:
-        self.mode = "delete"
+        self._ask_delete()
 
-    async def _delete(self, event: PressEvent[RedstoneSquid]) -> None:
+    def _ask_delete(self) -> None:
+        name = self.name
+        self.confirmation.ask(
+            tr(t"draft-recovery-delete = Delete draft"),
+            (
+                ui.paragraph(md_tr(t"draft-recovery-confirm = Permanently delete the answers and files in {name}?")),
+                *(
+                    (ui.paragraph(tr(t"draft-recovery-published = Your published build will stay in the catalogue.")),)
+                    if self.edit
+                    else ()
+                ),
+            ),
+            confirm=tr(t"draft-recovery-delete = Delete draft"),
+            note=tr(t"draft-recovery-final = This cannot be undone."),
+            on_confirm=self._delete,
+        )
+
+    async def _delete(self, event: ui.ActionEvent[AppRequest]) -> None:
         await event.acknowledge()
         actor = await event.context.client.actors.resolve(event.context, refresh=True)
+        self.notice = None
         try:
             await event.context.client.application_for(actor).submission_drafts.delete(self.draft_id)
         except SquidError as error:
@@ -750,7 +758,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             if session is not None:
                 raise
             logging.getLogger(__name__).exception("Could not open draft %s", draft_id)
-            return await DraftRecoveryScreen.load(request, draft_id, "retry")
+            return await DraftRecoveryScreen.load(request, draft_id)
         screen.session_id = session
         key = (request.user.id, str(draft_id))
         screen.session_key = SessionKey.custom("draft", key if session is None else (*key, str(session)))

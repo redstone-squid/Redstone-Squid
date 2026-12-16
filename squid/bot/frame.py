@@ -82,8 +82,8 @@ class ScreenFrame[ContextT: Request = Request](ui.StatelessComponent[ComponentsV
 class Confirmation(ui.Reactive):
     """Hold at most one question that must be confirmed before a change is made.
 
-    Pass `pending` to `ScreenFrame(interrupt=...)`. Confirming rechecks `requires`, if
-    given, then runs the callback. Cancel, or a press on a question that a newer one
+    Pass `pending` to `ScreenFrame(interrupt=...)`. Confirming rechecks `requires` against
+    `grants`, then runs the callback. Cancel, or a press on a question that a newer one
     replaced, changes nothing.
     """
 
@@ -91,7 +91,7 @@ class Confirmation(ui.Reactive):
         None, opaque=True
     )
 
-    def __init__(self, grants: Grants) -> None:
+    def __init__(self, grants: Grants | None = None) -> None:
         self._grants = grants
 
     def ask(
@@ -124,8 +124,10 @@ class Confirmation(ui.Reactive):
                 await event.source.acknowledge()
                 return
             self.pending = None
-            if requires and not await self._grants.confirm(event.source, *requires, denied=denied):
-                return
+            if requires:
+                assert self._grants is not None, "a question that requires permissions needs grants"
+                if not await self._grants.confirm(event.source, *requires, denied=denied):
+                    return
             await on_confirm(event.source)
 
         async def cancelled(event: widgets.TransitionEvent[widgets.DecisionState, Any]) -> None:

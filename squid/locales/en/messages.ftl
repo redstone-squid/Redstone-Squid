@@ -2976,8 +2976,6 @@ draft-recovery-final = This cannot be undone.
 
 draft-recovery-help = Get help
 
-draft-recovery-keep = Keep draft
-
 draft-recovery-list = My drafts
 
 draft-recovery-published = Your published build will stay in the catalogue.
