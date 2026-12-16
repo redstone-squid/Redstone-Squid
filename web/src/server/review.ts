@@ -30,6 +30,7 @@ import type {
   ReviewItem,
   ReviewedNameView,
   ReviewVoteSummary,
+  TagSummary,
 } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import { load } from "./api";
@@ -40,7 +41,8 @@ import { allTags } from "./tags";
 /**
  * Loading for `/review`, every queue waiting on staff, one tab each. The loader answers the
  * page's decision forms with a redirect back to the same tab and page, or returns what the
- * page renders.
+ * page renders. Islands send the same forms with `Accept: application/json` to decide in
+ * place: they get 204, or the failure's message as JSON, and never a page.
  */
 
 type Context = Pick<APIContext, "cookies" | "locals" | "request" | "url" | "redirect">;
@@ -101,8 +103,15 @@ export async function loadReviewQueue(context: Context) {
     const action = form.get("action");
     if (typeof action !== "string" || !isDecision(action))
       return new Response(null, { status: 400 });
+    const inPlace = context.request.headers.get("Accept") === "application/json";
     try {
       const failed = await decide(action, form, writes);
+      if (inPlace) {
+        // The name stays queued while some of its builds still hold it.
+        return failed > 0
+          ? Response.json({ message: m.reviewTagFailed({ count: failed }) }, { status: 409 })
+          : new Response(null, { status: 204 });
+      }
       // Name the queue, so one the page chose stays open once it empties.
       return context.redirect(
         navigation.update({
@@ -115,6 +124,7 @@ export async function loadReviewQueue(context: Context) {
     } catch (caught) {
       const error = ApiError.from(caught);
       if (error.status === 401) throw error;
+      if (inPlace) return Response.json({ message: errorMessage(error) }, { status: error.status });
       failure = { message: errorMessage(error), status: error.status };
     }
   }
@@ -181,12 +191,12 @@ export async function loadReviewQueue(context: Context) {
           sort: "display",
           ...(kind === "showcase" ? {} : { authority: "official" as const }),
         });
-        return [kind, tags.map((tag) => ({ key: tag.key, name: tag.name }))] as const;
+        return [kind, tags.map(({ key, name, aliases }) => ({ key, name, aliases }))] as const;
       }),
     );
     return Object.fromEntries(entries) as Record<
       ReviewedNameView["kind"],
-      { key: string; name: string }[]
+      Pick<TagSummary, "key" | "name" | "aliases">[]
     >;
   }
 

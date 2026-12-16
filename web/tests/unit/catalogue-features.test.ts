@@ -9,6 +9,7 @@ import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import RecordList from "@/features/catalogue/RecordList.svelte";
 import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
 import { buildName, buildShareImage, recordDestination } from "@/features/catalogue/presentation";
+import { similarTags } from "@/features/catalogue/review/similar-tags";
 import type { PublicRecordSummary } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import {
@@ -782,4 +783,21 @@ it("offers a build kind change only to viewers who may make one", () => {
     build: { ...door, status: "approved", viewer: { ...viewer, can_change_category: false } },
   });
   expect(screen.queryByRole("link", { name: m.buildCategoryChange(), hidden: true })).toBeNull();
+});
+
+describe("similar tags", () => {
+  const tags = [
+    { key: "full_seamless", name: "Full Seamless", aliases: [] },
+    { key: "seamless", name: "Seamless", aliases: [] },
+    { key: "zero_tick", name: "Zero tick", aliases: ["0-tick"] },
+    { key: "flat", name: "Flat", aliases: [] },
+  ];
+  const keys = (name: string) => similarTags(name, tags).map((tag) => tag.key);
+
+  it("ignores punctuation, forgives typos and checks aliases, best first", () => {
+    expect(keys("Fully-seamless")).toEqual(["full_seamless", "seamless"]);
+    expect(keys("0 tick")).toEqual(["zero_tick"]);
+    expect(keys("Seamles")).toEqual(["seamless", "full_seamless"]);
+    expect(keys("Piston door")).toEqual([]);
+  });
 });

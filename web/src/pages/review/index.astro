@@ -89,6 +89,7 @@ const title = m.submissionReviewQueue();
         <VersionResultList items={listing.items} {label} />
       ) : listing.tab === "tags" ? (
         <TagNameList
+          client:load
           names={listing.items}
           choices={page.tagChoices ?? { restriction: [], pattern: [], showcase: [] }}
           {label}

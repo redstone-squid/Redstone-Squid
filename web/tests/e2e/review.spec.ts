@@ -4,7 +4,10 @@ import { expect, openNavigation, test } from "@tests/support/test";
 
 test.use({ reducedMotion: "reduce" });
 
-test("a moderator opens the review queue and takes a meme down", async ({ context, page }) => {
+test("a moderator takes a meme down and maps a misspelled tag in place", async ({
+  context,
+  page,
+}) => {
   await signInAs(context, "moderator");
   await page.goto("/");
   await openNavigation(page, "en");
@@ -23,4 +26,13 @@ test("a moderator opens the review queue and takes a meme down", async ({ contex
     page.getByRole("status").filter({ hasText: m.reportsTakenDown("en") }),
   ).toBeVisible();
   await expect(group).toHaveCount(0);
+
+  await queues.getByRole("link", { name: m.reviewTabTags("en") }).click();
+  const map = m.reviewTagMapNamed({ tag: "Full Seamless" }, "en");
+  await page.getByRole("button", { name: map }).click();
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: m.reviewTagMappedNamed({ tag: "Full Seamless" }, "en") }),
+  ).toBeVisible();
 });

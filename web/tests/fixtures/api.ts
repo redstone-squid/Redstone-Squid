@@ -1724,6 +1724,13 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
     case "/v1/tags/review": {
       return page([
         {
+          kind: "restriction",
+          name: "Fully-seamless",
+          builds: 2,
+          examples: [detail],
+          proposal: null,
+        },
+        {
           kind: "showcase",
           name: "Seamless",
           builds: 1,

@@ -1459,6 +1459,9 @@ review-tag-summary = { $kind ->
 }
 review-tag-used-on = 用于
 review-tag-map-to = 映射到
+review-tag-map-other = 或映射到
+review-tag-map-named = 映射到 { $tag }
+review-tag-mapped-named = 已映射到 { $tag }。
 review-tag-choose = 选择标签
 review-tag-approve = 批准标签
 review-tag-map = 映射

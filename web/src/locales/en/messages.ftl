@@ -1497,6 +1497,9 @@ review-tag-summary = { $kind ->
 }
 review-tag-used-on = Used on
 review-tag-map-to = Map to
+review-tag-map-other = Or map to
+review-tag-map-named = Map to { $tag }
+review-tag-mapped-named = Mapped to { $tag }.
 review-tag-choose = Choose a tag
 review-tag-approve = Approve tag
 review-tag-map = Map

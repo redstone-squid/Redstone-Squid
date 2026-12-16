@@ -218,6 +218,13 @@ const budgets: EntryBudget[] = [
     initialKiB: 152,
   },
   {
+    // Staff deciding tag names in place: mostly the combobox primitive and the message catalog.
+    entries: ["src/features/catalogue/review/TagNameList.svelte"],
+    label: "Tag review queue",
+    ...interactiveBudget,
+    initialKiB: 152,
+  },
+  {
     entries: ["src/workbench/DraftTrial.svelte"],
     label: "Svelte draft trial",
     ...interactiveBudget,
