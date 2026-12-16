@@ -7,7 +7,8 @@ import * as m from "@/locales/messages.gen";
 export async function postInPlace(form: HTMLFormElement): Promise<void> {
   let response: Response;
   try {
-    response = await fetch(form.action, {
+    // Read the attribute: a field named "action" shadows `form.action`.
+    response = await fetch(new URL(form.getAttribute("action") ?? "", location.href), {
       method: "POST",
       body: new FormData(form),
       headers: { Accept: "application/json" },
