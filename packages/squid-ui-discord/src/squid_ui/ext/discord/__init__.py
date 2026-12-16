@@ -22,6 +22,7 @@ from squid_ui.ext.discord import (
     challenges,
     classic,
     cog,
+    command_tree,
     commands,
     config,
     conformance,
@@ -60,6 +61,7 @@ from squid_ui.ext.discord.access import (
     Users,
 )
 from squid_ui.ext.discord.cog import Cog
+from squid_ui.ext.discord.command_tree import CommandTree
 from squid_ui.ext.discord.commands import (
     Choice,
     CommandPolicy,
@@ -178,6 +180,7 @@ __all__ = [
     "Cog",
     "CommandPolicy",
     "CommandResult",
+    "CommandTree",
     "Completed",
     "ComponentsV2Target",
     "Config",
@@ -240,6 +243,7 @@ __all__ = [
     "classic",
     "cog",
     "command",
+    "command_tree",
     "commands",
     "config",
     "conform",
