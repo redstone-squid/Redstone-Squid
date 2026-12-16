@@ -780,7 +780,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             label=_build_label,
             detail=self._detail,
             chronology=ui.sources.Chronology.NEWEST_FIRST,
-            toolbar=self._linked_toolbar,
+            layout=self._linked_layout,
         )
         # Prepare the detail before a modal switches views. The parent keeps its own
         # collection and focus while this explicitly opened child browses by build ID.
@@ -951,12 +951,21 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         # A new search shows its results, so help gives way to them.
         self._show_search_help = False
 
-    def _linked_toolbar(self, controls: widgets.BrowseControls[Build]) -> AppNode:
+    def _linked_layout(
+        self, view: widgets.BrowserView[Build, ComponentsV2Target, AppRequest]
+    ) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
         """Back returns to the originating list or record, bypassing the single-build overview."""
-        return ui.action_row(
-            *controls.item_steps(),
-            ui.action(controls.chrome.back, partial(self._back, controls), key=f"{controls.key}.back"),
-            key=f"{controls.key}.detail-navigation",
+        if view.opened is None:
+            return view.render()
+        controls = view.controls
+        return ui.stack(
+            *view.detail(),
+            ui.action_row(
+                *view.steps(),
+                ui.action(controls.chrome.back, partial(self._back, controls), key=f"{controls.key}.back"),
+                key=f"{controls.key}.detail-navigation",
+            ),
+            *view.feedback(),
         )
 
     async def _back(self, controls: widgets.BrowseControls[Build], _event: ui.ActionEventView) -> None:

@@ -144,6 +144,12 @@ class BrowseSession[ItemT](Reactive):
             self.revision += 1
             self._start(_Request(None, "refresh"))
 
+    def update(self, source: BatchSource[ItemT]) -> None:
+        """Show a newer version of the same collection, keeping the open item while it exists."""
+        self._validate_source(source)
+        self.source = source
+        self.refresh()
+
     def _validate_source(self, source: BatchSource[ItemT]) -> None:
         policy = self.pagination
         caps = source.capabilities

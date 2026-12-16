@@ -17,7 +17,7 @@ class Entry:
     label: str
 
 
-async def test_custom_toolbar_can_leave_the_detail_without_returning_to_the_list() -> None:
+async def test_custom_layout_can_leave_the_detail_without_returning_to_the_list() -> None:
     exits: list[str] = []
 
     async def leave(_event: ui.ActionEvent) -> None:
@@ -29,9 +29,13 @@ async def test_custom_toolbar_can_leave_the_detail_without_returning_to_the_list
         label=lambda item: item.label,
         detail=lambda item: item.label,
         pagination=ui.pages.auto(size=3),
-        toolbar=lambda controls: ui.action_row(
-            *controls.item_steps(),
-            ui.action("Leave", ui.command(leave), key="browser.back"),
+        layout=lambda view: (
+            view.render()
+            if view.opened is None
+            else (
+                *view.detail(),
+                ui.action_row(*view.steps(), ui.action("Leave", ui.command(leave), key="browser.back")),
+            )
         ),
     )
     await engine.choose(browser, "browser.open", "a")
@@ -179,7 +183,10 @@ async def test_last_reveal_wins_across_event_and_navigator(event_last: bool) -> 
         label=str,
         detail=str,
         pagination=ui.pages.numbered(size=30),
-        overview=lambda _: ui.actions(ui.action("Reveal", reveal, key="reveal"), key="extra", overflow="menu"),
+        layout=lambda view: ui.stack(
+            ui.actions(ui.action("Reveal", reveal, key="reveal"), key="extra", overflow="menu"),
+            view.render(),
+        ),
     )
     async with stage(browser) as staged:
         for _ in range(2):

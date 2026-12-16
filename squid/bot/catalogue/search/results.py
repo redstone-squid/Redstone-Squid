@@ -438,7 +438,7 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
                 hit, request, common_criterion=common_criterion, shared_filters=shared_filters
             ),
             detail=self._detail,
-            overview=self._overview,
+            layout=self._layout,
             title=title,
             empty=(),
             copy=widgets.LoadingCopy(
@@ -557,7 +557,15 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
             build_detail=self._build_detail,
         )
 
-    def _overview(self, loaded: ui.sources.LoadedBatch[SearchHit]) -> AppNode | tuple[()]:
+    def _layout(
+        self, view: widgets.BrowserView[SearchHit, ComponentsV2Target, AppRequest]
+    ) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
+        """Counts and indexing notices go above the results."""
+        if view.loaded is None or view.opened is not None:
+            return view.render()
+        return ui.stack(view.heading(), *self._overview(view.loaded), *view.rows(), *view.feedback())
+
+    def _overview(self, loaded: ui.sources.LoadedBatch[SearchHit]) -> tuple[AppNode, ...]:
         assert isinstance(loaded.batch, _SearchBatch)
         page = loaded.batch.page
         request = loaded.batch.request
@@ -584,7 +592,7 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
         if request.scope is not SearchScope.METADATA and (hint := baseline_search_hint()):
             notes.append(hint)
         notes.extend(f"⚠ {item}" for item in page.warnings)
-        return ui.note(Text.join("\n", notes)) if notes else ()
+        return (ui.note(Text.join("\n", notes)),) if notes else ()
 
     @override
     def render(self) -> tuple[AppNode, ...]:

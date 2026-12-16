@@ -3,6 +3,7 @@
 from collections.abc import Callable, Iterable
 from typing import override
 
+import squid_ui as ui
 from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.content.text import Text, TextLike
 from squid_ui.target_types import RenderTarget
@@ -11,6 +12,7 @@ from squid_ui_widgets.machines.tabs import Tab as Tab
 from squid_ui_widgets.machines.tabs import Tabs as TabsMachine
 from squid_ui_widgets.machines.tabs import TabsControls as TabsControls
 from squid_ui_widgets.machines.tabs import TabsState as TabsState
+from squid_ui_widgets.navigation import Selection, scope
 
 
 class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
@@ -19,7 +21,9 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
     """Show a selector above the selected tab's content and notify on selection changes.
 
     On Discord, up to five tabs share one button row. Six or more use a select menu.
-    The optional title goes above the selector.
+    The optional title goes above the selector. Only the selected tab renders, so a
+    component in a tab runs `on_load` when that tab is first shown. Back steps opened
+    inside a tab stay with it while another tab is selected.
 
     A restored ``initial_state`` takes precedence while its tab still exists.
     ``machine`` exposes the configuration and pure transitions. ``machine_state``
@@ -49,6 +53,12 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
         if initial_state is None or initial_state.selected not in self.focus_targets():
             initial_state = machine.initial_state
         super().__init__(machine, initial=initial_state, on_change=on_change)
+
+    @override
+    def render(self) -> DocumentLike[RenderTargetT, ContextT]:
+        selected = self.machine_state.selected
+        ui.provide(scope, (*ui.use(scope, default=()), Selection(self, selected, lambda: self.machine_state.selected)))
+        return super().render()
 
     def focus_targets(self) -> frozenset[str]:
         return frozenset(tab.key for tab in self.machine.tabs)

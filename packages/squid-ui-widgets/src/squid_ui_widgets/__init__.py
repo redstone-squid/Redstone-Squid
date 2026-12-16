@@ -11,11 +11,11 @@ Widget commits accept values within the widget's state. Application callbacks de
 to persist those values or perform business actions.
 """
 
-from squid_ui_widgets import guards, machines
+from squid_ui_widgets import guards, machines, navigation
 from squid_ui_widgets._actions import MachineKeySegment, PageDirection
 from squid_ui_widgets._source_page import DEFAULT_LOADING_COPY, BrowseControls, LoadingCopy, PageOverflow
 from squid_ui_widgets.agreement import Agreement, AgreementParticipant, AgreementResolveHandler
-from squid_ui_widgets.browser import Browser, BrowserDetail, BrowserOverview
+from squid_ui_widgets.browser import Browser, BrowserDetail, BrowserLayout, BrowserView
 from squid_ui_widgets.browsing import BrowseSession, BrowseSnapshot
 from squid_ui_widgets.collection import (
     CollectionChangeHandler,
@@ -62,6 +62,7 @@ from squid_ui_widgets.multi_choice import (
     MultiChoiceGroup,
     MultiChoiceState,
 )
+from squid_ui_widgets.navigation import Navigation
 from squid_ui_widgets.ranked import RankedEntry, RankedList, RankedListState
 from squid_ui_widgets.roster import (
     RosterEntry,
@@ -101,7 +102,8 @@ __all__ = [
     "BrowseSnapshot",
     "Browser",
     "BrowserDetail",
-    "BrowserOverview",
+    "BrowserLayout",
+    "BrowserView",
     "CollectionChangeHandler",
     "CollectionEditor",
     "CollectionEntry",
@@ -132,6 +134,7 @@ __all__ = [
     "MultiChoiceCommitHandler",
     "MultiChoiceGroup",
     "MultiChoiceState",
+    "Navigation",
     "NestedAction",
     "PageDirection",
     "PageOverflow",
@@ -174,6 +177,7 @@ __all__ = [
     "confirm",
     "guards",
     "machines",
+    "navigation",
     "place_roster",
     "roster",
     "tally",

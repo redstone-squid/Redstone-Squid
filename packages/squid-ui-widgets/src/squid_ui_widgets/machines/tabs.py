@@ -12,6 +12,7 @@ from squid_ui.authoring.semantic import (
     LayoutNode,
     RoutedAction,
     RoutedChoices,
+    is_layout_node,
 )
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
@@ -24,18 +25,35 @@ from squid_ui_widgets.drivers import FormValues, MachineControls
 
 @dataclass(frozen=True, slots=True, init=False)
 class Tab[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
-    """One tab and the content shown while it is selected."""
+    """One tab and the content shown while it is selected.
+
+    Pass a function as `content` to build it each time the tab renders, from state
+    that changes after the tabs were made.
+    """
 
     key: str
     label: TextLike
-    content: tuple[LayoutNode[RenderTargetT, ContextT], ...]
+    _content: tuple[LayoutNode[RenderTargetT, ContextT], ...] | Callable[[], ContentLike[RenderTargetT, ContextT]]
 
-    def __init__(self, key: str, label: TextLike, content: ContentLike[RenderTargetT, ContextT]) -> None:
+    def __init__(
+        self,
+        key: str,
+        label: TextLike,
+        content: ContentLike[RenderTargetT, ContextT] | Callable[[], ContentLike[RenderTargetT, ContextT]],
+    ) -> None:
         label = Text(label)
         require_key(key, name="Tab.key")
         object.__setattr__(self, "key", key)
         object.__setattr__(self, "label", label)
-        object.__setattr__(self, "content", normalize_content(content, name=f"Tab {key!r}.content"))
+        if not callable(content) or is_layout_node(content):
+            content = normalize_content(content, name=f"Tab {key!r}.content")
+        object.__setattr__(self, "_content", content)
+
+    @property
+    def content(self) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
+        if isinstance(self._content, tuple):
+            return self._content
+        return normalize_content(self._content(), name=f"Tab {self.key!r}.content")
 
 
 @dataclass(frozen=True, slots=True)
