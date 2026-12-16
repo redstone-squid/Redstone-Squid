@@ -11,7 +11,7 @@ from squid.core.pagination import PageAnchor
 from squid.core.search.application import SearchQueryParser, SearchService, SearchSlice
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
 from squid.core.search.application.ports import QueryEmbedding
-from squid.core.search.application.results import BuildSearchHit, RecordSearchHit
+from squid.core.search.application.results import BuildSearchHit
 from squid.core.search.domain import (
     BuildQuery,
     FieldDefinition,
@@ -48,12 +48,6 @@ class FakeSearchBackend:
         self.embeddings.append(query_embedding)
         hit = BuildSearchHit("1", catalogue_name("Door"), "approved", score=0.5)
         return SearchSlice((hit,), self.total, warnings=("degraded",))
-
-    async def build_records(
-        self, build_key: str, request: SearchRequest, query: SearchQuery
-    ) -> tuple[RecordSearchHit, ...]:
-        assert self.active_scopes == 1
-        return ()
 
     async def histogram(self, request: SearchRequest, query: SearchQuery, field: str) -> list[tuple[int, int, int]]:
         self.calls.append((request, query, None))

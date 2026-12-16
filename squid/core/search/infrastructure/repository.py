@@ -26,7 +26,6 @@ from squid.core.search.application.parser import SearchQueryParser
 from squid.core.search.application.ports import QueryEmbedding
 from squid.core.search.application.query_analysis import close_match_terms, mentions_field
 from squid.core.search.application.ranking import Relevance
-from squid.core.search.application.results import RecordSearchHit
 from squid.core.search.domain import (
     FieldDefinition,
     SearchMode,
@@ -110,30 +109,6 @@ class PostgresSearchBackend(SearchBackend):
                 await session.scalar(select(pending_record_requests.exists() | missing_current_records.exists()))
             )
         return replace(page, total_is_bounded=bounded, records_indexing=indexing)
-
-    @override
-    async def build_records(
-        self, build_key: str, request: SearchRequest, query: SearchQuery
-    ) -> tuple[RecordSearchHit, ...]:
-        if request.scope is not SearchScope.BUILDS or not request.group_by_build:
-            msg = "Only grouped build searches have a related record preview."
-            raise ValueError(msg)
-        session = self._active_session()
-        title = await session.scalar(
-            select(SearchDocument.title).where(
-                SearchDocument.resource_kind == "build",
-                SearchDocument.source_key == build_key,
-                _visible_builds(
-                    request.visible_statuses if request.visible_statuses is not None else _PUBLIC_BUILD_STATUSES
-                ),
-            )
-        )
-        if title is None:
-            return ()
-        expansion = await self._expansion(session, query)
-        pager = ResultPager(session, replace(request, related_record_limit=None), query, expansion)
-        records, _ = await pager.related_records({build_key: title}, {})
-        return records.get(build_key, ())
 
     async def matching_searches(self, build_id: int, searches: Sequence[str]) -> list[str]:
         """Match one newly approved document against distinct saved build queries."""
