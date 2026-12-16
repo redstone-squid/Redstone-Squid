@@ -79,6 +79,15 @@ class InputPreparation:
                 if isinstance(node, sem.List) and (steps := sum(len(item.fallbacks) for item in node.items)):
                     self.combinations = max(self.combinations, len(node.items) + steps)
                 return node
+            case sem.Paginated():
+                outer, self.combinations = self.combinations, 1
+                prepared = map_layout_children(node, "$", lambda child, _path: (self.visit(child),))
+                # Without a page size, each child may need its own page.
+                pages = -(-len(node.children) // (node.page_size or 1))
+                # Certifying a page family carries every earlier page's choices into the
+                # next page's search, so work grows with the square of the page count.
+                self.combinations = outer * max(self.combinations, pages * (pages // 4 + 8))
+                return prepared
             case sem.Choices(rows=rows) if rows:
                 self.combinations = max(self.combinations, len(node.choices))
                 return node
