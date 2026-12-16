@@ -17,7 +17,6 @@ from squid_i18n import Text, resolve_text, source_text
 from squid_ui.content.text import TextLike
 from squid_ui.ext.discord import live
 from squid_ui.ext.discord.access import Allowed
-from squid_ui.ext.discord.command_tree import CommandTree
 from squid_ui.ext.discord.messages.root import MessageRoot
 from squid_ui.ext.discord.request import Request
 from squid_ui.ext.discord.runtime import DiscordUIRuntime
@@ -87,7 +86,6 @@ class ScreenCommand:
     def __init__(self, name: Text, *, target: Text) -> None:
         self.name = name
         self.target_option = target
-        self._name = source_text(name, format="plain")
         self._target = source_text(target, format="plain")
         self._picks: dict[str, tuple[str, object]] = {}
 
@@ -158,13 +156,6 @@ class ScreenCommand:
             for target in await self.targets(interaction)
             if folded in target.label.casefold()
         ][:_CHOICE_LIMIT]
-
-    def mention(self, request: Request[Any, Any]) -> Text:
-        """Text that puts this command in the reader's message box; see `CommandTree.mention`."""
-        tree = getattr(request.client, "tree", None)
-        if isinstance(tree, CommandTree):
-            return tree.mention(self._name, guild=request.guild)
-        return CommandTree.unknown(self._name)
 
 
 def _channel_id(root: MessageRoot, screen: Screen[Any, Any, Any]) -> int | None:

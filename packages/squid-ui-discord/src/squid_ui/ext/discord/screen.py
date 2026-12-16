@@ -7,11 +7,14 @@ from functools import cached_property, partial
 from typing import TYPE_CHECKING, Any, ClassVar, Unpack, cast
 
 import discord
+from discord import app_commands
+from squid_i18n import Text
 from squid_reactivity.completion import Completion
 from squid_reactivity.transactions import current_transaction
 from squid_ui.authoring.semantic import LayoutNode
 from squid_ui.ext.discord._shutdown import cleanup_outside_action
 from squid_ui.ext.discord.actions import ActionResponder
+from squid_ui.ext.discord.command_tree import CommandTree
 from squid_ui.ext.discord.contracts import Private
 from squid_ui.ext.discord.events import ActionEvent
 from squid_ui.ext.discord.lifetime import CloseReason
@@ -139,6 +142,12 @@ class Screen[ResultT = None, OwnerT = Any, ClientT: discord.Client = discord.Cli
     def opening(self) -> Request[OwnerT, ClientT] | None:
         """The opening request, or None for out-of-band delivery."""
         return self._screen_flow.opening
+
+    def mention(self, command: app_commands.Command[Any, ..., Any] | str) -> Text:
+        """Text that puts `command` in the reader's message box; see `Request.mention`."""
+        if self.opening is None:
+            return CommandTree.unknown(command if isinstance(command, str) else command.qualified_name)
+        return self.opening.mention(command)
 
     @property
     def parent(self) -> Screen[Any, Any, Any] | None:

@@ -18,12 +18,14 @@ from typing import TYPE_CHECKING, Any, Generic, Literal, TypeVar, Unpack, cast, 
 import discord
 from discord import app_commands
 from discord.ext import commands
+from squid_i18n import Text
 from squid_reactivity.transactions import Transaction
 from squid_ui import paragraph
 from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import Localization, localization_scope
 from squid_ui.ext.discord.acknowledgement import defer_once, watch_acknowledgement
 from squid_ui.ext.discord.actions import ActionResponder
+from squid_ui.ext.discord.command_tree import CommandTree
 from squid_ui.ext.discord.contracts import FacadeContent, Private, RequestSource, Visibility
 from squid_ui.ext.discord.delivery import (
     DeliveryAbandoned,
@@ -273,6 +275,13 @@ class Request(Generic[OwnerT, ClientT]):
         if self.deferred is not None:
             return "personal" if self.deferred == "private" else "public"
         return self._ledger.audience
+
+    def mention(self, command: app_commands.Command[Any, ..., Any] | str) -> Text:
+        """Text that puts `command` in the reader's message box; see `CommandTree.mention`."""
+        tree = getattr(self.client, "tree", None)
+        if isinstance(tree, CommandTree):
+            return tree.mention(command, guild=self.guild)
+        return CommandTree.unknown(command if isinstance(command, str) else command.qualified_name)
 
     def destination(
         self,

@@ -136,8 +136,8 @@ or `Cancelled`; waiting inside an active UI action transaction is rejected.
 as a slash command. `sd.ScreenCommand` builds on it: a screen that implements
 `command_input(command)` takes the command's value. The command offers suggestions from the
 reader's most recently used such screen in the channel, and delivers the pick through
-`screen.act`. `sd.CommandTree.mention(command)` gives the text that puts a command in the
-reader's message box.
+`screen.act`. `request.mention(command)` and `screen.mention(command)` give the text that puts
+a command in the reader's message box, through the client's `sd.CommandTree`.
 
 `root.close_reason` and `screen.close_reason` expose an `sd.CloseReason` once message
 closure is accepted, including during the final render. They are `None` while the root
