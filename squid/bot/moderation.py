@@ -5,18 +5,20 @@ from typing import Any, Self, override
 
 import squid_ui as ui
 import squid_ui.ext.discord as sd
+import squid_ui_widgets as widgets
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.actors import invocation_context
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.catalogue.report_inbox import ReportInboxScreen
+from squid.bot.frame import ScreenFrame
 from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.submission.ui.attachment_review import review_attachments
 from squid.bot.submission.ui.controls import edit_build
-from squid.bot.ui import CHROME, tr, truncate_display_text
+from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants, enforce
-from squid.core.builds.application.moderation import PAGE_SIZE, DuplicatePair, Inbox, Queue, ReviewItem
+from squid.core.builds.application.moderation import PAGE_SIZE, BuildModeration, DuplicatePair, Inbox, Queue, ReviewItem
 from squid.core.builds.models import Build
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_EDIT,
@@ -25,7 +27,7 @@ from squid.core.permissions.domain.catalogue import (
     REPORT_LIST,
 )
 from squid_i18n import Text
-from squid_ui.ext.discord import ChoiceEvent, Cog, CommandResult, Option, PressEvent, Request, ResponseSpec, Screen
+from squid_ui.ext.discord import Cog, CommandResult, Option, PressEvent, Request, ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
@@ -68,13 +70,46 @@ def issues(item: ReviewItem) -> Text:
     return Text.join(" · ", notes)
 
 
-class ReviewInbox(Screen[None, Any, RedstoneSquid]):
-    policy = ResponseSpec(audience="personal", timeout=900)
-    inbox: Inbox = ui.state(opaque=True)
+class _QueueSource(ui.sources.OffsetSource[ReviewItem]):
+    def __init__(self, moderation: BuildModeration, category: Queue) -> None:
+        self._moderation = moderation
+        self._category = category
 
-    def __init__(self, inbox: Inbox, grants: Grants):
-        self.inbox = inbox
+    @override
+    async def read(self, offset: int, limit: int) -> ui.sources.Slice[ReviewItem]:
+        inbox = await self._moderation.inbox(self._category, offset)
+        return ui.sources.Slice(inbox.items, inbox.total)
+
+
+class ReviewInbox(Screen[None, Any, RedstoneSquid]):
+    """One tab for each review queue the viewer may see, starting from the inbox they opened."""
+
+    policy = ResponseSpec(audience="personal", timeout=900)
+
+    def __init__(self, moderation: BuildModeration, first: Inbox, grants: Grants):
         self.grants = grants
+        self.queues = {
+            queue: widgets.BrowseSession[ReviewItem](
+                _QueueSource(moderation, queue),
+                identity=lambda item: str(item.build.id),
+                pagination=ui.pages.auto(size=PAGE_SIZE),
+                initial=ui.sources.Batch(
+                    ui.sources.Position(offset=0),
+                    first.items,
+                    next=ui.sources.Position(offset=PAGE_SIZE) if first.total > PAGE_SIZE else None,
+                    item_count=first.total,
+                )
+                if queue == first.category
+                else None,
+            )
+            for queue in Queue
+            if (BUILD_SUBMISSION_VIEW_PENDING if queue == Queue.PENDING else BUILD_SUBMISSION_EDIT) in grants
+        }
+        self.tabs = widgets.Tabs[Any, AppRequest](
+            (widgets.Tab(queue.value, QUEUES[queue], partial(self._queue, queue)) for queue in self.queues),
+            key="queue",
+            initial=first.category.value,
+        )
 
     @router.route("/review")
     @classmethod
@@ -84,96 +119,85 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
         )
         category = Queue.PENDING if BUILD_SUBMISSION_VIEW_PENDING in grants else Queue.INCOMPLETE
         actor = await request.client.actors.resolve(request)
-        return cls(await request.client.application_for(actor).build_moderation.inbox(category), grants)
+        moderation = request.client.application_for(actor).build_moderation
+        return cls(moderation, await moderation.inbox(category), grants)
 
-    async def _change(self, event: ChoiceEvent[RedstoneSquid]) -> None:
-        actor = await event.context.client.actors.resolve(event.context, refresh=True)
-        self.inbox = await event.context.client.application_for(actor).build_moderation.inbox(Queue(event.selected[0]))
+    async def _refresh(self, _event: PressEvent[RedstoneSquid]) -> None:
+        self.queues[Queue(self.tabs.machine_state.selected)].refresh()
 
-    async def _move(self, step: int, event: PressEvent[RedstoneSquid]) -> None:
-        actor = await event.context.client.actors.resolve(event.context, refresh=True)
-        self.inbox = await event.context.client.application_for(actor).build_moderation.inbox(
-            self.inbox.category, self.inbox.offset + step * PAGE_SIZE
+    def _queue(self, queue: Queue) -> tuple[Node, ...]:
+        controls = self.queues[queue].controls(key=f"{queue.value}-pages")
+        items = controls.loaded.batch.items if controls.loaded is not None else ()
+        steps = controls.page_steps()
+        return (
+            *(node for item in items for node in self._item(queue, item)),
+            *(
+                (ui.note(tr(t"moderation-empty = Nothing to review here.")),)
+                if controls.loaded is not None and not items
+                else ()
+            ),
+            *((ui.action_row(*steps, key=f"{queue.value}-steps"),) if steps else ()),
+            *controls.footer(),
+            *controls.feedback(),
+        )
+
+    def _item(self, queue: Queue, item: ReviewItem) -> tuple[Node, ...]:
+        build = item.build
+        key = build.id
+        label = truncate_display_text(build_label(build).resolve(), 155)
+        subtitle = build_subtitle(build)
+        if subtitle:
+            label += "\n" + truncate_display_text(subtitle.resolve(), 165)
+        can_edit = BUILD_SUBMISSION_EDIT in self.grants and queue != Queue.DUPLICATE
+        return (
+            ui.paragraph(f"#{key} · {label}"),
+            ui.note(issues(item)),
+            ui.action_row(
+                ui.routed_action(
+                    tr(t"moderation-open = Review") if queue == Queue.PENDING else tr(t"moderation-view = Open build"),
+                    BuildBrowseScreen.open_detail.custom_id(build_id=key),
+                    key=f"view-{key}",
+                ),
+                can_edit
+                and ui.routed_action(
+                    tr(t"moderation-edit = Edit"), edit_build.custom_id(build_id=key), key=f"edit-{key}"
+                ),
+                can_edit
+                and bool(build.extra_info.get("attachment_failures"))
+                and ui.routed_action(
+                    tr(t"moderation-media-fix = Fix attachments"),
+                    review_attachments.custom_id(build_id=key),
+                    key=f"files-{key}",
+                ),
+                *(
+                    ui.routed_action(
+                        tr(t"moderation-compare = Compare #{other}"),
+                        MergePreview.open.custom_id(keep=other, duplicate=key),
+                        key=f"compare-{key}-{other}",
+                    )
+                    for other in item.matches[:2]
+                    if queue == Queue.DUPLICATE and BUILD_SUBMISSION_REJECT in self.grants
+                ),
+            ),
         )
 
     @override
-    def render(self) -> tuple[Node, ...]:
-        inbox = self.inbox
-        options = [
-            q
-            for q in Queue
-            if (BUILD_SUBMISSION_VIEW_PENDING if q == Queue.PENDING else BUILD_SUBMISSION_EDIT) in self.grants
-        ]
-        nodes: list[Node] = [ui.heading(Text(t"{QUEUES[inbox.category]} · {inbox.total}"))]
-        if len(options) > 1:
-            nodes.append(
-                ui.choices(
-                    *(ui.choice(QUEUES[q], key=q.value) for q in options),
-                    selection=(inbox.category.value,),
-                    key="queue",
-                    on_change=self._change,
-                )
-            )
-        for item in inbox.items:
-            build = item.build
-            key = build.id
-            label = truncate_display_text(build_label(build).resolve(), 155)
-            subtitle = build_subtitle(build)
-            if subtitle:
-                label += "\n" + truncate_display_text(subtitle.resolve(), 165)
-            nodes.append(ui.paragraph(f"#{key} · {label}"))
-            nodes.append(ui.note(issues(item)))
-            can_edit = BUILD_SUBMISSION_EDIT in self.grants and inbox.category != Queue.DUPLICATE
-            nodes.append(
-                ui.action_row(
-                    ui.routed_action(
-                        tr(t"moderation-open = Review")
-                        if inbox.category == Queue.PENDING
-                        else tr(t"moderation-view = Open build"),
-                        BuildBrowseScreen.open_detail.custom_id(build_id=key),
-                        key=f"view-{key}",
-                    ),
-                    can_edit
-                    and ui.routed_action(
-                        tr(t"moderation-edit = Edit"), edit_build.custom_id(build_id=key), key=f"edit-{key}"
-                    ),
-                    can_edit
-                    and bool(build.extra_info.get("attachment_failures"))
-                    and ui.routed_action(
-                        tr(t"moderation-media-fix = Fix attachments"),
-                        review_attachments.custom_id(build_id=key),
-                        key=f"files-{key}",
-                    ),
-                    *(
+    def render(self) -> ScreenFrame[AppRequest]:
+        return ScreenFrame(
+            body=self.tabs,
+            actions=(
+                ui.action(tr(t"moderation-refresh = Refresh"), self._refresh, key="refresh"),
+                *(
+                    (
                         ui.routed_action(
-                            tr(t"moderation-compare = Compare #{other}"),
-                            MergePreview.open.custom_id(keep=other, duplicate=key),
-                            key=f"compare-{key}-{other}",
-                        )
-                        for other in item.matches[:2]
-                        if inbox.category == Queue.DUPLICATE and BUILD_SUBMISSION_REJECT in self.grants
-                    ),
-                )
-            )
-        if not inbox.items:
-            nodes.append(ui.note(tr(t"moderation-empty = Nothing to review here.")))
-        paging = inbox.total > PAGE_SIZE
-        nodes.append(
-            ui.action_row(
-                paging
-                and ui.action(CHROME.previous, partial(self._move, -1), key="previous", available=inbox.offset > 0),
-                paging
-                and ui.action(
-                    CHROME.next, partial(self._move, 1), key="next", available=inbox.offset + PAGE_SIZE < inbox.total
+                            tr(t"moderation-reports = Reports"), ReportInboxScreen.open.custom_id(), key="reports"
+                        ),
+                    )
+                    if REPORT_LIST in self.grants
+                    else ()
                 ),
-                ui.action(tr(t"moderation-refresh = Refresh"), partial(self._move, 0), key="refresh"),
-                REPORT_LIST in self.grants
-                and ui.routed_action(
-                    tr(t"moderation-reports = Reports"), ReportInboxScreen.open.custom_id(), key="reports"
-                ),
-            )
+            ),
         )
-        return tuple(nodes)
 
 
 class MergePreview(Screen[None, Any, RedstoneSquid]):

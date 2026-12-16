@@ -1,11 +1,12 @@
 from typing import Any
+from unittest.mock import AsyncMock
 
 from whenever import Instant
 
 import squid_ui.ext.discord as sd
 from squid.bot.moderation import MergePreview, ReviewInbox
 from squid.bot.utils.permissions import Grants
-from squid.core.builds.application.moderation import DuplicatePair, Inbox, Queue, ReviewItem
+from squid.core.builds.application.moderation import BuildModeration, DuplicatePair, Inbox, Queue, ReviewItem
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.models import Door
@@ -55,9 +56,14 @@ async def test_review_inbox_fits_all_actions_and_flags_missing_evidence() -> Non
     grants = Grants(
         frozenset({BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_REJECT, BUILD_SUBMISSION_VIEW_PENDING, REPORT_LIST}), allow
     )
-    items = tuple(ReviewItem(_door(i), no_evidence=True, mirror_failed=True, matches=(10, 12)) for i in range(1, 5))
-    inbox = ReviewInbox(Inbox(Queue.DUPLICATE, items, 7, 0), grants)
+    items = tuple(ReviewItem(_door(i), no_evidence=True, mirror_failed=True, matches=(10, 12)) for i in range(1, 8))
+    moderation = AsyncMock(spec=BuildModeration)
+    moderation.inbox.side_effect = lambda queue, offset: Inbox(queue, items[offset : offset + 4], 7, offset)
+    inbox = ReviewInbox(moderation, Inbox(Queue.DUPLICATE, items[:4], 7, 0), grants)
     async with sd.testing.stage(inbox, user_id=42) as ui:
         assert ui.has_text("No source, link or schematic")
         assert ui.has_text("42 blocks reported, 64 from dimensions")
         assert ui.has_text("Swift 4")
+        await ui.press("duplicate-pages.next")
+        assert ui.has_text("Swift 7")
+        moderation.inbox.assert_awaited_once_with(Queue.DUPLICATE, 4)
