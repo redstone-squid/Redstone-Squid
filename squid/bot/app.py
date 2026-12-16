@@ -345,7 +345,7 @@ class RedstoneSquid(Bot):
         # Learn the IDs of commands synced by earlier processes, so screens can mention them.
         try:
             await self.tree.fetch_commands()
-        except discord.HTTPException:
+        except discord.HTTPException, discord.MissingApplicationID:
             logger.warning("Could not fetch application commands; command mentions fall back to names.", exc_info=True)
 
     async def on_disconnect(self) -> None:
