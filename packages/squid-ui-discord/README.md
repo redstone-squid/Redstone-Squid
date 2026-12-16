@@ -132,6 +132,12 @@ A failed result callback leaves the child available for retry. `on_cancel` recei
 reason without interaction authority. Commands can await `screen.wait()` for `Completed(value)`
 or `Cancelled`; waiting inside an active UI action transaction is rejected.
 
+`screen.act(request, action)` runs an action on an open screen for another interaction, such
+as a slash command. `sd.ScreenCommand` builds on it so a command can deliver what the reader
+picks in autocomplete: a screen calls `offer(...)`, and the command wires the offer's
+autocomplete and `resolve` into its options and handler. `sd.CommandTree.mention(command)`
+gives the text that puts a command in the reader's message box.
+
 `root.close_reason` and `screen.close_reason` expose an `sd.CloseReason` once message
 closure is accepted, including during the final render. They are `None` while the root
 is open. Reasons distinguish explicit closure, timeout, parent or scope closure,

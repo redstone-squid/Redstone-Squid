@@ -44,6 +44,7 @@ from squid_ui.ext.discord import (
     runtime,
     scene,
     screen,
+    screen_commands,
     session_specs,
     sessions,
     target,
@@ -136,6 +137,7 @@ from squid_ui.ext.discord.runtime import (
     install,
 )
 from squid_ui.ext.discord.screen import Cancelled, Completed, Screen, ScreenCancelReason, ScreenNode, ScreenResultEvent
+from squid_ui.ext.discord.screen_commands import CommandOffer, ScreenCommand
 from squid_ui.ext.discord.session_specs import OpenContext, ScopeKind, SessionSpec
 from squid_ui.ext.discord.sessions import (
     AdmissionSpec,
@@ -178,6 +180,7 @@ __all__ = [
     "ClassicTarget",
     "CloseReason",
     "Cog",
+    "CommandOffer",
     "CommandPolicy",
     "CommandResult",
     "CommandTree",
@@ -223,6 +226,7 @@ __all__ = [
     "ScopeKind",
     "Screen",
     "ScreenCancelReason",
+    "ScreenCommand",
     "ScreenNode",
     "ScreenResultEvent",
     "SelectionEvent",
@@ -288,6 +292,7 @@ __all__ = [
     "runtime",
     "scene",
     "screen",
+    "screen_commands",
     "session_specs",
     "sessions",
     "target",
