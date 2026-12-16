@@ -577,13 +577,15 @@ class EditorControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             form = section.prefilled_form(self.values[section_key])
             action = keyed_action("submit", section_key)
             return self._driver.form(form, action, key=control_key, label=self._driver.chrome.edit)
-        return self._driver.action(self._driver.chrome.edit, keyed_action("edit", section_key), key=control_key)
+        return self._driver.action(
+            self._driver.chrome.edit, keyed_action("edit", section_key), key=control_key, navigation=True
+        )
 
     def back(self) -> Action[ContextT] | RoutedAction | None:
         """Return to the overview when a nested section is open."""
         if self.state.editing is None:
             return None
-        return self._driver.action(self._driver.chrome.back, "back", key=f"{self.machine.key}.back")
+        return self._driver.action(self._driver.chrome.back, "back", key=f"{self.machine.key}.back", navigation=True)
 
     def save(self) -> Action[ContextT] | RoutedAction | None:
         """Offer Save for an explicit, dirty overview. Issues disable the action."""

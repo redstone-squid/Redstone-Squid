@@ -321,7 +321,7 @@ class WizardControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         step = next((step for step in self.steps if step.key == key), None)
         if self.machine.review is None or step is None:
             raise KeyError(key)
-        return self._driver.action(step.label, f"goto:{key}", key=f"{self.machine.key}.goto.{key}")
+        return self._driver.action(step.label, f"goto:{key}", key=f"{self.machine.key}.goto.{key}", navigation=True)
 
     def finish(self) -> Action[ContextT] | RoutedAction:
         """Confirm the draft once every live form has an answer."""
@@ -337,7 +337,7 @@ class WizardControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         """Go to the previous step or leave an edit opened from Review."""
         if self.index is None or (self.index == 0 and not self.state.reviewing):
             return None
-        return self._driver.action(self._driver.chrome.back, "back", key=f"{self.machine.key}.back")
+        return self._driver.action(self._driver.chrome.back, "back", key=f"{self.machine.key}.back", navigation=True)
 
     def primary(self) -> Action[ContextT] | FormTrigger[ContextT] | RoutedAction:
         """Open the relevant prefilled form, advance the wizard or finish Review."""

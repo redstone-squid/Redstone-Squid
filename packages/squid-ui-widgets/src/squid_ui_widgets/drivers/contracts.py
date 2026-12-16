@@ -113,7 +113,8 @@ class MachineControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obj
     """Control and content construction injected into a pure machine render.
 
     Place the result of form() in an Actions group to support both mounted forms
-    and route-backed triggers.
+    and route-backed triggers. Pass `navigation=True` for a control that only moves
+    the reader, such as Back or a tab, so a press on an earlier draw still runs.
     """
 
     @property
@@ -132,6 +133,7 @@ class MachineControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obj
         tone: Tone | Role = Tone.NEUTRAL,
         emphasis: Emphasis = Emphasis.NORMAL,
         available: bool = True,
+        navigation: bool = False,
     ) -> Action[ContextT] | RoutedAction: ...
 
     def choices(
@@ -145,6 +147,7 @@ class MachineControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obj
         maximum: int,
         placeholder: TextLike | None = None,
         available: bool = True,
+        navigation: bool = False,
     ) -> Choices[ContextT] | RoutedChoices: ...
 
     def form(

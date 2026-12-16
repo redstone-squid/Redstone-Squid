@@ -172,6 +172,7 @@ from squid_ui.layout import (
 )
 from squid_ui.pages import PageEvent, RoutedPage
 from squid_ui.palette import INHERIT, Accent, AccentRole, Palette, PaletteRegistry, Role
+from squid_ui.planning.pagination.navigation import NAVIGATION_MODE
 from squid_ui.presentation_state import Focusable
 from squid_ui.runtime.definition import Component, StatelessComponent
 from squid_ui.runtime.error_boundary import ErrorBoundary
@@ -182,6 +183,7 @@ from squid_ui.target_types import Axis, Renderable, RenderTarget
 
 __all__ = [
     "INHERIT",
+    "NAVIGATION_MODE",
     "Accent",
     "AccentRole",
     "ActionEvent",

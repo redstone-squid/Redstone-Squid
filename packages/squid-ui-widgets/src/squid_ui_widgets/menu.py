@@ -112,7 +112,7 @@ class MenuControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object
         entry = next((entry for entry in self.entries if entry.key == key), None)
         if entry is None:
             raise KeyError(key)
-        return self._driver.action(entry.label, f"open:{key}", key=f"{self.machine.key}.open.{key}")
+        return self._driver.action(entry.label, f"open:{key}", key=f"{self.machine.key}.open.{key}", navigation=True)
 
     def destinations(self) -> Actions[ContextT] | Choices[ContextT] | RoutedChoices | None:
         """Offer the children as buttons, or as one picker when there are more than five."""
@@ -132,23 +132,26 @@ class MenuControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object
             minimum=1,
             maximum=1,
             placeholder=self.current.label if self.current is not None else self.machine.title,
+            navigation=True,
         )
 
     def back(self) -> Action[ContextT] | RoutedAction | None:
         return (
-            self._driver.action(self._driver.chrome.back, "back", key=f"{self.machine.key}.back") if self.path else None
+            self._driver.action(self._driver.chrome.back, "back", key=f"{self.machine.key}.back", navigation=True)
+            if self.path
+            else None
         )
 
     def home(self) -> Action[ContextT] | RoutedAction | None:
         """Return to the top level from two or more levels down."""
         if len(self.path) < 2:
             return None
-        return self._driver.action(self._driver.chrome.home, "home", key=f"{self.machine.key}.home")
+        return self._driver.action(self._driver.chrome.home, "home", key=f"{self.machine.key}.home", navigation=True)
 
     def close(self) -> Action[ContextT] | RoutedAction | None:
         if not self.machine.show_close:
             return None
-        return self._driver.action(self._driver.chrome.close, "close", key=f"{self.machine.key}.close")
+        return self._driver.action(self._driver.chrome.close, "close", key=f"{self.machine.key}.close", navigation=True)
 
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
         """Place the title and destination above its content, children, then Back, Home and Close."""

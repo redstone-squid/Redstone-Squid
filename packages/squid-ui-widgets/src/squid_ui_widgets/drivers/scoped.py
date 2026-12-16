@@ -106,6 +106,7 @@ class ScopedDriver[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         tone: Tone | Role = Tone.NEUTRAL,
         emphasis: Emphasis = Emphasis.NORMAL,
         available: bool = True,
+        navigation: bool = False,
     ) -> Action[ContextT] | RoutedAction:
         """Delegate a child action through namespaced action and control keys."""
         return self.parent.action(
@@ -115,6 +116,7 @@ class ScopedDriver[StateT, RenderTargetT: RenderTarget, ContextT = object]:
             tone=tone,
             emphasis=emphasis,
             available=available,
+            navigation=navigation,
         )
 
     def choices(
@@ -128,6 +130,7 @@ class ScopedDriver[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         maximum: int,
         placeholder: TextLike | None = None,
         available: bool = True,
+        navigation: bool = False,
     ) -> Choices[ContextT] | RoutedChoices:
         """Delegate child choices through namespaced action and control keys."""
         return self.parent.choices(
@@ -139,6 +142,7 @@ class ScopedDriver[StateT, RenderTargetT: RenderTarget, ContextT = object]:
             maximum=maximum,
             placeholder=placeholder,
             available=available,
+            navigation=navigation,
         )
 
     def paged[NodeT: List | Paginated[Any, Any]](self, node: NodeT, action_name: str, *, page: int) -> NodeT:

@@ -114,8 +114,10 @@ class _RoutedControls[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         tone: Tone | Role = Tone.NEUTRAL,
         emphasis: Emphasis = Emphasis.NORMAL,
         available: bool = True,
+        navigation: bool = False,
     ) -> RoutedAction:
         """Encode the deterministic next state into a routed control."""
+        del navigation  # Routes carry their next state, so no press is ever stale.
         next_state = self.machine.transition(self.current, action_name)
         route_id = self.route(TransitionRoute(action_name, next_state, "next"))
         return routed_action(label, route_id, key=key, tone=tone, emphasis=emphasis, available=available)
@@ -131,8 +133,10 @@ class _RoutedControls[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         maximum: int,
         placeholder: TextLike | None = None,
         available: bool = True,
+        navigation: bool = False,
     ) -> RoutedChoices:
         """Encode an input-phase route for a choice control."""
+        del navigation
         route_id = self.route(TransitionRoute(action_name, self.current, "input"))
         return routed_choices(
             *entries,

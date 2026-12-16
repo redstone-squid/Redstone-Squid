@@ -149,6 +149,7 @@ class TabsControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object
             key=f"{self.machine.key}.{key}",
             available=not active,
             emphasis=Emphasis.STRONG if active else Emphasis.NORMAL,
+            navigation=True,
         )
 
     def menu(self) -> Choices[ContextT] | RoutedChoices:
@@ -161,6 +162,7 @@ class TabsControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object
             minimum=1,
             maximum=1,
             placeholder=self.current.label,
+            navigation=True,
         )
 
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:

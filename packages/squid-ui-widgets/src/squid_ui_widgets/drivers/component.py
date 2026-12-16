@@ -26,10 +26,12 @@ from squid_ui.factories import (
     form_trigger,
 )
 from squid_ui.interactions import ActionEvent, ChoiceEvent, SubmitEvent
+from squid_ui.interactions.commands import CommandPolicy
 from squid_ui.interactions.forms import Form, FormLike, FormValidationMode
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.pages import PageEvent
 from squid_ui.palette import Role
+from squid_ui.planning.pagination.navigation import NAVIGATION_MODE
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.histories import History, HistoryRecorder
 from squid_ui.target_types import RenderTarget
@@ -180,13 +182,15 @@ class _ComponentControls[StateT, RenderTargetT: RenderTarget, ContextT = object]
         tone: Tone | Role = Tone.NEUTRAL,
         emphasis: Emphasis = Emphasis.NORMAL,
         available: bool = True,
+        navigation: bool = False,
     ) -> Action[ContextT]:
         """Bind a mounted action control to machine dispatch."""
 
         async def trigger(event: ActionEvent[ContextT]) -> None:
             await self.owner._dispatch(event, action_name)
 
-        return action(label, trigger, key=key, tone=tone, emphasis=emphasis, available=available)
+        mode = NAVIGATION_MODE if navigation else None
+        return action(label, trigger, key=key, tone=tone, emphasis=emphasis, available=available, mode=mode)
 
     def choices(
         self,
@@ -199,6 +203,7 @@ class _ComponentControls[StateT, RenderTargetT: RenderTarget, ContextT = object]
         maximum: int,
         placeholder: TextLike | None = None,
         available: bool = True,
+        navigation: bool = False,
     ) -> Choices[ContextT]:
         """Bind mounted choices to machine dispatch."""
 
@@ -209,7 +214,7 @@ class _ComponentControls[StateT, RenderTargetT: RenderTarget, ContextT = object]
             *entries,
             key=key,
             selection=selected,
-            on_change=choose,
+            on_change=ui.command(choose, mode=NAVIGATION_MODE) if navigation else choose,
             minimum=minimum,
             maximum=maximum,
             placeholder=placeholder,
@@ -242,4 +247,4 @@ class _ComponentControls[StateT, RenderTargetT: RenderTarget, ContextT = object]
         async def turn(event: PageEvent[ContextT]) -> None:
             await self.owner._dispatch(event, action_name, values=(str(event.page),))
 
-        return replace(node, page=Controlled(page, turn))
+        return replace(node, page=Controlled(page, turn, CommandPolicy(NAVIGATION_MODE)))
