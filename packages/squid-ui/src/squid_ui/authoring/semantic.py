@@ -36,6 +36,7 @@ from squid_ui.authoring.adaptations import (
     Unbreakable,
 )
 from squid_ui.content.assets import Asset, http_url
+from squid_ui.content.emoji import Emoji
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import Text, TextLike, timestamp_text
@@ -554,6 +555,7 @@ class Toggle[ContextT = object](Adaptable[RenderTarget, ContextT]):
     off_label: TextLike | None = None
     tone: Tone | Role = Tone.NEUTRAL
     available: bool = True
+    emoji: Emoji | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -638,6 +640,7 @@ class FormTrigger[ContextT = object](Adaptable[RenderTarget, ContextT]):
     """
 
     available: bool = field(default=True, kw_only=True)
+    emoji: Emoji | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         if self.spec.on_submit is None:
@@ -671,6 +674,7 @@ class Action(Generic[ActionContextT]):  # noqa: UP046 - a portable action also a
     """Interim presentation requested while a slow handler runs."""
     record: HistoryRecorder | None = None
     """Reserve the press under the action label unless the recorder overrides it."""
+    emoji: Emoji | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -679,6 +683,7 @@ class Link:
     label: TextLike
     url: str
     emphasis: Emphasis = Emphasis.NORMAL
+    emoji: Emoji | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         if http_url(self.url) is None:
@@ -703,6 +708,7 @@ class RoutedAction:
     tone: Tone | Role = Tone.NEUTRAL
     emphasis: Emphasis = Emphasis.NORMAL
     available: bool = True
+    emoji: Emoji | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -741,6 +747,7 @@ class Choice:
     description: TextLike | None = None
     available: bool = True
     tone: Tone | Role = Tone.NEUTRAL
+    emoji: Emoji | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)

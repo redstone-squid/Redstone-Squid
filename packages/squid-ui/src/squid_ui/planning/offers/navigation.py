@@ -164,6 +164,7 @@ def navigation_candidate[R](
             controls.Action(node.key, node.mode) if isinstance(node, sem.Action) else controls.Route(node.route_id),
             style=controls.button_style(node.tone, node.emphasis),
             disabled=not node.available,
+            emoji=node.emoji,
         )
         if isinstance(node, sem.Action):
             binding = action_binding(node.key, node)
@@ -174,6 +175,7 @@ def navigation_candidate[R](
             controls.Action(node.key, node.mode),
             style=controls.button_style(node.tone, node.emphasis),
             disabled=not node.available,
+            emoji=node.emoji,
         )
     elif isinstance(node, sem.Choices | sem.RoutedChoices):
         menu, binding = choice_select(node, node.key, context, navigation=True, reference=occurrence.reference)

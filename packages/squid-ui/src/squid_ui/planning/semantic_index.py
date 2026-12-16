@@ -320,6 +320,7 @@ def semantic_graph[RenderTargetT, ContextT](
                                 selected=choice.key in previous if value.retained else None,
                             ),
                             tone=choice.tone,
+                            emoji=choice.emoji,
                             mode=value.selection.policy.mode,
                             guard=value.selection.policy.guard,
                             busy=value.selection.policy.busy,

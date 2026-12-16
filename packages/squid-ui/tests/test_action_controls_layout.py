@@ -88,3 +88,32 @@ def test_a_fixed_row_rejects_six_buttons(target: Any) -> None:
     row = ui.action_row(*(ui.action(f"A{i}", _pressed, key=f"a{i}") for i in range(6)))
     with pytest.raises(ui.LayoutError):
         ui.planning.plan(row, target=target)
+
+
+def test_controls_keep_their_emoji_as_buttons_and_menu_options() -> None:
+    async def picked(_event: ui.ChoiceEvent) -> None: ...
+
+    body = ui.planning.plan(
+        ui.stack(
+            ui.action_row(
+                ui.action("Save", _pressed, key="save", emoji="1️⃣"),
+                ui.toggle("Alerts", key="alerts", on_change=_ignore, emoji="2️⃣"),
+                ui.form_trigger("Edit", FORM, key="edit", on_submit=_submitted, emoji="3️⃣"),
+                ui.link("Docs", "https://example.invalid/docs", key="docs", emoji="4️⃣"),
+                ui.routed_action("Open", "test.open", key="open", emoji="5️⃣"),
+            ),
+            ui.actions(ui.action("Fold", _pressed, key="fold", emoji="6️⃣"), key="menu", overflow="menu_first"),
+            ui.choices(ui.choice("Door", key="door", emoji="7️⃣"), key="kind", on_change=picked),
+        ),
+        target=V2,
+    ).scene.body
+    assert isinstance(body, discord_scene.ComponentsV2)
+
+    shown = []
+    for child in body.children:
+        match child:
+            case discord_scene.Row(items=items) | discord_scene.Select(options=items):
+                shown.extend(getattr(item, "emoji", None) for item in items)
+            case _:
+                pytest.fail(f"unexpected {child!r}")
+    assert [emoji and emoji.name for emoji in shown] == ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣"]

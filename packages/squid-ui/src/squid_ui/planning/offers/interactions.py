@@ -766,6 +766,7 @@ def action_display(key: str, action: sem.Action[Any], label: str) -> ControlReal
         controls.Action(key, action.mode),
         style=controls.button_style(action.tone, action.emphasis),
         disabled=not action.available,
+        emoji=action.emoji,
         selected=action.on_trigger.selected if isinstance(action.on_trigger, ChooseChoice) else None,
     )
 
@@ -811,6 +812,7 @@ def action_control_offers[RenderTargetT](
                 controls.Action(key, value.on.policy.mode),
                 style=controls.button_style(value.tone, sem.Emphasis.NORMAL),
                 disabled=not value.available,
+                emoji=value.emoji,
             )
             binding = toggle_binding(key, value, label)
         case sem.Action():
@@ -825,6 +827,7 @@ def action_control_offers[RenderTargetT](
                 controls.Action(key, value.mode),
                 style=controls.button_style(value.tone, value.emphasis),
                 disabled=not value.available,
+                emoji=value.emoji,
             )
         case sem.RoutedAction():
             payload = ControlRealization(
@@ -832,9 +835,10 @@ def action_control_offers[RenderTargetT](
                 controls.Route(value.route_id),
                 style=controls.button_style(value.tone, value.emphasis),
                 disabled=not value.available,
+                emoji=value.emoji,
             )
         case sem.Link():
-            payload = ControlRealization(label, controls.Url(value.url))
+            payload = ControlRealization(label, controls.Url(value.url), emoji=value.emoji)
     return (
         RealizationOffer[RenderTargetT, Realization](
             occurrence, "button", payload, interaction=True, binding=binding, form=form

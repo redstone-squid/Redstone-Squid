@@ -162,6 +162,7 @@ def action_section_offers[RenderTargetT](
         action_node.mode,
         controls.button_style(action_node.tone, action_node.emphasis),
         action_node.available,
+        action_node.emoji,
     )
     standard_escape = context.escape_text is None or context.escape_text is escape_text
     if entry is not None and standard_escape and entry.matches(paragraph_node.content, action_node.label, environment):

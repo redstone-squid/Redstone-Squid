@@ -885,6 +885,7 @@ def container_offers[RenderTargetT](
                 controls.Option(
                     "".join(tree.plain(node) for node in resolve_text(item.label, context.localization).nodes),
                     item.key,
+                    emoji=item.emoji,
                 )
                 for item in eligible
             )

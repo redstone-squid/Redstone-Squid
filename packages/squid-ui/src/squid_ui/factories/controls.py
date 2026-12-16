@@ -31,6 +31,7 @@ from squid_ui.authoring.semantic import (
 from squid_ui.chrome import Chrome
 from squid_ui.chrome import default as default_chrome
 from squid_ui.content.assets import FileInput, file
+from squid_ui.content.emoji import EmojiLike, normalize_emoji
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.factories._inputs import Conditional, _collect
 from squid_ui.interactions import (
@@ -68,6 +69,7 @@ def form_trigger[ContextT](
     guard: Guard | None = None,
     record: HistoryRecorder | None = None,
     available: bool = True,
+    emoji: EmojiLike | None = None,
 ) -> FormTrigger[ContextT]:
     """Show a control such as “Edit details” that opens the form when pressed.
 
@@ -90,7 +92,9 @@ def form_trigger[ContextT](
     if record is not None and resolved.mode is ActionMode.PARALLEL_READ:
         message = "a parallel-read form submission changes nothing, so it has nothing to record"
         raise ValueError(message)
-    return FormTrigger(key, label, resolved, tone, emphasis, guard, record, available=available)
+    return FormTrigger(
+        key, label, resolved, tone, emphasis, guard, record, available=available, emoji=normalize_emoji(emoji)
+    )
 
 
 def action[ContextT = object](
@@ -106,11 +110,15 @@ def action[ContextT = object](
     guard: Guard | None = None,
     busy: BusySpec | None = None,
     record: HistoryRecorder | None = None,
+    emoji: EmojiLike | None = None,
 ) -> Action[ContextT]:
     """Show a command such as Save and call ``on_trigger`` when the reader activates it.
 
     ``available`` controls the rendered enabled state; ``guard`` checks admission when
     a press arrives. A disabled appearance does not replace an authorization check.
+
+    ``emoji`` is decoration beside the label where the target supports it, as on Discord.
+    Other targets show the label alone.
 
     ``record`` reserves the edit before the handler runs. A history uses the action
     label, while a ``Recording`` supplies a separate edit label.
@@ -140,6 +148,7 @@ def action[ContextT = object](
         guard,
         busy,
         record,
+        emoji=normalize_emoji(emoji),
     )
 
 
@@ -177,12 +186,15 @@ def toggle[ContextT = object](
     off_label: TextLike | None = None,
     tone: Tone | Role = Tone.NEUTRAL,
     available: bool = True,
+    emoji: EmojiLike | None = None,
 ) -> Toggle[ContextT]:
     """Show an on/off control such as Alerts. Render the current value in ``on``."""
     label = Text(label)
     on_label = None if on_label is None else Text(on_label)
     off_label = None if off_label is None else Text(off_label)
-    return Toggle(key, label, Controlled.bind(on, on_change), on_label, off_label, tone, available)
+    return Toggle(
+        key, label, Controlled.bind(on, on_change), on_label, off_label, tone, available, emoji=normalize_emoji(emoji)
+    )
 
 
 def download(
@@ -213,10 +225,17 @@ def download(
     )
 
 
-def link(label: TextLike, url: str, *, key: str, emphasis: Emphasis = Emphasis.NORMAL) -> Link:
+def link(
+    label: TextLike,
+    url: str,
+    *,
+    key: str,
+    emphasis: Emphasis = Emphasis.NORMAL,
+    emoji: EmojiLike | None = None,
+) -> Link:
     """Show a link control such as “View documentation” that opens an absolute HTTP(S) URL."""
     label = Text(label)
-    return Link(key, label, url, emphasis)
+    return Link(key, label, url, emphasis, emoji=normalize_emoji(emoji))
 
 
 def routed_action(
@@ -227,6 +246,7 @@ def routed_action(
     tone: Tone | Role = Tone.NEUTRAL,
     emphasis: Emphasis = Emphasis.NORMAL,
     available: bool = True,
+    emoji: EmojiLike | None = None,
 ) -> RoutedAction:
     """A control the router dispatches, surviving the process that drew it.
 
@@ -234,7 +254,7 @@ def routed_action(
     over Discord's budget fails here and not at send time.
     """
     label = Text(label)
-    return RoutedAction(key, label, route_id, tone, emphasis, available)
+    return RoutedAction(key, label, route_id, tone, emphasis, available, emoji=normalize_emoji(emoji))
 
 
 def action_row[ContextT = object](
@@ -276,11 +296,12 @@ def choice(
     description: TextLike | None = None,
     available: bool = True,
     tone: Tone | Role = Tone.NEUTRAL,
+    emoji: EmojiLike | None = None,
 ) -> Choice:
     """One option of a `choices` control; ``key`` is the value it submits."""
     label = Text(label)
     description = None if description is None else Text(description)
-    return Choice(key, label, description, available, tone)
+    return Choice(key, label, description, available, tone, emoji=normalize_emoji(emoji))
 
 
 def choice_row(*entries: Conditional[Choice], label: TextLike | None = None) -> ChoiceRow:
