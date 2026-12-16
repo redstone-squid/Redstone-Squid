@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Literal, Self, override
 
 import squid_ui as ui
 import squid_ui.ext.discord as sd
+from squid.bot.catalogue.build_label import BUILD_CATEGORY_EMOJI
 from squid.bot.edit_controller import EditController
 from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.submission.ui.expandable_size import expansion_summary
@@ -87,7 +88,7 @@ class BuildCategoryEditor(Screen[int]):
         nodes.append(
             ui.choices(
                 *(
-                    ui.choice(category.value, key=category.value)
+                    ui.choice(category.value, key=category.value, emoji=BUILD_CATEGORY_EMOJI[category])
                     for category in BuildCategory
                     if category is not self.build.category
                 ),

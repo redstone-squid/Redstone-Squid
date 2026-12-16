@@ -143,6 +143,7 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
                     tr(t"bot-submission-build-browse-download-schematic = Download"),
                     self._schematic_download,
                     key="schematic-download",
+                    emoji="📥",
                 ),
                 ui.form_trigger(
                     tr(t"bot-submission-build-browse-convert-schematic = Other format or version"),

@@ -5,6 +5,7 @@ from uuid import UUID
 
 import squid_ui as ui
 from squid.bot.accounts.identity import ensure_account
+from squid.bot.catalogue.build_label import BUILD_CATEGORY_EMOJI
 from squid.bot.routes import AppRequest
 from squid.bot.submission.ingestion import admit_candidates
 from squid.bot.submission.ui import controls as build_controls
@@ -90,7 +91,10 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
             if current.spec.category is None:
                 details.append(
                     ui.choices(
-                        *(ui.choice(item.value, key=item.value) for item in BuildCategory),
+                        *(
+                            ui.choice(item.value, key=item.value, emoji=BUILD_CATEGORY_EMOJI[item])
+                            for item in BuildCategory
+                        ),
                         key="category",
                         selection=(self.category,) if self.category else (),
                         on_change=self._category,

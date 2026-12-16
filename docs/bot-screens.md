@@ -98,6 +98,14 @@ Use `actions(..., overflow="wrap")` for more than one row or
 - Put a note about the main action, such as "Publishing is final", just above that last row.
 - Previous and Next keep their left-to-right order, because they mirror the direction they move.
 
+## Emoji
+
+Show an outcome with `ui.status(text, tone=...)`, which adds its own marker. Inside a longer line,
+use `tone.status_marker`. Keep markers out of translated text.
+
+Controls accept `emoji=`. Use one to tell apart options people scan, such as build kinds, or to
+point out a distinctive action, such as Download. Skip it on common actions like Save and Cancel.
+
 ## Availability and paging
 
 - Disable Submit while a required answer is missing. Hide actions the reader

@@ -3,7 +3,7 @@
 from collections.abc import Callable
 
 from squid.core.builds.application.queries import CatalogueBuildRow, PublicBuildSummary
-from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain import CatalogueName
 from squid.core.i18n import tr
@@ -16,6 +16,14 @@ from squid_i18n import Text
 type LabelledBuild = (
     Build | CatalogueBuildRow | PublicBuildSummary | BuildSearchHit | RecordHolderSummary | NotifiedBuild
 )
+
+BUILD_CATEGORY_EMOJI = {
+    BuildCategory.DOOR: "🚪",
+    BuildCategory.EXTENDER: "↕️",
+    BuildCategory.UTILITY: "🔧",
+    BuildCategory.ENTRANCE: "🗝️",
+    BuildCategory.OTHER: "📦",
+}
 
 
 def build_count(count: int | str) -> Text:
