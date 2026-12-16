@@ -1,4 +1,4 @@
-"""Public tags, versions, creator profiles, schematic previews, and voting-session reads."""
+"""What public reads must not reveal: linked accounts, hidden ballots, anonymous voters, moderation queues."""
 
 from typing import override
 from uuid import UUID
