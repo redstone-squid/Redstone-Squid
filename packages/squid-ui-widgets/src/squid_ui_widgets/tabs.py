@@ -20,10 +20,10 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
 ):
     """Show a selector above the selected tab's content and notify on selection changes.
 
-    On Discord, up to five tabs share one button row. Six or more use a select menu.
-    The optional title goes above the selector. Only the selected tab renders, so a
-    component in a tab runs `on_load` when that tab is first shown. Back steps opened
-    inside a tab stay with it while another tab is selected.
+    On Discord, up to five tabs share one button row. Six or more use a select menu. A lone
+    tab shows its label as a heading. The optional title goes above the selector. Only the
+    selected tab renders, so a component in a tab runs `on_load` when that tab is first
+    shown. Back steps opened inside a tab stay with it while another tab is selected.
 
     A restored ``initial_state`` takes precedence while its tab still exists.
     ``machine`` exposes the configuration and pure transitions. ``machine_state``

@@ -164,13 +164,16 @@ class TabsControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object
         )
 
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
-        """Place an adaptive selector above the selected tab."""
+        """Place an adaptive selector above the selected tab, or a lone tab's label as its heading."""
         tabs = self.machine.tabs
-        selector = (
-            build_actions(*(self.select(tab.key) for tab in tabs), key=self.machine.key, overflow=ControlOverflow.WRAP)
-            if len(tabs) <= 5
-            else self.menu()
-        )
+        if len(tabs) == 1:
+            selector = heading(self.current.label, level=3)
+        elif len(tabs) <= 5:
+            selector = build_actions(
+                *(self.select(tab.key) for tab in tabs), key=self.machine.key, overflow=ControlOverflow.WRAP
+            )
+        else:
+            selector = self.menu()
         return stack(
             heading(self.machine.title) if self.machine.title is not None else None,
             selector,
