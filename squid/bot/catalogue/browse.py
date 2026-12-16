@@ -304,7 +304,6 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
     _search_fields: FieldRegistry = ui.state(DEFAULT_FIELD_REGISTRY, opaque=True)
     _query_on_entry: CatalogueQuery = ui.state()
     _guided: GuidedSearch | None = ui.state(None, opaque=True)
-    _mode: Literal["builds", "records", "tools"] = ui.state("builds")
     _selected: widgets.Browser[Build, ComponentsV2Target, AppRequest] | None = ui.state(None, opaque=True)
 
     def __init__(
@@ -327,7 +326,21 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             for scope in (SearchScope.BUILDS, SearchScope.RECORDS)
         }
         self._client = client
-        self._mode = "records" if initial_records else "builds"
+        self._views = widgets.Tabs[ComponentsV2Target, AppRequest](
+            (
+                widgets.Tab("builds", tr(t"build-browse-all-builds = Builds"), self._view_content),
+                widgets.Tab("records", tr(t"build-browse-records = Records"), self._view_content),
+                *(
+                    (widgets.Tab("tools", tr(t"build-browse-record-tools = Record tools"), self._view_content),)
+                    if record_tools is not None
+                    else ()
+                ),
+            ),
+            key="catalogue-views",
+            initial="records" if initial_records else "builds",
+            layout=self._layout,
+            on_change=self._view_changed,
+        )
         self._searches = {
             SearchScope.BUILDS: CatalogueSearch(CatalogueQuery()),
             SearchScope.RECORDS: CatalogueSearch(CatalogueQuery(RecordQuery(None, ""))),
@@ -522,12 +535,22 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             if operation is not None:
                 await operation.resolve()
 
+    @property
+    def _mode(self) -> Literal["builds", "records", "tools"]:
+        return cast(Literal["builds", "records", "tools"], self._views.machine_state.selected)
+
     @override
     def render(self) -> tuple[AppNode, ...]:
+        return (self._views,)
+
+    def _layout(self, views: widgets.TabsControls[ComponentsV2Target, AppRequest]) -> tuple[AppNode, ...]:
+        return (self._workspace_controls(views), *views.content)
+
+    def _view_content(self) -> tuple[AppNode, ...]:
         if self._mode == "tools" and self._record_tools is not None:
             # A build opened from Record tools replaces them until its Back returns there.
-            return (self._workspace_controls(), self._selected or self._record_tools)
-        nodes = [self._workspace_controls(), *self._find_nodes()]
+            return (self._selected or self._record_tools,)
+        nodes = self._find_nodes()
         if self._show_search_help:
             nodes.append(self._help_panels[self._search_scope])
             nodes.append(
@@ -559,7 +582,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         )
         return self._records[version]
 
-    def _workspace_controls(self) -> AppNode:
+    def _workspace_controls(self, views: widgets.TabsControls[ComponentsV2Target, AppRequest]) -> AppNode:
         browse_url = None
         if self._client.notification_site_url and self._mode != "tools" and self._selected is None:
             path = "/builds"
@@ -571,20 +594,8 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
                 path = f"/search?{query}"
             browse_url = self._client.notification_site_url + path
 
-        def tab(mode: Literal["builds", "records", "tools"], label: Text, key: str) -> ui.semantic.Action[AppRequest]:
-            return ui.action(
-                label,
-                partial(self._switch, mode),
-                key=key,
-                emphasis=ui.semantic.Emphasis.STRONG if self._mode == mode else ui.semantic.Emphasis.NORMAL,
-                available=self._mode != mode,
-            )
-
         return ui.actions(
-            tab("builds", tr(t"build-browse-all-builds = Builds"), "all-builds"),
-            tab("records", tr(t"build-browse-records = Records"), "all-records"),
-            self._record_tools is not None
-            and tab("tools", tr(t"build-browse-record-tools = Record tools"), "record-tools"),
+            *(views.select(tab.key) for tab in views.machine.tabs),
             ui.form_trigger(
                 tr(t"bot-submission-build-browse-open-by-id = Open by ID"),
                 _OpenBuildForm().spec(),
@@ -605,19 +616,22 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             overflow=ui.semantic.ControlOverflow.WRAP,
         )
 
-    async def _switch(self, mode: Literal["builds", "records", "tools"], event: ui.ActionEventView) -> None:
-        if mode == self._mode:
-            return
-        # Visiting or sorting a tab must leave the other tab's saved filters intact.
-        if self._mode != "tools" and self._search.query != self._query_on_entry:
-            scope = SearchScope.RECORDS if self._mode == "builds" else SearchScope.BUILDS
-            other = self._searches[scope]
-            parser = SearchQueryParser(self._search_fields, scope=scope)
-            other.apply(other.query.with_shared_from(parser, self._search.query), other.sort)
+    async def _view_changed(self, event: widgets.TransitionEvent[widgets.TabsState, AppRequest]) -> None:
+        await self._switched(event.previous.selected)
+
+    async def _switched(self, previous: str) -> None:
+        """Carry shared filters over from the view just left and show the new one from its list."""
+        if previous != "tools":
+            # Visiting or sorting a tab must leave the other tab's saved filters intact.
+            left = self._searches[SearchScope.RECORDS if previous == "records" else SearchScope.BUILDS]
+            if left.query != self._query_on_entry:
+                scope = SearchScope.RECORDS if previous == "builds" else SearchScope.BUILDS
+                other = self._searches[scope]
+                parser = SearchQueryParser(self._search_fields, scope=scope)
+                other.apply(other.query.with_shared_from(parser, left.query), other.sort)
         self._results = None
-        self._mode = mode
         self._selected = None
-        if mode != "tools":
+        if self._mode != "tools":
             expanded = self._guided is not None
             self._guided = None
             self._query_on_entry = self._search.query
@@ -789,7 +803,8 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             await event.notice(tr(t"build-id-not-visible = No visible build has that ID."))
         elif self._mode == "tools":
             selected = self._selected
-            await self._switch("builds", event)
+            self._views.focus("builds")
+            await self._switched("tools")
             self._selected = selected
 
     async def _guided_search(self, event: ui.PressEvent[AppRequest]) -> None:

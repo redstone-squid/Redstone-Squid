@@ -219,7 +219,7 @@ async def test_records_open_holders_and_preserve_the_selected_record() -> None:
         assert staged.has_text("Builds sharing this record")
         assert not any("unresolved" in text or "no_candidate" in text for text in staged.texts())
         assert staged.is_visible("holder-9")
-        await staged.press("all-builds")
+        await staged.press("catalogue-views.builds")
         assert "## Build catalogue" in staged.texts()
         staged.assert_within_limits()
 
@@ -241,7 +241,7 @@ async def test_guided_search_keeps_typed_text_across_tabs() -> None:
         assert builds.query == typed
         assert staged.has_text(typed)
 
-        await staged.press("all-records")
+        await staged.press("catalogue-views.records")
         records = service.search.call_args.args[0]
         assert records.scope is SearchScope.RECORDS
         assert isinstance(records.parsed_query, RecordQuery)
@@ -249,7 +249,7 @@ async def test_guided_search_keeps_typed_text_across_tabs() -> None:
         assert records.query == typed
         assert staged.has_text("## Records")
 
-        await staged.press("all-builds")
+        await staged.press("catalogue-views.builds")
         assert staged.has_text("## Search results")
         form = await staged.press("advanced", expect="form")
         query_input = next(item for item in form.modal.walk_children() if isinstance(item, discord.ui.TextInput))
