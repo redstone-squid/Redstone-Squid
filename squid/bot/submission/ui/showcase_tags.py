@@ -48,7 +48,8 @@ def tags_text(tags: Sequence[ShowcaseTag], options: Mapping[str, ChoiceOption]) 
             )
             parts.append(md(t"{label}: {value}"))
         elif option is not None and option.value_type is not None:
-            parts.append(md_tr(t"showcase-tags-needs-value = {label}: ⚠️ *Needs a value*"))
+            missing = md_tr(t"showcase-tags-value-missing = *Needs a value*")
+            parts.append(Text(t"{label}: {ui.Tone.WARNING.status_marker}{missing}"))
         else:
             parts.append(md(t"{label}"))
     return Text.join(", ", parts)

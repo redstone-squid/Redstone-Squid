@@ -61,6 +61,8 @@ MAX_MODAL_FIELDS = 5
 """Discord modals hold at most five inputs."""
 
 
+_REQUIRED = md_tr(t"draft-editor-required = *Required*")
+
 _VALUE_PREVIEW_LENGTH = 100
 """Longer answers, such as descriptions, are shortened in the summary rows."""
 
@@ -215,7 +217,7 @@ class SectionEditorScreen(Screen[None]):
         answers = section_answers.answers
         children: list[Any] = [ui.heading(md(t"{section.title}"))]
         if ws.notice:
-            children.append(ui.paragraph(t"⚠️ {ws.notice}"))
+            children.append(ui.status(ws.notice, tone=ui.Tone.WARNING))
         # Follow the form's field order: a picker where its field is, and each modal group where it starts.
         chunks = {chunk.fields[0].id: chunk for chunk in modal_chunks(section)}
         for field in section.fields:
@@ -479,14 +481,14 @@ class SectionAnswers:
             label = Text(t"{field.label}: ")
             if is_empty(value):
                 if field.required:
-                    lines.append(label + md_tr(t"draft-editor-required = ⚠️ *Required*"))
+                    lines.append(Text(t"{label}{ui.Tone.WARNING.status_marker}{_REQUIRED}"))
                 elif show_empty:
                     lines.append(label + md_tr(t"draft-editor-not-set = *Not set*"))
                 continue
             approximate = self.answers.get(f"{field.id}_approximate") is True
             line = label + ("≈" if approximate else "") + _value_text(self.workspace, field, value)
             if (reason := self.errors.get(field.id)) is not None:
-                line = Text(t"{line} — ⚠️ {problem_text(reason)}")
+                line = Text(t"{line} — {ui.Tone.WARNING.status_marker}{problem_text(reason)}")
             lines.append(line)
         return lines
 
@@ -504,13 +506,13 @@ def _dimensions_line(
     reason = next((errors[field_id] for field_id in group.field_ids if field_id in errors), None)
     if all(value is None for value in values):
         if reason is not None:
-            return label + md_tr(t"draft-editor-required = ⚠️ *Required*")
+            return Text(t"{label}{ui.Tone.WARNING.status_marker}{_REQUIRED}")
         return label + md_tr(t"draft-editor-not-set = *Not set*") if show_empty else None
     size = format_dimensions(tuple(value if isinstance(value, int) else None for value in values))
     if group.key == "capture_size" and answers.get("dimensions_approximate") is True:
         size = f"≈{size}"
     line = Text(t"{label}{size}")
-    return line if reason is None else Text(t"{line} — ⚠️ {problem_text(reason)}")
+    return line if reason is None else Text(t"{line} — {ui.Tone.WARNING.status_marker}{problem_text(reason)}")
 
 
 def _value_text(ws: AnswerWorkspace, field: FormField, value: JSONValue) -> TextLike:

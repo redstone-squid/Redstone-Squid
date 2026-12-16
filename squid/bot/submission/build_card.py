@@ -279,16 +279,20 @@ def _review_warnings(build: Build) -> Iterator[ui.semantic.Field]:
         calculated = build.calculated_volume
         submitted = build.reported_volume
         yield ui.field(
-            tr(t"build-card-field-volume-discrepancy = ⚠ Volume discrepancy"),
+            Text(t"{ui.Tone.WARNING.status_marker}{tr(t'build-card-field-volume-discrepancy = Volume discrepancy')}"),
             tr(
                 t"build-volume-discrepancy = Dimensions imply {calculated} blocks. Submitted volume is {submitted} blocks."
             ),
         )
     if duplicates := build.extra_info.get("schematic_duplicates"):
-        yield ui.field(tr(t"build-card-field-duplicate = ⚠ Possible duplicate"), _duplicate_summary(duplicates))
+        yield ui.field(
+            Text(t"{ui.Tone.WARNING.status_marker}{tr(t'build-card-field-duplicate = Possible duplicate')}"),
+            _duplicate_summary(duplicates),
+        )
     if failures := build.extra_info.get("attachment_failures"):
         yield ui.field(
-            tr(t"build-card-field-attachment-issues = ⚠ Attachment issues"), _attachment_failure_summary(failures)
+            Text(t"{ui.Tone.WARNING.status_marker}{tr(t'build-card-field-attachment-issues = Attachment issues')}"),
+            _attachment_failure_summary(failures),
         )
 
 

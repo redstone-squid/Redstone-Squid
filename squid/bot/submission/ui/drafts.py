@@ -992,7 +992,7 @@ class FilesEditorScreen(Screen[None]):
         selected = next((item for item in files if str(item.id) == self.selected_file), None)
         children: list[Any] = [ui.heading(tr(t"draft-editor-files-heading = Files"))]
         if ws.notice:
-            children.append(ui.paragraph(t"⚠️ {ws.notice}"))
+            children.append(ui.status(ws.notice, tone=ui.Tone.WARNING))
         schematic_count = sum(item.kind == "schematic" for item in files)
         if schematic_count > 1:
             children.append(
@@ -1154,7 +1154,7 @@ class DraftEditorsScreen(Screen[None]):
             ),
         ]
         if ws.notice:
-            children.append(ui.paragraph(t"⚠️ {ws.notice}"))
+            children.append(ui.status(ws.notice, tone=ui.Tone.WARNING))
         editors = sorted(draft.editor_account_ids)
         if not editors:
             children.append(ui.paragraph(tr(t"draft-editors-none = Nobody else can edit this draft yet.")))
@@ -1277,6 +1277,9 @@ class BuildPreviewScreen(Screen[None]):
 # Text shared by the panel and its editor messages
 
 
+_WORKING = ui.Role("draft.working", base=ui.Tone.INFO, marker="⏳ ")
+
+
 def _header(ws: DraftWorkspace, phase: Phase, mention: Callable[[str], Text]) -> Any:
     """Title, a sentence about the current phase, and any problems to fix."""
     category = ws.manifest.category(ws.category).label
@@ -1306,29 +1309,29 @@ def _header(ws: DraftWorkspace, phase: Phase, mention: Callable[[str], Text]) ->
             )
         case Phase.WAITING_FOR_FILES:
             status = md_tr(
-                t"draft-editor-status-waiting = ⏳ **Submitted. Waiting for your files to finish processing.** "
+                t"draft-editor-status-waiting = **Submitted. Waiting for your files to finish processing.** "
                 t"The submission continues on its own once they are ready. "
                 t"Editing answers or files will require resubmission.",
             )
         case Phase.NEEDS_CHANGES:
             status = md_tr(
-                t"draft-editor-status-needs-changes = ⚠️ **Your draft needs changes.** "
+                t"draft-editor-status-needs-changes = **Your draft needs changes.** "
                 t"Review the problems below before resubmitting.",
             )
         case Phase.CREATING:
             status = tr(
-                t"draft-editor-status-creating = ⏳ Creating your build. "
+                t"draft-editor-status-creating = Creating your build. "
                 t"This usually takes under a minute; this message updates when it is done."
             )
         case Phase.DONE:
             result = ws.result.result if ws.result is not None else None
             status = (
                 md_tr(
-                    t"draft-editor-status-done = ✅ Your build was saved as **#{(build_id := result.build_id)!s}** "  # noqa: F841 - captured text identifier
+                    t"draft-editor-status-done = Your build was saved as **#{(build_id := result.build_id)!s}** "  # noqa: F841 - captured text identifier
                     t"and is now pending review. You can still edit it while it waits.",
                 )
                 if result is not None
-                else tr(t"draft-editor-status-done-unknown = ✅ Your build was saved and is now pending review.")
+                else tr(t"draft-editor-status-done-unknown = Your build was saved and is now pending review.")
             )
         case Phase.EXPIRED:
             submit = mention("build submit")
@@ -1336,7 +1339,13 @@ def _header(ws: DraftWorkspace, phase: Phase, mention: Callable[[str], Text]) ->
                 t"draft-editor-status-expired = This draft expired before it was submitted. "
                 t"Start a new one with {submit}; your answers are listed below for reference.",
             )
-    lines: list[TextLike] = [title, status]
+    marker = {
+        Phase.WAITING_FOR_FILES: _WORKING.status_marker,
+        Phase.CREATING: _WORKING.status_marker,
+        Phase.NEEDS_CHANGES: ui.Tone.WARNING.status_marker,
+        Phase.DONE: ui.Tone.SUCCESS.status_marker,
+    }.get(phase, "")
+    lines: list[TextLike] = [title, Text(t"{marker}{status}")]
     if predecessor := ws.draft.predecessor_id:
         note = ws.draft.iteration_note or ""
         lines.append(md_tr(t"variation-draft = Based on #{predecessor!s} · {note}"))
@@ -1349,7 +1358,7 @@ def _header(ws: DraftWorkspace, phase: Phase, mention: Callable[[str], Text]) ->
         labels = {field.id: field.label for field in ws.manifest.fields_for(ws.category)}
         lines.extend(Text(t"- {_issue_text(issue, labels, mention)}") for issue in issues)
     if ws.notice:
-        lines.append(Text(t"⚠️ {ws.notice}"))
+        lines.append(Text(t"{ui.Tone.WARNING.status_marker}{ws.notice}"))
     return ui.paragraph(Text.join("\n", lines)).truncate()
 
 
@@ -1378,9 +1387,9 @@ def _files_text(ws: DraftWorkspace, *, files: Sequence[SuppliedAttachment] | Non
             case IntakeStatus.READY:
                 status = None
             case IntakeStatus.FAILED if editable:
-                status = tr(t"draft-editor-file-failed = ⚠️ Upload failed. Replace or remove it.")
+                status = tr(t"draft-editor-file-failed = Upload failed. Replace or remove it.")
             case IntakeStatus.FAILED:
-                status = tr(t"draft-editor-file-failed-final = ⚠️ Upload failed")
+                status = tr(t"draft-editor-file-failed-final = Upload failed")
             case _ if item.source is not None and editable:
                 status = tr(t"draft-editor-file-not-added = Not added yet. Choose it under Edit to use it.")
             case _ if item.source is not None:
@@ -1390,7 +1399,8 @@ def _files_text(ws: DraftWorkspace, *, files: Sequence[SuppliedAttachment] | Non
         # Escaped text, not a code span: Discord shows escape backslashes inside code spans literally.
         parts: list[TextLike] = [md(t"**{item.filename}**"), kind]
         if status is not None:
-            parts.append(status)
+            marker = ui.Tone.WARNING.status_marker if item.status is IntakeStatus.FAILED else ""
+            parts.append(Text(t"{marker}{status}"))
         lines.append(Text.join(" · ", parts))
     return Text.join("\n", lines)
 

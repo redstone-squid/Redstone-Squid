@@ -567,7 +567,7 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
             notes.append(tr(t"build-search-no-results = No results match this query."))
         if request.scope is not SearchScope.METADATA and (hint := baseline_search_hint()):
             notes.append(hint)
-        notes.extend(f"⚠ {item}" for item in page.warnings)
+        notes.extend(f"{ui.Tone.WARNING.status_marker}{item}" for item in page.warnings)
         return (ui.note(Text.join("\n", notes)),) if notes else ()
 
     @override

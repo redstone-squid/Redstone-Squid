@@ -345,7 +345,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                 t"be discarded."
             )
         elif ws.notice:
-            description = Text(t"⚠️ {ws.notice}")
+            description = ws.notice
         elif self.confirming and not has_changes:
             description = tr(t"bot-submission-ui-views-no-changes-to-review-yet = No changes to review yet.")
         elif self.confirming:
@@ -360,7 +360,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                 if ws.showcase_only
                 else tr(t"bot-submission-ui-views-edit-build = Edit build")
             ),
-            ui.paragraph(description),
+            ui.status(description, tone=ui.Tone.WARNING if self.conflict or ws.notice else ui.Tone.NEUTRAL),
             ui.divider().keep_with_next(),
             *self.section_overview(self._review_sections() if self.confirming else self._sections()),
         ]

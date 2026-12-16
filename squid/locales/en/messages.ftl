@@ -1388,7 +1388,7 @@ build-card-evidence-omitted = …and { $count } more
 
 build-card-extra-source = and { $extra } more
 
-build-card-field-attachment-issues = ⚠ Attachment issues
+build-card-field-attachment-issues = Attachment issues
 
 build-card-field-command = Command
 
@@ -1402,7 +1402,7 @@ build-card-field-creators = Creators
 
 build-card-field-dimensions = Build dimensions
 
-build-card-field-duplicate = ⚠ Possible duplicate
+build-card-field-duplicate = Possible duplicate
 
 build-card-field-images = Images
 
@@ -1428,7 +1428,7 @@ build-card-field-videos = Videos
 
 build-card-field-volume = Volume
 
-build-card-field-volume-discrepancy = ⚠ Volume discrepancy
+build-card-field-volume-discrepancy = Volume discrepancy
 
 build-card-field-world-download = World Download
 
@@ -2716,9 +2716,9 @@ draft-editor-expired = This panel has closed. Your answers are saved.
 
 draft-editor-file-download-failed = The file could not be downloaded. Replace or remove it.
 
-draft-editor-file-failed = ⚠️ Upload failed. Replace or remove it.
+draft-editor-file-failed = Upload failed. Replace or remove it.
 
-draft-editor-file-failed-final = ⚠️ Upload failed
+draft-editor-file-failed-final = Upload failed
 
 draft-editor-file-kind-image = Image
 
@@ -2840,7 +2840,7 @@ draft-editor-replacement-failed = The replacement could not be added. Try again 
 
 draft-editor-replacement-label = New file
 
-draft-editor-required = ⚠️ *Required*
+draft-editor-required = *Required*
 
 draft-editor-required-next =
     { NUMBER($count) ->
@@ -2860,11 +2860,11 @@ draft-editor-size-format = Enter the size as width x height x depth, such as 5x7
 
 draft-editor-size-help = Width x height x depth in blocks. Use ? for a value you don't know.
 
-draft-editor-status-creating = ⏳ Creating your build. This usually takes under a minute; this message updates when it is done.
+draft-editor-status-creating = Creating your build. This usually takes under a minute; this message updates when it is done.
 
-draft-editor-status-done = ✅ Your build was saved as **#{ $build_id }** and is now pending review. You can still edit it while it waits.
+draft-editor-status-done = Your build was saved as **#{ $build_id }** and is now pending review. You can still edit it while it waits.
 
-draft-editor-status-done-unknown = ✅ Your build was saved and is now pending review.
+draft-editor-status-done-unknown = Your build was saved and is now pending review.
 
 draft-editor-status-editing =
     Your answers are saved as you go.
@@ -2874,9 +2874,9 @@ draft-editor-status-editing-kept = Your answers are saved as you go.
 
 draft-editor-status-expired = This draft expired before it was submitted. Start a new one with { $submit }; your answers are listed below for reference.
 
-draft-editor-status-needs-changes = ⚠️ **Your draft needs changes.** Review the problems below before resubmitting.
+draft-editor-status-needs-changes = **Your draft needs changes.** Review the problems below before resubmitting.
 
-draft-editor-status-waiting = ⏳ **Submitted. Waiting for your files to finish processing.** The submission continues on its own once they are ready. Editing answers or files will require resubmission.
+draft-editor-status-waiting = **Submitted. Waiting for your files to finish processing.** The submission continues on its own once they are ready. Editing answers or files will require resubmission.
 
 draft-editor-submit = Submit draft
 
@@ -3110,7 +3110,7 @@ expansion-condition = Only when
 
 expansion-condition-help = For example: w >= 3 and w % 2 == 1
 
-expansion-diagnostic = ⚠️ { $place }: Squid can't calculate with this, so it's kept as written.
+expansion-diagnostic = { $place }: Squid can't calculate with this, so it's kept as written.
 
 expansion-edit = Edit other sizes
 
@@ -3180,11 +3180,11 @@ expansion-range-unknown = from { $start }
 
 expansion-remove-variant = Remove variant
 
-expansion-sample-outside = ⚠️ Doesn't cover the size in your schematic. Check the ranges.
+expansion-sample-outside = Doesn't cover the size in your schematic. Check the ranges.
 
-expansion-sample-supported = ✅ Covers the size in your schematic.
+expansion-sample-supported = Covers the size in your schematic.
 
-expansion-sample-unmapped = ⚠️ Give an opening width and height so Squid knows which sizes this covers.
+expansion-sample-unmapped = Give an opening width and height so Squid knows which sizes this covers.
 
 expansion-sample-unresolved = Squid can't tell whether this covers the size in your schematic.
 
@@ -5159,8 +5159,6 @@ settings-tab-server = Server
 
 settings-vote-multiplier-invalid = A vote multiplier must be a positive number, such as 1.5.
 
-showcase-tags-needs-value = { $label }: ⚠️ *Needs a value*
-
 showcase-tags-needs-value-short = Needs a value
 
 showcase-tags-number-help = A number, such as 1.5.
@@ -5168,6 +5166,8 @@ showcase-tags-number-help = A number, such as 1.5.
 showcase-tags-set-value = Set a tag's value…
 
 showcase-tags-value = Value
+
+showcase-tags-value-missing = *Needs a value*
 
 similar-empty = No similar builds yet.
 

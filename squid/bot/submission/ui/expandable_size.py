@@ -92,7 +92,8 @@ def review_lines(ws: AnswerWorkspace, expansion: DoorParameterization) -> list[T
         lines.append(sample)
     for issue in review.diagnostics[:5]:
         place = _path_text(issue.path)
-        lines.append(tr(t"expansion-diagnostic = ⚠️ {place}: Squid can't calculate with this, so it's kept as written."))
+        problem = tr(t"expansion-diagnostic = {place}: Squid can't calculate with this, so it's kept as written.")
+        lines.append(Text(t"{ui.Tone.WARNING.status_marker}{problem}"))
     if (hidden := len(review.diagnostics) - 5) > 0:
         lines.append(tr(t"expansion-more-diagnostics = …and {hidden} more"))
     return lines
@@ -119,7 +120,7 @@ class ExpansionScreen(Screen[None]):
         expansion = self.expansion
         children: list[Any] = [ui.heading(tr(t"expansion-heading = Other sizes"))]
         if ws.notice:
-            children.append(ui.paragraph(t"⚠️ {ws.notice}"))
+            children.append(ui.status(ws.notice, tone=ui.Tone.WARNING))
         axes = [
             Text(t"{_AXIS_LABELS[axis]}: {_axis_text(read_axis(expansion, axis), editing=True)}")
             for axis in OPENING_AXES
@@ -661,17 +662,24 @@ def _sample(answers: Mapping[str, JSONValue]) -> tuple[int | None, int | None, i
 def _sample_text(review: ExpansionReview) -> Text | None:
     match review.sample:
         case PointStatus.SUPPORTED:
-            return tr(t"expansion-sample-supported = ✅ Covers the size in your schematic.")
+            tone = ui.Tone.SUCCESS
+            message = tr(t"expansion-sample-supported = Covers the size in your schematic.")
         case PointStatus.OUTSIDE_DOMAIN:
-            return tr(t"expansion-sample-outside = ⚠️ Doesn't cover the size in your schematic. Check the ranges.")
+            tone = ui.Tone.WARNING
+            message = tr(t"expansion-sample-outside = Doesn't cover the size in your schematic. Check the ranges.")
         case PointStatus.UNRESOLVED:
-            return tr(t"expansion-sample-unresolved = Squid can't tell whether this covers the size in your schematic.")
+            tone = ui.Tone.NEUTRAL
+            message = tr(
+                t"expansion-sample-unresolved = Squid can't tell whether this covers the size in your schematic."
+            )
         case PointStatus.UNMAPPED:
-            return tr(
-                t"expansion-sample-unmapped = ⚠️ Give an opening width and height so Squid knows which sizes this covers."
+            tone = ui.Tone.WARNING
+            message = tr(
+                t"expansion-sample-unmapped = Give an opening width and height so Squid knows which sizes this covers."
             )
         case None:
             return None
+    return Text(t"{tone.status_marker}{message}")
 
 
 def _path_text(path: str) -> Text:
