@@ -12,7 +12,7 @@ import discord
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid_ui.ext.discord import Everyone, MessageRoot
-from squid_ui.ext.discord.testing import commit_render, interaction_harness, query
+from squid_ui.ext.discord.testing import commit_render, interaction_harness, iter_component_payloads, query, stage
 from squid_ui.selectors import select as select_node
 from squid_ui.testing import submit
 
@@ -104,16 +104,21 @@ async def test_lookup_picks_several_results_in_one_callback() -> None:
 async def test_lookup_pages_with_the_query_source_and_renders_no_results() -> None:
     commits: list[tuple[Entry, ...]] = []
     lookup = _lookup((Entry("a", "Alpha"), Entry("b", "Beta"), Entry("c", "Gamma")), commits)
-    message_root = MessageRoot(lookup, access=Everyone(), timeout=None)
+    async with stage(lookup) as staged:
+        await (await staged.press("lookup.search", expect="form")).submit({"query": "a"})
+        await staged.press("lookup.next")
+        assert lookup.session is not None and lookup.session.snapshot is not None
+        assert lookup.session.snapshot.loaded.batch.items == (Entry("c", "Gamma"),)
+        # Paged results put Search in the navigation row rather than a row of its own.
+        search, previous = staged.control("lookup.search"), staged.control("lookup.previous")
+        rows = [row for row in iter_component_payloads(staged._view().to_components()) if row.get("type") == 1]
+        assert any(
+            {search.custom_id, previous.custom_id} <= {child.get("custom_id") for child in row["components"]}
+            for row in rows
+        )
 
-    await submit(lookup, "lookup.search", {"query": "a"})
-    commit_render(message_root)
-    await message_root.dispatch("lookup.next", interaction_harness())
-    assert lookup.session is not None and lookup.session.snapshot is not None
-    assert lookup.session.snapshot.loaded.batch.items == (Entry("c", "Gamma"),)
-
-    await submit(lookup, "lookup.search", {"query": "missing"})
-    assert "No results" in str(commit_render(message_root).to_components())
+        await (await staged.press(search, expect="form")).submit({"query": "missing"})
+        assert staged.has_text("No results")
 
 
 async def test_lookup_drops_a_stale_query_completion() -> None:

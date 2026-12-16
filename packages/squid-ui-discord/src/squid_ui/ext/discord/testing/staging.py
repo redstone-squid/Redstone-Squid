@@ -362,9 +362,9 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
         interaction = self._press_source(message_id, user_id)
         await self.root.dispatch(key, cast(discord.Interaction, interaction.source), generation=generation)
         self.assert_within_limits()
-        if expect is None:
-            return interaction
+        return interaction if expect is None else self._opened_form(key, interaction)
 
+    def _opened_form(self, key: str, interaction: InteractionHarness) -> StagedForm:
         records = interaction.modals
         if len(records) != 1 or not records[0].args or not isinstance(records[0].args[0], discord.ui.Modal):
             message = f"control {key!r} did not open exactly one modal"
@@ -378,16 +378,33 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
             check=self.assert_within_limits,
         )
 
+    @overload
+    async def select(
+        self, key: str | StagedControl, values: Sequence[str] | Sequence[EntityRef], *, user_id: int | None = None
+    ) -> InteractionHarness: ...
+
+    @overload
+    async def select(
+        self,
+        key: str | StagedControl,
+        values: Sequence[str] | Sequence[EntityRef],
+        *,
+        expect: Literal["form"],
+        user_id: int | None = None,
+    ) -> StagedForm: ...
+
     async def select(
         self,
         key: str | StagedControl,
         values: Sequence[str] | Sequence[EntityRef],
         *,
         user_id: int | None = None,
-    ) -> InteractionHarness:
+        expect: Literal["form"] | None = None,
+    ) -> InteractionHarness | StagedForm:
         """Submit option keys or native entity references through the delivered control.
 
         Entity references use integer Discord IDs. Staging supplies no resolved guild objects.
+        Pass expect="form" to require exactly one modal and return it for submission.
         """
         control, generation, message_id = self._located(key)
         selection: list[str] | _EntityValues
@@ -417,7 +434,7 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
             generation=generation,
         )
         self.assert_within_limits()
-        return interaction
+        return interaction if expect is None else self._opened_form(control.key, interaction)
 
     def assert_within_limits(self) -> None:
         """Check the current view against the supported serialization size limits."""

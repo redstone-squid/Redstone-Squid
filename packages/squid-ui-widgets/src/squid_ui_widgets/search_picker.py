@@ -1,14 +1,14 @@
 """Search-then-pick interaction for non-platform domain entities."""
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
-from typing import override
+from typing import Any, override
 
 import squid_ui as ui
 from squid_reactivity import state
 from squid_ui import nav, pages
-from squid_ui.authoring.semantic import Choice, DocumentLike, FormTrigger, LayoutNode, Tone
+from squid_ui.authoring.semantic import Actions, Choice, DocumentLike, FormTrigger, LayoutNode, Tone
 from squid_ui.chrome import Chrome
 from squid_ui.content.text import TextLike
 from squid_ui.factories import (
@@ -26,6 +26,7 @@ from squid_ui.factories import (
 )
 from squid_ui.interactions import ActionEvent, SubmitEvent
 from squid_ui.interactions.forms import FormSpec, TextField
+from squid_ui.planning.pagination.navigation import NavFactory, NavigationContext, NavNode
 from squid_ui.runtime.definition import Component
 from squid_ui.sources import BatchSource
 from squid_ui.target_types import RenderTarget
@@ -50,7 +51,8 @@ class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
     Pass `initial_source` to show results before the first query. Clearing a query
     searches for the empty string. With `retain=False`, each submission calls
     `on_pick` without adding rows for past results. Pass `layout` to arrange the
-    parts of a `SearchPickerView` yourself.
+    parts of a `SearchPickerView` yourself. While the results span several pages,
+    the search button sits in their page navigation row instead of its own.
     """
 
     query: str | None = state(None)
@@ -75,6 +77,8 @@ class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
         initial_source: BatchSource[ItemT] | None = None,
         copy: LoadingCopy = DEFAULT_LOADING_COPY,
         layout: SearchPickerLayout[ItemT, ContextT] | None = None,
+        search_label: TextLike | None = None,
+        placeholder: TextLike | None = None,
     ) -> None:
         self.key = require_key(key, name="SearchPicker.key")
         if not retain and minimum > 1:
@@ -88,9 +92,15 @@ class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
         self.label = label
         self.description = description
         self.on_pick = on_pick
-        self.pagination = pagination or pages.auto()
+        pagination = pagination or pages.auto()
+        # Sessions take their page controls from `nav.factory`, which render points at
+        # `controls` with the search button added.
+        self.controls = pagination.controls
+        self.pagination = replace(pagination, controls=None)
         self.copy = copy
         self.layout = layout
+        self.search_label = search_label
+        self.placeholder = placeholder
         if initial_source is not None:
             self.session = BrowseSession(initial_source, identity=identity, pagination=self.pagination)
 
@@ -102,9 +112,44 @@ class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
         self.replacing = None
         await self.on_pick(event, items)
 
+    @property
+    def full(self) -> bool:
+        """Whether a multi-pick selection is at its maximum and no swap is in progress."""
+        return 1 < self.selection.maximum == len(self.picked) and self.replacing is None
+
+    def search_form(self, chrome: Chrome) -> FormTrigger[ContextT] | None:
+        """The search form, prefilled with the last query, or `None` while the selection is full."""
+        if self.full:
+            return None
+        label = self.search_label or chrome.search
+        query = self.query
+        field = (
+            TextField(key="query", label=label, default=query, required=False)
+            if query
+            else TextField(key="query", label=label)
+        )
+        return form_trigger(
+            label, FormSpec[ContextT](label, (field,)), key=f"{self.key}.search", on_submit=self._search
+        )
+
+    async def _search(self, event: SubmitEvent[ContextT]) -> None:
+        query = str(event.values.get("query") or "").strip()
+        source = self.search(query)
+        self.query = query
+        if self.session is None:
+            self.session = BrowseSession(source, identity=self.identity, pagination=self.pagination)
+        else:
+            self.session.reset(source)
+
     @override
     def render(self) -> DocumentLike[RenderTarget, ContextT]:
         session = self.session
+        chrome = ui.use(ui.chrome.current, default=ui.chrome.default)
+        search = self.search_form(chrome)
+        snapshot = session.snapshot if session is not None else None
+        paged = snapshot is not None and (snapshot.loaded.batch.has_previous or snapshot.loaded.batch.has_next)
+        base = self.controls or ui.use(nav.factory, default=nav.auto)
+        ui.provide(nav.factory, partial(_beside_steps, base, search) if paged and search is not None else base)
         bindings = session.controls(key=self.key) if session is not None else None
         if bindings is not None:
             ui.provide(nav.current, bindings.session)
@@ -119,7 +164,8 @@ class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
             self,
             bindings,
             self.selection.controls(loaded if loaded is not None else (), revision=revision),
-            ui.use(ui.chrome.current, default=ui.chrome.default),
+            chrome,
+            None if paged else search,
         )
         return self.layout(view) if self.layout is not None else view.render()
 
@@ -132,6 +178,8 @@ class SearchPickerView[ItemT, ContextT = object]:
     browse: BrowseControls[ItemT] | None
     selection: SelectionControls[ItemT, ContextT]
     chrome: Chrome
+    search_form: FormTrigger[ContextT] | None
+    """The search form when it is not already in the page navigation row."""
 
     @property
     def query(self) -> str | None:
@@ -149,8 +197,7 @@ class SearchPickerView[ItemT, ContextT = object]:
     @property
     def full(self) -> bool:
         """Whether a multi-pick selection is at its maximum and no swap is in progress."""
-        selection = self.picker.selection
-        return 1 < selection.maximum == len(self.picker.picked) and self.picker.replacing is None
+        return self.picker.full
 
     def picks(self) -> tuple[LayoutNode[RenderTarget, ContextT], ...]:
         """One row per pick, with Remove, or Edit and Cancel for a fixed-size set."""
@@ -189,21 +236,6 @@ class SearchPickerView[ItemT, ContextT = object]:
             )
         return (paginated(*nodes, key=f"{picker.key}.picked"),) if len(nodes) > 1 else tuple(nodes)
 
-    def search(self, label: TextLike | None = None) -> FormTrigger[ContextT] | None:
-        """The search form, prefilled with the last query, or `None` while the selection is full."""
-        if self.full:
-            return None
-        label = label or self.chrome.search
-        query = self.picker.query
-        field = (
-            TextField(key="query", label=label, default=query, required=False)
-            if query
-            else TextField(key="query", label=label)
-        )
-        return form_trigger(
-            label, FormSpec[ContextT](label, (field,)), key=f"{self.picker.key}.search", on_submit=self._search
-        )
-
     def results(self) -> tuple[ChildLike[RenderTarget, ContextT], ...]:
         """The loaded batch as a pick menu, then its page navigation."""
         picker, bindings, controls = self.picker, self.browse, self.selection
@@ -224,6 +256,7 @@ class SearchPickerView[ItemT, ContextT = object]:
                 on_change=controls.add if picker.replacing is None else controls.replace(picker.replacing),
                 minimum=1,
                 maximum=min(len(entries), max(1, picker.selection.maximum - len(picker.picked))),
+                placeholder=picker.placeholder,
             ).windowed(continuation=bindings.continuation(item_kind=Choice))
             if entries
             else note(bindings.chrome.no_results)
@@ -236,30 +269,26 @@ class SearchPickerView[ItemT, ContextT = object]:
             return ()
         return self.browse.feedback(self.picker.copy)
 
-    async def _search(self, event: SubmitEvent[ContextT]) -> None:
-        picker = self.picker
-        query = str(event.values.get("query") or "").strip()
-        source = picker.search(query)
-        picker.query = query
-        if picker.session is None:
-            picker.session = BrowseSession(source, identity=picker.identity, pagination=picker.pagination)
-        else:
-            picker.session.reset(source)
-
     async def _swap(self, identity: str | None, _event: ActionEvent[ContextT]) -> None:
         if self.selection.current and (identity is None or identity in self.picker.selection.keys):
             self.picker.replacing = identity
 
     def render(self) -> LayoutNode[RenderTarget, ContextT]:
         """The default arrangement: a Search heading, picks, the search form, then results."""
-        search = self.search()
         return stack(
-            heading(self.chrome.search) if search is not None else None,
+            heading(self.chrome.search) if not self.full else None,
             *self.picks(),
-            search,
+            self.search_form,
             *self.results(),
             *self.feedback(),
         )
+
+
+def _beside_steps(base: NavFactory, search: FormTrigger[Any], context: NavigationContext) -> Sequence[NavNode]:
+    nodes = context.render(base)
+    if nodes and isinstance(steps := nodes[0], Actions):
+        return (replace(steps, items=(*steps.items, search)), *nodes[1:])
+    return (*nodes, Actions((search,), key=f"{search.key}-row"))
 
 
 __all__ = ["SearchPickHandler", "SearchPicker", "SearchPickerLayout", "SearchPickerView", "SearchProvider"]
