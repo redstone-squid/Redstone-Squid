@@ -65870,7 +65870,7 @@
           "source_message_id": {
             "oneOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"

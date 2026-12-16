@@ -80,10 +80,13 @@ def test_a_public_credit_comes_back_with_its_identity_and_edited_role() -> None:
         kind=CreditKind.DISCORD,
         subject="42",
         attribution=CreditAttribution.ASSUMED_SENDER,
-        source_message_id=7,
+        source_message_id=1361841520314945819,
         credit_id=uuid4(),
     )
-    public = Credit.from_json(stored.public().to_json())
+    answer = stored.public().to_json()
+    assert answer["source_message_id"] == "1361841520314945819"
+    # Drafts saved before IDs were strings hold the number a browser rounded.
+    public = Credit.from_json(answer | {"source_message_id": 1361841520314945800})
     assert public.subject is None
 
     edited = replace(public, role=CreditRole.DESIGNER)
@@ -92,6 +95,6 @@ def test_a_public_credit_comes_back_with_its_identity_and_edited_role() -> None:
 
     assert restore_credits([edited, renamed, relinked], [stored]) == (
         replace(stored, role=CreditRole.DESIGNER),
-        renamed,
+        replace(renamed, source_message_id=stored.source_message_id),
         relinked,
     )

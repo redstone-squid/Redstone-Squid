@@ -116,7 +116,8 @@ class Credit:
             "role": self.role.value,
             **({"display_role": self.display_role} if self.display_role is not None else {}),
             "attribution": self.attribution.value,
-            "source_message_id": self.source_message_id,
+            # A string, because browsers round numbers this large.
+            "source_message_id": None if self.source_message_id is None else str(self.source_message_id),
         }
 
     def public(self) -> Credit:
@@ -144,6 +145,8 @@ class Credit:
         credit_id = value.get("credit_id")
         proposed = value.get("proposed_account_id")
         message_id = value.get("source_message_id")
+        if isinstance(message_id, str) and message_id.isascii() and message_id.isdecimal():
+            message_id = int(message_id)
         display_role = value.get("display_role")
         if (
             not isinstance(name, str)
@@ -191,7 +194,8 @@ def restore_credits(edited: Iterable[Credit], stored: Iterable[Credit]) -> tuple
     """`edited`, with each stored credit that came back in its public form restored.
 
     A restored credit keeps its edited role and display role. Credits edited in any other
-    way, or sent with their identity, stay as sent.
+    way, or sent with their identity, stay as sent, except that an edit never changes a
+    stored credit's source message.
     """
     by_id = {credit.credit_id: credit for credit in stored if credit.credit_id is not None}
 
@@ -199,6 +203,7 @@ def restore_credits(edited: Iterable[Credit], stored: Iterable[Credit]) -> tuple
         original = by_id.get(credit.credit_id) if credit.credit_id is not None else None
         if original is None:
             return credit
+        credit = replace(credit, source_message_id=original.source_message_id)
         role = {"role": credit.role, "display_role": credit.display_role}
         return replace(original, **role) if replace(original.public(), **role) == credit else credit
 

@@ -175,6 +175,8 @@ def _postprocess(document: dict[str, Any]) -> None:
     for name, prop in expansion["properties"].items():
         if "items" in prop:
             schemas["DoorParameterization"]["properties"][name]["items"] = prop["items"]
+    # `Credit.to_json` writes this ID as a string, so browsers do not round it.
+    schemas["Credit"]["properties"]["source_message_id"] = {"oneOf": [{"type": "string"}, {"type": "null"}]}
     for model in _EXTENDED_MODELS:
         rendered = schemas[model.__name__]["properties"]
         for name, prop in model.model_json_schema()["properties"].items():

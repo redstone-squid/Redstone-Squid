@@ -1146,7 +1146,7 @@ export type Credit = {
     role?: CreditRole;
     display_role?: string | null;
     attribution?: CreditAttribution;
-    source_message_id?: number | null;
+    source_message_id?: string | null;
     proposed_account_id?: string | null;
     name_id?: number | null;
     credit_id?: string | null;
