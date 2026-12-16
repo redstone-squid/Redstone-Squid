@@ -256,7 +256,7 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
         """Select one currently rendered control by stable semantic key."""
         return self._located(key)[0]
 
-    def _located(self, target: str | StagedControl) -> tuple[StagedControl, int, int | None]:
+    def _located(self, target: str | StagedControl) -> tuple[StagedControl, int | None, int | None]:
         """A control with the generation and message id a press on it would carry."""
         located = self._find(target)
         if located is not None:
@@ -268,7 +268,7 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
         message = f"no rendered control {target!r}; available semantic keys: {available}"
         raise KeyError(message)
 
-    def _find(self, target: str | StagedControl) -> tuple[StagedControl, int, int | None] | None:
+    def _find(self, target: str | StagedControl) -> tuple[StagedControl, int | None, int | None] | None:
         keys = self.root.snapshot().handler_keys
         key = target.key if isinstance(target, StagedControl) else target
         if isinstance(target, str) and key not in keys:
@@ -278,14 +278,16 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
                 raise KeyError(message)
             if matches:
                 key = matches[0]
-        for view, generation, message_id in self._views():
-            expected = control_id(self.root.id, generation, key)
-            if isinstance(target, StagedControl) and expected != target.custom_id:
-                continue
-            payloads = iter_component_payloads(view.to_components())
-            payload = next((candidate for candidate in payloads if candidate.get("custom_id") == expected), None)
-            if payload is not None:
-                return StagedControl(key, expected, payload), generation, message_id
+        for view, live_generation, message_id in self._views():
+            # A rebasing control's id carries no generation, and neither does a press on it.
+            for generation in (live_generation, None):
+                expected = control_id(self.root.id, generation, key)
+                if isinstance(target, StagedControl) and expected != target.custom_id:
+                    continue
+                payloads = iter_component_payloads(view.to_components())
+                payload = next((candidate for candidate in payloads if candidate.get("custom_id") == expected), None)
+                if payload is not None:
+                    return StagedControl(key, expected, payload), generation, message_id
         return None
 
     def _press_source(self, message_id: int | None, user_id: int | None) -> InteractionHarness:
@@ -297,7 +299,7 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
             ephemeral=bool(self.delivery.ephemeral),
         )
 
-    def _selected_button(self, selector: Selector[Any] | str) -> tuple[str, int, int | None]:
+    def _selected_button(self, selector: Selector[Any] | str) -> tuple[str, int | None, int | None]:
         button = self.query(selector).one().node
         if not isinstance(button, discord.ui.Button):
             message = f"selector {selector!r} did not match a button"
@@ -305,11 +307,12 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
         if button.disabled:
             message = f"selected button {button.label!r} is disabled"
             raise ValueError(message)
-        for view, generation, message_id in self._views():
+        for view, live_generation, message_id in self._views():
             if view is button.view:
                 for key in self.root.snapshot().handler_keys:
-                    if control_id(self.root.id, generation, key) == button.custom_id:
-                        return key, generation, message_id
+                    for generation in (live_generation, None):
+                        if control_id(self.root.id, generation, key) == button.custom_id:
+                            return key, generation, message_id
         message = f"selected button {button.label!r} has no staged action"
         raise ValueError(message)
 

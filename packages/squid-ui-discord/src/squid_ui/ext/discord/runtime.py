@@ -49,7 +49,7 @@ type RuntimeSource = discord.Client | discord.Interaction[Any] | Replyable | dis
 """Anything an installation can be found from: the client, or something carrying one."""
 
 
-_CONTROL_ID = re.compile(r"ctl:(?P<root>[A-Za-z0-9_-]{8}):(?P<generation>[0-9]+):(?P<key>.+)")
+_CONTROL_ID = re.compile(r"ctl:(?P<root>[A-Za-z0-9_-]{8}):(?P<generation>[0-9]+|-):(?P<key>.+)")
 
 
 class DiscordUIRuntime[ClientT: discord.Client]:
@@ -134,9 +134,8 @@ class DiscordUIRuntime[ClientT: discord.Client]:
             return
         if (control := _CONTROL_ID.fullmatch(custom_id)) is not None:
             root = live.find(control["root"])
-            if root is not None and await root.dispatch_superseded(
-                interaction, int(control["generation"]), control["key"]
-            ):
+            generation = None if control["generation"] == "-" else int(control["generation"])
+            if root is not None and await root.dispatch_unmatched(interaction, generation, control["key"]):
                 return
             try:
                 await _acknowledge(interaction)

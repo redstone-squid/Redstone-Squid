@@ -98,44 +98,56 @@ class TestMountPagination:
         assert not prev_button.disabled
         assert indicator.label == "2 / 4"
 
-    async def test_burst_of_clicks_across_a_replaced_view(self, monkeypatch):
+    async def test_next_keeps_its_id_and_route_across_draws(self, monkeypatch):
         root = MessageRoot(Browser(), access=Everyone(), timeout=None)
         store = ViewStore(object.__new__(ConnectionState))
         tasks = []
         monkeypatch.setattr(store, "add_task", tasks.append)
-        view = commit_render(root)
-        live.track(root)
-        store.add_view(view, 42)
-        next_button = next(button for button in self._nav_buttons(view) if button.label == "Next")
+        store.add_view(commit_render(root), 42)
 
-        async def click(custom_id):
+        async def click(label):
+            [view] = store._synced_message_views.values()
+            custom_id = next(button.custom_id for button in self._nav_buttons(view) if button.label == label)
+            assert custom_id is not None
             interaction = interaction_harness(message_id=42)
             interaction.type = discord.InteractionType.component
             interaction.data = {"custom_id": custom_id, "component_type": 2}
-            store.dispatch_view(2, custom_id, interaction)
-            # Exercise the gateway event even before a matched callback gets CPU time.
-            await DiscordUIRuntime.dispatch_unmatched_control(interaction)
-            return interaction
+            sent = interaction.response.edit_message.callback
 
-        first = await click(next_button.custom_id)
-        assert not first.response.is_done()
-        await tasks.pop()
+            async def edit(*args, **kwargs):
+                # discord.py files the new view as the edit is sent, before the root
+                # stops the view it replaces.
+                store.add_view(kwargs["view"], 42)
+                return await sent(*args, **kwargs)
+
+            interaction.response.edit_message.callback = edit
+            store.dispatch_view(2, custom_id, interaction)
+            await DiscordUIRuntime.dispatch_unmatched_control(interaction)
+            assert not interaction.response.is_done(), "the press fell through to the unmatched fallback"
+            await tasks.pop()
+            return custom_id
+
+        first = await click("Next")
+        assert await click("Next") == first
+        assert root.presentation.cursor("entries").position.page == 2
+        await click("Previous")
         assert root.presentation.cursor("entries").position.page == 1
 
-        replacement = first.response.edit_message.await_args.kwargs["view"]
-        store.add_view(replacement, 42)
-        # Presses on the replaced view rebase onto the current draw until Next disables.
-        for _ in range(10):
-            superseded = await click(next_button.custom_id)
-            assert superseded.response.is_done()
-        assert not tasks
-        assert root.presentation.cursor("entries").position.page == 3
+    async def test_press_on_a_replaced_draw_rebases(self):
+        root = MessageRoot(Browser(), access=Everyone(), timeout=None)
+        view = commit_render(root)
+        live.track(root)
+        next_id = next(button.custom_id for button in self._nav_buttons(view) if button.label == "Next")
+        await root.dispatch("__cursor_next.entries", interaction_harness())
 
-        current = next(button for button in self._nav_buttons(replacement) if button.label == "Previous")
-        await click(current.custom_id)
-        assert root.presentation.cursor("entries").position.page == 2
-        unrelated = await click("another:button")
-        assert not unrelated.response.is_done()
+        # No registered view matches, as when the press beat the redraw's registration.
+        for _ in range(5):
+            interaction = interaction_harness()
+            interaction.type = discord.InteractionType.component
+            interaction.data = {"custom_id": next_id, "component_type": 2}
+            await DiscordUIRuntime.dispatch_unmatched_control(interaction)
+            assert interaction.response.is_done()
+        assert root.presentation.cursor("entries").position.page == 3
 
     async def test_two_pagers_advance_independently(self):
         message_root = MessageRoot(TwoBrowsers(), access=Everyone(), timeout=None)

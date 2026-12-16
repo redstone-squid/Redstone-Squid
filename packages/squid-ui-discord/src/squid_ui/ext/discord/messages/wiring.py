@@ -1,8 +1,8 @@
 """Scene controls wired to discord.py: mounted views, buttons, and selects.
 
-Each wired control carries its message root, binding key, and render generation, then
-forwards clicks to :meth:`MessageRoot.dispatch`. The generation identifies the view that
-the actor clicked, allowing the root to reject or rebind an outdated action.
+Each wired control carries its message root and binding key, then forwards clicks to
+:meth:`MessageRoot.dispatch`. A control whose action does not rebase also carries its
+render generation, so the root can reject a press on an outdated draw.
 """
 
 import asyncio
@@ -16,7 +16,7 @@ import discord
 # `discord.ui.select` names the decorator, so the submodule holding `BaseSelect` is only
 # reachable by importing from it directly.
 from discord.ui.select import BaseSelect
-from discord.ui.view import BaseView
+from discord.ui.view import BaseView, ViewStore
 from squid_ui.content.entity import EntityRef, EntityType
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
@@ -24,7 +24,7 @@ from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.ext.discord.emoji import discord_emoji
 from squid_ui.ext.discord.entities import CONVERSATION_TYPES, default_value, entity_ref
 from squid_ui.ext.discord.rendering.controls import select_option
-from squid_ui.interactions import ActionBinding
+from squid_ui.interactions import ActionBinding, ActionMode
 
 if TYPE_CHECKING:
     from squid_ui.ext.discord.messages.root import AnyMessageRoot
@@ -43,10 +43,27 @@ class _MountedBehaviour(BaseView):
     """
 
     _root: AnyMessageRoot
+    _store: ViewStore | None = None
 
     def __init__(self, message_root: AnyMessageRoot, timeout: float | None) -> None:
         super().__init__(timeout=timeout)
         self._root = message_root
+
+    @override
+    def _start_listening_from_store(self, store: ViewStore) -> None:
+        super()._start_listening_from_store(store)
+        self._store = store
+
+    def succeed(self, predecessor: BaseView) -> None:
+        """Stop `predecessor`, the view this one replaces on its message.
+
+        discord.py unregisters a stopped view's control ids from the message even when its
+        successor holds them too, as every rebasing control does. Filing this view again
+        keeps those controls routed.
+        """
+        predecessor.stop()
+        if self._store is not None and not self.is_finished():
+            self._store.add_view(self, self._cache_key)
 
     @override
     def _dispatch_item(self, item: discord.ui.Item[Any], interaction: discord.Interaction) -> asyncio.Task[None] | None:
@@ -91,18 +108,21 @@ class ClassicMountedView(_MountedBehaviour, discord.ui.View):
 type AnyMountedView = MountedView | ClassicMountedView
 
 
-def control_id(message_root_id: str, generation: int, key: str) -> str:
-    """A per-render-unique control id for ``key``, within Discord's 100-char limit.
+def control_id(message_root_id: str, generation: int | None, key: str) -> str:
+    """The control id for ``key``, within Discord's 100-char limit.
+
+    Discord refuses a press on an id the message no longer holds and shows the actor
+    "This interaction failed" without telling the bot. A press made just after a redraw
+    reaches Discord before the actor's client shows the redraw, so a rebasing control,
+    whose press runs the current binding anyway, passes no generation and keeps its id
+    across draws. Other controls carry their generation, so a press on an outdated draw
+    is refused rather than run against a screen the actor has not seen.
 
     Nested components produce long dotted keys, and truncating those makes two controls
     collide — Discord rejects the message and, worse, a click could route to the wrong
     handler. Digest the key instead; dispatch itself goes by the in-process key.
-
-    The generation is part of the id because discord.py registers a replacement view before
-    the mount stops its predecessor. Reusing ids lets the predecessor unregister the new
-    view's controls when it stops, leaving visible buttons with no callback.
     """
-    prefix = f"ctl:{message_root_id}:{generation}:"
+    prefix = f"ctl:{message_root_id}:{'-' if generation is None else generation}:"
     custom_id = f"{prefix}{key}"
     if len(custom_id) <= 100:
         return custom_id
@@ -110,7 +130,7 @@ def control_id(message_root_id: str, generation: int, key: str) -> str:
 
 
 class _WiredButton(discord.ui.Button[AnyMountedView]):
-    def __init__(self, node: scene.Button, message_root: AnyMessageRoot, key: str, generation: int) -> None:
+    def __init__(self, node: scene.Button, message_root: AnyMessageRoot, key: str, generation: int | None) -> None:
         super().__init__(
             style=getattr(discord.ButtonStyle, node.style.value),
             label=node.label,
@@ -128,7 +148,7 @@ class _WiredButton(discord.ui.Button[AnyMountedView]):
 
 
 class _WiredSelect(discord.ui.Select[AnyMountedView]):
-    def __init__(self, node: scene.Select, message_root: AnyMessageRoot, key: str, generation: int) -> None:
+    def __init__(self, node: scene.Select, message_root: AnyMessageRoot, key: str, generation: int | None) -> None:
         super().__init__(
             placeholder=node.placeholder,
             min_values=node.min_values,
@@ -180,9 +200,9 @@ def _accepts_input(control: scene.Button | scene.Select | scene.EntitySelect | N
 class _EntityDispatch:
     _root: AnyMessageRoot
     _key: str
-    _generation: int
+    _generation: int | None
 
-    def _wire(self, message_root: AnyMessageRoot, key: str, generation: int) -> None:
+    def _wire(self, message_root: AnyMessageRoot, key: str, generation: int | None) -> None:
         self._root = message_root
         self._key = key
         self._generation = generation
@@ -214,7 +234,7 @@ class _EntitySelectKwargs(TypedDict):
 
 
 def _entity_kwargs(
-    node: scene.EntitySelect, message_root: AnyMessageRoot, key: str, generation: int
+    node: scene.EntitySelect, message_root: AnyMessageRoot, key: str, generation: int | None
 ) -> _EntitySelectKwargs:
     return {
         "placeholder": node.placeholder,
@@ -251,7 +271,7 @@ class _WiredMentionableSelect(_EntityDispatch, discord.ui.MentionableSelect[AnyM
 
 
 def _wired_entity_select(
-    node: scene.EntitySelect, message_root: AnyMessageRoot, key: str, generation: int
+    node: scene.EntitySelect, message_root: AnyMessageRoot, key: str, generation: int | None
 ) -> BaseSelect[Any]:
     kwargs = _entity_kwargs(node, message_root, key, generation)
     if node.entity_type is EntityType.USER:
@@ -291,15 +311,16 @@ class _Wiring:
     ) -> discord.ui.Item[Any]:
         key = binding.key
         self.keys.add(key)
+        generation = None if binding.mode is ActionMode.REBASE else self.generation
         if isinstance(node, scene.Button):
             if self.relabel is not None and self.relabel[0] == key:
                 node = replace(node, label=self.relabel[1])
-            return _WiredButton(node, self.root, key, self.generation)
+            return _WiredButton(node, self.root, key, generation)
         if self.relabel is not None and self.relabel[0] == key:
             node = replace(node, placeholder=self.relabel[1])
         if isinstance(node, scene.EntitySelect):
-            return _wired_entity_select(node, self.root, key, self.generation)
-        return _WiredSelect(node, self.root, key, self.generation)
+            return _wired_entity_select(node, self.root, key, generation)
+        return _WiredSelect(node, self.root, key, generation)
 
 
 def _disable_controls(view: discord.ui.LayoutView | discord.ui.View) -> None:

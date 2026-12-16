@@ -576,12 +576,11 @@ class MessageRoot[
         self._report_missed_redraw("pressed")
         await _PressDispatch(self, interaction, key, generation, selection=values, resumed=resumed)()
 
-    async def dispatch_superseded(self, interaction: discord.Interaction, generation: int, control: str) -> bool:
-        """Dispatch a press on a control from a view this root has since replaced.
+    async def dispatch_unmatched(self, interaction: discord.Interaction, generation: int | None, control: str) -> bool:
+        """Dispatch a press on this root's control that no registered view matched.
 
-        discord.py routes presses only to a message's current view, so a press made just
-        before a redraw arrives with no callback. Dispatched at the generation it was drawn
-        in, it is refused by exclusive actions and rebased by rebasing ones.
+        Its view was replaced while the press was in flight. Dispatched at the generation in
+        its id, the press is refused by exclusive actions and run by rebasing ones.
 
         Returns False, dispatching nothing, when the control cannot be identified: a digested
         key the current draw no longer holds, or an entity select, whose values only its view
@@ -607,7 +606,7 @@ class MessageRoot[
         except Exception as error:
             # What a view's on_error would have done had the view still been there.
             async with watch_acknowledgement(interaction):
-                await self.handle_error(interaction, error, "superseded")
+                await self.handle_error(interaction, error, "unmatched")
         return True
 
     async def _dispatch_screen_result(

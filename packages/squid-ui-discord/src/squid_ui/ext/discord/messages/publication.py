@@ -97,7 +97,7 @@ class _Message:
     def show(self, planned: _MessagePlan, view: AnyMountedView, generation: int, status: _MessageStatus) -> None:
         """Record a display, stopping the view it replaces."""
         if self.view is not None and self.view is not view:
-            self.view.stop()
+            view.succeed(self.view)
         self.confirmed, self.view, self.generation, self.status = planned, view, generation, status
 
     def take(self, result: DeliveryResult) -> None:
