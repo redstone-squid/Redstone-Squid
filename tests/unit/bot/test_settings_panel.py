@@ -219,7 +219,7 @@ async def test_a_channel_saved_before_a_later_failure_is_not_left_applied() -> N
     not rollback of the settings service write.
     """
     panel, _, _ = make_component_panel(stored={"Vote": 3})
-    await panel.open_server()
+    await panel.settings.refresh()
 
     async def save_the_channel_then_fail() -> None:
         await panel.server.set_channel("Vote", 12)
@@ -261,7 +261,7 @@ async def test_changing_language_relocalizes_the_live_root(monkeypatch: pytest.M
 
 async def test_a_channel_change_can_be_undone() -> None:
     panel, settings, _ = make_component_panel(stored={"Vote": 3})
-    await panel.open_server()
+    await panel.settings.refresh()
 
     with transaction():
         await panel.server.set_channel("Vote", 12)
@@ -277,7 +277,7 @@ async def test_a_channel_change_can_be_undone() -> None:
 
 async def test_undo_is_refused_when_the_permission_was_revoked() -> None:
     panel, settings, _ = make_component_panel(stored={"Vote": 3})
-    await panel.open_server()
+    await panel.settings.refresh()
     with transaction():
         await panel.server.set_channel("Vote", 12)
     writes = len(settings.channel_writes)
@@ -308,7 +308,8 @@ async def test_diagnostics_rechecks_access_and_refreshes_settings() -> None:
 
     settings.stored["Vote"] = 13
     await navigate("diagnostics")
-    assert panel.page == "diagnostics"
+    assert panel.tabs is not None
+    assert panel.tabs.machine_state.selected == "diagnostics"
     assert panel.diagnostics is not None
     assert panel.settings.snapshot is not None
     assert panel.settings.snapshot.voting_channel_id == 13
@@ -321,12 +322,15 @@ async def test_diagnostics_rechecks_access_and_refreshes_settings() -> None:
     ]
 
     await navigate("voting")
-    assert panel.page == "voting"
+    assert panel.tabs is not None
+    assert panel.tabs.machine_state.selected == "voting"
     await navigate("server")
-    assert panel.page == "server"
+    assert panel.tabs is not None
+    assert panel.tabs.machine_state.selected == "server"
 
     allowed = False
     settings.stored["Vote"] = 14
     await navigate("diagnostics")
-    assert panel.page == "server"
+    assert panel.tabs is not None
+    assert panel.tabs.machine_state.selected == "server"
     assert panel.settings.snapshot.voting_channel_id == 13

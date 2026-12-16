@@ -7,8 +7,11 @@ from typing import TYPE_CHECKING, Any, cast, override
 import discord
 
 import squid_ui as ui
+import squid_ui_widgets as widgets
+from squid.bot.chrome import CHROME
 from squid.bot.diagnostics.permissions import GuildPermissionDiagnostics
 from squid.bot.edit_controller import EditController
+from squid.bot.frame import ScreenFrame
 from squid.bot.i18n import localization_for
 from squid.bot.settings.vote_emoji_editor import VoteEmojiEditor
 from squid.bot.ui import tr
@@ -101,8 +104,8 @@ class SettingsPanel(Screen):
     """Compose server and voting editors with one guild revision and edit history."""
 
     policy = ResponseSpec(timeout=SESSION_SECONDS, session=SessionSpec("settings", scope=ScopeKind.USER_GUILD))
-    page: str = ui.state("server")
     diagnostics: GuildPermissionDiagnostics | None = ui.state(None, opaque=True)
+    tabs: widgets.Tabs[ComponentsV2Target, Request] | None = ui.state(None, opaque=True)
 
     def __init__(
         self,
@@ -123,60 +126,42 @@ class SettingsPanel(Screen):
         self.voting = VotingSettings(
             self.settings, guild, editable=SETTINGS_VOTING_EDIT in grants, owner_guild_id=owner_guild_id
         )
+        self._build_tabs()
 
     @property
     def grants(self) -> Grants:
         return self.settings.grants
 
-    @property
-    def shows_server(self) -> bool:
-        return SETTINGS_SERVER_VIEW in self.settings.grants or SETTINGS_SERVER_EDIT in self.settings.grants
-
-    @property
-    def shows_voting(self) -> bool:
-        return SETTINGS_SERVER_VIEW in self.settings.grants or SETTINGS_VOTING_EDIT in self.settings.grants
-
     @override
     async def on_load(self) -> None:
-        """Load server settings when visible, otherwise load voting settings."""
-        if self.shows_server:
-            await self.open_server()
-        else:
-            await self.open_voting()
-
-    async def open_server(self) -> None:
         await self.settings.refresh()
-        self.page = "server"
 
-    async def open_voting(self, kind: VoteKind | None = None) -> None:
-        if kind is not None:
-            self.voting.kind = kind
-        await self.settings.refresh()
-        self.voting.confirming_reset = False
-        self.page = "voting"
+    def _build_tabs(self) -> None:
+        """Place the tabs the viewer may see, keeping the selected one."""
+        grants = self.settings.grants
+        shows_server = SETTINGS_SERVER_VIEW in grants or SETTINGS_SERVER_EDIT in grants
+        shows_voting = SETTINGS_SERVER_VIEW in grants or SETTINGS_VOTING_EDIT in grants
+        tabs: list[widgets.Tab[ComponentsV2Target, Request]] = []
+        if shows_server:
+            tabs.append(widgets.Tab("server", tr(t"settings-tab-server = Server"), self.server))
+        if shows_voting:
+            tabs.append(widgets.Tab("voting", tr(t"bot-settings-view-voting = Voting"), self.voting))
+        if shows_server:
+            diagnostics = self.diagnostics or ui.status(CHROME.loading)
+            tabs.append(widgets.Tab("diagnostics", tr(t"settings-tab-diagnostics = Diagnostics"), diagnostics))
+        self.tabs = widgets.Tabs(
+            tabs,
+            key="settings-navigation",
+            initial_state=None if self.tabs is None else self.tabs.machine_state,
+            on_change=self._tab_changed,
+        )
 
     @override
-    def render(self) -> Sequence[ui.LayoutNode[ComponentsV2Target, Request]]:
-        navigation = ui.navigation(
-            self.shows_server and ui.nav_option(tr(t"settings-tab-server = Server"), key="server"),
-            self.shows_voting and ui.nav_option(tr(t"bot-settings-view-voting = Voting"), key="voting"),
-            self.shows_server and ui.nav_option(tr(t"settings-tab-diagnostics = Diagnostics"), key="diagnostics"),
-            key="settings-navigation",
-            current=self.page,
-            on_change=self._navigate,
-            display=ui.semantic.NavigationDisplay.INDIVIDUAL,
-        )
-        if self.page == "diagnostics" and self.diagnostics is not None:
-            content = self.diagnostics
-        elif self.page == "voting":
-            content = self.voting
-        else:
-            content = self.server
-        return (
-            navigation,
-            content,
-            *self.edits.refresh_controls(),
-            ui.actions(
+    def render(self) -> ScreenFrame:
+        return ScreenFrame(
+            body=self.tabs,
+            edits=self.edits,
+            actions=ui.actions(
                 ui.routed_action(
                     tr(t"personal-settings = Personal settings"), self._personal_settings_id, key="personal-settings"
                 ),
@@ -185,19 +170,22 @@ class SettingsPanel(Screen):
             ),
         )
 
-    async def _navigate(self, event: ui.NavigateEvent) -> None:
-        if event.destination == self.page:
-            return
-        match event.destination:
-            case "server":
-                await self.open_server()
+    async def _tab_changed(self, event: widgets.TransitionEvent[widgets.TabsState, Request]) -> None:
+        """Reload the settings each tab shows. Stay put if diagnostics are no longer allowed."""
+        match event.state.selected:
             case "voting":
-                await self.open_voting()
+                self.voting.confirming_reset = False
+                await self.settings.refresh()
             case "diagnostics":
-                await self._show_diagnostics(event)
+                if not await self.grants.confirm(event.source, SETTINGS_SERVER_VIEW, SETTINGS_SERVER_EDIT):
+                    assert self.tabs is not None
+                    self.tabs.focus(event.previous.selected)
+                    return
+                await self._load_diagnostics()
+            case _:
+                await self.settings.refresh()
 
-    @requires_grant(SETTINGS_SERVER_VIEW, SETTINGS_SERVER_EDIT)
-    async def _show_diagnostics(self, event: ui.NavigateEvent) -> None:
+    async def _load_diagnostics(self) -> None:
         await self.settings.refresh()
         snapshot = self.settings.snapshot
         assert snapshot is not None
@@ -211,7 +199,7 @@ class SettingsPanel(Screen):
         if self._guild.id == self._owner_guild_id:
             role_id = (await application.settings.get_runtime()).redstoner_role_id
         self.diagnostics = GuildPermissionDiagnostics(self._guild, snapshot, boards, redstoner_role_id=role_id)
-        self.page = "diagnostics"
+        self._build_tabs()
 
 
 class SettingsEditor(ui.Reactive):
