@@ -171,7 +171,7 @@ class RedstoneSquid(Bot):
         )
 
         self.bot_name = config.bot_name
-        self.command_limits = cast(SquidCommandTree[Self], self.tree).command_limits
+        self.command_limits = self.tree.command_limits
         self.add_check(self._check_command_limit, call_once=True)
         self.bot_version = config.bot_version
         self.owner_server_id = config.owner_server_id
@@ -223,6 +223,11 @@ class RedstoneSquid(Bot):
             ),
             routes=self.ui_router,
         )
+
+    @property
+    @override
+    def tree(self) -> SquidCommandTree[Self]:
+        return cast(SquidCommandTree[Self], super().tree)
 
     @property
     def sessions(self) -> SessionManager:
@@ -337,6 +342,11 @@ class RedstoneSquid(Bot):
 
     async def on_ready(self) -> None:
         self.gateway_history.record("ready")
+        # Learn the IDs of commands synced by earlier processes, so screens can mention them.
+        try:
+            await self.tree.fetch_commands()
+        except discord.HTTPException:
+            logger.warning("Could not fetch application commands; command mentions fall back to names.", exc_info=True)
 
     async def on_disconnect(self) -> None:
         self.gateway_history.record("disconnect")

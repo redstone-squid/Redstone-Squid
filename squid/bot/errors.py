@@ -472,7 +472,7 @@ async def record_operation_error(
         mark_error_presented(original)
 
 
-class SquidCommandTree[ClientT: discord.Client](app_commands.CommandTree[ClientT]):
+class SquidCommandTree[ClientT: discord.Client](sd.CommandTree[ClientT]):
     """Application command tree with centralized error handling."""
 
     def __init__(self, client: ClientT, **kwargs: Any) -> None:

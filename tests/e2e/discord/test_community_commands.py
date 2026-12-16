@@ -44,7 +44,7 @@ async def test_archive_then_paste_moves_the_selected_message_with_its_attachment
         selected = await moderator.context_menu(source, "Archive Message", message)
         assert selected.response is not None
         assert selected.response.ephemeral
-        assert any("Run /paste" in text for text in displayed_text(selected.response.message))
+        assert any("Run </paste:" in text for text in displayed_text(selected.response.message))
         assert message.id in [item.id for item in source.history()]
 
         pasted = await moderator.slash(destination, "paste")
@@ -83,7 +83,7 @@ async def test_paste_rechecks_source_access_after_a_role_is_removed() -> None:
         original = await builder.send(source, "The original design")
         selected = await moderator.context_menu(source, "Archive Message", original)
         assert selected.response is not None
-        assert any("Run /paste" in line for line in displayed_text(selected.response.message))
+        assert any("Run </paste:" in line for line in displayed_text(selected.response.message))
 
         guild.remove_member(user)
         moderator = guild.add_member(user, roles=[moderator_role])

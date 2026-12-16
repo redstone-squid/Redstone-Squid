@@ -2,7 +2,7 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, cast
 
 import discord
@@ -31,6 +31,9 @@ class User:
 class Client:
     source_code_url: str = "https://example.invalid/project"
     user: User = User()
+    tree: sd.CommandTree[Any] = field(
+        default_factory=lambda: sd.CommandTree(discord.Client(intents=discord.Intents.none()))
+    )
 
 
 def _client() -> Any:
@@ -41,7 +44,7 @@ def test_help_screen_renders_focused_and_missing_commands() -> None:
     focused = HelpScreen(_client(), [cast(Any, example)], "example").render()
     missing = HelpScreen(_client(), [cast(Any, example)], "missing").render()
 
-    assert "/example" in texts(focused)
+    assert "`/example`" in texts(focused)
     assert any("No command named `missing`" in text for text in texts(missing))
 
 
@@ -120,9 +123,9 @@ async def test_open_subcommand_help_and_return_to_the_group() -> None:
         async with sd.testing.stage(screen) as ui:
             await ui.select("commands.open", ["build"])
             await ui.select("subcommands", ["build show"])
-            assert "## /build show" in ui.texts()
+            assert "## `/build show`" in ui.texts()
             assert "Show a build." in ui.texts()
             await ui.press("back")
-            assert "## /build" in ui.texts()
+            assert "## `/build`" in ui.texts()
             await ui.press("commands.back")
             assert ui.is_visible("commands.open")

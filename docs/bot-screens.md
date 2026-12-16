@@ -7,6 +7,10 @@ Follow [SettingsCog](../squid/bot/settings/cog.py). Declare the command with
 and choose who can see the reply. Keep permission checks and business rules in
 core. A hidden command can still be invoked.
 
+To tell readers to run a command, put `bot.tree.mention(MyCog.my_command)` in the text.
+Discord shows a mention that fills in the command when clicked. Until the bot knows the
+command's ID, which it fetches when ready, the mention shows the name as code.
+
 Register the cog in `setup`. For a new extension, add its module to
 [`EXTENSIONS`](../squid/bot/app.py). Mount [addressable destinations](#addressable-destinations)
 in setup and unmount them in teardown. Run `just test tests/unit/bot/test_extension_loading.py`

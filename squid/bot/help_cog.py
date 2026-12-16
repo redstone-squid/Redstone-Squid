@@ -16,7 +16,7 @@ from squid.bot.actors import user_install_only
 from squid.bot.ui import tr
 from squid.bot.utils.autocomplete import AUTOCOMPLETE_CHOICE_LIMIT
 from squid.core.suggestions.application import Candidate, rank
-from squid_i18n import Text, md, md_tr
+from squid_i18n import Text, inline_code, md, md_tr
 from squid_ui.content.text import TextLike
 from squid_ui.ext.discord import Cog, Option, Request, ResponseSpec, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -95,6 +95,9 @@ class HelpClient(Protocol):
     @property
     def user(self) -> discord.ClientUser | None: ...
 
+    @property
+    def tree(self) -> sd.CommandTree[Any]: ...
+
 
 class HelpScreen(Screen):
     """A command browser that ends when replaced or timed out."""
@@ -103,8 +106,11 @@ class HelpScreen(Screen):
 
     _path: tuple[str, ...] = ui.state(())
 
-    def __init__(self, bot: HelpClient, commands_: Sequence[AnyCommand], command: str | None) -> None:
+    def __init__(
+        self, bot: HelpClient, commands_: Sequence[AnyCommand], command: str | None, *, guild_id: int | None = None
+    ) -> None:
         self._bot = bot
+        self._guild_id = guild_id
         self._commands = tuple(_public_commands(commands_))
         self._path = (command,) if command is not None else ()
         self._browser = widgets.Browser(
@@ -112,7 +118,7 @@ class HelpScreen(Screen):
             key="commands",
             identity=lambda item: item.qualified_name,
             label=lambda item: f"/{item.qualified_name}",
-            summary=lambda item: md(t"`/{item.qualified_name}` — {_description(item)}"),
+            summary=lambda item: md(t"{self._name(item)} — {_description(item)}"),
             detail=self._detail,
             pagination=ui.pages.auto(size=10),
             title=tr(t"help-redstone-squid-help = Redstone Squid help"),
@@ -125,10 +131,17 @@ class HelpScreen(Screen):
         folded = needle.casefold().removeprefix("/")
         return next((item for item in self._commands if item.qualified_name.casefold() == folded), None)
 
+    def _name(self, command: AnyCommand) -> Text:
+        """Mention a slash command so the reader can run it, or show other commands' names as code."""
+        app_command = getattr(command, "app_command", command)
+        if isinstance(app_command, app_commands.Command):
+            return self._bot.tree.mention(app_command, guild_id=self._guild_id)
+        return inline_code(f"/{command.qualified_name}")
+
     def _detail(self, command: AnyCommand) -> ui.LayoutNode[ComponentsV2Target, Request]:
         signature = getattr(command, "signature", "")
         qualified_name = command.qualified_name
-        heading = f"/{qualified_name}{f' {signature}' if signature else ''}"
+        heading = md(t"{self._name(command)} {signature}") if signature else self._name(command)
         description = _description(command, detailed=True)
         children = tuple(
             item
@@ -238,7 +251,8 @@ class HelpCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         """Show a grouped command directory or focused command details."""
         if user_install_only(request.interaction):
             await request.defer("private")
-        return HelpScreen(self.bot, self._all_commands(request.interaction), command)
+        guild_id = None if request.guild is None else request.guild.id
+        return HelpScreen(self.bot, self._all_commands(request.interaction), command, guild_id=guild_id)
 
     def _all_commands(self, interaction: discord.Interaction[BotT] | None = None) -> list[AnyCommand]:
         """Combine loaded prefix and app commands, preferring prefix entries for duplicate names.

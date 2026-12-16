@@ -642,13 +642,13 @@ accounts-verification-code-invalid = The verification code is invalid or expired
 
 admin-build-spreadsheet = Build spreadsheet
 
-admin-message-queued = Message selected. Run /paste in the destination channel to move it.
+admin-message-queued = Message selected. Run { $paste } in the destination channel to move it.
 
 admin-open-spreadsheet = Open spreadsheet
 
 admin-paste-empty = Select a message with Apps → Archive Message first.
 
-admin-paste-same-channel = Run /paste in a different channel to move this message.
+admin-paste-same-channel = Run { $paste } in a different channel to move this message.
 
 admin-paste-server-only = Use /paste in a server channel.
 

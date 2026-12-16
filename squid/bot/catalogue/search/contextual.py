@@ -20,7 +20,7 @@ from squid.bot.utils.autocomplete import (
     suggests,
 )
 from squid.core.suggestions.domain import Suggestion, SuggestionRequest
-from squid_i18n import Text, discord_markup, discord_text, inline_code, resolve_text, source_text
+from squid_i18n import Text, discord_text, inline_code, resolve_text, source_text
 from squid_ui.ext.discord import (
     Cancelled,
     ChoiceEvent,
@@ -36,7 +36,6 @@ from squid_ui.ext.discord import (
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
-    from squid.bot.app import RedstoneSquid
     from squid.bot.submission.ui.build_edit import BuildEditScreen
 
 _SEARCH_SECONDS = 120
@@ -73,8 +72,6 @@ class ContextualSearches:
 
     def __init__(self) -> None:
         self._searches: dict[tuple[int, int | None], _Search] = {}
-        self._command_mention: str | None = None
-        self._mention_expires_at = 0.0
 
     def active(self, interaction: BotInteraction, *, scoped: bool = False) -> _Search | None:
         if scoped:
@@ -97,7 +94,7 @@ class ContextualSearches:
         interaction = request.interaction
         assert interaction is not None
         await request.defer("private")
-        command = await self._command_reference(request.client)
+        command = self._command_mention(request)
         scope = inline_code(SEARCH_SCOPE_NAME)
         hint = tr(t"contextual-search-prompt = Use {command} here within two minutes. Leave {scope} empty.")
         content = discord_text(resolve_text(Text.join("\n", (title, hint)), request.localization))
@@ -122,25 +119,11 @@ class ContextualSearches:
             self._discard(interaction, search)
             raise
 
-    async def _command_reference(self, client: RedstoneSquid) -> Text:
-        if monotonic() >= self._mention_expires_at:
-            try:
-                commands = await client.tree.fetch_commands()
-            except discord.HTTPException:
-                pass
-            else:
-                self._command_mention = next(
-                    (
-                        command.mention
-                        for command in commands
-                        if command.name == _COMMAND_NAME and command.type is discord.AppCommandType.chat_input
-                    ),
-                    None,
-                )
-                self._mention_expires_at = monotonic() + 300
-        if self._command_mention is not None:
-            return discord_markup(self._command_mention)
-        return inline_code(Text(t"/{SEARCH_COMMAND_NAME}"))
+    def _command_mention(self, request: AppRequest) -> Text:
+        tree = request.client.tree
+        command = tree.get_command(_COMMAND_NAME)
+        assert isinstance(command, discord.app_commands.Command), "Editor search hands over to /search"
+        return tree.mention(command, guild_id=None if request.guild is None else request.guild.id)
 
     def _discard(self, interaction: BotInteraction, search: _Search) -> None:
         key = (interaction.user.id, interaction.channel_id)
@@ -205,7 +188,7 @@ class ContextualSearches:
             await request.respond(text_node(_EXPIRED))
             return
         if not result.items:
-            command = await self._command_reference(request.client)
+            command = self._command_mention(request)
             await request.respond(
                 text_node(tr(t"contextual-search-empty = No matches. Try another query with {command}."))
             )
