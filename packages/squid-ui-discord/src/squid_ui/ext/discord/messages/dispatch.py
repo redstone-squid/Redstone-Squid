@@ -30,7 +30,7 @@ from squid_ui.content.text import TextLike
 from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord.access import Allowed, Denied
-from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
+from squid_ui.ext.discord.acknowledgement import watch_acknowledgement, would_wait
 from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.lifetime import DiscordUIRuntimeMissing
 from squid_ui.ext.discord.messages.candidates import _BusyPaint, _DispatchProfile, _RenewalBinding, _SubmitBinding
@@ -351,7 +351,7 @@ class _Dispatch:
         publication = self.presenter.publication
         if binding.mode not in {ActionMode.IMMEDIATE, ActionMode.PARALLEL_READ}:
             with self.profile.operation.span("action_lock"):
-                if self.actions.lock.locked():
+                if would_wait(self.actions.lock):
                     # Join the queue in arrival order while Discord accepts the deferral.
                     self.tasks.start_soon(self.defer_unanswered, "action_queue")
                 await self.actions.lock.acquire()
@@ -599,7 +599,7 @@ class _Dispatch:
                 if responder._finish_requested:
                     # Reserve delivery before commit. Cancellation while acquiring the
                     # lock rolls back the action and leaves its closure unaccepted.
-                    if render_lock.locked():
+                    if would_wait(render_lock):
                         await _acknowledge(self.interaction, profile=self.profile, source="render_queue")
                     await render_lock.acquire()
                     locked = True

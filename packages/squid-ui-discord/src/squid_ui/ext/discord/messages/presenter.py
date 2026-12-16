@@ -19,6 +19,7 @@ from squid_ui.authoring.semantic import Document, Status
 from squid_ui.content.text import TextLike, discord_text, resolve_text
 from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
+from squid_ui.ext.discord.acknowledgement import would_wait
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
 from squid_ui.ext.discord.messages.candidates import (
     _Candidate,
@@ -467,7 +468,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         elif interaction is not None:
             before_wait = partial(_acknowledge, interaction, profile=dispatch, source="render")
         with profile.span("render_lock"):
-            if self.lock.locked() and before_wait is not None:
+            if before_wait is not None and would_wait(self.lock):
                 await before_wait()
             await self.lock.acquire()
         try:

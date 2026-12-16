@@ -36,6 +36,15 @@ async def defer_once(interaction: discord.Interaction, *, ephemeral: bool | None
         return True
 
 
+def would_wait(lock: asyncio.Lock) -> bool:
+    """Whether acquiring `lock` now would wait, so a press should be acknowledged first.
+
+    `locked()` alone misses the moment after a release, before the woken waiter takes the
+    lock: asyncio's lock is fair and queues a new caller behind that waiter.
+    """
+    return lock.locked() or bool(lock._waiters)  # pyright: ignore[reportPrivateUsage]
+
+
 @asynccontextmanager
 async def watch_acknowledgement(
     interaction: discord.Interaction | None,
