@@ -67,14 +67,18 @@ async def suggestion_picker(
     key: str,
     label: Callable[[Suggestion], ui.TextLike] = lambda item: item.label,
     search_label: ui.TextLike | None = None,
+    placeholder: ui.TextLike | None = None,
     context: Mapping[str, str] | None = None,
     maximum: int = 1,
     retain: bool = True,
     page_size: int = 25,
+    listed: bool = False,
 ) -> widgets.SearchPicker[Suggestion, AppRequest]:
     """Search one suggestion source as the event's viewer, starting from the unfiltered results.
 
-    An enumerable source hides its search while every option fits on one page.
+    An enumerable source hides its search while every option fits on one page. With
+    `listed`, the page's options are also listed above the menu, because Discord shows
+    only about five options of an open menu at a time.
     """
     request = event.context
     viewer = await request.client.actors.resolve(request)
@@ -97,7 +101,10 @@ async def suggestion_picker(
             else ui.note(tr(t"lookup-bounded = Up to 25 matches are shown. Search by name to narrow the results.")),
             ui.paragraph(view.query).truncate() if view.query else None,
             *view.picks(),
-            None if initial.enumerable and view.complete else view.search(search_label),
+            None if initial.enumerable and view.complete else view.search_form,
+            ui.bullets(*map(label, view.selection.visible.values()), key=f"{key}.listed")
+            if listed and view.selection.visible and not view.full
+            else None,
             *view.results(),
             *view.feedback(),
         )
@@ -114,6 +121,8 @@ async def suggestion_picker(
         pagination=ui.pages.auto(size=page_size),
         initial_source=initial,
         layout=layout,
+        search_label=search_label,
+        placeholder=placeholder,
     )
 
 

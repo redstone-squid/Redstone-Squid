@@ -43,6 +43,7 @@ from tests.support.catalogue import catalogue_name
 from tests.support.discord import FakeClient
 from tests.support.grants import grants
 from tests.support.services import bot_application
+from tests.unit.bot.catalogue.test_guided_search import serve_suggestions
 
 pytestmark = pytest.mark.usefixtures("discord_screen_context")
 
@@ -150,7 +151,7 @@ async def test_public_detail_rechecks_visibility_before_rendering() -> None:
 
 
 @pytest.mark.parametrize("records", [False, True], ids=["build", "record"])
-async def test_search_opens_full_build_and_preserves_results(records: bool) -> None:
+async def test_search_opens_full_build_and_preserves_results(records: bool, monkeypatch: pytest.MonkeyPatch) -> None:
     accounts = AsyncMock(spec=AccountService)
     accounts.get_public_profile.return_value.name = "Alice"
     screen = _screen(initial_id=None, initial_records=records, schematics_available=True, accounts=accounts)
@@ -162,6 +163,7 @@ async def test_search_opens_full_build_and_preserves_results(records: bool) -> N
     service = cast(AsyncMock, screen._client.current_application().search)
     service.search.return_value = SearchPage(hits=(hit,), total=1, next=None, prev=None)
     async with stage(screen) as staged:
+        serve_suggestions(staged, monkeypatch, ("search_fields", ()))
         await staged.press("guided-search")
         form = await staged.press("advanced", expect="form")
         await form.submit({"query": "creator:9d10eb8e-3bd0-44d6-a207-a6a4dc564e58"})
@@ -224,12 +226,13 @@ async def test_records_open_holders_and_preserve_the_selected_record() -> None:
         staged.assert_within_limits()
 
 
-async def test_guided_search_keeps_typed_text_across_tabs() -> None:
+async def test_guided_search_keeps_typed_text_across_tabs(monkeypatch: pytest.MonkeyPatch) -> None:
     service = AsyncMock(spec=SearchService)
     service.fields.return_value = DEFAULT_FIELD_REGISTRY
     service.search.return_value = SearchPage(hits=(), total=0, next=None, prev=None)
     async with stage(_screen(initial_id=None, search=service)) as staged:
         typed = "  door   KIND:door  "
+        serve_suggestions(staged, monkeypatch, ("search_fields", ()))
         await staged.press("guided-search")
         form = await staged.press("advanced", expect="form")
         await form.submit({"query": typed})

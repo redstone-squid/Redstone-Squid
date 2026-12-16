@@ -626,9 +626,9 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         )
 
     async def _view_changed(self, event: widgets.TransitionEvent[widgets.TabsState, AppRequest]) -> None:
-        await self._switched(event.previous.selected)
+        await self._switched(event.previous.selected, event.source)
 
-    async def _switched(self, previous: str) -> None:
+    async def _switched(self, previous: str, event: ui.ActionEvent[AppRequest]) -> None:
         """Carry shared filters over from the view just left and show the new one from its list."""
         if previous != "tools":
             # Visiting or sorting a tab must leave the other tab's saved filters intact.
@@ -647,7 +647,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             if self._search.query.parsed.expression is not None or self._search.sort:
                 await self._run_search(self._search.query, self._search.sort)
             if expanded:
-                await self._open_search_editor()
+                await self._open_search_editor(event)
         self._browser.session.back()
 
     async def _open_holder(self, build_id: int, event: ui.ActionEvent[AppRequest]) -> None:
@@ -805,7 +805,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         await detail.projection.resolve()
         self._selected = browser
 
-    async def _open_id[ContextT](self, event: ui.SubmitEvent[ContextT]) -> None:
+    async def _open_id(self, event: ui.SubmitEvent[AppRequest]) -> None:
         form = _OpenBuildForm.from_submission(event)
         build_id = form.id
         if not await self._select(build_id):
@@ -813,23 +813,25 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         elif self._mode == "tools":
             selected = self._selected
             self._views.focus("builds")
-            await self._switched("tools")
+            await self._switched("tools", event)
             self._selected = selected
 
     async def _guided_search(self, event: ui.PressEvent[AppRequest]) -> None:
         if self._guided is not None:
             self._guided = None
             return
-        await self._open_search_editor()
+        await self._open_search_editor(event)
 
-    async def _open_search_editor(self) -> None:
+    async def _open_search_editor(self, event: ui.ActionEvent[AppRequest]) -> None:
         self._search_fields = await self._client.current_application().search.fields()
-        self._guided = GuidedSearch(
+        guided = GuidedSearch(
             self._search,
             parser=self._search_parser,
             on_apply=self._apply_search,
             actions=self._search_actions,
         )
+        await guided.start(event)
+        self._guided = guided
 
     @property
     def _search(self) -> CatalogueSearch:

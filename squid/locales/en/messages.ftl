@@ -3266,13 +3266,11 @@ guided-search-change-field = Choose another field
 
 guided-search-check-presence = Check presence
 
-guided-search-close-filters = Close filters
-
-guided-search-comparison = Comparison
-
 guided-search-edit-query = Type a query
 
 guided-search-edit-text = Edit keywords
+
+guided-search-field-placeholder = Choose fields to filter by
 
 guided-search-field-presence = Field presence
 
@@ -3290,21 +3288,11 @@ guided-search-negated = Exclude matches
 
 guided-search-no = No
 
-guided-search-operator-at-least = at least
-
-guided-search-operator-at-most = at most
-
-guided-search-operator-between = between
-
-guided-search-operator-equal = is
-
-guided-search-operator-greater = more than
-
-guided-search-operator-less = less than
-
 guided-search-query-label = Words and filters, e.g. door width<=5
 
 guided-search-query-title = Search query
+
+guided-search-range-placeholder = 5, <=5, >=3 or 3..7
 
 guided-search-remove-clause = Remove
 
@@ -3320,13 +3308,15 @@ guided-search-selected-field = Set { $name } filter
 
 guided-search-sort = Sort by
 
-guided-search-sorting = Sort
+guided-search-sort-placeholder = Choose a sort order
 
-guided-search-upper = And (only for between)
+guided-search-sorting = Sort
 
 guided-search-use-all = Match all of these values
 
 guided-search-use-any = Match any of these values
+
+guided-search-value-placeholder = Choose { $name }
 
 guided-search-yes = Yes
 
