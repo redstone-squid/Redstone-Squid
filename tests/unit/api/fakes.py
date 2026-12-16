@@ -6,10 +6,11 @@ methods still inherit production behavior; each test must supply the methods its
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
-from typing import cast, override
+from typing import Any, cast, override
 from unittest.mock import create_autospec
 from uuid import UUID
 
@@ -956,6 +957,35 @@ def build_application(
     )
 
 
+class _SharedApps:
+    """One API app per configuration, shared between tests.
+
+    Building the app takes about a quarter second, mostly Litestar validating handler
+    signatures. Each `build_app` call points the app's next lifespan at that test's fakes,
+    so tests share routes but not state. Run one app's lifespan at a time.
+    """
+
+    def __init__(self) -> None:
+        self._apps: list[tuple[ApiProcessConfig, Litestar]] = []
+        self.runtime: ApplicationRuntime[ApiApplication] | None = None
+
+    def app(self, config: ApiProcessConfig) -> Litestar:
+        # Configs are unhashable models, and only a handful are distinct.
+        for known, app in self._apps:
+            if known == config:
+                return app
+        app = create_api_app(self._next_runtime, config=config)
+        self._apps.append((config, app))
+        return app
+
+    def _next_runtime(self, _config: object) -> ApplicationRuntime[ApiApplication]:
+        assert self.runtime is not None
+        return self.runtime
+
+
+_SHARED_APPS = _SharedApps()
+
+
 def build_app(
     *,
     web_auth: WebSessionService | None = None,
@@ -970,8 +1000,12 @@ def build_app(
     catalogue_stats: CatalogueStatsService | None = None,
     minecraft_installations: InstallationCredentialService | None = None,
     config: ApiProcessConfig = TEST_CONFIG,
+    services: Mapping[str, Any] | None = None,
 ) -> tuple[Litestar, MockDatabaseManager]:
-    """Build the API app wired to in-memory fakes instead of real infrastructure."""
+    """Build the API app wired to in-memory fakes instead of real infrastructure.
+
+    `services` replaces `ApiApplication` fields by name, for fakes `build_app` has no keyword for.
+    """
     database = MockDatabaseManager()
     application = build_application(
         web_auth=web_auth,
@@ -986,5 +1020,6 @@ def build_app(
         catalogue_stats=catalogue_stats,
         minecraft_installations=minecraft_installations,
     )
-    runtime = ApplicationRuntime(lambda _context: application, database.close, keep_database_active)
-    return create_api_app(lambda _config: runtime, config=config), database
+    application = replace(application, **(services or {}))
+    _SHARED_APPS.runtime = ApplicationRuntime(lambda _context: application, database.close, keep_database_active)
+    return _SHARED_APPS.app(config), database

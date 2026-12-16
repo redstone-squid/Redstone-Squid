@@ -1,12 +1,9 @@
 """Public tags, versions, creator profiles, schematic previews, and voting-session reads."""
 
-from dataclasses import dataclass, field
-from typing import cast, override
+from typing import override
 from uuid import UUID
 
 import pytest
-from litestar import Litestar, Request
-from litestar.di import Provide
 from litestar.testing import TestClient
 
 from squid.api.v1.schemas.votes import VoteSessionDetail
@@ -16,13 +13,6 @@ from squid.core.accounts.domain import (
     PublicCreatorProfile,
 )
 from squid.core.accounts.models import CreatorAlias
-from squid.core.builds.application import BuildQueryService
-from squid.core.catalogue.application import CatalogueStatsService
-from squid.core.media.application.build_media import PublishedBuildMedia
-from squid.core.records.application import PublicRecordQueryService
-from squid.core.schematics.application import SchematicService
-from squid.core.tags.application import TagService
-from squid.core.versions.application.services import VersionService
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
     VoteAlias,
@@ -34,9 +24,8 @@ from squid.core.voting.domain import (
     VoteSessionSnapshot,
     VoteVisibility,
 )
-from squid.runtime import ApiApplication
 from tests.support.voting import poll_snapshot
-from tests.unit.api.fakes import MockDatabaseManager, MockPublicRecords
+from tests.unit.api.fakes import build_app
 
 CREATOR_PUBLIC_ID = UUID("22222222-2222-2222-2222-222222222222")
 
@@ -75,62 +64,8 @@ class VoteFake(VoteService):
         return self.session if vote_session_id == self.session.id else None
 
 
-@dataclass(frozen=True, slots=True)
-class PartialReadServices:
-    public_records: PublicRecordQueryService = field(default_factory=MockPublicRecords)
-    catalogue_stats: CatalogueStatsService | None = None
-    tags: TagService | None = None
-    versions: VersionService | None = None
-    accounts: AccountService | None = None
-    build_queries: BuildQueryService | None = None
-    schematics: SchematicService | None = None
-    votes: VoteService | None = None
-    published_build_media: PublishedBuildMedia | None = None
-
-
-def _override(
-    app: Litestar,
-    *,
-    tags: TagService | None = None,
-    versions: VersionService | None = None,
-    accounts: AccountService | None = None,
-    build_queries: BuildQueryService | None = None,
-    catalogue_stats: CatalogueStatsService | None = None,
-    schematics: SchematicService | None = None,
-    votes: VoteService | None = None,
-    published_build_media: PublishedBuildMedia | None = None,
-) -> None:
-    """Replace dependencies with only the services required by the tested routes.
-
-    The cast permits a partial graph; it does not verify that a newly reached collaborator
-    exists. The service subclasses retain method-signature checking.
-    """
-    fake_application = cast(
-        ApiApplication,
-        PartialReadServices(
-            tags=tags,
-            versions=versions,
-            accounts=accounts,
-            build_queries=build_queries,
-            catalogue_stats=catalogue_stats,
-            schematics=schematics,
-            votes=votes,
-            published_build_media=published_build_media,
-        ),
-    )
-
-    async def provide_application(request: Request) -> ApiApplication:
-        return fake_application
-
-    provider = cast(Provide, app.dependencies["application"])
-    provider.dependency = provide_application
-
-
-def test_creator_alias_never_exposes_linked_account(
-    app_factory: tuple[Litestar, MockDatabaseManager],
-) -> None:
-    app, _database = app_factory
-    _override(app, accounts=AccountFake())
+def test_creator_alias_never_exposes_linked_account() -> None:
+    app, _database = build_app(accounts=AccountFake())
 
     with TestClient(app) as client:
         response = client.get("/v1/creator-aliases/lookup", params={"name": "builder"})
@@ -142,10 +77,7 @@ def test_creator_alias_never_exposes_linked_account(
     assert "user_id" not in response.text
 
 
-def test_hidden_vote_session_omits_ballots_and_live_tallies(
-    app_factory: tuple[Litestar, MockDatabaseManager],
-) -> None:
-    app, _database = app_factory
+def test_hidden_vote_session_omits_ballots_and_live_tallies() -> None:
     session = poll_snapshot(
         id=9,
         author_account_id=123,
@@ -161,7 +93,7 @@ def test_hidden_vote_session_omits_ballots_and_live_tallies(
         ),
         selections=(VoteSelection(Voter.account(111), 99, "red", "1", 2.5),),
     )
-    _override(app, votes=VoteFake(session))
+    app, _database = build_app(services={"votes": VoteFake(session)})
 
     with TestClient(app) as client:
         response = client.get("/v1/vote-sessions/9")
