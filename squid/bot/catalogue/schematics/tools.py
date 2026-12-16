@@ -67,9 +67,9 @@ class BuildSchematics(ui.Reactive):
     def actions(self, view: build.View) -> Iterator[ui.semantic.Action[AppRequest]]:
         if view.has_schematic:
             yield ui.action(
-                tr(t"build-schematic-tools-hide = Hide schematic tools")
+                tr(t"build-schematic-tools-hide = Hide schematic")
                 if self.expanded
-                else tr(t"build-schematic-tools-show = Schematic tools"),
+                else tr(t"build-schematic-tools-show = Schematic"),
                 self.toggle,
                 key="schematic-tools",
             )

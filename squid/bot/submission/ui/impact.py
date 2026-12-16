@@ -22,7 +22,7 @@ router = AppRoutes()
 class RecordImpact:
     """Open a fresh comparison for an editor, or link a review card to its saved subject."""
 
-    label = tr(t"record-impact-action = Record impact")
+    label = tr(t"record-impact-action = Check record impact")
 
     def __init__(
         self,

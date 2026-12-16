@@ -162,7 +162,7 @@ def _catalogue_actions(view: build.View) -> Iterator[build.Action]:
         key="save",
     )
     yield ui.routed_action(
-        tr(t"build-similar-action = Similar"),
+        tr(t"build-similar-action = Similar builds"),
         similar_builds.custom_id(build_id=view.id),
         key="similar",
     )
@@ -276,7 +276,7 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
     def _web_link(self, view: build.View) -> Iterator[ui.semantic.Link]:
         if view.approved and self._client.notification_site_url:
             yield ui.link(
-                tr(t"build-browse-view-web = View build on web"),
+                tr(t"build-browse-view-web = Open on web"),
                 f"{self._client.notification_site_url}/builds/{view.id}",
                 key="view-web",
             )

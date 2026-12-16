@@ -33,7 +33,7 @@ type Acting = Callable[[], Awaitable[BotApplication]]
 def versions_action(view: build.View) -> Iterator[ui.semantic.RoutedAction]:
     if view.approved:
         yield ui.routed_action(
-            tr(t"build-post-versions = Versions"),
+            tr(t"build-post-versions = Works in"),
             BuildVersionsScreen.open.custom_id(build_id=view.id),
             key="versions",
         )

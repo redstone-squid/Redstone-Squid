@@ -1382,7 +1382,7 @@ build-browse-record-tools = Record tools
 
 build-browse-records = Records
 
-build-browse-view-web = View build on web
+build-browse-view-web = Open on web
 
 build-browse-web = Browse on web
 
@@ -1696,7 +1696,7 @@ build-input-time-invalid = Enter a time such as 30gt, 15rt, or 1.5s.
 
 build-input-time-unit = Add a unit: gt for game ticks, rt for redstone ticks, or s for seconds.
 
-build-lineage-action = Design lineage
+build-lineage-action = Iterations
 
 build-list-empty = No builds are available.
 
@@ -1704,7 +1704,7 @@ build-post-creators = Creators
 
 build-post-report = Report
 
-build-post-versions = Versions
+build-post-versions = Works in
 
 build-recalculation-candidate = Recalculation candidate { $number }: review and choose its target build.
 
@@ -1758,9 +1758,9 @@ build-schematic-missing = This build has no schematic attached.
 
 build-schematic-not-public = This schematic is not publicly available.
 
-build-schematic-tools-hide = Hide schematic tools
+build-schematic-tools-hide = Hide schematic
 
-build-schematic-tools-show = Schematic tools
+build-schematic-tools-show = Schematic
 
 build-search-build-unavailable = That build is no longer available.
 
@@ -1778,7 +1778,7 @@ build-search-sort-help = Order results by a field, ascending or descending.
 
 build-search-target-types-help = What to look through: records, builds, patterns, restrictions, or all.
 
-build-similar-action = Similar
+build-similar-action = Similar builds
 
 build-source-link = Original Discord message
 
@@ -1788,7 +1788,7 @@ build-source-preview = Original message preview
 
 build-source-unavailable = The original Discord message is unavailable or you do not have access to it.
 
-build-variation-action = Start a variation
+build-variation-action = Submit a variation
 
 build-versions-add = Add a result
 
@@ -4516,7 +4516,7 @@ record-history-since = Since { $start }
 
 record-history-unavailable = This record is unavailable.
 
-record-impact-action = Record impact
+record-impact-action = Check record impact
 
 record-impact-failed = Could not compare records. Reopen to retry.
 

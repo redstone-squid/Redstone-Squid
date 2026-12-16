@@ -47,7 +47,7 @@ class BuildLineage(ui.Reactive):
     def lineage(self, view: build.View) -> Iterator[ui.semantic.RoutedAction]:
         if view.approved and (lineage := self.has_lineage.latest_ready) is not None and lineage.value:
             yield ui.routed_action(
-                tr(t"build-lineage-action = Design lineage"),
+                tr(t"build-lineage-action = Iterations"),
                 LineageScreen.open_detail.custom_id(build_id=view.id),
                 key="lineage",
             )
@@ -55,7 +55,7 @@ class BuildLineage(ui.Reactive):
     def variation(self, view: build.View) -> Iterator[ui.semantic.RoutedAction]:
         if view.approved and BUILD_SUBMISSION_CREATE in self.grants:
             yield ui.routed_action(
-                tr(t"build-variation-action = Start a variation"),
+                tr(t"build-variation-action = Submit a variation"),
                 start_variation.custom_id(build_id=view.id),
                 key="variation",
             )

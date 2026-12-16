@@ -57,7 +57,7 @@ class BuildCardRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                 key="creators",
             ),
             ui.routed_action(
-                tr(t"build-post-versions = Versions"),
+                tr(t"build-post-versions = Works in"),
                 BuildVersionsScreen.open.custom_id(build_id=build.id),
                 key="versions",
             ),
