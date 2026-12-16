@@ -78,6 +78,10 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# How long a load may run before its interaction is deferred. Most loads take under 100 ms,
+# and finishing within the grace lets the new screen answer the interaction in one request.
+LOAD_DEFER_GRACE = 0.25
+
 
 @dataclass(frozen=True, slots=True)
 class _DiscordBinding:
@@ -505,10 +509,28 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         delivery. No candidate is committed here.
         """
         runtime = self.root.runtime
+        before_wait = self._before_wait
         # Error routing downstream of a mount is isinstance-based, so a lone load failure
         # must escape the preparation task group as itself.
         with unwrap_single_error():
-            render = await runtime.load(reuse_committed=reuse_committed, before_load=self._before_wait, profile=profile)
+            async with anyio.create_task_group() as tasks:
+
+                async def defer_after_grace() -> None:
+                    assert before_wait is not None
+                    await anyio.sleep(LOAD_DEFER_GRACE)
+                    # Once sent, a deferral must finish: Discord may record it either way.
+                    with anyio.CancelScope(shield=True):
+                        await before_wait()
+
+                async def start_grace() -> None:
+                    tasks.start_soon(defer_after_grace)
+
+                render = await runtime.load(
+                    reuse_committed=reuse_committed,
+                    before_load=None if before_wait is None else start_grace,
+                    profile=profile,
+                )
+                tasks.cancel_scope.cancel()
         try:
             if preflight and not disabled:
                 with profile.span("preflight"):

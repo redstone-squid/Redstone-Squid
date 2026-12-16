@@ -10,17 +10,14 @@ from squid_ui.ext.discord.testing import interaction_harness, stage
 from squid_ui.sources import Batch, ListSource, Position, SourceCapabilities
 
 
-async def test_selection_is_acknowledged_before_building_the_detail() -> None:
+async def test_a_quick_detail_load_answers_the_selection_with_its_edit() -> None:
     interaction = interaction_harness()
-
-    def detail(item: str) -> str:
-        interaction.response.defer.assert_awaited_once()
-        return f"Detail {item}"
-
-    browser = widgets.Browser(ListSource(("a", "b")), identity=str, label=str, detail=detail)
+    browser = widgets.Browser(ListSource(("a", "b")), identity=str, label=str, detail=lambda item: f"Detail {item}")
     async with stage(browser) as staged:
         await staged.root.dispatch("browser.open", interaction, ["b"])
         assert "Detail b" in staged.texts()
+        interaction.response.edit_message.assert_awaited_once()
+        interaction.response.defer.assert_not_awaited()
 
 
 async def test_detail_steps_cross_windows_and_return_to_the_containing_overview() -> None:
