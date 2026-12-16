@@ -3,6 +3,7 @@
 from collections.abc import Awaitable, Callable
 from typing import override
 
+from squid_reactivity import state
 from squid_reactivity.resources import resource
 from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.runtime.definition import Component
@@ -30,6 +31,17 @@ class Suspense[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](Co
         self.child = child
         self.fallback = fallback
 
+    @staticmethod
+    def load[TargetT: RenderTarget, LoadContextT](
+        load: Callable[[], Awaitable[DocumentLike[TargetT, LoadContextT]]],
+        fallback: DocumentLike[TargetT, LoadContextT],
+    ) -> Suspense[TargetT, LoadContextT]:
+        """Show ``fallback`` until ``load`` returns the content to show instead.
+
+        ``load`` runs once, the first time the Suspense is placed. It may construct components.
+        """
+        return Suspense(_Loaded(load), fallback)
+
     @override
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
         return self.child
@@ -44,3 +56,21 @@ class Suspense[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](Co
     def on_unmount(self) -> None:
         # The next placement shows the fallback again, and a failed load is retried.
         self.loaded.invalidate()
+
+
+class _Loaded[RenderTargetT: RenderTarget, ContextT](Component[RenderTargetT, ContextT]):
+    """Render what an async function returned."""
+
+    _content: DocumentLike[RenderTargetT, ContextT] | None = state(None, opaque=True)
+
+    def __init__(self, load: Callable[[], Awaitable[DocumentLike[RenderTargetT, ContextT]]]) -> None:
+        self._load = load
+
+    @override
+    async def on_load(self) -> None:
+        self._content = await self._load()
+
+    @override
+    def render(self) -> DocumentLike[RenderTargetT, ContextT]:
+        assert self._content is not None
+        return self._content

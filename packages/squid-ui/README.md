@@ -184,7 +184,18 @@ Keep dynamic children by an application key and update the collection in an acti
 mounts and unmounts children when the delivered tree changes. Reusing a cached render therefore
 preserves the same component identities and lifetimes as running it again.
 
-## Failures and slow loads
+## Loading, failures and slow loads
+
+A component loads only where it is placed, so a child that is built but not shown costs nothing.
+Build children during setup and put slow work in loading, not in constructors.
+
+- `on_load` fetches what an instance needs before its first render. It runs once per instance;
+  to load again, place a new instance.
+- `@ui.resource(pending=ui.resources.PendingMode.ATOMIC)` is for data that changes while the
+  instance lives. Its loader's reactive reads are dependencies, and `invalidate()` forces a reload.
+  Renders wait for the first value, then keep the last one while reloading.
+- A default `@ui.resource` exposes `Pending`, `Ready` or `Failed`. Use it for optional
+  enrichment that the render can do without.
 
 `ui.ErrorBoundary(child, fallback)` contains failures below it. When `on_load` or `render`
 raises anywhere under the child, the boundary logs the error, keeps it in `boundary.error`,
@@ -195,9 +206,12 @@ place the child again. Errors from action handlers are not caught.
 the child still has `on_load` hooks or atomic resources to finish, the frontend delivers the
 fallback in its place and edits the child in when they finish. A child with nothing to load
 appears immediately. A failed load is raised to the nearest error boundary.
+`ui.Suspense.load(fn, fallback)` shows what the async `fn` returns, so a one-off load needs
+no component class.
 
 ```python
-self.stats = ui.ErrorBoundary(ui.Suspense(BuildStats(build), ui.note("Loading stats…")), self.stats_failed)
+stats = ui.Suspense.load(partial(load_stats, build), ui.note("Loading stats…"))
+self.stats = ui.ErrorBoundary(stats, self.stats_failed)
 ```
 
 ## Package boundaries

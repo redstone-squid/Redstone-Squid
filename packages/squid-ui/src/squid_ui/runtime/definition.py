@@ -147,10 +147,10 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
     async def on_load(self) -> None:
         """Prepare the first useful render, once per successfully loaded instance.
 
-        Required database or network work may await here. Optional enrichment
-        belongs in a resource with useful initial content. Loading may be
-        speculative and starts no owned services. Failure permits retry on the
-        next delivery attempt.
+        Required database or network work may await here. Data that changes while
+        the instance lives belongs in an atomic resource, and optional enrichment in
+        an explicit one. Loading may be speculative and starts no owned services.
+        Failure permits retry on the next delivery attempt.
         Reads here are untracked, so watch() establishes no subscription.
         """
 
