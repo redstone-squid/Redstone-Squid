@@ -8,6 +8,7 @@ own destination selection and wrap the card with their controls or message paylo
 import logging
 import mimetypes
 from collections.abc import Callable, Iterator, Sequence
+from functools import partial
 from itertools import batched
 from typing import TYPE_CHECKING, Self, override
 from urllib.parse import urlsplit
@@ -173,10 +174,14 @@ class BuildCard(ui.Component[ComponentsV2Target, Request]):
     ) -> None:
         self.build = build
         text_only = build_card(build)
-        resolved = _ResolvedBuildCard(
-            build, media_previews, schematic_summaries=schematic_summaries, published_media=published_media
+        resolved = partial(
+            render_build_card,
+            build,
+            media_previews,
+            schematic_summaries=schematic_summaries,
+            published_media=published_media,
         )
-        self._card = ui.ErrorBoundary(ui.Suspense(resolved, text_only), lambda _: text_only)
+        self._card = ui.ErrorBoundary(ui.Suspense.load(resolved, text_only), lambda _: text_only)
 
     @classmethod
     def for_invocation(cls, client: RedstoneSquid, build: Build) -> Self:
@@ -192,37 +197,6 @@ class BuildCard(ui.Component[ComponentsV2Target, Request]):
     @override
     def render(self) -> ui.ErrorBoundary[ComponentsV2Target, Request]:
         return self._card
-
-
-class _ResolvedBuildCard(ui.Component[ComponentsV2Target, Request]):
-    _node: ui.LayoutNode[ComponentsV2Target, Request] | None = ui.state(None, opaque=True)
-
-    def __init__(
-        self,
-        build: Build,
-        media_previews: MediaPreviewClient,
-        *,
-        schematic_summaries: BuildSchematicSummaryProvider | None,
-        published_media: PublishedBuildMedia | None,
-    ) -> None:
-        self.build = build
-        self._media_previews = media_previews
-        self._schematic_summaries = schematic_summaries
-        self._published_media = published_media
-
-    @override
-    async def on_load(self) -> None:
-        self._node = await render_build_card(
-            self.build,
-            self._media_previews,
-            schematic_summaries=self._schematic_summaries,
-            published_media=self._published_media,
-        )
-
-    @override
-    def render(self) -> ui.LayoutNode[ComponentsV2Target, Request]:
-        assert self._node is not None
-        return self._node
 
 
 def build_card(

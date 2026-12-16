@@ -2,6 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import Any, Protocol, override
 
 import squid_ui as ui
@@ -190,41 +191,6 @@ class _SearchDetail(ui.Component[ComponentsV2Target, AppRequest]):
         self._build_node = self._render_build(build)
 
 
-class _SearchBuildCard(ui.Component[ComponentsV2Target, AppRequest]):
-    """A search hit's build card, loaded when placed."""
-
-    _node: AppNode | None = ui.state(None, opaque=True)
-
-    def __init__(
-        self,
-        hit: BuildSearchHit,
-        build_id: int,
-        *,
-        load_build: BuildLoader | None,
-        render_build: CardRenderer | None,
-    ) -> None:
-        self.hit = hit
-        self.build_id = build_id
-        self._load_build = load_build
-        self._render_build = render_build
-
-    @override
-    async def on_load(self) -> None:
-        if self._load_build is None or self._render_build is None:
-            self._node = ui.section(ui.paragraph(_detail_text(self.hit)), title=ui.heading(build_label(self.hit)))
-            return
-        build = await self._load_build(self.build_id)
-        if build is None or build.submission_status is not BuildStatus.APPROVED:
-            self._node = ui.note(tr(t"build-search-build-unavailable = That build is no longer available."))
-        else:
-            self._node = self._render_build(build)
-
-    @override
-    def render(self) -> AppNode:
-        assert self._node is not None
-        return self._node
-
-
 def _build_card_failed(
     boundary: ui.ErrorBoundary[ComponentsV2Target, AppRequest],
 ) -> AppNode:
@@ -309,10 +275,16 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
         """The host's full build view, or a card that loads after the rest of the message."""
         if self._build_detail is not None:
             return self._build_detail(build_id)
-        card = _SearchBuildCard(self.hit, build_id, load_build=self._load_build, render_build=self._render_build)
-        return ui.ErrorBoundary(
-            ui.Suspense(card, ui.note(tr(t"search-grouped-loading-build = Loading build…"))), _build_card_failed
-        )
+        loading = ui.note(tr(t"search-grouped-loading-build = Loading build…"))
+        return ui.ErrorBoundary(ui.Suspense.load(partial(self._load_card, build_id), loading), _build_card_failed)
+
+    async def _load_card(self, build_id: int) -> AppNode:
+        if self._load_build is None or self._render_build is None:
+            return ui.section(ui.paragraph(_detail_text(self.hit)), title=ui.heading(build_label(self.hit)))
+        build = await self._load_build(build_id)
+        if build is None or build.submission_status is not BuildStatus.APPROVED:
+            return ui.note(tr(t"build-search-build-unavailable = That build is no longer available."))
+        return self._render_build(build)
 
     @override
     def render(self) -> tuple[AppNode, ...]:

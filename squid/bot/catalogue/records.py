@@ -1,6 +1,6 @@
 """Inspect record diagnostics, queue recomputation, and request exact categories."""
 
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping
 from functools import partial
 from typing import Any, Literal, override
 
@@ -24,52 +24,6 @@ from squid_ui.ext.discord import ActionEvent, PressEvent, ResponseSpec, ScopeKin
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 _QUEUED_NOTICE = tr(t"records-recompute-queued = Queued the record for recomputation.")
-
-
-class _Diagnostics[ItemT](ui.Component[ComponentsV2Target, AppRequest]):
-    """A staff diagnostics list, loaded when placed."""
-
-    _browser: widgets.Browser[ItemT, ComponentsV2Target, AppRequest] | None = ui.state(None, opaque=True)
-
-    def __init__(
-        self,
-        load: Callable[[], Awaitable[Sequence[ItemT]]],
-        browse: Callable[[Sequence[ItemT]], widgets.Browser[ItemT, ComponentsV2Target, AppRequest]],
-    ) -> None:
-        self._load = load
-        self._browse = browse
-
-    @override
-    async def on_load(self) -> None:
-        self._browser = self._browse(tuple(await self._load()))
-
-    @override
-    def render(self) -> AppNode:
-        assert self._browser is not None
-        return self._browser
-
-    @classmethod
-    def tab(
-        cls,
-        load: Callable[[], Awaitable[Sequence[ItemT]]],
-        browse: Callable[[Sequence[ItemT]], widgets.Browser[ItemT, ComponentsV2Target, AppRequest]],
-    ) -> AppNode:
-        """A list that loads after the rest of the screen is shown and offers Retry if loading fails."""
-        loading = ui.status(tr(t"records-diagnostics-loading = Loading record diagnostics."))
-        return ui.ErrorBoundary(ui.Suspense(cls(load, browse), loading), cls._failed)
-
-    @staticmethod
-    def _failed(
-        boundary: ui.ErrorBoundary[ComponentsV2Target, AppRequest],
-    ) -> AppNode:
-        return ui.stack(
-            ui.status(tr(t"records-diagnostics-failed = Could not load these diagnostics."), tone=ui.Tone.DANGER),
-            ui.actions(
-                ui.action(tr(t"records-diagnostics-retry = Retry"), boundary.retry, key="diagnostics-retry"),
-                key="diagnostics-retry-actions",
-                overflow="menu",
-            ),
-        )
 
 
 class RecordsScreen(Screen[None, Any, RedstoneSquid]):
@@ -111,15 +65,31 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
     def _reload_diagnostics(self) -> None:
         """Place fresh diagnostics lists, which load after the rest of the screen is shown."""
         if RECORD_ENTRY_INSPECT in self.grants:
-            self._gaps = _Diagnostics.tab(lambda: self._client.current_application().records.gaps(), self._gap_browser)
-            self._titles = _Diagnostics.tab(
-                lambda: self._client.current_application().records.title_gaps(), self._title_browser
-            )
+            self._gaps = self._diagnostics_tab(self._gap_browser)
+            self._titles = self._diagnostics_tab(self._title_browser)
         self._build_tabs()
 
-    def _gap_browser(self, gaps: Sequence[RecordGap]) -> widgets.Browser[RecordGap, ComponentsV2Target, AppRequest]:
+    @staticmethod
+    def _diagnostics_tab(load: Callable[[], Awaitable[AppNode]]) -> AppNode:
+        """A list that loads after the rest of the screen is shown and offers Retry if loading fails."""
+        loading = ui.status(tr(t"records-diagnostics-loading = Loading record diagnostics."))
+        return ui.ErrorBoundary(ui.Suspense.load(load, loading), RecordsScreen._diagnostics_failed)
+
+    @staticmethod
+    def _diagnostics_failed(boundary: ui.ErrorBoundary[ComponentsV2Target, AppRequest]) -> AppNode:
+        return ui.stack(
+            ui.status(tr(t"records-diagnostics-failed = Could not load these diagnostics."), tone=ui.Tone.DANGER),
+            ui.actions(
+                ui.action(tr(t"records-diagnostics-retry = Retry"), boundary.retry, key="diagnostics-retry"),
+                key="diagnostics-retry-actions",
+                overflow="menu",
+            ),
+        )
+
+    async def _gap_browser(self) -> widgets.Browser[RecordGap, ComponentsV2Target, AppRequest]:
+        gaps = await self._client.current_application().records.gaps()
         return widgets.Browser(
-            ui.sources.ListSource(gaps),
+            ui.sources.ListSource(tuple(gaps)),
             key="evidence-gaps",
             identity=lambda gap: str(gap.record_id),
             label=lambda gap: truncate_display_text(gap.catalogue_name.inline, 80),
@@ -130,11 +100,10 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
             empty=tr(t"records-no-evidence-gaps = Every active record has the evidence it needs."),
         )
 
-    def _title_browser(
-        self, titles: Sequence[RecordNameDiagnostic]
-    ) -> widgets.Browser[RecordNameDiagnostic, ComponentsV2Target, AppRequest]:
+    async def _title_browser(self) -> widgets.Browser[RecordNameDiagnostic, ComponentsV2Target, AppRequest]:
+        titles = await self._client.current_application().records.title_gaps()
         return widgets.Browser(
-            ui.sources.ListSource(titles),
+            ui.sources.ListSource(tuple(titles)),
             key="title-issues",
             identity=lambda gap: str(gap.record_id),
             label=lambda gap: truncate_display_text(gap.title, 80),
