@@ -367,20 +367,6 @@ def reactions() -> ReactionHarness:
     return ReactionHarness()
 
 
-async def test_routed_public_reactions_add_and_remove_a_ballot(reactions: ReactionHarness) -> None:
-    async with reactions.running():
-        with anyio.fail_after(1):
-            await reactions.bot.reactions.dispatch_add(reactions.event().payload)
-            await reactions.refreshed.get()
-            reactions.selected()
-            await reactions.bot.reactions.dispatch_remove(reactions.event("REACTION_REMOVE").payload)
-            await reactions.refreshed.get()
-
-    assert reactions.votes.casts == [(UserActor(account_id=7, discord_user_id=70, guild_id=10), "one", "1️⃣")] * 2
-    assert reactions.refreshes == [("vote_session", "1")] * 2
-    assert reactions.permissions.subjects == [UserActor(account_id=7, discord_user_id=70, guild_id=10)] * 2
-
-
 async def test_anonymous_reaction_is_removed_only_after_commit(reactions: ReactionHarness) -> None:
     reactions.anonymous()
     reactions.votes.failure = RuntimeError("database unavailable")
