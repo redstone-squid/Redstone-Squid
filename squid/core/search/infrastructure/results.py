@@ -356,15 +356,17 @@ class ResultPager:
             i for i, kind in kinds.items() if kind == "record" and not any(v.field == "restriction" for v in values[i])
         ]
         if record_ids:
+            tags = {i: [v.value for v in values[i] if v.field == "category_tag_id"] for i in record_ids}
             names = restriction_names()
-            spellings = await self.session.execute(
-                select(SearchValue.document_id, names.c.text_value, names.c.locale)
-                .join(names, names.c.tag_id == SearchValue.numeric_value)
-                .where(SearchValue.field_name == "category_tag_id", SearchValue.document_id.in_(record_ids))
-                .order_by(SearchValue.ordinal, names.c.text_value)
-            )
-            for document_id, spelling, locale in spellings:
-                values[document_id].append(FieldValue("restriction", spelling, locale=locale))
+            spellings: dict[object, list[FieldValue]] = defaultdict(list)
+            for tag_id, spelling, locale in await self.session.execute(
+                select(names.c.tag_id, names.c.text_value, names.c.locale)
+                .where(names.c.tag_id.in_({tag for found in tags.values() for tag in found}))
+                .order_by(names.c.text_value)
+            ):
+                spellings[tag_id].append(FieldValue("restriction", spelling, locale=locale))
+            for document_id, found in tags.items():
+                values[document_id].extend(spelling for tag in found for spelling in spellings[tag])
         inherited: dict[int, tuple[FieldValue, ...]] = {}
         if "record" in kinds.values() and any(
             mentions_field(self.query, field) for field in ("version_scope", "record_version")
