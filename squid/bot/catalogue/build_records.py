@@ -7,8 +7,10 @@ from typing import Any, Self, override
 
 import squid_ui as ui
 import squid_ui.ext.discord as sd
+import squid_ui_widgets as widgets
 from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.catalogue.discovery import open_build
+from squid.bot.frame import ScreenFrame
 from squid.bot.navigation.screen_input import COMPARE
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr, truncate_display_text
@@ -198,7 +200,12 @@ def _measurements(record: PreviewRecord, deltas: tuple[MetricDelta, ...], *, sam
 
 
 class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
-    """Show one category at a time for an approved build or a submission preview."""
+    """Show one category at a time for an approved build or a submission preview.
+
+    Comparing with another build opens a comparison. Under a provided
+    `widgets.navigation.current` it records a Back step for the screen to place;
+    otherwise the comparison draws its own Back.
+    """
 
     index: int = ui.state(0)
     comparison: tuple[PublicBuildSummary, PublicBuildSummary] | None = ui.state(None, opaque=True)
@@ -207,6 +214,8 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
         self.preview = preview
         self.records = preview.records + preview.left
         self.build_id = build_id
+        self._navigation: widgets.Navigation | None = None
+        self._scope: widgets.navigation.Scope = ()
 
     def _outcome(self, index: int) -> Text:
         record = self.records[index]
@@ -223,7 +232,8 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
     async def _select(self, event: ui.ChoiceEvent[AppRequest]) -> None:
         self.index = int(event.selected[0])
 
-    async def _compare(self, other_id: int, event: ui.ActionEvent[AppRequest]) -> None:
+    async def compare(self, other_id: int, event: ui.ActionEvent[AppRequest]) -> None:
+        """Open a comparison with another build."""
         assert self.build_id is not None
         if self.build_id == other_id:
             await event.notice(tr(t"record-result-choose-another = Choose a different build."))
@@ -234,22 +244,32 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
             )
         except BuildNotFoundError:
             await event.notice(tr(t"navigation-build-unavailable = That build is unavailable."))
+            return
+        if self._navigation is not None:
+            self._navigation.enter(
+                self, scope=self._scope, is_open=lambda: self.comparison is not None, close=self._close_comparison
+            )
 
     async def _choose_holder(self, event: ui.ChoiceEvent[AppRequest]) -> None:
         action, identifier = event.selected[0].split("-")
         if action == "compare":
-            await self._compare(int(identifier), event)
+            await self.compare(int(identifier), event)
         else:
             await event.context.client.ui_router.dispatch(event.context, f"/builds/{identifier}")
 
     async def _submit(self, event: ui.SubmitEvent[AppRequest]) -> None:
-        await self._compare(_CompareForm.from_submission(event).id, event)
+        await self.compare(_CompareForm.from_submission(event).id, event)
+
+    def _close_comparison(self) -> None:
+        self.comparison = None
 
     async def _back(self, _event: ui.PressEvent[AppRequest]) -> None:
-        self.comparison = None
+        self._close_comparison()
 
     @override
     def render(self) -> tuple[Node, ...]:
+        self._navigation = ui.use(widgets.navigation.current, default=None)
+        self._scope = ui.use(widgets.navigation.scope, default=())
         compare = (
             ui.form_trigger(_CompareForm.title, _CompareForm().spec(), key="compare-id", on_submit=self._submit)
             if self.build_id is not None
@@ -267,7 +287,9 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
                         key="other",
                     ),
                     compare,
-                    ui.action(tr(t"record-result-back = Back"), self._back, key="back"),
+                    None
+                    if self._navigation is not None
+                    else ui.action(tr(t"record-result-back = Back"), self._back, key="back"),
                 ),
             )
         nodes: list[Node] = []
@@ -328,7 +350,7 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
                         ui.action_row(
                             ui.action(
                                 tr(t"record-result-compare = Compare builds"),
-                                partial(self._compare, build_id),
+                                partial(self.compare, build_id),
                                 key=f"compare-{build_id}",
                             )
                             if self.build_id
@@ -392,6 +414,7 @@ class BuildRecordsScreen(Screen[None, Any, Any]):
 
     def __init__(self, preview: RecordPreview, build_id: int) -> None:
         self.content = BuildRecords(preview, build_id)
+        self.navigation = widgets.Navigation()
 
     def command_input(self, command: sd.ScreenCommand) -> sd.CommandInput[int] | None:
         """/compare takes a build to compare this one with."""
@@ -409,7 +432,7 @@ class BuildRecordsScreen(Screen[None, Any, Any]):
 
     async def _compare(self, event: ui.ActionEvent[AppRequest], other_id: int) -> None:
         before = self.content.comparison
-        await self.content._compare(other_id, event)
+        await self.content.compare(other_id, event)
         if self.content.comparison is not before:
             await event.notice(tr(t"record-result-comparing = Comparing with #{other_id}."))
 
@@ -422,12 +445,13 @@ class BuildRecordsScreen(Screen[None, Any, Any]):
             raise ScreenUnavailable(tr(t"navigation-build-unavailable = That build is unavailable.")) from exc
 
     @override
-    def render(self) -> tuple[Node, ...]:
-        if self.content.comparison:
-            return (self.content,)
+    def render(self) -> ScreenFrame[AppRequest]:
+        ui.provide(widgets.navigation.current, self.navigation)
         preview = self.content.preview
         name = preview.catalogue_name.inline if preview.catalogue_name else ""
-        return (ui.heading(f"#{self.content.build_id} {name}"), self.content)
+        return ScreenFrame(
+            title=None if self.content.comparison else f"#{self.content.build_id} {name}", body=self.content
+        )
 
 
 @dataclass(frozen=True, slots=True)

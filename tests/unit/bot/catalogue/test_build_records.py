@@ -72,6 +72,7 @@ async def test_compare_holder_and_another_build_without_losing_category() -> Non
         assert ui.has_text("Big")
         await ui.press("back")
         assert ui.has_text("Smallest 2x2 door")
+        assert not ui.is_visible("back")
 
 
 async def test_edit_moves_between_categories_and_lists_coholders() -> None:
