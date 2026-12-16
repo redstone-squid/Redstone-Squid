@@ -22,7 +22,7 @@ from squid.bot.catalogue.rows import build_row
 from squid.bot.catalogue.schematics.tools import BuildSchematics
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.filters import CatalogueSearch, GuidedSearch
-from squid.bot.catalogue.search.help import baseline_search_hint, search_help
+from squid.bot.catalogue.search.help import search_help
 from squid.bot.catalogue.search.labels import filter_label
 from squid.bot.catalogue.search.results import SearchFocus, SearchScreen
 from squid.bot.edit_controller import EditController
@@ -322,9 +322,10 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         record_tools: RecordsScreen | None = None,
         initial_records: bool = False,
     ) -> None:
-        # Capture the viewer's baseline while the catalogue is being opened.
-        self._baseline_hint = baseline_search_hint()
-        self._help_panels: dict[SearchScope, widgets.Tabs[ComponentsV2Target, AppRequest]] = {}
+        self._help_panels = {
+            scope: search_help(records=scope is SearchScope.RECORDS, apply_example=self._apply_search_example)
+            for scope in (SearchScope.BUILDS, SearchScope.RECORDS)
+        }
         self._client = client
         self._mode = "records" if initial_records else "builds"
         self._searches = {
@@ -546,12 +547,6 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             nodes.append(self._record_browser or self._browser)
         return tuple(nodes)
 
-    def _prepare_search_help(self) -> None:
-        if self._show_search_help and self._search_scope not in self._help_panels:
-            self._help_panels[self._search_scope] = search_help(
-                records=self._mode == "records", hint=self._baseline_hint, apply_example=self._apply_search_example
-            )
-
     @property
     def _record_browser(self) -> widgets.Browser[PublicRecordSummary, ComponentsV2Target, AppRequest] | None:
         if self._mode != "records":
@@ -623,7 +618,6 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         self._mode = mode
         self._selected = None
         if mode != "tools":
-            self._prepare_search_help()
             expanded = self._guided is not None
             self._guided = None
             self._query_on_entry = self._search.query
@@ -734,7 +728,6 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
 
     async def _toggle_search_help(self, _event: ui.ActionEventView) -> None:
         self._show_search_help = not self._show_search_help
-        self._prepare_search_help()
 
     async def _apply_search(self, query: CatalogueQuery, sort: str) -> None:
         await self._run_search(query, sort)

@@ -54,7 +54,6 @@ def baseline_search_hint() -> Text | None:
 def search_help(
     *,
     records: bool,
-    hint: Text | None,
     apply_example: Callable[[str, ui.PressEvent[AppRequest]], Awaitable[None]],
 ) -> widgets.Tabs[ComponentsV2Target, AppRequest]:
     """Build the tabbed search reference shown above the catalogue's active view."""
@@ -146,7 +145,7 @@ def search_help(
                 ),
             ),
         )
-    if hint is not None:
+    if hint := baseline_search_hint():
         fields += (ui.paragraph(hint),)
     examples = RECORD_EXAMPLES if records else BUILD_EXAMPLES
     example_nodes = (
