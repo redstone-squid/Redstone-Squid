@@ -573,10 +573,10 @@ class MessageRoot[
     async def _dispatch_screen_result(
         self, interaction: discord.Interaction, callback: Callable[[ActionEvent[Request[Any]]], Awaitable[None]]
     ) -> bool:
-        """Dispatch a child result as a fresh serialized action on this parent.
+        """Dispatch a child result, or another interaction's action, as a fresh serialized action.
 
-        Call after the child's transaction and action lock end. False means the callback
-        did not commit successfully.
+        Call outside any transaction, such as after the child's action commits. False means
+        the callback did not commit successfully.
         """
         if current_transaction() is not None:
             message = "screen results must run after the child action commits"

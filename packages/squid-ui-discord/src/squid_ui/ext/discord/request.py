@@ -705,6 +705,10 @@ async def _resolve_request[ContextT](
         found = memo.request() if isinstance(memo.request, weakref.ReferenceType) else memo.request
         if found is not None:
             found.scope._require_live()
+            if root is not None and found.root is None and selected is not None and found.scope is not selected:
+                # Another source, such as a slash command, acting on a screen through `Screen.act`.
+                # The screen's action runs in its own scope, sharing the command's reply ledger.
+                return replace(found, _scope=selected, root=root, localization=root.localization)
             if selected is not None and found.scope is not selected:
                 if found.scope is not runtime.app or found.responded:
                     message = "the request already belongs to a different UI scope"

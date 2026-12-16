@@ -384,6 +384,25 @@ class Screen[ResultT = None, OwnerT = Any, ClientT: discord.Client = discord.Cli
         assert isinstance(result, Rejected | Abandoned)
         return result
 
+    async def act(
+        self, request: Request[Any, ClientT], action: Callable[[PortableActionEvent[Request[Any]]], Awaitable[None]]
+    ) -> bool:
+        """Run `action` on this screen for another interaction, such as a slash command.
+
+        The action runs like a press on this screen: under its access policy and action lock,
+        in one transaction, then the screen redraws through its own message. Replies such as
+        `event.notice` go to the request's interaction. Returns False if the screen closed
+        first or the action did not commit.
+        """
+        interaction = request.interaction
+        if interaction is None:
+            msg = "acting on a screen requires an interaction"
+            raise RuntimeError(msg)
+        root = self._screen_flow.root
+        if root is None or root.finished or self._screen_flow.closing:
+            return False
+        return await root._dispatch_screen_result(interaction, action)
+
     async def _screen_close(self, reason: ScreenCancelReason) -> None:
         state = self._screen_flow
         root = state.root
