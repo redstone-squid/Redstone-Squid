@@ -52,8 +52,6 @@ access-audit-unknown-rank = Unknown
 
 access-audit-when = When
 
-access-bulk-assign = Choose multiple recipients
-
 access-change-forbidden = You are no longer allowed to change access controls.
 
 access-change-subject = Change member or Discord role
@@ -88,11 +86,7 @@ access-explain-rule = { $effect } · Deciding rule: { $pattern } from { $source 
 
 access-find = Find a bot action
 
-access-granted-count = { $count } actions granted
-
 access-history = Audit log
-
-access-home = What do you want to do?
 
 access-permission-catalogue-empty = This role grants no actions.
 
@@ -112,9 +106,15 @@ access-recipient-role-deleted = A selected role was deleted. Update the recipien
 
 access-recipients = Select members and Discord roles
 
+access-role-actions = Granted actions
+
+access-role-assign = Assign
+
 access-role-delete-warning = Deleting an internal role removes every assignment of it.
 
 access-role-list-empty = No internal roles are visible in this server.
+
+access-role-settings = Settings
 
 access-role-summary =
     { $kind ->
@@ -123,6 +123,8 @@ access-role-summary =
     }
 
 access-role-unavailable = That role is no longer available.
+
+access-roles-tab = Bot roles
 
 access-rule-effect =
     { $value ->
@@ -154,21 +156,13 @@ access-ui-allow-action = Allow action
 
 access-ui-always-deny-action = Always deny action
 
-access-ui-assign-or-remove-this-role = Assign to members or Discord roles
-
 access-ui-assign-role = Assign role
-
-access-ui-back = Back
-
-access-ui-back-to-bot-roles = Back to bot roles
 
 access-ui-bot-wide-rules-can-have-different-outcomes-in-each-server = Bot-wide rules can have different outcomes in each server.
 
 access-ui-change = Change
 
 access-ui-deny-action = Deny action
-
-access-ui-edit-role-settings = Edit role settings
 
 access-ui-for = For
 
@@ -197,8 +191,6 @@ access-ui-this-member-has-left-the-server = This member has left the server.
 access-ui-this-role-has-been-deleted = This role has been deleted.
 
 access-ui-this-server-is-unavailable = This server is unavailable.
-
-access-ui-view-granted-actions = View granted actions
 
 access-ui-where = Where
 
@@ -5208,6 +5200,8 @@ starboard-create-help = Create a starboard, then choose which reactions count an
 starboard-delete-audit-retention = Deleting a starboard cannot be undone from this session.
 
 starboard-delete-confirmation = Delete **{ $board_name }** and stop mirroring new entries?
+
+starboard-deleted = This starboard has been deleted.
 
 starboard-destination-channel = Destination channel
 

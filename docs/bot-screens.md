@@ -65,6 +65,14 @@ tabs or a `widgets.Browser`. Edit controls, a note and the screen's own actions
 follow. Leave `body` as `None` while loading. Pass `undo=True` only for editors
 that stage changes.
 
+A screen with drill-downs keeps one `widgets.Navigation` and provides it as
+`widgets.navigation.current` in its render. Every `Browser` below then records
+its opened item there, and the frame shows one Back, last in the final row, for
+the innermost step on the selected tab. Each tab remembers its own steps. Keep
+Browsers and their detail components across reloads and call `session.update`,
+or the steps are lost. The [access screen](../squid/bot/access_view.py) nests a
+role's subtabs inside a Browser this way.
+
 Ask before a destructive or moderation change with `Confirmation.ask`, and pass
 its `pending` question as the frame's `interrupt`. The question replaces the
 screen until it is answered. Give `requires` so confirming rechecks the

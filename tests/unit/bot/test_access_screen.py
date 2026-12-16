@@ -7,9 +7,10 @@ import discord
 import pytest
 
 import squid_ui as ui
-from squid.bot.access_view import AccessScreen
+from squid.bot.access_view import AccessScreen, _RoleWorkspace
 from squid.bot.app import RedstoneSquid
 from squid.bot.permissions_cog import ACCESS_NODES
+from squid.bot.utils.permissions import Grants
 from squid.core.actors import Actor, UserActor
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import (
@@ -30,6 +31,7 @@ from squid.core.permissions.application.edits import (
     AssignmentValues,
     PatternValues,
 )
+from squid.core.permissions.domain import PermissionNode
 from squid.core.permissions.domain.catalogue import PERM_GRANT_GUILD
 from squid.core.permissions.models import PermissionRole
 from squid.runtime import BotApplication
@@ -97,8 +99,8 @@ async def test_selected_role_assignment_does_not_resolve_a_new_role_with_the_sam
     )
     event = submission(operation="assign", scope="guild", reason="", slug="replacement")
     with transaction():
-        await screen._change_assignment(
-            event, target=screen._access_target(7), role=PermissionRole(id=15, slug="original", name="Original")
+        await screen.subject._change_assignment(
+            event, target=screen.subject._access_target(7), role=PermissionRole(id=15, slug="original", name="Original")
         )
         assert not edits.commands
     with transaction():
@@ -125,7 +127,7 @@ async def test_custom_role_pattern_uses_selected_identity_and_rechecks_permissio
     )
     event = submission(operation="exclude", pattern="build.*.view")
     with transaction():
-        await screen._custom_role_pattern(15, 7, event)
+        await _RoleWorkspace(screen.roles, 15)._custom_role_pattern(7, event)
     edits.admin.role.assert_not_called()
     if authorized:
         (command,) = edits.commands
@@ -140,13 +142,18 @@ async def test_custom_role_pattern_uses_selected_identity_and_rechecks_permissio
 
 async def test_revoked_grant_cannot_confirm_review() -> None:
     edits = PermissionEdits()
+    granted = True
+
+    async def check(_node: PermissionNode) -> bool:
+        return granted
+
     screen = AccessScreen(
-        FakeClient.serving(bot_application(permission_admin=edits.admin, edits=edits)),
+        in_guild(bot_application(permission_admin=edits.admin, edits=edits)),
         guild_id=42,
         account_id=2,
         discord_role_id=None,
         subject_label="Alex",
-        grants=grants(PERM_GRANT_GUILD),
+        grants=Grants(frozenset({PERM_GRANT_GUILD}), check),
         actor=admin_actor,
     )
     async with stage(screen) as staged:
@@ -154,7 +161,7 @@ async def test_revoked_grant_cannot_confirm_review() -> None:
         await form.submit({"operation": "allow", "pattern": "squid.perm.node.view"})
         assert "## Review access change" in staged.texts()
         assert staged.has_text("Alex")
-        screen.grants = grants(PERM_GRANT_GUILD, current=False)
+        granted = False
         await staged.press("review.confirm")
         assert not staged.has_text("Review access change")
     assert not edits.commands
