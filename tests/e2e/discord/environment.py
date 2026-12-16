@@ -105,7 +105,9 @@ async def command_environment(
         return record, payload
 
     with patch("squid.runtime._wait_for_wake", wait_for_job), patch.object(interactions, "base_payload", guild_payload):
-        async with bot.background_tasks.running(), bot.ui.running(), simulated as env:
+        # The UI runtime starts inside the simulation so its background tasks inherit
+        # SimCord's context-local webhook adapter, which carries interaction follow-ups.
+        async with bot.background_tasks.running(), simulated as env, bot.ui.running():
             try:
                 await bot.tree.sync()
                 env.create_guild()
