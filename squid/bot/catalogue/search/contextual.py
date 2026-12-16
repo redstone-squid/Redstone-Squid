@@ -1,228 +1,119 @@
-"""Hand a Discord editor's search over to slash-command autocomplete and back."""
+"""Hand an editor's search over to /search and add what the reader picks."""
 
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
-from secrets import token_urlsafe
-from time import monotonic
-from typing import TYPE_CHECKING, override
+from collections.abc import Awaitable, Callable, Mapping
+from typing import Any, override
 
-import discord
+import anyio
+from discord import app_commands
 
 import squid_ui as ui
+import squid_ui.ext.discord as sd
 from squid.bot.routes import AppRequest
 from squid.bot.ui import text_node, tr
 from squid.bot.utils.autocomplete import (
-    AUTOCOMPLETE_CHOICE_LIMIT,
     CHOICE_NAME_LIMIT,
-    AutocompleteCallback,
+    RESPONSE_BUDGET_SECONDS,
     BotInteraction,
     SuggestionChoice,
+    suggest,
     suggests,
 )
-from squid.core.suggestions.domain import Suggestion, SuggestionRequest
-from squid_i18n import Text, discord_text, inline_code, resolve_text, source_text
-from squid_ui.ext.discord import (
-    Cancelled,
-    ChoiceEvent,
-    PressEvent,
-    Request,
-    ResponseSpec,
-    Screen,
-    ScreenCancelReason,
-    ScreenResultEvent,
-    SessionKey,
-    SessionSpec,
-)
+from squid.core.suggestions.domain import Suggestion
+from squid_i18n import inline_code, source_text
+from squid_ui.ext.discord import ChoiceEvent, PressEvent, Request, ResponseSpec, Screen, SessionKey, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
-if TYPE_CHECKING:
-    from squid.bot.submission.ui.build_edit import BuildEditScreen
-
 _SEARCH_SECONDS = 120
-_MAX_SEARCHES = 256
-_CHOICE_PREFIX = "~editor:"
-_MAX_CHOICES = 4 * AUTOCOMPLETE_CHOICE_LIMIT
 _EXPIRED = tr(t"contextual-search-expired = This search ended. Use Search in the editor to start again.")
-SEARCH_COMMAND_NAME = tr(t"command-search-name = search")
+SEARCH = sd.ScreenCommand(tr(t"command-search-name = search"), target=tr(t"command-search-target-name = to"))
+"""/search, which can also add what the reader picks to an editor that asked for it."""
 SEARCH_SCOPE_NAME = tr(t"command-search-scope-name = scope")
-_COMMAND_NAME = source_text(SEARCH_COMMAND_NAME, format="plain")
 _SCOPE_NAME = source_text(SEARCH_SCOPE_NAME, format="plain")
-
-
-@dataclass(frozen=True, slots=True)
-class _Search:
-    parent: BuildEditScreen
-    source: str
-    title: ui.TextLike
-    on_pick: Callable[[ScreenResultEvent[Suggestion]], Awaitable[None]]
-    autocomplete: AutocompleteCallback
-    expires_at: float
-    choices: dict[str, str] = field(default_factory=dict)
-
-    def source_context(self) -> dict[str, str]:
-        editions = self.parent.workspace.editions
-        return {"edition": next(iter(editions))} if len(editions) == 1 else {}
-
-    def active(self, now: float) -> bool:
-        return now < self.expires_at and self.parent.close_reason is None
-
-
-class ContextualSearches:
-    """Keep the latest editor search for each Discord user and channel."""
-
-    def __init__(self) -> None:
-        self._searches: dict[tuple[int, int | None], _Search] = {}
-
-    def active(self, interaction: BotInteraction, *, scoped: bool = False) -> _Search | None:
-        if scoped:
-            return None
-        key = (interaction.user.id, interaction.channel_id)
-        search = self._searches.get(key)
-        if search is not None and not search.active(monotonic()):
-            del self._searches[key]
-            return None
-        return search
-
-    async def start(
-        self,
-        request: AppRequest,
-        parent: BuildEditScreen,
-        source: str,
-        title: ui.TextLike,
-        on_pick: Callable[[ScreenResultEvent[Suggestion]], Awaitable[None]],
-    ) -> None:
-        interaction = request.interaction
-        assert interaction is not None
-        await request.defer("private")
-        command = self._command_mention(request)
-        scope = inline_code(SEARCH_SCOPE_NAME)
-        hint = tr(t"contextual-search-prompt = Use {command} here within two minutes. Leave {scope} empty.")
-        content = discord_text(resolve_text(Text.join("\n", (title, hint)), request.localization))
-        now = monotonic()
-        key = (interaction.user.id, interaction.channel_id)
-        self._searches = {identity: search for identity, search in self._searches.items() if search.active(now)}
-        self._searches.pop(key, None)
-        if len(self._searches) >= _MAX_SEARCHES:
-            del self._searches[next(iter(self._searches))]
-        search = _Search(
-            parent,
-            source,
-            title,
-            on_pick,
-            suggests(source, context=lambda _: search.source_context()),
-            now + _SEARCH_SECONDS,
-        )
-        self._searches[key] = search
-        try:
-            await request.respond(content, audience="personal")
-        except BaseException:
-            self._discard(interaction, search)
-            raise
-
-    def _command_mention(self, request: AppRequest) -> Text:
-        tree = request.client.tree
-        command = tree.get_command(_COMMAND_NAME)
-        assert isinstance(command, discord.app_commands.Command), "Editor search hands over to /search"
-        return tree.mention(command, guild_id=None if request.guild is None else request.guild.id)
-
-    def _discard(self, interaction: BotInteraction, search: _Search) -> None:
-        key = (interaction.user.id, interaction.channel_id)
-        if self._searches.get(key) is search:
-            del self._searches[key]
-
-    async def autocomplete(self, interaction: BotInteraction, current: str, *, scoped: bool) -> list[SuggestionChoice]:
-        search = self.active(interaction, scoped=scoped)
-        if current.startswith(_CHOICE_PREFIX):
-            choice = search.choices.get(current) if search is not None else None
-            if choice is None:
-                return []
-            current = choice
-        if search is None:
-            return await _query_autocomplete(interaction, current)
-
-        choices = await search.autocomplete(interaction, current)
-        if self.active(interaction) is not search:
-            return []
-        # Carry session identity across the separate autocomplete and command interactions.
-        # Short references also fit when the original choice uses Discord's full value length.
-        results: list[SuggestionChoice] = []
-        for choice in choices:
-            token = _CHOICE_PREFIX + token_urlsafe(12)
-            search.choices[token] = str(choice.value)
-            results.append(discord.app_commands.Choice(name=choice.name, value=token))
-        while len(search.choices) > _MAX_CHOICES:
-            del search.choices[next(iter(search.choices))]
-        return results
-
-    async def handle_command(self, request: AppRequest, query: str, *, scoped: bool) -> bool:
-        """Handle an editor search or indicate that the command should search the catalogue."""
-        interaction = request.interaction
-        assert interaction is not None
-        search = self.active(interaction, scoped=scoped)
-        if query.startswith(_CHOICE_PREFIX):
-            choice = search.choices.get(query) if search is not None else None
-            if choice is None:
-                await request.respond(text_node(_EXPIRED), audience="personal")
-                return True
-            query = choice
-        if search is None:
-            return False
-        await self._present(request, search, query)
-        return True
-
-    async def _present(self, request: AppRequest, search: _Search, query: str) -> None:
-        interaction = request.interaction
-        assert interaction is not None
-        await request.defer("private")
-        result = await request.client.current_application().suggestions.suggest(
-            SuggestionRequest(
-                search.source,
-                query=query,
-                limit=AUTOCOMPLETE_CHOICE_LIMIT,
-                locale=request.locale,
-                context=search.source_context(),
-            ),
-            raise_on_failure=True,
-        )
-        if self.active(interaction) is not search:
-            await request.respond(text_node(_EXPIRED))
-            return
-        if not result.items:
-            command = self._command_mention(request)
-            await request.respond(
-                text_node(tr(t"contextual-search-empty = No matches. Try another query with {command}."))
-            )
-            return
-
-        async def picked(event: ScreenResultEvent[Suggestion]) -> None:
-            if self.active(interaction) is not search:
-                await event.notice(_EXPIRED)
-                return
-            await search.on_pick(event)
-            event.transaction.after_commit(lambda _: self._discard(interaction, search))
-
-        async def cancelled(outcome: Cancelled) -> None:
-            if outcome.reason is ScreenCancelReason.USER:
-                self._discard(interaction, search)
-
-        picker = _SearchResults(search.title, result.items)
-        picker.session_key = SessionKey.custom("contextual-search", (interaction.user.id, interaction.channel_id))
-        await search.parent.present_child(request, picker, on_result=picked, on_cancel=cancelled)
-
-
 _query_autocomplete = suggests("search_query")
 
 
-async def search_autocomplete(interaction: BotInteraction, current: str) -> list[SuggestionChoice]:
-    return await interaction.client.contextual_searches.autocomplete(
-        interaction, current, scoped=bool(getattr(interaction.namespace, _SCOPE_NAME, None))
+async def offer_search(
+    request: AppRequest,
+    screen: Screen[Any],
+    *,
+    source: str,
+    target: ui.TextLike,
+    context: Callable[[], Mapping[str, str]],
+    accept: Callable[[ui.ActionEvent[Request], Suggestion], Awaitable[None]],
+) -> None:
+    """Let /search add a suggestion from `source` to `screen`, and tell the reader how."""
+
+    async def suggest_matches(interaction: BotInteraction, query: str) -> list[tuple[str, Suggestion]]:
+        registry = interaction.client.current_application().suggestions.registry
+        result = await suggest(interaction, registry.resolve(source), query, context())
+        return [(item.label, item) for item in result.items]
+
+    SEARCH.offer(request, screen, target=target, suggest=suggest_matches, accept=accept, seconds=_SEARCH_SECONDS)
+    command = SEARCH.mention(request)
+    scope = inline_code(SEARCH_SCOPE_NAME)
+    await request.respond(
+        text_node(tr(t"contextual-search-prompt = Use {command} here within two minutes. Leave {scope} empty.")),
+        audience="personal",
     )
+
+
+async def search_autocomplete(
+    interaction: BotInteraction, current: str
+) -> list[SuggestionChoice] | list[app_commands.Choice[str]]:
+    """Suggest from the editor that offered to take the search, or else from the catalogue."""
+    if not getattr(interaction.namespace, _SCOPE_NAME, None):
+        with anyio.move_on_after(RESPONSE_BUDGET_SECONDS):
+            choices = await SEARCH.autocomplete(interaction, current)
+            if choices is not None:
+                return choices
+    return await _query_autocomplete(interaction, current)
+
+
+async def search_into_screen(request: AppRequest, query: str, *, target: str | None, scoped: bool) -> bool:
+    """Add a /search result to the screen it targets. False means search the catalogue instead.
+
+    An explicit target always goes to its screen. Otherwise a search without a scope goes to
+    the newest screen that offered to take it.
+    """
+    interaction = request.interaction
+    assert interaction is not None
+    offer = SEARCH.resolve(interaction, target) if target is not None or not scoped else None
+    if offer is None:
+        if target is None and not SEARCH.is_pick(query):
+            return False
+        await request.respond(text_node(_EXPIRED), audience="personal")
+        return True
+    await request.defer("private")
+    picked = offer.picked(query)
+    if picked is not None:
+        if not await offer.deliver(request, picked):
+            await request.respond(text_node(_EXPIRED))
+        return True
+    if SEARCH.is_pick(query):
+        await request.respond(text_node(_EXPIRED))
+        return True
+    matches = await offer.suggest(interaction, query)
+    if not matches:
+        command = SEARCH.mention(request)
+        await request.respond(text_node(tr(t"contextual-search-empty = No matches. Try another query with {command}.")))
+        return True
+
+    async def accept(event: sd.ScreenResultEvent[Suggestion]) -> None:
+        if not offer.live:
+            await event.notice(_EXPIRED)
+            return
+        await offer.accept(event, event.value)
+
+    picker = _SearchResults(offer.target, tuple(matches))
+    picker.session_key = SessionKey.custom("contextual-search", (interaction.user.id, interaction.channel_id))
+    await offer.screen.present_child(request, picker, on_result=accept)
+    return True
 
 
 class _SearchResults(Screen[Suggestion]):
     policy = ResponseSpec(audience="personal", timeout=_SEARCH_SECONDS, session=SessionSpec("contextual-search"))
 
-    def __init__(self, title: ui.TextLike, matches: tuple[Suggestion, ...]) -> None:
+    def __init__(self, title: str, matches: tuple[tuple[str, Suggestion], ...]) -> None:
         self.title = title
         self.matches = matches
 
@@ -232,8 +123,8 @@ class _SearchResults(Screen[Suggestion]):
             ui.heading(self.title),
             ui.choices(
                 *(
-                    ui.choice(match.label[:CHOICE_NAME_LIMIT], key=str(index))
-                    for index, match in enumerate(self.matches)
+                    ui.choice(label[:CHOICE_NAME_LIMIT], key=str(index))
+                    for index, (label, _) in enumerate(self.matches)
                 ),
                 on_change=self._pick,
                 key="match",
@@ -247,7 +138,7 @@ class _SearchResults(Screen[Suggestion]):
         )
 
     async def _pick(self, event: ChoiceEvent) -> None:
-        self.complete(event, self.matches[int(event.selected[0])])
+        self.complete(event, self.matches[int(event.selected[0])][1])
 
     async def _cancel(self, event: PressEvent) -> None:
         self.cancel(event)

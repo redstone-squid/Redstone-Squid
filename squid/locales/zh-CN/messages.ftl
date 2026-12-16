@@ -25,6 +25,16 @@ admin-synced-commands =
        *[global] 已全局同步 { $count } 个命令。
     }
 admin-synced-the-tree-to = 已同步命令树至 { $synced }/{ $total }。
+build-edit-pattern-added = 已将 { $pattern } 添加到构建 #{ $build_id }。
+
+build-edit-pattern-present = 构建 #{ $build_id } 已有 { $pattern }。
+
+build-edit-search-target = 构建 #{ $build_id } 的图案
+
+command-search-target-help = 要添加结果的已打开编辑器。留空则添加到最新的编辑器。
+
+command-search-target-name = 目标
+
 command-server-settings-help = 配置此服务器
 command-server-settings-name = 服务器设置
 consent-cancel = 取消
@@ -994,7 +1004,6 @@ build-edit-release-range = 释放范围
 build-edit-release-unknown = 具体版本未知
 build-edit-remove-range = 删除释放或范围...
 build-edit-review-queued = 以表决结果提交审查{ $vote_id }。
-build-edit-search-destination = 添加图案以构建#{ $build_id }
 build-edit-search-patterns = 搜索图案
 build-edit-search-unavailable = 在添加图案前返回编辑器。
 build-edit-submit-for-review = 提交审核

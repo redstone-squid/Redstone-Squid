@@ -24,6 +24,7 @@ from squid.core.suggestions.domain import (
     ReplacementSpan,
     Suggestion,
     SuggestionRequest,
+    SuggestionResult,
     ValueType,
     Visibility,
 )
@@ -111,27 +112,14 @@ async def _choices(
     *,
     multi: bool,
 ) -> list[SuggestionChoice]:
-    service = interaction.client.current_application().suggestions
-    source = service.registry.get(source_id)
+    source = interaction.client.current_application().suggestions.registry.get(source_id)
     if source is None:
         logger.error("Command references an unregistered suggestion source", extra={"source": source_id})
         return []
 
     separator = source.multi_value if multi else None
     prefix, query = _split(current, separator)
-    viewer = interaction.client.open(ActingContext.direct(await _viewer(interaction, source)))
-    result = await viewer.suggestions.suggest(
-        SuggestionRequest(
-            source=source_id,
-            query=query,
-            limit=AUTOCOMPLETE_CHOICE_LIMIT,
-            context=dict(context(interaction)) if context is not None else {},
-            locale=str(interaction.locale),
-            # Discord provides no caret position; the suggestion service assumes the input end.
-            cursor=None,
-        ),
-        authorizer=_InteractionAuthorizer(interaction),
-    )
+    result = await suggest(interaction, source, query, dict(context(interaction)) if context is not None else {})
     items = result.items[:AUTOCOMPLETE_CHOICE_LIMIT]
     if result.replacement is not None:
         # A choice replaces the whole option value, so a source that completes part of the input
@@ -143,6 +131,25 @@ async def _choices(
     return [
         choice for choice in choices if not isinstance(choice.value, str) or len(choice.value) <= CHOICE_VALUE_LIMIT
     ]
+
+
+async def suggest(
+    interaction: BotInteraction, source: SuggestionSource, query: str, context: Mapping[str, str]
+) -> SuggestionResult:
+    """Ask a suggestion source for matches to `query` as the interaction's user."""
+    viewer = interaction.client.open(ActingContext.direct(await _viewer(interaction, source)))
+    return await viewer.suggestions.suggest(
+        SuggestionRequest(
+            source=source.id,
+            query=query,
+            limit=AUTOCOMPLETE_CHOICE_LIMIT,
+            context=dict(context),
+            locale=str(interaction.locale),
+            # Discord provides no caret position; the suggestion service assumes the input end.
+            cursor=None,
+        ),
+        authorizer=_InteractionAuthorizer(interaction),
+    )
 
 
 def _spliced_choice(

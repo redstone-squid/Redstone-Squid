@@ -1628,7 +1628,11 @@ build-edit-include-exclude = Include or exclude
 
 build-edit-last-release = Ending release (for a closed range)
 
+build-edit-pattern-added = Added { $pattern } to build #{ $build_id }.
+
 build-edit-pattern-edition = This pattern does not apply to the selected Minecraft edition.
+
+build-edit-pattern-present = Build #{ $build_id } already has { $pattern }.
 
 build-edit-release-between = Between releases
 
@@ -1644,9 +1648,9 @@ build-edit-remove-range = Remove release or range…
 
 build-edit-review-queued = Submitted for review as vote #{ $vote_id }.
 
-build-edit-search-destination = Add a pattern to build #{ $build_id }
-
 build-edit-search-patterns = Search patterns
+
+build-edit-search-target = Build #{ $build_id } patterns
 
 build-edit-search-unavailable = Return to the editor before adding a pattern.
 
@@ -2373,6 +2377,10 @@ command-search-query-name = query
 command-search-scope-name = scope
 
 command-search-sort-name = sort
+
+command-search-target-help = An open editor to add the result to. Leave empty for the latest.
+
+command-search-target-name = to
 
 command-server-settings-help = Configure this server
 
