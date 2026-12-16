@@ -213,7 +213,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
             accounts = self._client.application_for(await self._edit_actor()).accounts
             claims = await accounts.pending_alias_claims(with_claimants=True)
             review = ClaimReviewComponent(
-                self._client, claims, actor=self._edit_actor, author_id=self._actor_id, grants=self.grants
+                self._client, claims, actor=self._edit_actor, grants=self.grants, confirmation=self.confirmation
             )
             tabs.append(widgets.Tab("review", tr(t"account-workspace-review-claims = Review claims"), review))
         previous = self._tabs.machine_state if self._tabs is not None else None

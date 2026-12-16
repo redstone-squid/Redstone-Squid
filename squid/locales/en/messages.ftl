@@ -1980,7 +1980,9 @@ catalogue-title-wide = { $number } wide
 
 claims-closed-uncredited = Closed { $claimant }'s claim on **{ $name }** without crediting it.
 
-claims-reapproval-warning = Approving again reassigns the selected credits from them.
+claims-reassign-note = Reassigning moves the selected credits from them to the claimant.
+
+claims-reassign-title = Reassign credits
 
 claims-resolve-forbidden = You are no longer allowed to resolve creator claims.
 
@@ -1995,8 +1997,6 @@ claims-view-claim = Claim #{ $claim_id } — { $name }
 claims-view-credited-to = Approved the selected **{ $name }** credits for { $claimant }.
 
 claims-view-opened = { $claimant } — opened { $age }
-
-claims-view-page-of-in-total = Page { $page } of { $pages } — { $total } in total
 
 claims-view-reject = Reject
 
