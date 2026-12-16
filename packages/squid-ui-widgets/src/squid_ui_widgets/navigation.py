@@ -18,6 +18,7 @@ from squid_reactivity import Reactive, state
 from squid_ui.authoring.semantic import Action
 from squid_ui.content.text import TextLike
 from squid_ui.interactions import ActionEvent
+from squid_ui.planning.pagination.navigation import NAVIGATION_MODE
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -81,7 +82,7 @@ class Navigation(Reactive):
 
     def back_action(self, label: TextLike, *, key: str = "back") -> Action | None:
         """Back for the innermost visible step, or `None` when nothing is open."""
-        return None if self.current is None else ui.action(label, self.back, key=key)
+        return None if self.current is None else ui.action(label, self.back, key=key, mode=NAVIGATION_MODE)
 
     def _discard(self, owner: object) -> tuple[_Step, ...]:
         kept: list[_Step] = []

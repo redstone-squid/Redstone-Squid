@@ -15,6 +15,7 @@ from squid_ui.factories import action, actions, note
 from squid_ui.interactions import ActionEvent, ChoiceEvent, PressHandler, SubmitEvent
 from squid_ui.layout import element_ref
 from squid_ui.planning.pagination.navigation import (
+    NAVIGATION_MODE,
     NavFactory,
     NavigationContext,
     NavigationState,
@@ -208,8 +209,20 @@ class BrowseControls[ItemT]:
             return ()
         previous, following = step_labels(self.chrome, self._chronology)
         return (
-            action(previous, self.previous_item, key=f"{self.key}.item-previous", available=self.can_step_back),
-            action(following, self.next_item, key=f"{self.key}.item-next", available=self.can_step_forward),
+            action(
+                previous,
+                self.previous_item,
+                key=f"{self.key}.item-previous",
+                available=self.can_step_back,
+                mode=NAVIGATION_MODE,
+            ),
+            action(
+                following,
+                self.next_item,
+                key=f"{self.key}.item-next",
+                available=self.can_step_forward,
+                mode=NAVIGATION_MODE,
+            ),
         )
 
     def page_steps(self) -> tuple[Action, ...]:
@@ -221,8 +234,10 @@ class BrowseControls[ItemT]:
             return ()
         previous, following = step_labels(self.chrome, self._chronology)
         return (
-            action(previous, self.previous, key=f"{self.key}.previous", available=batch.has_previous),
-            action(following, self.next, key=f"{self.key}.next", available=batch.has_next),
+            action(
+                previous, self.previous, key=f"{self.key}.previous", available=batch.has_previous, mode=NAVIGATION_MODE
+            ),
+            action(following, self.next, key=f"{self.key}.next", available=batch.has_next, mode=NAVIGATION_MODE),
         )
 
     def footer(self) -> tuple[Note, ...]:

@@ -18,11 +18,20 @@ from squid_ui.chrome import Chrome
 from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import TextLike
 from squid_ui.interactions import ActionEvent, ActionMode, ChoiceEvent, SubmitEvent
+from squid_ui.interactions.commands import CommandPolicy
 from squid_ui.interactions.forms import FieldError, FormSpec, IntField
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.sources import CountPrecision
 from squid_ui.target_types import Renderable
+
+NAVIGATION_MODE = ActionMode.REBASE
+"""Dispatch mode for Previous, Next, Back and jumps.
+
+A redraw that leaves the reader where they were, such as a card gaining its images,
+must not turn a press on the earlier draw into a no-op. Rebasing runs the control's
+current binding, so a step always moves from the position the reader can see now.
+"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,7 +129,7 @@ class NavigationContext:
     ) -> sem.Action | sem.RoutedAction:
         if isinstance(binding, str):
             return sem.RoutedAction(key, label, binding, available=self.available and enabled)
-        return sem.Action(key, label, binding, available=self.available and enabled)
+        return sem.Action(key, label, binding, available=self.available and enabled, mode=NAVIGATION_MODE)
 
     def previous(self, label: TextLike | None = None) -> sem.Action | sem.RoutedAction | None:
         if not self.state.backward:
@@ -153,7 +162,7 @@ class NavigationContext:
             else sem.Choices(
                 state.seek_key,
                 choices,
-                selection=Controlled((str(state.index),), SeekPageSelection(seek)),
+                selection=Controlled((str(state.index),), SeekPageSelection(seek), CommandPolicy(NAVIGATION_MODE)),
                 placeholder=placeholder,
                 available=self.available,
             )
@@ -213,7 +222,7 @@ class NavigationContext:
             (field, *size.spec.items) if size else (field,),
             validator=validate if size else None,
             on_submit=self.on_configure or SubmitPageJump(self.on_seek),
-            mode=ActionMode.REBASE,
+            mode=NAVIGATION_MODE,
         )
         return sem.FormTrigger(
             key, label, spec, unavailable=self.chrome.page_jump_unavailable, available=self.available
@@ -364,7 +373,7 @@ def fetch_size_button(
         FormSpec.of(
             fetch_size_form(fetch_size, maximum=maximum, chrome=chrome),
             on_submit=SubmitFetchSize(on_change),
-            mode=ActionMode.REBASE,
+            mode=NAVIGATION_MODE,
         ),
         available=available,
     )

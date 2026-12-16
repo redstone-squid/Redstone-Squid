@@ -25,6 +25,7 @@ from squid_ui.factories import (
     actions as build_actions,
 )
 from squid_ui.interactions import ChoiceEvent, PressEvent, PressHandler
+from squid_ui.planning.pagination.navigation import NAVIGATION_MODE
 from squid_ui.sources import (
     BatchSource,
     Chronology,
@@ -226,7 +227,7 @@ class BrowserView[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
         picker = choices(
             *(choice(label, key=key) for key, label in zip(loaded.keys, labels, strict=True)),
             key=f"{browser.key}.open",
-            on_change=self.choose,
+            on_change=ui.command(self.choose, mode=NAVIGATION_MODE),
             minimum=1,
             maximum=1,
         ).windowed(listing)
@@ -260,9 +261,14 @@ class BrowserView[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
                 self._step(controls.previous_item),
                 key=f"{key}.item-previous",
                 available=controls.can_step_back,
+                mode=NAVIGATION_MODE,
             ),
             action(
-                following, self._step(controls.next_item), key=f"{key}.item-next", available=controls.can_step_forward
+                following,
+                self._step(controls.next_item),
+                key=f"{key}.item-next",
+                available=controls.can_step_forward,
+                mode=NAVIGATION_MODE,
             ),
         )
 
@@ -274,6 +280,7 @@ class BrowserView[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
             self.controls.chrome.back,
             partial(self.controls.back, refresh=self.browser.refresh_on_back),
             key=f"{self.browser.key}.back",
+            mode=NAVIGATION_MODE,
         )
 
     def feedback(self) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
