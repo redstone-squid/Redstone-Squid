@@ -14,7 +14,7 @@ import logging
 import os
 import threading
 from collections import OrderedDict, deque
-from collections.abc import Callable, Generator, Mapping
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
@@ -81,7 +81,9 @@ class _Gauge(Protocol):
 class Meter(Protocol):
     def create_counter(self, name: str) -> _Counter: ...
 
-    def create_histogram(self, name: str) -> _Histogram: ...
+    def create_histogram(
+        self, name: str, unit: str = "", *, explicit_bucket_boundaries_advisory: Sequence[float] | None = None
+    ) -> _Histogram: ...
 
     def create_gauge(self, name: str) -> _Gauge: ...
 
@@ -380,15 +382,22 @@ def add_counter(name: str, *, attributes: Mapping[str, SpanAttribute] | None = N
     counter.add(value, dict(attributes or {}))
 
 
+# The SDK's default boundaries are millisecond-scale, which puts every duration under five
+# seconds in one bucket. Three seconds is Discord's acknowledgement deadline.
+_SECONDS_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 5, 10, 30)
+
+
 def record_histogram(name: str, value: float, *, attributes: Mapping[str, SpanAttribute] | None = None) -> None:
-    """Record an application histogram value when the metrics SDK is configured."""
+    """Record a duration in seconds when the metrics SDK is configured."""
     telemetry = active_telemetry()
     if telemetry is None:
         return
     with _metric_lock:
         histogram = _histograms.get(name)
         if histogram is None:
-            histogram = telemetry.meter.create_histogram(name)
+            histogram = telemetry.meter.create_histogram(
+                name, unit="s", explicit_bucket_boundaries_advisory=_SECONDS_BUCKETS
+            )
             _histograms[name] = histogram
     histogram.record(value, dict(attributes or {}))
 
