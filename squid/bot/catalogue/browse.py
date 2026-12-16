@@ -168,6 +168,35 @@ def _catalogue_actions(view: build.View) -> Iterator[build.Action]:
     )
 
 
+# Plugins contribute in install order, so the card decides where each action goes. Reading actions
+# lead, review decisions come before secondary tools, and Report stays last. Unlisted keys follow.
+_ACTION_ORDER = {
+    key: index
+    for index, key in enumerate(
+        (
+            "schematic-tools",
+            "records",
+            "save",
+            "similar",
+            "approve",
+            "reject",
+            "impact",
+            "edit",
+            "versions",
+            "lineage",
+            "variation",
+            "view-web",
+            "report",
+        )
+    )
+}
+
+
+def _ordered(groups: Sequence[build.ActionGroup], view: build.View) -> list[build.Action]:
+    actions = [action for group in groups for action in group(view)]
+    return sorted(actions, key=lambda action: _ACTION_ORDER.get(action.key, len(_ACTION_ORDER)))
+
+
 class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
     """Show one build and refresh its card when the build topic changes.
 
@@ -248,7 +277,7 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
         nodes: list[AppNode] = [view.card]
         if view.build.credits:
             nodes.append(credit_choices(view.build.credits, view.owners))
-        actions = [action for group in ui.use(build.shortcuts) for action in group(view)]
+        actions = _ordered(ui.use(build.shortcuts), view)
         if view.approved:
             actions.append(
                 ui.action(
@@ -258,7 +287,7 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
                 )
             )
         if not view.approved or self._more_actions:
-            actions.extend(action for group in ui.use(build.actions) for action in group(view))
+            actions.extend(_ordered(ui.use(build.actions), view))
         if actions:
             nodes.append(ui.actions(*actions, key="build-actions", overflow=ui.semantic.ControlOverflow.WRAP))
         nodes.extend(review.edits.controls())

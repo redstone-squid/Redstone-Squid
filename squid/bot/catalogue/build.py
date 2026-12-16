@@ -1,4 +1,4 @@
-"""Contributions to a single build's catalogue card."""
+"""Contributions to a single build's catalogue card. The card orders actions by key, not install order."""
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
