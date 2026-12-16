@@ -3568,8 +3568,6 @@ layout-workbench-toggle-tags = Add or remove tags
 
 library-add = Add to { $name }
 
-library-back = Back
-
 library-bookmark = Bookmark
 
 library-changed = Your account changed. Reopen Saved builds.
@@ -3584,7 +3582,11 @@ library-invalid = Enter a collection link or ID.
 
 library-link = Anyone with the link
 
+library-loading = Loading collection…
+
 library-new = New collection
+
+library-no-collections = You have no collections yet.
 
 library-private = Only me
 

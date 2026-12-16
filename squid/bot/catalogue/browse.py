@@ -15,7 +15,7 @@ from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.catalogue.build_records import BuildRecordsScreen
 from squid.bot.catalogue.build_review import BuildReview
 from squid.bot.catalogue.discovery import similar_builds
-from squid.bot.catalogue.library import LibraryScreen
+from squid.bot.catalogue.library import SaveBuildScreen
 from squid.bot.catalogue.record_browser import record_browser
 from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.catalogue.rows import build_row
@@ -158,7 +158,7 @@ def _catalogue_actions(view: build.View) -> Iterator[build.Action]:
     )
     yield ui.routed_action(
         tr(t"build-save-action = Save"),
-        LibraryScreen.for_build.custom_id(build_id=view.id),
+        SaveBuildScreen.open.custom_id(build_id=view.id),
         key="save",
     )
     yield ui.routed_action(
