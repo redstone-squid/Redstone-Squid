@@ -27,12 +27,14 @@ class PageSource[ItemT]:
         page = await self._listing(_selector(anchor), fetch_size)
         if anchor is not None and not page.items and page.total:
             anchor, page = None, await self._listing(FIRST_PAGE, fetch_size)
-        return ui.sources.Batch(
-            ui.sources.Position(anchor),
-            page.items,
-            previous=_position(page.prev),
-            next=_position(page.next),
-        )
+        return page_batch(page, anchor)
+
+
+def page_batch[ItemT](page: Page[ItemT], anchor: str | None = None) -> ui.sources.Batch[ItemT]:
+    """A fetched page as a batch, such as the first page a screen read to decide whether to open."""
+    return ui.sources.Batch(
+        ui.sources.Position(anchor), page.items, previous=_position(page.prev), next=_position(page.next)
+    )
 
 
 def _selector(anchor: str | None) -> PageSelector:

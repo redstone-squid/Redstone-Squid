@@ -1504,8 +1504,6 @@ build-credit-portfolio = Explore this credited name
 
 build-credit-search-name = Builds credited to this name
 
-build-drafts-account-changed = Your linked account changed. Reopen this list with { $drafts }.
-
 build-drafts-build-log = Build-log posts
 
 build-drafts-detected = **Builds found in your build-log posts**
