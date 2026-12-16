@@ -9,7 +9,7 @@ import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.catalogue.discovery import open_build
-from squid.bot.navigation.screen_input import ADD
+from squid.bot.navigation.screen_input import COMPARE
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.autocomplete import BotInteraction, suggest
@@ -394,11 +394,13 @@ class BuildRecordsScreen(Screen[None, Any, Any]):
         self.content = BuildRecords(preview, build_id)
 
     def command_input(self, command: sd.ScreenCommand) -> sd.CommandInput[int] | None:
-        """/add takes a build to compare this one with."""
-        if command is not ADD:
+        """/compare takes a build to compare this one with."""
+        if command is not COMPARE:
             return None
         build_id = self.content.build_id
-        return sd.CommandInput(tr(t"record-result-add-target = Compare with #{build_id}"), self._suggest, self._compare)
+        return sd.CommandInput(
+            tr(t"record-result-compare-target = Build #{build_id} records"), self._suggest, self._compare
+        )
 
     async def _suggest(self, interaction: BotInteraction, query: str) -> list[tuple[str, int]]:
         source = interaction.client.current_application().suggestions.registry.resolve("builds")

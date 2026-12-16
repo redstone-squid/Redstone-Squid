@@ -11,9 +11,10 @@ To tell readers to run a command, put `request.mention("build submit")` in the t
 `self.mention(...)` inside a screen. Discord shows a mention that fills in the command when clicked. Until the bot knows the
 command's ID, which it fetches when ready, the mention shows the name as code.
 
-To let `/add` put something in an open screen, implement `command_input(command)` and return
-an `sd.CommandInput` for [`ADD`](../squid/bot/navigation/screen_input.py). The build editors
-take catalogue choices and credits this way, and build records take a build to compare.
+To let `/add` or `/compare` act on an open screen, implement `command_input(command)` and
+return an `sd.CommandInput` for [`ADD` or `COMPARE`](../squid/bot/navigation/screen_input.py).
+The build editors take catalogue choices and credits from `/add`, and build records take a
+build from `/compare`.
 
 Register the cog in `setup`. For a new extension, add its module to
 [`EXTENSIONS`](../squid/bot/app.py). Mount [addressable destinations](#addressable-destinations)

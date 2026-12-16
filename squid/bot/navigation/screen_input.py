@@ -1,6 +1,7 @@
-"""/add: give the screen you have open something from a search, such as a pattern for an editor.
+"""Commands that act on the screen you have open, with a value found through autocomplete.
 
-Screens take part by implementing `sd.TakesCommandInput` for `ADD`.
+/add gives an editor a pattern or credit, and /compare gives build records another build.
+Screens take part by implementing `sd.TakesCommandInput` for `ADD` or `COMPARE`.
 """
 
 from typing import Any, override
@@ -14,29 +15,31 @@ from squid_ui.ext.discord import ChoiceEvent, PressEvent, Request, ResponseSpec,
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 ADD = sd.ScreenCommand(tr(t"command-add-name = add"), target=tr(t"command-add-target-name = to"))
+COMPARE = sd.ScreenCommand(tr(t"command-compare-name = compare"), target=tr(t"command-compare-target-name = in"))
 
-_GONE = tr(t"add-target-gone = That screen closed. Run the command again.")
+_GONE = tr(t"screen-command-gone = That screen closed. Run the command again.")
 
 
-async def add_to_screen(request: AppRequest, value: str, target: str | None) -> ui.LayoutNode[Any, Any] | None:
-    """Deliver `value` to its screen, or show matches for typed text. Returns a reply, if any."""
+async def deliver(
+    command: sd.ScreenCommand, request: AppRequest, value: str, target: str | None, *, nothing_open: ui.TextLike
+) -> ui.LayoutNode[Any, Any] | None:
+    """Deliver `value` to its screen, or show matches for typed text. Returns a reply, if any.
+
+    `nothing_open` explains what to open when no screen in the channel takes `command`.
+    """
     interaction = request.interaction
     assert interaction is not None
-    pick = ADD.picked(value)
-    found = await ADD.target(interaction, pick[0] if pick is not None else target)
+    pick = command.picked(value)
+    found = await command.target(interaction, pick[0] if pick is not None else target)
     if found is None:
-        if target is not None or ADD.is_pick(value):
-            return text_node(_GONE)
-        return text_node(
-            tr(t"add-no-target = Nothing open in this channel takes additions. Open a draft or build editor first.")
-        )
+        return text_node(_GONE if target is not None or command.is_pick(value) else nothing_open)
     if pick is not None:
         return None if await found.deliver(request, pick[1]) else text_node(_GONE)
-    if ADD.is_pick(value):
+    if command.is_pick(value):
         return text_node(_GONE)
     matches = await found.input.suggest(interaction, value)
     if not matches:
-        return text_node(tr(t"add-no-matches = Nothing matches {value}."))
+        return text_node(tr(t"screen-command-no-matches = Nothing matches {value}."))
     if len(matches) == 1:
         return None if await found.deliver(request, matches[0][1]) else text_node(_GONE)
 
@@ -50,7 +53,7 @@ async def add_to_screen(request: AppRequest, value: str, target: str | None) -> 
 class _Matches(Screen[object]):
     """Choose one of several matches for typed text."""
 
-    policy = ResponseSpec(audience="personal", timeout=120, session=SessionSpec("add-matches"))
+    policy = ResponseSpec(audience="personal", timeout=120, session=SessionSpec("command-matches"))
 
     def __init__(self, target: str, matches: tuple[tuple[str, object], ...]) -> None:
         self.target = target
@@ -67,10 +70,12 @@ class _Matches(Screen[object]):
                 ),
                 on_change=self._pick,
                 key="match",
-                placeholder=tr(t"add-pick = Select a match to add it"),
+                placeholder=tr(t"screen-command-pick = Select a match"),
             ),
             ui.actions(
-                ui.action(tr(t"add-cancel = Cancel"), self._cancel, key="cancel"), key="add-actions", overflow="menu"
+                ui.action(tr(t"screen-command-cancel = Cancel"), self._cancel, key="cancel"),
+                key="match-actions",
+                overflow="menu",
             ),
         )
 

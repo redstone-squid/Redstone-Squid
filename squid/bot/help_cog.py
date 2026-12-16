@@ -29,7 +29,7 @@ DIRECTORY_CATEGORIES: tuple[tuple[Any, frozenset[str]], ...] = (
     (tr(t"help-build = Build"), frozenset({"add", "build"})),
     (
         tr(t"help-discover = Discover"),
-        frozenset({"creator", "daily", "random", "records", "search", "specialists", "tags"}),
+        frozenset({"compare", "creator", "daily", "random", "records", "search", "specialists", "tags"}),
     ),
     (tr(t"help-account = Account"), frozenset({"account", "notifications", "settings"})),
     (tr(t"help-community = Community"), frozenset({"poll", "recount"})),

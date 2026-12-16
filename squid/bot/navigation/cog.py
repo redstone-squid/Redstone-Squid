@@ -1,4 +1,4 @@
-"""Open screens by address, and add to the screen you have open."""
+"""Open screens by address, and act on the screen you have open."""
 
 import logging
 from typing import TYPE_CHECKING, Self
@@ -12,7 +12,7 @@ from squid.bot.accounts.creator_page import CreatorPage
 from squid.bot.accounts.portfolio import Specialists
 from squid.bot.accounts.workspace import AccountWorkspace
 from squid.bot.catalogue.browse import BuildBrowseScreen
-from squid.bot.navigation.screen_input import ADD, add_to_screen
+from squid.bot.navigation.screen_input import ADD, COMPARE, deliver
 from squid.bot.settings.personal import PersonalSettings, open_server_settings
 from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
 from squid.bot.ui import text_node
@@ -123,7 +123,35 @@ class NavigationCommands(Cog):
         },
     )
     async def add(self, request: Request[Self, RedstoneSquid], value: str, target: str | None = None) -> CommandResult:
-        return await add_to_screen(request, value, target)
+        nothing_open = tr(
+            t"add-no-target = Nothing open in this channel takes additions. Open a draft or build editor first."
+        )
+        return await deliver(ADD, request, value, target, nothing_open=nothing_open)
+
+    @sd.command(
+        name=COMPARE.name,
+        description=tr(t"command-compare-help = Compare the build whose records you have open with another build."),
+        defer="private",
+        options={
+            "build": Option(
+                name=tr(t"command-compare-build-name = build"),
+                description=tr(t"command-compare-build-help = The build to compare with. Pick one or type its name."),
+                autocomplete=COMPARE.choices,
+            ),
+            "target": Option(
+                name=COMPARE.target_option,
+                description=tr(
+                    t"command-compare-target-help = Which open records to compare in. Leave empty for the latest."
+                ),
+                autocomplete=COMPARE.target_choices,
+            ),
+        },
+    )
+    async def compare(
+        self, request: Request[Self, RedstoneSquid], build: str, target: str | None = None
+    ) -> CommandResult:
+        nothing_open = tr(t"compare-no-target = Open a build's records first, then compare it with another build.")
+        return await deliver(COMPARE, request, build, target, nothing_open=nothing_open)
 
 
 async def setup(bot: RedstoneSquid) -> None:

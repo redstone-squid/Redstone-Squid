@@ -640,15 +640,7 @@ accounts-verification-attempts-exceeded = Too many incorrect verification codes.
 
 accounts-verification-code-invalid = The verification code is invalid or expired.
 
-add-cancel = Cancel
-
-add-no-matches = Nothing matches { $value }.
-
 add-no-target = Nothing open in this channel takes additions. Open a draft or build editor first.
-
-add-pick = Select a match to add it
-
-add-target-gone = That screen closed. Run the command again.
 
 admin-build-spreadsheet = Build spreadsheet
 
@@ -2212,6 +2204,18 @@ command-build-submit-restrictions-name = restrictions
 
 command-build-submit-versions-name = versions
 
+command-compare-build-help = The build to compare with. Pick one or type its name.
+
+command-compare-build-name = build
+
+command-compare-help = Compare the build whose records you have open with another build.
+
+command-compare-name = compare
+
+command-compare-target-help = Which open records to compare in. Leave empty for the latest.
+
+command-compare-target-name = in
+
 command-connection-help = Inspect the bot's gateway connection and recent reconnects.
 
 command-connection-name = connection
@@ -2429,6 +2433,8 @@ command-versions-help = Browse recognized Minecraft versions
 command-versions-name = versions
 
 command-vote-to-delete-name = Vote to Delete
+
+compare-no-target = Open a build's records first, then compare it with another build.
 
 connection-counts = Since startup: { $identifies } identifies, { $resumes } resumes, { $disconnects } disconnects.
 
@@ -4562,8 +4568,6 @@ record-impact-unavailable = This build is no longer pending.
 
 record-more-holders = { $remaining } more holders
 
-record-result-add-target = Compare with #{ $build_id }
-
 record-result-back = Back
 
 record-result-behind = Behind
@@ -4577,6 +4581,8 @@ record-result-compare = Compare builds
 record-result-compare-holder = Compare with #{ $build_id }
 
 record-result-compare-other = Compare by ID
+
+record-result-compare-target = Build #{ $build_id } records
 
 record-result-comparing = Comparing with #{ $other_id }.
 
@@ -4992,6 +4998,14 @@ schematics-too-large-process = The schematic is too large to process.
 schematics-upload-litematic-schem = Upload a .litematic, .schem, .schematic, .nbt, or .mcstructure file.
 
 schematics-zoom-positive = Render zoom must be positive.
+
+screen-command-cancel = Cancel
+
+screen-command-gone = That screen closed. Run the command again.
+
+screen-command-no-matches = Nothing matches { $value }.
+
+screen-command-pick = Select a match
 
 search-align-increments = { $field_name } must align to increments of { $step }
 
