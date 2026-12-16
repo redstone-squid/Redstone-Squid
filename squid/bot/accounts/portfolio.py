@@ -6,10 +6,12 @@ from typing import Any, Self, override
 from uuid import UUID
 
 import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.build_label import build_count
 from squid.bot.catalogue.build_records import HistoryScreen
+from squid.bot.frame import ScreenFrame
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.builds.application.queries import Specialist
@@ -103,13 +105,28 @@ class Specialists(Screen[None, Any, RedstoneSquid]):
 
 class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
     policy = ResponseSpec(audience="personal", timeout=600)
-    tab: str = ui.state("")
 
     def __init__(self, name: str, portfolio: Portfolio, query: str, *, credited_name: bool = False) -> None:
         self.name = name
         self.portfolio = portfolio
         self.query = query
-        self.credited_name = credited_name
+        tabs = tuple(
+            widgets.Tab[ComponentsV2Target, AppRequest](key, label, partial(self._entries, key))
+            for key, label, items in (
+                (
+                    "best",
+                    tr(t"portfolio-credit-bests = Best under this name")
+                    if credited_name
+                    else tr(t"portfolio-best = Personal bests"),
+                    portfolio.bests,
+                ),
+                ("current", tr(t"portfolio-current = Current records"), portfolio.current),
+                ("former", tr(t"portfolio-former = Former records"), portfolio.former),
+                ("people", tr(t"portfolio-people = Collaborators"), portfolio.builds.collaborators),
+            )
+            if items
+        )
+        self.tabs = widgets.Tabs(tabs, key="portfolio-tabs") if tabs else None
 
     @router.route("/creators/{public_id}/portfolio")
     @classmethod
@@ -142,9 +159,6 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
         name = tr(t"portfolio-credit-title = Credited as {credit}").resolve()
         return cls(name, portfolio, f"creator:{render_value(alias.name, quoted=True)}", credited_name=True)
 
-    async def _show(self, tab: str, _event: ui.PressEvent[AppRequest]) -> None:
-        self.tab = tab
-
     async def _builds(self, event: PressEvent[RedstoneSquid]) -> None:
         await event.context.respond(await BuildBrowseScreen.create_search(event.context, query=self.query, typed=False))
 
@@ -170,49 +184,20 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
             )
 
     @override
-    def render(self) -> tuple[Node, ...]:
+    def render(self) -> ScreenFrame[AppRequest]:
         portfolio = self.portfolio
         years = portfolio.builds.builds_by_year
-        nodes: list[Node] = [ui.heading(self.name), ui.note(build_count(len(portfolio.builds.build_ids)))]
-        if years:
-            nodes.append(ui.paragraph(" · ".join(f"{year.year} ({year.count})" for year in years[-8:])))
-        tabs = {
-            key: label
-            for key, label, items in (
-                (
-                    "best",
-                    tr(t"portfolio-credit-bests = Best under this name")
-                    if self.credited_name
-                    else tr(t"portfolio-best = Personal bests"),
-                    portfolio.bests,
-                ),
-                ("current", tr(t"portfolio-current = Current records"), portfolio.current),
-                ("former", tr(t"portfolio-former = Former records"), portfolio.former),
-                ("people", tr(t"portfolio-people = Collaborators"), portfolio.builds.collaborators),
-            )
-            if items
-        }
-        active = self.tab or next(iter(tabs), "")
-        if active:
-            nodes.append(ui.heading(tabs[active]))
-            nodes.append(self._entries(active))
-        if portfolio.builds.build_ids:
-            nodes.append(
-                ui.action_row(
-                    *(
-                        ui.action(
-                            label,
-                            partial(self._show, key),
-                            key=key,
-                            emphasis=ui.semantic.Emphasis.STRONG if key == active else ui.semantic.Emphasis.NORMAL,
-                        )
-                        for key, label in tabs.items()
-                        if len(tabs) > 1
-                    ),
-                    ui.action(tr(t"creator-page-builds = Builds"), self._builds, key="builds"),
-                )
-            )
-        return tuple(nodes)
+        return ScreenFrame(
+            title=self.name,
+            intro=build_count(len(portfolio.builds.build_ids)),
+            body=(
+                *((ui.paragraph(" · ".join(f"{year.year} ({year.count})" for year in years[-8:])),) if years else ()),
+                *((self.tabs,) if self.tabs is not None else ()),
+            ),
+            actions=(ui.action(tr(t"creator-page-builds = Builds"), self._builds, key="builds"),)
+            if portfolio.builds.build_ids
+            else (),
+        )
 
     def _entries(self, tab: str) -> Node:
         rows: list[tuple[str, str]] = []
