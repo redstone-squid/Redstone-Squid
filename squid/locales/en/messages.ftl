@@ -4730,8 +4730,6 @@ redstoner-role-self-removed = { $owner }, { $member } has removed their own reds
 
 report-inbox-anonymous-reporter = someone anonymous
 
-report-inbox-back-case = Back to case
-
 report-inbox-better-build =
     { $count ->
         [one] Another build should hold this, reported once
@@ -4778,13 +4776,9 @@ report-inbox-line-note = { $note } — { $reporter }, { $when }
 
 report-inbox-more = …and { $hidden } more.
 
-report-inbox-next = Next
-
 report-inbox-open-build = Open build
 
 report-inbox-open-record = Open record
-
-report-inbox-previous = Previous
 
 report-inbox-read-reports = Read full reports
 

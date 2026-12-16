@@ -66,7 +66,6 @@ def _screen(
 
 async def test_a_moderator_takes_down_a_build_reported_as_not_real() -> None:
     screen, reports = _screen(_group(ReportKind.INVALID, _report(ReportKind.INVALID, note="Just a meme")))
-    await screen._load()
     async with stage(screen) as ui:
         ui.assert_within_limits()
         assert ui.has_text("Not a real build, reported once")
@@ -75,7 +74,6 @@ async def test_a_moderator_takes_down_a_build_reported_as_not_real() -> None:
         reports.inbox_case.side_effect = lambda offset: (None, False)
         form = await ui.press("take-down", expect="form")
         await form.submit({"reason": "Memes go in #off-topic"})
-        assert ui.has_text("Taken down")
         assert ui.has_text("No reports are waiting")
     reports.take_down.assert_awaited_once_with(12, "Memes go in #off-topic")
 
@@ -84,7 +82,6 @@ async def test_a_wrong_category_offers_the_category_editor_and_pages_on() -> Non
     wrong = _group(ReportKind.WRONG_CATEGORY, _report(ReportKind.WRONG_CATEGORY, category=BuildCategory.EXTENDER))
     data = _group(ReportKind.INCORRECT_DATA, _report(ReportKind.INCORRECT_DATA, note="It is 3x3"))
     screen, reports = _screen(wrong, data)
-    await screen._load()
     async with stage(screen) as ui:
         ui.assert_within_limits()
         assert ui.has_text("**Extender** — <@555>")
@@ -101,7 +98,6 @@ async def test_read_full_reports_and_return_to_the_same_case() -> None:
     long_note = "x" * 1980 + " final detail"
     data = _group(kind, *(_report(kind, note=long_note) for _ in range(8)), _report(kind, note="Ninth report"))
     screen, reports = _screen(_group(ReportKind.INVALID, _report(ReportKind.INVALID)), data)
-    await screen._load()
     async with stage(screen) as ui:
         assert not ui.is_visible("read-reports")
         await ui.press("next")
@@ -124,7 +120,6 @@ async def test_read_full_reports_and_return_to_the_same_case() -> None:
 
 async def test_without_resolve_permission_reports_are_read_only() -> None:
     screen, _ = _screen(_group(ReportKind.INVALID, _report(ReportKind.INVALID)), held=())
-    await screen._load()
     async with stage(screen) as ui:
         assert ui.has_text("No details — <@555>")
         assert not any(ui.is_visible(key) for key in ("take-down", "dismiss", "fixed"))
@@ -144,7 +139,6 @@ async def test_a_record_report_lists_every_holder_and_links_the_record() -> None
     screen, reports = _screen(
         _group(ReportKind.BETTER_BUILD, _report(ReportKind.BETTER_BUILD, note=note)), record=record
     )
-    await screen._load()
     async with stage(screen) as ui:
         ui.assert_within_limits()
         assert ui.has_text("Another build should hold this, reported once")
