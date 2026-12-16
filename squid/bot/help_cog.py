@@ -188,16 +188,11 @@ class HelpScreen(Screen):
         return ScreenFrame(
             body=body,
             actions=(
-                *(
-                    (
-                        ui.link(
-                            tr(t"help-invite = Invite"),
-                            f"https://discord.com/oauth2/authorize?client_id={self._bot.user.id}",
-                            key="invite",
-                        ),
-                    )
-                    if self._bot.user is not None
-                    else ()
+                self._bot.user is not None
+                and ui.link(
+                    tr(t"help-invite = Invite"),
+                    f"https://discord.com/oauth2/authorize?client_id={self._bot.user.id}",
+                    key="invite",
                 ),
                 ui.link(tr(t"help-source = Source"), project_url, key="source"),
                 ui.link(tr(t"help-submission-form = Submission form"), SUBMISSION_FORM_URL, key="form"),

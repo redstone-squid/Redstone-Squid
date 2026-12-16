@@ -241,7 +241,7 @@ class SaveBuildScreen(Screen[None, Any, RedstoneSquid]):
                     )
                 ),
                 *rows,
-                *((ui.action_row(*steps, key="collection-pages"),) if steps else ()),
+                bool(steps) and ui.action_row(*steps, key="collection-pages"),
                 *controls.feedback(),
             ),
             actions=(ui.form_trigger(_NEW_COLLECTION.title, _NEW_COLLECTION, key="new", on_submit=self._create),),

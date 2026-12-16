@@ -191,12 +191,13 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
             title=self.name,
             intro=build_count(len(portfolio.builds.build_ids)),
             body=(
-                *((ui.paragraph(" · ".join(f"{year.year} ({year.count})" for year in years[-8:])),) if years else ()),
-                *((self.tabs,) if self.tabs is not None else ()),
+                bool(years) and ui.paragraph(" · ".join(f"{year.year} ({year.count})" for year in years[-8:])),
+                self.tabs,
             ),
-            actions=(ui.action(tr(t"creator-page-builds = Builds"), self._builds, key="builds"),)
-            if portfolio.builds.build_ids
-            else (),
+            actions=(
+                bool(portfolio.builds.build_ids)
+                and ui.action(tr(t"creator-page-builds = Builds"), self._builds, key="builds"),
+            ),
         )
 
     def _entries(self, tab: str) -> Node:

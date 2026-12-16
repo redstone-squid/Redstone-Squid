@@ -29,6 +29,7 @@ type _Content[ContextT] = (
 class ScreenFrame[ContextT: Request = Request](ui.StatelessComponent[ComponentsV2Target, ContextT]):
     """Lay out a screen: heading and intro, body, edit controls, a note, then the screen's actions.
 
+    `body` and `actions` skip `None` and `False` entries, so `condition and node` works.
     The body is usually `widgets.Tabs`, whose tabs may hold their own tabs or a `widgets.Browser`.
     While `body` is `None` the frame shows a loading status under the heading. A pending
     `interrupt`, usually a `Confirmation`, replaces the whole frame until it is answered.
@@ -41,14 +42,18 @@ class ScreenFrame[ContextT: Request = Request](ui.StatelessComponent[ComponentsV
     open items there instead of drawing its own Back.
     """
 
-    body: _Content[ContextT] | None
+    body: (
+        ui.LayoutNode[ComponentsV2Target, ContextT]
+        | Sequence[ui.Conditional[ui.LayoutNode[ComponentsV2Target, ContextT]]]
+        | None
+    )
     title: ui.TextLike | None = None
     intro: ui.TextLike | None = None
     interrupt: ui.LayoutNode[ComponentsV2Target, ContextT] | None = None
     edits: EditController | None = None
     undo: bool = False
     note: ui.TextLike | None = None
-    actions: Sequence[_Control[ContextT]] = ()
+    actions: Sequence[ui.Conditional[_Control[ContextT]]] = ()
 
     @override
     def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, ContextT], ...]:
@@ -66,16 +71,13 @@ class ScreenFrame[ContextT: Request = Request](ui.StatelessComponent[ComponentsV
             edits = self.edits.controls() if self.undo else self.edits.refresh_controls()
         navigation = ui.use(widgets.navigation.current, default=None)
         back = None if navigation is None else navigation.back_action(CHROME.back)
+        actions = (*filter(None, self.actions), back)
         return (
             *header,
-            *(self.body if isinstance(self.body, Sequence) else (self.body,)),
+            *((node for node in self.body if node) if isinstance(self.body, Sequence) else (self.body,)),
             *edits,
             *((ui.note(self.note),) if self.note is not None else ()),
-            *(
-                (ui.actions(*self.actions, back, key="screen-actions", overflow="menu"),)
-                if self.actions or back
-                else ()
-            ),
+            *((ui.actions(*actions, key="screen-actions", overflow="menu"),) if any(actions) else ()),
         )
 
 

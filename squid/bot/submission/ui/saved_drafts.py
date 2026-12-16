@@ -149,16 +149,11 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
                     draft_ui.DraftRecoveryScreen.open.custom_id(draft_id=draft.snapshot.id, mode="help"),
                     key=f"help-{draft.snapshot.id}",
                 ),
-                *(
-                    (
-                        ui.routed_action(
-                            tr(t"draft-recovery-delete = Delete draft"),
-                            draft_ui.DraftRecoveryScreen.open.custom_id(draft_id=draft.snapshot.id, mode="delete"),
-                            key=f"delete-{draft.snapshot.id}",
-                        ),
-                    )
-                    if draft.viewer(self.account_id).can_discard
-                    else ()
+                draft.viewer(self.account_id).can_discard
+                and ui.routed_action(
+                    tr(t"draft-recovery-delete = Delete draft"),
+                    draft_ui.DraftRecoveryScreen.open.custom_id(draft_id=draft.snapshot.id, mode="delete"),
+                    key=f"delete-{draft.snapshot.id}",
                 ),
             ),
         ).unbreakable()

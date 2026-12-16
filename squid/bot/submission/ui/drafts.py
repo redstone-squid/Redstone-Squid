@@ -598,7 +598,7 @@ class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
         return ScreenFrame(
             body=(
                 ui.paragraph(md_tr(t"draft-recovery-failed = Could not open {name}.")),
-                *((ui.status(self.notice, tone=ui.Tone.DANGER),) if self.notice is not None else ()),
+                self.notice is not None and ui.status(self.notice, tone=ui.Tone.DANGER),
             ),
             interrupt=self.confirmation.pending,
             actions=(
@@ -608,11 +608,7 @@ class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
                     key="retry",
                 ),
                 ui.action(tr(t"draft-recovery-help = Get help"), self._help, key="help"),
-                *(
-                    (ui.action(tr(t"draft-recovery-delete = Delete draft"), self._confirm, key="delete"),)
-                    if self.can_delete
-                    else ()
-                ),
+                self.can_delete and ui.action(tr(t"draft-recovery-delete = Delete draft"), self._confirm, key="delete"),
                 drafts,
             ),
         )

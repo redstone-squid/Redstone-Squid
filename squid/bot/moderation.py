@@ -187,14 +187,9 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
             body=self.tabs,
             actions=(
                 ui.action(tr(t"moderation-refresh = Refresh"), self._refresh, key="refresh"),
-                *(
-                    (
-                        ui.routed_action(
-                            tr(t"moderation-reports = Reports"), ReportInboxScreen.open.custom_id(), key="reports"
-                        ),
-                    )
-                    if REPORT_LIST in self.grants
-                    else ()
+                REPORT_LIST in self.grants
+                and ui.routed_action(
+                    tr(t"moderation-reports = Reports"), ReportInboxScreen.open.custom_id(), key="reports"
                 ),
             ),
         )
