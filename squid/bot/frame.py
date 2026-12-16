@@ -17,6 +17,9 @@ from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 type _Node = ui.LayoutNode[ComponentsV2Target, Request]
+type _Control[ContextT] = (
+    ui.semantic.Action[ContextT] | ui.semantic.RoutedAction | ui.semantic.FormTrigger[ContextT] | ui.semantic.Link
+)
 type _Content[ContextT] = (
     ui.LayoutNode[ComponentsV2Target, ContextT] | Sequence[ui.LayoutNode[ComponentsV2Target, ContextT]]
 )
@@ -32,7 +35,10 @@ class ScreenFrame[ContextT: Request = Request](ui.StatelessComponent[ComponentsV
 
     `edits` adds Refresh when reloading after a save failed. Editors that stage changes also
     pass `undo=True` for Undo and Redo. Settings that save on each change leave it off.
-    Put the action that leaves the screen last in `actions`.
+
+    A screen that provides `widgets.navigation.current` gets one Back, for the innermost
+    visible step, last in the final row. A `Browser` anywhere in the body records its
+    open items there instead of drawing its own Back.
     """
 
     body: _Content[ContextT] | None
@@ -42,7 +48,7 @@ class ScreenFrame[ContextT: Request = Request](ui.StatelessComponent[ComponentsV
     edits: EditController | None = None
     undo: bool = False
     note: ui.TextLike | None = None
-    actions: ui.LayoutNode[ComponentsV2Target, ContextT] | None = None
+    actions: Sequence[_Control[ContextT]] = ()
 
     @override
     def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, ContextT], ...]:
@@ -58,12 +64,18 @@ class ScreenFrame[ContextT: Request = Request](ui.StatelessComponent[ComponentsV
         edits: tuple[_Node, ...] = ()
         if self.edits is not None:
             edits = self.edits.controls() if self.undo else self.edits.refresh_controls()
+        navigation = ui.use(widgets.navigation.current, default=None)
+        back = None if navigation is None else navigation.back_action(CHROME.back)
         return (
             *header,
             *(self.body if isinstance(self.body, Sequence) else (self.body,)),
             *edits,
             *((ui.note(self.note),) if self.note is not None else ()),
-            *((self.actions,) if self.actions is not None else ()),
+            *(
+                (ui.actions(*self.actions, back, key="screen-actions", overflow="menu"),)
+                if self.actions or back
+                else ()
+            ),
         )
 
 

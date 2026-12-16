@@ -161,12 +161,10 @@ class SettingsPanel(Screen):
         return ScreenFrame(
             body=self.tabs,
             edits=self.edits,
-            actions=ui.actions(
+            actions=(
                 ui.routed_action(
                     tr(t"personal-settings = Personal settings"), self._personal_settings_id, key="personal-settings"
                 ),
-                key="switch-settings",
-                overflow="menu",
             ),
         )
 
