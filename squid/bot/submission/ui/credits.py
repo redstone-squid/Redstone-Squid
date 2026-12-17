@@ -46,7 +46,7 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
     def render(self) -> tuple[ScreenNode, ...]:
         credits = tuple(read_credits(self.workspace.answers.get(self.field_id, [])))
         revision = self.workspace.revision
-        nodes: list[ScreenNode] = [ui.heading(tr(t"credits-title = Credits"))]
+        nodes: list[ScreenNode] = []
         rows: list[ScreenNode] = []
         for index, credit in enumerate(credits):
             profile_id = credit.proposed_account_id

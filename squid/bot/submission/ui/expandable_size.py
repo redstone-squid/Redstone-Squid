@@ -141,25 +141,28 @@ class ExpansionScreen(Screen[None]):
             children.extend(self._parameter_nodes(expansion))
             if source := expansion.raw_description:
                 excerpt = source if len(source) <= 300 else source[:299].rstrip() + "…"
-                children.append(ui.paragraph(md(t"-# {tr(t'expansion-source = From the original post')}\n> {excerpt}")))
+                children.extend(
+                    (ui.note(tr(t"expansion-source = From the original post")), ui.quote(ui.plain(excerpt)))
+                )
         children.append(
             ui.actions(
+                None
+                if expansion is None
+                else ui.action(
+                    tr(t"expansion-clear = Build at one size only"), self._clear, key="clear", tone=ui.Tone.DANGER
+                ),
+                *ws.history_actions(),
                 ui.action(
                     tr(t"draft-editor-done = Done"),
                     sd.on_press(self._done),
                     key="done",
                     emphasis=ui.semantic.Emphasis.STRONG,
                 ),
-                None
-                if expansion is None
-                else ui.action(
-                    tr(t"expansion-clear = Build at one size only"), self._clear, key="clear", tone=ui.Tone.DANGER
-                ),
                 key="expansion-actions",
                 overflow="menu",
             )
         )
-        return (ui.section(*children, accent=ui.AccentRole.BRAND), *ws.history_controls())
+        return (ui.section(*children, accent=ui.AccentRole.BRAND),)
 
     def _variant_nodes(self, expansion: DoorParameterization) -> list[Any]:
         branches = expansion.branches
@@ -544,7 +547,7 @@ class ExpansionScreen(Screen[None]):
         branches = expansion.branches if expansion is not None else ()
         return branches[index] if index < len(branches) else ExpansionBranch()
 
-    async def _clear(self, event: ui.ActionEventView) -> None:
+    async def _clear(self, event: PressEvent) -> None:
         await self._save(event, None, base=self.workspace.revision)
 
     async def _done(self, event: PressEvent) -> None:

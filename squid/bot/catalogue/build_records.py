@@ -13,7 +13,7 @@ from squid.bot.catalogue.discovery import open_build
 from squid.bot.frame import ScreenFrame
 from squid.bot.navigation.screen_input import COMPARE
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
-from squid.bot.ui import tr, truncate_display_text
+from squid.bot.ui import CHROME, tr, truncate_display_text
 from squid.bot.utils.autocomplete import BotInteraction, suggest
 from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.application.queries import PublicBuildSummary
@@ -25,6 +25,7 @@ from squid.core.records.application.read_models import PublicRecordDetail
 from squid.core.records.domain import RecordCriterion, RecordRelease, RecordVersionShortcut
 from squid.core.vocabulary import RECORD_FACTS, SEARCH_FIELDS, VERSION_SCOPES
 from squid_i18n import Text
+from squid_ui.content.text import md
 from squid_ui.ext.discord import ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -170,6 +171,13 @@ _OUTCOMES = {
 }
 
 
+def _scope(record: PreviewRecord) -> ui.TextLike:
+    """The release a record is for, or its edition's all-time record."""
+    if record.release:
+        return record.release.name(record.edition)
+    return Text.join(" · ", (record.edition, VERSION_SCOPES[RecordVersionShortcut.ALL_TIME]))
+
+
 def _measurements(record: PreviewRecord, deltas: tuple[MetricDelta, ...], *, same: bool) -> Text:
     lines: list[Text] = []
     for delta in deltas:
@@ -228,6 +236,36 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
             )
             return Text.join(" → ", (before, outcome))
         return outcome
+
+    def summary(self, limit: int) -> tuple[Node, ...]:
+        """Each record's name, scope and result, one per line, for a glance before the details."""
+        nodes: list[Node] = []
+        if self.preview.missing_fields:
+            nodes.append(ui.note(self._missing_fields()))
+        if not self.records and not nodes:
+            nodes.append(ui.note(self._empty()))
+        lines: list[ui.TextLike] = [
+            Text.join(" · ", (md(t"**{record.catalogue_name.inline}**"), self._outcome(index), _scope(record)))
+            for index, record in enumerate(self.records[:limit])
+        ]
+        if (more := len(self.records) - limit) > 0:
+            lines.append(CHROME.and_n_more(more))
+        if lines:
+            nodes.append(ui.paragraph(Text.join("\n", lines)).truncate())
+        return tuple(nodes)
+
+    def _missing_fields(self) -> Text:
+        fields = ", ".join(
+            SEARCH_FIELDS.get(key, Text(key.replace("_", " "))).resolve() for key in self.preview.missing_fields
+        )
+        return tr(t"record-result-missing = Missing {fields}")
+
+    def _empty(self) -> Text:
+        if self.build_id is not None:
+            return tr(t"record-result-none = No matching record category.")
+        if self.preview.compared:
+            return tr(t"record-impact-unchanged = This edit doesn't change any record.")
+        return tr(t"record-impact-none = It wouldn't take any record.")
 
     async def _select(self, event: ui.ChoiceEvent[AppRequest]) -> None:
         self.index = int(event.selected[0])
@@ -294,30 +332,16 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
             )
         nodes: list[Node] = []
         if self.preview.missing_fields:
-            fields = ", ".join(
-                SEARCH_FIELDS.get(key, Text(key.replace("_", " "))).resolve() for key in self.preview.missing_fields
-            )
-            nodes.append(ui.note(tr(t"record-result-missing = Missing {fields}")))
+            nodes.append(ui.note(self._missing_fields()))
         if not self.records:
             if not nodes:
-                if self.build_id is not None:
-                    empty = tr(t"record-result-none = No matching record category.")
-                elif self.preview.compared:
-                    empty = tr(t"record-impact-unchanged = This edit doesn't change any record.")
-                else:
-                    empty = tr(t"record-impact-none = It wouldn't take any record.")
-                nodes.append(ui.note(empty))
+                nodes.append(ui.note(self._empty()))
             if compare:
                 nodes.append(ui.action_row(compare))
             return tuple(nodes)
         record = self.records[self.index]
-        scope = (
-            record.release.name(record.edition)
-            if record.release
-            else Text.join(" · ", (record.edition, VERSION_SCOPES[RecordVersionShortcut.ALL_TIME]))
-        )
         nodes.append(ui.heading(record.catalogue_name.inline))
-        nodes.append(ui.paragraph(Text.join(" · ", (self._outcome(self.index), scope))))
+        nodes.append(ui.paragraph(Text.join(" · ", (self._outcome(self.index), _scope(record)))))
         if record.missing and self.build_id is not None:
             fields = ", ".join(RECORD_FACTS[fact].resolve() for fact in record.missing)
             nodes.append(ui.note(tr(t"record-result-missing = Missing {fields}")).truncate())

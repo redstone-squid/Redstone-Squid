@@ -39,7 +39,6 @@ def history_actions(
         chrome=CHROME,
         undo_key=f"{prefix}-undo",
         redo_key=f"{prefix}-redo",
-        hide_unavailable=True,
         describe=(lambda verb, label: tr(t"edit-history-describe = {verb} “{label}”")) if describe else None,
     )
 

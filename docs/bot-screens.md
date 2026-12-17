@@ -111,8 +111,9 @@ point out a distinctive action, such as Download. Skip it on common actions like
 ## Availability and paging
 
 - Disable Submit while a required answer is missing. Hide actions the reader
-  cannot use here, including Undo with no history and toggles with no selection.
-- Editors keep Undo and Redo for staged changes. Settings save immediately.
+  cannot use here, such as toggles with no selection.
+- Editors keep Undo and Redo in place, disabled while there is nothing to reverse.
+  Put them in an editor message's last row, before Done. Settings save immediately.
   Offer `EditController.refresh_controls()` if a refresh fails. Show each value once.
 - Keep Previous and Next in place at either end of the list and hide both for
   a single page. Set `chronology=ui.sources.Chronology.NEWEST_FIRST` or

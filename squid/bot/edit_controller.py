@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 import squid_ui as ui
-from squid.bot.edit_history import history_controls
+from squid.bot.edit_history import history_actions
 from squid.core.actors import Actor
 from squid.core.edits.domain import (
     EditCommand,
@@ -225,12 +225,19 @@ class EditController:
         finally:
             self._signal.notify()
 
-    def controls(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
-        """Render Undo and Redo for editors, followed by `refresh_controls`."""
+    def actions(self) -> tuple[ui.semantic.Action[Request], ...]:
+        """Undo and Redo, then Refresh saved values when the last reload failed.
+
+        Undo and Redo stay in place, disabled while there is nothing to reverse.
+        """
         return (
-            *history_controls(self._history, perform=self._step, describe=self.refresh_failed),
-            *self.refresh_controls(),
+            *history_actions(self._history, perform=self._step, describe=self.refresh_failed),
+            *self._refresh_action(),
         )
+
+    def controls(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
+        """`actions` as a row of their own."""
+        return (ui.actions(*self.actions(), key="saved-edit-history", overflow="menu"),)
 
     def refresh_controls(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         """Render a refresh button if reloading saved values after a save failed.
@@ -239,19 +246,17 @@ class EditController:
         reverses it. They still need the button: until a reload succeeds, the screen shows the
         values from before the save.
         """
+        refresh = self._refresh_action()
+        return (ui.actions(*refresh, key="edit-refresh", overflow="menu"),) if refresh else ()
+
+    def _refresh_action(self) -> tuple[ui.semantic.Action[Request], ...]:
         if not self.refresh_failed:
             return ()
 
         async def refresh(event: ui.PressEvent) -> None:
             await self.refresh()
 
-        return (
-            ui.actions(
-                ui.action(tr(t"edits-refresh = Refresh saved values"), refresh, key="refresh-saved"),
-                key="edit-refresh",
-                overflow="menu",
-            ),
-        )
+        return (ui.action(tr(t"edits-refresh = Refresh saved values"), refresh, key="refresh-saved"),)
 
 
 def _require_writable_action() -> None:

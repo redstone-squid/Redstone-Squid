@@ -63,6 +63,9 @@ MAX_MODAL_FIELDS = 5
 
 _REQUIRED = md_tr(t"draft-editor-required = *Required*")
 
+_MENU_OPTIONS = 25
+"""Options one Discord select menu shows. Search only helps once a catalogue needs more."""
+
 _VALUE_PREVIEW_LENGTH = 100
 """Longer answers, such as descriptions, are shortened in the summary rows."""
 
@@ -166,8 +169,8 @@ class AnswerWorkspace(Protocol):
 
     def section(self, section_id: str) -> FormSection | None: ...
 
-    def history_controls(self) -> tuple[ScreenNode, ...]:
-        """Undo and Redo for the changes made in this editor."""
+    def history_actions(self) -> tuple[ui.semantic.Action[Request], ...]:
+        """Undo and Redo for the changes made in this editor, for its messages' last row."""
         ...
 
     async def load_options(self, fields: Iterable[FormField]) -> None: ...
@@ -249,8 +252,10 @@ class SectionEditorScreen(Screen[None]):
                     )
                 ):
                     continue
-                children.extend(self._picker(field, answers.get(field.id), self.showcase_tags.get(field.id)))
+                children.extend(self._picker(section_answers, field, self.showcase_tags.get(field.id)))
             elif field.value_kind is ValueKind.CREDIT_LIST:
+                credited = not is_empty(answers.get(field.id))
+                children.append(ui.paragraph(md(t"**{field.label}**") if credited else section_answers.line(field)))
                 children.append(self.credits[field.id])
             elif (chunk := chunks.get(field.id)) is not None:
                 children.append(
@@ -266,31 +271,23 @@ class SectionEditorScreen(Screen[None]):
                         key=f"chunk_{chunk.id}",
                     ).unbreakable()
                 )
-        children.extend((ui.divider().keep_with_next(), done_row(self._done)))
-        return (ui.section(*children, accent=ui.AccentRole.BRAND), *self.workspace.history_controls())
+        children.extend((ui.divider().keep_with_next(), done_row(self._done, *ws.history_actions())))
+        return (ui.section(*children, accent=ui.AccentRole.BRAND),)
 
-    def _picker(self, field: FormField, value: JSONValue, chosen: ShowcaseTagEditor | None = None) -> list[Any]:
+    def _picker(self, answers: SectionAnswers, field: FormField, chosen: ShowcaseTagEditor | None = None) -> list[Any]:
         """A catalogue field's current choice and its option menus.
 
         `chosen` replaces the summary of the current choice, for a field with its own editor.
         """
+        value = answers.answers.get(field.id)
         selected = (
             [tag.key for tag in read_answer(value)]
             if field.value_kind is ValueKind.SHOWCASE_TAG_LIST
             else _as_list(value)
         )
-        name = (
-            md_tr(t"draft-editor-picker-required = **{(label := field.label)}** · Required")  # noqa: F841 - captured Fluent binding
-            if field.required
-            else md(t"**{field.label}**")
-        )
-        lines: list[TextLike] = [name]
-        if not selected:
-            lines.append(md_tr(t"draft-editor-nothing-chosen = *Nothing chosen yet.*"))
-        elif chosen is None:
-            lines.append(_value_text(self.workspace, field, value))
+        summary = md(t"**{field.label}**") if chosen is not None and selected else answers.line(field)
         header: list[ScreenNode] = [
-            ui.paragraph(Text.join("\n", lines)).truncate(),
+            ui.paragraph(summary).truncate(),
             *((chosen,) if chosen is not None and selected else ()),
         ]
         if (
@@ -335,6 +332,7 @@ class SectionEditorScreen(Screen[None]):
                 key=f"clear_{field.id}",
             ),
         )
+        searchable = bool(query) or len(options) > _MENU_OPTIONS
         if not options:
             message = (
                 tr(t"draft-options-empty = No matching choices. Clear the search to see all choices.")
@@ -344,15 +342,16 @@ class SectionEditorScreen(Screen[None]):
             return [*header, ui.paragraph(message, key=f"pick_{field.id}"), *([controls] if query else [])]
         multiple = field.value_kind in {ValueKind.STRING_LIST, ValueKind.SHOWCASE_TAG_LIST}
         first = next((option.value for option in options if option.value in selected), None)
+        label = field.label
         return [
             *header,
-            controls,
+            *([controls] if searchable else []),
             ui.choices(
                 *(ui.choice(option.label[:100], key=option.value, description=option.edition) for option in options),
                 on_change=partial(self._select_value, field.id),
                 selection=tuple(selected),
                 key=f"pick_{field.id}",
-                placeholder=tr(t"draft-editor-choose = Choose…"),
+                placeholder=tr(t"draft-editor-choose-field = Choose {label}…"),
                 minimum=1 if field.required and not multiple else 0,
                 maximum=len(set(selected).union(option.value for option in options)) if multiple else 1,
             ).windowed(
@@ -460,8 +459,12 @@ class SectionAnswers:
     def text(self, section: FormSection, *, show_empty: bool = False) -> Text:
         lines = self.lines(section.fields, show_empty=show_empty)
         if not lines:
-            lines = [md_tr(t"draft-editor-section-empty = *Optional. Nothing added yet.*")]
+            lines = [md_tr(t"draft-editor-section-empty = *Empty*")]
         return Text.join("\n", (md(t"**{section.title}**"), *lines))
+
+    def line(self, field: FormField) -> TextLike:
+        """One field as its section editor shows it, including when empty."""
+        return Text.join("\n", self.lines((field,), show_empty=True))
 
     def lines(self, fields: Sequence[FormField], *, show_empty: bool) -> list[TextLike]:
         groups = dimension_groups(fields)

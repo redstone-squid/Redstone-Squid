@@ -13,7 +13,8 @@ Editing never replaces that overview:
   message (SectionEditorScreen) with paged selects. Catalogues can hold more than the 25
   options a select menu allows, which a modal cannot hold.
 - Files open in their own message too (FilesEditorScreen), and Preview opens a message
-  showing the build card other people will see (BuildPreviewScreen).
+  showing the build card other people will see and the records it would take
+  (BuildPreviewScreen).
 
 All of these messages read one DraftWorkspace, so a change made in any of them redraws the
 others. The manifest stores a size as three fields, such as capture_width, capture_height,
@@ -38,6 +39,7 @@ from uuid import UUID
 import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import ensure_account
+from squid.bot.catalogue.build_records import BuildRecords
 from squid.bot.chrome import CHROME
 from squid.bot.edit_controller import EditController
 from squid.bot.frame import Confirmation, ScreenFrame
@@ -47,7 +49,7 @@ from squid.bot.submission.build_card import BuildCard, CardRenderer
 from squid.bot.submission.ui import controls as build_controls
 from squid.bot.submission.ui.draft_tools import DraftSchematics
 from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
-from squid.bot.submission.ui.impact import RecordImpact
+from squid.bot.submission.ui.impact import ImpactScreen
 from squid.bot.submission.ui.sections import (
     DETAIL_SESSION,
     DIMENSION_GROUPS,
@@ -89,8 +91,18 @@ from squid_i18n import NUMBER, Text, md_tr
 from squid_reactivity.topics import Topic
 from squid_reactivity.transactions import Transaction
 from squid_ui.content.text import TextLike, md
-from squid_ui.ext.discord import PressEvent, Request, ResponseSpec, Screen, ScreenNode, SessionKey, SessionSpec
+from squid_ui.ext.discord import (
+    PressEvent,
+    Request,
+    ResponseSpec,
+    Screen,
+    ScreenNode,
+    ScreenResultEvent,
+    SessionKey,
+    SessionSpec,
+)
 from squid_ui.ext.discord.modal import FileField
+from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
@@ -129,6 +141,8 @@ class Phase(Enum):
 
 
 EDITABLE_PHASES = frozenset({Phase.EDITING, Phase.WAITING_FOR_FILES, Phase.NEEDS_CHANGES})
+RECORD_CATEGORIES = frozenset({"door", "extender", "entrance", "utility"})
+"""Build kinds that can hold records, so their preview includes record impact."""
 _PROCESSING_REASONS = frozenset(
     {SubmissionAttentionReason.SCHEMATIC_PROCESSING, SubmissionAttentionReason.MEDIA_PROCESSING}
 )
@@ -262,8 +276,8 @@ class DraftWorkspace(ui.Reactive):
     def editable(self) -> bool:
         return self.loaded and self.phase in EDITABLE_PHASES
 
-    def history_controls(self) -> tuple[ScreenNode, ...]:
-        return self.edits.controls()
+    def history_actions(self) -> tuple[ui.semantic.Action[Request], ...]:
+        return self.edits.actions()
 
     @property
     def phase(self) -> Phase:
@@ -671,10 +685,9 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
     def __init__(self, workspace: DraftWorkspace) -> None:
         self.session_id: UUID | None = None
         super().__init__(workspace)
-        self.contribute(draft.checks, self._proof_checks)
+        self.contribute(draft.checks, self._date_checks)
         self.contribute(draft.checks, self._door_checks)
-        self.impact = partial(RecordImpact, self.open_tool, self._record_preview)
-        self.install(partial(DraftSchematics, workspace), self.impact)
+        self.install(partial(DraftSchematics, workspace))
 
     @property
     @override
@@ -782,7 +795,10 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 ),
             )
         phase = ws.phase
-        children: list[Any] = [_header(ws, phase, self.mention), ui.divider().keep_with_next()]
+        children: list[Any] = [_header(ws, phase, self.mention)]
+        if phase in EDITABLE_PHASES:
+            children.append(ui.note(self._tips()))
+        children.append(ui.divider().keep_with_next())
         children.extend(self._overview(phase) if phase in EDITABLE_PHASES else self._summary(phase))
         accent = {
             Phase.EDITING: ui.AccentRole.BRAND,
@@ -792,26 +808,41 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             Phase.DONE: ui.Tone.SUCCESS,
             Phase.EXPIRED: ui.Tone.DANGER,
         }[phase]
-        return (ui.section(*children, accent=accent), *ws.edits.controls())
+        history = ws.edits.controls() if phase in EDITABLE_PHASES else ws.edits.refresh_controls()
+        return (ui.section(*children, accent=accent), *history)
 
-    def _proof_checks(self) -> Iterator[TextLike]:
+    def _tips(self) -> Text:
+        """How the draft is kept, and the /add shortcut when this editor takes it."""
         ws = self.workspace
-        if not ws.attachments and not ws.answers.get("links") and not ws.draft.source_messages:
-            yield tr(t"draft-check-proof = Add a video, screenshot or schematic so reviewers can verify the build.")
-        if ws.answers.get("completion_date") and not ws.answers.get("completion_evidence"):
+        if ws.phase is Phase.EDITING and ws.draft.expires_at is not None:
+            drafts = self.mention("build drafts")
+            expires = ws.draft.expires_at.to_stdlib()
+            kept = md_tr(t"draft-editor-kept-until = Saved as you go. Reopen it with {drafts} until {expires}.")
+        else:
+            kept = tr(t"draft-editor-kept = Saved as you go.")
+        if not (self.takes_additions and (fields := self.additions.fields())):
+            return kept
+        add = self.mention("add")
+        names = Text.join(", ", (field.label for field in fields))
+        return Text.join(" ", (kept, md_tr(t"draft-editor-add-hint = Use {add} for {names}.")))
+
+    def _date_checks(self) -> Iterator[TextLike]:
+        answers = self.workspace.answers
+        if answers.get("completion_date") and not answers.get("completion_evidence"):
             yield tr(t"draft-check-date = Add a source for the completion date.")
 
     def _door_checks(self) -> Iterator[TextLike]:
+        """Flag a size entered too roughly to rank for smallest records."""
         answers = self.workspace.answers
         if self.workspace.category != "door" or answers.get("door_expansion"):
             return
         dimensions = [answers.get(field) for field in ("capture_width", "capture_height", "capture_depth")]
+        if dimensions == [None, None, None]:
+            return
         if (answers.get("dimensions_approximate") or None in dimensions) and (
             not answers.get("reported_volume") or answers.get("reported_volume_approximate")
         ):
-            yield tr(
-                t"draft-check-volume = For a smallest record, choose Measure volume under Door type and size or provide an exact volume."
-            )
+            yield tr(t"draft-check-volume = Smallest records need an exact size or volume.")
 
     def _overview(self, phase: Phase) -> list[Any]:
         """Page through draft sections while keeping submission actions visible."""
@@ -865,12 +896,11 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         owner_submits = ws.role is DraftRole.EDITOR
         if missing:
             count = sum(missing.values())
-            section = next(section.title for section in ws.sections if section.id in missing)
-            footer = md_tr(
+            footer = tr(
                 t"""
-                draft-editor-required-next = {{ {NUMBER(count)} ->
-                    [one] One required field is empty. Choose **Edit** under **{section}**.
-                   *[other] {NUMBER(count)} required fields are empty. Choose **Edit** under **{section}**.
+                draft-editor-required-empty = {{ {NUMBER(count)} ->
+                    [one] One required field is empty.
+                   *[other] {NUMBER(count)} required fields are empty.
                 }}
                 """,
             )
@@ -898,7 +928,6 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                         available=not missing,
                     ),
                     preview,
-                    ws.category in {"door", "extender", "entrance", "utility"} and ui.use(self.impact).action,
                     ws.draft.edit_source is None
                     and ui.action(
                         tr(t"draft-editor-editors = Editors"), sd.on_press(self._open_editors), key="editors"
@@ -958,7 +987,8 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         return await (await ws.application()).record_previews.draft(ws.draft.snapshot.id)
 
     async def _preview(self, event: PressEvent) -> None:
-        await self.open_tool(event, BuildPreviewScreen(self.workspace))
+        records = self.workspace.category in RECORD_CATEGORIES
+        await self.open_tool(event, BuildPreviewScreen(self.workspace, self._record_preview if records else None))
 
     async def _open_editors(self, event: PressEvent) -> None:
         screen = DraftEditorsScreen(self.workspace)
@@ -1029,10 +1059,11 @@ class FilesEditorScreen(Screen[None]):
                 done_row(
                     self._done,
                     ui.action(tr(t"draft-editor-add-files = Add files"), self._add_files, key="add_files"),
+                    *ws.history_actions(),
                 ),
             )
         )
-        return (ui.section(*children, accent=ui.AccentRole.BRAND), *self.workspace.edits.controls())
+        return (ui.section(*children, accent=ui.AccentRole.BRAND),)
 
     def _file_actions(self, selected: SuppliedAttachment, schematic_count: int) -> ScreenNode:
         return ui.actions(
@@ -1224,14 +1255,26 @@ class BuildPreviewScreen(Screen[None]):
 
     The card is drawn by the same renderer as posted builds, from preview_build, and redraws
     whenever the draft changes. Images and schematics are not shown: they attach to the build
-    only when it is created.
+    only when it is created. Below the card, a few lines say which records the build would
+    take, with a button for the full comparison.
     """
 
-    policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, session=SessionSpec("draft-preview"))
+    policy = ResponseSpec(
+        audience="personal", timeout=600, live_updates=True, session=SessionSpec("draft-preview"), max_messages=2
+    )
+    IMPACT_LINES = 5
 
-    def __init__(self, workspace: DraftWorkspace) -> None:
+    def __init__(
+        self, workspace: DraftWorkspace, records: Callable[[], Awaitable[RecordPreview]] | None = None
+    ) -> None:
+        """`records` previews the draft's records; leave it out for a build kind without records."""
         self.session_id: UUID | None = None
         self.workspace = workspace
+        self.records = records
+
+    @ui.resource
+    async def impact(self) -> BuildRecords | None:
+        return None if self.records is None else BuildRecords(await self.records())
 
     @ui.resource
     async def card(self) -> ScreenNode | None:
@@ -1249,29 +1292,54 @@ class BuildPreviewScreen(Screen[None]):
         return ws.render_card(build.copy_for_edit(source_messages=ws.draft.source_messages))
 
     @override
-    def render(self) -> tuple[ScreenNode, ...]:
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Any], ...]:
         intro = ui.paragraph(
             md_tr(
                 t"draft-editor-preview-intro = **Preview** · This is the card others will see once you submit. "
                 t"It updates as you edit; images and schematics appear after submission.",
             )
         )
+        return (intro, *self._card(), *self._impact())
+
+    def _card(self) -> tuple[ScreenNode, ...]:
         latest = self.card.latest_ready
         if isinstance(self.card.status, ui.resources.Failed):
             if latest is not None and latest.value is not None:
                 return (
-                    intro,
                     ui.note(
                         tr(t"draft-editor-preview-stale = Could not refresh the preview. Showing the previous card.")
                     ),
                     latest.value,
                 )
-            return (intro, ui.paragraph(tr(t"draft-editor-preview-failed = The preview could not be drawn.")))
+            return (ui.paragraph(tr(t"draft-editor-preview-failed = The preview could not be drawn.")),)
         if latest is None:
-            return (intro, ui.status(tr(t"draft-editor-preview-loading = Drawing the preview…")))
+            return (ui.status(tr(t"draft-editor-preview-loading = Drawing the preview…")),)
         if latest.value is None:
-            return (intro, ui.note(tr(t"draft-editor-preview-empty = No preview is available yet.")))
-        return (intro, latest.value)
+            return (ui.note(tr(t"draft-editor-preview-empty = No preview is available yet.")),)
+        return (latest.value,)
+
+    def _impact(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+        if self.records is None:
+            return ()
+        heading = ui.heading(tr(t"record-impact-heading = If approved"), level=3)
+        match self.impact.status:
+            case ui.resources.Ready(value=BuildRecords() as records):
+                summary = (heading, *records.summary(self.IMPACT_LINES))
+                if not records.records:
+                    return summary
+                details = ui.action(tr(t"draft-preview-records = Record details"), self._details, key="records")
+                return (*summary, ui.action_row(details))
+            case ui.resources.Failed():
+                return (heading, ui.note(tr(t"record-impact-failed = Could not compare records. Reopen to retry.")))
+            case _:
+                return (heading, ui.status(tr(t"record-impact-loading = Comparing records…")))
+
+    async def _details(self, event: PressEvent) -> None:
+        if self.records is not None:
+            await self.open_child(event, ImpactScreen(self.records), on_result=self._details_closed)
+
+    async def _details_closed(self, event: ScreenResultEvent[None]) -> None:
+        """The comparison is read-only."""
 
 
 # Text shared by the panel and its editor messages
@@ -1281,7 +1349,7 @@ _WORKING = ui.Role("draft.working", base=ui.Tone.INFO, marker="⏳ ")
 
 
 def _header(ws: DraftWorkspace, phase: Phase, mention: Callable[[str], Text]) -> Any:
-    """Title, a sentence about the current phase, and any problems to fix."""
+    """Title, a sentence about the current phase unless still editing, and any problems to fix."""
     category = ws.manifest.category(ws.category).label
     match phase:
         case Phase.CREATING:
@@ -1292,21 +1360,10 @@ def _header(ws: DraftWorkspace, phase: Phase, mention: Callable[[str], Text]) ->
             title = md_tr(t"draft-editor-title-expired = ## Draft expired · {category}")
         case _:
             title = md_tr(t"draft-editor-title-editing = ## Build draft · {category}")
+    status: TextLike | None
     match phase:
-        case Phase.EDITING if ws.draft.expires_at is not None:
-            expires = ws.draft.expires_at.to_stdlib()
-            drafts = mention("build drafts")
-            status = md_tr(
-                t"""
-                draft-editor-status-editing =
-                    Your answers are saved as you go.
-                    -# Reopen this draft with {drafts} until {expires}.
-                """,
-            )
         case Phase.EDITING:
-            status = md_tr(
-                t"draft-editor-status-editing-kept = Your answers are saved as you go.",
-            )
+            status = None
         case Phase.WAITING_FOR_FILES:
             status = md_tr(
                 t"draft-editor-status-waiting = **Submitted. Waiting for your files to finish processing.** "
@@ -1345,7 +1402,9 @@ def _header(ws: DraftWorkspace, phase: Phase, mention: Callable[[str], Text]) ->
         Phase.NEEDS_CHANGES: ui.Tone.WARNING.status_marker,
         Phase.DONE: ui.Tone.SUCCESS.status_marker,
     }.get(phase, "")
-    lines: list[TextLike] = [title, Text(t"{marker}{status}")]
+    lines: list[TextLike] = [title]
+    if status is not None:
+        lines.append(Text(t"{marker}{status}"))
     if predecessor := ws.draft.predecessor_id:
         note = ws.draft.iteration_note or ""
         lines.append(md_tr(t"variation-draft = Based on #{predecessor!s} · {note}"))

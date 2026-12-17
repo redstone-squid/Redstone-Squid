@@ -25,7 +25,7 @@ from uuid import UUID
 import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.edit_controller import EditController
-from squid.bot.edit_history import history_controls
+from squid.bot.edit_history import history_actions, history_controls
 from squid.bot.submission.build_card import CardRenderer
 from squid.bot.submission.ui.additions import Addition
 from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
@@ -170,8 +170,8 @@ class BuildEditWorkspace(ui.Reactive):
     def editable(self) -> bool:
         return True
 
-    def history_controls(self) -> tuple[ScreenNode, ...]:
-        return history_controls(self.history)
+    def history_actions(self) -> tuple[ui.semantic.Action[Request], ...]:
+        return history_actions(self.history)
 
     async def load_options(self, fields: Iterable[FormField]) -> None:
         sources = {field.option_source for field in fields if field.option_source is not None}
@@ -392,8 +392,12 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         nodes.append(
             ui.section(*children, accent=ui.Tone.WARNING if self.conflict or ws.notice else ui.AccentRole.BRAND)
         )
-        nodes.extend(ws.history_controls())
-        if self.controller.refresh_failed or (not has_changes and not ws.history.can_redo):
+        # Staged edits own Undo until they are saved; then Undo reverses saved edits.
+        # A failed refresh can leave both kinds to reverse, so both rows show.
+        saved = self.controller.refresh_failed or (not has_changes and not ws.history.can_redo)
+        if not saved or ws.history.can_undo:
+            nodes.extend(history_controls(ws.history))
+        if saved:
             nodes.extend(self.controller.controls())
         return nodes
 

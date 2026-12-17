@@ -54,7 +54,6 @@ async def test_submit_panel_infers_missing_values_without_overwriting_command_op
     assert "Possible duplicate" in summary
     assert "#17" in summary
     assert "non-air blocks" in summary
-    assert "Check record impact" in labels(overview)
     assert "Infer from schematic" in labels(overview)
     with transaction() as tx:
         await editor.workspace.infer_schematic(tx)

@@ -2590,8 +2590,6 @@ credits-role = Contribution
 
 credits-select = Select a name or public profile
 
-credits-title = Credits
-
 daily-empty = No approved builds yet.
 
 diagnostics-abandoned-job-note = This job was abandoned; nothing will retry it.
@@ -2688,17 +2686,17 @@ draft-check-duplicates = Possible duplicate · compare the schematic with { $mat
 
 draft-check-failed = Schematic checks unavailable.
 
-draft-check-proof = Add a video, screenshot or schematic so reviewers can verify the build.
-
 draft-check-size = Build dimensions differ. Check the selection and axis order.
 
-draft-check-volume = For a smallest record, choose Measure volume under Door type and size or provide an exact volume.
+draft-check-volume = Smallest records need an exact size or volume.
 
 draft-editor-add-files = Add files
 
+draft-editor-add-hint = Use { $add } for { $names }.
+
 draft-editor-build-size = Build dimensions
 
-draft-editor-choose = Choose…
+draft-editor-choose-field = Choose { $label }…
 
 draft-editor-choose-file = Choose a file to manage…
 
@@ -2768,6 +2766,10 @@ draft-editor-issue-sponsor = The Minecraft server credited for this build is no 
 
 draft-editor-issue-target-rejected = The build could not be created from these answers. Review the answers before resubmitting.
 
+draft-editor-kept = Saved as you go.
+
+draft-editor-kept-until = Saved as you go. Reopen it with { $drafts } until { $expires }.
+
 draft-editor-load-failed = Could not load your draft.
 
 draft-editor-main-schematic = Use as main schematic
@@ -2778,8 +2780,6 @@ draft-editor-no = No
 
 draft-editor-not-set = *Not set*
 
-draft-editor-nothing-chosen = *Nothing chosen yet.*
-
 draft-editor-one-per-line = One per line
 
 draft-editor-opening-size = Opening size
@@ -2787,8 +2787,6 @@ draft-editor-opening-size = Opening size
 draft-editor-owner-submits = Ready. Only the draft's owner can submit it.
 
 draft-editor-picker-other-pages = Choices on other pages are kept.
-
-draft-editor-picker-required = **{ $label }** · Required
 
 draft-editor-preview = Preview
 
@@ -2842,17 +2840,17 @@ draft-editor-replacement-label = New file
 
 draft-editor-required = *Required*
 
-draft-editor-required-next =
+draft-editor-required-empty =
     { NUMBER($count) ->
-        [one] One required field is empty. Choose **Edit** under **{ $section }**.
-       *[other] { NUMBER($count) } required fields are empty. Choose **Edit** under **{ $section }**.
+        [one] One required field is empty.
+       *[other] { NUMBER($count) } required fields are empty.
     }
 
 draft-editor-retry = Submit again after resolving the problems above.
 
 draft-editor-retry-owner = Ask the owner to resubmit after the problems above are resolved.
 
-draft-editor-section-empty = *Optional. Nothing added yet.*
+draft-editor-section-empty = *Empty*
 
 draft-editor-section-gone = This section is no longer part of the form.
 
@@ -2865,12 +2863,6 @@ draft-editor-status-creating = Creating your build. This usually takes under a m
 draft-editor-status-done = Your build was saved as **#{ $build_id }** and is now pending review. You can still edit it while it waits.
 
 draft-editor-status-done-unknown = Your build was saved and is now pending review.
-
-draft-editor-status-editing =
-    Your answers are saved as you go.
-    -# Reopen this draft with { $drafts } until { $expires }.
-
-draft-editor-status-editing-kept = Your answers are saved as you go.
 
 draft-editor-status-expired = This draft expired before it was submitted. Start a new one with { $submit }; your answers are listed below for reference.
 
@@ -2957,6 +2949,8 @@ draft-options-remove-server = Remove server
 draft-options-search = Search choices
 
 draft-options-unavailable = No choices are available.
+
+draft-preview-records = Record details
 
 draft-recovery-community = Open community Discord
 
