@@ -10,6 +10,7 @@ from discord import app_commands
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.creator_page import CreatorPage
 from squid.bot.accounts.workspace import AccountWorkspace
+from squid.bot.actors import user_install_only
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.navigation.screen_input import ADD, COMPARE, deliver
 from squid.bot.settings.personal import PersonalSettings, open_server_settings
@@ -45,7 +46,8 @@ _SERVER_SETTINGS = (tr(t"open-server-settings = Server settings"), open_server_s
 async def destination_choices(interaction: BotInteraction, current: str) -> list[app_commands.Choice[str]]:
     """Main screens matching `current`, then builds and creators by name."""
     localization = (await sd.request(interaction)).localization
-    destinations = (*_DESTINATIONS, _SERVER_SETTINGS) if interaction.guild_id is not None else _DESTINATIONS
+    in_server = interaction.guild_id is not None and not user_install_only(interaction)
+    destinations = (*_DESTINATIONS, _SERVER_SETTINGS) if in_server else _DESTINATIONS
     candidates = [
         Candidate.create(address, resolve_text(label, localization).plain()) for label, address in destinations
     ]
@@ -69,6 +71,8 @@ async def destination_choices(interaction: BotInteraction, current: str) -> list
 
 
 class NavigationCommands(Cog):
+    @app_commands.allowed_installs(guilds=True, users=True)
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=tr(t"command-open-name = open"),
         description=tr(t"command-open-help = Open a screen, such as your drafts or a build by name."),

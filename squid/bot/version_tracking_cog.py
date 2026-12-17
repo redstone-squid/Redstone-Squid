@@ -7,6 +7,7 @@ import discord
 import squid_ui as ui
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as widgets
+from squid.bot.actors import user_install_only
 from squid.bot.i18n import localization_for, resolve_locale
 from squid.bot.ui import render_payload, text_node, tr
 from squid.bot.utils.permissions import Grants, requires_grant
@@ -99,12 +100,15 @@ class VersionTracker[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="Version
     def __init__(self, bot: BotT):
         super().__init__(bot)
 
+    @discord.app_commands.allowed_installs(guilds=True, users=True)
+    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=to_locale_str(tr(t"command-versions-name = versions")),
         description=to_locale_str(tr(t"command-versions-help = Browse recognized Minecraft versions")),
     )
     async def versions(self, request: Request[Self, BotT]) -> VersionScreen:
         """Open the paged version catalogue."""
+        await request.defer("private" if user_install_only(request.interaction) else "public")
         return VersionScreen(self.bot, grants=await Grants.load(request, VERSION_ENTRY_CREATE))
 
     @Cog.listener(name="on_message")

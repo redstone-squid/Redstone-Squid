@@ -13,6 +13,7 @@ from discord.ext.commands import Greedy
 from pydantic import ValidationError
 
 import squid_ui.ext.discord as sd
+from squid.bot.actors import user_install_only
 from squid.bot.reactions import ReactionEvent, ReactionFilter, reaction_handler
 from squid.bot.tags_view import TagsScreen
 from squid.bot.ui import link_node, text_node
@@ -49,12 +50,15 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         self._paste_lock = asyncio.Lock()
         self._archive_header_pattern = re.compile(r"^<@!?(\d+)>.*wrote:")
 
+    @app_commands.allowed_installs(guilds=True, users=True)
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=tr(t"command-tags-name = tags"),
         description=tr(t"command-tags-help = Browse, propose, and moderate build tags"),
     )
     async def tags_workspace(self, request: Request[Self, BotT]) -> TagsScreen:
         """Open the tag library, with the moderation and alias tabs the user's grants allow."""
+        await request.defer("private" if user_install_only(request.interaction) else "public")
         nodes = (
             TAG_PROPOSAL_LIST,
             TAG_PROPOSAL_APPROVE,
