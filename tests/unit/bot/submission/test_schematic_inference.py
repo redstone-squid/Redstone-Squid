@@ -1,4 +1,4 @@
-"""The /build submit workspace can infer empty fields from its main schematic."""
+"""The /submit workspace can infer empty fields from its main schematic."""
 
 from dataclasses import replace
 from typing import cast

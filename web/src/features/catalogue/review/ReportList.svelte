@@ -70,7 +70,7 @@
             <ListItem title={report.note ?? m.reportsNoDetails()} description={detail(report)} />
           {/each}
         </List>
-        {#if group.kind === "wrong_category"}<Text>{m.reportsCategoryHint()}</Text>{/if}
+        {#if group.kind === "wrong_category"}<Text>{m.reportsCategoryHintPage()}</Text>{/if}
         <form method="post">
           <input type="hidden" name={field} value={id} />
           <input type="hidden" name="kind" value={group.kind} />

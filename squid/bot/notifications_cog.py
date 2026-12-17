@@ -146,7 +146,7 @@ def render_delivery(
             build_id = message.build.id
             lines.append(
                 md_tr(
-                    t"notifications-open-in-discord = Open it in Discord with `/build browse id:{build_id!s}`."
+                    t"notifications-open-in-discord-build = Open it in Discord with `/build id:{build_id!s}`."
                 ).resolve()
             )
         notifications = mention("notifications")

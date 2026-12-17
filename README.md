@@ -1,7 +1,7 @@
 # Redstone Squid
 
 Find Minecraft redstone builds, submit a design for review, or see which builds
-hold a record. In Discord, try `/build browse`, `/build submit` or `/records`.
+hold a record. In Discord, try `/build`, `/submit` or `/records`.
 
 [Invite the bot](https://discord.com/oauth2/authorize?client_id=528946065668308992&scope=bot&permissions=8)
 · [Using the bot](docs/public/use-the-bot.md)

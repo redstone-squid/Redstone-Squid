@@ -2,7 +2,7 @@
 
 import asyncio
 from enum import StrEnum
-from typing import TYPE_CHECKING, Literal, Self, override
+from typing import TYPE_CHECKING, Self, override
 
 import discord
 from discord.ext import commands
@@ -24,7 +24,6 @@ from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.form import open_submission_form, start_variation
 from squid.bot.submission.message_intake import BuildMessageIntake
 from squid.bot.submission.ui.attachment_review import (
-    AttachmentReview,
     review_attachments,
     warn_if_attachment_archive_unavailable,
 )
@@ -41,7 +40,7 @@ from squid.core.builds.domain import DoorOrientationLiteral
 from squid.core.builds.domain.models import BuildCategoryLiteral
 from squid.core.search.domain import SearchMode
 from squid_i18n import md_tr, tr
-from squid_ui.ext.discord import Choice, Cog, CommandResult, Group, Option, Request
+from squid_ui.ext.discord import Choice, Cog, CommandResult, Option, Request
 
 if TYPE_CHECKING:
     import squid.bot.app
@@ -70,13 +69,6 @@ class SearchModeChoice(StrEnum):
 
 class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     """Own build search, browsing, editing, submission, and indexing reminders."""
-
-    # Declare the group and its members together so reloading this module creates
-    # a fresh command tree instead of mutating a group owned by an imported base.
-    build_group = Group(
-        name=to_locale_str(tr(t"command-build-name = build")),
-        description=to_locale_str(tr(t"command-build-help = Browse and submit redstone builds")),
-    )
 
     def __init__(self, bot: BotT):
         super().__init__(bot)
@@ -204,8 +196,8 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             return ui.status(tr(t"daily-empty = No approved builds yet."))
         return await BuildBrowseScreen.open_detail(request, build_id=build_id)
 
-    @build_group.command(
-        name=tr(t"command-build-saved-name = saved"),
+    @sd.command(
+        name=tr(t"command-saved-name = saved"),
         description=tr(t"command-build-saved-help = Open bookmarks or a collection"),
         options={
             "collection": Option(
@@ -218,16 +210,8 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     async def saved_builds(self, request: Request[Self, BotT], collection: str | None = None) -> LibraryScreen:
         return await LibraryScreen.open(request, collection=collection)
 
-    @build_group.command(
-        name=tr(t"command-build-issues-name = issues"),
-        description=tr(t"command-build-issues-help = Review unresolved build attachments"),
-        defer="private",
-    )
-    async def attachment_issues(self, request: Request[Self, BotT]) -> AttachmentReview:
-        return await AttachmentReview.open(request)
-
-    @build_group.command(
-        name=tr(t"command-build-browse-name = browse"),
+    @sd.command(
+        name=tr(t"command-build-name = build"),
         description=tr(t"command-build-browse-help = Browse builds and the records they hold."),
         options={
             "private": Option(
@@ -325,8 +309,8 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         await request.defer("public")
         await request.respond(await open_search(request, query=trimmed_content), audience="public")
 
-    @build_group.command(
-        name=tr(t"command-build-submit-name = submit"),
+    @sd.command(
+        name=tr(t"command-submit-name = submit"),
         defer="private",
         description=tr(
             t"command-build-submit-help = Submit a build. Every option is optional; fill in the rest in the form that opens."
@@ -457,94 +441,6 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         )
         if form is not None:
             await request.respond(form)
-
-    @build_group.command(
-        name=tr(t"command-build-reports-name = reports"),
-        description=tr(t"command-build-reports-help = Work through members' reports about published builds."),
-        defer="private",
-    )
-    async def reports(self, request: Request[Self, BotT]) -> ReportInboxScreen:
-        """Open the report inbox at the oldest open report."""
-        return await ReportInboxScreen.open(request)
-
-    @build_group.command(
-        name=tr(t"command-build-category-name = change-category"),
-        description=tr(t"command-build-category-help = Change the kind of a saved build."),
-        defer="private",
-        options={
-            "build_id": Option(
-                name=tr(t"command-build-browse-build-id-name = id"),
-                description=tr(t"command-build-category-id = Build whose kind you want to change."),
-                autocomplete=suggests("builds"),
-            ),
-        },
-    )
-    async def change_category(self, request: Request[Self, BotT], build_id: int) -> BuildCategoryEditor:
-        """Open a private moderator preview for a category change."""
-        return await BuildCategoryEditor.open(request, build_id=build_id)
-
-    @build_group.command(
-        name=tr(t"command-build-report-compatibility-name = report-compatibility"),
-        description=tr(
-            t"command-build-report-compatibility-help = Record whether a build works on a Minecraft release."
-        ),
-        defer="private",
-        options={
-            "build_id": Option(
-                name=tr(t"command-build-browse-build-id-name = id"),
-                description=tr(t"command-build-report-compatibility-build = Build to report on."),
-                autocomplete=suggests("builds"),
-            ),
-            "version": Option(
-                name=tr(t"command-build-report-compatibility-version-name = version"),
-                description=tr(t"command-build-report-compatibility-version = Exact Minecraft release."),
-                autocomplete=suggests("approved_source_versions"),
-            ),
-            "result": Option(
-                name=tr(t"command-build-report-compatibility-result-name = result"),
-                description=tr(t"command-build-report-compatibility-result = Whether the build works on that release."),
-                choices=[
-                    Choice("works", tr(t"build-compatibility-works = Works")),
-                    Choice("fails", tr(t"build-compatibility-fails = Does not work")),
-                ],
-            ),
-        },
-    )
-    async def report_compatibility(
-        self, request: Request[Self, BotT], build_id: int, version: str, result: Literal["works", "fails"]
-    ) -> None:
-        actor = await request.client.actors.resolve(request, refresh=True)
-        counted = await request.client.application_for(actor).build_compatibility.report(
-            build_id, version, compatible=result == "works"
-        )
-        if counted:
-            await request.respond(ui.status(tr(t"build-compatibility-report-saved = Compatibility report saved.")))
-        else:
-            await request.respond(
-                ui.status(
-                    tr(
-                        t"build-compatibility-report-pending = Thanks! Your result shows once a maintainer "
-                        t"or moderator confirms it."
-                    )
-                )
-            )
-
-    @build_group.command(
-        name=tr(t"command-build-drafts-name = drafts"),
-        defer="private",
-        description=tr(t"command-build-drafts-help = Reopen saved drafts, or browse the staff correction inbox."),
-        options={
-            "inbox": Option(
-                name=tr(t"command-build-drafts-inbox-name = inbox"),
-                description=tr(
-                    t"command-build-drafts-inbox-help = Show drafts waiting for staff correction instead of your own."
-                ),
-            )
-        },
-    )
-    async def saved_drafts(self, request: Request[Self, BotT], *, inbox: bool = False) -> CommandResult:
-        """Reopen saved drafts, or browse the staff correction inbox."""
-        return await SavedDraftsScreen.open_drafts(request, inbox=inbox)
 
 
 async def setup(bot: squid.bot.app.RedstoneSquid) -> None:

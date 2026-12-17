@@ -28,7 +28,7 @@ async def submission() -> AsyncGenerator[tuple[simcord.Env, simcord.MemberActor,
         submission_intake=Intake(),
         submission_inference=EmptyInference(),
     )
-    async with command_environment(EXTENSION, application=application) as (_, env):
+    async with command_environment(EXTENSION, "squid.bot.navigation.cog", application=application) as (_, env):
         author = env.guild.add_member(env.create_user("author"))
         accounts.seed_account(author.id, account_id=7, consent=PrivacyNoticeReceipt.grant_current())
         yield env, author, drafts, accounts
@@ -41,11 +41,11 @@ async def test_submit_a_named_door_and_find_it_in_private_drafts() -> None:
         # The other member has a consented account but owns no drafts.
         accounts.seed_account(other.id, account_id=9, consent=PrivacyNoticeReceipt.grant_current())
 
-        submitted = await author.slash(channel, "build submit", name="Aurora", opening_size="2x2")
+        submitted = await author.slash(channel, "submit", name="Aurora", opening_size="2x2")
         assert submitted.response is not None
         assert submitted.response.ephemeral
 
-        listed = await author.slash(channel, "build drafts")
+        listed = await author.slash(channel, "open", address="/drafts")
         assert listed.response is not None
         assert listed.response.ephemeral
         assert any("Aurora" in line and "In progress" in line for line in displayed_text(listed.response.message))
@@ -55,7 +55,7 @@ async def test_submit_a_named_door_and_find_it_in_private_drafts() -> None:
         assert reopened.response.ephemeral
         assert any("Build draft" in line for line in displayed_text(reopened.response.message))
 
-        other_drafts = await other.slash(channel, "build drafts")
+        other_drafts = await other.slash(channel, "open", address="/drafts")
         assert other_drafts.response is not None
         assert other_drafts.response.ephemeral
         assert any("You have no drafts in progress" in line for line in displayed_text(other_drafts.response.message))

@@ -110,7 +110,7 @@ router = AppRoutes()
 
 
 MAX_FILES_PER_UPLOAD = 4
-"""Files accepted by one Add files modal, matching the four file options of /build submit."""
+"""Files accepted by one Add files modal, matching the four file options of /submit."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -812,9 +812,11 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         """How the draft is kept, and the /add shortcut."""
         ws = self.workspace
         if ws.phase is Phase.EDITING and ws.draft.expires_at is not None:
-            drafts = self.mention("build drafts")
+            account = self.mention("account")
             expires = ws.draft.expires_at.to_stdlib()
-            kept = md_tr(t"draft-editor-kept-until = Saved as you go. Reopen it with {drafts} until {expires}.")
+            kept = md_tr(
+                t"draft-editor-kept-until-account = Saved as you go. Reopen it from {account} until {expires}."
+            )
         else:
             kept = tr(t"draft-editor-kept = Saved as you go.")
         hint = self.add_hint()
@@ -1358,7 +1360,7 @@ def _header(ws: DraftWorkspace, phase: Phase, mention: Callable[[str], Text]) ->
                 else tr(t"draft-editor-status-done-unknown = Your build was saved and is now pending review.")
             )
         case Phase.EXPIRED:
-            submit = mention("build submit")
+            submit = mention("submit")
             status = md_tr(
                 t"draft-editor-status-expired = This draft expired before it was submitted. "
                 t"Start a new one with {submit}; your answers are listed below for reference.",
@@ -1504,10 +1506,10 @@ def _issue_text(issue: SubmissionAttentionIssue, labels: Mapping[str, str], ment
         return Text(t"{label}: {problem_text(issue.reason)}")
     match issue.reason:
         case SubmissionAttentionReason.SCHEMA_UNSUPPORTED:
-            drafts = mention("build drafts")
+            account = mention("account")
             return md_tr(
-                t"draft-editor-issue-schema-unsupported = This draft uses an old version of the form. "
-                t"Choose Get help in {drafts}.",
+                t"draft-editor-issue-schema-unsupported-account = This draft uses an old version of the form. "
+                t"Open your drafts from {account} and choose Get help.",
             )
         case SubmissionAttentionReason.SCHEMATIC_REQUIRED:
             return md_tr(t"draft-editor-issue-schematic-required = Add a schematic under **Files**.")

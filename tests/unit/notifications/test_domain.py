@@ -74,7 +74,7 @@ def test_staff_submission_delivery_uses_pending_review_command_not_public_link()
     rendered = render_delivery(delivery, "https://example.test")
 
     assert rendered == (
-        "Build #42 is awaiting staff review.\nOpen it in Discord with `/build browse id:42`.\n\n"
+        "Build #42 is awaiting staff review.\nOpen it in Discord with `/build id:42`.\n\n"
         "View your inbox and manage updates with `/notifications`."
     )
 

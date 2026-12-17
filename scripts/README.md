@@ -103,7 +103,7 @@ Rust extensions. The wrapper also supplies Nucleation's feature and CMake settin
 
 ## Reviewing deferred attachments
 
-Staff with build edit permission can open `/build issues` or **Review attachments**
+Staff with build edit permission can use the **Media issues** tab of `/review` or **Review attachments**
 on a confirmed build card. Preview the original and check the source messages. Use
 **Other candidate** to inspect another build that shares the attachment. Excluding
 requires a reason. Reopening the last decision restores its warning and removes any

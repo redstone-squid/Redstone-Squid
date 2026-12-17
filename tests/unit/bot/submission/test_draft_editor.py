@@ -1,4 +1,4 @@
-"""The private draft panel behind /build submit and /build drafts.
+"""The private draft panel behind /submit and the saved drafts list.
 
 The panel uses the draft's pinned form schema, saves answers against the revision the submitter
 was looking at, and shows each stage of the submission lifecycle. Section editors, the files

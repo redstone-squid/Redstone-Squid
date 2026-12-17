@@ -16,7 +16,7 @@ class SubmissionStatusRenderer(PostRenderer):
     """Request no source-channel posts, removing legacy ones on reconciliation.
 
     Keep this renderer registered so queued updates can remove the bot's old
-    status messages. Staff review remains available through `/build drafts`.
+    status messages. Staff review remains available from `/review`.
     """
 
     resource_kind: ResourceKind = "inference_run"

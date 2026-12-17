@@ -72,7 +72,7 @@ async def test_staff_loses_access_to_an_inbox_draft_after_authority_is_revoked()
         submission_intake=Intake(),
         submission_finalization=Finalization(),
     )
-    async with command_environment(EXTENSION, application=application) as (_, env):
+    async with command_environment(EXTENSION, "squid.bot.navigation.cog", application=application) as (_, env):
         guild = env.guild
         role = guild.create_role("Draft editors")
         user = env.create_user("reviewer")
@@ -91,7 +91,7 @@ async def test_staff_loses_access_to_an_inbox_draft_after_authority_is_revoked()
 
         uow.permissions.load_for_subject.side_effect = records
         channel = guild.create_text_channel("submissions")
-        listed = await reviewer.slash(channel, "build drafts", inbox=True)
+        listed = await reviewer.slash(channel, "open", address="/drafts?inbox=true")
         assert listed.response is not None
         assert listed.response.ephemeral
         opened = await reviewer.click(listed.response.message, label="Open")

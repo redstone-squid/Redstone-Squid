@@ -1407,7 +1407,6 @@ reports-belongs-in = 应属于{ $category }
 reports-filed-by = { $reporter }，{ DATETIME($date, dateStyle: "medium") }
 reports-former-member = 已离开的成员
 reports-anonymous = 匿名访客
-reports-category-hint = 在 Discord 中用 /build change-category 更改作品类型，然后将此报告标记为已修正。
 reports-fixed = 标记为已修正
 reports-dismiss = 驳回
 reports-take-down = 下架

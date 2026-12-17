@@ -46,8 +46,10 @@ class VariationScreen(Screen[None, Any, RedstoneSquid]):
     @override
     def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         if self.created:
-            drafts = self.mention("build drafts")
-            return (ui.note(tr(t"variation-created = Draft created. Reopen it with {drafts}.")),)
+            account = self.mention("account")
+            return (
+                ui.note(tr(t"variation-created-account = Draft created. Reopen it from the Builds tab of {account}.")),
+            )
         label = build_label(self.build)
         identifier = self.build.id
         title = tr(t"variation-describe = Describe your changes")

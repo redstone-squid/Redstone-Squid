@@ -113,7 +113,7 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
     def _empty(self, mention: Callable[[str], Text]) -> ui.TextLike:
         if self.inbox:
             return tr(t"build-drafts-inbox-empty = No drafts are waiting for staff correction.")
-        submit = mention("build submit")
+        submit = mention("submit")
         return tr(t"build-drafts-empty = You have no drafts in progress. Start one with {submit}.")
 
     def _list[ItemT](
@@ -176,7 +176,7 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
 
 
 def _draft_line(draft: StoredDraft) -> Text:
-    """Describe a draft in the /build drafts list by category, a name, its state, and last edit."""
+    """Describe a draft in the saved drafts list by category, a name, its state, and last edit."""
     answers = draft.snapshot.answers
     creators = answers.get("creators")
     name = answers.get("display_name") or (", ".join(map(str, creators)) if isinstance(creators, list) else None)

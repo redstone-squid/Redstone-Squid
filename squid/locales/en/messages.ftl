@@ -730,7 +730,7 @@ attachment-review-changed = This build changed. Reopen attachment review.
 
 attachment-review-complete = All attachments on this build have been reviewed.
 
-attachment-review-end = End of the attachment queue. Open { $issues } to start again.
+attachment-review-end-review = End of the attachment queue. Open { $review } to start again.
 
 attachment-review-exclude = Exclude from this build
 
@@ -1538,10 +1538,6 @@ build-category-visible-opening-ticks = Visible opening time (game ticks)
 
 build-compatibility-fails = Does not work
 
-build-compatibility-report-pending = Thanks! Your result shows once a maintainer or moderator confirms it.
-
-build-compatibility-report-saved = Compatibility report saved.
-
 build-compatibility-works = Works
 
 build-creators-heading = Creators of { $title }
@@ -2132,55 +2128,13 @@ command-build-browse-build-id-name = id
 
 command-build-browse-help = Browse builds and the records they hold.
 
-command-build-browse-name = browse
-
-command-build-category-help = Change the kind of a saved build.
-
-command-build-category-id = Build whose kind you want to change.
-
-command-build-category-name = change-category
-
 command-build-collection = collection
 
 command-build-collection-help = Collection link or ID
 
-command-build-drafts-help = Reopen saved drafts, or browse the staff correction inbox.
-
-command-build-drafts-inbox-help = Show drafts waiting for staff correction instead of your own.
-
-command-build-drafts-inbox-name = inbox
-
-command-build-drafts-name = drafts
-
-command-build-help = Browse and submit redstone builds
-
-command-build-issues-help = Review unresolved build attachments
-
-command-build-issues-name = issues
-
 command-build-name = build
 
-command-build-report-compatibility-build = Build to report on.
-
-command-build-report-compatibility-help = Record whether a build works on a Minecraft release.
-
-command-build-report-compatibility-name = report-compatibility
-
-command-build-report-compatibility-result = Whether the build works on that release.
-
-command-build-report-compatibility-result-name = result
-
-command-build-report-compatibility-version = Exact Minecraft release.
-
-command-build-report-compatibility-version-name = version
-
-command-build-reports-help = Work through members' reports about published builds.
-
-command-build-reports-name = reports
-
 command-build-saved-help = Open bookmarks or a collection
-
-command-build-saved-name = saved
 
 command-build-submit-build-size-name = build_dimensions
 
@@ -2219,8 +2173,6 @@ command-build-submit-file-4-name = file_4
 command-build-submit-file-name = file
 
 command-build-submit-help = Submit a build. Every option is optional; fill in the rest in the form that opens.
-
-command-build-submit-name = submit
 
 command-build-submit-name-name = name
 
@@ -2394,6 +2346,8 @@ command-runtime-settings-value-help = New JSON value, such as true or 0.25. Omit
 
 command-runtime-settings-value-name = value
 
+command-saved-name = saved
+
 command-search-choice-mode-keyword = keyword
 
 command-search-choice-mode-smart = smart
@@ -2437,6 +2391,8 @@ command-smallest-query-help = Search text or filters, e.g. observerless 3x3.
 command-starboard-help = Configure this server's starboards
 
 command-starboard-name = starboard
+
+command-submit-name = submit
 
 command-suggestion-help = Suggest improvements to the bot. Your message will be public.
 
@@ -2790,7 +2746,7 @@ draft-editor-issue-permission = You no longer have permission to submit this dra
 
 draft-editor-issue-retry-exhausted = Creating the build failed several times. Try submitting again or ask staff for help if it keeps failing.
 
-draft-editor-issue-schema-unsupported = This draft uses an old version of the form. Choose Get help in { $drafts }.
+draft-editor-issue-schema-unsupported-account = This draft uses an old version of the form. Open your drafts from { $account } and choose Get help.
 
 draft-editor-issue-schematic-primary = You added several schematics. Choose the main one under **Files**.
 
@@ -2806,7 +2762,7 @@ draft-editor-issue-target-rejected = The build could not be created from these a
 
 draft-editor-kept = Saved as you go.
 
-draft-editor-kept-until = Saved as you go. Reopen it with { $drafts } until { $expires }.
+draft-editor-kept-until-account = Saved as you go. Reopen it from { $account } until { $expires }.
 
 draft-editor-load-failed = Could not load your draft.
 
@@ -4042,7 +3998,7 @@ notifications-open-build = Open build
 
 notifications-open-draft-button = Open draft
 
-notifications-open-in-discord = Open it in Discord with `/build browse id:{ $build_id }`.
+notifications-open-in-discord-build = Open it in Discord with `/build id:{ $build_id }`.
 
 notifications-opening = Door opening
 
@@ -5885,7 +5841,7 @@ ui-tally-voters =
        *[other] { NUMBER($count) } voters
     }
 
-variation-created = Draft created. Reopen it with { $drafts }.
+variation-created-account = Draft created. Reopen it from the Builds tab of { $account }.
 
 variation-describe = Describe your changes
 

@@ -27,10 +27,10 @@ if TYPE_CHECKING:
     import squid.bot.app
 
 DIRECTORY_CATEGORIES: tuple[tuple[Any, frozenset[str]], ...] = (
-    (tr(t"help-build = Build"), frozenset({"add", "build"})),
+    (tr(t"help-build = Build"), frozenset({"add", "build", "submit"})),
     (
         tr(t"help-discover = Discover"),
-        frozenset({"compare", "creator", "daily", "random", "records", "search", "tags"}),
+        frozenset({"compare", "creator", "daily", "random", "records", "saved", "search", "tags"}),
     ),
     (tr(t"help-account = Account"), frozenset({"account", "notifications", "settings"})),
     (tr(t"help-community = Community"), frozenset({"poll", "recount"})),

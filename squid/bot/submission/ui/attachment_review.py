@@ -83,27 +83,27 @@ class AttachmentReview(Screen[None]):
         self.request = request
 
     @classmethod
-    async def open(cls, request: AppRequest, build_id: int | None = None) -> Self:
+    async def open(cls, request: AppRequest, build_id: int) -> Self:
         if not await allows(request, BUILD_SUBMISSION_EDIT):
             msg = tr(t"attachment-review-permission = Build edit permission is required.")
             raise ScreenUnavailable(msg)
         screen = cls(request)
-        builds = request.client.current_application().builds
-        if build_id is None:
-            build_id = await builds.next_attachment_review(0)
-        if build_id is not None:
-            screen.build = await builds.get(build_id)
-            if screen.build is None or screen.build.submission_status is not BuildStatus.APPROVED:
-                msg = tr(t"attachment-review-unavailable = This build is unavailable for attachment review.")
-                raise ScreenUnavailable(msg)
+        screen.build = await request.client.current_application().builds.get(build_id)
+        if screen.build is None or screen.build.submission_status is not BuildStatus.APPROVED:
+            msg = tr(t"attachment-review-unavailable = This build is unavailable for attachment review.")
+            raise ScreenUnavailable(msg)
         return screen
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
         build = self.build
         if build is None:
-            issues = self.mention("build issues")
-            return (ui.note(tr(t"attachment-review-end = End of the attachment queue. Open {issues} to start again.")),)
+            review = self.mention("review")
+            return (
+                ui.note(
+                    tr(t"attachment-review-end-review = End of the attachment queue. Open {review} to start again.")
+                ),
+            )
         failures = build.extra_info.get("attachment_failures", [])
         build_id = build.id
         label = build_label(build)
