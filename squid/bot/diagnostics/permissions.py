@@ -7,7 +7,6 @@ from typing import override
 import discord
 
 import squid_ui as ui
-import squid_ui_widgets as widgets
 from squid.core.settings.domain.guild import CHANNEL_FIELDS, GuildSettings
 from squid.core.starboard.models import StarboardConfig
 from squid_i18n import Text, tr
@@ -17,13 +16,12 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 @dataclass(frozen=True, slots=True)
 class PermissionFinding:
-    key: str
     title: Text
     detail: Text
 
 
 class GuildPermissionDiagnostics(ui.Component[ComponentsV2Target, Request]):
-    """Show a snapshot of effective permissions, with bounded pages of findings."""
+    """Show a snapshot of effective permissions for posting channels and role assignment."""
 
     def __init__(
         self,
@@ -36,40 +34,25 @@ class GuildPermissionDiagnostics(ui.Component[ComponentsV2Target, Request]):
         self.guild = guild
         findings = [
             self.channel(
-                key, tr(t"permission-posting-channel = {key} posting"), getattr(settings, field), voting=key == "Vote"
+                tr(t"permission-posting-channel = {key} posting"), getattr(settings, field), voting=key == "Vote"
             )
             for key, field in CHANNEL_FIELDS.items()
         ]
         for board in boards:
             if board.enabled:
                 name = board.name
-                findings.append(
-                    self.channel(
-                        f"starboard-{board.id}", tr(t"permission-starboard = Starboard: {name}"), board.channel_id
-                    )
-                )
+                findings.append(self.channel(tr(t"permission-starboard = Starboard: {name}"), board.channel_id))
         if redstoner_role_id is not None:
             findings.append(self.role(redstoner_role_id))
         self.findings = tuple(findings)
-        self.browser = widgets.Browser[PermissionFinding, ComponentsV2Target, Request](
-            ui.sources.ListSource(self.findings),
-            key="permission-findings",
-            identity=lambda finding: finding.key,
-            label=lambda finding: finding.title,
-            summary=lambda finding: Text.join(" — ", (finding.title, finding.detail)),
-            detail=lambda finding: (ui.heading(finding.title), ui.paragraph(finding.detail)),
-            pagination=ui.pages.auto(size=5),
-            title=tr(t"permission-diagnostics-heading = Discord permissions"),
-        )
 
-    def channel(self, key: str, title: Text, channel_id: int | None, *, voting: bool = False) -> PermissionFinding:
+    def channel(self, title: Text, channel_id: int | None, *, voting: bool = False) -> PermissionFinding:
         if channel_id is None:
-            return PermissionFinding(key, title, tr(t"permission-channel-unset = No channel configured."))
+            return PermissionFinding(title, tr(t"permission-channel-unset = No channel configured."))
         channel = self.guild.get_channel_or_thread(channel_id)
         member = self.guild.me
         if channel is None:
             return PermissionFinding(
-                key,
                 title,
                 tr(
                     t"permission-channel-unavailable = Access could not be checked. Confirm that the channel still exists and the bot can access it."
@@ -93,7 +76,7 @@ class GuildPermissionDiagnostics(ui.Component[ComponentsV2Target, Request]):
             detail = tr(t"permission-thread-closed = Channel {channel_id}: the thread is archived or locked.")
         else:
             detail = tr(t"permission-channel-ready = Channel {channel_id}: required posting permissions are present.")
-        return PermissionFinding(key, title, detail)
+        return PermissionFinding(title, detail)
 
     def role(self, role_id: int) -> PermissionFinding:
         title = tr(t"permission-redstoner-role = Redstoner role assignment")
@@ -110,7 +93,7 @@ class GuildPermissionDiagnostics(ui.Component[ComponentsV2Target, Request]):
             detail = tr(
                 t"permission-role-ready = The bot can assign the configured role to members below its highest role."
             )
-        return PermissionFinding("redstoner-role", title, detail)
+        return PermissionFinding(title, detail)
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
@@ -120,5 +103,9 @@ class GuildPermissionDiagnostics(ui.Component[ComponentsV2Target, Request]):
                     t"permission-diagnostics-snapshot = Open Diagnostics again after changing roles or channel overrides. Source-channel access and individual member hierarchy may impose additional restrictions."
                 )
             ),
-            self.browser,
+            ui.heading(tr(t"permission-diagnostics-heading = Discord permissions")),
+            ui.bullets(
+                *(Text.join(" — ", (finding.title, finding.detail)) for finding in self.findings),
+                key="permission-findings",
+            ),
         )
