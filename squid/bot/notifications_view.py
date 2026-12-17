@@ -213,7 +213,7 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
         )
 
     @override
-    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Request[Any, RedstoneSquid]]:
         follows = self._settings.follows
         selection = (
             ui.choices(
@@ -269,8 +269,8 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
                 and ui.note(tr(t"notifications-following-empty = Nothing followed yet. Add your first follow below.")),
                 title=ui.heading(tr(t"notifications-following-heading = Your follows")),
             ),
-            *((selection,) if selection is not None else ()),
-            *((ui.note(self.filter_tag.label),) if self.filter_tag is not None else ()),
+            selection,
+            self.filter_tag is not None and ui.note(self.filter_tag.label),
             ui.actions(
                 ui.action(
                     tr(t"notification-choose-tag = Choose filter tag"),

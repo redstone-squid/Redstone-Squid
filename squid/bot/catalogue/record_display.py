@@ -8,7 +8,7 @@ from typing import override
 import squid_ui as ui
 from squid.bot.catalogue.build_label import build_label
 from squid.bot.catalogue.build_records import HOLDER_LIMIT
-from squid.bot.routes import AppNode, AppRequest
+from squid.bot.routes import AppContent, AppNode, AppRequest
 from squid.bot.ui import tr
 from squid.core.catalogue.domain import FormalHeading
 from squid.core.records.application.metrics import RecordMetric
@@ -73,7 +73,7 @@ class RecordResults(ui.StatelessComponent[ComponentsV2Target, AppRequest]):
     build_kind: BuildKind | None = None
     release: str | None = None
     current_holder: int | None = None
-    details: Sequence[AppNode] = ()
+    details: AppContent = ()
 
     @override
     def render(self) -> AppNode:

@@ -62,7 +62,7 @@ class _TagDetail(ui.StatelessComponent[ComponentsV2Target, Request[Any, Redstone
         fields = ui.fields(
             ui.field(tr(t"bot-tags-view-id = ID"), str(tag.id)),
             ui.field(tr(t"bot-tags-view-kind = Kind"), tag.semantic_kind.value),
-            *((ui.field(tr(t"bot-version-tracking-edition = Edition"), tag.edition),) if tag.edition else ()),
+            tag.edition and ui.field(tr(t"bot-version-tracking-edition = Edition"), tag.edition),
             ui.field(tr(t"bot-tags-view-value = Value"), tag.value_type.value),
             ui.field(tr(t"bot-tags-view-query-field = Query field"), tag.query_name or "—"),
         )
@@ -288,17 +288,12 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
                     partial(self._choose_mapping, item),
                     key="map-unofficial",
                 ),
-                *(
-                    (
-                        ui.action(
-                            tr(t"bot-tags-view-drop-unofficial = Remove from builds"),
-                            partial(self._drop_unofficial, item),
-                            key="drop-unofficial",
-                            tone=ui.Tone.DANGER,
-                        ),
-                    )
-                    if TAG_PROPOSAL_REJECT in self.grants
-                    else ()
+                TAG_PROPOSAL_REJECT in self.grants
+                and ui.action(
+                    tr(t"bot-tags-view-drop-unofficial = Remove from builds"),
+                    partial(self._drop_unofficial, item),
+                    key="drop-unofficial",
+                    tone=ui.Tone.DANGER,
                 ),
                 key="unofficial-actions",
                 overflow="menu",

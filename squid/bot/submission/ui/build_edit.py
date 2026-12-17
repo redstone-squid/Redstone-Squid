@@ -363,7 +363,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                 else tr(t"bot-submission-ui-views-edit-build = Edit build")
             ),
             ui.status(description, tone=ui.Tone.WARNING if self.conflict or ws.notice else ui.Tone.NEUTRAL),
-            *((ui.note(hint),) if (hint := self.add_hint()) is not None else ()),
+            (hint := self.add_hint()) is not None and ui.note(hint),
             ui.divider().keep_with_next(),
             ui.paginated(
                 *self.section_overview(self._review_sections() if self.confirming else self._sections()),
@@ -650,10 +650,10 @@ class BuildEditPreview(Screen[None]):
         return self.staged_card()
 
     @override
-    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Any], ...]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Any]:
         return (
             self.card,
-            *((self.impact,) if self.impact is not None else ()),
+            self.impact,
             ui.actions(
                 ui.action(tr(t"draft-editor-done = Done"), self._done, key="done"),
                 key="preview-actions",

@@ -291,28 +291,23 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
         self._weights.session.update(ui.sources.ListSource(snapshot.weights))
 
     @override
-    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
         snapshot = self._screen.snapshot(self._board_id)
         if snapshot is None:
             return (ui.note(tr(t"starboard-deleted = This starboard has been deleted.")),)
         return (
             _board_detail(snapshot.config()),
             self._sections or ui.note(tr(t"starboard-read-only = Read only")),
-            *(
-                (
-                    ui.actions(
-                        ui.action(
-                            tr(t"bot-starboard-screen-delete-board = Delete board"),
-                            partial(self._screen._request_delete, snapshot),
-                            key="delete-board",
-                            tone=ui.Tone.DANGER,
-                        ),
-                        key="board-actions",
-                        overflow="menu",
-                    ),
-                )
-                if STARBOARD_BOARD_DELETE in self._screen.grants
-                else ()
+            STARBOARD_BOARD_DELETE in self._screen.grants
+            and ui.actions(
+                ui.action(
+                    tr(t"bot-starboard-screen-delete-board = Delete board"),
+                    partial(self._screen._request_delete, snapshot),
+                    key="delete-board",
+                    tone=ui.Tone.DANGER,
+                ),
+                key="board-actions",
+                overflow="menu",
             ),
         )
 

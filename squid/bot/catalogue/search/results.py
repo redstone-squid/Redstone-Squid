@@ -146,21 +146,16 @@ class _SearchDetail(ui.Component[ComponentsV2Target, AppRequest]):
         build_id = _build_id(self.hit)
         return (
             detail,
-            *(
-                (
-                    ui.actions(
-                        ui.action(
-                            tr(t"bot-submission-search-view-view-build = Expand"),
-                            self._open_build,
-                            key="open-build",
-                            mode=ui.NAVIGATION_MODE,
-                        ),
-                        key="build-actions",
-                        overflow="menu",
-                    ),
-                )
-                if build_id is not None
-                else ()
+            build_id is not None
+            and ui.actions(
+                ui.action(
+                    tr(t"bot-submission-search-view-view-build = Expand"),
+                    self._open_build,
+                    key="open-build",
+                    mode=ui.NAVIGATION_MODE,
+                ),
+                key="build-actions",
+                overflow="menu",
             ),
         )
 
@@ -291,7 +286,7 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
             render_line=lambda line: _highlighted(record.evidence.highlight(line, "title", "subtitle")),
             current_holder=int(self.hit.source_id),
             details=(
-                *((ui.paragraph(metrics),) if metrics else ()),
+                metrics and ui.paragraph(metrics),
                 ui.action_row(history_action(record.record_id, record.release)),
             ),
         )

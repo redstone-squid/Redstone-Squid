@@ -21,7 +21,7 @@ type _Control[ContextT] = (
     ui.semantic.Action[ContextT] | ui.semantic.RoutedAction | ui.semantic.FormTrigger[ContextT] | ui.semantic.Link
 )
 type _Content[ContextT] = (
-    ui.LayoutNode[ComponentsV2Target, ContextT] | Sequence[ui.LayoutNode[ComponentsV2Target, ContextT]]
+    ui.LayoutNode[ComponentsV2Target, ContextT] | Sequence[ui.Conditional[ui.LayoutNode[ComponentsV2Target, ContextT]]]
 )
 
 
@@ -56,7 +56,7 @@ class ScreenFrame[ContextT: Request = Request](ui.StatelessComponent[ComponentsV
     actions: Sequence[ui.Conditional[_Control[ContextT]]] = ()
 
     @override
-    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, ContextT], ...]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, ContextT]:
         if self.interrupt is not None:
             return (self.interrupt,)
         header: list[ui.LayoutNode[ComponentsV2Target, ContextT]] = []
@@ -76,8 +76,8 @@ class ScreenFrame[ContextT: Request = Request](ui.StatelessComponent[ComponentsV
             *header,
             *((node for node in self.body if node) if isinstance(self.body, Sequence) else (self.body,)),
             *edits,
-            *((ui.note(self.note),) if self.note is not None else ()),
-            *((ui.actions(*actions, key="screen-actions", overflow="menu"),) if any(actions) else ()),
+            self.note is not None and ui.note(self.note),
+            any(actions) and ui.actions(*actions, key="screen-actions", overflow="menu"),
         )
 
 
@@ -145,7 +145,7 @@ class Confirmation(ui.Reactive):
             tone=tone,
             layout=lambda controls: (
                 ui.section(*controls.prompt, title=ui.heading(title)),
-                *((ui.note(note),) if note is not None else ()),
+                note is not None and ui.note(note),
                 ui.action_row(controls.choose("confirm"), controls.choose("cancel"), key=f"{key}-actions"),
             ),
         )

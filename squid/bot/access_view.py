@@ -14,7 +14,7 @@ from squid.bot.app import RedstoneSquid
 from squid.bot.edit_controller import EditController
 from squid.bot.frame import Confirmation, ScreenFrame
 from squid.bot.lookup import pick
-from squid.bot.routes import AppNode, AppRequest
+from squid.bot.routes import AppContent, AppNode, AppRequest
 from squid.bot.ui import tr
 from squid.bot.utils.accounts import get_or_create_discord_account_id
 from squid.bot.utils.permissions import Grants, requires_grant
@@ -372,9 +372,9 @@ class _SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         self._direct.session.update(ui.sources.ListSource((*rules, *assignments), fixed_groups=True))
 
     @override
-    def render(self) -> tuple[AppNode, ...]:
+    def render(self) -> AppContent:
         self._scope = ui.use(widgets.navigation.scope, default=())
-        nodes: list[AppNode] = list(self._target_controls())
+        nodes: list[ui.Conditional[AppNode]] = list(self._target_controls())
         if not self._target_chosen:
             nodes.append(
                 ui.note(
@@ -397,7 +397,7 @@ class _SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
             )
         return tuple(nodes)
 
-    def _inspection(self) -> tuple[AppNode, ...]:
+    def _inspection(self) -> AppContent:
         if self._problem is not None:
             return (ui.note(self._problem),)
         server = self._access.guild_name
@@ -409,7 +409,7 @@ class _SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
             self._direct
             if self._has_direct
             else ui.note(tr(t"access-direct-empty = No directly assigned permissions or bot roles.")),
-            *((ui.paragraph(_explanation(selected, self._role_only)),) if selected else ()),
+            bool(selected) and ui.paragraph(_explanation(selected, self._role_only)),
         )
 
     def _direct_summary(self, row: _DirectRow) -> Text:
@@ -425,7 +425,7 @@ class _SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
     def _scope_id(self) -> int | None:
         return _scope(self._scope_key, self._access.guild_id)
 
-    def _target_controls(self) -> tuple[AppNode, ...]:
+    def _target_controls(self) -> AppContent:
         subject = self._subject_label
         server = self._access.guild_name if self._scope_id is not None else "all servers"
         in_guild = self._access.guild_id is not None
@@ -443,18 +443,15 @@ class _SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
                 if self._target_chosen
                 else tr(t"access-target-picker = Choose a member or Discord role"),
             ),
-            *(
-                (
-                    ui.choices(
-                        ui.choice(tr(t"access-view-this-server = This server"), key="guild"),
-                        ui.choice(tr(t"access-all-servers = All servers"), key="global"),
-                        key="access-scope",
-                        selection=(self._scope_key,),
-                        on_change=self._change_scope,
-                    ),
-                )
-                if self._target_chosen and in_guild and PERM_GRANT_GLOBAL in self.grants
-                else ()
+            self._target_chosen
+            and in_guild
+            and PERM_GRANT_GLOBAL in self.grants
+            and ui.choices(
+                ui.choice(tr(t"access-view-this-server = This server"), key="guild"),
+                ui.choice(tr(t"access-all-servers = All servers"), key="global"),
+                key="access-scope",
+                selection=(self._scope_key,),
+                on_change=self._change_scope,
             ),
         )
 
@@ -1277,14 +1274,14 @@ class _ReferenceTab(ui.Component[ComponentsV2Target, AppRequest]):
         """Nothing to load: the catalogue is static."""
 
     @override
-    def render(self) -> tuple[AppNode, ...]:
+    def render(self) -> AppContent:
         return (
             ui.actions(
                 ui.action(tr(t"access-find = Find a bot action"), self._choose, key="find"),
                 key="find-controls",
                 overflow="menu",
             ),
-            *((ui.note(CATALOGUE[self._action].description),) if self._action else ()),
+            self._action and ui.note(CATALOGUE[self._action].description),
         )
 
     async def _choose(self, event: PressEvent[RedstoneSquid]) -> None:

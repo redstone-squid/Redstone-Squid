@@ -333,11 +333,8 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             (
                 widgets.Tab("builds", tr(t"build-browse-all-builds = Builds"), self._view_content),
                 widgets.Tab("records", tr(t"build-browse-records = Records"), self._view_content),
-                *(
-                    (widgets.Tab("tools", tr(t"build-browse-record-tools = Record tools"), self._view_content),)
-                    if record_tools is not None
-                    else ()
-                ),
+                record_tools is not None
+                and widgets.Tab("tools", tr(t"build-browse-record-tools = Record tools"), self._view_content),
             ),
             key="catalogue-views",
             initial="records" if initial_records else "builds",

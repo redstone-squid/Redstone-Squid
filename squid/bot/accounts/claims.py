@@ -137,28 +137,23 @@ class _ClaimDecision(ui.Component[ComponentsV2Target, Request]):
         self.claim = claim
 
     @override
-    def render(self) -> tuple[_Node, ...]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
         claim, grants = self.claim, self.review.grants
         targets = claim.selected_credits or {}
         return (
             ui.paragraph(_claim_entry(claim)),
-            *(
-                (
-                    ui.choices(
-                        *(
-                            ui.choice(f"Build #{target['build_id']}", key=key, description=key)
-                            for key, target in targets.items()
-                        ),
-                        key="selected-credits",
-                        selection=tuple(targets) if self.included is None else self.included,
-                        on_change=self._select_credits,
-                        minimum=0,
-                        maximum=len(targets),
-                    ).windowed(),
-                )
-                if targets
-                else ()
-            ),
+            bool(targets)
+            and ui.choices(
+                *(
+                    ui.choice(f"Build #{target['build_id']}", key=key, description=key)
+                    for key, target in targets.items()
+                ),
+                key="selected-credits",
+                selection=tuple(targets) if self.included is None else self.included,
+                on_change=self._select_credits,
+                minimum=0,
+                maximum=len(targets),
+            ).windowed(),
             ui.actions(
                 ACCOUNT_CLAIM_APPROVE in grants
                 and ui.action(

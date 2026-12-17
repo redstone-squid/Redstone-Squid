@@ -636,11 +636,8 @@ class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
             tr(t"draft-recovery-delete = Delete draft"),
             (
                 ui.paragraph(md_tr(t"draft-recovery-confirm = Permanently delete the answers and files in {name}?")),
-                *(
-                    (ui.paragraph(tr(t"draft-recovery-published = Your published build will stay in the catalogue.")),)
-                    if self.edit
-                    else ()
-                ),
+                self.edit
+                and ui.paragraph(tr(t"draft-recovery-published = Your published build will stay in the catalogue.")),
             ),
             confirm=tr(t"draft-recovery-delete = Delete draft"),
             note=tr(t"draft-recovery-final = This cannot be undone."),
@@ -1214,14 +1211,9 @@ class DraftEditorsScreen(Screen[None]):
                 ui.divider().keep_with_next(),
                 done_row(
                     self._done,
-                    *(
-                        ()
-                        if manages
-                        else (
-                            ui.action(
-                                tr(t"draft-editors-leave = Leave draft"), self._leave, key="leave", tone=ui.Tone.DANGER
-                            ),
-                        )
+                    not manages
+                    and ui.action(
+                        tr(t"draft-editors-leave = Leave draft"), self._leave, key="leave", tone=ui.Tone.DANGER
                     ),
                 ),
             )
@@ -1278,14 +1270,14 @@ class BuildPreviewScreen(Screen[None]):
         return ws.render_card(build.copy_for_edit(source_messages=ws.draft.source_messages))
 
     @override
-    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Any], ...]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Any]:
         intro = ui.paragraph(
             md_tr(
                 t"draft-editor-preview-intro = **Preview** · This is the card others will see once you submit. "
                 t"It updates as you edit; images and schematics appear after submission.",
             )
         )
-        return (intro, *self._card(), *((self.impact,) if self.impact is not None else ()))
+        return (intro, *self._card(), self.impact)
 
     def _card(self) -> tuple[ScreenNode, ...]:
         latest = self.card.latest_ready

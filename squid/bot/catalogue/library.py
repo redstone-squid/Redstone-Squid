@@ -258,7 +258,7 @@ class _CollectionView(ui.Component[Any, AppRequest]):
             self.detail = await self.load()
 
     @override
-    def render(self) -> tuple[AppNode, ...]:
+    def render(self) -> AppContent:
         detail = self.detail
         if detail is None:
             return (ui.status(tr(t"library-loading = Loading collection…")),)
@@ -275,7 +275,7 @@ class _CollectionView(ui.Component[Any, AppRequest]):
         builds = tuple(item.card for item in detail.entries if isinstance(item.card, PublicBuildSummary))
         return (
             ui.heading(Text(detail.title)),
-            *((sharing,) if sharing is not None else ()),
+            sharing,
             ui.paginated(*(build_entry(build) for build in builds), key=f"collection-{detail.id}", page_size=4)
             if builds
             else ui.paragraph(tr(t"library-empty = No builds saved here yet.")),

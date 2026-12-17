@@ -25,16 +25,11 @@ class InspectablePanel(Screen):
                 self._inspect,
                 key="inspect",
             ),
-            *(
-                (
-                    ui.action(
-                        tr(t"layout-inspector-hide-inspector = Hide inspector"),
-                        self._hide_inspector,
-                        key="hide-inspector",
-                    ),
-                )
-                if self.inspection
-                else ()
+            bool(self.inspection)
+            and ui.action(
+                tr(t"layout-inspector-hide-inspector = Hide inspector"),
+                self._hide_inspector,
+                key="hide-inspector",
             ),
             key="inspection-actions",
             overflow="menu",

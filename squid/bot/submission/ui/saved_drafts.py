@@ -58,27 +58,17 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
             PageSource(run_listing), identity=str, pagination=pagination, initial=page_batch(first_runs)
         )
         tabs = (
-            *(
-                (
-                    widgets.Tab[Any, AppRequest](
-                        "drafts",
-                        tr(t"build-drafts-list = Saved drafts"),
-                        partial(self._list, "drafts", self.drafts, self._draft),
-                    ),
-                )
-                if first_drafts.items
-                else ()
+            bool(first_drafts.items)
+            and widgets.Tab[Any, AppRequest](
+                "drafts",
+                tr(t"build-drafts-list = Saved drafts"),
+                partial(self._list, "drafts", self.drafts, self._draft),
             ),
-            *(
-                (
-                    widgets.Tab[Any, AppRequest](
-                        "runs",
-                        tr(t"build-drafts-build-log = Build-log posts"),
-                        partial(self._list, "runs", self.runs, self._candidate),
-                    ),
-                )
-                if first_runs.items
-                else ()
+            bool(first_runs.items)
+            and widgets.Tab[Any, AppRequest](
+                "runs",
+                tr(t"build-drafts-build-log = Build-log posts"),
+                partial(self._list, "runs", self.runs, self._candidate),
             ),
         )
         self.tabs = widgets.Tabs(tabs, key="listing") if tabs else None

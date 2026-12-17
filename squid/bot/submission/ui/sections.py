@@ -438,7 +438,9 @@ def closed_detail(screen: Screen[None], ws: AnswerWorkspace) -> tuple[ScreenNode
     return None
 
 
-def done_row(on_done: PressHandler[Request], *before: ui.semantic.Action[Request]) -> ui.semantic.Actions[Request]:
+def done_row(
+    on_done: PressHandler[Request], *before: ui.Conditional[ui.semantic.Action[Request]]
+) -> ui.semantic.Actions[Request]:
     """The closing controls of an editor message: any `before` actions, then a highlighted Done."""
     return ui.actions(
         *before,

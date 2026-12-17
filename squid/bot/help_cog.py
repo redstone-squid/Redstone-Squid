@@ -57,7 +57,9 @@ DIRECTORY_CATEGORIES: tuple[tuple[Any, frozenset[str]], ...] = (
 
 
 type AnyCommand = Command[Any, ..., Any] | app_commands.Command[Any, ..., Any] | app_commands.Group
-type _Content = ui.LayoutNode[ComponentsV2Target, Request] | Sequence[ui.LayoutNode[ComponentsV2Target, Request]]
+type _Content = (
+    ui.LayoutNode[ComponentsV2Target, Request] | Sequence[ui.Conditional[ui.LayoutNode[ComponentsV2Target, Request]]]
+)
 
 SUBMISSION_FORM_URL = "https://forms.gle/i9Nf6apGgPGTUohr9"
 REGULATIONS_URL = "https://docs.google.com/document/d/1kDNXIvQ8uAMU5qRFXIk6nLxbVliIjcMu1MjHjLJrRH4/edit"
@@ -160,7 +162,7 @@ class HelpScreen(Screen):
             return self._bot.tree.mention(app_command, guild=self._guild)
         return inline_code(f"/{command.qualified_name}")
 
-    def _detail(self, command: AnyCommand) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
+    def _detail(self, command: AnyCommand) -> Sequence[ui.Conditional[ui.LayoutNode[ComponentsV2Target, Request]]]:
         signature = getattr(command, "signature", "")
         heading = md(t"{self._name(command)} {signature}") if signature else self._name(command)
         name = command.qualified_name
@@ -168,7 +170,7 @@ class HelpScreen(Screen):
             self._subcommands[name] = self._commands_browser(command)
         return (
             ui.section(ui.paragraph(_description(command, detailed=True)), title=ui.heading(heading)),
-            *((self._subcommands[name],) if name in self._subcommands else ()),
+            self._subcommands.get(name),
         )
 
     @override
