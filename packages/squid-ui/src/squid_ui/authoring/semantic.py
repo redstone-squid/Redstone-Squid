@@ -116,6 +116,8 @@ class TimeStyle(StrEnum):
     LONG_DATE = "D"
     SHORT_DATETIME = "f"
     FULL = "F"
+    SHORT_NUMERIC = "s"
+    LONG_NUMERIC = "S"
     RELATIVE = "R"
 
 

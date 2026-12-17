@@ -46,6 +46,8 @@ def _html_nodes(node: tree.Node, *, in_link: bool, fallback: Iterator[str] | Non
             return (scene.HtmlText("\n"),)
         case "hardbreak":
             return (scene.HtmlElement(scene.HtmlTag.BR, ()),)
+        case "command":
+            return (scene.HtmlElement(scene.HtmlTag.CODE, (scene.HtmlText(tree.plain(node)),)),)
         case "code_inline":
             return (scene.HtmlElement(scene.HtmlTag.CODE, (scene.HtmlText(node.content),)),)
         case "fence" | "code_block":

@@ -103,7 +103,12 @@ Use `actions(..., overflow="wrap")` for more than one row or
 Text is CommonMark and rejects Discord's `-#`. Use `ui.note` for small print; it marks every line.
 Inside one block, such as a list entry, `ui.subtext` puts small lines under the main one.
 `ui.underline` marks words where bold already means something else. Targets without
-underline show italics.
+underline show italics. `ui.strikethrough` marks superseded values, such as a beaten time.
+`ui.spoiler` hides text; targets that cannot hide it refuse it.
+
+Build Discord markup with the text model, never by hand: a `<t:…>` string passed through `md` or
+`Text` arrives escaped. Use `timestamp_text` for times, `mention` for users, roles and channels, and
+the command tree's `mention` for slash commands.
 
 Show an outcome with `ui.status(text, tone=...)`, which adds its own marker. Inside a longer line,
 use `tone.status_marker`. Keep markers out of translated text.

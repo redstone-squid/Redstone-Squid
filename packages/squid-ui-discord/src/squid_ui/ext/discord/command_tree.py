@@ -6,7 +6,7 @@ from typing import Any, override
 import discord
 from discord import app_commands
 from discord.abc import Snowflake
-from squid_i18n import Text, discord_markup, inline_code
+from squid_i18n import Text, command_mention, inline_code
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +56,7 @@ class CommandTree[ClientT: discord.Client](app_commands.CommandTree[ClientT]):
         for scope in (None if guild is None else guild.id, None):
             identifier = self._command_ids.get(scope, {}).get(root)
             if identifier is not None:
-                return discord_markup(f"</{name}:{identifier}>")
+                return command_mention(name, identifier)
         return self.unknown(name)
 
     @staticmethod

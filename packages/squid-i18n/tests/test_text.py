@@ -1,19 +1,25 @@
 """Literal construction and deferred template composition."""
 
+from datetime import UTC, datetime
+
 import pytest
 
 from squid_i18n import (
     NEUTRAL,
     Localization,
     Text,
+    command_mention,
     discord_text,
     emoji_text,
     localization_scope,
     md,
     resolve_text,
     source_text,
+    spoiler,
+    strikethrough,
     strong,
     subtext,
+    timestamp_text,
     tr,
     underline,
 )
@@ -59,7 +65,12 @@ def test_authored_subtext_is_rejected_but_interpolated_text_is_not() -> None:
     assert md(t"{reply}").resolve() == reply
 
 
-def test_underline_and_subtext_render_for_discord_and_fall_back_in_commonmark() -> None:
+def test_discord_only_styles_render_for_discord_and_fall_back_in_commonmark() -> None:
     value = strong(Text("Small ") + underline("2x2") + " Door") + " " + subtext("3x4\nBy " + underline("Ann")) + " more"
     assert discord_text(resolve_text(value, NEUTRAL)) == "**Small __2x2__ Door**\n-# 3x4\n-# By __Ann__\nmore"
     assert source_text(value, format="markdown") == "**Small *2x2* Door** 3x4\nBy *Ann* more"
+
+    when = timestamp_text(datetime(2026, 1, 1, tzinfo=UTC), style="S")
+    value = Text.join(" ", (strikethrough("1.2s"), spoiler("*x*"), command_mention("build submit", 7), when))
+    assert discord_text(resolve_text(value, NEUTRAL)) == r"~~1.2s~~ ||\*x\*|| </build submit:7> <t:1767225600:S>"
+    assert source_text(value, format="markdown") == r"~~1.2s~~ \*x\* `/build submit` 2026-01-01T00:00:00+00:00"

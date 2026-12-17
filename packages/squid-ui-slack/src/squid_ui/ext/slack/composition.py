@@ -66,6 +66,8 @@ _DATE_TOKENS = {
     TimeStyle.LONG_DATE: "{date_long}",
     TimeStyle.SHORT_DATETIME: "{date_short_pretty} at {time}",
     TimeStyle.FULL: "{date_long_pretty} at {time}",
+    TimeStyle.SHORT_NUMERIC: "{date_num} {time}",
+    TimeStyle.LONG_NUMERIC: "{date_num} {time_secs}",
     TimeStyle.RELATIVE: "{ago}",
 }
 
@@ -76,7 +78,7 @@ _PLAIN_LEAVES = frozenset({"text", "mention", "emoji", "discord_markup", "timest
 def _plain(nodes: tuple[tree.Node, ...]) -> str | None:
     parts: list[str] = []
     for node in nodes:
-        if node.kind in _PLAIN_LEAVES:
+        if node.kind in _PLAIN_LEAVES or node.kind == "command":
             parts.append(tree.plain(node))
         elif node.kind in ("inline", "sequence"):
             child = _plain(node.children)
@@ -97,15 +99,17 @@ def _mrkdwn(nodes: tuple[tree.Node, ...]) -> str | None:
             if any(marker in literal for marker in ("*", "_", "~", "`")):
                 return None
             parts.append(escape(literal, quote=False))
-        elif node.kind == "code_inline":
-            if "`" in node.content:
+        elif node.kind in ("code_inline", "command"):
+            code = tree.plain(node) if node.kind == "command" else node.content
+            if "`" in code:
                 return None
-            parts.append("`" + escape(node.content, quote=False) + "`")
+            parts.append("`" + escape(code, quote=False) + "`")
         else:
             children = _mrkdwn(node.children)
             if children is None:
                 return None
             # mrkdwn has no underline or small text; underline falls back to italics.
+            # It cannot hide spoilers either, so a spoiler falls through to unsupported.
             if node.kind in ("inline", "sequence", "subtext"):
                 parts.append(children)
             elif node.kind in ("strong", "em", "u", "s"):

@@ -107,7 +107,7 @@ class _Markdown:
 
 @dataclass(frozen=True, slots=True)
 class _Style:
-    style: Literal["strong", "em", "u", "subtext"]
+    style: Literal["strong", "em", "u", "s", "spoiler", "subtext"]
     child: Text
 
 
@@ -129,10 +129,20 @@ class _Mention:
 
 
 @dataclass(frozen=True, slots=True)
+class _Command:
+    name: str
+    identifier: int
+
+
+type TimestampStyle = Literal["t", "T", "d", "D", "f", "F", "s", "S", "R"]
+_TIMESTAMP_STYLES = frozenset(("t", "T", "d", "D", "f", "F", "s", "S", "R"))
+
+
+@dataclass(frozen=True, slots=True)
 class _Timestamp:
     iso: str
     unix: int
-    style: Literal["t", "T", "d", "D", "f", "F", "R"]
+    style: TimestampStyle
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,7 +157,9 @@ class _DiscordMarkup:
     content: str
 
 
-type _Part = str | _Translation | _Markdown | _Style | _Link | _Code | _Mention | _Emoji | _DiscordMarkup | _Timestamp
+type _Part = (
+    str | _Translation | _Markdown | _Style | _Link | _Code | _Mention | _Command | _Emoji | _DiscordMarkup | _Timestamp
+)
 
 
 class Text:
@@ -253,7 +265,9 @@ class Text:
                         return False
                 case str() if type(part) is str:
                     pass
-                case _Mention(identifier=identifier) | _Emoji(identifier=identifier) if type(identifier) is int:
+                case (
+                    _Mention(identifier=identifier) | _Command(identifier=identifier) | _Emoji(identifier=identifier)
+                ) if type(identifier) is int:
                     pass
                 case _DiscordMarkup(content=content) if type(content) is str:
                     pass
@@ -451,9 +465,10 @@ def md(value: str | Template, /, **values: object) -> Text:
     return Text._from_parts((_Markdown(tuple(parts)),))
 
 
-_STYLE_TAGS = {"strong": "strong", "em": "em", "u": "u", "subtext": "small"}
+# A spoiler has no HTML element; targets that cannot hide it refuse it.
+_STYLE_TAGS = {"strong": "strong", "em": "em", "u": "u", "s": "s", "spoiler": "", "subtext": "small"}
 # Subtext has no inline delimiter; Markdown output marks its lines instead.
-_STYLE_MARKUP = {"strong": "**", "em": "*", "u": "__", "subtext": ""}
+_STYLE_MARKUP = {"strong": "**", "em": "*", "u": "__", "s": "~~", "spoiler": "||", "subtext": ""}
 
 
 def resolve_text(value: TextLike, localization: Localization) -> _Document:
@@ -499,6 +514,8 @@ def resolve_text(value: TextLike, localization: Localization) -> _Document:
                 nodes.append(tree.Node("code_inline", resolve_text(part.child, localization).plain(), tag="code"))
             case _Mention():
                 nodes.append(tree.Node("mention", str(part.identifier), attrs=(("kind", part.kind),)))
+            case _Command():
+                nodes.append(tree.Node("command", part.name, attrs=(("id", str(part.identifier)),)))
             case _Emoji():
                 nodes.append(
                     tree.Node(
@@ -562,6 +579,20 @@ def underline(value: TextLike) -> Text:
     return Text._from_parts((_Style("u", Text(value)),))
 
 
+def strikethrough(value: TextLike) -> Text:
+    """Strike the child through, such as a time a newer record beat."""
+    return Text._from_parts((_Style("s", Text(value)),))
+
+
+def spoiler(value: TextLike) -> Text:
+    """Hide the child until the reader reveals it.
+
+    Discord shows `||x||`. Targets that cannot hide text refuse it instead of revealing it;
+    plain and CommonMark source text show it.
+    """
+    return Text._from_parts((_Style("spoiler", Text(value)),))
+
+
 def subtext(value: TextLike) -> Text:
     """Show the child as small text on lines of its own.
 
@@ -590,6 +621,17 @@ def mention(identifier: int, *, kind: Literal["user", "role", "channel"] = "user
         msg = "A mention requires a positive identifier and a user, role, or channel kind"
         raise ValueError(msg)
     return Text._from_parts((_Mention(kind, identifier),))
+
+
+def command_mention(name: str, identifier: int) -> Text:
+    """Mention a slash command, such as "build submit", by the ID Discord assigned at sync.
+
+    Discord shows a link that fills the reader's message box. Other targets show `/name` as code.
+    """
+    if identifier <= 0 or not name or name != " ".join(name.split()):
+        msg = "A command mention requires a positive identifier and a space-separated name"
+        raise ValueError(msg)
+    return Text._from_parts((_Command(name, identifier),))
 
 
 def emoji_text(value: str) -> Text:
@@ -624,7 +666,7 @@ def unix_seconds(instant: datetime) -> int:
     return (instant - _UNIX_EPOCH) // timedelta(seconds=1)
 
 
-def timestamp_text(instant: datetime, *, style: Literal["t", "T", "d", "D", "f", "F", "R"] = "f") -> Text:
+def timestamp_text(instant: datetime, *, style: TimestampStyle = "f") -> Text:
     """Return text that shows ``instant`` in each reader's timezone.
 
     ``style`` follows Discord's timestamp styles. Raises ``ValueError`` for a naive
@@ -633,7 +675,7 @@ def timestamp_text(instant: datetime, *, style: Literal["t", "T", "d", "D", "f",
     if instant.tzinfo is None or instant.utcoffset() is None:
         msg = "timestamp interpolation requires an aware datetime"
         raise ValueError(msg)
-    if style not in ("t", "T", "d", "D", "f", "F", "R"):
+    if style not in _TIMESTAMP_STYLES:
         msg = "Unknown timestamp style"
         raise ValueError(msg)
     return Text._from_parts((_Timestamp(instant.isoformat(), unix_seconds(instant), style),))

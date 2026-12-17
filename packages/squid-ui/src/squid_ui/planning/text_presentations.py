@@ -49,9 +49,23 @@ class UnsupportedText:
 
 
 _SHORTENABLE = frozenset(
-    {"text", "sequence", "inline", "strong", "em", "u", "subtext", "s", "code_inline", "softbreak", "hardbreak", "link"}
+    {
+        "text",
+        "sequence",
+        "inline",
+        "strong",
+        "em",
+        "u",
+        "subtext",
+        "s",
+        "spoiler",
+        "code_inline",
+        "softbreak",
+        "hardbreak",
+        "link",
+    }
 )
-_SUPPORTED = _SHORTENABLE | {"mention", "emoji", "timestamp", "discord_markup"}
+_SUPPORTED = _SHORTENABLE | {"mention", "command", "emoji", "timestamp", "discord_markup"}
 
 
 def _unsupported(nodes: tuple[tree.Node, ...]) -> str | None:

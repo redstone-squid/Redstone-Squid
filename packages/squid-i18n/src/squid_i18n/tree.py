@@ -137,6 +137,8 @@ def plain(node: Node) -> str:
         return ("#" if dict(node.attrs)["kind"] == "channel" else "@") + node.content
     if node.kind == "emoji":
         return f":{node.content}:"
+    if node.kind == "command":
+        return f"/{node.content}"
     content = "".join(plain(child) for child in node.children) if node.children else node.content
     return content + "\n" if node.kind in {"paragraph", "heading", "list_item"} else content
 
@@ -151,7 +153,7 @@ def _destination_nodes(nodes: Sequence[Node], discord: bool, escape: Callable[[s
         if not discord and node.kind == "u":
             # CommonMark has no underline. Emphasis keeps it visible, even inside bold.
             node = replace(node, kind="em", tag="em", markup="*")
-        elif not discord and node.kind == "subtext":
+        elif not discord and node.kind in {"subtext", "spoiler"}:
             node = Node("sequence", children=node.children)
         if node.kind == "image":
             # mdformat's image renderer drops code spans and hard breaks,
@@ -164,6 +166,13 @@ def _destination_nodes(nodes: Sequence[Node], discord: bool, escape: Callable[[s
         if node.kind == "mention":
             prefix = {"user": "@", "role": "@&", "channel": "#"}[dict(node.attrs)["kind"]]
             node = Node("html_inline", f"<{prefix}{node.content}>") if discord else literal(plain(node))
+        elif node.kind == "command":
+            attrs = dict(node.attrs)
+            node = (
+                Node("html_inline", f"</{node.content}:{attrs['id']}>")
+                if discord
+                else Node("code_inline", plain(node), tag="code", markup="`")
+            )
         elif node.kind == "discord_markup":
             node = Node("html_inline", node.content) if discord else literal(node.content)
         elif node.kind == "emoji":
@@ -205,6 +214,7 @@ def tokens(nodes: Sequence[Node]) -> list[Token]:
             "em",
             "u",
             "subtext",
+            "spoiler",
             "s",
             "link",
             "paragraph",
@@ -311,7 +321,7 @@ def _markdown(nodes: tuple[Node, ...], escaped: bool) -> str:
     protect_raw(stream)
     # Our parser enables strikethrough and tables. The full GFM plugin
     # treats an ordinary link labelled [x] as a task-list checkbox.
-    renderers = dict.fromkeys(("em", "strong", "u", "s"), render_style)
+    renderers = dict.fromkeys(("em", "strong", "u", "s", "spoiler"), render_style)
     renderers["subtext"] = render_subtext
     if escaped:
         renderers.update(text=render_literal, paragraph=render_children)

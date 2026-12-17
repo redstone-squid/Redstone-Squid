@@ -58,6 +58,7 @@ _INLINE = frozenset(
     {
         "text",
         "mention",
+        "command",
         "emoji",
         "discord_markup",
         "timestamp",

@@ -3127,7 +3127,7 @@
           "title": "Prefix"
         },
         "style": {
-          "pattern": "^(?:t|T|d|D|f|F|R)$",
+          "pattern": "^(?:t|T|d|D|f|F|s|S|R)$",
           "title": "Style",
           "type": "string"
         }
@@ -5614,7 +5614,7 @@
           "title": "Prefix"
         },
         "style": {
-          "pattern": "^(?:t|T|d|D|f|F|R)$",
+          "pattern": "^(?:t|T|d|D|f|F|s|S|R)$",
           "title": "Style",
           "type": "string"
         }

@@ -45,7 +45,7 @@ class Time(SceneValue):
     KIND: ClassVar[str] = "time"
 
     instant: _Instant
-    style: str = Field(pattern=r"^(?:t|T|d|D|f|F|R)$")
+    style: str = Field(pattern=r"^(?:t|T|d|D|f|F|s|S|R)$")
     prefix: str | None = None
 
     @property
