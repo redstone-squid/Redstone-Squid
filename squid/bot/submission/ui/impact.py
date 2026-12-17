@@ -1,4 +1,4 @@
-"""Private, read-only record previews for drafts and reviews."""
+"""Private, read-only record previews for build previews and reviews."""
 
 from collections.abc import Awaitable, Callable
 from functools import partial
@@ -6,7 +6,6 @@ from typing import Any, override
 from uuid import UUID
 
 import squid_ui as ui
-import squid_ui.ext.discord as sd
 from squid.bot.catalogue.build_records import BuildRecords
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.core.builds.domain import BuildStatus
@@ -19,24 +18,48 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 router = AppRoutes()
 
 
-class RecordImpact:
-    """Open a fresh comparison for an editor, or link a review card to its saved subject."""
+class RecordImpact(ui.Component[ComponentsV2Target, AppRequest]):
+    """Below a preview card, a few lines on the records a proposal would take.
+
+    Record details opens the full comparison as a child of the preview. The summary
+    recomputes whenever `load` reads state that changes, such as a draft's answers.
+    Review cards instead link to their saved subject with `review_action`.
+    """
 
     label = tr(t"record-impact-action = Check record impact")
+    LINES = 5
 
     def __init__(
         self,
-        open_tool: Callable[[PressEvent, ImpactScreen], Awaitable[None]],
         load: Callable[[], Awaitable[RecordPreview]],
+        open_tool: Callable[[PressEvent, ImpactScreen], Awaitable[None]],
         *,
         authorize: Callable[[PressEvent], Awaitable[bool]] | None = None,
     ) -> None:
-        self.open_tool = open_tool
         self.load = load
+        self.open_tool = open_tool
         self.authorize = authorize
-        self.action = ui.action(self.label, sd.on_press(self.open), key="impact")
 
-    async def open(self, event: PressEvent) -> None:
+    @ui.resource
+    async def comparison(self) -> BuildRecords:
+        return BuildRecords(await self.load())
+
+    @override
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+        heading = ui.heading(tr(t"record-impact-heading = If approved"), level=3)
+        match self.comparison.status:
+            case ui.resources.Ready(value=records):
+                summary = (heading, *records.summary(self.LINES))
+                if not records.records:
+                    return summary
+                details = ui.action(tr(t"draft-preview-records = Record details"), self._details, key="records")
+                return (*summary, ui.action_row(details))
+            case ui.resources.Failed():
+                return (heading, ui.note(tr(t"record-impact-failed = Could not compare records. Reopen to retry.")))
+            case _:
+                return (heading, ui.status(tr(t"record-impact-loading = Comparing records…")))
+
+    async def _details(self, event: PressEvent) -> None:
         if self.authorize is not None and not await self.authorize(event):
             return
         await self.open_tool(event, ImpactScreen(self.load))

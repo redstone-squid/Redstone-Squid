@@ -38,7 +38,6 @@ from uuid import UUID
 import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import ensure_account
-from squid.bot.catalogue.build_records import BuildRecords
 from squid.bot.chrome import CHROME
 from squid.bot.edit_controller import EditController
 from squid.bot.frame import Confirmation, ScreenFrame
@@ -48,7 +47,7 @@ from squid.bot.submission.build_card import BuildCard, CardRenderer
 from squid.bot.submission.ui import controls as build_controls
 from squid.bot.submission.ui.draft_tools import DraftSchematics
 from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
-from squid.bot.submission.ui.impact import ImpactScreen
+from squid.bot.submission.ui.impact import ImpactScreen, RecordImpact
 from squid.bot.submission.ui.sections import (
     DETAIL_SESSION,
     DIMENSION_GROUPS,
@@ -68,6 +67,7 @@ from squid.core.builds.form.fields import is_empty
 from squid.core.errors import AuthorizationError, JSONValue, SquidError
 from squid.core.i18n import tr
 from squid.core.records.application.preview import RecordPreview
+from squid.core.records.domain.models import BuildKind
 from squid.core.submissions.application import FinalizationJobSnapshot, StoredDraft
 from squid.core.submissions.application.attachment_edits import DRAFT_ATTACHMENTS, AttachmentValues, FileMembership
 from squid.core.submissions.application.build_target import preview_build
@@ -140,8 +140,6 @@ class Phase(Enum):
 
 
 EDITABLE_PHASES = frozenset({Phase.EDITING, Phase.WAITING_FOR_FILES, Phase.NEEDS_CHANGES})
-RECORD_CATEGORIES = frozenset({"door", "extender", "entrance", "utility"})
-"""Build kinds that can hold records, so their preview includes record impact."""
 _PROCESSING_REASONS = frozenset(
     {SubmissionAttentionReason.SCHEMATIC_PROCESSING, SubmissionAttentionReason.MEDIA_PROCESSING}
 )
@@ -811,7 +809,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         return (ui.section(*children, accent=accent), *history)
 
     def _tips(self) -> Text:
-        """How the draft is kept, and the /add shortcut when this editor takes it."""
+        """How the draft is kept, and the /add shortcut."""
         ws = self.workspace
         if ws.phase is Phase.EDITING and ws.draft.expires_at is not None:
             drafts = self.mention("build drafts")
@@ -819,11 +817,8 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             kept = md_tr(t"draft-editor-kept-until = Saved as you go. Reopen it with {drafts} until {expires}.")
         else:
             kept = tr(t"draft-editor-kept = Saved as you go.")
-        if not (self.takes_additions and (fields := self.additions.fields())):
-            return kept
-        add = self.mention("add")
-        names = Text.join(", ", (field.label for field in fields))
-        return Text.join(" ", (kept, md_tr(t"draft-editor-add-hint = Use {add} for {names}.")))
+        hint = self.add_hint()
+        return kept if hint is None else Text.join(" ", (kept, hint))
 
     def _date_checks(self) -> Iterator[TextLike]:
         answers = self.workspace.answers
@@ -986,8 +981,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         return await (await ws.application()).record_previews.draft(ws.draft.snapshot.id)
 
     async def _preview(self, event: PressEvent) -> None:
-        records = self.workspace.category in RECORD_CATEGORIES
-        await self.open_tool(event, BuildPreviewScreen(self.workspace, self._record_preview if records else None))
+        await self.open_tool(event, BuildPreviewScreen(self.workspace, self._record_preview))
 
     async def _open_editors(self, event: PressEvent) -> None:
         screen = DraftEditorsScreen(self.workspace)
@@ -1254,26 +1248,17 @@ class BuildPreviewScreen(Screen[None]):
 
     The card is drawn by the same renderer as posted builds, from preview_build, and redraws
     whenever the draft changes. Images and schematics are not shown: they attach to the build
-    only when it is created. Below the card, a few lines say which records the build would
-    take, with a button for the full comparison.
+    only when it is created. Build kinds with records end with the draft's record impact.
     """
 
     policy = ResponseSpec(
         audience="personal", timeout=600, live_updates=True, session=SessionSpec("draft-preview"), max_messages=2
     )
-    IMPACT_LINES = 5
 
-    def __init__(
-        self, workspace: DraftWorkspace, records: Callable[[], Awaitable[RecordPreview]] | None = None
-    ) -> None:
-        """`records` previews the draft's records; leave it out for a build kind without records."""
+    def __init__(self, workspace: DraftWorkspace, records: Callable[[], Awaitable[RecordPreview]]) -> None:
         self.session_id: UUID | None = None
         self.workspace = workspace
-        self.records = records
-
-    @ui.resource
-    async def impact(self) -> BuildRecords | None:
-        return None if self.records is None else BuildRecords(await self.records())
+        self.impact = RecordImpact(records, self._open_details) if workspace.category in BuildKind else None
 
     @ui.resource
     async def card(self) -> ScreenNode | None:
@@ -1298,7 +1283,7 @@ class BuildPreviewScreen(Screen[None]):
                 t"It updates as you edit; images and schematics appear after submission.",
             )
         )
-        return (intro, *self._card(), *self._impact())
+        return (intro, *self._card(), *((self.impact,) if self.impact is not None else ()))
 
     def _card(self) -> tuple[ScreenNode, ...]:
         latest = self.card.latest_ready
@@ -1317,25 +1302,8 @@ class BuildPreviewScreen(Screen[None]):
             return (ui.note(tr(t"draft-editor-preview-empty = No preview is available yet.")),)
         return (latest.value,)
 
-    def _impact(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
-        if self.records is None:
-            return ()
-        heading = ui.heading(tr(t"record-impact-heading = If approved"), level=3)
-        match self.impact.status:
-            case ui.resources.Ready(value=BuildRecords() as records):
-                summary = (heading, *records.summary(self.IMPACT_LINES))
-                if not records.records:
-                    return summary
-                details = ui.action(tr(t"draft-preview-records = Record details"), self._details, key="records")
-                return (*summary, ui.action_row(details))
-            case ui.resources.Failed():
-                return (heading, ui.note(tr(t"record-impact-failed = Could not compare records. Reopen to retry.")))
-            case _:
-                return (heading, ui.status(tr(t"record-impact-loading = Comparing records…")))
-
-    async def _details(self, event: PressEvent) -> None:
-        if self.records is not None:
-            await self.open_child(event, ImpactScreen(self.records), on_result=self._details_closed)
+    async def _open_details(self, event: PressEvent, details: ImpactScreen) -> None:
+        await self.open_child(event, details, on_result=self._details_closed)
 
     async def _details_closed(self, event: ScreenResultEvent[None]) -> None:
         """The comparison is read-only."""

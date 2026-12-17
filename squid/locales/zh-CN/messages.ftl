@@ -1359,7 +1359,6 @@ credits-reference-type = 身份类型
 credits-remove = 删除信用
 credits-role = 捐款
 credits-select = 选择名称或公共配置文件
-credits-title = 署名
 diagnostics-abandoned-job-note = 这份工作被放弃了，没有什么可以重新考证的。
 diagnostics-attachment-page-hint = { $section }-页次{ $page }页:1{ $pages }
 diagnostics-clear-forbidden = 您不再被允许清除错误报告。
@@ -1402,7 +1401,6 @@ discord-indexing-off = 已关闭自动收录。
 discord-indexing-on = 已开启自动收录。
 draft-editor-add-files = 添加文件
 draft-editor-build-size = 作品尺寸
-draft-editor-choose = 选择...
 draft-editor-choose-file = 选择要管理的文件...
 draft-editor-collaborator = 您可以编辑此草稿，主人提交。
 draft-editor-done = 完成
@@ -1442,11 +1440,9 @@ draft-editor-main-schematic = 用作主图
 draft-editor-main-schematic-help = 选择要用于此作品的预览和示意图工具的示意图。 选择下面的文件，然后选择使用为主示意图。
 draft-editor-no = 否
 draft-editor-not-set = *未设置*
-draft-editor-nothing-chosen = *尚未选定。*
 draft-editor-one-per-line = 每行1条
 draft-editor-owner-submits = 准备好了，只有草案的主人可以提交
 draft-editor-picker-other-pages = 保留其他页面的选择。
-draft-editor-picker-required = **{ $label }*** 所需员额
 draft-editor-preview = 预览
 draft-editor-preview-empty = 暂时没有可用的预览。
 draft-editor-preview-failed = 无法绘制预览。
@@ -1473,14 +1469,8 @@ draft-editor-replace-title = 替换文件
 draft-editor-replacement-failed = 无法添加替换。请再试一次或删除它。
 draft-editor-replacement-label = 新建文件
 draft-editor-required = *所需*
-draft-editor-required-next =
-    { NUMBER($count) ->
-        [one] 一个需要的字段是空的. Choice**Edit**in**{ $section }**.
-       *[other] { NUMBER($count) }需要的字段是空的. Choice**Edit**in**{ $section }**.
-    }
 draft-editor-retry = 解决上述问题后再次提交。
 draft-editor-retry-owner = 在上述问题解决后，请所有者重新提交。
-draft-editor-section-empty = *可选，目前未添加任何内容。*
 draft-editor-section-gone = 本节不再作为表格的一部分。
 draft-editor-size-format = 输入宽度 x 高度 x 深度，如 5x7x4。要使用您不知道的值。
 draft-editor-size-help = 宽x 高度x 深度以区块表示。 使用您不知道的值。
@@ -3118,9 +3108,7 @@ draft-check-conflict = 请检查限制条件，{ $claim } 与 { $other } 冲突�
 draft-check-date = 请补充完工日期的来源。
 draft-check-duplicates = 作品可能重复，请将投影与 { $matches } 对比。
 draft-check-failed = 暂时无法检查投影。
-draft-check-proof = 请添加视频、截图或投影文件，方便审核人员核实作品。
 draft-check-size = 作品尺寸不符。请检查选区和坐标轴顺序。
-draft-check-volume = 申报最小纪录时，请在“门类型和大小”中选择“测量体积”，或填写准确体积。
 draft-editor-opening-size = 开口尺寸
 entrance-opening = 入口开口
 library-add = 添加到“{ $name }”
@@ -3276,3 +3264,15 @@ volume-result = { $dimensions } · 体积 { $volume } 方块
 volume-rules = 不计门框和输入装置。门块和表面方块仅在维持开放通道所必需时计入。通道外的线路须测量开门和关门两个过程，通道内的物体仅在门完全打开时计入。
 volume-title = 测量累计体积
 welcome-relay-greeting = 欢迎，{ $member }！
+draft-check-volume = 最小纪录需要准确的尺寸或体积。
+draft-editor-add-hint = 使用 { $add } 添加{ $names }。
+draft-editor-choose-field = 选择{ $label }…
+draft-editor-kept = 已自动保存。
+draft-editor-kept-until = 已自动保存。在 { $expires } 前可用 { $drafts } 重新打开。
+draft-editor-required-empty =
+    { NUMBER($count) ->
+        [one] 有一个必填字段为空。
+       *[other] 有 { NUMBER($count) } 个必填字段为空。
+    }
+draft-editor-section-empty = *空*
+draft-preview-records = 纪录详情

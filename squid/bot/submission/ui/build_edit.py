@@ -17,7 +17,6 @@ proposals instead.
 """
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping
-from functools import partial
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
@@ -29,7 +28,7 @@ from squid.bot.edit_history import history_actions, history_controls
 from squid.bot.submission.build_card import CardRenderer
 from squid.bot.submission.ui.additions import Addition
 from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
-from squid.bot.submission.ui.impact import RecordImpact
+from squid.bot.submission.ui.impact import ImpactScreen, RecordImpact
 from squid.bot.submission.ui.sections import SectionAnswers, form_sections, problem_text
 from squid.bot.ui import tr
 from squid.core.actors import Actor
@@ -45,6 +44,7 @@ from squid.core.builds.models import Build
 from squid.core.edits.domain import EditValues, RevisionConflictError
 from squid.core.errors import JSONValue
 from squid.core.records.application.preview import BuildProposal, RecordPreview
+from squid.core.records.domain.models import BuildKind
 from squid_i18n import Text
 from squid_reactivity.topics import Topic
 from squid_reactivity.transactions import Transaction
@@ -55,6 +55,7 @@ from squid_ui.ext.discord import (
     ResponseSpec,
     Screen,
     ScreenNode,
+    ScreenResultEvent,
     SessionSpec,
     SubmitEvent,
 )
@@ -287,8 +288,6 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         self._refresh_posts = refresh_posts
         self._recovered = recovered
         self.session_id = session_id
-        self.impact = partial(RecordImpact, self.open_tool, self._record_preview, authorize=self._may_event)
-        self.install(self.impact)
 
     @ui.resource(pending=ui.resources.PendingMode.ATOMIC)
     async def projection(self) -> tuple[Build, ScreenNode | None]:
@@ -361,8 +360,13 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                 else tr(t"bot-submission-ui-views-edit-build = Edit build")
             ),
             ui.status(description, tone=ui.Tone.WARNING if self.conflict or ws.notice else ui.Tone.NEUTRAL),
+            *((ui.note(hint),) if (hint := self.add_hint()) is not None else ()),
             ui.divider().keep_with_next(),
-            *self.section_overview(self._review_sections() if self.confirming else self._sections()),
+            ui.paginated(
+                *self.section_overview(self._review_sections() if self.confirming else self._sections()),
+                key="edit-sections",
+                title="",
+            ),
         ]
         if self.confirming:
             label = tr(t"build-edit-comment = Public edit comment (optional)")
@@ -455,8 +459,6 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                         available=has_changes and decision is not BuildEditDecision.DENY,
                         tone=ui.Tone.SUCCESS,
                     ),
-                    ui.use(self.impact).action,
-                    ui.action(tr(t"bot-submission-ui-views-back = Back"), self._unconfirm, key="unconfirm"),
                 )
             )
         else:
@@ -470,6 +472,8 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                 )
             )
         actions.append(ui.action(tr(t"draft-editor-preview = Preview"), sd.on_press(self._preview), key="preview"))
+        if self.confirming:
+            actions.append(ui.action(tr(t"bot-submission-ui-views-back = Back"), self._unconfirm, key="unconfirm"))
         if self.conflict:
             actions.append(
                 ui.action(tr(t"bot-submission-ui-views-reload-latest = Reload latest"), self._reload, key="reload")
@@ -504,12 +508,17 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         return await (await self.controller.application()).record_previews.proposal(proposal)
 
     async def _preview(self, event: PressEvent) -> None:
+        records = self._record_preview if self.workspace.category in BuildKind else None
+        await self.open_tool(event, BuildEditPreview(self._staged_card, records, authorize=self._may_event))
+
+    def _staged_card(self) -> ScreenNode:
+        """The build's card with the staged answers applied."""
         preview = self.build.copy_for_edit()
         staged = self.workspace.edited().spec
         preview.apply_spec(staged)
         if staged.compatibility != self.build.compatibility:
             preview.effective_version_names = list(self.build.reported_versions)
-        await self.open_tool(event, BuildEditPreview(self._render_build(preview)))
+        return self._render_build(preview)
 
     async def _review(self, event: ui.ActionEventView) -> None:
         if not await self._may_event(event):
@@ -603,23 +612,47 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
 
 
 class BuildEditPreview(Screen[None]):
-    """Show the build card with the staged changes, without saving them."""
+    """Show the build card with the staged changes, without saving them, then their record impact.
 
-    policy = ResponseSpec(audience="personal", timeout=600, session=SessionSpec("build-preview"))
+    Both follow the staged answers while the message is open.
+    """
 
-    def __init__(self, node: ScreenNode) -> None:
-        self.node = node
+    policy = ResponseSpec(
+        audience="personal", timeout=600, live_updates=True, session=SessionSpec("build-preview"), max_messages=2
+    )
+
+    def __init__(
+        self,
+        staged_card: Callable[[], ScreenNode],
+        records: Callable[[], Awaitable[RecordPreview]] | None,
+        *,
+        authorize: Callable[[PressEvent], Awaitable[bool]],
+    ) -> None:
+        """`records` previews the edit's records; None for a build kind without records."""
+        self.staged_card = staged_card
+        self.impact = None if records is None else RecordImpact(records, self._open_details, authorize=authorize)
+
+    @ui.computed
+    def card(self) -> ScreenNode:
+        return self.staged_card()
 
     @override
-    def render(self) -> tuple[ScreenNode, ...]:
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Any], ...]:
         return (
-            self.node,
+            self.card,
+            *((self.impact,) if self.impact is not None else ()),
             ui.actions(
                 ui.action(tr(t"draft-editor-done = Done"), self._done, key="done"),
                 key="preview-actions",
                 overflow="menu",
             ),
         )
+
+    async def _open_details(self, event: PressEvent, details: ImpactScreen) -> None:
+        await self.open_child(event, details, on_result=self._details_closed)
+
+    async def _details_closed(self, event: ScreenResultEvent[None]) -> None:
+        """The comparison is read-only."""
 
     async def _done(self, event: PressEvent) -> None:
         self.complete(event, None)

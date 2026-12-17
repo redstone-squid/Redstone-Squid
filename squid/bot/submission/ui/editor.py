@@ -21,6 +21,7 @@ from squid.bot.submission.ui.sections import (
     present_chunk_form,
 )
 from squid.core.i18n import tr
+from squid_i18n import Text, md_tr
 from squid_ui.ext.discord import PressEvent, Request, Screen, ScreenNode, ScreenResultEvent
 
 
@@ -52,6 +53,14 @@ class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](Screen[ResultT]):
     @property
     def takes_additions(self) -> bool:
         return self.workspace.editable
+
+    def add_hint(self) -> ui.TextLike | None:
+        """Point to /add and the fields it fills, while this editor takes additions."""
+        if not self.takes_additions or not (fields := self.additions.fields()):
+            return None
+        add = self.mention("add")
+        names = Text.join(", ", (field.label for field in fields))
+        return md_tr(t"draft-editor-add-hint = Use {add} for {names}.")
 
     def command_input(self, command: sd.ScreenCommand) -> sd.CommandInput[Addition] | None:
         if command is not ADD or not self.takes_additions or not self.additions.fields():
