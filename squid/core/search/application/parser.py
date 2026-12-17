@@ -8,6 +8,7 @@ from typing import NoReturn
 
 from squid.core.errors import ErrorCode, ValidationError
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldDefinition, FieldRegistry
+from squid.core.search.domain.fields import tag_name_fields
 from squid.core.search.domain.query import (
     BooleanExpression,
     BooleanOperator,
@@ -28,6 +29,7 @@ from squid.core.search.domain.query import (
     replace_clause,
 )
 from squid.core.search.domain.scope import SearchScope
+from squid.core.tags.domain import TagSemanticKind
 from squid.core.validation import FieldErrorCode, SimpleIssue
 
 
@@ -540,6 +542,12 @@ def render_value(value: str, *, quoted: bool) -> str:
     if quoted or not value or value.upper() in _KEYWORDS or any(c.isspace() or c in _WORD_BREAKS for c in value):
         return _quote(value)
     return value
+
+
+def tag_filter(kind: TagSemanticKind, authority: str, name: str) -> str:
+    """Query text for builds carrying the named tag, in the most specific field that indexes it."""
+    field = tag_name_fields(kind, authority, SearchScope.BUILDS)[-1]
+    return f"{field}:{render_value(name, quoted=True)}"
 
 
 def _quote(value: str) -> str:

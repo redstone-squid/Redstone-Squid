@@ -17,6 +17,7 @@ from squid.core.records.domain import RecordCriterion
 from squid_ui.ext.discord import Screen
 from tests.support.build_editor import BuildEditor, example_door
 from tests.support.catalogue import catalogue_name
+from tests.support.tag_library import tag_library
 
 
 class SampleRecords(RecordPreviews):
@@ -93,6 +94,7 @@ SCREENS: dict[str, dict[str, Callable[[], PreviewScreen]]] = {
         "Loading · 3 seconds": lambda: ImpactScreen(SampleRecords("delayed").proposal),
         "Comparison failed": lambda: ImpactScreen(SampleRecords("failed").proposal),
     },
+    "TagsScreen": {"Staff": tag_library, "Member": lambda: tag_library(staff=False)},
     "catalogue": {"Sample catalogue": CataloguePreview},
     "review": {"Alice": reviewer_panel},
     "counter": {"Zero": Counter},

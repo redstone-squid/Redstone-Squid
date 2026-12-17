@@ -1100,13 +1100,17 @@ bot-submission-ui-views-reload-latest = Reload latest
 
 bot-submission-ui-views-review-changes = Review changes
 
-bot-tags-view-add-restriction-alias = Add restriction alias
+bot-tags-view-add-alias = Add alias
+
+bot-tags-view-aliases = Also called
 
 bot-tags-view-approve = Approve
 
 bot-tags-view-archive = Archive
 
-bot-tags-view-catalogue = Catalogue
+bot-tags-view-broader = Broader tags
+
+bot-tags-view-builds = Builds
 
 bot-tags-view-choose-official-tag = Choose the official tag
 
@@ -1129,9 +1133,9 @@ bot-tags-view-dropped = Removed **{ $name }** from { $removed } builds.
 
 bot-tags-view-dropped-partly = Removed **{ $name }** from { $removed } builds. { $failed } could not change: { $builds }
 
-bot-tags-view-id = ID
+bot-tags-view-empty = No tags of this kind are published yet.
 
-bot-tags-view-kind = Kind
+bot-tags-view-group-other = Other
 
 bot-tags-view-map-unofficial = Map to official tag…
 
@@ -1146,19 +1150,21 @@ bot-tags-view-moderated =
        *[archive] Archived **{ $tag_name }**.
     }
 
-bot-tags-view-moderation = Moderation
-
 bot-tags-view-new-alias = New alias
 
-bot-tags-view-no-public-build-tags-are-available = No public build tags are available.
+bot-tags-view-patterns = Patterns
 
-bot-tags-view-propose = Propose
+bot-tags-view-proposal-row = **{ $name }** · { $proposed }
+
+bot-tags-view-proposals = Proposals
 
 bot-tags-view-propose-showcase-tag = Propose showcase tag
 
 bot-tags-view-propose-tag = Propose tag
 
-bot-tags-view-published-build-tags = Published build tags
+bot-tags-view-proposed = Proposed { $when }
+
+bot-tags-view-proposed-by = Proposed by { $proposer } { $when }
 
 bot-tags-view-query-field = Query field
 
@@ -1170,31 +1176,46 @@ bot-tags-view-reject = Reject
 
 bot-tags-view-restriction-alias-added = Restriction alias added.
 
-bot-tags-view-restriction-aliases = Restriction aliases
+bot-tags-view-restrictions = Restrictions
+
+bot-tags-view-review = Review
+
+bot-tags-view-row = **{ $name }** · { $count ->
+        [0] no builds
+        [one] 1 build
+       *[other] { $count } builds
+    }
+
+bot-tags-view-search = Search
+
+bot-tags-view-show-builds = Show builds
+
+bot-tags-view-showcase = Showcase
 
 bot-tags-view-tag-is-awaiting-staff-approval = Tag #{ $tag_id } is awaiting staff approval.
 
-bot-tags-view-tag-proposals-awaiting-review = Tag proposals awaiting review
-
-bot-tags-view-unofficial = Unofficial names
+bot-tags-view-unofficial = Unmatched names
 
 bot-tags-view-unofficial-empty = Every build tag name matches an official tag.
 
 bot-tags-view-unofficial-help = Map this name to an official tag to give its { $count } builds that tag instead. Each build gets an edit in its history.
 
-bot-tags-view-unofficial-summary =
-    { $kind ->
+bot-tags-view-unofficial-row = **{ $name }** · { $kind ->
         [restriction] Restriction
         [pattern] Pattern
-       *[showcase] Tag
+       *[showcase] Showcase tag
     } · { $count ->
         [one] 1 build
        *[other] { $count } builds
     }
 
-bot-tags-view-unofficial-title = Names that match no official tag
-
 bot-tags-view-value = Value
+
+bot-tags-view-value-boolean = Yes or no
+
+bot-tags-view-value-numeric = A number
+
+bot-tags-view-value-text = Text
 
 bot-tags-view-value-type = Value type
 
@@ -3876,6 +3897,8 @@ navigation-invalid-address = Nothing matches that. Try a build name, /builds, or
 
 navigation-tab-unavailable = That account tab is unavailable.
 
+navigation-tag-unavailable = That tag is unavailable.
+
 notification-choose-creator = Choose a creator
 
 notification-choose-record = Choose a record
@@ -5685,8 +5708,6 @@ tags-alias-already-exists = That alias is already on this restriction.
 
 tags-all-editions = All editions
 
-tags-choose-restriction = Choose restriction
-
 tags-does-not-accept-value = { $display_name } does not accept a value.
 
 tags-errors-tag-not-found = Tag not found.
@@ -5717,7 +5738,7 @@ tags-tag-not-found-title = Tag not found
 
 tags-workspace-heading = Tags
 
-tags-workspace-help = Browse the tag library and propose new tags. To tag one of your builds, open the build and choose **Edit**.
+tags-workspace-help = Restrictions and patterns are official. Members propose showcase tags. To tag your build, open it and choose **Edit**.
 
 ui-chrome-approve = Approve
 

@@ -55,7 +55,7 @@ from squid.core.records.application.read_models import PublicRecordSummary
 from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
 from squid.core.search.application.completion import render_value
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
-from squid.core.search.application.parser import QuerySyntaxError, SearchQueryParser
+from squid.core.search.application.parser import QuerySyntaxError, SearchQueryParser, tag_filter
 from squid.core.search.application.results import RecordDocumentKey
 from squid.core.search.domain import RecordQuery, SearchMode, SearchRequest, SearchResultAnchor, SearchScope, SearchSort
 from squid.core.search.domain.query import (
@@ -510,6 +510,16 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
     async def open_creator_builds(cls, request: AppRequest, public_id: UUID) -> Self:
         """Open the catalogue at the builds credited to one creator."""
         return await cls.create_search(request, query=f"creator:{public_id}", typed=False)
+
+    @router.route("/tags/{tag_id}/builds")
+    @classmethod
+    async def open_tag_builds(cls, request: AppRequest, tag_id: int) -> Self:
+        """Open the catalogue at the builds carrying one published tag."""
+        tag = await request.client.current_application().tags.public_definition(tag_id)
+        if tag is None:
+            raise ScreenUnavailable(tr(t"navigation-tag-unavailable = That tag is unavailable."))
+        query = tag_filter(tag.semantic_kind, tag.authority, tag.display_name)
+        return await cls.create_search(request, query=query, typed=False)
 
     @router.route("/builds/{build_id}")
     @classmethod

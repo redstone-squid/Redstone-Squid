@@ -1,17 +1,17 @@
-"""The tag library workspace: browse tags, propose new ones, moderate proposals, and add restriction aliases.
+"""The tag library: browse tags by kind and group, propose tags, and review proposals and unmatched names.
 
 Tags are put on a build from the build's own editor, not here.
 """
 
 import re
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 from typing import Any, Literal, override
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid.bot.app import RedstoneSquid
+from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.edit_controller import EditController
 from squid.bot.frame import Confirmation, ScreenFrame
 from squid.bot.lookup import pick
@@ -20,7 +20,6 @@ from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.actors import Actor
 from squid.core.builds.application.tag_review import UnofficialKind, UnofficialName
 from squid.core.builds.errors import AliasAlreadyAddedError
-from squid.core.edits.domain import Revision
 from squid.core.permissions.domain.catalogue import (
     RESTRICTION_ALIAS_CREATE,
     TAG_PROPOSAL_APPROVE,
@@ -28,6 +27,7 @@ from squid.core.permissions.domain.catalogue import (
     TAG_PROPOSAL_LIST,
     TAG_PROPOSAL_REJECT,
 )
+from squid.core.search.application.parser import tag_filter
 from squid.core.suggestions.domain import Suggestion
 from squid.core.tags.application.edits import (
     ALIAS_EDIT,
@@ -38,70 +38,28 @@ from squid.core.tags.application.edits import (
     ProposalValues,
     tag_target,
 )
-from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagValueType
+from squid.core.tags.application.services import TagProposal
+from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
 from squid.core.versions.domain import Edition
-from squid_i18n import Text, md_tr
+from squid.core.vocabulary import PATTERN_GROUPS, RESTRICTION_TYPES
+from squid_i18n import Text, inline_code, md_tr, timestamp_text
 from squid_ui.ext.discord import ActionEvent, PressEvent, Request, ResponseSpec, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
-type ModerationRequest = Callable[[TagDefinition, str], Awaitable[None]]
-
-
-@dataclass(frozen=True, slots=True)
-class _TagDetail(ui.StatelessComponent[ComponentsV2Target, Request[Any, RedstoneSquid]]):
-    """Show the tag and any moderation actions available to this viewer."""
-
-    tag: TagDefinition
-    actions: tuple[str, ...]
-    request: ModerationRequest
-
-    @override
-    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
-        tag = self.tag
-        fields = ui.fields(
-            ui.field(tr(t"bot-tags-view-id = ID"), str(tag.id)),
-            ui.field(tr(t"bot-tags-view-kind = Kind"), tag.semantic_kind.value),
-            tag.edition and ui.field(tr(t"bot-version-tracking-edition = Edition"), tag.edition),
-            ui.field(tr(t"bot-tags-view-value = Value"), tag.value_type.value),
-            ui.field(tr(t"bot-tags-view-query-field = Query field"), tag.query_name or "—"),
-        )
-        if not self.actions:
-            return (fields,)
-        return (
-            fields,
-            ui.actions(
-                *(
-                    ui.action(
-                        _action_label(action),
-                        lambda _event, selected=action: self.request(tag, selected),
-                        key=action,
-                        tone=ui.Tone.DANGER if action in {"reject", "archive"} else ui.Tone.SUCCESS,
-                    )
-                    for action in self.actions
-                ),
-                key="moderation-actions",
-                overflow="menu",
-            ),
-        )
+type _Context = Request[Any, RedstoneSquid]
+type _Node = ui.LayoutNode[ComponentsV2Target, _Context]
+type _Browser[ItemT] = widgets.Browser[ItemT, ComponentsV2Target, _Context]
+type _Tabs = widgets.ComponentDriver[widgets.TabsState, ComponentsV2Target, _Context]
 
 
 class TagsScreen(Screen[None, Any, RedstoneSquid]):
-    """A tag workspace that ends when replaced or timed out."""
+    """The tag library, with a Review tab for staff whose grants allow it.
 
-    _restriction: tuple[Suggestion, Revision] | None = ui.state(None)
-    _catalogue: widgets.Browser[TagDefinition, ComponentsV2Target, Request[Any, RedstoneSquid]] | None = ui.state(
-        default=None
-    )
-    _pending: widgets.Browser[TagDefinition, ComponentsV2Target, Request[Any, RedstoneSquid]] | None = ui.state(
-        default=None
-    )
-    _tabs: widgets.ComponentDriver[widgets.TabsState, ComponentsV2Target, Request[Any, RedstoneSquid]] | None = (
-        ui.state(default=None)
-    )
-    _unofficial: widgets.Browser[UnofficialName, ComponentsV2Target, Request[Any, RedstoneSquid]] | None = ui.state(
-        default=None
-    )
+    Published tags sit under a tab per kind and, for restrictions and patterns, a subtab per
+    rules group, so each list usually fits one page. Browsers and tab selections survive
+    reloads, so a tag stays open after it is edited.
+    """
 
     policy = ResponseSpec(nav=ui.nav.jump, timeout=300, session=SessionSpec("tags"))
 
@@ -117,6 +75,11 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         self._actor_account_id = actor_account_id
         self.grants = grants
         self.confirmation = Confirmation(grants)
+        self.navigation = widgets.Navigation()
+        self._lists: dict[str, _Browser[TagDefinition]] = {}
+        self._tabs: dict[str, _Tabs] = {}
+        self._proposals: _Browser[TagProposal] | None = None
+        self._unofficial: _Browser[UnofficialName] | None = None
 
     @override
     async def on_load(self) -> None:
@@ -124,152 +87,206 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
 
     async def _refresh(self) -> None:
         application = await self.edits.application()
-        if self._restriction is not None:
-            item, _ = self._restriction
-            self._restriction = (item, await application.restrictions.alias_revision(item.value))
-        definitions = tuple(await application.tags.public_definitions())
-        self._catalogue = widgets.Browser(
-            ui.sources.ListSource(definitions),
-            key="tag-catalogue",
+        definitions = sorted(await application.tags.public_definitions(), key=lambda tag: tag.rules_order)
+        groups: dict[TagSemanticKind, dict[str, list[TagDefinition]]] = {kind: {} for kind in _KINDS}
+        for tag in definitions:
+            groups[tag.semantic_kind].setdefault(_group_key(tag), []).append(tag)
+        kind_tabs = [
+            widgets.Tab(
+                str(kind),
+                label,
+                self._nest(
+                    str(kind),
+                    {
+                        group: (_group_label(group), self._tag_list(f"{kind}/{group}", tags))
+                        for group, tags in (groups[kind] or {_OTHER: []}).items()
+                    },
+                ),
+            )
+            for kind, label in _KINDS.items()
+        ]
+        if (review := await self._review_tab()) is not None:
+            kind_tabs.append(review)
+        self._tab_set("tags", kind_tabs)
+
+    def _tag_list(self, key: str, tags: Sequence[TagDefinition]) -> _Browser[TagDefinition]:
+        """The kept Browser for one group, updated to `tags`."""
+        source = ui.sources.ListSource(tags, fixed_groups=True)
+        if (browser := self._lists.get(key)) is not None:
+            browser.session.update(source)
+            return browser
+        browser = self._lists[key] = widgets.Browser(
+            source,
+            key=f"tags-{key.replace('/', '-')}",
             identity=lambda tag: str(tag.id),
             label=lambda tag: tag.display_name,
-            summary=_tag_summary,
+            summary=_tag_row,
             detail=self._tag_detail,
             pagination=ui.pages.auto(size=15),
-            title=tr(t"bot-tags-view-published-build-tags = Published build tags"),
-            empty=tr(t"bot-tags-view-no-public-build-tags-are-available = No public build tags are available."),
+            empty=tr(t"bot-tags-view-empty = No tags of this kind are published yet."),
         )
-        if TAG_PROPOSAL_LIST in self.grants:
-            pending = tuple(await application.tags.pending())
-            actions = tuple(
-                action
-                for action, node in (
-                    ("approve", TAG_PROPOSAL_APPROVE),
-                    ("reject", TAG_PROPOSAL_REJECT),
-                )
-                if node in self.grants
-            )
-            self._pending = widgets.Browser(
-                ui.sources.ListSource(pending),
-                key="pending-tags",
-                identity=lambda tag: str(tag.id),
-                label=lambda tag: tag.display_name,
-                summary=_tag_summary,
-                detail=lambda tag: _TagDetail(tag, actions, self._request_moderation),
-                pagination=ui.pages.auto(size=15),
-                title=tr(t"bot-tags-view-tag-proposals-awaiting-review = Tag proposals awaiting review"),
-                empty=tr(t"tags-no-proposals-awaiting-review = No tag proposals are awaiting review."),
-            )
-        if TAG_PROPOSAL_APPROVE in self.grants:
-            names = tuple(await application.tag_review.names())
-            self._unofficial = widgets.Browser(
-                ui.sources.ListSource(names),
-                key="unofficial-tags",
-                identity=lambda item: f"{item.kind}:{item.name}",
-                label=lambda item: item.name,
-                summary=_unofficial_summary,
-                detail=self._unofficial_detail,
-                pagination=ui.pages.auto(size=15),
-                title=tr(t"bot-tags-view-unofficial-title = Names that match no official tag"),
-                empty=tr(t"bot-tags-view-unofficial-empty = Every build tag name matches an official tag."),
-            )
-        self._build_tabs()
+        return browser
 
-    def _build_tabs(self) -> None:
-        assert self._catalogue is not None
-        tabs = [widgets.Tab("catalogue", tr(t"bot-tags-view-catalogue = Catalogue"), self._catalogue)]
-        tabs.append(widgets.Tab("contribute", tr(t"bot-tags-view-propose = Propose"), self._contribution_nodes()))
-        if self._pending is not None:
-            tabs.append(widgets.Tab("moderation", tr(t"bot-tags-view-moderation = Moderation"), self._pending))
-        if self._unofficial is not None:
-            tabs.append(widgets.Tab("unofficial", tr(t"bot-tags-view-unofficial = Unofficial names"), self._unofficial))
-        if RESTRICTION_ALIAS_CREATE in self.grants:
-            tabs.append(
-                widgets.Tab(
-                    "aliases", tr(t"bot-tags-view-restriction-aliases = Restriction aliases"), self._alias_nodes()
-                )
-            )
-        self._tabs = widgets.Tabs(
-            tabs,
-            key="tag-tabs",
-            initial_state=None if self._tabs is None else self._tabs.machine_state,
+    def _nest(self, key: str, parts: dict[str, tuple[ui.TextLike, _Node]]) -> _Node:
+        """Show one part alone, or several as tabs that keep their selection across reloads."""
+        if len(parts) == 1:
+            [(_, content)] = parts.values()
+            return content
+        return self._tab_set(key, [widgets.Tab(part, label, content) for part, (label, content) in parts.items()])
+
+    def _tab_set(self, key: str, tabs: list[widgets.Tab[ComponentsV2Target, _Context]]) -> _Tabs:
+        previous = self._tabs.get(key)
+        self._tabs[key] = widgets.Tabs(
+            tabs, key=f"{key}-tabs", initial_state=None if previous is None else previous.machine_state
         )
+        return self._tabs[key]
+
+    async def _review_tab(self) -> widgets.Tab[ComponentsV2Target, _Context] | None:
+        application = await self.edits.application()
+        queues: dict[str, tuple[ui.TextLike, _Node]] = {}
+        if TAG_PROPOSAL_LIST in self.grants:
+            proposals = ui.sources.ListSource(
+                await application.tags.list_proposals(TagModerationStatus.PENDING), fixed_groups=True
+            )
+            if self._proposals is None:
+                self._proposals = widgets.Browser(
+                    proposals,
+                    key="tag-proposals",
+                    identity=lambda proposal: str(proposal.definition.id),
+                    label=lambda proposal: proposal.definition.display_name,
+                    summary=_proposal_row,
+                    detail=self._proposal_detail,
+                    pagination=ui.pages.auto(size=15),
+                    empty=tr(t"tags-no-proposals-awaiting-review = No tag proposals are awaiting review."),
+                )
+            else:
+                self._proposals.session.update(proposals)
+            queues["proposals"] = (tr(t"bot-tags-view-proposals = Proposals"), self._proposals)
+        if TAG_PROPOSAL_APPROVE in self.grants:
+            names = ui.sources.ListSource(await application.tag_review.names(), fixed_groups=True)
+            if self._unofficial is None:
+                self._unofficial = widgets.Browser(
+                    names,
+                    key="unofficial-tags",
+                    identity=lambda item: f"{item.kind}:{item.name}",
+                    label=lambda item: item.name,
+                    summary=_unofficial_summary,
+                    detail=self._unofficial_detail,
+                    pagination=ui.pages.auto(size=15),
+                    empty=tr(t"bot-tags-view-unofficial-empty = Every build tag name matches an official tag."),
+                )
+            else:
+                self._unofficial.session.update(names)
+            queues["unofficial"] = (tr(t"bot-tags-view-unofficial = Unmatched names"), self._unofficial)
+        if not queues:
+            return None
+        return widgets.Tab("review", tr(t"bot-tags-view-review = Review"), self._nest("review", queues))
 
     @override
-    def render(self) -> ScreenFrame[Request[Any, RedstoneSquid]]:
+    def render(self) -> ScreenFrame[_Context]:
+        ui.provide(widgets.navigation.current, self.navigation)
         return ScreenFrame(
             title=tr(t"tags-workspace-heading = Tags"),
             intro=md_tr(
-                t"tags-workspace-help = Browse the tag library and propose new tags. "
-                t"To tag one of your builds, open the build and choose **Edit**."
+                t"tags-workspace-help = Restrictions and patterns are official. Members propose showcase tags. "
+                t"To tag your build, open it and choose **Edit**."
             ),
-            body=self._tabs,
+            body=self._tabs.get("tags"),
             interrupt=self.confirmation.pending,
             edits=self.edits,
+            actions=(self._propose_control(),),
         )
 
-    def _contribution_nodes(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
+    def _propose_control(self) -> ui.semantic.Action[_Context] | ui.semantic.FormTrigger[_Context]:
+        label = tr(t"bot-tags-view-propose-tag = Propose tag")
         if self._actor_account_id is None:
-            account = self.mention("account")
-            return (
-                ui.note(
-                    tr(
-                        t"tags-link-account-instructions = Link and consent an account in {account} before proposing tags."
-                    )
-                ),
-            )
-        return (
-            ui.actions(
-                ui.form_trigger(
-                    tr(t"bot-tags-view-propose-tag = Propose tag"),
-                    self._proposal_form(),
-                    key="propose",
-                    on_submit=self._propose,
-                ),
-                key="contribution-forms",
-                overflow="menu",
-            ),
+            return ui.action(label, self._explain_account, key="propose")
+        return ui.form_trigger(label, _ProposalForm().spec(), key="propose", on_submit=self._propose)
+
+    async def _explain_account(self, event: PressEvent[RedstoneSquid]) -> None:
+        account = self.mention("account")
+        await event.notice(
+            tr(t"tags-link-account-instructions = Link and consent an account in {account} before proposing tags.")
         )
 
-    def _tag_detail(self, tag: TagDefinition) -> _TagDetail:
-        can_archive = TAG_PROPOSAL_ARCHIVE in self.grants and tag.authority is TagAuthority.USER
-        return _TagDetail(tag, ("archive",) if can_archive else (), self._request_moderation)
-
-    @staticmethod
-    def _proposal_form() -> ui.forms.FormSpec[Request[Any, Any]]:
-        return _ProposalForm().spec()
-
-    def _alias_nodes(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
-        nodes: list[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]] = [
-            ui.actions(
-                ui.action(
-                    tr(t"tags-choose-restriction = Choose restriction"),
-                    self._choose_restriction,
-                    key="choose-restriction",
+    def _tag_detail(self, tag: TagDefinition) -> tuple[_Node, ...]:
+        aliases = ", ".join(tag.alias_names)
+        broader = ", ".join(broader.display_name for broader in tag.broader_tags)
+        value = _VALUE_TYPES.get(tag.value_type)
+        body: list[_Node] = []
+        if tag.description:
+            body.append(ui.paragraph(tag.description))
+        body.append(
+            ui.fields(
+                ui.field(tr(t"bot-tags-view-builds = Builds"), str(tag.build_count)),
+                bool(aliases) and ui.field(tr(t"bot-tags-view-aliases = Also called"), aliases),
+                bool(broader) and ui.field(tr(t"bot-tags-view-broader = Broader tags"), broader),
+                tag.edition is not None and ui.field(tr(t"bot-version-tracking-edition = Edition"), tag.edition),
+                value is not None and ui.field(tr(t"bot-tags-view-value = Value"), value),
+                ui.field(
+                    tr(t"bot-tags-view-search = Search"),
+                    inline_code(tag_filter(tag.semantic_kind, tag.authority, tag.display_name)),
                 ),
-                key="restriction-actions",
-                overflow="menu",
             )
-        ]
-        if self._restriction is not None:
-            item, revision = self._restriction
-            nodes.append(ui.note(item.label))
-            nodes.append(
-                ui.form_trigger(
-                    tr(t"bot-tags-view-add-restriction-alias = Add restriction alias"),
-                    ui.forms.FormSpec[Request[Any, RedstoneSquid]](
-                        item.label,
+        )
+        can_alias = tag.semantic_kind is TagSemanticKind.RESTRICTION and RESTRICTION_ALIAS_CREATE in self.grants
+        can_archive = tag.authority is TagAuthority.USER and TAG_PROPOSAL_ARCHIVE in self.grants
+        return (
+            ui.section(*body, title=ui.heading(tag.display_name, level=3)),
+            ui.actions(
+                ui.routed_action(
+                    tr(t"bot-tags-view-show-builds = Show builds"),
+                    BuildBrowseScreen.open_tag_builds.custom_id(tag_id=tag.id),
+                    key="tag-builds",
+                ),
+                can_alias
+                and ui.form_trigger(
+                    tr(t"bot-tags-view-add-alias = Add alias"),
+                    ui.forms.FormSpec[_Context](
+                        tag.display_name,
                         (
                             ui.forms.TextField(
                                 key="alias", label=tr(t"bot-tags-view-new-alias = New alias"), maximum=100
                             ),
                         ),
                     ),
-                    key="restriction-alias",
-                    on_submit=partial(self._add_selected_alias, revision),
-                )
-            )
-        return tuple(nodes)
+                    key="tag-alias",
+                    on_submit=partial(self._add_alias, tag),
+                ),
+                can_archive and self._moderation_action(tag, "archive"),
+                key="tag-actions",
+                overflow="menu",
+            ),
+        )
+
+    def _proposal_detail(self, proposal: TagProposal) -> tuple[_Node, ...]:
+        tag = proposal.definition
+        value = _VALUE_TYPES.get(tag.value_type)
+        return (
+            ui.section(
+                ui.paragraph(_proposed_by(proposal)),
+                ui.fields(
+                    tag.edition is not None and ui.field(tr(t"bot-version-tracking-edition = Edition"), tag.edition),
+                    value is not None and ui.field(tr(t"bot-tags-view-value = Value"), value),
+                    ui.field(tr(t"bot-tags-view-query-field = Query field"), tag.query_name or "—"),
+                ),
+                title=ui.heading(tag.display_name, level=3),
+            ),
+            ui.actions(
+                TAG_PROPOSAL_APPROVE in self.grants and self._moderation_action(tag, "approve"),
+                TAG_PROPOSAL_REJECT in self.grants and self._moderation_action(tag, "reject"),
+                key="proposal-actions",
+                overflow="menu",
+            ),
+        )
+
+    def _moderation_action(self, tag: TagDefinition, action: _Moderation) -> ui.semantic.Action[_Context]:
+        return ui.action(
+            _action_label(action),
+            lambda _event: self._request_moderation(tag, action),
+            key=action,
+            tone=ui.Tone.SUCCESS if action == "approve" else ui.Tone.DANGER,
+        )
 
     def _unofficial_detail(
         self, item: UnofficialName
@@ -344,22 +361,10 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         else:
             await event.notice(md_tr(t"bot-tags-view-dropped = Removed **{name}** from {removed} builds."))
 
-    async def _choose_restriction(self, event: PressEvent[RedstoneSquid]) -> None:
-        await pick(
-            event,
-            "approved_restrictions",
-            tr(t"tags-choose-restriction = Choose restriction"),
-            self._restriction_picked,
-        )
-
-    async def _restriction_picked(self, _event: ActionEvent, item: Suggestion) -> None:
-        self._restriction = (item, await (await self.edits.application()).restrictions.alias_revision(item.value))
-        self._build_tabs()
-
     @requires_grant(RESTRICTION_ALIAS_CREATE)
-    async def _add_selected_alias[ContextT](self, revision: Revision, event: ui.SubmitEvent[ContextT]) -> None:
+    async def _add_alias[ContextT](self, tag: TagDefinition, event: ui.SubmitEvent[ContextT]) -> None:
         try:
-            await self.edits.bind_many(ALIAS_EDIT, (revision,)).save(
+            await self.edits.bind(ALIAS_EDIT, tag_target(tag.id), tag.revision).save(
                 AliasValues(alias=str(event.values["alias"])).edit_values(),
                 tr(t"tags-history-alias = Add restriction alias"),
             )
@@ -394,7 +399,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             )
         )
 
-    async def _request_moderation(self, tag: TagDefinition, action: str) -> None:
+    async def _request_moderation(self, tag: TagDefinition, action: _Moderation) -> None:
         tag_name = tag.display_name
         self.confirmation.ask(
             tr(t"bot-tags-view-confirm-tag-moderation = Confirm tag moderation"),
@@ -415,7 +420,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             key="tag-moderation",
         )
 
-    async def _moderate(self, tag: TagDefinition, action: str, event: ActionEvent[RedstoneSquid]) -> None:
+    async def _moderate(self, tag: TagDefinition, action: _Moderation, event: ActionEvent[RedstoneSquid]) -> None:
         status = {
             "approve": TagModerationStatus.APPROVED,
             "reject": TagModerationStatus.REJECTED,
@@ -442,6 +447,8 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         )
 
 
+type _Moderation = Literal["approve", "reject", "archive"]
+
 _MODERATION_GRANTS = {
     "approve": TAG_PROPOSAL_APPROVE,
     "reject": TAG_PROPOSAL_REJECT,
@@ -452,16 +459,64 @@ _UNOFFICIAL_SOURCES: dict[UnofficialKind, str] = {
     "pattern": "approved_patterns",
     "showcase": "approved_showcase_tags",
 }
+_KINDS = {
+    TagSemanticKind.RESTRICTION: tr(t"bot-tags-view-restrictions = Restrictions"),
+    TagSemanticKind.PATTERN: tr(t"bot-tags-view-patterns = Patterns"),
+    TagSemanticKind.SHOWCASE: tr(t"bot-tags-view-showcase = Showcase"),
+}
+_GROUPS: dict[str, Text] = {**RESTRICTION_TYPES, **{str(group): label for group, label in PATTERN_GROUPS.items()}}
+_OTHER = "other"
+_VALUE_TYPES = {
+    TagValueType.NUMERIC: tr(t"bot-tags-view-value-numeric = A number"),
+    TagValueType.TEXT: tr(t"bot-tags-view-value-text = Text"),
+    TagValueType.BOOLEAN: tr(t"bot-tags-view-value-boolean = Yes or no"),
+}
+
+
+def _group_key(tag: TagDefinition) -> str:
+    """The rules group a tag is listed under, or `_OTHER` for showcase tags and ungrouped ones."""
+    group = tag.pattern_group or tag.restriction_type
+    return str(group) if group is not None and group in _GROUPS else _OTHER
+
+
+def _group_label(group: str) -> Text:
+    return _GROUPS.get(group) or tr(t"bot-tags-view-group-other = Other")
+
+
+def _tag_row(tag: TagDefinition) -> Text:
+    name, count = tag.display_name, tag.build_count
+    return md_tr(
+        t"""
+        bot-tags-view-row = **{name}** · {{ {count} ->
+            [0] no builds
+            [one] 1 build
+           *[other] {count} builds
+        }}
+        """
+    )
+
+
+def _proposed_by(proposal: TagProposal) -> Text:
+    proposer = proposal.proposer.name if proposal.proposer is not None else None
+    when = timestamp_text(proposal.definition.created_at.to_stdlib(), style="R")
+    if proposer is None:
+        return tr(t"bot-tags-view-proposed = Proposed {when}")
+    return tr(t"bot-tags-view-proposed-by = Proposed by {proposer} {when}")
+
+
+def _proposal_row(proposal: TagProposal) -> Text:
+    name, proposed = proposal.definition.display_name, _proposed_by(proposal)
+    return md_tr(t"bot-tags-view-proposal-row = **{name}** · {proposed}")
 
 
 def _unofficial_summary(item: UnofficialName) -> Text:
-    kind, count = item.kind, item.builds
-    return tr(
+    name, kind, count = item.name, item.kind, item.builds
+    return md_tr(
         t"""
-        bot-tags-view-unofficial-summary = {{ {kind} ->
+        bot-tags-view-unofficial-row = **{name}** · {{ {kind} ->
             [restriction] Restriction
             [pattern] Pattern
-           *[showcase] Tag
+           *[showcase] Showcase tag
         }} · {{ {count} ->
             [one] 1 build
            *[other] {count} builds
@@ -470,11 +525,7 @@ def _unofficial_summary(item: UnofficialName) -> Text:
     )
 
 
-def _tag_summary(tag: TagDefinition) -> str:
-    return f"{tag.display_name} · {tag.semantic_kind.value} · {tag.value_type.value}"
-
-
-def _action_label(action: str) -> ui.TextLike:
+def _action_label(action: _Moderation) -> ui.TextLike:
     return {
         "approve": tr(t"bot-tags-view-approve = Approve"),
         "reject": tr(t"bot-tags-view-reject = Reject"),
