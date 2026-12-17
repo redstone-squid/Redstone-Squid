@@ -13,7 +13,13 @@ import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid.bot.accounts.claims import ClaimReviewComponent
 from squid.bot.accounts.link_confirmation import LINK_CONFIRMATION_TIMEOUT_SECONDS, request_link_confirmation
-from squid.bot.accounts.overview import AccountOverview, LinkConfirmationAnswer, LinkConfirmationRequest
+from squid.bot.accounts.panels import (
+    AccountSnapshot,
+    LinkConfirmationAnswer,
+    LinkConfirmationRequest,
+    LinkedAccounts,
+    ProfilePanel,
+)
 from squid.bot.accounts.presentation import link_message, refresh_message
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
@@ -44,7 +50,7 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 router = AppRoutes()
 
 
-type AccountTab = Literal["overview", "accounts", "credits", "review"]
+type AccountTab = Literal["profile", "accounts", "credits", "review"]
 
 
 class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
@@ -54,7 +60,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
 
     _account: Account | None = ui.state(None, opaque=True)
     _pending_focus: AccountTab | None = ui.state(None)
-    _overview: AccountOverview | None = ui.state(None, opaque=True)
+    _panels: tuple[ProfilePanel, LinkedAccounts] | None = ui.state(None, opaque=True)
     _tabs: widgets.Tabs[ComponentsV2Target, AppRequest] | None = ui.state(None, opaque=True)
 
     def __init__(
@@ -146,7 +152,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         return screen
 
     def focus_targets(self) -> frozenset[AccountTab]:
-        tabs: set[AccountTab] = {"overview", "accounts", "credits"}
+        tabs: set[AccountTab] = {"profile", "accounts", "credits"}
         if ACCOUNT_CLAIM_LIST in self.grants:
             tabs.add("review")
         return frozenset(tabs)
@@ -155,7 +161,8 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         """Reveal an account tab, leaving any merge preview.
 
         Before loading, keep the latest request. If a reload removes the requested
-        or selected tab, fall back to the first available tab.
+        or selected tab, fall back to the first available tab. Without an account
+        there are no tabs, so the request waits until one is created.
         """
         if target not in self.focus_targets():
             message = f"Unavailable account tab: {target!r}"
@@ -175,39 +182,30 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         self._account = await self._client.current_application().accounts.get_account_by_identity(
             IdentityProvider.DISCORD, str(self._actor_id)
         )
+        # ORM identity columns may still be None before flush.
         account_id = None if self._account is None else self._account.id
-        if self._overview is not None and changed_account_id is not None:
-            self._overview.edits.forget({account_target(changed_account_id).identity})
-        if account_id is None:
-            self._overview = None
-        elif self._overview is None or self._overview._account_id != account_id:
-            self._overview = AccountOverview(
-                client=self._client,
-                actor=self._edit_actor,
-                account_id=account_id,
+        if self._panels is not None and changed_account_id is not None:
+            self._panels[0].account.edits.forget({account_target(changed_account_id).identity})
+        if self._account is None or account_id is None:  # pyright: ignore[reportUnnecessaryComparison]
+            self._panels = self._tabs = None
+            return
+        if self._panels is None or self._panels[0].account.account_id != account_id:
+            snapshot = AccountSnapshot(self._client, self._edit_actor, account_id)
+            linked = LinkedAccounts(
+                snapshot,
                 actor_id=self._actor_id,
                 discord_username=self._discord_username,
                 on_access_changed=self._rebuild,
             )
-        if self._overview is not None:
-            await self._overview.on_load()
-        account_missing = self._account is None or account_id is None
-        setup = self._setup_nodes(
-            tr(t"account-workspace-set-up-profile = Set up your account"),
-            tr(t"account-workspace-profile-setup-help = Create an account linked to your Discord ID."),
-        )
-        credit = (
-            self._claim_nodes(self._account)
-            if self._account is not None and not account_missing
-            else self._setup_nodes(
-                tr(t"account-claim-heading = Claim credit for your builds"),
-                tr(t"account-workspace-credit-setup-help = Create an account to claim build credit."),
-            )
-        )
+            self._panels = (ProfilePanel(snapshot), linked)
+        profile, linked = self._panels
+        await profile.account.refresh()
         tabs: list[widgets.Tab[ComponentsV2Target, AppRequest]] = [
-            widgets.Tab("overview", tr(t"account-workspace-overview = Overview"), self._overview or setup),
-            widgets.Tab("accounts", tr(t"account-workspace-accounts = Accounts"), self._identity_nodes()),
-            widgets.Tab("credits", tr(t"account-workspace-credits = Credits"), credit),
+            widgets.Tab("profile", tr(t"account-workspace-profile = Profile"), profile),
+            widgets.Tab(
+                "accounts", tr(t"account-workspace-accounts = Accounts"), self._identity_nodes(self._account, linked)
+            ),
+            widgets.Tab("credits", tr(t"account-workspace-credits = Credits"), self._claim_nodes(self._account)),
         ]
         if ACCOUNT_CLAIM_LIST in self.grants:
             accounts = self._client.application_for(await self._edit_actor()).accounts
@@ -224,9 +222,16 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
 
     @override
     def render(self) -> ScreenFrame[AppRequest]:
+        welcome = self._account is None
         return ScreenFrame(
             title=tr(t"account-workspace-account = Account"),
-            body=self._tabs,
+            intro=tr(
+                t"account-workspace-intro = An account gives you a creator profile "
+                t"and lets you claim credit for your builds."
+            )
+            if welcome
+            else None,
+            body=self._welcome_nodes() if welcome else self._tabs,
             interrupt=self.confirmation.pending,
             actions=(
                 ui.routed_action(
@@ -237,46 +242,43 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
             ),
         )
 
-    def _privacy_control(self) -> ui.semantic.Action[Request]:
-        return ui.action(
-            tr(t"account-workspace-review-privacy-notice = Create account"), self._create_account, key="create-account"
-        )
-
-    def _setup_nodes(
-        self, title: ui.TextLike, help_text: ui.TextLike
-    ) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+    def _welcome_nodes(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         return (
-            ui.section(ui.paragraph(help_text), title=ui.heading(title)),
-            ui.actions(self._privacy_control(), key="account-setup", overflow="menu"),
+            ui.section(
+                ui.paragraph(
+                    md_tr(
+                        t"account-welcome-link = Run `/link` in Minecraft on the community server, "
+                        t"then enter the code here. You can also start with just Discord."
+                    )
+                ),
+                title=ui.heading(tr(t"account-workspace-set-up-profile = Set up your account")),
+            ),
+            ui.action_row(
+                self._link_control(emphasis=ui.semantic.Emphasis.STRONG),
+                ui.action(
+                    tr(t"account-workspace-create-with-discord = Use Discord only"),
+                    self._create_account,
+                    key="create-account",
+                ),
+            ),
         )
 
-    def _identity_nodes(self) -> list[ui.LayoutNode[ComponentsV2Target, AppRequest]]:
-        account = self._account
-        can_refresh = (
-            account is not None
-            and account.id is not None  # pyright: ignore[reportUnnecessaryComparison]
-            and ACCOUNT_IDENTITY_REFRESH in self.grants
-            and bool(account.identities_for(IdentityProvider.JAVA))
+    def _link_control(
+        self, *, emphasis: ui.semantic.Emphasis = ui.semantic.Emphasis.NORMAL
+    ) -> ui.semantic.FormTrigger[Request]:
+        return ui.form_trigger(
+            tr(t"account-workspace-link-minecraft-account = Link Minecraft account"),
+            _LinkForm().spec(),
+            key="link",
+            on_submit=self._link,
+            emphasis=emphasis,
         )
-        header = ui.section(
-            ui.paragraph(
-                md_tr(
-                    t"account-link-help = Run `/link` in Minecraft on the community server, then enter the code here."
-                )
-            ),
-            can_refresh
-            and ui.note(tr(t"account-refresh-help = Refresh Minecraft after you change your in-game name or skin.")),
-            title=ui.heading(tr(t"account-link-heading = Connect Minecraft")),
-        )
-        controls: list[ui.semantic.Action[Request] | ui.semantic.FormTrigger[Request]] = []
-        controls.append(
-            ui.form_trigger(
-                tr(t"account-workspace-link-minecraft-account = Link Minecraft account"),
-                _LinkForm().spec(),
-                key="link",
-                on_submit=self._link,
-            )
-        )
+
+    def _identity_nodes(
+        self, account: Account, linked: LinkedAccounts
+    ) -> list[ui.LayoutNode[ComponentsV2Target, AppRequest]]:
+        can_refresh = ACCOUNT_IDENTITY_REFRESH in self.grants and bool(account.identities_for(IdentityProvider.JAVA))
+        controls: list[ui.semantic.Action[Request] | ui.semantic.FormTrigger[Request]] = [self._link_control()]
         if can_refresh:
             controls.append(
                 ui.action(
@@ -294,13 +296,24 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
                     on_submit=self._refresh_member_identity,
                 )
             )
-        nodes: list[ui.LayoutNode[ComponentsV2Target, AppRequest]] = [
-            header,
+        return [
+            linked,
+            ui.section(
+                ui.paragraph(
+                    md_tr(
+                        t"account-link-help = Run `/link` in Minecraft on the community server, "
+                        t"then enter the code here."
+                    )
+                ),
+                can_refresh
+                and ui.note(
+                    tr(t"account-refresh-help = Refresh Minecraft after you change your in-game name or skin.")
+                ),
+                title=ui.heading(tr(t"account-link-heading = Connect Minecraft")),
+            ),
             ui.actions(*controls, key="identity-tools", overflow=ui.semantic.ControlOverflow.WRAP),
+            *self._merge_nodes(),
         ]
-        if account is not None and account.id is not None:  # pyright: ignore[reportUnnecessaryComparison]
-            nodes.extend(self._merge_nodes())
-        return nodes
 
     def _claim_nodes(self, account: Account) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         return (
@@ -314,21 +327,22 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
                 title=ui.heading(tr(t"account-claim-heading = Claim credit for your builds")),
             ),
             ui.actions(
-                ui.routed_action(
-                    tr(t"account-credits-builds = Your builds"),
-                    BuildBrowseScreen.open_creator_builds.custom_id(public_id=account.public_account_id),
-                    key="builds",
-                ),
                 ui.action(
                     tr(t"account-search-credit-names = Search credited names"),
                     self._choose_claim,
                     key="search-claims",
+                    emphasis=ui.semantic.Emphasis.STRONG,
                 ),
                 ui.form_trigger(
                     tr(t"account-workspace-claim-creator-credit = Enter a name manually"),
                     _ClaimForm().spec(),
                     key="claim",
                     on_submit=self._claim,
+                ),
+                ui.routed_action(
+                    tr(t"account-credits-builds = Your builds"),
+                    BuildBrowseScreen.open_creator_builds.custom_id(public_id=account.public_account_id),
+                    key="builds",
                 ),
                 key="claim-actions",
                 overflow=ui.semantic.ControlOverflow.WRAP,

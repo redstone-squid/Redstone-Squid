@@ -336,6 +336,8 @@ account-name-changed = Your Minecraft name changed from **{ $old }** to **{ $new
 
 account-name-unchanged = Your Minecraft name is still **{ $name }**. Nothing changed.
 
+account-profile-empty = Add a display name, pronouns, a bio or links with Edit profile.
+
 account-refresh-forbidden = You are no longer allowed to refresh your Minecraft identity.
 
 account-refresh-help = Refresh Minecraft after you change your in-game name or skin.
@@ -351,6 +353,8 @@ account-view-account-option = { $provider } — { $name }
 account-view-bio = Bio
 
 account-view-cancel = Cancel
+
+account-view-choose-linked-account = Choose an account to show, hide or unlink
 
 account-view-creator-page = Profile
 
@@ -384,6 +388,8 @@ account-view-links-2 = Links
 
 account-view-none-yet = _None yet._
 
+account-view-on-profile = On profile
+
 account-view-profile = Profile
 
 account-view-profile-link = Profile link
@@ -394,13 +400,7 @@ account-view-pronouns = Pronouns
 
 account-view-public-page = View public page
 
-account-view-remove-this-linked-account = Remove this linked account?
-
 account-view-save-profile = Save profile
-
-account-view-select-linked-account = Select a linked account to change its visibility or unlink it.
-
-account-view-selected-identity = Account
 
 account-view-shown = Public
 
@@ -418,6 +418,8 @@ account-view-verified = { $visibility } · verified { $age }
 
 account-view-your-account = Your account
 
+account-welcome-link = Run `/link` in Minecraft on the community server, then enter the code here. You can also start with just Discord.
+
 account-workspace-account = Account
 
 account-workspace-accounts = Accounts
@@ -428,15 +430,17 @@ account-workspace-claim-creator-credit = Enter a name manually
 
 account-workspace-create-merge-code = Create merge code
 
-account-workspace-creator-name = Creator name
+account-workspace-create-with-discord = Use Discord only
 
-account-workspace-credit-setup-help = Create an account to claim build credit.
+account-workspace-creator-name = Creator name
 
 account-workspace-credits = Credits
 
 account-workspace-discord-member = Discord member
 
 account-workspace-in-game-link-code = In-game link code
+
+account-workspace-intro = An account gives you a creator profile and lets you claim credit for your builds.
 
 account-workspace-link-minecraft-account = Link Minecraft account
 
@@ -448,11 +452,9 @@ account-workspace-notifications = Notifications
 
 account-workspace-notifications-setup-help = Create an account to access your inbox, follows, and delivery settings.
 
-account-workspace-overview = Overview
-
 account-workspace-preview-account-merge = Preview account merge
 
-account-workspace-profile-setup-help = Create an account linked to your Discord ID.
+account-workspace-profile = Profile
 
 account-workspace-refresh-denied-again = You are no longer allowed to refresh another member's identity.
 

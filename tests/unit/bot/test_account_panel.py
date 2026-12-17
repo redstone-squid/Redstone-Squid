@@ -11,7 +11,7 @@ from whenever import Instant
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid.bot.accounts.creator_page import CreatorPage
-from squid.bot.accounts.overview import AccountOverview, LinkConfirmationAnswer
+from squid.bot.accounts.panels import AccountSnapshot, LinkConfirmationAnswer, LinkedAccounts, ProfilePanel
 from squid.bot.accounts.profile_editor import ProfileEditor
 from squid.bot.accounts.workspace import AccountWorkspace
 from squid.bot.utils.permissions import Grants
@@ -26,7 +26,7 @@ from squid.core.accounts.domain import (
     PrivacyNoticeReceipt,
     PublicCreatorProfile,
 )
-from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
+from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import Actor, UserActor
 from squid.core.permissions.domain import PermissionNode
 from squid.core.permissions.domain.catalogue import ACCOUNT_IDENTITY_REFRESH_ANY
@@ -64,8 +64,8 @@ def _seeded(*identities: AccountIdentity, consent: PrivacyNoticeReceipt | None =
     return accounts
 
 
-def stored(panel: AccountOverview) -> FakeAccountRepository:
-    return cast(InMemoryAccountService, panel.edits._client.current_application().accounts).repository
+def stored(snapshot: AccountSnapshot) -> FakeAccountRepository:
+    return cast(InMemoryAccountService, snapshot.edits._client.current_application().accounts).repository
 
 
 def _workspace(*, accounts: InMemoryAccountService, **kwargs: Any) -> AccountWorkspace:
@@ -80,9 +80,12 @@ def _workspace(*, accounts: InMemoryAccountService, **kwargs: Any) -> AccountWor
     )
 
 
-def _overview(*, accounts: InMemoryAccountService, **kwargs: Any) -> AccountOverview:
+def _snapshot(*identities: AccountIdentity) -> AccountSnapshot:
+    accounts = _seeded(*identities)
     application = bot_application(accounts=accounts, edits=AccountEditRecorder(accounts.repository))
-    return AccountOverview(client=FakeClient.serving(application), actor=edit_actor, **kwargs)
+    snapshot = AccountSnapshot(FakeClient.serving(application), edit_actor, ACCOUNT_ID)
+    snapshot.identities = identities
+    return snapshot
 
 
 async def no_consent_request(
@@ -388,20 +391,10 @@ async def test_merge_requires_the_workspace_decision() -> None:
     assert accounts.completed == [(ACCOUNT_ID, "merge-me")]
 
 
-def _account_panel(profile: AccountProfile) -> AccountOverview:
-    panel = _overview(
-        accounts=_seeded(DISCORD),
-        account_id=ACCOUNT_ID,
-        actor_id=AUTHOR_ID,
-    )
-    panel._profile = profile
-    return panel
-
-
 async def test_profile_editor_commit_persists_and_returns_to_account_panel() -> None:
-    panel = _account_panel(AccountProfile.empty(ACCOUNT_ID))
-    panel._refresh = no_refresh  # type: ignore[method-assign]
-    draft = ProfileEditor(panel._profile, save=panel._save_profile, close=panel._close_profile_editor)
+    snapshot = _snapshot(DISCORD)
+    panel = ProfilePanel(snapshot)
+    draft = ProfileEditor(snapshot.profile, save=snapshot.save_profile, close=panel._close_editor)
     component = draft.editor
     panel._profile_editor = draft
     editor = cast(widgets.Editor, component.machine)
@@ -417,7 +410,7 @@ async def test_profile_editor_commit_persists_and_returns_to_account_panel() -> 
     with transaction():
         await component.on_change(widgets.TransitionEvent(cast(Any, source), "save", staged, committed))
 
-    assert stored(panel).profiles[ACCOUNT_ID].display_name == "Builder"
+    assert stored(snapshot).profiles[ACCOUNT_ID].display_name == "Builder"
     assert panel._profile_editor is None
     assert len(notices(source)) == 1
 
@@ -432,21 +425,14 @@ class _Recorder:
         self.requests.append(request)
 
 
-def _linked_panel() -> tuple[AccountOverview, _Recorder, FakeAccountRepository, MessageRoot]:
-    accounts = _seeded(DISCORD, JAVA)
-    panel = _overview(
-        accounts=accounts,
-        account_id=ACCOUNT_ID,
-        actor_id=AUTHOR_ID,
-    )
-    panel._profile = AccountProfile.empty(ACCOUNT_ID)
-    panel._identities = (DISCORD, JAVA)
+def _linked_panel() -> tuple[LinkedAccounts, _Recorder, FakeAccountRepository, MessageRoot]:
+    snapshot = _snapshot(DISCORD, JAVA)
+    panel = LinkedAccounts(snapshot, actor_id=AUTHOR_ID)
     panel.selected_id = JAVA.id
-    panel._refresh = no_refresh  # type: ignore[method-assign]
     presenter = _Recorder()
     message_root = MessageRoot(panel, access=Everyone(), timeout=None, challenge=presenter)
     commit_render(message_root)
-    return panel, presenter, accounts.repository, message_root
+    return panel, presenter, stored(snapshot), message_root
 
 
 async def test_agreeing_to_the_question_removes_the_identity() -> None:
