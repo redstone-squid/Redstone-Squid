@@ -10,7 +10,7 @@ from squid.bot.ui import card_node
 from squid.bot.utils.permissions import allows, enforce, hide_unless
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.permissions.domain.catalogue import DIAGNOSTICS_ERROR_CLEAR, DIAGNOSTICS_ERROR_READ
-from squid_i18n import Text, tr
+from squid_i18n import Text, timestamp_text, tr
 from squid_ui.ext.discord import Cog, CommandResult, Option, Request
 
 if TYPE_CHECKING:
@@ -39,9 +39,8 @@ class Diagnostics[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         events = Text.join(
             "\n",
             (
-                Text(t"{discord_timestamp} · {entry.kind}")
+                timestamp_text(entry.occurred_at, style="T") + f" · {entry.kind}"
                 for entry in reversed(tuple(history.events)[-10:])
-                for discord_timestamp in (f"<t:{int(entry.occurred_at.timestamp())}:T>",)
             ),
         )
         return card_node(

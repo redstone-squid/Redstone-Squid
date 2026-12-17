@@ -4,8 +4,6 @@ from collections import Counter
 from collections.abc import Callable
 from typing import TYPE_CHECKING, override
 
-from discord.utils import format_dt
-
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE
@@ -19,7 +17,7 @@ from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.pagination import PageSelector
 from squid.core.records.application.read_models import PublicRecordSummary, RecordListFilters, RecordListSort
 from squid.core.records.domain.models import RecordVersionShortcut
-from squid_i18n import Text, md_tr
+from squid_i18n import Text, md_tr, timestamp_text
 from squid_reactivity import computed
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -90,7 +88,7 @@ def record_browser(
         if record.metrics or record.holders:
             details.append(ui.paragraph(Text.join("\n", record_result_line(record))).truncate())
         if record.changed_at is not None:
-            changed_at = format_dt(record.changed_at, style="R")
+            changed_at = timestamp_text(record.changed_at, style="R")
             details.append(ui.note(md_tr(t"record-browse-changed = Changed {changed_at}")))
         if record.refresh_pending:
             details.append(ui.note(tr(t"record-browse-pending = Newer inputs are waiting to be checked.")))

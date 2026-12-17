@@ -4,7 +4,7 @@ from squid.bot.catalogue.build_label import build_label
 from squid.core.i18n import tr
 from squid.core.notifications.domain import NotificationKind, NotificationMessage
 from squid.core.records.domain.events import FrontierGainKind, PublishedPerformance
-from squid_i18n import Text, md_tr
+from squid_i18n import Text, md_tr, strikethrough
 
 
 def notification_summary(message: NotificationMessage) -> Text:
@@ -69,7 +69,7 @@ def notification_details(message: NotificationMessage) -> Text:
                 case FrontierGainKind.ATTRIBUTED:
                     lines.append(tr(t"notifications-frontier-attributed = Holder credit updated · {performance}"))
             if gain.displaced:
-                performances = [_performance_text(former) for former in gain.displaced[:2]]
+                performances = [strikethrough(_performance_text(former)) for former in gain.displaced[:2]]
                 if len(gain.displaced) > 2:
                     performances.append(Text("…"))
                 displaced = Text.join(", ", performances)

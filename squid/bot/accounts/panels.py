@@ -11,7 +11,6 @@ from functools import partial
 from typing import TYPE_CHECKING, Protocol, override
 from uuid import UUID
 
-import discord
 from whenever import Instant
 
 import squid_ui as ui
@@ -38,7 +37,7 @@ from squid.core.accounts.domain import (
 from squid.core.accounts.models import AccountIdentity, AccountProfile
 from squid.core.actors import Actor
 from squid.core.edits.domain import EditValues
-from squid_i18n import md_tr
+from squid_i18n import md_tr, timestamp_text
 from squid_ui.ext.discord import ActionEvent, ChoiceEvent, PressEvent, Request, ToggleEvent
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -162,7 +161,7 @@ class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
     def _joined(self) -> ui.LayoutNode[ComponentsV2Target, Request] | None:
         if self.account.joined is None:
             return None
-        joined = ui.md(discord.utils.format_dt(self.account.joined.to_stdlib(), style="D"))
+        joined = timestamp_text(self.account.joined.to_stdlib(), style="D")
         return ui.note(md_tr(t"account-joined = Joined {joined}"))
 
     async def _toggle_hidden(self, event: ToggleEvent) -> None:
@@ -298,7 +297,7 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
     def _detail(self, identity: AccountIdentity) -> ui.TextLike:
         visibility = self._visibility(identity)
         age = (
-            ui.md(discord.utils.format_dt(identity.verified_at.to_stdlib(), style="R"))
+            timestamp_text(identity.verified_at.to_stdlib(), style="R")
             if identity.verified_at is not None
             else tr(t"account-view-unknown = unknown")
         )

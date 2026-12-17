@@ -40,7 +40,7 @@ from squid.core.permissions.domain.catalogue import (
     ACCOUNT_IDENTITY_REFRESH,
     ACCOUNT_IDENTITY_REFRESH_ANY,
 )
-from squid_i18n import md_tr
+from squid_i18n import md_tr, timestamp_text
 from squid_ui.ext.discord import ActionEvent, PressEvent, Request, ResponseSpec, Screen, SessionSpec, SubmitEvent
 from squid_ui.ext.discord.modal import EntityField
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -472,7 +472,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
 
     async def _create_merge_code(self, event: PressEvent) -> None:
         code, ticket = await self._client.application_for(await self._edit_actor()).accounts.create_merge_code()
-        expiry = ui.md(discord.utils.format_dt(ticket.expires_at.to_stdlib(), style="R"))
+        expiry = timestamp_text(ticket.expires_at.to_stdlib(), style="R")
         await event.notice(
             md_tr(
                 t"account-merge-code-warning = Merge code `{code}` expires {expiry}. "

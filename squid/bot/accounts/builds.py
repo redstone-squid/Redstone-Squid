@@ -6,8 +6,6 @@ from functools import partial
 from typing import Any, cast, override
 from uuid import UUID
 
-import discord
-
 import squid_ui as ui
 from squid.bot.accounts.portfolio import PortfolioScreen
 from squid.bot.accounts.profile_render import alias_credit_label
@@ -34,7 +32,7 @@ from squid.core.submissions.application.reviews import (
 )
 from squid.core.suggestions.domain import Suggestion
 from squid.core.vocabulary import CREDIT_ROLES
-from squid_i18n import Text, md_tr
+from squid_i18n import Text, md_tr, timestamp_text
 from squid_ui.ext.discord import ActionEvent, ChoiceEvent, PressEvent, Request, SubmitEvent
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -216,7 +214,7 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
 def _claim_line(claim: AliasClaim) -> Text:
     """Mark the claim's outcome, then name it and say when it was filed."""
     name = claim.alias_name
-    filed = ui.md(discord.utils.format_dt(claim.created_at.to_stdlib(), style="R"))
+    filed = timestamp_text(claim.created_at.to_stdlib(), style="R")
     match claim.status:
         case ClaimStatus.PENDING:
             status = tr(t"account-claim-pending = Awaiting review")
@@ -265,7 +263,7 @@ def _drafts_line(drafts: int, attention: int) -> Text:
 def _in_review_row(submission: SubmissionSummary) -> Text:
     """Name the submission, then say what kind it is and when it was sent."""
     title = submission.title or f"#{submission.build_id}"
-    submitted = ui.md(discord.utils.format_dt(submission.submitted_at, style="R"))
+    submitted = timestamp_text(submission.submitted_at, style="R")
     kind = (
         tr(t"account-builds-new-build = New build")
         if submission.kind == "new_build"

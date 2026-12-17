@@ -66,7 +66,7 @@ from squid.core.permissions.models import (
     PermissionRoleAssignment,
 )
 from squid.core.suggestions.domain import Suggestion
-from squid_i18n import Text, discord_markup, md_tr, mention
+from squid_i18n import Text, md_tr, mention, timestamp_text
 from squid_ui.ext.discord import ActionEvent, PressEvent, Request, ResponseSpec, Screen, SessionSpec, SubmitEvent
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -1180,7 +1180,7 @@ class _AuditTab(ui.Component[ComponentsV2Target, AppRequest]):
             identity=lambda row: str(row.id),
             label=self._action,
             summary=lambda row: Text.join(
-                " · ", (self._action(row), self._actor(row), discord_markup(f"<t:{row.at.timestamp()}:d>"))
+                " · ", (self._action(row), self._actor(row), timestamp_text(row.at.to_stdlib(), style="d"))
             ),
             detail=self._detail,
             pagination=ui.pages.auto(size=8),
@@ -1256,7 +1256,7 @@ class _AuditTab(ui.Component[ComponentsV2Target, AppRequest]):
         return ui.fields(
             ui.field(tr(t"access-audit-change = Change"), self._action(row)),
             ui.field(tr(t"access-audit-changed-by = Changed by"), self._actor(row)),
-            ui.field(tr(t"access-audit-when = When"), discord_markup(f"<t:{row.at.timestamp()}:f>")),
+            ui.field(tr(t"access-audit-when = When"), timestamp_text(row.at.to_stdlib())),
             ui.field(tr(t"access-view-reason = Reason"), row.reason or tr(t"access-audit-no-reason = None recorded")),
             ui.field(
                 tr(t"access-audit-scope = Scope"),

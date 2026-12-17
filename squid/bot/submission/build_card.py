@@ -36,7 +36,7 @@ from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.observability import add_counter
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
 from squid.core.vocabulary import TIMING_LABELS
-from squid_i18n import Text, md_tr
+from squid_i18n import Text, md_tr, timestamp_text
 from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -440,14 +440,14 @@ def _attachment_review_action(build: Build) -> ui.LayoutNode[ComponentsV2Target,
 
 def _build_source(build: Build, web_url: str | None) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
     # A draft preview renders an unsaved build, which has no ID yet.
-    footer = (
+    footer = Text(
         f"Submission ID: {build.id}"
         if build.id is not None  # pyright: ignore[reportUnnecessaryComparison]
         else "Preview · not submitted yet"
     )
     if build.edited_time is not None:
-        footer += f" • Updated <t:{build.edited_time.timestamp()}:R>"
-    note = ui.note(ui.plain(footer))
+        footer += " • Updated " + timestamp_text(build.edited_time.to_stdlib(), style="R")
+    note = ui.note(footer)
     actions: list[ui.semantic.Link | ui.semantic.RoutedAction] = []
     if web_url:
         actions.append(ui.link(tr(t"build-card-view-web = Open on web"), web_url, key="view-web"))

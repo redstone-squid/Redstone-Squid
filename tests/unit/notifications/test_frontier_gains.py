@@ -36,7 +36,7 @@ def test_new_performance_displaces_two_points_and_keeps_endpoint_results() -> No
     message = NotificationMessage.from_payload(
         NotificationKind.RECORD_GAINED, {"build_id": 5, "records": [_record_entry(record)]}
     )
-    assert "Displaced 80 blocks · 10 gt, 100 blocks · 8 gt" in notification_details(message).resolve()
+    assert "Displaced ~~80 blocks · 10 gt~~, ~~100 blocks · 8 gt~~" in notification_details(message).resolve()
     assert FrontierGain.compare(current, current, ()) == ()
 
 
@@ -86,5 +86,5 @@ def test_restoration_metrics_and_attribution_reach_the_inbox_and_dm() -> None:
     assert message.records[0].frontier_gains == changes
     rendered = notification_details(message).resolve()
     assert "Now on the frontier · 80 blocks · 10 gt" in rendered
-    assert "Displaced 80 blocks · Timing unknown" in rendered
+    assert "Displaced ~~80 blocks · Timing unknown~~" in rendered
     assert "Holder credit updated · Volume unknown · 8 gt" in rendered

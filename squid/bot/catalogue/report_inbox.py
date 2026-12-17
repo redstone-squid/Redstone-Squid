@@ -25,7 +25,7 @@ from squid.core.records.application.read_models import PublicRecordDetail
 from squid.core.reports.application import CatalogueReports, ReportCase
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport, ReportGroup
-from squid_i18n import Text, md_tr
+from squid_i18n import Text, md_tr, timestamp_text
 from squid_ui.content.text import mention
 from squid_ui.ext.discord import ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -255,7 +255,7 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
             reporter = mention(identity.discord_id)
         else:
             reporter = tr(t"report-inbox-unknown-reporter = a member without Discord")
-        when = ui.md(discord.utils.format_dt(report.created_at.to_stdlib(), style="R"))
+        when = timestamp_text(report.created_at.to_stdlib(), style="R")
         category = report.category.value if report.category is not None else ""
         match bool(category), bool(note):
             case True, True:
