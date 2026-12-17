@@ -37,7 +37,7 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="verify"):
     @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=tr(t"command-account-name = account"),
-        description=tr(t"command-account-help = Manage your profile, linked accounts, and build credits"),
+        description=tr(t"command-account-help = Edit your creator profile, link Minecraft, and claim build credits"),
     )
     async def account(self, request: Request[Self, BotT]) -> CommandResult:
         """Open your account workspace."""

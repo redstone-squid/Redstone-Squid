@@ -1,4 +1,4 @@
-"""Account-wide Discord build indexing controls."""
+"""The channel notice that points readers to their automatic indexing setting."""
 
 from typing import override
 
@@ -6,60 +6,9 @@ from discord import TextChannel
 
 import squid_ui as ui
 import squid_ui.ext.discord as sd
-from squid.bot.routes import AppRequest, AppRoutes
-from squid.bot.ui import render_payload, text_node, tr
+from squid.bot.settings.personal import INDEXING_DESCRIPTION, PersonalSettings
+from squid.bot.ui import render_payload, tr
 from squid.bot.utils.sticky_message import StickyMessage
-from squid.core.accounts.domain import IdentityProvider
-from squid.core.actors import UserActor
-
-router = AppRoutes()
-indexing = router.group("/build-indexing")
-
-_DESCRIPTION = tr(
-    t"discord-indexing-description = Automatic indexing adds your builds from all participating Discord channels to the catalogue "
-    t"and copies their attachments. Turning it off stops future indexing. Builds already in the catalogue stay there."
-)
-
-
-@indexing.route("/enable")
-async def enable_indexing(request: AppRequest) -> None:
-    await request.client.application_for(
-        UserActor(discord_user_id=request.user.id)
-    ).accounts.set_discord_build_indexing(enabled=True)
-    await request.respond(text_node(tr(t"discord-indexing-on = Automatic indexing is on.")), audience="personal")
-
-
-@indexing.route("/disable")
-async def disable_indexing(request: AppRequest) -> None:
-    await request.client.application_for(
-        UserActor(discord_user_id=request.user.id)
-    ).accounts.set_discord_build_indexing(enabled=False)
-    await request.respond(text_node(tr(t"discord-indexing-off = Automatic indexing is off.")), audience="personal")
-
-
-@indexing.route("/settings")
-async def open_indexing_settings(request: AppRequest) -> None:
-    account = await request.client.current_application().accounts.get_account_by_identity(
-        IdentityProvider.DISCORD, str(request.user.id)
-    )
-    enabled = account is not None and account.discord_build_indexing_enabled
-    await request.respond(
-        ui.stack(
-            ui.paragraph(_DESCRIPTION),
-            ui.actions(
-                ui.routed_action(
-                    tr(t"discord-indexing-disable = Turn off automatic indexing")
-                    if enabled
-                    else tr(t"discord-indexing-enable = Turn on automatic indexing"),
-                    (disable_indexing if enabled else enable_indexing).custom_id(),
-                    key="indexing",
-                ),
-                key="actions",
-                overflow="menu",
-            ),
-        ),
-        audience="personal",
-    )
 
 
 class BuildIndexingStickyMessage(StickyMessage):
@@ -68,13 +17,13 @@ class BuildIndexingStickyMessage(StickyMessage):
         return render_payload(
             [
                 ui.section(
-                    ui.paragraph(_DESCRIPTION),
+                    ui.paragraph(INDEXING_DESCRIPTION),
                     title=ui.heading(tr(t"discord-indexing-heading = Automatically index my Discord builds")),
                 ),
                 ui.actions(
                     ui.routed_action(
                         tr(t"discord-indexing-manage = Manage automatic indexing"),
-                        open_indexing_settings.custom_id(),
+                        PersonalSettings.open.custom_id(tab="indexing"),
                         key="manage",
                         tone=ui.Tone.INFO,
                     ),

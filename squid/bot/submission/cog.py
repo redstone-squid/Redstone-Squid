@@ -22,7 +22,6 @@ from squid.bot.catalogue.search.results import SearchScreen
 from squid.bot.i18n import to_locale_str
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.form import open_submission_form, start_variation
-from squid.bot.submission.indexing import disable_indexing, enable_indexing, open_indexing_settings
 from squid.bot.submission.message_intake import BuildMessageIntake
 from squid.bot.submission.ui.attachment_review import (
     AttachmentReview,
@@ -570,9 +569,6 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
         BuildVersionsScreen.open,
         BuildCategoryEditor.open,
         ReportInboxScreen.open,
-        open_indexing_settings,
-        enable_indexing,
-        disable_indexing,
         review_attachments,
         preview_build_source,
         edit_build,

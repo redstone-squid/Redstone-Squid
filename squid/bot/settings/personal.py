@@ -1,10 +1,13 @@
-"""Private display preferences and notifications for the Discord reader."""
+"""Private display, indexing and notification settings for the Discord reader."""
 
 from functools import partial
 from typing import Any, Literal, Self, override
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
+
+# The account workspace links back here, so each side imports the other's module.
+from squid.bot.accounts import workspace
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.actors import user_install_only
 from squid.bot.app import RedstoneSquid
@@ -12,6 +15,7 @@ from squid.bot.notifications_view import NotificationPanel
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.settings.screen import FOLLOW_DISCORD, SettingsPanel
 from squid.bot.utils.permissions import Grants, enforce
+from squid.core.accounts.domain import IdentityProvider
 from squid.core.catalogue.domain.baseline import BaselinePreferences
 from squid.core.i18n import localization_for, tr
 from squid.core.permissions.domain.catalogue import SETTINGS_SERVER_EDIT, SETTINGS_SERVER_VIEW, SETTINGS_VOTING_EDIT
@@ -20,11 +24,19 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
 SERVER_GRANTS = (SETTINGS_SERVER_VIEW, SETTINGS_SERVER_EDIT, SETTINGS_VOTING_EDIT)
-type SettingsTab = Literal["display", "notifications"]
+type SettingsTab = Literal["display", "indexing", "notifications"]
+INDEXING_DESCRIPTION = tr(
+    t"discord-indexing-description = Automatic indexing adds your builds from all participating Discord channels to the catalogue "
+    t"and copies their attachments. Turning it off stops future indexing. Builds already in the catalogue stay there."
+)
 
 
 class PersonalSettings(Screen[None, Any, RedstoneSquid]):
-    """Display preferences work before account creation. Notifications need an account."""
+    """Settings for how Squid treats the reader. Profile and credits live in the account workspace.
+
+    Display preferences work before account creation. Turning indexing on creates an account;
+    notifications ask for one.
+    """
 
     policy = ResponseSpec(audience="personal", timeout=300, session=SessionSpec("personal-settings"))
 
@@ -40,6 +52,7 @@ class PersonalSettings(Screen[None, Any, RedstoneSquid]):
         self.tabs = widgets.Tabs[ComponentsV2Target, AppRequest](
             (
                 widgets.Tab("display", tr(t"personal-display = Display"), DisplayPreferences(request)),
+                widgets.Tab("indexing", tr(t"personal-indexing = Indexing"), IndexingPreference(request)),
                 widgets.Tab(
                     "notifications",
                     tr(t"account-workspace-notifications = Notifications"),
@@ -60,12 +73,16 @@ class PersonalSettings(Screen[None, Any, RedstoneSquid]):
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
-        if not self.show_server:
-            return (self.tabs,)
         return (
             self.tabs,
             ui.actions(
                 ui.routed_action(
+                    tr(t"account-workspace-account = Account"),
+                    workspace.AccountWorkspace.open_account.custom_id(),
+                    key="account",
+                ),
+                self.show_server
+                and ui.routed_action(
                     tr(t"bot-settings-view-server-settings = Server settings"),
                     open_server_settings.custom_id(),
                     key="server-settings",
@@ -143,6 +160,43 @@ class DisplayPreferences(ui.Component[ComponentsV2Target, AppRequest]):
         settings = request.client.application_for(reader).settings
         await settings.save_title_preference(None if event.selected[0] == "default" else ())
         self.titles = await settings.baseline_preferences()
+
+
+class IndexingPreference(ui.Component[ComponentsV2Target, AppRequest]):
+    enabled: bool | None = ui.state(None)
+
+    def __init__(self, request: AppRequest) -> None:
+        self.request = request
+
+    @override
+    async def on_load(self) -> None:
+        account = await self.request.client.current_application().accounts.get_account_by_identity(
+            IdentityProvider.DISCORD, str(self.request.user.id)
+        )
+        self.enabled = account is not None and account.discord_build_indexing_enabled
+
+    @override
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
+        if self.enabled is None:
+            return ()
+        return (
+            ui.heading(tr(t"discord-indexing-heading = Automatically index my Discord builds")),
+            ui.paragraph(INDEXING_DESCRIPTION),
+            ui.choices(
+                ui.choice(tr(t"personal-indexing-on = On"), key="on"),
+                ui.choice(tr(t"personal-indexing-off = Off"), key="off"),
+                key="indexing",
+                selection=("on" if self.enabled else "off",),
+                on_change=self._changed,
+            ),
+        )
+
+    async def _changed(self, event: ChoiceEvent[RedstoneSquid]) -> None:
+        enabled = event.selected[0] == "on"
+        request = event.context
+        actor = await request.client.actors.resolve(request, refresh=True)
+        await request.client.application_for(actor).accounts.set_discord_build_indexing(enabled=enabled)
+        self.enabled = enabled
 
 
 class PersonalNotifications(ui.Component[ComponentsV2Target, AppRequest]):

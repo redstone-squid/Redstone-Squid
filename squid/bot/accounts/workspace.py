@@ -20,7 +20,9 @@ from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.frame import Confirmation, ScreenFrame
 from squid.bot.lookup import pick
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
-from squid.bot.submission.indexing import open_indexing_settings
+
+# Personal settings link back here, so each side imports the other's module.
+from squid.bot.settings import personal
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.accounts.application.edits import account_target
@@ -225,7 +227,16 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
     @override
     def render(self) -> ScreenFrame[AppRequest]:
         return ScreenFrame(
-            title=tr(t"account-workspace-account = Account"), body=self._tabs, interrupt=self.confirmation.pending
+            title=tr(t"account-workspace-account = Account"),
+            body=self._tabs,
+            interrupt=self.confirmation.pending,
+            actions=(
+                ui.routed_action(
+                    tr(t"personal-settings = Personal settings"),
+                    personal.PersonalSettings.open.custom_id(),
+                    key="settings",
+                ),
+            ),
         )
 
     def _privacy_control(self) -> ui.semantic.Action[Request]:
@@ -288,15 +299,6 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         nodes: list[ui.LayoutNode[ComponentsV2Target, AppRequest]] = [
             header,
             ui.actions(*controls, key="identity-tools", overflow=ui.semantic.ControlOverflow.WRAP),
-            ui.actions(
-                ui.routed_action(
-                    tr(t"discord-indexing-manage = Manage automatic indexing"),
-                    open_indexing_settings.custom_id(),
-                    key="indexing",
-                ),
-                key="indexing-settings",
-                overflow="menu",
-            ),
         ]
         if account is not None and account.id is not None:  # pyright: ignore[reportUnnecessaryComparison]
             nodes.extend(self._merge_nodes())

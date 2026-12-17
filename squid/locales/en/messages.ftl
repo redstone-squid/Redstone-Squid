@@ -2050,7 +2050,7 @@ command-access-user-help = Start with this member selected.
 
 command-access-user-name = user
 
-command-account-help = Manage your profile, linked accounts, and build credits
+command-account-help = Edit your creator profile, link Minecraft, and claim build credits
 
 command-account-name = account
 
@@ -2654,17 +2654,9 @@ diagnostics-view-work-lost-only = Work lost only
 
 discord-indexing-description = Automatic indexing adds your builds from all participating Discord channels to the catalogue and copies their attachments. Turning it off stops future indexing. Builds already in the catalogue stay there.
 
-discord-indexing-disable = Turn off automatic indexing
-
-discord-indexing-enable = Turn on automatic indexing
-
 discord-indexing-heading = Automatically index my Discord builds
 
 discord-indexing-manage = Manage automatic indexing
-
-discord-indexing-off = Automatic indexing is off.
-
-discord-indexing-on = Automatic indexing is on.
 
 draft-add-target = Draft { $name }
 
@@ -4265,6 +4257,12 @@ permissions-vote-polls = Vote in polls.
 permissions-votes-counted-staff = Have your votes counted at the staff weight.
 
 personal-display = Display
+
+personal-indexing = Indexing
+
+personal-indexing-off = Off
+
+personal-indexing-on = On
 
 personal-language = Language for private replies
 
