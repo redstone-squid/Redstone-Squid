@@ -6,6 +6,7 @@ because the panels primarily display Python identifiers and diagnostic event cod
 
 from collections.abc import Awaitable, Callable, Sequence
 from enum import StrEnum
+from functools import partial
 from typing import override
 
 import discord
@@ -29,9 +30,11 @@ from squid_ui.ext.discord.devtools.presentation import (
     durable_summary,
     duration_text,
     event_summary,
+    health,
     members,
     operational_attachment,
     plan_text,
+    plural,
     preparation,
     presentation_state,
     profile_summary,
@@ -47,6 +50,7 @@ from squid_ui.ext.discord.devtools.runtime import (
     DevToolsRuntime,
     DurableRecordInspection,
     OperationalSnapshot,
+    SessionInspection,
 )
 
 PAGE_SIZE = 8
@@ -80,10 +84,6 @@ class OperationalInspector(ui.Component):
     confirming_session: str | None = ui.state(None)
     confirming_action: str | None = ui.state(None)
     selected_records: tuple[str, ...] = ui.state(())
-    list_page: int = ui.state(0)
-    """The page of whichever list is showing. Opening anything else starts it over."""
-    page_stack: tuple[int, ...] = ui.state(())
-    """The pages of the lists that Back returns to, innermost last."""
 
     def __init__(
         self,
@@ -126,27 +126,29 @@ class OperationalInspector(ui.Component):
         return (ui.status(self.notice, tone=ui.Tone.INFO), *content)
 
     def _overview(self, snapshot: OperationalSnapshot) -> Sequence[ui.Conditional[ui.LayoutNode]]:
-        counts = [
-            f"roots        {len(snapshot.message_roots)}",
-            f"sessions     {len(snapshot.sessions)}",
-            f"scheduler     {scheduler_summary(snapshot.scheduler)}",
-            f"topics      {topic_summary(snapshot.topics)}",
-            f"profile     {profile_summary(snapshot.profiler)}",
-            f"persistence {durable_summary(snapshot.durable)}",
-        ]
-        return [
+        tone, verdict = health(snapshot)
+        return (
+            ui.status(verdict, tone=tone),
             ui.section(
-                ui.code("\n".join(counts)),
+                ui.bullets(
+                    f"{plural(len(snapshot.message_roots), 'live message')} in "
+                    f"{plural(len(snapshot.sessions), 'session')}.",
+                    scheduler_summary(snapshot.scheduler),
+                    topic_summary(snapshot.topics),
+                    profile_summary(snapshot.profiler),
+                    durable_summary(snapshot.durable),
+                    key="overview",
+                ),
                 ui.download(
                     operational_attachment(snapshot),
                     label="Download snapshot",
                     key="operational-snapshot",
-                    description="Bounded JSON diagnostics from this refresh",
+                    description="Everything on these pages as JSON, as of this refresh",
                 ),
-                title=ui.heading("Operational dashboard"),
+                title=ui.heading("Dashboard"),
             ),
             self._controls(),
-        ]
+        )
 
     def _roots(self, snapshot: OperationalSnapshot) -> Sequence[ui.Conditional[ui.LayoutNode]]:
         notice = None
@@ -181,9 +183,9 @@ class OperationalInspector(ui.Component):
         return (
             notice,
             ui.section(
-                *self._picker(rows, choices, key="roots", on_change=self._open_root, placeholder="Inspect a message")
+                self._picker(rows, choices, key="roots", on_change=self._open_root, placeholder="Inspect a message")
                 if rows
-                else (ui.paragraph("No bot messages are live."),),
+                else ui.paragraph("No bot messages are live."),
                 title=ui.heading(f"Live messages · {len(rows)}"),
             ),
             self._controls(back=True),
@@ -211,9 +213,7 @@ class OperationalInspector(ui.Component):
                 title=ui.heading(f"{inspection.name('$')} · {inspection.root.id}"),
             ),
             ui.section(
-                *self._picker(
-                    rows, choices, key="tree", on_change=self._open_component, placeholder="Open a component"
-                ),
+                self._picker(rows, choices, key="tree", on_change=self._open_component, placeholder="Open a component"),
                 title=ui.heading("Components"),
             ),
             ui.section(ui.bullets(*inspection.last_redraw(), key="redraw"), title=ui.heading("Last redraw")),
@@ -247,7 +247,7 @@ class OperationalInspector(ui.Component):
             ),
             bool(children)
             and ui.section(
-                *self._picker(
+                self._picker(
                     [inspection.tree_row(child, inspection.controls()) for child in children],
                     [ui.choice(inspection.name(child)[:100], key=child, description=child[:100]) for child in children],
                     key="children",
@@ -292,131 +292,141 @@ class OperationalInspector(ui.Component):
         )
 
     def _sessions(self, snapshot: OperationalSnapshot) -> Sequence[ui.Conditional[ui.LayoutNode]]:
+        notice = None
         if self.session_id is not None:
             session = next((item for item in snapshot.sessions if item.id == self.session_id), None)
             if session is not None:
-                detail_nodes: list[ui.LayoutNode] = [
-                    ui.section(
-                        ui.bullets(
-                            ui.md(t"**Id**\n`{session.id}`"),
-                            ui.md(t"**Key**\n`{session.key}`"),
-                            ui.md(t"**Actor**\n{session.actor_id if session.actor_id is not None else 'none'}"),
-                            ui.md(t"**Members**\n{members(session)}"),
-                            ui.md(t"**Mounts**\n{dump(session.message_roots)}"),
-                            key="session_detail",
-                        ),
-                        title=ui.heading(f"Session {session.id}"),
-                    ),
-                ]
-                if self._devtools_runtime.policy.permits(DevToolsAction.CLOSE_SESSION):
-                    confirmation = (
-                        ui.actions(
-                            ui.action("Confirm close", self._confirm_close_session, key="confirm-close"),
-                            ui.action("Cancel", self._cancel_close_session, key="cancel-close"),
-                            key="confirmation",
-                            overflow="menu",
-                        )
-                        if self.confirming_session == session.id
-                        else ui.actions(
-                            ui.action("Close session", self._request_close_session, key="close-session"),
-                            key="session-actions",
-                            overflow="menu",
-                        )
-                    )
-                    detail_nodes.append(confirmation)
-                return (*detail_nodes, self._controls(back=True))
-            notice = ui.md(t"Session `{self.session_id}` is no longer live.")
-        else:
-            notice = None
-
+                return self._session(session)
+            notice = ui.status(ui.md(t"Session `{self.session_id}` has closed."), tone=ui.Tone.WARNING)
         rows = [
-            ui.md(
-                t"`{session.id}` · key `{session.key}` · roots={len(session.message_roots)} · members={members(session)}"
-            )
+            ui.md(t"`{session.key}` · {plural(len(session.message_roots), 'message')} · {members(session)} members")
             for session in snapshot.sessions
         ]
         choices = [
             ui.choice(session.key[:100], key=session.id, description=session.id) for session in snapshot.sessions
         ]
-        nodes: list[ui.LayoutNode] = [
+        return (
+            notice,
+            ui.note("A session groups the messages that share one piece of state, such as an editor and its preview."),
             ui.section(
-                *self._picker(rows, choices, key="sessions", on_change=self._open_session)
+                self._picker(rows, choices, key="sessions", on_change=self._open_session, placeholder="Open a session")
                 if rows
-                else (ui.paragraph("No live sessions."),),
-                title=ui.heading("Live sessions"),
+                else ui.paragraph("No live sessions."),
+                title=ui.heading(f"Live sessions · {len(rows)}"),
             ),
+            self._controls(back=True),
+        )
+
+    def _session(self, session: SessionInspection) -> Sequence[ui.Conditional[ui.LayoutNode]]:
+        roots = [squid_ui.ext.discord.live.find(root_id) for root_id in session.message_roots]
+        live = [root for root in roots if root is not None]
+        facts = [
+            ui.plain(t"Opened {ui.text.timestamp_text(session.opened_at)}"),
+            ui.plain(t"Started by {ui.mention(session.actor_id)}") if session.actor_id is not None else "",
+            f"Members: {members(session)}",
+            "Saved across restarts" if session.durable else "Lost on restart",
         ]
-        if notice is not None:
-            nodes.insert(0, ui.status(notice, tone=ui.Tone.WARNING))
-        return (*nodes, self._controls(back=True))
+        rows = [
+            ui.md(t"**{type(root.component).__name__}** `{root.id}` · {Condition.of(root.snapshot()).word}")
+            for root in live
+        ]
+        choices = [ui.choice(type(root.component).__name__, key=root.id, description=root.id) for root in live]
+        actions: list[ui.semantic.Action] = []
+        if self._devtools_runtime.policy.permits(DevToolsAction.CLOSE_SESSION):
+            if self.confirming_session == session.id:
+                actions = [
+                    ui.action("Confirm close", self._confirm_close_session, key="confirm-close"),
+                    ui.action("Cancel", self._cancel_close_session, key="cancel-close"),
+                ]
+            else:
+                actions = [ui.action("Close session", self._request_close_session, key="close-session")]
+        return (
+            ui.section(
+                ui.bullets(*facts, key="session-facts"),
+                ui.section(
+                    self._picker(
+                        rows,
+                        choices,
+                        key="session-roots",
+                        on_change=self._inspect_session_root,
+                        placeholder="Inspect a message",
+                    )
+                    if rows
+                    else ui.paragraph("It has no live messages."),
+                    title=ui.heading("Messages"),
+                ),
+                title=ui.heading(f"Session {session.key}"),
+            ),
+            self.confirming_session == session.id and ui.note("Closing finishes every message in the session."),
+            bool(actions) and ui.actions(*actions, key="session-actions", overflow="menu"),
+            self._controls(back=True),
+        )
 
     def _queues(self, snapshot: OperationalSnapshot) -> Sequence[ui.Conditional[ui.LayoutNode]]:
-        lines = [
-            f"scheduler  {scheduler_summary(snapshot.scheduler)}",
-            f"topics   {topic_summary(snapshot.topics)}",
+        topics = () if snapshot.topics is None else snapshot.topics.topics
+        rows = [
+            ui.md(
+                t"`{topic.topic}` · {plural(topic.subscribers, 'listener')} · {topic.queued} waiting · {topic.in_flight} delivering"
+            )
+            for topic in topics
         ]
-        if snapshot.topics is not None:
-            lines.extend(
-                f"  {topic.topic} subscribers={topic.subscribers} queued={topic.queued} in_flight={topic.in_flight}"
-                for topic in snapshot.topics.topics
-            )
-        nodes: list[ui.LayoutNode] = [diagnostic_section("Queues and subscribers", "\n".join(lines), key="queues")]
-        if self._devtools_runtime.policy.permits(DevToolsAction.WAIT_IDLE):
-            nodes.append(
-                ui.actions(
-                    ui.action("Wait for idle", self._wait_idle, key="wait-idle"), key="queue-actions", overflow="menu"
-                )
-            )
-        return (*nodes, self._controls(back=True))
+        return (
+            ui.section(
+                ui.bullets(scheduler_summary(snapshot.scheduler), topic_summary(snapshot.topics), key="queues"),
+                bool(rows) and ui.bullets(*rows, key="topics", group_size=PAGE_SIZE),
+                title=ui.heading("Queues"),
+            ),
+            self._devtools_runtime.policy.permits(DevToolsAction.WAIT_IDLE)
+            and ui.actions(
+                ui.action("Wait until idle", self._wait_idle, key="wait-idle"), key="queue-actions", overflow="menu"
+            ),
+            self._controls(back=True),
+        )
 
     def _profile(self, snapshot: OperationalSnapshot) -> Sequence[ui.Conditional[ui.LayoutNode]]:
         health = snapshot.profiler.health
-        lines = [
-            f"process  {snapshot.profiler.process_id}",
-            f"active   {health.active}",
-            f"recent   {health.retained_recent}",
-            f"slow     {health.retained_slow}",
-            f"failed   {health.retained_failed}",
-            f"deadline {health.retained_deadline_misses}",
-        ]
         retained = (
             *snapshot.profiler.recent,
             *snapshot.profiler.slow,
             *snapshot.profiler.failed,
             *snapshot.profiler.deadline_misses,
         )
-        traces = sorted({trace.trace_id: trace for trace in retained}.values(), key=lambda trace: trace.started)[-12:]
-        nodes: list[ui.LayoutNode] = [
-            ui.section(ui.code("\n".join(lines)), title=ui.heading("Profiler")),
-            diagnostic_section(
-                "Recent traces",
-                "\n".join(trace_summary(trace) for trace in traces) or "No retained traces.",
-                key="traces",
+        traces = sorted(
+            {trace.trace_id: trace for trace in retained}.values(), key=lambda trace: trace.started, reverse=True
+        )
+        return (
+            ui.section(
+                ui.bullets(
+                    f"Running now: {health.active}",
+                    f"Kept for inspection: {health.retained_recent} recent, {health.retained_slow} slow, "
+                    f"{health.retained_failed} failed, {health.retained_deadline_misses} past their deadline",
+                    key="profile",
+                ),
+                title=ui.heading("Profiler"),
             ),
-        ]
-        if self._devtools_runtime.policy.permits(DevToolsAction.CLEAR_PROFILE):
-            nodes.append(
-                ui.actions(
-                    ui.action("Clear profile", self._clear_profile, key="clear-profile"),
-                    key="profile-actions",
-                    overflow="menu",
-                )
-            )
-        return (*nodes, self._controls(back=True))
+            ui.section(
+                ui.bullets(*map(trace_summary, traces), key="traces", group_size=PAGE_SIZE)
+                if traces
+                else ui.paragraph("Nothing has been recorded yet."),
+                title=ui.heading("Latest operations"),
+            ),
+            self._devtools_runtime.policy.permits(DevToolsAction.CLEAR_PROFILE)
+            and ui.actions(
+                ui.action("Clear", self._clear_profile, key="clear-profile"), key="profile-actions", overflow="menu"
+            ),
+            self._controls(back=True),
+        )
 
     def _persistence(self, snapshot: OperationalSnapshot) -> Sequence[ui.Conditional[ui.LayoutNode]]:
         durable = snapshot.durable
         record_nodes: list[ui.LayoutNode] = []
         if durable is None:
-            body = "No durable session runtime is configured."
+            body: ui.LayoutNode = ui.paragraph("Sessions are not saved across restarts in this process.")
         else:
-            body = "\n".join(
-                (
-                    f"running  {durable.running}",
-                    f"active   {len(durable.active)}",
-                    f"dirty    {len(durable.dirty)}",
-                    f"recovery {recovery_summary(durable.last_recovery)}",
-                )
+            body = ui.bullets(
+                durable_summary(durable),
+                f"Recovery: {recovery_summary(durable.last_recovery)}.",
+                key="persistence",
             )
             record_state = self.persistence_records.status
             previous = (
@@ -439,28 +449,19 @@ class OperationalInspector(ui.Component):
                     )
                     for record in records
                 ]
-                purgeable = self._devtools_runtime.policy.permits(DevToolsAction.PURGE_PERSISTENCE)
                 record_nodes.append(
                     ui.section(
-                        *self._picker(
-                            rows,
-                            [ui.choice(record.key, key=record.key, description=record.scope) for record in records],
-                            key="records",
-                            on_change=self._select_records,
-                            selection=self.selected_records,
-                            placeholder="Select records to purge",
-                        )
-                        if purgeable
-                        else (ui.bullets(*rows, key="records", group_size=PAGE_SIZE),)
-                        if rows
-                        else (ui.paragraph("No persisted records."),),
+                        self._records(records, rows) if rows else ui.paragraph("No persisted records."),
                         title=ui.heading("Persisted records"),
                     )
                 )
-        nodes: list[ui.LayoutNode] = [ui.section(ui.code(body), title=ui.heading("Persistence")), *record_nodes]
+        nodes: list[ui.Conditional[ui.LayoutNode]] = [
+            ui.section(body, title=ui.heading("Saved sessions")),
+            *record_nodes,
+        ]
         actions: list[ui.semantic.Action] = []
         if durable is not None and self._devtools_runtime.policy.permits(DevToolsAction.FLUSH_PERSISTENCE):
-            actions.append(ui.action("Flush", self._flush_persistence, key="flush"))
+            actions.append(ui.action("Save now", self._flush_persistence, key="flush"))
         if durable is not None and self._devtools_runtime.policy.permits(DevToolsAction.RECOVER_PERSISTENCE):
             if self.confirming_action == DevToolsAction.RECOVER_PERSISTENCE:
                 actions.extend(
@@ -470,7 +471,7 @@ class OperationalInspector(ui.Component):
                     )
                 )
             else:
-                actions.append(ui.action("Recover", self._request_recovery, key="recover"))
+                actions.append(ui.action("Restore saved sessions", self._request_recovery, key="recover"))
         if (
             durable is not None
             and self.selected_records
@@ -488,6 +489,30 @@ class OperationalInspector(ui.Component):
         if actions:
             nodes.append(ui.actions(*actions, key="persistence-actions", overflow="menu"))
         return (*nodes, self._controls(back=True))
+
+    def _records(self, records: Sequence[DurableRecordInspection], rows: Sequence[ui.TextLike]) -> ui.LayoutNode:
+        """Page the persisted records, with a multi-select under each page when purging is enabled."""
+        if not self._devtools_runtime.policy.permits(DevToolsAction.PURGE_PERSISTENCE):
+            return ui.bullets(*rows, key="records", group_size=PAGE_SIZE)
+        groups = []
+        for start in range(0, len(records), PAGE_SIZE):
+            shown = records[start : start + PAGE_SIZE]
+            keys = frozenset(record.key for record in shown)
+            groups.append(
+                ui.stack(
+                    ui.bullets(*rows[start : start + PAGE_SIZE], key=f"records-{start}"),
+                    ui.choices(
+                        *(ui.choice(record.key, key=record.key, description=record.scope) for record in shown),
+                        key=f"records-pick-{start}",
+                        selection=tuple(key for key in self.selected_records if key in keys),
+                        on_change=partial(self._select_records, keys),
+                        minimum=0,
+                        maximum=len(shown),
+                        placeholder="Select records to purge",
+                    ),
+                ).unbreakable()
+            )
+        return ui.paginated(*groups, key="records", page_size=1)
 
     def _routes(self) -> Sequence[ui.Conditional[ui.LayoutNode]]:
         if self._client is None:
@@ -519,8 +544,7 @@ class OperationalInspector(ui.Component):
         return (diagnostic_section("Routed controls", body, key="routes"), self._controls(back=True))
 
     def _activity(self, snapshot: OperationalSnapshot) -> Sequence[ui.Conditional[ui.LayoutNode]]:
-        events = () if self._action_ledger is None else self._action_ledger.events[-20:]
-        event_text = "No retained causal events." if not events else "\n".join(event_summary(event) for event in events)
+        events = () if self._action_ledger is None else self._action_ledger.events[::-1]
         retained = (
             *snapshot.profiler.recent,
             *snapshot.profiler.slow,
@@ -532,13 +556,21 @@ class OperationalInspector(ui.Component):
                 trace.trace_id: trace for trace in retained if trace.operation.value in {"dispatch", "route_dispatch"}
             }.values(),
             key=lambda trace: trace.started,
-        )[-20:]
-        timeline = (
-            "No retained dispatches." if not dispatches else "\n".join(trace_summary(trace) for trace in dispatches)
+            reverse=True,
         )
         return (
-            diagnostic_section(
-                "Activity", f"Action results\n{event_text}\n\nDispatch timeline\n{timeline}", key="activity"
+            ui.note("Newest first."),
+            ui.section(
+                ui.bullets(*map(event_summary, events), key="events", group_size=PAGE_SIZE)
+                if events
+                else ui.paragraph("No actions recorded yet."),
+                title=ui.heading("What actions did"),
+            ),
+            ui.section(
+                ui.bullets(*map(trace_summary, dispatches), key="dispatches", group_size=PAGE_SIZE)
+                if dispatches
+                else ui.paragraph("No presses or commands recorded yet."),
+                title=ui.heading("Presses and commands"),
             ),
             self._controls(back=True),
         )
@@ -550,41 +582,33 @@ class OperationalInspector(ui.Component):
         *,
         key: str,
         on_change: Callable[[ui.ChoiceEvent], Awaitable[None]],
-        selection: tuple[str, ...] | None = None,
         placeholder: str | None = None,
-    ) -> tuple[ui.LayoutNode, ...]:
-        """Page a list with a picker that offers the rows on the current page.
-
-        With ``selection`` the picker selects several rows, and the selection keeps rows
-        from other pages.
-        """
-        page = min(self.list_page, (len(rows) - 1) // PAGE_SIZE)
-        shown = choices[page * PAGE_SIZE : (page + 1) * PAGE_SIZE]
-        picker = ui.choices(
-            *shown,
-            # A fresh key per page, so a page never shows another page's pick.
-            key=f"{key}-pick-{page}",
-            selection=None if selection is None else tuple(key for key in selection if key in {c.key for c in shown}),
-            on_change=on_change,
-            minimum=0 if selection is not None else 1,
-            maximum=len(shown) if selection is not None else 1,
-            placeholder=placeholder,
+    ) -> ui.LayoutNode:
+        """Page a list with a picker under each page that offers that page's rows."""
+        groups = (
+            ui.stack(
+                ui.bullets(*rows[start : start + PAGE_SIZE], key=f"{key}-{start}"),
+                ui.choices(
+                    *choices[start : start + PAGE_SIZE],
+                    key=f"{key}-pick-{start}",
+                    on_change=on_change,
+                    placeholder=placeholder,
+                ),
+            ).unbreakable()
+            for start in range(0, len(rows), PAGE_SIZE)
         )
-        return (ui.bullets(*rows, key=key, group_size=PAGE_SIZE, page=page, on_change=self._turn_page), picker)
-
-    async def _turn_page(self, event: ui.PageEvent) -> None:
-        self.list_page = event.page
+        return ui.paginated(*groups, key=key, page_size=1)
 
     def _section_choices(self) -> ui.LayoutNode:
         return ui.choices(
             ui.choice("Overview", key="overview"),
-            ui.choice("Roots", key="roots"),
+            ui.choice("Messages", key="roots"),
             ui.choice("Sessions", key="sessions"),
             ui.choice("Routes", key="routes"),
             ui.choice("Activity", key="activity"),
             ui.choice("Queues", key="queues"),
             ui.choice("Profiler", key="profile"),
-            ui.choice("Persistence", key="persistence"),
+            ui.choice("Saved sessions", key="persistence"),
             key="section",
             selection=(self.section,),
             on_change=self._select_section,
@@ -610,46 +634,35 @@ class OperationalInspector(ui.Component):
         self.confirming_session = None
         self.selected_records = ()
         self.confirming_action = None
-        self.list_page = 0
-        self.page_stack = ()
-
-    def _descend(self) -> None:
-        """Remember the current list page before opening one of its rows."""
-        self.notice = None
-        self.page_stack = (*self.page_stack, self.list_page)
-        self.list_page = 0
-
-    def _ascend(self) -> None:
-        self.notice = None
-        *rest, self.list_page = self.page_stack or (0,)
-        self.page_stack = tuple(rest)
 
     async def _open_root(self, event: ui.ChoiceEvent) -> None:
-        self._descend()
+        self.notice = None
         self.message_root_id = event.selected[0]
 
     async def _open_component(self, event: ui.ChoiceEvent) -> None:
-        self._descend()
+        self.notice = None
         self.component_trail = (*self.component_trail, event.selected[0])
 
     async def _open_parent(self, event: ui.ActionEvent) -> None:
         if self.component_trail and (parent := RootInspection.parent(self.component_trail[-1])) is not None:
-            self._descend()
+            self.notice = None
             self.component_trail = (*self.component_trail, parent)
 
     async def _show_raw(self, event: ui.ActionEvent) -> None:
-        self._descend()
+        self.notice = None
         self.showing_raw = True
 
+    async def _inspect_session_root(self, event: ui.ChoiceEvent) -> None:
+        self._leave_section()
+        self.section = DevToolsSection.ROOTS
+        self.message_root_id = event.selected[0]
+
     async def _open_session(self, event: ui.ChoiceEvent) -> None:
-        self._descend()
+        self.notice = None
         self.session_id = event.selected[0]
 
-    async def _select_records(self, event: ui.ChoiceEvent) -> None:
-        start = self.list_page * PAGE_SIZE
-        status = self.persistence_records.status
-        records = status.value if isinstance(status, ui.resources.Ready) else ()
-        shown = {record.key for record in records[start : start + PAGE_SIZE]}
+    async def _select_records(self, shown: frozenset[str], event: ui.ChoiceEvent) -> None:
+        """Replace the selection on one page, keeping records selected on other pages."""
         self.selected_records = (*(key for key in self.selected_records if key not in shown), *event.selected)
         self.confirming_action = None
 
@@ -772,7 +785,7 @@ class OperationalInspector(ui.Component):
             self.section = DevToolsSection.OVERVIEW
             self._leave_section()
             return
-        self._ascend()
+        self.notice = None
 
     async def _refresh(self, event: ui.ActionEvent) -> None:
         del event

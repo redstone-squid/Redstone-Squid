@@ -18,6 +18,7 @@ from squid_reactivity.diagnostics import (
     inspect_model,
 )
 from squid_reactivity.topics import CellAddress, DependencyAddress, TopicBusStats
+from squid_reactivity.transactions import CausalRef
 from squid_ui.ext.discord.access import AccessPolicy, Check, Everyone, Owner, Users
 from squid_ui.ext.discord.devtools.runtime import OperationalSnapshot, SessionInspection
 from squid_ui.ext.discord.messages.contracts import MessageRootSnapshot, MessageRootStatus
@@ -32,22 +33,63 @@ if TYPE_CHECKING:
     from squid_ui.ext.discord.durability import DurableRuntimeSnapshot, RecoveryReport
 
 
+def plural(count: int, noun: str) -> str:
+    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+
+
 def scheduler_summary(snapshot: MessageRootSchedulerSnapshot | None) -> str:
     if snapshot is None:
-        return "unconfigured"
-    return f"queued={snapshot.queued} in_flight={snapshot.in_flight} failed={snapshot.failed}"
+        return "Message updates: sent as they happen, with no update queue."
+    if not (snapshot.queued or snapshot.in_flight or snapshot.redeliver):
+        return f"Message updates: idle, {snapshot.delivered:,} sent so far."
+    resend = f", {snapshot.redeliver} to resend" if snapshot.redeliver else ""
+    return f"Message updates: {snapshot.queued} waiting, {snapshot.in_flight} sending{resend}."
 
 
 def topic_summary(snapshot: TopicBusStats | None) -> str:
     if snapshot is None:
-        return "unconfigured"
-    return f"known={len(snapshot.topics)} queued={snapshot.queued} failed={snapshot.failed}"
+        return "Live updates: no topic bus."
+    busy = "idle" if not (snapshot.queued or snapshot.in_flight) else f"{snapshot.queued} waiting"
+    return f"Live updates: {plural(len(snapshot.topics), 'topic')} with listeners, {busy}."
 
 
 def recovery_summary(report: RecoveryReport | None) -> str:
     if report is None:
-        return "never"
-    return f"restored={len(report.restored)} failed={len(report.failed)}"
+        return "no recovery has run"
+    return f"last recovery restored {len(report.restored)} and failed {len(report.failed)}"
+
+
+def profile_summary(snapshot: RuntimeSnapshot) -> str:
+    health = snapshot.health
+    return (
+        f"Operations: {health.active} running now; recently {health.retained_slow} slow "
+        f"and {health.retained_failed} failed."
+    )
+
+
+def durable_summary(snapshot: DurableRuntimeSnapshot | None) -> str:
+    if snapshot is None:
+        return "Saved sessions: off."
+    state = "" if snapshot.running else ", but saving has stopped"
+    return f"Saved sessions: {len(snapshot.active)} open, {len(snapshot.dirty)} with unsaved changes{state}."
+
+
+def health(snapshot: OperationalSnapshot) -> tuple[ui.Tone, str]:
+    """One sentence on whether anything in the process needs attention."""
+    problems: list[str] = []
+    if snapshot.scheduler is not None and snapshot.scheduler.failed:
+        problems.append(f"{plural(snapshot.scheduler.failed, 'message update')} failed")
+    if snapshot.topics is not None and snapshot.topics.failed:
+        problems.append(f"{plural(snapshot.topics.failed, 'live update')} failed")
+    if failed := snapshot.profiler.health.retained_failed:
+        problems.append(f"{plural(failed, 'operation')} failed recently")
+    if missed := snapshot.profiler.health.retained_deadline_misses:
+        problems.append(f"{plural(missed, 'operation')} missed a deadline")
+    if snapshot.durable is not None and not snapshot.durable.running:
+        problems.append("saved sessions are not being saved")
+    if not problems:
+        return ui.Tone.SUCCESS, "Nothing has failed recently."
+    return ui.Tone.WARNING, f"Needs a look: {'; '.join(problems)}."
 
 
 def diagnostic_section(title: str, body: str, *, key: str) -> ui.semantic.Section:
@@ -109,37 +151,32 @@ def _json_default(value: object) -> object:
 
 
 def trace_summary(trace: RuntimeTrace) -> str:
-    duration_ms = trace.duration * 1000
-    return f"{trace.operation.value}:{trace.name} {trace.result.status.value} {duration_ms:.1f}ms id={trace.trace_id}"
-
-
-def _action_text(status: TransactionResultSnapshot) -> str:
-    cause = "root" if status.cause is None else f"{status.cause.kind}:{status.cause.identity}"
-    detail = status.terminal if status.reason is None else f"{status.terminal}:{status.reason}"
-    relation = "" if status.relation is None else f" {status.relation.kind}={status.relation.transaction_id}"
-    conflict = "" if status.conflict is None else f" conflict={status.conflict.target_id}"
-    checks = "" if status.validation is None else f" checks={len(status.validation.preconditions)}"
+    late = ", missed its deadline" if trace.deadline_missed else ""
     return (
-        f"{status.transaction_id} {status.kind} {status.name} {detail} cause={cause} "
-        f"cells={status.changes.cells} participants={status.changes.participants}{relation}{conflict}{checks}"
+        f"{trace.name} ({trace.operation.value.replace('_', ' ')}) {trace.result.status.value} "
+        f"in {trace.duration * 1000:.1f}ms{late}"
     )
+
+
+def _cause(cause: CausalRef | None) -> str:
+    return "" if cause is None else f", caused by {cause.kind} {cause.identity}"
 
 
 def event_summary(event: CausalEventSnapshot) -> str:
     match event:
         case TransactionResultSnapshot():
-            return _action_text(event)
-        case OperationEventSnapshot():
-            cause = "root" if event.cause is None else f"{event.cause.kind}:{event.cause.identity}"
-            return f"operation:{event.execution_id} {event.name} {event.status} cause={cause}"
-        case ResourceEventSnapshot():
-            cause = "root" if event.cause is None else f"{event.cause.kind}:{event.cause.identity}"
-            return f"resource:{event.generation_id} {event.name} {event.status} cause={cause}"
-        case ContinuationFailureSnapshot():
+            reason = "" if event.reason is None else f" ({event.reason})"
+            conflict = "" if event.conflict is None else f", conflicting with {event.conflict.target_id}"
             return (
-                f"continuation:{event.failure_id} failed {event.stage} {event.callback} "
-                f"cause={event.cause.kind}:{event.cause.identity}"
+                f"{event.name} {event.terminal}{reason}: changed {plural(event.changes.cells, 'value')}"
+                f"{conflict}{_cause(event.cause)}"
             )
+        case OperationEventSnapshot():
+            return f"Operation {event.name} {event.status}{_cause(event.cause)}"
+        case ResourceEventSnapshot():
+            return f"Resource {event.name} {event.status}{_cause(event.cause)}"
+        case ContinuationFailureSnapshot():
+            return f"Follow-up {event.callback} failed while {event.stage}{_cause(event.cause)}"
 
 
 def plan_text(snapshot: MessageRootSnapshot) -> str:
@@ -413,17 +450,6 @@ def duration_text(seconds: float) -> str:
     if total < 3600:
         return f"{total // 60}m{total % 60:02d}s"
     return f"{total // 3600}h{total % 3600 // 60:02d}m"
-
-
-def profile_summary(snapshot: RuntimeSnapshot) -> str:
-    health = snapshot.health
-    return f"active={health.active} failed={health.retained_failed}"
-
-
-def durable_summary(snapshot: DurableRuntimeSnapshot | None) -> str:
-    if snapshot is None:
-        return "unconfigured"
-    return f"running={snapshot.running} active={len(snapshot.active)} dirty={len(snapshot.dirty)}"
 
 
 def preparation(message_root: MessageRoot) -> list[str]:
