@@ -9,7 +9,6 @@ import squid_ui.ext.discord as sd
 from squid.bot.submission.build_card import build_card, render_build_card
 from squid.bot.ui import render_payload
 from squid.bot.utils.web import MediaPreviewClient
-from squid_ui.ext.discord import Completed
 from tests.support.build_editor import BuildEditor, example_door
 
 
@@ -38,14 +37,18 @@ async def test_build_editor_commits_against_the_revision_it_presented() -> None:
     async with sd.testing.stage(component) as staged:
         # A topic refresh must not advance the revision of the values being edited.
         component.projection.replace((replace(display_build, revision=99), ui.status("Latest card")))
+        await staged.press("discard")
+        assert not staged.is_enabled("review")
+        await staged.press("local-undo")
         await staged.press("review")
         await staged.press("apply")
-        await staged.press("close")
-        assert await component.wait() == Completed(display_build.id)
-        assert staged.root.finished
+        # The save is final: the editor starts over from it with nothing to undo.
+        assert staged.has_text("Changes saved.")
+        assert staged.is_visible("local-undo")
+        assert not staged.is_enabled("local-undo")
+        assert not staged.is_visible("edit-undo")
 
     assert editor.runner.commands[0].expected[0].value == 1
-    assert component.saved is True
 
 
 def test_build_card_isolates_submitter_markdown() -> None:

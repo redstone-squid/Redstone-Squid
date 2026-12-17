@@ -10,6 +10,7 @@ until the user asks:
 3. Review changes lists only what differs from the saved build, and Apply changes saves the
    changed fields (`BuildAnswers.edited`) through the versioned build edit, which checks the
    revision the editor loaded so a concurrent change is reported instead of overwritten.
+   A save is final for this editor: Undo and Redo start over from the saved build.
 
 Restriction and pattern names that match no catalogue entry cannot be shown in a picker. The
 editor lists them under their section and lets the user remove them; new names go through tag
@@ -199,6 +200,13 @@ class BuildEditWorkspace(ui.Reactive):
         self.notice = ""
         self.history.record(transaction, tr(t"build-edit-history-fields = Edit build fields"))
 
+    def discard(self, transaction: Transaction) -> None:
+        """Put back the saved answers as one undoable step."""
+        self.staged = dict(self.saved.answers)
+        self.revision += 1
+        self.notice = ""
+        self.history.record(transaction, tr(t"build-edit-history-discard = Discard changes"))
+
     def prefill(self, values: Mapping[str, JSONValue]) -> TextLike | None:
         """Stage answers before the editor is shown, outside history; return why they are invalid, if they are."""
         if (problem := self._problem(values)) is not None:
@@ -239,13 +247,13 @@ class BuildEditWorkspace(ui.Reactive):
         return self.saved_state.diff(self.edited())
 
 
-class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
+class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
     """Edit a saved build's sections, review the changes, and save them as one edit.
 
     The loaded build follows its topic so the card preview stays current, while staged answers
     keep the revision they were loaded at. Saving checks current authority and that revision; on
-    a conflict the user can reload, which discards staged answers. Closing without saving
-    cancels the screen; closing after a save completes it with the build ID.
+    a conflict the user can reload, which discards staged answers. The editor stays open after a
+    save for further edits. It never closes itself; Discord's Dismiss or the timeout does.
     """
 
     policy = ResponseSpec(
@@ -256,6 +264,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
     comment: str = ui.state("")
     confirming: bool = ui.state(False)
     saved: bool = ui.state(False)
+    """A save applied directly; shown until the next staged change."""
     conflict: bool = ui.state(False)
     """The build changed after the staged answers were loaded, so they cannot be saved."""
 
@@ -352,6 +361,8 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             description = tr(t"bot-submission-ui-views-no-changes-to-review-yet = No changes to review yet.")
         elif self.confirming:
             description = tr(t"build-editor-review-hint = Review the changed values below.")
+        elif self.saved and not has_changes:
+            description = tr(t"build-editor-saved = Changes saved.")
         else:
             description = tr(
                 t"build-editor-staging-hint = Edit each section, then review and save. Changes are not saved yet."
@@ -362,7 +373,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                 if ws.showcase_only
                 else tr(t"bot-submission-ui-views-edit-build = Edit build")
             ),
-            ui.status(description, tone=ui.Tone.WARNING if self.conflict or ws.notice else ui.Tone.NEUTRAL),
+            ui.status(description, tone=self._tone(has_changes)),
             (hint := self.add_hint()) is not None and ui.note(hint),
             ui.divider().keep_with_next(),
             ui.paginated(
@@ -399,14 +410,16 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         nodes.append(
             ui.section(*children, accent=ui.Tone.WARNING if self.conflict or ws.notice else ui.AccentRole.BRAND)
         )
-        # Staged edits own Undo until they are saved; then Undo reverses saved edits.
-        # A failed refresh can leave both kinds to reverse, so both rows show.
-        saved = self.controller.refresh_failed or (not has_changes and not ws.history.can_redo)
-        if not saved or ws.history.can_undo:
-            nodes.extend(history_controls(ws.history))
-        if saved:
-            nodes.extend(self.controller.controls())
+        nodes.extend(history_controls(ws.history))
+        nodes.extend(self.controller.refresh_controls())
         return nodes
+
+    def _tone(self, has_changes: bool) -> ui.Tone:
+        if self.conflict or self.workspace.notice:
+            return ui.Tone.WARNING
+        if self.saved and not has_changes and not self.confirming:
+            return ui.Tone.SUCCESS
+        return ui.Tone.NEUTRAL
 
     def _restart(self, reason: TextLike) -> tuple[ScreenNode, ...]:
         # Route registration imports the editor through opening.py, so resolve the route here.
@@ -491,7 +504,15 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             actions.append(
                 ui.action(tr(t"bot-submission-ui-views-reload-latest = Reload latest"), self._reload, key="reload")
             )
-        actions.append(ui.action(tr(t"bot-submission-ui-views-cancel = Cancel"), sd.on_press(self._close), key="close"))
+        elif not self.confirming:
+            actions.append(
+                ui.action(
+                    tr(t"build-editor-discard = Discard changes"),
+                    sd.on_press(self._discard),
+                    key="discard",
+                    available=has_changes,
+                )
+            )
         return actions
 
     @override
@@ -542,6 +563,9 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
 
     async def _unconfirm(self, event: ui.ActionEventView) -> None:
         self.confirming = False
+
+    async def _discard(self, event: PressEvent) -> None:
+        self.workspace.discard(event.transaction)
 
     async def _set_comment(self, event: SubmitEvent) -> None:
         self.comment = str(event.values.get("comment") or "").strip()
@@ -594,12 +618,6 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         else:
             self.projection.replace((current, node))
         await self._refresh_posts(self._build_id)
-
-    async def _close(self, event: PressEvent) -> None:
-        if self.saved:
-            self.complete(event, self._build_id)
-        else:
-            self.cancel(event)
 
     async def _reload(self, event: ui.ActionEventView) -> None:
         await self.projection.reload()

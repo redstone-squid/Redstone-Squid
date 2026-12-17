@@ -1653,6 +1653,8 @@ build-edit-form-videos = Video links
 
 build-edit-form-world-downloads = World download links
 
+build-edit-history-discard = Discard changes
+
 build-edit-history-fields = Edit build fields
 
 build-edit-history-save = Save build changes
@@ -1695,6 +1697,8 @@ build-editor-change-kind = Change kind
 
 build-editor-concurrent-change = This build changed while you were editing. Reload the latest version; your staged changes will be discarded.
 
+build-editor-discard = Discard changes
+
 build-editor-edit-access-required = Only the build's submitter or a trusted staff member can edit it.
 
 build-editor-edit-access-required-views = Only the build's submitter or a trusted staff member can edit it.
@@ -1708,6 +1712,8 @@ build-editor-open-new-editor = Open new editor
 build-editor-reloaded-discarded-changes = Fresh editor loaded. Unsaved changes from the previous editor were discarded.
 
 build-editor-review-hint = Review the changed values below.
+
+build-editor-saved = Changes saved.
 
 build-editor-staging-hint = Edit each section, then review and save. Changes are not saved yet.
 
