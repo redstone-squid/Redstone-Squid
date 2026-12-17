@@ -107,6 +107,8 @@ class NavigationCommands(Cog):
             match = router.resolve(best[0].value)
         return await router.dispatch(request, match)
 
+    @app_commands.allowed_installs(guilds=True, users=True)
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=ADD.name,
         description=tr(t"command-add-help = Add something to the screen you have open, such as a pattern to a draft."),
@@ -130,6 +132,8 @@ class NavigationCommands(Cog):
         )
         return await deliver(ADD, request, value, target, nothing_open=nothing_open)
 
+    @app_commands.allowed_installs(guilds=True, users=True)
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=COMPARE.name,
         description=tr(t"command-compare-help = Compare the build whose records you have open with another build."),

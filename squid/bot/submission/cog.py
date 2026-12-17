@@ -317,6 +317,8 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         await request.defer("public")
         await request.respond(await open_search(request, query=trimmed_content), audience="public")
 
+    @discord.app_commands.allowed_installs(guilds=True, users=True)
+    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=tr(t"command-submit-name = submit"),
         defer="private",
