@@ -22,6 +22,7 @@ from squid.core.builds.errors import BuildNotFoundError
 from squid.core.records.application.metrics import MetricUnit, RecordHolderSummary, RecordMetric
 from squid.core.records.application.preview import MetricDelta, PreviewRecord, RecordPreview
 from squid.core.records.application.read_models import PublicRecordDetail
+from squid.core.records.application.results import RecordHolderPeriod
 from squid.core.records.domain import RecordCriterion, RecordRelease, RecordVersionShortcut
 from squid.core.vocabulary import RECORD_FACTS, SEARCH_FIELDS, VERSION_SCOPES
 from squid_i18n import Text
@@ -43,10 +44,9 @@ def history_action(record_id: int, release: RecordRelease | None) -> ui.semantic
 
 
 class HistoryScreen(Screen[None, Any, Any]):
-    """Move through holder periods without losing the originating search or build."""
+    """Every holder period of a record, newest first."""
 
     policy = ResponseSpec(audience="personal", timeout=600)
-    index: int = ui.state(0)
 
     def __init__(self, record: PublicRecordDetail) -> None:
         self.record = record
@@ -68,9 +68,6 @@ class HistoryScreen(Screen[None, Any, Any]):
             raise ScreenUnavailable(tr(t"record-history-unavailable = This record is unavailable."))
         return cls(record)
 
-    async def _move(self, step: int, _event: ui.PressEvent) -> None:
-        self.index += step
-
     @override
     def render(self) -> tuple[Node, ...]:
         record = self.record
@@ -84,7 +81,13 @@ class HistoryScreen(Screen[None, Any, Any]):
             nodes.append(ui.note(tr(t"record-browse-pending = Newer inputs are waiting to be checked.")))
         if not self.periods:
             return (*nodes, ui.note(tr(t"record-history-empty = No holder history is available.")))
-        period = self.periods[self.index]
+        units = [unit for index, period in enumerate(self.periods) for unit in self._period(index, period)]
+        nodes.append(units[0] if len(units) == 1 else ui.paginated(*units, key="periods", title=""))
+        return tuple(nodes)
+
+    def _period(self, index: int, period: RecordHolderPeriod | None) -> list[Node]:
+        """A period's dates and measurements, then its holders in groups that keep their buttons."""
+        record = self.record
         if period is None:
             holders = tuple(RecordHolderSummary.from_build(h) for h in record.holder_builds)
             dates = tr(t"record-history-current = Current holders")
@@ -98,9 +101,9 @@ class HistoryScreen(Screen[None, Any, Any]):
                 else tr(t"record-history-since = Since {start}")
             )
             metrics = period.metrics
-        nodes.append(ui.heading(dates))
+        head: list[Node] = [ui.heading(dates, level=3)]
         if metrics and record.criterion != RecordCriterion.FRONTIER:
-            nodes.append(
+            head.append(
                 ui.paragraph(
                     Text.join(
                         " · ", [Text(t"{SEARCH_FIELDS[key]} {metric.display}") for key, metric in metrics.items()]
@@ -108,53 +111,29 @@ class HistoryScreen(Screen[None, Any, Any]):
                 )
             )
         if not holders:
-            nodes.append(ui.note(tr(t"record-history-hidden = No public build is available for this period.")))
-        pages: list[Node] = []
-        for start_index in range(0, len(holders), HOLDER_LIMIT):
-            group = holders[start_index : start_index + HOLDER_LIMIT]
+            head.append(ui.note(tr(t"record-history-hidden = No public build is available for this period.")))
+        units: list[Node] = []
+        for offset, group in enumerate(batched(holders, HOLDER_LIMIT, strict=False)):
             lines = []
             for holder in group:
-                label = build_label(holder).resolve()
                 creators = ", ".join(creator.name for creator in holder.creators)
-                name = f"#{holder.build_id} {label}" + (f" · {creators}" if creators else "")
+                name = f"#{holder.build_id} {build_label(holder).resolve()}" + (f" · {creators}" if creators else "")
                 lines.append(truncate_display_text(name, 240))
-            pages.append(
-                ui.stack(
-                    ui.paragraph("\n".join(lines)),
-                    ui.actions(
-                        *(
-                            ui.action(
-                                tr(t"record-browse-open-holder = Open build #{build_id!s}"),
-                                partial(open_build, build_id),
-                                key=f"history-holder-{build_id}",
-                            )
-                            for build_id in (holder.build_id for holder in group)
-                        ),
-                        key=f"open-holders-{start_index}",
-                        overflow="wrap",
-                    ),
-                ).unbreakable()
-            )
-        if pages:
-            nodes.append(pages[0] if len(pages) == 1 else ui.paginated(*pages, key="holders", title="", page_size=1))
-        if len(self.periods) > 1:
-            nodes.append(
-                ui.action_row(
+            opens = ui.actions(
+                *(
                     ui.action(
-                        tr(t"record-history-newer = Newer"),
-                        partial(self._move, -1),
-                        key="newer",
-                        available=self.index > 0,
-                    ),
-                    ui.action(
-                        tr(t"record-history-older = Older"),
-                        partial(self._move, 1),
-                        key="older",
-                        available=self.index + 1 < len(self.periods),
-                    ),
-                )
+                        tr(t"record-browse-open-holder = Open build #{build_id!s}"),
+                        partial(open_build, build_id),
+                        key=f"history-{index}-holder-{build_id}",
+                    )
+                    for build_id in (holder.build_id for holder in group)
+                ),
+                key=f"open-holders-{index}-{offset}",
+                overflow="wrap",
             )
-        return tuple(nodes)
+            # The dates stay with the first holders; a long list continues on the next page.
+            units.append(ui.stack(*(head if offset == 0 else ()), ui.paragraph("\n".join(lines)), opens).unbreakable())
+        return units or [ui.stack(*head).unbreakable()]
 
 
 class _CompareForm(ui.forms.Form[AppRequest]):

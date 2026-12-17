@@ -96,7 +96,7 @@ async def test_edit_moves_between_categories_and_lists_coholders() -> None:
         assert ui.has_text("Smallest 2x2 door")
 
 
-async def test_history_navigates_all_holder_periods_newest_first() -> None:
+async def test_history_lists_every_holder_period_newest_first() -> None:
     old = RecordHolderSummary.from_build(_build(1, "Old"))
     builds = (_build(7, "Swift"), _build(8, "Compact"))
     periods = (
@@ -116,14 +116,9 @@ async def test_history_navigates_all_holder_periods_newest_first() -> None:
         assert ui.has_text("\\#7 Swift\n\\#8 Compact")
         assert ui.has_text("49 blocks")
         assert ui.has_text("Java · All time")
-        assert ui.is_visible("newer")
-        assert not ui.is_enabled("newer")
-        await ui.press("older")
         assert ui.has_text("\\#1 Old")
-        assert ui.is_visible("older")
-        assert not ui.is_enabled("older")
-        await ui.press("newer")
-        assert ui.is_visible("history-holder-8")
+        assert ui.is_visible("history-0-holder-8")
+        assert ui.is_visible("history-1-holder-1")
 
 
 async def test_coholder_picker_opens_a_comparison_and_returns_to_the_same_title() -> None:

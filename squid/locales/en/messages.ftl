@@ -4514,10 +4514,6 @@ record-history-empty = No holder history is available.
 
 record-history-hidden = No public build is available for this period.
 
-record-history-newer = Newer
-
-record-history-older = Older
-
 record-history-since = Since { $start }
 
 record-history-unavailable = This record is unavailable.
