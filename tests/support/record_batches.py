@@ -21,4 +21,5 @@ def batch_with_records(batch: ComputationBatch, records: tuple[ComputedRecordRes
         affected_categories=batch.affected_categories
         | {(record.version_id, record.category.identity) for record in records},
         release_periods=history.periods(),
+        titles=records,
     )

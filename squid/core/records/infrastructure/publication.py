@@ -204,7 +204,7 @@ class PostgresRecordPublication:
 
         affected = {category for _, category in batch.affected_categories}
         ids = await category_ids(
-            session, batch.kind, {*affected, *(record.category.identity for record in batch.records)}
+            session, batch.kind, {*affected, *(record.category.identity for record in batch.titles)}
         )
         newer_titles = select(TimelineTitle.category_id).where(
             TimelineTitle.build_kind == batch.kind, TimelineTitle.input_generation > batch.input_generation
@@ -229,7 +229,8 @@ class PostgresRecordPublication:
                     record.title,
                     MaterializationSource(record.category.source),
                 )
-                for record in records
+                for record in batch.titles
+                if record.category.identity not in newer
             ],
         )
         memberships = await category_memberships(session, categories, ids)

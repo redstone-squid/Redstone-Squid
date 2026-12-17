@@ -29,6 +29,9 @@ class ComputationBatch:
     """Every active regional record query at this generation, or None when omitted from this batch."""
     release_periods: tuple[ReleasePeriod, ...] = ()
     """Release results of every title whose category key is in `affected_categories`."""
+    titles: tuple[ComputedRecordResult, ...] = ()
+    """One result per title in `release_periods`, to name it. Unlike `records`, it includes
+    titles that only releases outside every catalogue scope rank."""
 
 
 @dataclass(frozen=True, slots=True)

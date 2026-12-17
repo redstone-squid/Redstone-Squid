@@ -27,6 +27,7 @@ from squid.core.records.application.ports import (
 from squid.core.records.application.preview import PreviewRecord, TitleKey, preview_record
 from squid.core.records.domain import (
     BuildKind,
+    RecordCriterion,
     TitleFormatter,
 )
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
@@ -238,6 +239,7 @@ class RecordComputationService(RecordCalculator):
         editions: tuple[Edition, ...] = ("Java", "Bedrock")
         plans = tuple(self.planner.plan(snapshot, edition) for edition in editions)
         records: list[ComputedRecordResult] = []
+        titles: dict[tuple[CategoryIdentity, RecordCriterion], ComputedRecordResult] = {}
         history = ReleaseHistory()
         affected: set[ScopedCategory] = set(snapshot.prior.live) if snapshot.full else set()
         expected: set[ScopedCategory] = set()
@@ -249,6 +251,7 @@ class RecordComputationService(RecordCalculator):
                     ranked.add(key)
                     for record in outcomes:
                         history.add(population.releases, record)
+                        titles.setdefault((key, record.criterion), record)
                         records.extend(record.at_version(version) for version in population.scopes)
             keys = plan.keys if plan.keys is not None else ranked | {key for _, key in plan.snapshot.prior.live}
             affected.update((version, key) for version in plan.scopes for key in keys)
@@ -273,6 +276,7 @@ class RecordComputationService(RecordCalculator):
             if any(plan.refresh_door_regions for plan in plans)
             else None,
             release_periods=history.periods(),
+            titles=tuple(titles.values()),
         )
 
     async def process_queue(self, *, limit: int = 20) -> QueueProcessSummary:
