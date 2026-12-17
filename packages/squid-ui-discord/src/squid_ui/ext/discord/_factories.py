@@ -9,6 +9,7 @@ allows the planner to distribute buttons across rows.
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Literal
 
+from squid_ui.authoring.semantic import omitted
 from squid_ui.content.emoji import EmojiLike, normalize_emoji
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.content.text import Text as TextExpression
@@ -235,7 +236,7 @@ def controls[ContextT = object](*items: Conditional[Control[ContextT]]) -> Contr
 def _controls[ContextT = object](items: tuple[Conditional[Control[ContextT]], ...]) -> tuple[Control[ContextT], ...]:
     collected: list[Control[ContextT]] = []
     for index, item in enumerate(items):
-        if item is None or item is False:
+        if omitted(item):
             continue
         if not isinstance(item, LinkButton | PremiumButton | Button | RoutedButton | RawItem):
             message = f"Expected a Discord button at index {index}, got {type(item).__name__}"

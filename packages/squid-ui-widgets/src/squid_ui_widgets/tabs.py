@@ -38,7 +38,7 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
 
     def __init__(
         self,
-        tabs: Iterable[Tab[RenderTargetT, ContextT]],
+        tabs: Iterable[ui.Conditional[Tab[RenderTargetT, ContextT]]],
         *,
         key: str,
         initial: str | None = None,

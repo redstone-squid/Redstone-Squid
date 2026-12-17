@@ -61,7 +61,7 @@ def _collect[ItemT](values: Iterable[Conditional[ItemT]], kinds: tuple[type, ...
     """
     collected: list[ItemT] = []
     for index, value in enumerate(values):
-        if value is None or value is False:
+        if omitted(value):
             continue
         if isinstance(value, kinds):
             collected.append(value)

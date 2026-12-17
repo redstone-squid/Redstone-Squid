@@ -2,6 +2,7 @@
 
 from typing import Literal, cast
 
+from squid_ui.authoring.semantic import omitted
 from squid_ui.content.assets import Asset
 from squid_ui.content.text import Text as TextExpression
 from squid_ui.content.text import TextLike
@@ -93,7 +94,7 @@ def section[ContextT = object](
     """Build exact text beside a Discord section accessory."""
     normalized: list[Text | Heading | Footer] = []
     for index, value in enumerate(texts):
-        if value is None or value is False:
+        if omitted(value):
             continue
         check_content(value, index)
         normalized.append(value if isinstance(value, Text | Heading | Footer) else text(value))
@@ -106,7 +107,7 @@ def panel[ContextT = object](
     """Build an exact Components V2 container with normalized children."""
     normalized: list[Node[ContextT]] = []
     for index, child in enumerate(children):
-        if child is None or child is False:
+        if omitted(child):
             continue
         check_content(child, index)
         if isinstance(child, Renderable):

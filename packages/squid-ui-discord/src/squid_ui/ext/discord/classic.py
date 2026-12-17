@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal, Unpack, cast
 
 import discord
-from squid_ui.authoring.semantic import DocumentLike
+from squid_ui.authoring.semantic import DocumentLike, omitted
 from squid_ui.chrome import Chrome
 from squid_ui.chrome import default as default_chrome
 from squid_ui.content.assets import Asset
@@ -135,7 +135,7 @@ def card(
     title = title if title is None or isinstance(title, Text) else TextExpression(title)
     normalized: list[Node] = []
     for index, child in enumerate(children):
-        if child is None or child is False:
+        if omitted(child):
             continue
         check_content(child, index)
         if isinstance(child, Renderable):

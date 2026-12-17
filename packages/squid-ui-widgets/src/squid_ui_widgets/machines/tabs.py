@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from squid_ui.authoring.semantic import (
     Action,
     Choices,
+    Conditional,
     ControlOverflow,
     DocumentLike,
     Emphasis,
@@ -13,6 +14,7 @@ from squid_ui.authoring.semantic import (
     RoutedAction,
     RoutedChoices,
     is_layout_node,
+    omitted,
 )
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
@@ -72,7 +74,7 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
 
     def __init__(
         self,
-        tabs: Iterable[Tab[RenderTargetT, ContextT]],
+        tabs: Iterable[Conditional[Tab[RenderTargetT, ContextT]]],
         *,
         key: str,
         initial: str | None = None,
@@ -81,7 +83,7 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
     ) -> None:
         title = None if title is None else Text(title)
         self.key = require_key(key, name="Tabs.key")
-        self.tabs = tuple(tabs)
+        self.tabs = tuple(tab for tab in tabs if not omitted(tab))
         if not self.tabs:
             message = "Tabs needs at least one tab"
             raise ValueError(message)

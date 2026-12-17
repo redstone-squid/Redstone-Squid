@@ -1103,15 +1103,14 @@ portable vocabulary or BuiltinLayoutNode for all framework-defined nodes.
 """
 
 
-type Conditional[ItemT] = ItemT | Literal[False] | None
+type Conditional[ItemT] = ItemT | Literal[False, ""] | None
 """One value, or an omitted one.
 
-``None`` and ``False`` are skipped so ``cond and node`` composes directly. Among a container's
-or document's children an empty string is skipped too, because ``text and ui.paragraph(text)``
-evaluates to ``""`` when the text is empty. ``True`` is deliberately *not* accepted:
-``x and y`` evaluates to ``y`` or to the falsy ``x``, so a bare ``True`` can only come from a
-mistake. The same narrowness makes ``count and node`` — which would render a literal ``0`` in
-looser designs — a type error rather than a surprise.
+``None``, ``False`` and ``""`` are skipped so ``cond and node`` composes directly, including
+``text and node`` for a string condition. ``True`` is deliberately *not* accepted: ``x and y``
+evaluates to ``y`` or to the falsy ``x``, so a bare ``True`` can only come from a mistake. The
+same narrowness makes ``count and node`` and ``items and node`` type errors rather than a stray
+``0`` or ``[]``; write ``bool(items) and node``.
 """
 
 
