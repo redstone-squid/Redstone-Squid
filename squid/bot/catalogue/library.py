@@ -120,16 +120,15 @@ class LibraryScreen(Screen[None, Any, RedstoneSquid]):
     def _bookmarks(self) -> tuple[AppNode, ...]:
         controls = self.bookmarks.controls(key="bookmarks")
         loaded = controls.loaded
-        builds = loaded.batch.items if loaded is not None else ()
-        steps = controls.page_steps()
+        builds: tuple[AppNode, ...] = ()
+        if loaded is not None:
+            builds = (
+                (controls.paginated(*map(build_entry, loaded.batch.items), key="bookmark-items"),)
+                if loaded.batch.items
+                else (ui.paragraph(tr(t"library-empty = No builds saved here yet.")),)
+            )
         return (
-            *(build_entry(build) for build in builds),
-            *(
-                (ui.paragraph(tr(t"library-empty = No builds saved here yet.")),)
-                if loaded is not None and not builds
-                else ()
-            ),
-            *((ui.action_row(*steps, key="bookmark-pages"),) if steps else ()),
+            *builds,
             *controls.feedback(),
             *(
                 (
@@ -226,7 +225,6 @@ class SaveBuildScreen(Screen[None, Any, RedstoneSquid]):
             name = truncate_display_text(item.title, 64)
             label = tr(t"library-remove = Remove from {name}") if item.entry_id else tr(t"library-add = Add to {name}")
             rows.append(ui.action_row(ui.action(label, partial(self._toggle, item), key=f"collection-{item.id}")))
-        steps = controls.page_steps()
         build_id = self.target.id
         return ScreenFrame(
             title=tr(t"library-save = Save build #{build_id!s}"),
@@ -240,8 +238,7 @@ class SaveBuildScreen(Screen[None, Any, RedstoneSquid]):
                         key="bookmark",
                     )
                 ),
-                *rows,
-                bool(steps) and ui.action_row(*steps, key="collection-pages"),
+                bool(rows) and controls.paginated(*rows, key="collection-items"),
                 *controls.feedback(),
             ),
             actions=(ui.form_trigger(_NEW_COLLECTION.title, _NEW_COLLECTION, key="new", on_submit=self._create),),

@@ -822,12 +822,13 @@ def container_offers[RenderTargetT](
                 scope.policy.disabled_controls,
                 value.footer if isinstance(value, adaptations.Paged) else None,
                 controls=value.controls if isinstance(value, adaptations.Paged) else None,
+                continuation=value.page.controls if isinstance(value.page, Continuation) else None,
             ),
             value.chars if isinstance(value, adaptations.Paged) else None,
             value.min_fill if isinstance(value, adaptations.Paged) else 0,
             value.widows if isinstance(value, adaptations.Paged) else 1,
             value.page,
-            cursor_key(occurrence),
+            f"{value.key}.{value.page.revision}" if isinstance(value.page, Continuation) else cursor_key(occurrence),
             per=value.page_size,
         )
     container = RealizationOffer[RenderTargetT, Realization](

@@ -502,7 +502,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
                     title=ui.heading(tr(t"notifications-inbox-empty = Your inbox is empty")),
                 ),
             )
-        steps = self.session.controls(key="inbox-pages", chronology=ui.sources.Chronology.NEWEST_FIRST).page_steps()
+        controls = self.session.controls(key="inbox-pages", chronology=ui.sources.Chronology.NEWEST_FIRST)
         visible = {str(item.id) for item in entries}
         return (
             ui.section(
@@ -513,24 +513,26 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
                 ),
                 title=ui.heading(tr(t"notifications-inbox-heading = Recent notifications")),
             ),
-            ui.choices(
-                *(
-                    ui.choice(
-                        self._inbox_label(notification),
-                        key=str(notification.id),
-                        description=tr(t"bot-notifications-view-unread = Unread")
-                        if notification.read_at is None
-                        else tr(t"bot-notifications-view-read = Read"),
-                    )
-                    for notification in entries
+            controls.paginated(
+                ui.choices(
+                    *(
+                        ui.choice(
+                            self._inbox_label(notification),
+                            key=str(notification.id),
+                            description=tr(t"bot-notifications-view-unread = Unread")
+                            if notification.read_at is None
+                            else tr(t"bot-notifications-view-read = Read"),
+                        )
+                        for notification in entries
+                    ),
+                    key="inbox",
+                    selection=tuple(selected for selected in self.selected_inbox_ids if selected in visible),
+                    on_change=self._inbox_selection_changed,
+                    minimum=0,
+                    maximum=len(entries),
                 ),
-                key="inbox",
-                selection=tuple(selected for selected in self.selected_inbox_ids if selected in visible),
-                on_change=self._inbox_selection_changed,
-                minimum=0,
-                maximum=len(entries),
+                key="inbox-items",
             ),
-            *((ui.action_row(*steps, key="inbox-pages"),) if steps else ()),
             *self._selected_details(),
             ui.actions(
                 ui.action(

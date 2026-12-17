@@ -128,16 +128,15 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
 
     def _queue(self, queue: Queue) -> tuple[Node, ...]:
         controls = self.queues[queue].controls(key=f"{queue.value}-pages")
-        items = controls.loaded.batch.items if controls.loaded is not None else ()
-        steps = controls.page_steps()
+        loaded = controls.loaded
+        if loaded is None:
+            return controls.feedback()
+        if not loaded.batch.items:
+            return (ui.note(tr(t"moderation-empty = Nothing to review here.")), *controls.feedback())
         return (
-            *(node for item in items for node in self._item(queue, item)),
-            *(
-                (ui.note(tr(t"moderation-empty = Nothing to review here.")),)
-                if controls.loaded is not None and not items
-                else ()
+            controls.paginated(
+                *(ui.stack(*self._item(queue, item)) for item in loaded.batch.items), key=f"{queue.value}-items"
             ),
-            *((ui.action_row(*steps, key=f"{queue.value}-steps"),) if steps else ()),
             *controls.footer(),
             *controls.feedback(),
         )

@@ -7,11 +7,11 @@ from typing import TYPE_CHECKING, cast
 
 from squid_reactivity.operations import Failed, OperationExecution, OperationStatus, Pending
 from squid_ui import pages
-from squid_ui.authoring.adaptations import Truncated
-from squid_ui.authoring.semantic import Action, Actions, Choice, List, ListItem, Note, Paragraph
+from squid_ui.authoring.adaptations import Truncated, Unbreakable
+from squid_ui.authoring.semantic import Action, Actions, Choice, LayoutNode, List, ListItem, Note, Paginated, Paragraph
 from squid_ui.chrome import Chrome
 from squid_ui.content.text import TextLike
-from squid_ui.factories import action, actions, note
+from squid_ui.factories import action, actions, note, paginated
 from squid_ui.interactions import ActionEvent, ChoiceEvent, PressHandler, SubmitEvent
 from squid_ui.layout import element_ref
 from squid_ui.planning.pagination.navigation import (
@@ -225,20 +225,14 @@ class BrowseControls[ItemT]:
             ),
         )
 
-    def page_steps(self) -> tuple[Action, ...]:
-        """Previous and Next batch, for rows a layout draws itself, or nothing when one batch holds every item."""
-        if self.snapshot is None:
-            return ()
-        batch = self.snapshot.loaded.batch
-        if not (batch.has_previous or batch.has_next):
-            return ()
-        previous, following = step_labels(self.chrome, self._chronology)
-        return (
-            action(
-                previous, self.previous, key=f"{self.key}.previous", available=batch.has_previous, mode=NAVIGATION_MODE
-            ),
-            action(following, self.next, key=f"{self.key}.next", available=batch.has_next, mode=NAVIGATION_MODE),
-        )
+    def paginated[RenderTargetT: RenderTarget, ContextT](
+        self, *rows: LayoutNode[RenderTargetT, ContextT], key: str
+    ) -> Paginated[RenderTargetT, ContextT]:
+        """Page rows you drew yourself, such as rows with their own buttons, like a Browser list.
+
+        Each row stays whole. The navigation row shows the page position and follows the session.
+        """
+        return paginated(*map(Unbreakable, rows), key=key, title="", page=self.continuation())
 
     def footer(self) -> tuple[Note, ...]:
         """Report counts only when the pagination policy and source support them."""

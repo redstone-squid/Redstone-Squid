@@ -163,10 +163,7 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
                 )
             )
         nodes.append(self._decisions(group, build) if build is not None else self._record_decisions(record))
-        if steps := controls.page_steps():
-            nodes.append(ui.action_row(*steps, key="paging"))
-        nodes.extend(controls.feedback())
-        return ScreenFrame(title=heading, body=nodes)
+        return ScreenFrame(title=heading, body=(controls.paginated(ui.stack(*nodes), key="case"), *controls.feedback()))
 
     def _decisions(self, group: ReportGroup, build: Build) -> _Node:
         assert build.id is not None

@@ -140,7 +140,6 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
 
     def _entries(self, tab: str) -> tuple[Node, ...]:
         controls = self.sessions[tab].controls(key=f"{tab}-pages")
-        steps = controls.page_steps()
         loaded = controls.loaded
         rows = [(index, *self._row(tab, index)) for index in (loaded.batch.items if loaded is not None else ())]
         prompts = {
@@ -150,31 +149,33 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
         return (
             *(
                 (
-                    ui.stack(
-                        *(
-                            ui.stack(ui.paragraph(truncate_display_text(label, 240)), ui.note(detail))
-                            for _, label, detail in rows
-                        ),
-                        ui.choices(
+                    controls.paginated(
+                        ui.stack(
                             *(
-                                ui.choice(
-                                    truncate_display_text(label, 95),
-                                    key=str(index),
-                                    description=truncate_display_text(detail, 95),
-                                )
-                                for index, label, detail in rows
+                                ui.stack(ui.paragraph(truncate_display_text(label, 240)), ui.note(detail))
+                                for _, label, detail in rows
                             ),
-                            # A fresh key per page, so a page never shows another page's pick.
-                            key=f"open-{tab}-{loaded.position.offset}",
-                            placeholder=prompts.get(tab, tr(t"portfolio-history = Open record history")),
-                            on_change=ui.command(partial(self._open, tab), mode=ui.NAVIGATION_MODE),
+                            ui.choices(
+                                *(
+                                    ui.choice(
+                                        truncate_display_text(label, 95),
+                                        key=str(index),
+                                        description=truncate_display_text(detail, 95),
+                                    )
+                                    for index, label, detail in rows
+                                ),
+                                # A fresh key per page, so a page never shows another page's pick.
+                                key=f"open-{tab}-{loaded.position.offset}",
+                                placeholder=prompts.get(tab, tr(t"portfolio-history = Open record history")),
+                                on_change=ui.command(partial(self._open, tab), mode=ui.NAVIGATION_MODE),
+                            ),
                         ),
-                    ).unbreakable(),
+                        key=f"{tab}-items",
+                    ),
                 )
                 if loaded is not None and rows
                 else ()
             ),
-            *((ui.action_row(*steps, key=f"{tab}-steps"),) if steps else ()),
             *controls.feedback(),
         )
 

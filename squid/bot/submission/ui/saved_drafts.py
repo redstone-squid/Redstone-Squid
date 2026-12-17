@@ -121,11 +121,9 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
     ) -> tuple[ScreenNode[RedstoneSquid], ...]:
         controls = session.controls(key=key)
         items = controls.loaded.batch.items if controls.loaded is not None else ()
-        steps = controls.page_steps()
         return (
-            *(row(item) for item in items),
+            *((controls.paginated(*map(row, items), key=f"{key}-items"),) if items else ()),
             *((ui.paragraph(self._empty(self.mention)),) if controls.loaded is not None and not items else ()),
-            *((ui.action_row(*steps, key=f"{controls.key}-pages"),) if steps else ()),
             *controls.feedback(),
         )
 
