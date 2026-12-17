@@ -200,7 +200,11 @@ def test_partitions_match_exhaustive_multiaxis_oracle() -> None:
         else:
             observed.add(cuts)
     assert observed == feasible
-    expected = min(feasible, key=lambda cuts: (sum(len(ends) - 1 for ends in cuts), cuts))
+    # Fewest pages, then the fullest early pages.
+    expected = min(
+        feasible,
+        key=lambda cuts: (sum(len(ends) - 1 for ends in cuts), tuple(tuple(-end for end in ends) for ends in cuts)),
+    )
     result = search_composition(occurrence(node), rules, PlanningContext(WorkBudget(100000)), finalize=finish)
     assert tuple(result.allocation.regions[identity].cuts for identity in identities) == expected
     assert result.diagnostics.optimal

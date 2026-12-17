@@ -830,6 +830,7 @@ def container_offers[RenderTargetT](
             value.page,
             cursor_key(occurrence),
             per=value.page_size,
+            fill_first=isinstance(value, sem.Paginated),
         )
     container = RealizationOffer[RenderTargetT, Realization](
         occurrence,
