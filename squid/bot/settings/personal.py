@@ -5,9 +5,6 @@ from typing import Any, Literal, Self, override
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
-
-# The account workspace links back here, so each side imports the other's module.
-from squid.bot.accounts import workspace
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.actors import user_install_only
 from squid.bot.app import RedstoneSquid
@@ -21,6 +18,9 @@ from squid.core.i18n import localization_for, tr
 from squid.core.permissions.domain.catalogue import SETTINGS_SERVER_EDIT, SETTINGS_SERVER_VIEW, SETTINGS_VOTING_EDIT
 from squid_ui.ext.discord import ChoiceEvent, PressEvent, ResponseSpec, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+
+# The account workspace links back here.
+lazy from squid.bot.accounts.workspace import AccountWorkspace
 
 router = AppRoutes()
 SERVER_GRANTS = (SETTINGS_SERVER_VIEW, SETTINGS_SERVER_EDIT, SETTINGS_VOTING_EDIT)
@@ -78,7 +78,7 @@ class PersonalSettings(Screen[None, Any, RedstoneSquid]):
             ui.actions(
                 ui.routed_action(
                     tr(t"account-workspace-account = Account"),
-                    workspace.AccountWorkspace.open_account.custom_id(),
+                    AccountWorkspace.open_account.custom_id(),
                     key="account",
                 ),
                 self.show_server

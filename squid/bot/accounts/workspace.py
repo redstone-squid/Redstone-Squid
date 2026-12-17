@@ -20,9 +20,7 @@ from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.frame import Confirmation, ScreenFrame
 from squid.bot.lookup import pick
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
-
-# Personal settings link back here, so each side imports the other's module.
-from squid.bot.settings import personal
+from squid.bot.settings.personal import PersonalSettings
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.accounts.application.edits import account_target
@@ -233,7 +231,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
             actions=(
                 ui.routed_action(
                     tr(t"personal-settings = Personal settings"),
-                    personal.PersonalSettings.open.custom_id(),
+                    PersonalSettings.open.custom_id(),
                     key="settings",
                 ),
             ),
