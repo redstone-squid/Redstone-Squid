@@ -1684,6 +1684,8 @@ build-editor-build-deleted = That build no longer exists.
 
 build-editor-category-changed = This build's kind changed. Open a new editor.
 
+build-editor-change-kind = Change kind
+
 build-editor-concurrent-change = This build changed while you were editing. Reload the latest version; your staged changes will be discarded.
 
 build-editor-edit-access-required = Only the build's submitter or a trusted staff member can edit it.
@@ -3847,6 +3849,8 @@ moderation-confirm = Merge into #{ $keep }
 moderation-conflict = Conflicting measurements
 
 moderation-credit = Missing credits
+
+moderation-drafts = Drafts to correct
 
 moderation-duplicate = Possible duplicates
 

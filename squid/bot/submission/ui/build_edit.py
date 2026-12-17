@@ -27,6 +27,7 @@ from squid.bot.edit_controller import EditController
 from squid.bot.edit_history import history_actions, history_controls
 from squid.bot.submission.build_card import CardRenderer
 from squid.bot.submission.ui.additions import Addition
+from squid.bot.submission.ui.category_change import BuildCategoryEditor
 from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
 from squid.bot.submission.ui.impact import ImpactScreen, RecordImpact
 from squid.bot.submission.ui.sections import SectionAnswers, form_sections, problem_text
@@ -272,6 +273,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         changes: Topic | None = None,
         recovered: bool = False,
         session_id: UUID | None = None,
+        can_reclassify: bool = False,
     ) -> None:
         # ORM identity columns may still be None before flush.
         if build.id is None:  # pyright: ignore[reportUnnecessaryComparison]
@@ -288,6 +290,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         self._refresh_posts = refresh_posts
         self._recovered = recovered
         self.session_id = session_id
+        self._can_reclassify = can_reclassify
 
     @ui.resource(pending=ui.resources.PendingMode.ATOMIC)
     async def projection(self) -> tuple[Build, ScreenNode | None]:
@@ -437,9 +440,9 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             if (fields := tuple(field for field in section.fields if field.id in changed))
         ]
 
-    def _actions(self, has_changes: bool) -> list[ui.semantic.Action]:
+    def _actions(self, has_changes: bool) -> list[ui.semantic.Action | ui.semantic.RoutedAction]:
         """The last row: the main step first, then Preview, then the ways out."""
-        actions: list[ui.semantic.Action] = []
+        actions: list[ui.semantic.Action | ui.semantic.RoutedAction] = []
         if self.confirming:
             fields = {name for name, _, _ in self.workspace.saved_state.changes_to(self.workspace.edited())}
             decision = decide_build_edit(
@@ -472,6 +475,16 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                 )
             )
         actions.append(ui.action(tr(t"draft-editor-preview = Preview"), sd.on_press(self._preview), key="preview"))
+        if self._can_reclassify and not self.confirming:
+            # A kind change saves a new revision, which would strand staged answers.
+            actions.append(
+                ui.routed_action(
+                    tr(t"build-editor-change-kind = Change kind"),
+                    BuildCategoryEditor.open.custom_id(build_id=self._build_id),
+                    key="change-kind",
+                    available=not has_changes,
+                )
+            )
         if self.confirming:
             actions.append(ui.action(tr(t"bot-submission-ui-views-back = Back"), self._unconfirm, key="unconfirm"))
         if self.conflict:

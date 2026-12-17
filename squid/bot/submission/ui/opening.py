@@ -10,7 +10,7 @@ from squid.core.actors import Actor
 from squid.core.builds.domain import EditAccess
 from squid.core.builds.form import ChoiceOption
 from squid.core.builds.models import Build
-from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT
+from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_RECLASSIFY
 from squid_ui.ext.discord import Presented, Request, SessionKey
 
 if TYPE_CHECKING:
@@ -46,6 +46,7 @@ async def prepare_build_editor(
     opener_actor = await actor()
     opener = client.application_for(opener_actor)
     is_moderator = (await opener.permissions.check(opener_actor, BUILD_SUBMISSION_EDIT)).allowed
+    can_reclassify = (await opener.permissions.check(opener_actor, BUILD_SUBMISSION_RECLASSIFY)).allowed
 
     async def authorize() -> bool:
         current = await access(build if prepared is None else prepared.build)
@@ -86,6 +87,7 @@ async def prepare_build_editor(
         changes=client.topic_bus.topic("build", str(build.id)),
         recovered=recovered,
         session_id=session,
+        can_reclassify=can_reclassify,
     )
     return prepared
 

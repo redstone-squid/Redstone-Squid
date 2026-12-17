@@ -16,6 +16,7 @@ from squid.bot.frame import ScreenFrame
 from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.submission.ui.attachment_review import review_attachments
 from squid.bot.submission.ui.controls import edit_build
+from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants, enforce
 from squid.core.builds.application.moderation import PAGE_SIZE, BuildModeration, DuplicatePair, Inbox, Queue, ReviewItem
@@ -190,6 +191,12 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
                 REPORT_LIST in self.grants
                 and ui.routed_action(
                     tr(t"moderation-reports = Reports"), ReportInboxScreen.open.custom_id(), key="reports"
+                ),
+                BUILD_SUBMISSION_EDIT in self.grants
+                and ui.routed_action(
+                    tr(t"moderation-drafts = Drafts to correct"),
+                    SavedDraftsScreen.open_drafts.custom_id(inbox=True),
+                    key="drafts",
                 ),
             ),
         )
