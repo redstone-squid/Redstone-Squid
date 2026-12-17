@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from collections import deque
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -52,6 +53,24 @@ class RenderCandidate[RenderTargetT: RenderTarget = RenderTarget]:
     terminal: bool = False
     settled: bool = False
     """Whether the runtime has committed, discarded, or superseded this candidate."""
+
+
+@dataclass(frozen=True, slots=True)
+class Invalidation:
+    """One reason the tree had to render again.
+
+    Reactive changes name the addresses that moved and the components that read them.
+    An explicit ``invalidate()`` has no addresses, and no components when it covers the
+    whole tree, as does a change no rendered component accounts for.
+    """
+
+    addresses: tuple[DependencyAddress, ...]
+    components: tuple[AnyComponent, ...]
+    revision: int
+
+
+_INVALIDATION_HISTORY = 32
+"""Invalidations kept between commits; a burst of writes is summarised by its latest."""
 
 
 class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
@@ -113,6 +132,10 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         commit could invalidate moves it, including a shared cell another owner wrote."""
         self.dirty = True
         """Whether the committed tree is behind the inputs a fresh render would read."""
+        self._invalidations: deque[Invalidation] = deque(maxlen=_INVALIDATION_HISTORY)
+        self.changes: tuple[Invalidation, ...] = ()
+        """What the committed tree caught up with since the commit before it. Empty when
+        it was redrawn without new inputs, such as for a page turn or an explicit refresh."""
 
     @property
     def placements(self) -> PlacementScopes:
@@ -246,6 +269,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             () if component is None else (component,),
             force_all=component is None,
             check_dependencies=check_dependencies,
+            addresses=(),
         )
 
     def invalidate_addresses(self, addresses: Iterable[DependencyAddress]) -> None:
@@ -261,7 +285,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             return
 
         matched, covered = self._cache.observing(relevant)
-        self._invalidate_components(matched, force_all=not covered, check_dependencies=True)
+        self._invalidate_components(matched, force_all=not covered, check_dependencies=True, addresses=tuple(relevant))
 
     def invalidate_address(self, address: DependencyAddress) -> None:
         """Invalidate component snapshots that observed the address."""
@@ -273,12 +297,15 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         *,
         force_all: bool,
         check_dependencies: bool,
+        addresses: tuple[DependencyAddress, ...],
     ) -> None:
         """Record one invalidation revision for a component set."""
         if self.closed:
             return
+        components = tuple(components)
         self.revision += 1
         self.dirty = True
+        self._invalidations.append(Invalidation(addresses, () if force_all else components, self.revision))
         self._cache.invalidate(components, force_all=force_all, check_dependencies=check_dependencies)
         if self._settlement_wake is not None:
             self._settlement_wake.set()
@@ -491,6 +518,11 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         if self.revision == rendered_revision:
             self._cache.remember(tree, self.revision)
         self.dirty = self.revision != rendered_revision
+        # Later invalidations arrived during delivery and belong to the next commit.
+        self.changes = tuple(change for change in self._invalidations if change.revision <= rendered_revision)
+        later = [change for change in self._invalidations if change.revision > rendered_revision]
+        self._invalidations.clear()
+        self._invalidations.extend(later)
 
     def check_service_wait(self) -> None:
         """Reject a caller whose own service run would be included in shutdown."""

@@ -27,7 +27,7 @@ from squid_ui.runtime.histories import (
     history,
     inspect_histories,
 )
-from squid_ui.runtime.owner import ComponentRuntime, RenderCandidate
+from squid_ui.runtime.owner import ComponentRuntime, Invalidation, RenderCandidate
 from squid_ui.runtime.services import ManagedService, ServiceOwner, ServiceRun, ServiceRunStatus, UIExecutionHost
 
 __all__ = [
@@ -50,6 +50,7 @@ __all__ = [
     "HistoryResult",
     "HistoryResultStatus",
     "HistorySnapshot",
+    "Invalidation",
     "ManagedService",
     "PostCommitOperation",
     "PresentationState",
