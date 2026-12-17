@@ -49,6 +49,9 @@ from squid_ui.ext.discord.devtools.runtime import (
 from squid_ui.ext.discord.queries import query
 from squid_ui.selectors import SelectorSyntaxError
 
+PAGE_SIZE = 8
+"""Rows per page in every list, so each page's picker offers exactly the rows shown."""
+
 
 class DevToolsSection(StrEnum):
     """Stable deep-link targets in the operational dashboard."""
@@ -76,6 +79,10 @@ class OperationalInspector(ui.Component):
     confirming_session: str | None = ui.state(None)
     confirming_action: str | None = ui.state(None)
     selected_records: tuple[str, ...] = ui.state(())
+    list_page: int = ui.state(0)
+    """The page of whichever list is showing. Opening anything else starts it over."""
+    return_page: int = ui.state(0)
+    """The list's page to restore when Back leaves a detail."""
 
     def __init__(
         self,
@@ -177,25 +184,18 @@ class OperationalInspector(ui.Component):
             )
             for message_root in snapshot.message_roots
         ]
+        choices = [
+            ui.choice(message_root.component.rsplit(".", 1)[-1], key=message_root.id, description=message_root.id)
+            for message_root in snapshot.message_roots
+        ]
         nodes: list[ui.LayoutNode] = [
             ui.section(
-                ui.bullets(*rows, key="roots", page_size=8) if rows else ui.paragraph("No message roots."),
+                *self._picker(rows, choices, key="roots", on_change=self._open_root)
+                if rows
+                else (ui.paragraph("No message roots."),),
                 title=ui.heading("Message roots"),
             ),
         ]
-        if snapshot.message_roots:
-            nodes.append(
-                ui.choices(
-                    *(
-                        ui.choice(
-                            message_root.component.rsplit(".", 1)[-1], key=message_root.id, description=message_root.id
-                        )
-                        for message_root in snapshot.message_roots[:25]
-                    ),
-                    key="message root",
-                    on_change=self._open_root,
-                )
-            )
         if notice is not None:
             nodes.insert(0, ui.status(notice, tone=ui.Tone.WARNING))
         return (*nodes, self._controls(back=True))
@@ -321,27 +321,17 @@ class OperationalInspector(ui.Component):
             )
             for session in snapshot.sessions
         ]
+        choices = [
+            ui.choice(session.key[:100], key=session.id, description=session.id) for session in snapshot.sessions
+        ]
         nodes: list[ui.LayoutNode] = [
             ui.section(
-                ui.bullets(*rows, key="sessions", page_size=8) if rows else ui.paragraph("No live sessions."),
+                *self._picker(rows, choices, key="sessions", on_change=self._open_session)
+                if rows
+                else (ui.paragraph("No live sessions."),),
                 title=ui.heading("Live sessions"),
             ),
         ]
-        if snapshot.sessions:
-            nodes.append(
-                ui.choices(
-                    *(
-                        ui.choice(
-                            session.key[:100],
-                            key=session.id,
-                            description=session.id,
-                        )
-                        for session in snapshot.sessions[:25]
-                    ),
-                    key="session",
-                    on_change=self._open_session,
-                )
-            )
         if notice is not None:
             nodes.insert(0, ui.status(notice, tone=ui.Tone.WARNING))
         return (*nodes, self._controls(back=True))
@@ -429,29 +419,30 @@ class OperationalInspector(ui.Component):
             elif isinstance(record_state, ui.resources.Failed) and previous is None:
                 record_nodes.append(ui.status(f"Record load failed: {record_state.error}", tone=ui.Tone.WARNING))
             else:
-                record_lines = (
-                    "No persisted records."
-                    if not records
-                    else "\n".join(
-                        f"{record.key} scope={record.scope} snapshot={record.snapshot_bytes}B record={record.record_bytes}B"
-                        for record in records
+                rows = [
+                    ui.md(
+                        t"`{record.key}` · {record.scope} · snapshot {record.snapshot_bytes} chars, record {record.record_bytes} chars"
+                    )
+                    for record in records
+                ]
+                purgeable = self._devtools_runtime.policy.permits(DevToolsAction.PURGE_PERSISTENCE)
+                record_nodes.append(
+                    ui.section(
+                        *self._picker(
+                            rows,
+                            [ui.choice(record.key, key=record.key, description=record.scope) for record in records],
+                            key="records",
+                            on_change=self._select_records,
+                            selection=self.selected_records,
+                            placeholder="Select records to purge",
+                        )
+                        if purgeable
+                        else (ui.bullets(*rows, key="records", group_size=PAGE_SIZE),)
+                        if rows
+                        else (ui.paragraph("No persisted records."),),
+                        title=ui.heading("Persisted records"),
                     )
                 )
-                record_nodes.append(diagnostic_section("Persisted records", record_lines, key="records"))
-                if records and self._devtools_runtime.policy.permits(DevToolsAction.PURGE_PERSISTENCE):
-                    record_nodes.append(
-                        ui.choices(
-                            *(
-                                ui.choice(record.key, key=record.key, description=record.scope)
-                                for record in records[:25]
-                            ),
-                            key="purge-records",
-                            selection=self.selected_records,
-                            on_change=self._select_records,
-                            minimum=0,
-                            maximum=min(25, len(records)),
-                        )
-                    )
         nodes: list[ui.LayoutNode] = [ui.section(ui.code(body), title=ui.heading("Persistence")), *record_nodes]
         actions: list[ui.semantic.Action] = []
         if durable is not None and self._devtools_runtime.policy.permits(DevToolsAction.FLUSH_PERSISTENCE):
@@ -538,6 +529,38 @@ class OperationalInspector(ui.Component):
             self._controls(back=True),
         )
 
+    def _picker(
+        self,
+        rows: Sequence[ui.TextLike],
+        choices: Sequence[ui.semantic.Choice],
+        *,
+        key: str,
+        on_change: Callable[[ui.ChoiceEvent], Awaitable[None]],
+        selection: tuple[str, ...] | None = None,
+        placeholder: str | None = None,
+    ) -> tuple[ui.LayoutNode, ...]:
+        """Page a list with a picker that offers the rows on the current page.
+
+        With ``selection`` the picker selects several rows, and the selection keeps rows
+        from other pages.
+        """
+        page = min(self.list_page, (len(rows) - 1) // PAGE_SIZE)
+        shown = choices[page * PAGE_SIZE : (page + 1) * PAGE_SIZE]
+        picker = ui.choices(
+            *shown,
+            # A fresh key per page, so a page never shows another page's pick.
+            key=f"{key}-pick-{page}",
+            selection=None if selection is None else tuple(key for key in selection if key in {c.key for c in shown}),
+            on_change=on_change,
+            minimum=0 if selection is not None else 1,
+            maximum=len(shown) if selection is not None else 1,
+            placeholder=placeholder,
+        )
+        return (ui.bullets(*rows, key=key, group_size=PAGE_SIZE, page=page, on_change=self._turn_page), picker)
+
+    async def _turn_page(self, event: ui.PageEvent) -> None:
+        self.list_page = event.page
+
     def _section_choices(self) -> ui.LayoutNode:
         return ui.choices(
             ui.choice("Overview", key="overview"),
@@ -570,19 +593,26 @@ class OperationalInspector(ui.Component):
         self.confirming_session = None
         self.selected_records = ()
         self.confirming_action = None
+        self.list_page = 0
 
     async def _open_root(self, event: ui.ChoiceEvent) -> None:
         self.component_selector = None
         self.showing_diagnostics = False
         self.notice = None
         self.message_root_id = event.selected[0]
+        self.return_page, self.list_page = self.list_page, 0
 
     async def _open_session(self, event: ui.ChoiceEvent) -> None:
         self.notice = None
         self.session_id = event.selected[0]
+        self.return_page, self.list_page = self.list_page, 0
 
     async def _select_records(self, event: ui.ChoiceEvent) -> None:
-        self.selected_records = event.selected
+        start = self.list_page * PAGE_SIZE
+        status = self.persistence_records.status
+        records = status.value if isinstance(status, ui.resources.Ready) else ()
+        shown = {record.key for record in records[start : start + PAGE_SIZE]}
+        self.selected_records = (*(key for key in self.selected_records if key not in shown), *event.selected)
         self.confirming_action = None
 
     async def _request_close_session(self, event: ui.ActionEvent) -> None:
@@ -700,6 +730,7 @@ class OperationalInspector(ui.Component):
             self.message_root_id = None
             self.session_id = None
             self.confirming_session = None
+            self.list_page = self.return_page
         else:
             self.confirming_action = None
             self.selected_records = ()
