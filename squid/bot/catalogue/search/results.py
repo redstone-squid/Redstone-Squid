@@ -12,7 +12,7 @@ from squid.bot.catalogue import MAX_CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.build_label import build_count, build_label, build_subtitle
 from squid.bot.catalogue.build_records import history_action
 from squid.bot.catalogue.record_display import BuildOpener, RecordResults, record_result_line
-from squid.bot.catalogue.rows import DETAIL_INDENT, build_row, catalogue_row
+from squid.bot.catalogue.rows import build_row, catalogue_row
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.help import baseline_search_hint
 from squid.bot.routes import AppNode, AppRequest
@@ -42,7 +42,7 @@ from squid.core.search.domain import (
 from squid.core.search.domain.query import RecordQuery
 from squid.core.search.domain.text import normalize_text
 from squid.core.vocabulary import RECORD_CRITERIA, VERSION_SCOPES, VOCABULARY
-from squid_i18n import Text, md_tr, strong
+from squid_i18n import Text, md_tr, underline
 from squid_reactivity import untracked
 from squid_ui.ext.discord import ResponseSpec, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -583,24 +583,25 @@ def _match_note(hit: SearchHit, shared_filters: frozenset[tuple[str, str]]) -> T
         if (match.field, match.text) in visible:
             if correction:
                 start, end = match.spans[0]
-                notes.append(Text(t"{correction} → {strong(match.text[start:end])}"))
+                notes.append(Text(t"{correction} → {underline(match.text[start:end])}"))
             elif match.close:
                 notes.append(tr(t"search-close-match = close spelling"))
         else:
             field = DEFAULT_FIELD_REGISTRY.stored(match.field)
             choices = VOCABULARY.get(field.vocabulary, {}) if field and field.vocabulary else {}
-            value = strong(choices[match.text]) if match.text in choices else _excerpt(match)
+            value = underline(choices[match.text]) if match.text in choices else _excerpt(match)
             if correction:
                 value = Text(t"{correction} → {value}")
             if match.holder_build_id is not None:
                 label = tr(t"search-match-holder = Record-holding build")
-                notes.append(Text(t"{label} {build_row(match.holder_build_id, value, (None, None, None))}"))
+                holder_id = str(match.holder_build_id)
+                notes.append(Text(t"{label} #{holder_id} {value}"))
             else:
                 label = DEFAULT_FIELD_REGISTRY.display_name(match.field)
                 notes.append(Text(t"{label}: {value}"))
         if len(notes) == 3:
             break
-    return DETAIL_INDENT + "↳ " + Text.join(" · ", notes) if notes else None
+    return "↳ " + Text.join(" · ", notes) if notes else None
 
 
 _EXCERPT_CONTEXT = 30
@@ -623,12 +624,12 @@ def _excerpt(match: FieldMatch) -> Text:
 def _holder_lines(hit: RecordSearchHit) -> tuple[Text, ...]:
     lines: list[Text] = []
     for holder in hit.holders:
-        line = build_row(holder.build_id, build_label(holder), (None, None, None))
+        line = build_row(holder.build_id, build_label(holder))
         if holder.creators:
             line += " · " + ", ".join(creator.name for creator in holder.creators)
         lines.append(line)
     if not lines and hit.build_id:
-        lines.append(build_row(hit.build_id, hit.build_title, (None, None, None)))
+        lines.append(build_row(hit.build_id, hit.build_title))
     return tuple(lines)
 
 
@@ -653,7 +654,7 @@ def _highlighted(value: SearchText) -> Text:
     parts: list[ui.TextLike] = []
     position = 0
     for start, end in value.spans:
-        parts.extend((value.text[position:start], strong(value.text[start:end])))
+        parts.extend((value.text[position:start], underline(value.text[start:end])))
         position = end
     parts.append(value.text[position:])
     return Text.join("", parts)
@@ -666,36 +667,29 @@ def _result_description(
     common_criterion: RecordCriterion | None = None,
     shared_filters: frozenset[tuple[str, str]] = frozenset(),
 ) -> ui.TextLike:
-    """Describe a result with the same rows as the catalogue, with matched words in bold."""
-    if isinstance(hit, BuildSearchHit):
-        if request.group_by_build and request.scope is SearchScope.RECORDS and hit.records:
-            # The matching-records detail lists every title held by this build.
-            record = hit.records[0]
-            row = _record_line(record) + f" · #{hit.source_id}"
-            note = _match_note(record, shared_filters)
-            return Text.join("\n", (row, note)) if note is not None else row
-        build = build_row(hit.source_id, _title(hit), hit.dimensions)
-        if subtitle := build_subtitle(hit, render_name=_title_highlighter(hit)):
-            build = Text.join("\n", (build, subtitle))
-        note = _match_note(hit, shared_filters)
-        if not request.group_by_build:
-            return Text.join("\n", (build, note)) if note is not None else build
-        others = hit.records
-        # A build whose only record repeats its title adds nothing.
-        if len(others) == 1 and others[0].catalogue_name.inline == hit.catalogue_name.inline:
-            others = ()
-        lines: list[ui.TextLike] = [build]
-        if note is not None:
-            lines.append(note)
-        lines.extend(_record_line(record) for record in others[:2])
-        if len(others) + hit.remaining_records > 2:
-            lines.append(Text("…"))
-        return Text.join("\n", lines)
+    """Describe a result with the same row as its catalogue entry, with matched words underlined."""
+    if (
+        isinstance(hit, BuildSearchHit)
+        and request.group_by_build
+        and request.scope is SearchScope.RECORDS
+        and hit.records
+    ):
+        # The matching-records detail lists every title held by this build.
+        record = hit.records[0]
+        return build_row(hit.source_id, _record_line(record), note=_match_note(record, shared_filters))
     note = _match_note(hit, shared_filters)
+    if isinstance(hit, BuildSearchHit):
+        return build_row(
+            hit.source_id,
+            _title(hit),
+            subtitle=build_subtitle(hit, render_name=_title_highlighter(hit)),
+            dimensions=hit.dimensions,
+            holds_record=bool(hit.records or hit.remaining_records),
+            note=note,
+        )
     if isinstance(hit, RecordSearchHit):
-        row = catalogue_row(_record_line(hit, common_criterion), record_result_line(hit))
-        return Text.join("\n", (row, note)) if note is not None else row
-    return Text.join("\n", (_title(hit), *((note,) if note is not None else ()), _metadata_label(hit.metadata_kind)))
+        return catalogue_row(_record_line(hit, common_criterion), *record_result_line(hit), note)
+    return catalogue_row(_title(hit), _metadata_label(hit.metadata_kind), note)
 
 
 def _detail_text(hit: SearchHit) -> ui.TextLike:

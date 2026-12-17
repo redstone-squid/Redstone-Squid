@@ -1094,9 +1094,13 @@ def _build_label(build: Build | CatalogueBuildRow) -> str:
 def _build_summary(build: CatalogueBuildRow) -> ui.TextLike:
     """A compact list entry; the full card is reserved for an opened build."""
     size = build.dimensions
-    row = build_row(build.id, build_label(build), (size.width, size.height, size.depth))
-    subtitle = build_subtitle(build)
-    return Text.join("\n", (row, subtitle)) if subtitle else row
+    return build_row(
+        build.id,
+        build_label(build),
+        subtitle=build_subtitle(build),
+        dimensions=(size.width, size.height, size.depth),
+        holds_record=build.holds_record,
+    )
 
 
 class _OpenBuildForm(ui.forms.Form[AppRequest]):

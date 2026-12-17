@@ -19,7 +19,7 @@ from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.pagination import PageSelector
 from squid.core.records.application.read_models import PublicRecordSummary, RecordListFilters, RecordListSort
 from squid.core.records.domain.models import RecordVersionShortcut
-from squid_i18n import md_tr
+from squid_i18n import Text, md_tr
 from squid_reactivity import computed
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -88,7 +88,7 @@ def record_browser(
     def detail(record: PublicRecordSummary) -> AppNode:
         details: list[AppNode] = []
         if record.metrics or record.holders:
-            details.append(ui.paragraph(record_result_line(record)).truncate())
+            details.append(ui.paragraph(Text.join("\n", record_result_line(record))).truncate())
         if record.changed_at is not None:
             changed_at = format_dt(record.changed_at, style="R")
             details.append(ui.note(md_tr(t"record-browse-changed = Changed {changed_at}")))
@@ -125,7 +125,7 @@ def record_browser(
         session,
         key="records",
         label=session.label,
-        summary=lambda record: catalogue_row(session.label(record), record_result_line(record)),
+        summary=lambda record: catalogue_row(session.label(record), *record_result_line(record)),
         detail=detail,
         overflow=widgets.PageOverflow.KEEP,
         title=tr(t"record-browse-title = Records"),

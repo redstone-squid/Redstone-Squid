@@ -22,8 +22,8 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 type BuildOpener = Callable[[int, ui.PressEvent[AppRequest]], Awaitable[None]]
 
 
-def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> Text:
-    """Show the deciding measurement and credit."""
+def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> tuple[Text, ...]:
+    """Show the deciding measurement and credit, with one line per holder when there are several."""
     metrics = record.metrics
     timing = metrics.get("opening_time") or metrics.get("retraction_time")
     volume = metrics.get("volume")
@@ -38,14 +38,17 @@ def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> Text:
     holders = record.holders
     ids = record.holder_build_ids
     if len(ids) > 1:
-        names = {holder.build_id: build_label(holder).resolve() for holder in holders}
-        rows = [f"#{build_id} {names.get(build_id, '')}".rstrip() for build_id in ids[:HOLDER_LIMIT]]
+        names = {holder.build_id: build_label(holder) for holder in holders}
+        rows = [
+            Text(f"#{build_id} ") + names[build_id] if build_id in names else Text(f"#{build_id}")
+            for build_id in ids[:HOLDER_LIMIT]
+        ]
         if len(ids) > HOLDER_LIMIT:
             remaining = len(ids) - HOLDER_LIMIT
-            rows.append(tr(t"record-more-holders = {remaining} more holders").resolve())
+            rows.append(tr(t"record-more-holders = {remaining} more holders"))
         if parts:
-            rows.insert(0, Text.join(" · ", parts).resolve())
-        return Text.join("\n", rows)
+            rows.insert(0, Text.join(" · ", parts))
+        return tuple(rows)
     if holders and holders[0].creators:
         parts.append(", ".join(creator.name for creator in holders[0].creators))
     elif ids:
@@ -54,7 +57,7 @@ def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> Text:
         parts.append(f"#{record.build_id}")
     else:
         parts.append(tr(t"record-browse-no-holders = No build holds this record yet."))
-    return Text.join(" · ", parts)
+    return (Text.join(" · ", parts),)
 
 
 @dataclass(frozen=True, slots=True)
