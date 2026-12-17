@@ -162,7 +162,6 @@ def card_node(
     """Build a semantic card that can be composed inside a component render."""
     extra_media = media[1:]
     return ui.section(
-        ui.heading(title),
         # Shorten the description before reducing fields or the footer.
         description and ui.paragraph(description).truncate(),
         # `fields`/`extra_media` are tuples: an empty one is falsy but not `False`, and
@@ -170,6 +169,7 @@ def card_node(
         bool(fields) and ui.fields(*fields),
         bool(extra_media) and ui.media(*extra_media, key="media"),
         footer and ui.note(footer),
+        title=ui.heading(title),
         accent=accent_colour,
         thumbnail=media[0] if media else None,
     )
