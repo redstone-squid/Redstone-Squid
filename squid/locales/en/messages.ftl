@@ -290,11 +290,43 @@ access-who = Whose access?
 
 access-you = you
 
+account-builds-catalogue = Browse in catalogue
+
+account-builds-drafts =
+    { $drafts ->
+        [one] { $drafts } draft
+       *[other] { $drafts } drafts
+    }
+
+account-builds-drafts-attention =
+    { $attention ->
+        [one] { $attention } needs attention
+       *[other] { $attention } need attention
+    }
+
+account-builds-edit = Edit
+
+account-builds-in-progress = In progress
+
+account-builds-more = { $more } more
+
+account-builds-new-build = New build
+
+account-builds-none-published = None of your builds are published yet.
+
+account-builds-open = Open a build
+
+account-builds-open-drafts = Open drafts
+
+account-builds-published = Published
+
+account-builds-submitted = { $kind } · submitted { $submitted }
+
+account-builds-submitter = Submitted
+
 account-claim-approved = Approved
 
 account-claim-approved-some = Approved { $approved } of { $count } credits
-
-account-claim-heading = Claim credit for your builds
 
 account-claim-help = If your builds are credited to another name you used, submit a claim. Staff review it before adding the credit to your account.
 
@@ -305,14 +337,6 @@ account-claim-pending = Awaiting review
 account-claim-pending-review = Claim #{ $claim_id } for **{ $alias_name }** is awaiting staff approval.
 
 account-claim-rejected = Not approved
-
-account-claims-older =
-    { $older ->
-        [one] { $older } older claim
-       *[other] { $older } older claims
-    }
-
-account-credits-builds = Your builds
 
 account-credits-heading = Credited names
 
@@ -333,6 +357,8 @@ account-history-unlink = Unlink identity
 account-history-visibility = Change identity visibility
 
 account-identity-unlinked = Unlinked { $removed_label }. Any build credit you hold is unaffected.
+
+account-joined = Joined { $joined }
 
 account-link-heading = Connect Minecraft
 
@@ -446,6 +472,8 @@ account-workspace-account = Account
 
 account-workspace-accounts = Accounts
 
+account-workspace-builds = Builds
+
 account-workspace-claim-an-older-creator-name = Claim an older creator name
 
 account-workspace-claim-creator-credit = Enter a name manually
@@ -455,8 +483,6 @@ account-workspace-create-merge-code = Create merge code
 account-workspace-create-with-discord = Use Discord only
 
 account-workspace-creator-name = Creator name
-
-account-workspace-credits = Credits
 
 account-workspace-discord-member = Discord member
 
@@ -4465,6 +4491,8 @@ portfolio-current = Current records
 portfolio-former = Former records
 
 portfolio-history = Open record history
+
+portfolio-own = Your portfolio
 
 portfolio-people = Collaborators
 

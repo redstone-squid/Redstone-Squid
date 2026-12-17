@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Protocol, override
 from uuid import UUID
 
 import discord
+from whenever import Instant
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
@@ -70,6 +71,7 @@ class AccountSnapshot(ui.Reactive):
     # No default: the empty profile needs this instance's account id.
     profile: AccountProfile = ui.state()
     public_id: UUID | None = ui.state(None)
+    joined: Instant | None = ui.state(None)
 
     def __init__(self, client: RedstoneSquid, actor: Callable[[], Awaitable[Actor]], account_id: int) -> None:
         self.account_id = account_id
@@ -82,6 +84,7 @@ class AccountSnapshot(ui.Reactive):
         self.identities = snapshot.account.identities
         self.profile = snapshot.profile
         self.public_id = snapshot.account.public_account_id
+        self.joined = snapshot.account.created_at
 
     def bind(self, kind: str) -> BoundEdit:
         """Prepare an edit that expects the revision on screen."""
@@ -117,6 +120,7 @@ class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
                 and ui.note(
                     tr(t"account-profile-empty = Add a display name, pronouns, a bio or links with Edit profile.")
                 ),
+                self._joined(),
                 profile.hidden
                 and ui.note(
                     tr(
@@ -154,6 +158,12 @@ class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
             ),
             *self.account.edits.refresh_controls(),
         )
+
+    def _joined(self) -> ui.LayoutNode[ComponentsV2Target, Request] | None:
+        if self.account.joined is None:
+            return None
+        joined = ui.md(discord.utils.format_dt(self.account.joined.to_stdlib(), style="D"))
+        return ui.note(md_tr(t"account-joined = Joined {joined}"))
 
     async def _toggle_hidden(self, event: ToggleEvent) -> None:
         await self.account.save_profile(ProfileUpdate(hidden=not event.value))

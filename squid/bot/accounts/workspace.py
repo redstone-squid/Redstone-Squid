@@ -11,8 +11,8 @@ import discord
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
+from squid.bot.accounts.builds import BuildsPanel
 from squid.bot.accounts.claims import ClaimReviewComponent
-from squid.bot.accounts.credits import CreditsPanel
 from squid.bot.accounts.link_confirmation import LINK_CONFIRMATION_TIMEOUT_SECONDS, request_link_confirmation
 from squid.bot.accounts.panels import (
     AccountSnapshot,
@@ -48,17 +48,17 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 router = AppRoutes()
 
 
-type AccountTab = Literal["profile", "accounts", "credits", "review"]
+type AccountTab = Literal["profile", "accounts", "builds", "review"]
 
 
 class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
-    """Manage the user's profile, linked accounts, and build credits."""
+    """Manage the user's profile, linked accounts, builds and credits."""
 
     policy = ResponseSpec(timeout=300, session=SessionSpec("account"))
 
     _account: Account | None = ui.state(None, opaque=True)
     _pending_focus: AccountTab | None = ui.state(None)
-    _panels: tuple[ProfilePanel, LinkedAccounts, CreditsPanel] | None = ui.state(None, opaque=True)
+    _panels: tuple[ProfilePanel, LinkedAccounts, BuildsPanel] | None = ui.state(None, opaque=True)
     _tabs: widgets.Tabs[ComponentsV2Target, AppRequest] | None = ui.state(None, opaque=True)
 
     def __init__(
@@ -150,7 +150,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         return screen
 
     def focus_targets(self) -> frozenset[AccountTab]:
-        tabs: set[AccountTab] = {"profile", "accounts", "credits"}
+        tabs: set[AccountTab] = {"profile", "accounts", "builds"}
         if ACCOUNT_CLAIM_LIST in self.grants:
             tabs.add("review")
         return frozenset(tabs)
@@ -195,18 +195,18 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
                 discord_username=self._discord_username,
                 on_access_changed=self._rebuild,
             )
-            credits = CreditsPanel(self._client, self._edit_actor, self._account.public_account_id)
-            self._panels = (ProfilePanel(snapshot), linked, credits)
-        profile, linked, credits = self._panels
-        # A link or merge can change the credits too.
+            builds = BuildsPanel(self._client, self._edit_actor, self._account.public_account_id)
+            self._panels = (ProfilePanel(snapshot), linked, builds)
+        profile, linked, builds = self._panels
+        # A link or merge can change the builds and credits too.
         await profile.account.refresh()
-        await credits.refresh()
+        await builds.refresh()
         tabs: list[widgets.Tab[ComponentsV2Target, AppRequest]] = [
             widgets.Tab("profile", tr(t"account-workspace-profile = Profile"), profile),
             widgets.Tab(
                 "accounts", tr(t"account-workspace-accounts = Accounts"), self._identity_nodes(self._account, linked)
             ),
-            widgets.Tab("credits", tr(t"account-workspace-credits = Credits"), credits),
+            widgets.Tab("builds", tr(t"account-workspace-builds = Builds"), builds),
         ]
         if ACCOUNT_CLAIM_LIST in self.grants:
             accounts = self._client.application_for(await self._edit_actor()).accounts

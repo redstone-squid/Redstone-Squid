@@ -64,14 +64,19 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
     @router.route("/creators/{public_id}/portfolio")
     @classmethod
     async def open(cls, request: AppRequest, public_id: UUID) -> Self:
+        """Open a creator's portfolio. A hidden one opens only for its owner."""
         app = request.client.current_application()
         profile = await app.accounts.get_public_profile(public_id)
-        if profile is None or profile.hidden:
+        if profile is not None:
+            public_id = profile.canonical_public_id or profile.public_id
+        if profile is None or (profile.hidden and not await _is_own(request, public_id)):
             raise ScreenUnavailable(
                 tr(t"bot-verify-that-creator-page-could-not-be-found = That creator page could not be found.")
             )
-        public_id = profile.canonical_public_id or profile.public_id
-        name = profile.name or tr(t"creator-page-fallback-name = Creator").resolve()
+        if profile.hidden:
+            name = tr(t"portfolio-own = Your portfolio").resolve()
+        else:
+            name = profile.name or tr(t"creator-page-fallback-name = Creator").resolve()
         return cls(
             name,
             await app.catalogue_stats.portfolio(BuildListFilters(public_account_ids=(public_id,))),
@@ -196,3 +201,10 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
             start = str(title_record.since.date())
             scope += " · " + tr(t"record-history-since = Since {start}").resolve()
         return title_record.catalogue_name.inline, scope
+
+
+async def _is_own(request: AppRequest, public_id: UUID) -> bool:
+    actor = await request.client.actors.resolve(request)
+    if actor.linked_account_id is None:
+        return False
+    return (await request.client.application_for(actor).viewer_queries.creator(public_id)).is_self

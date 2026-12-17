@@ -152,7 +152,7 @@ async def open_detail(cls, request: AppRequest, build_id: int) -> Self: ...
 
 Names in `{braces}` are path parameters. Other parameters have defaults and appear
 in the query string when changed. A named optional fragment parameter, such as
-`@router.route("/account", fragment="tab")`, produces `/account#credits`. Integers
+`@router.route("/account", fragment="tab")`, produces `/account#builds`. Integers
 are positive IDs. Routes also accept booleans, UUIDs and string literals. Optional parameters default to `None`.
 
 Use the decorated method to open the screen directly or construct a link.

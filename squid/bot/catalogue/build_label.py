@@ -10,11 +10,18 @@ from squid.core.i18n import tr
 from squid.core.notifications.domain import NotifiedBuild
 from squid.core.records.application.metrics import RecordHolderSummary
 from squid.core.search.application.results import BuildSearchHit
+from squid.core.submissions.application.reviews import PortfolioBuild
 from squid.core.vocabulary import BUILD_STATUSES
 from squid_i18n import Text
 
 type LabelledBuild = (
-    Build | CatalogueBuildRow | PublicBuildSummary | BuildSearchHit | RecordHolderSummary | NotifiedBuild
+    Build
+    | CatalogueBuildRow
+    | PublicBuildSummary
+    | BuildSearchHit
+    | RecordHolderSummary
+    | NotifiedBuild
+    | PortfolioBuild
 )
 
 BUILD_CATEGORY_EMOJI = {
@@ -58,7 +65,7 @@ def build_label(
         title = Text(t"{BUILD_STATUSES[BuildStatus.REJECTED]}: {title}")
     needs_verification = (
         build.details_need_verification
-        if isinstance(build, RecordHolderSummary | PublicBuildSummary)
+        if isinstance(build, RecordHolderSummary | PublicBuildSummary | PortfolioBuild)
         else build.ai_generated
     )
     return title + " 🤖" if needs_verification else title
