@@ -18,6 +18,7 @@ from squid.core.accounts.domain import (
     AccountMerge,
     ClaimStatus,
     CreatorProfile,
+    CreditedAlias,
     CreditedNameOwnership,
     CreditRetention,
     IdentityProvider,
@@ -711,6 +712,12 @@ class AccountService:
         if profile is None or not profile.aliases:
             return conflict
         return conflict.with_holder_name(profile.aliases[0])
+
+    async def credited_names(self) -> tuple[CreditedAlias, ...]:
+        """Return the names published builds credit the caller under, even when their profile is hidden."""
+        async with self._uow_factory() as uow:
+            await self._permissions.require(self._actor, ACCOUNT_SELF_READ, uow=uow)
+            return await uow.accounts.credited_aliases(self._actor.require_account_id())
 
     async def credit_claim_page(self, *, selector: PageSelector, page_size: int) -> Page[AliasClaim]:
         """Page the caller's own claims newest first."""

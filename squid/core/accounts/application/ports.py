@@ -12,6 +12,7 @@ from squid.core.accounts.domain import (
     ClaimStatus,
     CreatorProfile,
     CreatorProfileRecord,
+    CreditedAlias,
     CreditedNameOwnership,
     CreditRetention,
     IdentityProvider,
@@ -185,6 +186,10 @@ class AccountRepository(Protocol):
     async def get_creator_profile(self, public_id: UUID) -> CreatorProfile | None: ...
 
     async def get_creator_profile_record(self, public_id: UUID) -> CreatorProfileRecord | None: ...
+
+    async def credited_aliases(self, account_id: int) -> tuple[CreditedAlias, ...]:
+        """Name every alias published builds credit to the account, with build counts, by name."""
+        ...
 
     async def credit_owners(self, build_id: int) -> dict[int, UUID]: ...
 

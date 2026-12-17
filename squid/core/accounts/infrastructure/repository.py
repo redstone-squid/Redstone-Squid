@@ -736,25 +736,26 @@ class PostgresAccountRepository:
                 .order_by(AccountIdentity.provider, AccountIdentity.id)
             )
         ).all()
-        attributed = attributed_credits()
-        attributed_rows = (
-            await session.execute(
-                select(attributed.c.name, func.count(func.distinct(attributed.c.build_id)))
-                .join(Build, Build.id == attributed.c.build_id)
-                .where(attributed.c.account_id == account.id, Build.submission_status == BuildStatus.APPROVED)
-                .group_by(attributed.c.name)
-            )
-        ).all()
-        counts = {name: count for name, count in attributed_rows}
         return CreatorProfileRecord(
             public_id=public_id,
             account_id=account.id,
             profile=profile,
             identities=tuple(identity for identity in identities),
-            aliases=tuple(CreditedAlias(name=name, build_count=count) for name, count in sorted(counts.items())),
+            aliases=await self.credited_aliases(account.id),
             joined_at=account.created_at,
             canonical_public_id=canonical_id,
         )
+
+    async def credited_aliases(self, account_id: int) -> tuple[CreditedAlias, ...]:
+        attributed = attributed_credits()
+        rows = await self._active_session().execute(
+            select(attributed.c.name, func.count(func.distinct(attributed.c.build_id)))
+            .join(Build, Build.id == attributed.c.build_id)
+            .where(attributed.c.account_id == account_id, Build.submission_status == BuildStatus.APPROVED)
+            .group_by(attributed.c.name)
+            .order_by(attributed.c.name)
+        )
+        return tuple(CreditedAlias(name=name, build_count=count) for name, count in rows)
 
     async def credit_owners(self, build_id: int) -> dict[int, uuid.UUID]:
         """Map credit positions to public creator IDs, using the shared attribution rule."""

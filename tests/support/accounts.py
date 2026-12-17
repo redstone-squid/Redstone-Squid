@@ -291,7 +291,7 @@ class FakeAccountRepository:
             account_id=account.id,
             profile=self.profiles.get(account.id, AccountProfile.empty(account.id)),
             identities=account.identities,
-            aliases=tuple(CreditedAlias(name) for name in self._alias_names(account.id)),
+            aliases=await self.credited_aliases(account.id),
             joined_at=account.created_at,
             canonical_public_id=public_id,
         )
@@ -386,6 +386,9 @@ class FakeAccountRepository:
         if account is None:
             return None
         return CreatorProfile(public_id, self._alias_names(account.id), canonical_public_id=public_id)
+
+    async def credited_aliases(self, account_id: int) -> tuple[CreditedAlias, ...]:
+        return tuple(CreditedAlias(name) for name in self._alias_names(account_id))
 
     def _alias_names(self, account_id: int) -> tuple[str, ...]:
         held = (self.aliases[alias_id].name for alias_id, owner in self.alias_owners.items() if owner == account_id)
