@@ -213,7 +213,6 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
             self.review,
         )
         self.contribute(build.related, versions_action)
-        self.contribute(build.related, self._web_link)
         self.contribute(build.flags, report_action)
 
     @ui.resource(pending=ui.resources.PendingMode.ATOMIC)
@@ -281,14 +280,6 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
 
     async def _show_more_actions(self, _event: ui.PressEvent[AppRequest], *, shown: bool) -> None:
         self._more_actions = shown
-
-    def _web_link(self, view: build.View) -> Iterator[ui.semantic.Link]:
-        if view.approved and self._client.notification_site_url:
-            yield ui.link(
-                tr(t"build-browse-view-web = Open on web"),
-                f"{self._client.notification_site_url}/builds/{view.id}",
-                key="view-web",
-            )
 
     async def _refresh_review(self) -> None:
         self.projection.invalidate()
@@ -442,7 +433,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             lambda: request.client.actors.resolve(request, refresh=True),
             personal=personal,
             topics=request.client.topic_bus,
-            render_build=partial(BuildCard.for_invocation, request.client),
+            render_build=partial(BuildCard.for_invocation, request.client, web_link=True),
             grants=grants,
             actor_account_id=subject.account_id,
             refresh_posts=refresh_posts,

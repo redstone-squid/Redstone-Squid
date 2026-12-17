@@ -134,6 +134,7 @@ async def render_build_card(
     *,
     schematic_summaries: BuildSchematicSummaryProvider | None = None,
     published_media: PublishedBuildMedia | None = None,
+    web_url: str | None = None,
 ) -> ui.LayoutNode[ComponentsV2Target, Request]:
     """Resolve media and the public schematic summary before composing the card."""
     summary = None
@@ -155,7 +156,7 @@ async def render_build_card(
         attached_videos = [item.url for item in items if item.kind == "video"]
         mirrored_sources = {item.source_url for item in items if item.source_url}
     thumbnail, media = await _get_media_urls(build, media_previews, attached_images, attached_videos, mirrored_sources)
-    return build_card(build, thumbnail=thumbnail, media=media, schematic=summary)
+    return build_card(build, thumbnail=thumbnail, media=media, schematic=summary, web_url=web_url)
 
 
 class BuildCard(ui.Component[ComponentsV2Target, Request]):
@@ -171,27 +172,36 @@ class BuildCard(ui.Component[ComponentsV2Target, Request]):
         *,
         schematic_summaries: BuildSchematicSummaryProvider | None = None,
         published_media: PublishedBuildMedia | None = None,
+        web_url: str | None = None,
     ) -> None:
         self.build = build
-        text_only = build_card(build)
+        text_only = build_card(build, web_url=web_url)
         resolved = partial(
             render_build_card,
             build,
             media_previews,
             schematic_summaries=schematic_summaries,
             published_media=published_media,
+            web_url=web_url,
         )
         self._card = ui.ErrorBoundary(ui.Suspense.load(resolved, text_only), lambda _: text_only)
 
     @classmethod
-    def for_invocation(cls, client: RedstoneSquid, build: Build) -> Self:
-        """Draw the card with the media and schematic readers of the invocation drawing it."""
+    def for_invocation(cls, client: RedstoneSquid, build: Build, *, web_link: bool = False) -> Self:
+        """Draw the card with the media and schematic readers of the invocation drawing it.
+
+        With `web_link`, an approved build links to its web page in place of the source preview.
+        """
         application = client.current_application()
+        site = client.notification_site_url
         return cls(
             build,
             client.media_previews,
             schematic_summaries=application.schematic_summaries,
             published_media=application.published_build_media,
+            web_url=f"{site}/builds/{build.id}"
+            if web_link and site and build.submission_status is BuildStatus.APPROVED
+            else None,
         )
 
     @override
@@ -205,8 +215,12 @@ def build_card(
     thumbnail: str | None = None,
     media: Sequence[str] = (),
     schematic: BuildSchematicSummary | None = None,
+    web_url: str | None = None,
 ) -> ui.LayoutNode[ComponentsV2Target, Request]:
-    """Compose the full card from a build and its resolved resources."""
+    """Compose the full card from a build and its resolved resources.
+
+    A `web_url` replaces the button that previews the source message.
+    """
     name = build.catalogue_name
     heading = name.formal
     ranges = build.release_catalogue.ranges(
@@ -263,7 +277,7 @@ def build_card(
         )
         if build.ai_generated
         else None,
-        *_build_source(build),
+        *_build_source(build, web_url),
         title=ui.heading(build_label(build, formal=True, render_name=user_inline_text)),
         accent=_status_tone(build.submission_status, build_id=build.id),
         thumbnail=thumbnail,
@@ -424,7 +438,7 @@ def _attachment_review_action(build: Build) -> ui.LayoutNode[ComponentsV2Target,
     return None
 
 
-def _build_source(build: Build) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
+def _build_source(build: Build, web_url: str | None) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
     # A draft preview renders an unsaved build, which has no ID yet.
     footer = (
         f"Submission ID: {build.id}"
@@ -434,22 +448,22 @@ def _build_source(build: Build) -> tuple[ui.LayoutNode[ComponentsV2Target, Reque
     if build.edited_time is not None:
         footer += f" • Updated <t:{build.edited_time.timestamp()}:R>"
     note = ui.note(ui.plain(footer))
+    actions: list[ui.semantic.Link | ui.semantic.RoutedAction] = []
+    if web_url:
+        actions.append(ui.link(tr(t"build-card-view-web = Open on web"), web_url, key="view-web"))
     for source in build.source_messages:
         if source.channel_id is not None and source.guild_id is not None and (jump_url := source.link):
-            return (
-                note,
-                ui.actions(
+            if not web_url:
+                actions.append(
                     ui.routed_action(
                         tr(t"build-source-open = Preview original"),
                         preview_build_source.custom_id(channel_id=source.channel_id, message_id=source.id),
                         key="preview",
-                    ),
-                    ui.link(tr(t"build-source-link = Original Discord message"), jump_url, key="jump"),
-                    key="source-actions",
-                    overflow="menu",
-                ),
-            )
-    return (note,)
+                    )
+                )
+            actions.append(ui.link(tr(t"build-source-link = Original Discord message"), jump_url, key="jump"))
+            break
+    return (note, ui.actions(*actions, key="source-actions", overflow="menu")) if actions else (note,)
 
 
 async def _get_media_urls(

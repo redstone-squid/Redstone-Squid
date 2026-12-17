@@ -98,5 +98,5 @@ async def open_search(
         search_request,
         page,
         load_build=lambda build_id: client.current_application().build_queries.get(build_id),
-        render_build=partial(BuildCard.for_invocation, client),
+        render_build=partial(BuildCard.for_invocation, client, web_link=True),
     )

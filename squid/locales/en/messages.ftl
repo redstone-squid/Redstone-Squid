@@ -1360,8 +1360,6 @@ build-browse-record-tools = Record tools
 
 build-browse-records = Records
 
-build-browse-view-web = Open on web
-
 build-browse-web = Browse on web
 
 build-browser-close-search = Done
@@ -1447,6 +1445,8 @@ build-card-size-performance = Size & performance
 build-card-tags = Tags
 
 build-card-unknown-version = Unknown
+
+build-card-view-web = Open on web
 
 build-category-choose = Choose the new build kind
 
