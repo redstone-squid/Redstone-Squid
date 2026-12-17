@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from functools import partial
-from typing import Any, Literal, Self, cast, override
+from typing import Any, Literal, Self, override
 
 import anyio
 import discord
@@ -12,6 +12,7 @@ import discord
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid.bot.accounts.claims import ClaimReviewComponent
+from squid.bot.accounts.credits import CreditsPanel
 from squid.bot.accounts.link_confirmation import LINK_CONFIRMATION_TIMEOUT_SECONDS, request_link_confirmation
 from squid.bot.accounts.panels import (
     AccountSnapshot,
@@ -22,9 +23,7 @@ from squid.bot.accounts.panels import (
 )
 from squid.bot.accounts.presentation import link_message, refresh_message
 from squid.bot.app import RedstoneSquid
-from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.frame import Confirmation, ScreenFrame
-from squid.bot.lookup import pick
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.settings.personal import PersonalSettings
 from squid.bot.ui import tr
@@ -41,7 +40,6 @@ from squid.core.permissions.domain.catalogue import (
     ACCOUNT_IDENTITY_REFRESH,
     ACCOUNT_IDENTITY_REFRESH_ANY,
 )
-from squid.core.suggestions.domain import Suggestion
 from squid_i18n import md_tr
 from squid_ui.ext.discord import ActionEvent, PressEvent, Request, ResponseSpec, Screen, SessionSpec, SubmitEvent
 from squid_ui.ext.discord.modal import EntityField
@@ -60,7 +58,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
 
     _account: Account | None = ui.state(None, opaque=True)
     _pending_focus: AccountTab | None = ui.state(None)
-    _panels: tuple[ProfilePanel, LinkedAccounts] | None = ui.state(None, opaque=True)
+    _panels: tuple[ProfilePanel, LinkedAccounts, CreditsPanel] | None = ui.state(None, opaque=True)
     _tabs: widgets.Tabs[ComponentsV2Target, AppRequest] | None = ui.state(None, opaque=True)
 
     def __init__(
@@ -197,15 +195,18 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
                 discord_username=self._discord_username,
                 on_access_changed=self._rebuild,
             )
-            self._panels = (ProfilePanel(snapshot), linked)
-        profile, linked = self._panels
+            credits = CreditsPanel(self._client, self._edit_actor, self._account.public_account_id)
+            self._panels = (ProfilePanel(snapshot), linked, credits)
+        profile, linked, credits = self._panels
+        # A link or merge can change the credits too.
         await profile.account.refresh()
+        await credits.refresh()
         tabs: list[widgets.Tab[ComponentsV2Target, AppRequest]] = [
             widgets.Tab("profile", tr(t"account-workspace-profile = Profile"), profile),
             widgets.Tab(
                 "accounts", tr(t"account-workspace-accounts = Accounts"), self._identity_nodes(self._account, linked)
             ),
-            widgets.Tab("credits", tr(t"account-workspace-credits = Credits"), self._claim_nodes(self._account)),
+            widgets.Tab("credits", tr(t"account-workspace-credits = Credits"), credits),
         ]
         if ACCOUNT_CLAIM_LIST in self.grants:
             accounts = self._client.application_for(await self._edit_actor()).accounts
@@ -238,6 +239,13 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
                     tr(t"personal-settings = Personal settings"),
                     PersonalSettings.open.custom_id(),
                     key="settings",
+                ),
+                # Export, deletion and sign-ins need a recent browser sign-in, so they live on the site.
+                self._client.notification_site_url is not None
+                and ui.link(
+                    tr(t"account-web-settings = Account on the web"),
+                    f"{self._client.notification_site_url}/settings/account",
+                    key="web",
                 ),
             ),
         )
@@ -314,40 +322,6 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
             ui.actions(*controls, key="identity-tools", overflow=ui.semantic.ControlOverflow.WRAP),
             *self._merge_nodes(),
         ]
-
-    def _claim_nodes(self, account: Account) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
-        return (
-            ui.section(
-                ui.paragraph(
-                    tr(
-                        t"account-claim-help = If your builds are credited to another name you used, "
-                        t"submit a claim. Staff review it before adding the credit to your account."
-                    )
-                ),
-                title=ui.heading(tr(t"account-claim-heading = Claim credit for your builds")),
-            ),
-            ui.actions(
-                ui.action(
-                    tr(t"account-search-credit-names = Search credited names"),
-                    self._choose_claim,
-                    key="search-claims",
-                    emphasis=ui.semantic.Emphasis.STRONG,
-                ),
-                ui.form_trigger(
-                    tr(t"account-workspace-claim-creator-credit = Enter a name manually"),
-                    _ClaimForm().spec(),
-                    key="claim",
-                    on_submit=self._claim,
-                ),
-                ui.routed_action(
-                    tr(t"account-credits-builds = Your builds"),
-                    BuildBrowseScreen.open_creator_builds.custom_id(public_id=account.public_account_id),
-                    key="builds",
-                ),
-                key="claim-actions",
-                overflow=ui.semantic.ControlOverflow.WRAP,
-            ),
-        )
 
     def _merge_nodes(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         return (
@@ -496,32 +470,6 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         await self._rebuild(changed_account_id=account.id)
         await event.notice(refresh_message(refresh))
 
-    async def _claim(self, event: SubmitEvent) -> None:
-        form = _ClaimForm.from_submission(event)
-        await self._submit_claim(event, form.name)
-
-    async def _choose_claim(self, event: PressEvent) -> None:
-        await pick(
-            cast(PressEvent[RedstoneSquid], event),
-            "creators",
-            tr(t"account-search-credit-names = Search credited names"),
-            self._claim_picked,
-            confirm=tr(t"account-submit-claim = Submit claim"),
-        )
-
-    async def _claim_picked(self, event: ActionEvent, item: Suggestion) -> None:
-        await self._submit_claim(event, item.value)
-
-    async def _submit_claim(self, event: ActionEvent, name: str) -> None:
-        claim = await self._client.application_for(await self._edit_actor()).accounts.request_alias_claim(name)
-        claim_id = claim.id
-        alias_name = claim.alias_name
-        await event.notice(
-            md_tr(
-                t"account-claim-pending-review = Claim #{claim_id!s} for **{alias_name}** is awaiting staff approval.",
-            )
-        )
-
     async def _create_merge_code(self, event: PressEvent) -> None:
         code, ticket = await self._client.application_for(await self._edit_actor()).accounts.create_merge_code()
         expiry = ui.md(discord.utils.format_dt(ticket.expires_at.to_stdlib(), style="R"))
@@ -575,12 +523,6 @@ class _RefreshMemberForm(ui.forms.Form[Request[Any, Any]]):
     title = tr(t"account-workspace-refresh-member-identity = Refresh member identity")
 
     user = EntityField(label=tr(t"account-workspace-discord-member = Discord member"))
-
-
-class _ClaimForm(ui.forms.Form[Request[Any, Any]]):
-    title = tr(t"account-workspace-claim-an-older-creator-name = Claim an older creator name")
-
-    name = ui.forms.TextField(label=tr(t"account-workspace-creator-name = Creator name"), maximum=100)
 
 
 class _MergeForm(ui.forms.Form[Request[Any, Any]]):

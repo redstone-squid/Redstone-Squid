@@ -290,13 +290,33 @@ access-who = Whose access?
 
 access-you = you
 
+account-claim-approved = Approved
+
+account-claim-approved-some = Approved { $approved } of { $count } credits
+
 account-claim-heading = Claim credit for your builds
 
 account-claim-help = If your builds are credited to another name you used, submit a claim. Staff review it before adding the credit to your account.
 
+account-claim-line = **{ $name }** · { $status } · filed { $filed }
+
+account-claim-pending = Awaiting review
+
 account-claim-pending-review = Claim #{ $claim_id } for **{ $alias_name }** is awaiting staff approval.
 
+account-claim-rejected = Not approved
+
+account-claims-older =
+    { $older ->
+        [one] { $older } older claim
+       *[other] { $older } older claims
+    }
+
 account-credits-builds = Your builds
+
+account-credits-heading = Credited names
+
+account-credits-none = No published build credits you yet.
 
 account-discord-linked = Your Discord account is now linked to **{ $name }**.
 
@@ -417,6 +437,8 @@ account-view-value = { $warning } { $consequence }
 account-view-verified = { $visibility } · verified { $age }
 
 account-view-your-account = Your account
+
+account-web-settings = Account on the web
 
 account-welcome-link = Run `/link` in Minecraft on the community server, then enter the code here. You can also start with just Discord.
 

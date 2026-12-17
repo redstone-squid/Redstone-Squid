@@ -95,7 +95,7 @@ def public_profile_fields(profile: PublicCreatorProfile) -> list[ui.semantic.Fie
         fields.append(
             ui.field(
                 tr(t"bot-profile-render-creator-credit = Creator credit"),
-                Text.join("\n", (_alias_credit_label(alias.name, alias.build_count) for alias in profile.aliases)),
+                Text.join("\n", (alias_credit_label(alias.name, alias.build_count) for alias in profile.aliases)),
             )
         )
     return fields
@@ -107,7 +107,7 @@ def _public_identity_label(identity: IdentityDetails) -> Text:
     return md_tr(t"bot-profile-render-value = {provider} — {name}")
 
 
-def _alias_credit_label(name: str, count: int) -> Text:
+def alias_credit_label(name: str, count: int) -> Text:
     return md_tr(
         t"""
         bot-profile-render-build = {{ $count ->
