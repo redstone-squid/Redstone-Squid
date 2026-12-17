@@ -121,10 +121,12 @@ point out a distinctive action, such as Download. Skip it on common actions like
 - Disable Submit while a required answer is missing. Hide actions the reader
   cannot use here, such as toggles with no selection.
 - Editors keep Undo and Redo in place, disabled while there is nothing to reverse.
-  Put them in an editor message's last row, before Done. Settings save immediately.
+  Put them in an editor message's last row, before Done. A screen that is not an
+  editor, such as a build card, shows them only after a reversible action. Settings save immediately.
   Offer `EditController.refresh_controls()` if a refresh fails. Show each value once.
 - Keep Previous and Next in place at either end of the list and hide both for
-  a single page. Set `chronology=ui.sources.Chronology.NEWEST_FIRST` or
+  a single page. When rows carry their own buttons, pass them to the browse
+  controls' `paginated(*rows, key=...)` so the row also shows the page position. Set `chronology=ui.sources.Chronology.NEWEST_FIRST` or
   `OLDEST_FIRST` only when the query sorts by time. The labels become Newer and Older.
 
 ## Keeping screens within Discord limits

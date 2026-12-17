@@ -270,7 +270,10 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
             )
         if actions:
             nodes.append(ui.actions(*actions, key="build-actions", overflow=ui.semantic.ControlOverflow.WRAP))
-        nodes.extend(review.edits.controls())
+        # Approving or rejecting is the card's only reversible edit, so Undo appears after one.
+        edits = review.edits
+        if edits.undoable or edits.redoable or edits.refresh_failed:
+            nodes.extend(edits.controls())
         nodes.extend(content for section in ui.use(build.sections) if (content := section(view)) is not None)
         return nodes
 
