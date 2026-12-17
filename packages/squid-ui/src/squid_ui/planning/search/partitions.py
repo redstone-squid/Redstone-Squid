@@ -190,11 +190,11 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
     def preferred_partition(
         self, task: PartitionTask[RenderTargetT, PayloadT], oversized: OversizedPage
     ) -> PartitionTask[RenderTargetT, PayloadT] | None:
-        """Pack one region from its preferred end under a hard page bound.
+        """Pack one region's pages front to back under a hard page bound.
 
         No legal first page can hold more, and the same holds for each
-        remaining suffix. Packing backwards instead gives the earliest cuts.
-        Certification must still check the other costs and goals.
+        remaining suffix, so this is the tie winner when certification also
+        admits the other costs and goals.
         """
         if not task.probe or len(task.regions) != 1 or self.fixed_cuts:
             return None
@@ -214,17 +214,13 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
             # The two independent limits need not force the same cuts.
             return None
         boundaries = (0, *node.legal_ends)
-        if not contract.fill_first:
-            boundaries = boundaries[::-1]
-        cuts = [boundaries[0]]
+        cuts = [0]
         for start, end in pairwise(boundaries):
-            if abs(prefix[end] - prefix[start]) > capacity:
+            if prefix[end] - prefix[start] > capacity:
                 return None
-            if start in required or abs(prefix[end] - prefix[cuts[-1]]) > capacity:
+            if start in required or prefix[end] - prefix[cuts[-1]] > capacity:
                 cuts.append(start)
         cuts.append(boundaries[-1])
-        if not contract.fill_first:
-            cuts.reverse()
         return replace(task, cuts=(tuple(cuts[1:]),))
 
     def refine_oversized(

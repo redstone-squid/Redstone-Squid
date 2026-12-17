@@ -51,8 +51,8 @@ class RegionAllocation[RenderTargetT, PayloadT]:
 
     @property
     def tie_break(self) -> tuple[int, ...]:
-        """Sort equivalent lists by the number of entries on their earliest differing page."""
-        return tuple(-end for end in self.cuts) if self.contract.fill_first else self.cuts
+        """Prefer, among equivalent allocations, the one with more on its earliest differing page."""
+        return tuple(-end for end in self.cuts)
 
     @property
     def source_prefix(self) -> tuple[str, ...]:

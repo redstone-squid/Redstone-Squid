@@ -343,7 +343,6 @@ def _list_offers[RenderTargetT](
             continuation=value.page.controls if isinstance(value.page, Continuation) else None,
         ),
         owner=value.page,
-        fill_first=True,
         cursor_key=f"{value.key}.{value.page.revision}"
         if isinstance(value.page, Continuation)
         else cursor_key(occurrence),
@@ -830,7 +829,6 @@ def container_offers[RenderTargetT](
             value.page,
             cursor_key(occurrence),
             per=value.page_size,
-            fill_first=isinstance(value, sem.Paginated),
         )
     container = RealizationOffer[RenderTargetT, Realization](
         occurrence,
