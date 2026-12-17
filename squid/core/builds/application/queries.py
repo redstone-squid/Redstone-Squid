@@ -138,6 +138,7 @@ class CatalogueBuildRow:
     given_name: str | None
     ai_generated: bool
     dimensions: PublicBuildDimensions
+    holds_record: bool = False
 
     @classmethod
     def from_build(cls, build: Build) -> CatalogueBuildRow:
@@ -683,12 +684,14 @@ class BuildQueryService:
         selector: PageSelector = FIRST_PAGE,
         page_size: int = 20,
     ) -> Page[CatalogueBuildRow]:
-        """List names and dimensions by descending build ID."""
+        """List names, dimensions and record holding by descending build ID."""
         await self._require_listing(statuses, None)
         async with self._uow_factory() as uow:
-            return await uow.build_queries.list_catalogue_rows(
+            page = await uow.build_queries.list_catalogue_rows(
                 statuses=statuses, selector=selector, page_size=page_size
             )
+            holders = await uow.record_queries.record_holders([row.id for row in page.items])
+        return replace(page, items=tuple(replace(row, holds_record=row.id in holders) for row in page.items))
 
     @staticmethod
     async def _with_holding(
