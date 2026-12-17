@@ -9,7 +9,6 @@ from squid.core.builds.application.queries import (
     CreatorCollaborator,
     CreatorYear,
     PublicBuildSummary,
-    Specialist,
 )
 from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.catalogue.application.portfolio import Portfolio
@@ -61,8 +60,6 @@ class CreatorStats:
 
 
 class _BuildReads(Protocol):
-    async def specialists(self, filters: BuildListFilters) -> tuple[Specialist, ...]: ...
-
     async def get_public_summaries(self, build_ids: Sequence[int]) -> Sequence[PublicBuildSummary]: ...
 
     async def count(self, *, statuses: frozenset[BuildStatus]) -> int: ...
@@ -111,10 +108,6 @@ class CatalogueStatsService:
                 sorted({t.build_id for r in titles.values() for t in r.held if t.headline and t.build_id is not None})
             )
         return CreatorStats.of(builds, titles.values(), holders)
-
-    async def specialists(self, filters: BuildListFilters) -> tuple[Specialist, ...]:
-        async with self._uow_factory() as uow:
-            return await uow.build_queries.specialists(filters)
 
     async def portfolio(self, filters: BuildListFilters) -> Portfolio:
         async with self._uow_factory() as uow:

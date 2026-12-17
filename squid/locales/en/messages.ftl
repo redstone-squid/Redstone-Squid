@@ -2382,10 +2382,6 @@ command-smallest-name = smallest
 
 command-smallest-query-help = Search text or filters, e.g. observerless 3x3.
 
-command-specialists-help = Find creators by build type
-
-command-specialists-name = specialists
-
 command-starboard-help = Configure this server's starboards
 
 command-starboard-name = starboard
@@ -2537,8 +2533,6 @@ creator-page-builds = Builds
 creator-page-fallback-name = Creator
 
 creator-portfolio = Portfolio
-
-creator-specialists = Find specialists
 
 credit-profiles = Creators credited under this name
 
@@ -4060,8 +4054,6 @@ open-server-settings = Server settings
 
 open-settings = Your settings
 
-open-specialists = Specialists
-
 permission-add-reactions = Add Reactions
 
 permission-channel-missing = Channel { $channel_id }: missing { $missing }.
@@ -5158,12 +5150,6 @@ showcase-tags-value-missing = *Needs a value*
 similar-empty = No similar builds yet.
 
 similar-title = Similar to #{ $build_id }
-
-specialists-empty = No creators credited yet.
-
-specialists-heading = { $category } creators and designers
-
-specialists-open = Open a creator or credited name
 
 starboard-add-emoji = Add or replace emoji
 

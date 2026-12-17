@@ -4,7 +4,7 @@ from typing import Any, Self, override
 from uuid import UUID
 
 import squid_ui as ui
-from squid.bot.accounts.portfolio import PortfolioScreen, Specialists
+from squid.bot.accounts.portfolio import PortfolioScreen
 from squid.bot.accounts.profile_render import public_profile_fields
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
@@ -110,10 +110,6 @@ class CreatorPage(Screen[None, Any, RedstoneSquid]):
                 ),
                 not profile.hidden
                 and follow_control(SubscriptionTarget(SubscriptionKind.CREATOR, creator_id=self.public_id)),
-                not profile.hidden
-                and ui.routed_action(
-                    tr(t"creator-specialists = Find specialists"), Specialists.open.custom_id(), key="specialists"
-                ),
                 key="creator-actions",
                 overflow=ui.semantic.ControlOverflow.WRAP,
             )
@@ -172,9 +168,6 @@ class CreditedNamePage(Screen[None, Any, RedstoneSquid]):
                     emphasis=ui.semantic.Emphasis.STRONG,
                 ),
                 ui.action(tr(t"creator-page-builds = Builds"), self._builds, key="builds"),
-                ui.routed_action(
-                    tr(t"creator-specialists = Find specialists"), Specialists.open.custom_id(), key="specialists"
-                ),
             )
         )
         return tuple(nodes)

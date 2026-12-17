@@ -1,7 +1,6 @@
 """Private drill-downs from shared creator and credit cards."""
 
 from functools import partial
-from itertools import batched
 from typing import Any, Self, override
 from uuid import UUID
 
@@ -14,94 +13,18 @@ from squid.bot.catalogue.build_records import HistoryScreen
 from squid.bot.frame import ScreenFrame
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr, truncate_display_text
-from squid.core.builds.application.queries import Specialist
-from squid.core.builds.domain import BuildCategory, BuildListFilters
+from squid.core.builds.domain import BuildListFilters
 from squid.core.catalogue.application.portfolio import Portfolio
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
-from squid.core.records.domain import BuildKind, RecordFact
+from squid.core.records.domain import RecordFact
 from squid.core.search.application.completion import render_value
-from squid.core.vocabulary import BUILD_KINDS, DOOR_ORIENTATIONS, RECORD_FACTS
+from squid.core.vocabulary import RECORD_FACTS
 from squid_ui.ext.discord import ChoiceEvent, PressEvent, ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
 _PAGE_SIZE = 5
 type Node = ui.LayoutNode[ComponentsV2Target, AppRequest]
-
-SPECIALTIES = {
-    **{key: (name, BuildListFilters(door_orientations=(key,))) for key, name in DOOR_ORIENTATIONS.items()},
-    **{
-        kind.value: (BUILD_KINDS[kind], BuildListFilters(categories=(BuildCategory(kind.value.title()),)))
-        for kind in (BuildKind.EXTENDER, BuildKind.ENTRANCE, BuildKind.UTILITY)
-    },
-}
-
-
-class Specialists(Screen[None, Any, RedstoneSquid]):
-    policy = ResponseSpec(audience="personal", timeout=300)
-    category: str = ui.state("Door")
-    people: tuple[Specialist, ...] = ui.state(())
-
-    @router.route("/specialists")
-    @classmethod
-    async def open(cls, request: AppRequest) -> Self:
-        screen = cls()
-        screen.people = await request.client.current_application().catalogue_stats.specialists(
-            SPECIALTIES[screen.category][1]
-        )
-        return screen
-
-    async def _change(self, event: ChoiceEvent[RedstoneSquid]) -> None:
-        self.category = event.selected[0]
-        self.people = await event.context.client.current_application().catalogue_stats.specialists(
-            SPECIALTIES[self.category][1]
-        )
-
-    async def _open(self, event: ChoiceEvent[RedstoneSquid]) -> None:
-        person = self.people[int(event.selected[0])]
-        address = f"/creators/{person.account_id}" if person.account_id else f"/credits/{person.alias_id}"
-        await event.context.client.ui_router.dispatch(event.context, address)
-
-    @override
-    def render(self) -> tuple[Node, ...]:
-        category = SPECIALTIES[self.category][0]
-        heading = ui.heading(tr(t"specialists-heading = {category} creators and designers"))
-        choose = ui.choices(
-            *(ui.choice(label, key=key) for key, (label, _) in SPECIALTIES.items()),
-            selection=(self.category,),
-            key="specialty",
-            on_change=self._change,
-        )
-        if not self.people:
-            return heading, choose, ui.note(tr(t"specialists-empty = No creators credited yet."))
-        pages: list[Node] = []
-        for n, batch in enumerate(batched(enumerate(self.people), 5, strict=False)):
-            pages.append(
-                ui.stack(
-                    ui.paragraph(
-                        "\n".join(
-                            f"{truncate_display_text(p.name, 80)} · {build_count(p.build_count).resolve()}"
-                            for _, p in batch
-                        )
-                    ),
-                    ui.choices(
-                        *(
-                            ui.choice(
-                                truncate_display_text(p.name, 90), key=str(i), description=build_count(p.build_count)
-                            )
-                            for i, p in batch
-                        ),
-                        key=f"specialists-{n}",
-                        placeholder=tr(t"specialists-open = Open a creator or credited name"),
-                        on_change=ui.command(self._open, mode=ui.NAVIGATION_MODE),
-                    ),
-                ).unbreakable()
-            )
-        return (
-            heading,
-            choose,
-            pages[0] if len(pages) == 1 else ui.paginated(*pages, key=f"people-{self.category}", title="", page_size=1),
-        )
 
 
 class PortfolioScreen(Screen[None, Any, RedstoneSquid]):

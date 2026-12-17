@@ -9,7 +9,6 @@ from discord import app_commands
 
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.creator_page import CreatorPage
-from squid.bot.accounts.portfolio import Specialists
 from squid.bot.accounts.workspace import AccountWorkspace
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.navigation.screen_input import ADD, COMPARE, deliver
@@ -39,7 +38,6 @@ _DESTINATIONS = (
     (tr(t"open-drafts = Your drafts"), SavedDraftsScreen.open_drafts.address()),
     (tr(t"open-builds = Browse builds"), BuildBrowseScreen.open_index.address()),
     (tr(t"open-settings = Your settings"), PersonalSettings.open.address()),
-    (tr(t"open-specialists = Specialists"), Specialists.open.address()),
 )
 _SERVER_SETTINGS = (tr(t"open-server-settings = Server settings"), open_server_settings.address())
 

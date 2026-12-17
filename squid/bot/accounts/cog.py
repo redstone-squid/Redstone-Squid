@@ -9,7 +9,7 @@ import discord
 import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.creator_page import CreatorPage, CreditedNamePage
-from squid.bot.accounts.portfolio import PortfolioScreen, Specialists
+from squid.bot.accounts.portfolio import PortfolioScreen
 from squid.bot.accounts.workspace import AccountWorkspace
 from squid.bot.actors import user_install_only
 from squid.bot.routes import ScreenUnavailable
@@ -82,15 +82,6 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="verify"):
         ownership = await self.bot.current_application().accounts.credit_ownership(alias.id)
         return await request.respond(CreditedNamePage(alias.id, alias.name, ownership.owners), audience=audience)
 
-    @discord.app_commands.allowed_installs(guilds=True, users=True)
-    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
-    @sd.command(
-        name=tr(t"command-specialists-name = specialists"),
-        description=tr(t"command-specialists-help = Find creators by build type"),
-    )
-    async def specialists(self, request: Request[Self, BotT]) -> CommandResult:
-        return await Specialists.open(request)
-
     @sd.context_menu(
         allowed_installs=discord.app_commands.AppInstallationType(guild=True, user=True),
         allowed_contexts=discord.app_commands.AppCommandContext(guild=True, dm_channel=True, private_channel=True),
@@ -146,7 +137,6 @@ async def setup(bot: squid.bot.app.RedstoneSquid):
         CreatorPage.open,
         PortfolioScreen.open,
         PortfolioScreen.credited,
-        Specialists.open,
     )
 
 
