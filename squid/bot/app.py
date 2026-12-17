@@ -167,6 +167,8 @@ class RedstoneSquid(Bot):
             tree_cls=SquidCommandTree,
             allowed_installs=discord.app_commands.AppInstallationType(guild=True, user=False),
             allowed_mentions=discord.AllowedMentions.none(),
+            # Presence is global, so it cannot follow each reader's locale.
+            activity=discord.CustomActivity(name="Tracking redstone records · /help"),
         )
 
         self.bot_name = config.bot_name
