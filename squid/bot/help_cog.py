@@ -47,7 +47,6 @@ DIRECTORY_CATEGORIES: tuple[tuple[Any, frozenset[str]], ...] = (
                 "runtime-settings",
                 "server-settings",
                 "starboard",
-                "versions",
             }
         ),
     ),

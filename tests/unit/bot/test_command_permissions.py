@@ -16,7 +16,6 @@ from squid.bot.settings.cog import SettingsCog
 from squid.bot.showcase.cog import LayoutShowcaseCog
 from squid.bot.starboard.cog import StarboardCog
 from squid.bot.submission.cog import BuildCommands
-from squid.bot.version_tracking_cog import VersionTracker
 from squid.bot.voting.cog import VoteCog
 
 type AnyCommand = Command[Any, ..., Any]
@@ -39,7 +38,6 @@ PUBLIC_COGS = (
     FeedbackCog,
     VoteCog,
     VerifyCog,
-    VersionTracker,
     SettingsCog,
     LayoutShowcaseCog,
     GiveRedstoner,

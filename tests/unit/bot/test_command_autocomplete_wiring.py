@@ -24,7 +24,6 @@ COMMAND_MODULES = [
     "squid.bot.catalogue.schematics.presentation",
     "squid.bot.submission.cog",
     "squid.bot.accounts.cog",
-    "squid.bot.version_tracking_cog",
 ]
 
 

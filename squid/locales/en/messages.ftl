@@ -1309,21 +1309,11 @@ bot-verify-hidden-creator-page = Hidden creator page
 
 bot-verify-that-creator-page-could-not-be-found = That creator page could not be found.
 
-bot-version-tracking-add-minecraft-version = Add Minecraft version
-
-bot-version-tracking-add-version = Add version
-
-bot-version-tracking-added = Added { $version }.
-
 bot-version-tracking-bedrock = Bedrock
 
 bot-version-tracking-edition = Edition
 
 bot-version-tracking-java = Java
-
-bot-version-tracking-loading-versions = Loading versions.
-
-bot-version-tracking-version = Version
 
 bot-version-tracking-version-added-successfully = Version added successfully: { $version }
 
@@ -2428,10 +2418,6 @@ command-suggestion-name = suggestion
 command-tags-help = Browse, propose, and moderate build tags
 
 command-tags-name = tags
-
-command-versions-help = Browse recognized Minecraft versions
-
-command-versions-name = versions
 
 command-vote-to-delete-name = Vote to Delete
 
@@ -5882,14 +5868,6 @@ variation-unavailable = Variations are unavailable.
 
 verify-creator-page-hidden = This creator has hidden their page.
 
-versions-add-permission-denied = You are no longer allowed to add versions.
-
-versions-breaking-release = Require new compatibility evidence
-
-versions-breaks-compatibility = Contains breaking changes
-
-versions-compatible-release = Carry build compatibility forward
-
 versions-entry-exists = That Minecraft version is already in the catalogue.
 
 versions-entry-in-use = Builds or records still use that Minecraft version. Correct it instead of deleting it.
@@ -5903,10 +5881,6 @@ versions-errors-entry-in-use = Version in use
 versions-minecraft-version-catalog = The Minecraft version catalog is empty.
 
 versions-minecraft-version-invalid = The Minecraft version is invalid.
-
-versions-none-recognized = No Minecraft versions are recognized yet.
-
-versions-recognized-list-title = Recognized Minecraft versions
 
 versions-record-alias-edition-conflict = Move this release's record aliases before changing its edition.
 

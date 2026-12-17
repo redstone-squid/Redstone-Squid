@@ -1,115 +1,24 @@
-"""Minecraft version catalogue management."""
+"""Minecraft version announcements from the tracker channel."""
 
-from typing import TYPE_CHECKING, Any, Self, override
+from typing import TYPE_CHECKING
 
 import discord
 
-import squid_ui as ui
-import squid_ui.ext.discord as sd
-import squid_ui_widgets as widgets
-from squid.bot.actors import user_install_only
 from squid.bot.i18n import localization_for, resolve_locale
-from squid.bot.ui import render_payload, text_node, tr
-from squid.bot.utils.permissions import Grants, requires_grant
+from squid.bot.ui import render_payload, text_node
 from squid.core.actors import ActingContext
-from squid.core.permissions.domain.catalogue import VERSION_ENTRY_CREATE
-from squid.core.versions.domain import Edition, VersionEntry
 from squid.core.versions.errors import InvalidVersionError
 from squid_i18n import md_tr
 from squid_ui.content.text import localization_scope
-from squid_ui.ext.discord import Cog, Request, ResponseSpec, Screen, SessionSpec
-from squid_ui.ext.discord.commands import to_locale_str
+from squid_ui.ext.discord import Cog
 from squid_ui.ext.discord.delivery import send_to
-from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
     import squid.bot.app
 
 
-class VersionScreen(Screen):
-    """A version catalogue that ends when replaced or timed out."""
-
-    policy = ResponseSpec(nav=ui.nav.jump, timeout=300, session=SessionSpec("versions"))
-
-    def __init__(self, client: squid.bot.app.RedstoneSquid, *, grants: Grants) -> None:
-        self._client = client
-        self.grants = grants
-        self._browser: widgets.Browser[VersionEntry, ComponentsV2Target, Request] | None = None
-
-    @override
-    async def on_load(self) -> None:
-        await self._refresh()
-
-    async def _refresh(self) -> None:
-        versions = self._client.current_application().versions
-        entries = await versions.list_all()
-        self._browser = widgets.Browser(
-            ui.sources.ListSource(entries),
-            key="versions",
-            identity=lambda item: str(item.id),
-            label=str,
-            summary=str,
-            detail=lambda item: ui.fields(
-                ui.field(tr(t"bot-version-tracking-version = Version"), item.version.number),
-                ui.field(tr(t"bot-version-tracking-edition = Edition"), item.version.edition),
-            ),
-            pagination=ui.pages.auto(size=15),
-            title=tr(t"versions-recognized-list-title = Recognized Minecraft versions"),
-            empty=tr(t"versions-none-recognized = No Minecraft versions are recognized yet."),
-        )
-
-    @override
-    def render(self) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
-        nodes: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
-            ui.status(tr(t"bot-version-tracking-loading-versions = Loading versions."))
-            if self._browser is None
-            else self._browser
-        ]
-        if VERSION_ENTRY_CREATE in self.grants:
-            nodes.append(
-                ui.form_trigger(
-                    tr(t"bot-version-tracking-add-version = Add version"),
-                    _AddVersionForm().spec(),
-                    key="add-version",
-                    on_submit=self._add,
-                )
-            )
-        return nodes
-
-    @requires_grant(
-        VERSION_ENTRY_CREATE, denied=tr(t"versions-add-permission-denied = You are no longer allowed to add versions.")
-    )
-    async def _add[ContextT](self, event: ui.SubmitEvent[ContextT]) -> None:
-        form = _AddVersionForm.from_submission(event)
-        edition = form.edition
-        version_text = form.version
-        version = str(
-            await self._client.current_application().versions.add(
-                version_text,
-                edition=edition,
-                breaks_compatibility=form.breaks_compatibility,
-            )
-        )
-        await self._refresh()
-        await event.notice(md_tr(t"bot-version-tracking-added = Added {version}."))
-
-
 class VersionTracker[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="VersionTracker"):
-    """Open the version catalogue and ingest configured channel announcements."""
-
-    def __init__(self, bot: BotT):
-        super().__init__(bot)
-
-    @discord.app_commands.allowed_installs(guilds=True, users=True)
-    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
-    @sd.command(
-        name=to_locale_str(tr(t"command-versions-name = versions")),
-        description=to_locale_str(tr(t"command-versions-help = Browse recognized Minecraft versions")),
-    )
-    async def versions(self, request: Request[Self, BotT]) -> VersionScreen:
-        """Open the paged version catalogue."""
-        await request.defer("private" if user_install_only(request.interaction) else "public")
-        return VersionScreen(self.bot, grants=await Grants.load(request, VERSION_ENTRY_CREATE))
+    """Ingest version announcements from the configured tracker channel."""
 
     @Cog.listener(name="on_message")
     async def on_message_version_add(self, message: discord.Message) -> None:
@@ -148,31 +57,5 @@ class VersionTracker[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="Version
 
 
 async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
-    """Load the version catalogue cog."""
+    """Load the version tracker cog."""
     await bot.add_cog(VersionTracker(bot))
-
-
-class _AddVersionForm(ui.forms.Form[Request[Any, Any]]):
-    title = tr(t"bot-version-tracking-add-minecraft-version = Add Minecraft version")
-
-    edition = ui.forms.ChoiceField[Edition](
-        label=tr(t"bot-version-tracking-edition = Edition"),
-        default="Java",
-        options=(
-            ui.forms.ChoiceOption("java", tr(t"bot-version-tracking-java = Java"), "Java"),
-            ui.forms.ChoiceOption("bedrock", tr(t"bot-version-tracking-bedrock = Bedrock"), "Bedrock"),
-        ),
-    )
-    version = ui.forms.TextField(label=tr(t"bot-version-tracking-version = Version"), maximum=100)
-    breaks_compatibility = ui.forms.ChoiceField[bool](
-        label=tr(t"versions-breaks-compatibility = Contains breaking changes"),
-        default=False,
-        options=(
-            ui.forms.ChoiceOption(
-                "no", tr(t"versions-compatible-release = Carry build compatibility forward"), value=False
-            ),
-            ui.forms.ChoiceOption(
-                "yes", tr(t"versions-breaking-release = Require new compatibility evidence"), value=True
-            ),
-        ),
-    )
