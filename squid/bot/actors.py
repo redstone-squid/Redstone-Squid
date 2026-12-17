@@ -169,12 +169,12 @@ class DiscordActorResolver:
 
     async def resolve(
         self,
-        source: Request[Any, Any] | Context[Any] | discord.Member,
+        source: Request[Any, Any] | Context[Any] | discord.Member | discord.User,
         *,
         refresh: bool = False,
         account_id: int | None = None,
     ) -> UserActor:
-        """Resolve a request, command context, or already-fetched member.
+        """Resolve a request, command context, already-fetched member, or user outside any guild.
 
         Normal checks use the supplied membership and cached account lookup.
         Command contexts also memoize the actor across their parent-group checks.
@@ -184,6 +184,9 @@ class DiscordActorResolver:
         """
         if isinstance(source, discord.Member):
             user, guild = source, source.guild
+            memoize = False
+        elif isinstance(source, discord.User):
+            user, guild = source, None
             memoize = False
         elif isinstance(source, Request):
             user, guild = source.user, source.guild

@@ -59,14 +59,15 @@ def starboard_setting_candidates() -> tuple[Candidate, ...]:
 
 
 class PermissionRoleProvider:
-    """Suggest permission role slugs visible from the calling guild."""
+    """Suggest permission role slugs visible from the calling guild, or global ones outside a guild."""
 
     def __init__(self, roles: PermissionRoles, *, identities: bool = False) -> None:
         self._roles = roles
         self._identities = identities
 
     async def candidates(self, request: SuggestionRequest) -> tuple[Candidate, ...]:
-        guild_id = int(request.context["guild_id"])
+        raw = request.context.get("guild_id")
+        guild_id = None if raw is None else int(raw)
         return tuple(
             Candidate.create(
                 str(role.id) if self._identities else role.slug,
@@ -77,6 +78,7 @@ class PermissionRoleProvider:
                 kind="permission_role",
             )
             for role in await self._roles.roles(filters=GuildListFilters.for_guild(guild_id))
+            if guild_id is not None or role.guild_id is None
         )
 
 
@@ -111,13 +113,11 @@ def guild_sources(starboards: GuildStarboards, permission_roles: PermissionRoles
         SuggestionSource(
             id="permission_roles",
             provider=PermissionRoleProvider(permission_roles),
-            context_keys=frozenset({"guild_id"}),
             kind_label="permission_role",
         ),
         SuggestionSource(
             id="permission_role_ids",
             provider=PermissionRoleProvider(permission_roles, identities=True),
-            context_keys=frozenset({"guild_id"}),
             kind=SourceKind.ENUMERABLE,
             value_type=ValueType.INTEGER,
             kind_label="permission_role",

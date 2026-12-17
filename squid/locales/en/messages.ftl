@@ -32,7 +32,7 @@ access-audit-deleted-bot-role = Deleted bot role
 
 access-audit-deleted-discord-role = Deleted Discord role
 
-access-audit-empty = No permission changes are recorded for this server.
+access-audit-empty = No permission changes are recorded.
 
 access-audit-grant = Grant
 
@@ -2088,7 +2088,7 @@ collection-entry-limit = A collection can hold up to 500 entries.
 
 collection-limit = You can have up to 200 collections.
 
-command-access-help = Inspect and manage this server's access controls
+command-access-help = Inspect and manage access controls
 
 command-access-name = access
 

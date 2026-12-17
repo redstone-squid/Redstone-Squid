@@ -20,8 +20,8 @@ def test_source_groups_match_their_deployment() -> None:
     guild_sources = {"starboard_names", "permission_roles", "permission_role_ids"}
     assert bot_ids == api_ids | guild_sources
     assert guild_sources.isdisjoint(api_ids)
-    for source_id in guild_sources:
-        assert bot.resolve(source_id).context_keys == frozenset({"guild_id"})
+    # Permission roles fall back to global roles outside a guild; starboards have no such fallback.
+    assert bot.resolve("starboard_names").context_keys == frozenset({"guild_id"})
 
 
 def test_sources_holding_unreviewed_data_are_gated() -> None:

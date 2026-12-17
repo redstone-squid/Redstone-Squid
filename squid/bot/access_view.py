@@ -19,7 +19,7 @@ from squid.bot.ui import tr
 from squid.bot.utils.accounts import get_or_create_discord_account_id
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.actors import Actor
+from squid.core.actors import Actor, UserActor
 from squid.core.permissions.application.administration import PermissionAdministrationService, effect_label
 from squid.core.permissions.application.edits import (
     ASSIGNMENT_EDIT,
@@ -98,7 +98,7 @@ class AccessChange:
 
 
 class AccessScreen(Screen[None, Any, RedstoneSquid]):
-    """Browse and administer access in one guild.
+    """Browse and administer access in one guild, or bot-wide outside any guild.
 
     Each tab the viewer's grants allow reloads when it is selected and after every
     save, undo or redo. Mutation handlers recheck authorization and obtain a fresh
@@ -112,7 +112,7 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
         self,
         bot: RedstoneSquid,
         *,
-        guild_id: int,
+        guild_id: int | None,
         account_id: int | None,
         discord_role_id: int | None,
         subject_label: str,
@@ -165,7 +165,16 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
 
     @property
     def guild(self) -> discord.Guild | None:
-        return self.bot.get_guild(self.guild_id)
+        return None if self.guild_id is None else self.bot.get_guild(self.guild_id)
+
+    def scope_name(self, guild_id: int | None) -> ui.TextLike:
+        """Name where a rule, assignment or audited change applies."""
+        if guild_id is None:
+            return tr(t"access-all-servers = All servers")
+        if guild_id == self.guild_id:
+            return self.guild_name
+        guild = self.bot.get_guild(guild_id)
+        return guild.name if guild else tr(t"access-another-server = Another server")
 
     async def admin(self) -> PermissionAdministrationService:
         return (await self.edits.application()).permission_admin
@@ -196,7 +205,9 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
         await self.edits.bind(kind, PERMISSION_GRAPH, revision).save(values.edit_values(), label)
 
     async def roles_in_guild(self) -> tuple[PermissionRole, ...]:
-        return await (await self.admin()).roles(filters=GuildListFilters.for_guild(self.guild_id))
+        """The guild's roles and the global ones, or only the global ones outside a guild."""
+        roles = await (await self.admin()).roles(filters=GuildListFilters.for_guild(self.guild_id))
+        return roles if self.guild_id is not None else tuple(role for role in roles if role.guild_id is None)
 
     async def account_names(self, ids: set[int]) -> dict[int, str]:
         if not ids:
@@ -275,7 +286,7 @@ class _SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
             identity=lambda row: f"{type(row).__name__}:{row.id}",
             label=_subject_item_label,
             summary=self._direct_summary,
-            detail=lambda row: _subject_item_detail(row, self._row_scope(row)),
+            detail=lambda row: _subject_item_detail(row, access.scope_name(row.scope_guild_id)),
             pagination=ui.pages.auto(size=4),
             title=tr(t"access-view-rules-and-assignments = Direct rules and assigned bot roles"),
         )
@@ -304,10 +315,15 @@ class _SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         admin = await access.admin()
         guild = access.guild
         self._problem = None
-        if guild is None:
+        if guild is None and access.guild_id is not None:
             self._problem = tr(t"access-ui-this-server-is-unavailable = This server is unavailable.")
             return
-        if self._discord_role_id is not None:
+        actor: UserActor | RolePermissionSubject
+        if guild is None:
+            assert self._member_id is not None
+            user = access.bot.get_user(self._member_id) or await access.bot.fetch_user(self._member_id)
+            actor = await access.bot.actors.resolve(user, account_id=self._account_id)
+        elif self._discord_role_id is not None:
             if guild.get_role(self._discord_role_id) is None:
                 self._problem = tr(
                     t"access-ui-that-discord-role-has-been-deleted = That Discord role has been deleted."
@@ -396,21 +412,12 @@ class _SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
             *((ui.paragraph(_explanation(selected, self._role_only)),) if selected else ()),
         )
 
-    def _row_scope(self, row: _DirectRow) -> ui.TextLike:
-        access = self._access
-        if row.scope_guild_id is None:
-            return tr(t"access-all-servers = All servers")
-        if row.scope_guild_id == access.guild_id:
-            return access.guild_name
-        guild = access.bot.get_guild(row.scope_guild_id)
-        return guild.name if guild else tr(t"access-another-server = Another server")
-
     def _direct_summary(self, row: _DirectRow) -> Text:
         name = _subject_item_label(row)
         effect = (
             _effect(row.effect) if isinstance(row, PermissionGrant) else tr(t"access-assigned-role = Assigned bot role")
         )
-        where = self._row_scope(row)
+        where = self._access.scope_name(row.scope_guild_id)
         author = self._authors.get(row.granted_by_account_id or 0, _audit_actor_fallback(row.granted_by_account_id))
         return tr(t"access-subject-rule-summary = {name} · {effect} · {where} · by {author}")
 
@@ -421,6 +428,7 @@ class _SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
     def _target_controls(self) -> tuple[AppNode, ...]:
         subject = self._subject_label
         server = self._access.guild_name if self._scope_id is not None else "all servers"
+        in_guild = self._access.guild_id is not None
         return (
             ui.heading(
                 md_tr(t"access-target = {subject} in {server}")
@@ -429,7 +437,7 @@ class _SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
             ),
             ui.entity_picker(
                 key="access-target",
-                entity_type=ui.entity.EntityType.MENTIONABLE,
+                entity_type=ui.entity.EntityType.MENTIONABLE if in_guild else ui.entity.EntityType.USER,
                 on_change=self._change_subject,
                 placeholder=tr(t"access-change-subject = Change member or Discord role")
                 if self._target_chosen
@@ -445,7 +453,7 @@ class _SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
                         on_change=self._change_scope,
                     ),
                 )
-                if self._target_chosen and PERM_GRANT_GLOBAL in self.grants
+                if self._target_chosen and in_guild and PERM_GRANT_GLOBAL in self.grants
                 else ()
             ),
         )
@@ -453,9 +461,11 @@ class _SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
     async def _change_subject(self, event: ui.EntityEvent[AppRequest]) -> None:
         target = event.selected[0]
         guild = event.context.guild
-        if guild is None or not isinstance(target.id, int):
+        if not isinstance(target.id, int):
             return
         if target.kind is ui.entity.EntityKind.ROLE:
+            if guild is None:
+                return
             role = guild.get_role(target.id)
             if role is None:
                 await event.notice(tr(t"access-role-unavailable = That role is no longer available."))
@@ -469,8 +479,8 @@ class _SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
             )
             self._account_id, self._discord_role_id = account, None
             self._member_id = target.id
-            member = guild.get_member(target.id)
-            self._subject_label = member.display_name if member else f"<@{target.id}>"
+            user = guild.get_member(target.id) if guild else event.context.client.get_user(target.id)
+            self._subject_label = user.display_name if user else f"<@{target.id}>"
         self._target_chosen = True
         await self._reset_selection(new_subject=True)
 
@@ -702,14 +712,15 @@ class _SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         rule = isinstance(review.values, GrantValues)
         guild = self._access.guild
         role_id = review.values.discord_role_id
-        if guild is None or (role_id is not None and guild.get_role(role_id) is None):
+        in_guild = self._access.guild_id is not None
+        if (in_guild and guild is None) or (role_id is not None and (guild is None or guild.get_role(role_id) is None)):
             await event.notice(
                 tr(
                     t"access-ui-the-server-or-discord-role-is-no-longer-available = The server or Discord role is no longer available."
                 )
             )
             return
-        if review.member_id is not None:
+        if guild is not None and review.member_id is not None:
             try:
                 await guild.fetch_member(review.member_id)
             except discord.NotFound:
@@ -796,7 +807,11 @@ class _RolesTab(ui.Component[ComponentsV2Target, AppRequest]):
                 for field in form.items
             ),
         )
-        if ROLE_DEFINITION_MANAGE in self.grants and ROLE_DEFINITION_MANAGE_GUILD in self.grants:
+        if (
+            self.access.guild_id is not None
+            and ROLE_DEFINITION_MANAGE in self.grants
+            and ROLE_DEFINITION_MANAGE_GUILD in self.grants
+        ):
             return form
         return _without(form, "scope")
 
@@ -1045,7 +1060,9 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
         nodes: list[AppNode] = [
             ui.entity_picker(
                 key="recipients",
-                entity_type=ui.entity.EntityType.MENTIONABLE,
+                entity_type=ui.entity.EntityType.MENTIONABLE
+                if self._roles.access.guild_id is not None
+                else ui.entity.EntityType.USER,
                 maximum=25,
                 selection=self._recipients,
                 on_change=self._select,
@@ -1076,8 +1093,8 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
                 role = guild.get_role(int(ref.id)) if guild else None
                 names.append(role.name if role else f"<@&{ref.id}>")
             else:
-                member = guild.get_member(int(ref.id)) if guild else None
-                names.append(member.display_name if member else f"<@{ref.id}>")
+                user = guild.get_member(int(ref.id)) if guild else self._roles.access.bot.get_user(int(ref.id))
+                names.append(user.display_name if user else f"<@{ref.id}>")
         return tuple(names)
 
     def _form(self, role: PermissionRole, names: tuple[str, ...]) -> ui.forms.FormSpec[Request[Any, Any]]:
@@ -1085,7 +1102,7 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
         items = tuple(
             field for field in fields.items if not isinstance(field, ui.forms.FormField) or field.key != "slug"
         )
-        if PERM_GRANT_GLOBAL in self.grants:
+        if self._roles.access.guild_id is not None and PERM_GRANT_GLOBAL in self.grants:
             items += (_scope_field(),)
         name = role.name[:24]
         count = len(names)
@@ -1100,7 +1117,8 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
         event: SubmitEvent[RedstoneSquid],
     ) -> None:
         guild = event.context.guild
-        assert guild is not None and guild.id == self._roles.access.guild_id
+        guild_id = self._roles.access.guild_id
+        assert (guild.id if guild else None) == guild_id
         values: dict[tuple[int | None, int | None], AssignmentValues] = {}
         present = event.values["operation"] == "assign"
         for ref in recipients:
@@ -1108,7 +1126,7 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
             role_id = None
             account_id = None
             if ref.kind is ui.entity.EntityKind.ROLE:
-                if guild.get_role(member_id) is None:
+                if guild is None or guild.get_role(member_id) is None:
                     await event.notice(
                         tr(
                             t"access-recipient-role-deleted = A selected role was deleted. Update the recipients and try again."
@@ -1117,25 +1135,26 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
                     return
                 role_id = member_id
             else:
-                try:
-                    member = await guild.fetch_member(member_id)
-                except discord.NotFound:
-                    await event.notice(
-                        tr(
-                            t"access-recipient-left = A selected member left the server. Update the recipients and try again."
+                if guild is not None:
+                    try:
+                        await guild.fetch_member(member_id)
+                    except discord.NotFound:
+                        await event.notice(
+                            tr(
+                                t"access-recipient-left = A selected member left the server. Update the recipients and try again."
+                            )
                         )
-                    )
-                    return
+                        return
                 account_id = await get_or_create_discord_account_id(
-                    event.context.client.current_application().accounts, member
+                    event.context.client.current_application().accounts, member_id
                 )
             values[account_id, role_id] = AssignmentValues(
                 role_id=role.id,
                 present=present,
                 account_id=account_id,
                 discord_role_id=role_id,
-                guild_id=guild.id,
-                scope_guild_id=_scope(str(event.values.get("scope", "guild")), guild.id),
+                guild_id=guild_id,
+                scope_guild_id=_scope(str(event.values.get("scope", "guild")), guild_id),
                 reason=str(event.values.get("reason") or "") or None,
             )
         label = f"{'Assigned' if present else 'Removed'} {role.name} for {len(values)} recipients."
@@ -1166,7 +1185,7 @@ class _AuditTab(ui.Component[ComponentsV2Target, AppRequest]):
             detail=self._detail,
             pagination=ui.pages.auto(size=8),
             title=tr(t"access-view-permission-audit = Audit log"),
-            empty=tr(t"access-audit-empty = No permission changes are recorded for this server."),
+            empty=tr(t"access-audit-empty = No permission changes are recorded."),
         )
 
     async def reload(self) -> None:
@@ -1183,7 +1202,8 @@ class _AuditTab(ui.Component[ComponentsV2Target, AppRequest]):
                 if identity is not None
             }
         )
-        self._roles = {role.id: role.name for role in await access.roles_in_guild()}
+        # Rows can name another server's roles, so look names up across every server.
+        self._roles = {role.id: role.name for role in await (await access.admin()).roles()}
         self._browser.session.update(ui.sources.ListSource(rows, fixed_groups=True))
 
     @override
@@ -1192,7 +1212,7 @@ class _AuditTab(ui.Component[ComponentsV2Target, AppRequest]):
 
     def _subject(self, row: PermissionAuditEntry) -> ui.TextLike:
         if row.subject_kind == "discord_role" and row.subject_id is not None:
-            guild = self._access.guild
+            guild = self._access.bot.get_guild(row.subject_guild_id) if row.subject_guild_id else None
             role = guild.get_role(row.subject_id) if guild else None
             return role.name if role else tr(t"access-audit-deleted-discord-role = Deleted Discord role")
         return self._accounts.get(row.subject_id or 0) or tr(t"access-audit-unknown-member = Unknown member")
@@ -1240,9 +1260,7 @@ class _AuditTab(ui.Component[ComponentsV2Target, AppRequest]):
             ui.field(tr(t"access-view-reason = Reason"), row.reason or tr(t"access-audit-no-reason = None recorded")),
             ui.field(
                 tr(t"access-audit-scope = Scope"),
-                self._access.guild_name
-                if row.scope_guild_id or (not row.subject_kind and row.subject_guild_id)
-                else tr(t"access-all-servers = All servers"),
+                self._access.scope_name(row.scope_guild_id or (None if row.subject_kind else row.subject_guild_id)),
             ),
         )
 
@@ -1369,7 +1387,7 @@ def _scope_field() -> ui.forms.ChoiceField[str]:
     )
 
 
-def _scope(value: str, guild_id: int) -> int | None:
+def _scope(value: str, guild_id: int | None) -> int | None:
     return None if value == "global" else guild_id
 
 

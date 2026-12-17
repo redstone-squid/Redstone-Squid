@@ -3,7 +3,6 @@
 from typing import TYPE_CHECKING, Self
 
 import discord
-from discord import app_commands
 
 import squid_ui.ext.discord as sd
 from squid.bot.access_view import AccessScreen
@@ -46,7 +45,7 @@ class PermissionCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="Permissi
 
     @sd.command(
         name=tr(t"command-access-name = access"),
-        description=tr(t"command-access-help = Inspect and manage this server's access controls"),
+        description=tr(t"command-access-help = Inspect and manage access controls"),
         options={
             "user": Option(
                 name=tr(t"command-access-user-name = user"),
@@ -60,21 +59,22 @@ class PermissionCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="Permissi
             ),
         },
     )
-    @app_commands.guild_only()
     @hide_unless(manage_guild=True)
     async def access(
         self,
         request: Request[Self, BotT],
-        user: discord.Member | None = None,
+        user: discord.Member | discord.User | None = None,
         role: discord.Role | None = None,
     ) -> AccessScreen:
-        """Open subject rules, internal roles, assignments, catalogue, and audit."""
+        """Open subject rules, internal roles, assignments, catalogue, and audit.
+
+        Outside a server, the workspace covers bot-wide rules and roles only.
+        """
         if user is not None and role is not None:
             message = "Choose either a user or a Discord role, not both."
             raise ValidationError(message)
         await enforce(request, *ACCESS_NODES, mode="any")
         guild = request.guild
-        assert guild is not None
         target = user or (None if role is not None else request.user)
         account_id = (
             await get_or_create_discord_account_id(self.bot.current_application().accounts, target)
@@ -89,8 +89,8 @@ class PermissionCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="Permissi
 
         return AccessScreen(
             self.bot,
-            guild_id=guild.id,
-            guild_name=guild.name,
+            guild_id=guild.id if guild else None,
+            guild_name=guild.name if guild else "all servers",
             target_chosen=user is not None or role is not None,
             member_id=target.id if target else None,
             account_id=account_id,
