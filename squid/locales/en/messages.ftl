@@ -3210,6 +3210,8 @@ feedback-channel-unavailable = Feedback is unavailable: this channel is inaccess
 
 feedback-context-dm = Submitted in a direct message.
 
+feedback-context-personal = Sent by { $user } through a personal install.
+
 feedback-context-server =
     Server: { $server }
     { $url }
@@ -3218,11 +3220,15 @@ feedback-owner-dm-failed = Your feedback was posted, but I couldn't DM the bot o
 
 feedback-owner-missing = Feedback is unavailable: no bot owner is configured.
 
+feedback-owner-unreachable = I couldn't reach the bot owner. Please contact them directly.
+
 feedback-report =
     { $kind ->
         [bug] Bug report: { $message }
        *[suggestion] Suggestion: { $message }
     }
+
+feedback-sent-to-owner = Sent to the bot owner. Thanks!
 
 give-redstoner-could-not-find-the-redstoner = Could not find the redstoner role.
 
