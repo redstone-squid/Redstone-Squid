@@ -6,7 +6,7 @@ Delivery settles each candidate before the presenter follows visible resources.
 import asyncio
 import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
-from contextlib import ExitStack, asynccontextmanager
+from contextlib import ExitStack, asynccontextmanager, nullcontext
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -22,6 +22,7 @@ from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord.acknowledgement import would_wait
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
 from squid_ui.ext.discord.messages.candidates import (
+    _BusyPaint,
     _Candidate,
     _DispatchProfile,
     _DrawnMessage,
@@ -424,14 +425,17 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         busy_key: str | None,
         pending: str | None,
         update: _Update,
+        *,
+        held: bool = False,
     ) -> deliver.EditHandle | None:
         """Draw the first message's confirmed scene with its existing control IDs.
 
         A busy paint applies `pending` to the pressed button and disables all controls.
         The restore draws the original controls. Both use the confirmed scene because
-        the handler may still have a transaction open.
+        the handler may still have a transaction open. With `held`, the caller already
+        holds the render lock.
         """
-        async with self.rendering(interaction=update.interaction):
+        async with nullcontext() if held else self.rendering(interaction=update.interaction):
             if self.root.finished:
                 return None
             plan = self.publication.repaint_plan()
@@ -542,15 +546,15 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                 runtime.discard(render)
             raise
 
-    async def _present_async_update(self, update: _Update, profile: OperationRecorder) -> bool:
+    async def _present_async_update(self, update: _Update, profile: OperationRecorder) -> PresentationStatus:
         """Present the latest coalesced status of async bindings, if it changed the scene."""
         try:
             candidate = await self.stage_loaded(profile=profile, preflight=True)
             presented = await self.delivery.present(candidate, update, profile=profile)
         except Exception:
             logger.exception("mount %s could not deliver an async binding update", self.root.id)
-            return False
-        return presented.status is not PresentationStatus.ABANDONED
+            return PresentationStatus.ABANDONED
+        return presented.status
 
     async def present_live(
         self,
@@ -558,8 +562,14 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         intent: _Send | _Update,
         *,
         profile: OperationRecorder,
+        busy: _BusyPaint | None = None,
     ) -> _Presentation:
-        """Overlap reads with delivery, then settle visible resources after commit."""
+        """Overlap reads with delivery, then settle visible resources after commit.
+
+        A delivery that left the screen unchanged while a load is still pending shows `busy`
+        if the load outlives the pending threshold, so a slow page turn is not mistaken for
+        an ignored press.
+        """
         if isinstance(intent, _Send):
             # Start the idle timeout at delivery, after loading the initial tree.
             self.delivery.touch()
@@ -572,14 +582,36 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                 self.root._watch_expiry()
                 intent = _Update()
             if self.publication.status is not MessageRootStatus.RENEWAL_ARMED:
-                settled = await self.root.runtime.settle_visible(
-                    writable=lambda: self.delivery.writable,
-                    redraw=partial(self._present_async_update, _Update(intent.through, intent.source), profile),
-                    profile=profile,
-                )
-                if not settled:
+                unchanged = presented.status is PresentationStatus.UNCHANGED
+                update = _Update(intent.through, intent.source)
+                if not await self._settle_visible(update, profile, busy if unchanged else None):
                     self.publication.mark_dirty()
             return presented
+
+    async def _settle_visible(self, update: _Update, profile: OperationRecorder, busy: _BusyPaint | None) -> bool:
+        """Settle visible resources after commit, painting `busy` while a slow load runs."""
+        redrawn: PresentationStatus = PresentationStatus.UNCHANGED
+
+        async def redraw() -> bool:
+            nonlocal redrawn
+            if busy is not None:
+                await busy.close()
+            redrawn = await self._present_async_update(update, profile)
+            return redrawn is not PresentationStatus.ABANDONED
+
+        settle = partial(
+            self.root.runtime.settle_visible, writable=lambda: self.delivery.writable, redraw=redraw, profile=profile
+        )
+        if busy is None:
+            return await settle()
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(busy.show_when_slow)
+            settled = await settle()
+            painted = await busy.close()
+            tasks.cancel_scope.cancel()
+        if painted and redrawn is not PresentationStatus.WRITTEN:
+            await busy.restore()
+        return settled
 
     async def restore(
         self,
@@ -595,12 +627,19 @@ class _Presenter[RenderTargetT: DiscordTarget]:
     # --- Refreshing --------------------------------------------------------------------
 
     async def flush(
-        self, interaction: discord.Interaction, dispatch: _DispatchProfile | None = None
+        self,
+        interaction: discord.Interaction,
+        dispatch: _DispatchProfile | None = None,
+        busy: _BusyPaint | None = None,
     ) -> PresentationStatus:
-        """Apply pending state changes as an interaction edit, or just acknowledge."""
+        """Apply pending state changes as an interaction edit, or just acknowledge.
+
+        `busy` paints under the render lock this flush holds, while a slow load keeps the
+        screen unchanged.
+        """
         if dispatch is not None:
             with dispatch.operation.span("flush"):
-                return await self._flush(interaction, dispatch.operation, dispatch)
+                return await self._flush(interaction, dispatch.operation, dispatch, busy)
         with self.root.profiler.operation(
             OperationKind.DELIVERY, name="flush", attributes={"message_root_id": self.root.id}
         ) as operation:
@@ -618,6 +657,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         interaction: discord.Interaction,
         operation: OperationRecorder,
         dispatch: _DispatchProfile | None,
+        busy: _BusyPaint | None = None,
     ) -> PresentationStatus:
         acknowledge = False
         presentation = PresentationStatus.NO_CHANGE
@@ -633,7 +673,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                 # changed nothing never reaches this at all.
                 candidate = await self.stage_loaded(profile=operation, preflight=True)
                 update = self.delivery.update_from(interaction, resumed=dispatch is not None and dispatch.resumed)
-                presented = await self.present_live(candidate, update, profile=operation)
+                presented = await self.present_live(candidate, update, profile=operation, busy=busy)
                 presentation = presented.status
                 if dispatch is not None and presented.interaction_written:
                     dispatch.acknowledge("interaction_write")

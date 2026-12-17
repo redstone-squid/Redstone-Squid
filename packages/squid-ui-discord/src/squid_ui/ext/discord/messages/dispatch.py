@@ -47,6 +47,7 @@ from squid_ui.interactions import (
     ActionProceed,
     ActionRequest,
     Actor,
+    BusySpec,
     EntitySelectionEvent,
     InteractionKind,
     InvalidSubmitEvent,
@@ -533,10 +534,6 @@ class _Dispatch:
         if await _acknowledge(self.interaction, profile=self.profile, source=source) and source == "watchdog":
             self.profile.operation.mark_deadline_missed()
 
-    async def paint_when_slow(self, paint: _BusyPaint) -> None:
-        await anyio.sleep(min(self.root.pending_after, self.root.acknowledgement_timeout))
-        await paint.show(self.profile)
-
     async def act(self, binding: ActionBinding, event: ActionEvent, responder: ActionResponder) -> bool:
         """Commit the handler, release serialization, then start committed continuations.
 
@@ -635,8 +632,22 @@ class _Dispatch:
         self.profile.acknowledge("action")
         self.presenter.delivery.renew(self.interaction, resumed=self.resumed)
         painted = busy is not None and await busy.close()
+        # Every action gets a paint for a slow load of its result, unless the handler's still shows.
+        loading = (
+            None
+            if painted
+            else _BusyPaint(
+                self.presenter,
+                self.control_key,
+                BusySpec() if busy is None else busy.spec,
+                self.interaction,
+                self.profile,
+                resumed=self.resumed,
+                held=True,
+            )
+        )
         try:
-            self.profile.presentation = await self._present_result(responder)
+            self.profile.presentation = await self._present_result(responder, loading)
         except Exception as error:
             self.profile.presentation = PresentationStatus.FAILED
             self.profile.finish(DispatchDisposition.DELIVERY_FAILED, error)
@@ -646,7 +657,7 @@ class _Dispatch:
             await busy.restore()
         self.profile.finish(DispatchDisposition.COMPLETED)
 
-    async def _present_result(self, responder: ActionResponder) -> PresentationStatus:
+    async def _present_result(self, responder: ActionResponder, busy: _BusyPaint | None) -> PresentationStatus:
         if responder._after_commit:
             await _acknowledge(self.interaction, profile=self.profile, source="after_commit")
         failures = FailureCollector("action committed, but its subsequent work failed")
@@ -659,7 +670,7 @@ class _Dispatch:
                 await _acknowledge(self.interaction, profile=self.profile, source="finish")
                 presentation = PresentationStatus.WRITTEN
             else:
-                presentation = await self.presenter.flush(self.interaction, self.profile)
+                presentation = await self.presenter.flush(self.interaction, self.profile, busy)
         failures.raise_group()
         return presentation
 
@@ -780,10 +791,12 @@ class _PressDispatch(_Dispatch):
         busy = (
             None
             if binding.busy is None
-            else _BusyPaint(self.presenter, self.control_key, binding.busy, self.interaction, resumed=self.resumed)
+            else _BusyPaint(
+                self.presenter, self.control_key, binding.busy, self.interaction, self.profile, resumed=self.resumed
+            )
         )
         if busy is not None:
-            self.tasks.start_soon(self.paint_when_slow, busy)
+            self.tasks.start_soon(busy.show_when_slow)
         responder = self.responder()
         # An action still receives a press when the planner placed it in a menu.
         event = (await _EventOrigin.of(self.root, responder)).press(None if self.grouped_press else self.selection)

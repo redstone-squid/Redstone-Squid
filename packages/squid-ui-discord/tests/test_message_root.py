@@ -1127,3 +1127,37 @@ class TestBusyFeedback:
         assert panel.count == 1
         final = interaction.followup.edit_message.await_args.kwargs["view"]
         assert self._labels(final) == [("Go", False)]
+
+    async def test_a_slow_load_behind_an_unchanged_screen_paints_busy(self):
+        """A page turn that keeps the old page while loading still shows it is working."""
+        release = asyncio.Event()
+
+        class QuietPanel(Component[ComponentsV2Target]):
+            key: str = state("first")
+
+            @resource
+            async def value(self) -> str:
+                if self.key == "second":
+                    await release.wait()
+                return self.key
+
+            async def go(self, event: PressEvent) -> None:
+                self.key = "second"
+
+            @override
+            def render(self):
+                status = self.value.status
+                shown = status.previous if isinstance(status, Pending) else status
+                return [Text(shown.value if isinstance(shown, Ready) else "…"), Row((Button("Go", self.go, "go"),))]
+
+        message_root = MessageRoot(QuietPanel(), access=Everyone(), timeout=None, pending_after=0)
+        await message_root.send(_Destination(message_harness()))
+        interaction = interaction_harness()
+
+        await self._press(message_root, interaction, release)
+
+        interim = interaction.response.edit_message.await_args.kwargs["view"]
+        assert self._labels(interim) == [("Working…", True)]
+        final = interaction.followup.edit_message.await_args.kwargs["view"]
+        assert self._labels(final) == [("Go", False)]
+        assert "second" in str(final.to_components())

@@ -10,6 +10,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+import anyio
+
 import discord
 from squid_ui.chrome import Chrome
 from squid_ui.content.assets import Asset
@@ -280,53 +282,59 @@ class _DispatchProfile:
 class _BusyPaint:
     """One action's interim "working" render, and the ordering between it and the flush.
 
-    A delayed task paints while the handler runs, and the handler's return starts the
-    final refresh, so the two race. They are ordered by this object's lock rather than by
-    cancellation: `close()` waits out a paint already in flight and then latches, so a
-    delayed paint that wakes late writes nothing over the final render. The separate
-    acknowledgement watchdog remains free to defer while painting waits for delivery.
+    A delayed task paints while the handler or the result's load runs, and the final
+    render races it. They are ordered by this object's lock rather than by cancellation:
+    `close()` waits out a paint already in flight and then latches, so a delayed paint
+    that wakes late writes nothing over the final render. The separate acknowledgement
+    watchdog remains free to defer while painting waits for delivery.
     """
 
     def __init__(
         self,
         presenter: _Presenter[Any],
         key: str,
-        busy: BusySpec,
+        spec: BusySpec,
         interaction: discord.Interaction,
+        profile: _DispatchProfile,
         *,
         resumed: bool = False,
+        held: bool = False,
     ) -> None:
         self._presenter = presenter
         self._key = key
-        self._busy = busy
+        self.spec = spec
         self._interaction = interaction
+        self._profile = profile
         self._resumed = resumed
+        self._held = held
+        """Whether the caller holds the render lock, so painting must not take it."""
         self._lock = asyncio.Lock()
         self._closed = False
         self._shown = False
 
-    @property
-    def shown(self) -> bool:
-        """Whether an interim render is currently what the reader is looking at."""
-        return self._shown
+    async def show_when_slow(self) -> None:
+        """Paint once the work outlives the mount's pending threshold."""
+        root = self._presenter.root
+        await anyio.sleep(min(root.pending_after, root.acknowledgement_timeout))
+        await self.show()
 
-    async def show(self, profile: _DispatchProfile) -> None:
+    async def show(self) -> None:
         """Relabel the pressed control and disable the panel, once."""
         presenter = self._presenter
         async with self._lock:
             if self._closed or self._shown or presenter.root.finished:
                 return
-            pending = self._busy.pending
+            pending = self.spec.pending
             label = presenter.chrome_text(presenter.root.chrome.working if pending is None else pending, plain=True)
             update = presenter.delivery.update_from(self._interaction, resumed=self._resumed)
-            wrote = await presenter.repaint(self._key, label, update)
+            wrote = await presenter.repaint(self._key, label, update, held=self._held)
             if wrote is None:
                 # Nothing could write, so the click is still unanswered: the watchdog goes
                 # on to defer it at the usual deadline.
                 return
             self._shown = True
             if wrote is update.through:
-                profile.acknowledge("busy")
+                self._profile.acknowledge("busy")
 
     async def close(self) -> bool:
         """End this busy paint, preventing future writes and reporting if one is visible."""
@@ -341,6 +349,5 @@ class _BusyPaint:
             if not self._shown or presenter.root.finished:
                 return
             self._shown = False
-            await presenter.repaint(
-                None, None, presenter.delivery.update_from(self._interaction, resumed=self._resumed)
-            )
+            update = presenter.delivery.update_from(self._interaction, resumed=self._resumed)
+            await presenter.repaint(None, None, update, held=self._held)
