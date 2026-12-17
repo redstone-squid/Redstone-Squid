@@ -10,6 +10,7 @@ from squid_reactivity import untracked
 from squid_reactivity.resources import PendingMode, resource
 from squid_ui import nav, pages
 from squid_ui.authoring.semantic import Action, Boundary, Contextual, ControlOverflow, DocumentLike, Heading, LayoutNode
+from squid_ui.content.emoji import EmojiLike
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import (
     action,
@@ -69,7 +70,8 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     reload it. For time-sorted lists, `chronology` labels page and item steps Newer
     and Older. Each batch is one page; `overflow` says what a page that cannot fit
     does. With `PageOverflow.KEEP`, each picker label doubles as the compact form of
-    its row, so shortening summaries preserves every choice. Use pages.numbered for
+    its row, so shortening summaries preserves every choice. `emoji` marks an item's
+    picker option. Use pages.numbered for
     direct jumps, or pages.windows to follow source links.
 
     The session owns navigation and focus. The detail factory runs through an atomic
@@ -88,6 +90,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         label: Callable[[ItemT], TextLike],
         detail: BrowserDetail[ItemT, RenderTargetT, ContextT],
         summary: Callable[[ItemT], TextLike] | None = None,
+        emoji: Callable[[ItemT], EmojiLike | None] | None = None,
         layout: BrowserLayout[ItemT, RenderTargetT, ContextT] | None = None,
         pagination: pages.Pagination | None = None,
         title: TextLike | None = None,
@@ -114,6 +117,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         self.label = label
         self.detail = detail
         self.summary = summary
+        self.emoji = emoji
         self.layout = layout
         self.title = title
         self.empty = None if empty is None else normalize_content(empty, name="Browser.empty")
@@ -225,7 +229,10 @@ class BrowserView[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
             chrome=controls.chrome,
         )
         picker = choices(
-            *(choice(label, key=key) for key, label in zip(loaded.keys, labels, strict=True)),
+            *(
+                choice(label, key=key, emoji=browser.emoji(item) if browser.emoji is not None else None)
+                for key, item, label in zip(loaded.keys, items, labels, strict=True)
+            ),
             key=f"{browser.key}.open",
             on_change=ui.command(self.choose, mode=NAVIGATION_MODE),
             minimum=1,
