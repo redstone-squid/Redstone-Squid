@@ -2,23 +2,12 @@
 
 from collections.abc import Iterable, Mapping
 from string.templatelib import Template
-from typing import Literal, NoReturn, cast
+from typing import NoReturn, cast
 
 from squid_i18n import Text
-from squid_ui.authoring.semantic import LayoutNode, Paragraph, is_layout_node
+from squid_ui.authoring.semantic import Conditional, LayoutNode, Paragraph, is_layout_node, omitted
 from squid_ui.content.text import TextLike
 from squid_ui.target_types import RenderTarget
-
-type Conditional[ItemT] = ItemT | Literal[False] | None
-"""One value, or an omitted one.
-
-``None`` and ``False`` are skipped so ``cond and node`` composes directly. In a container's
-child position an empty string is skipped too, because ``text and ui.paragraph(text)``
-evaluates to ``""`` when the text is empty. ``True`` is deliberately *not* accepted:
-``x and y`` evaluates to ``y`` or to the falsy ``x``, so a bare ``True`` can only come from a
-mistake. The same narrowness makes ``count and node`` — which would render a literal ``0`` in
-looser designs — a type error rather than a surprise.
-"""
 
 type ChildLike[RenderTargetT = RenderTarget, ContextT = object] = Conditional[
     LayoutNode[RenderTargetT, ContextT] | TextLike | Template
@@ -50,7 +39,7 @@ def _children[RenderTargetT = RenderTarget, ContextT = object](
 ) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
     collected: list[LayoutNode[RenderTargetT, ContextT]] = []
     for index, value in enumerate(values):
-        if value is None or value is False or value == "":
+        if omitted(value):
             continue
         if isinstance(value, str | Text | Template):
             # A paragraph renders on every target, but its own annotation names the base

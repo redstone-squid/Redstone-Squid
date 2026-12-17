@@ -4,16 +4,18 @@ import re
 from collections.abc import Iterable, Mapping
 from string.templatelib import Template
 
-from squid_ui.authoring.semantic import LayoutNode, is_layout_node
+from squid_ui.authoring.semantic import Conditional, LayoutNode, is_layout_node, omitted
 from squid_ui.content.text import Text, TextLike, source_text
 from squid_ui.factories import paragraph
 from squid_ui.interactions.forms import ChoiceField, FormField, MultiChoiceField, ScaleField
 from squid_ui.target_types import RenderTarget
 
 type ContentLike[RenderTargetT: RenderTarget = RenderTarget, ContextT = object] = (
-    LayoutNode[RenderTargetT, ContextT] | TextLike | Iterable[LayoutNode[RenderTargetT, ContextT] | TextLike]
+    LayoutNode[RenderTargetT, ContextT]
+    | TextLike
+    | Iterable[Conditional[LayoutNode[RenderTargetT, ContextT] | TextLike]]
 )
-"""Text, layout nodes, components, or a flat iterable of them.
+"""Text, layout nodes, components, or a flat iterable of them that may omit entries like `ui.stack`.
 
 The render-target type survives normalization: a V2-only child makes its containing widget
 V2-only as well, so embedding it cannot silently erase that restriction.
@@ -35,7 +37,9 @@ def normalize_content[RenderTargetT: RenderTarget, ContextT = object](
         message = f"{name} cannot be a mapping; unpack the content you meant"
         raise TypeError(message)
     if isinstance(value, Iterable):
-        return tuple(_normalize_item(item, name=f"{name}[{index}]") for index, item in enumerate(value))
+        return tuple(
+            _normalize_item(item, name=f"{name}[{index}]") for index, item in enumerate(value) if not omitted(item)
+        )
     message = f"{name} must be a layout node, text value, Component, or iterable of those"
     raise TypeError(message)
 

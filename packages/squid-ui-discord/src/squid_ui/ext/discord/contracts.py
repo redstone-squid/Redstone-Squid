@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 import discord
 from discord.ext import commands
-from squid_ui.authoring.semantic import Document, LayoutNode
+from squid_ui.authoring.semantic import Conditional, Document, LayoutNode
 from squid_ui.content.text import Localization, TextLike
 from squid_ui.ext.discord.delivery import Messageable, Replyable
 from squid_ui.ext.discord.messages.payload import MessagePayload
@@ -23,7 +23,7 @@ type RequestSource = discord.Interaction[Any] | commands.Context[Any] | discord.
 type DocumentContent[ClientT: discord.Client = discord.Client] = (
     Document[ComponentsV2Target, Request[Any, ClientT]]
     | LayoutNode[ComponentsV2Target, Request[Any, ClientT]]
-    | Sequence[LayoutNode[ComponentsV2Target, Request[Any, ClientT]]]
+    | Sequence[Conditional[LayoutNode[ComponentsV2Target, Request[Any, ClientT]]]]
 )
 
 

@@ -18,7 +18,7 @@ from datetime import datetime
 from enum import IntEnum, StrEnum
 from math import inf
 from types import UnionType
-from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeAliasType, TypeIs, get_args, get_origin, overload
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, Literal, TypeAliasType, TypeIs, get_args, get_origin, overload
 
 from squid_reactivity import capture_reads
 from squid_reactivity.transactions import read_only
@@ -1103,6 +1103,23 @@ portable vocabulary or BuiltinLayoutNode for all framework-defined nodes.
 """
 
 
+type Conditional[ItemT] = ItemT | Literal[False] | None
+"""One value, or an omitted one.
+
+``None`` and ``False`` are skipped so ``cond and node`` composes directly. Among a container's
+or document's children an empty string is skipped too, because ``text and ui.paragraph(text)``
+evaluates to ``""`` when the text is empty. ``True`` is deliberately *not* accepted:
+``x and y`` evaluates to ``y`` or to the falsy ``x``, so a bare ``True`` can only come from a
+mistake. The same narrowness makes ``count and node`` — which would render a literal ``0`` in
+looser designs — a type error rather than a surprise.
+"""
+
+
+def omitted(value: object) -> TypeIs[Literal[False, ""] | None]:
+    """Whether `value` is an entry left out by `cond and node`. See `Conditional`."""
+    return value is None or value is False or value == ""
+
+
 @dataclass(frozen=True, slots=True)
 class Document[RenderTargetT = RenderTarget, ContextT = object]:
     """The layout to display, together with the files that layout needs.
@@ -1129,14 +1146,14 @@ class Document[RenderTargetT = RenderTarget, ContextT = object]:
             message = "render() returned text; wrap it in a node, e.g. `return ui.paragraph(...)`"
             raise LayoutInvariantError(message)
         if isinstance(rendered, Sequence):
-            return Document(tuple(rendered))
+            return Document(tuple(node for node in rendered if not omitted(node)))
         return Document((rendered,))
 
 
 type DocumentLike[RenderTargetT = RenderTarget, ContextT = object] = (
     Document[RenderTargetT, ContextT]
     | LayoutNode[RenderTargetT, ContextT]
-    | Sequence[LayoutNode[RenderTargetT, ContextT]]
+    | Sequence[Conditional[LayoutNode[RenderTargetT, ContextT]]]
 )
 
 
