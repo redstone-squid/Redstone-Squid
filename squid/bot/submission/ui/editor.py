@@ -13,7 +13,13 @@ import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.navigation.screen_input import ADD
 from squid.bot.submission.ui.additions import Addition, EditorAdditions
-from squid.bot.submission.ui.sections import AnswerWorkspace, SectionEditorScreen, modal_chunks, present_chunk_form
+from squid.bot.submission.ui.sections import (
+    AnswerWorkspace,
+    SectionEditorScreen,
+    measures_volume,
+    modal_chunks,
+    present_chunk_form,
+)
 from squid.core.i18n import tr
 from squid_ui.ext.discord import PressEvent, Request, Screen, ScreenNode, ScreenResultEvent
 
@@ -81,7 +87,11 @@ class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](Screen[ResultT]):
         if section is None:
             return
         chunks = modal_chunks(section)
-        if len(chunks) == 1 and len(chunks[0].fields) == len(section.fields):
+        if (
+            len(chunks) == 1
+            and len(chunks[0].fields) == len(section.fields)
+            and not measures_volume(self.workspace, section)
+        ):
             await present_chunk_form(self.workspace, chunks[0], event)
             return
         await self.workspace.load_options(section.fields)

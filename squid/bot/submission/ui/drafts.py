@@ -9,9 +9,8 @@ Editing never replaces that overview:
 
 - A section whose fields all fit a Discord modal (at most five typed fields) opens the
   modal directly.
-- A section with catalogue fields, such as patterns or tags, opens a separate private
-  message (SectionEditorScreen) with paged selects. Catalogues can hold more than the 25
-  options a select menu allows, which a modal cannot hold.
+- Other sections open a separate private message (SectionEditorScreen), with paged
+  selects for catalogue fields such as patterns, or a button such as Measure volume.
 - Files open in their own message too (FilesEditorScreen), and Preview opens a message
   showing the build card other people will see and the records it would take
   (BuildPreviewScreen).

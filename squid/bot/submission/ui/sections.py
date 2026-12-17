@@ -3,8 +3,8 @@
 A build form groups its fields into sections such as "Name and creators" or "Door size and door type"
 (see `squid.core.builds.form`). An editor shows one row per section with an Edit
 button. Editing a section opens either a modal, when its fields fit one (at most five typed
-fields), or a separate private message (SectionEditorScreen) with paged select menus for
-catalogue fields, which can hold more options than a modal or one select menu allows.
+fields), or a separate private message (SectionEditorScreen). That message holds what a modal
+cannot: paged select menus for catalogues of any size, and buttons such as Measure volume.
 
 The code here does not know whether it edits a draft or a saved build. It reads and writes
 through an `AnswerWorkspace`; the draft workspace saves each change at once, while a saved
@@ -236,9 +236,7 @@ class SectionEditorScreen(Screen[None]):
                         ui.action_row(
                             ui.action(
                                 tr(t"expansion-edit = Edit other sizes"), self._edit_expansion, key="edit_expansion"
-                            ),
-                            expansion is None
-                            and ui.action(tr(t"volume-action = Measure volume"), self._measure, key="volume"),
+                            )
                         ),
                         key="expansion",
                     ).unbreakable()
@@ -271,6 +269,10 @@ class SectionEditorScreen(Screen[None]):
                         key=f"chunk_{chunk.id}",
                     ).unbreakable()
                 )
+        if measures_volume(ws, section):
+            children.append(
+                ui.action_row(ui.action(tr(t"volume-action = Measure volume"), self._measure, key="volume"))
+            )
         children.extend((ui.divider().keep_with_next(), done_row(self._done, *ws.history_actions())))
         return (ui.section(*children, accent=ui.AccentRole.BRAND),)
 
@@ -413,6 +415,18 @@ class SectionEditorScreen(Screen[None]):
 
     async def _done(self, event: PressEvent) -> None:
         self.complete(event, None)
+
+
+def measures_volume(ws: AnswerWorkspace, section: FormSection) -> bool:
+    """Whether the section holds a single-size door's reported volume, which Door Rules measure.
+
+    Such a section opens its own editor message, so Measure volume can sit beside its fields.
+    """
+    return (
+        ws.category == "door"
+        and not ws.answers.get("door_expansion")
+        and any(field.id == "reported_volume" for field in section.fields)
+    )
 
 
 def closed_detail(screen: Screen[None], ws: AnswerWorkspace) -> tuple[ScreenNode, ...] | None:
