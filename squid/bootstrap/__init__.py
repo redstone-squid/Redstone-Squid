@@ -972,6 +972,7 @@ def create_bot_applications(
             notifications=services.notifications,
             open_topic_bridge=partial(open_topic_bridge, config.database),
             welcome_relay=infra.welcome_relay,
+            viewer_queries=services.viewer_queries,
         )
 
     return open_application

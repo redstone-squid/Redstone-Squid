@@ -237,6 +237,7 @@ class BotApplication:
     domain_events: DomainEventService
     notifications: NotificationService
     welcome_relay: WelcomeRelayService
+    viewer_queries: ViewerQueries
     schematic_summaries: BuildSchematicSummaryProvider | None = None
     published_build_media: PublishedBuildMedia | None = None
     open_topic_bridge: TopicBridgeFactory | None = None
