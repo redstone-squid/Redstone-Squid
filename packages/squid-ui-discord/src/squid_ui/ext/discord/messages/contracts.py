@@ -267,7 +267,7 @@ class MessageRootConfig[
     presentation_variables: tuple[ContextVar[Any], ...] = ()
     """Display values to retain at mount for later renders and actions. Each variable must have a value."""
     interaction_scope: InteractionScope | None = None
-    """Host context shared by a mounted interaction and the reads that present its result."""
+    """Host context shared by a command or mounted interaction and the reads that present its result."""
     middleware: Sequence[ActionMiddleware] = ()
     profiler: Profiler | None = None
     scheduler: Scheduler | None = None

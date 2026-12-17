@@ -93,7 +93,7 @@ def has_manage_server(member: discord.Member) -> bool:
 
 @asynccontextmanager
 async def discord_interaction_scope(request: Request[Any, RedstoneSquid]) -> AsyncGenerator[None]:
-    """Bind the clicker while handling a mounted interaction and loading its resulting screen."""
+    """Bind the caller's resolved actor while handling a command or mounted interaction and its result."""
     actor = await request.client.actors.resolve(request)
     with current_acting_context.set(ActingContext.direct(actor)):
         yield

@@ -10,6 +10,7 @@ import asyncio
 import inspect
 import weakref
 from collections.abc import Awaitable, Callable, Coroutine, Mapping, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from functools import partial, wraps
 from typing import Any, Concatenate, Protocol, Unpack, cast, get_origin, overload, override
@@ -382,15 +383,17 @@ async def _dispatch(
     source = _as_request_source(args[source_index])
     # args[0] is Command.binding: the cog for cog commands, the group for class-body groups.
     req = await _request_for_binding(source, args[0] if source_index == 1 else None)
-    policy = _group_policy(req).overlay(own)
-    if policy.defer is not None:
-        await req.defer(policy.defer)
-    injected = [*args]
-    injected[source_index] = req
-    if policy.pending is None:
-        await present_return(req, cast(CommandResult, await callback(*injected, **kwargs)))
-        return
-    await _run_pending(req, policy.pending, lambda: callback(*injected, **kwargs))
+    scope = req.runtime.defaults.interaction_scope
+    async with nullcontext() if scope is None else scope(req):
+        policy = _group_policy(req).overlay(own)
+        if policy.defer is not None:
+            await req.defer(policy.defer)
+        injected = [*args]
+        injected[source_index] = req
+        if policy.pending is None:
+            await present_return(req, cast(CommandResult, await callback(*injected, **kwargs)))
+            return
+        await _run_pending(req, policy.pending, lambda: callback(*injected, **kwargs))
 
 
 def _wrap(
