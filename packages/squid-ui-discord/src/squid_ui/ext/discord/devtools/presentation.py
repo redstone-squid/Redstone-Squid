@@ -17,12 +17,14 @@ from squid_reactivity.diagnostics import (
     TransactionResultSnapshot,
     inspect_model,
 )
-from squid_reactivity.topics import CellAddress, TopicBusStats
+from squid_reactivity.topics import CellAddress, DependencyAddress, TopicBusStats
 from squid_ui.ext.discord.access import AccessPolicy, Check, Everyone, Owner, Users
 from squid_ui.ext.discord.devtools.runtime import OperationalSnapshot, SessionInspection
 from squid_ui.ext.discord.messages.contracts import MessageRootSnapshot, MessageRootStatus
 from squid_ui.ext.discord.messages.root import MessageRoot
 from squid_ui.ext.discord.messages.scheduler import MessageRootSchedulerSnapshot
+from squid_ui.planning.request import CompositionOptions
+from squid_ui.planning.result import PlanReuse, PlanSeverity
 from squid_ui.profiling import RuntimeSnapshot, RuntimeTrace
 
 if TYPE_CHECKING:
@@ -161,57 +163,247 @@ def plan_text(snapshot: MessageRootSnapshot) -> str:
     return "\n".join(lines)
 
 
-def root_summary(snapshot: MessageRootSnapshot) -> list[ui.TextLike]:
-    entries: list[ui.TextLike] = [
-        ui.md(t"**Component**\n`{snapshot.component}`"),
-        ui.md(t"**Generation**\n{snapshot.generation} · {flags(snapshot)} · {snapshot.suppressed} suppressed"),
-        ui.md(
-            t"**Timing**\nage {duration_text(snapshot.age)} · idle {duration_text(snapshot.idle)} · {expiry(snapshot)}"
-        ),
-        ui.md(t"**Access**\n{_access_text(snapshot.access)}"),
-    ]
-    address = snapshot.address
-    if address is None:
-        entries.append(ui.md("**Message**\nnot located yet — nobody has clicked it"))
-    else:
-        where = "ephemeral" if address.ephemeral else ui.mention(address.channel_id, kind="channel")
-        link = ui.text_link(str(address.message_id), address.jump_url)
-        entries.append(ui.md(t"**Message**\n{link} in {where}"))
-    return entries
+@dataclasses.dataclass(frozen=True, slots=True)
+class Condition:
+    """How a message root is doing, as a word for lists and a sentence for its page."""
+
+    tone: ui.Tone
+    word: str
+    sentence: str
+
+    @classmethod
+    def of(cls, snapshot: MessageRootSnapshot) -> Condition:
+        if snapshot.finished:
+            return cls(ui.Tone.NEUTRAL, "closed", "Closed. It no longer answers presses.")
+        if snapshot.lifecycle is MessageRootStatus.RENEWAL_ARMED:
+            return cls(
+                ui.Tone.INFO,
+                "renewing",
+                "Showing the renewal prompt, because Discord's edit access to this private message is ending.",
+            )
+        if snapshot.pending:
+            return cls(ui.Tone.WARNING, "behind", "Behind: its state changed and the message has not been redrawn yet.")
+        if snapshot.report is None:
+            return cls(ui.Tone.WARNING, "not drawn", "Not drawn yet.")
+        return cls(ui.Tone.SUCCESS, "up to date", f"Up to date. Last used {duration_text(snapshot.idle)} ago.")
 
 
-def _access_text(access: AccessPolicy) -> ui.TextLike:
-    """Describe the message root's access policy without exposing callback internals."""
+def address_text(address: DependencyAddress, paths: Mapping[int, str]) -> str:
+    """Name a changed value by its owner's class and, inside the tree, the owner's path."""
+    if not isinstance(address, CellAddress):
+        return f"topic {address}"
+    owner = address.owner
+    where = paths.get(id(owner))
+    named = f"{type(owner).__name__}.{address.name}"
+    return named if where is None else f"{named} ({RootInspection.label(where)})"
+
+
+class RootInspection:
+    """A message root read for people: its condition, component tree and last redraw.
+
+    Component paths come from the runtime: ``$`` is the root component and every other path
+    is dotted from its top-level child, for example ``editor.preview``. Handler keys start
+    with the path of the component that owns them, so controls are attributed to the
+    deepest component whose path prefixes the key. Framework keys, such as page cursors,
+    belong to no component.
+    """
+
+    def __init__(self, root: MessageRoot) -> None:
+        self.root = root
+        self.snapshot = root.snapshot()
+        self.condition = Condition.of(self.snapshot)
+        self.components = dict(root.runtime.components)
+        self.visible = root.runtime.visible_components
+        self._paths = {id(component): path for path, component in self.components.items()}
+        self.redrawn = {
+            path
+            for change in root.runtime.changes
+            for component in change.components
+            if (path := self._paths.get(id(component))) is not None
+        }
+        """Paths whose own state caused the last redraw."""
+
+    @staticmethod
+    def parent(path: str) -> str | None:
+        if path == "$":
+            return None
+        return path.rsplit(".", 1)[0] if "." in path else "$"
+
+    @staticmethod
+    def depth(path: str) -> int:
+        return 0 if path == "$" else path.count(".") + 1
+
+    def name(self, path: str) -> str:
+        return type(self.components[path]).__name__
+
+    def children(self, path: str) -> list[str]:
+        return [child for child in self.components if self.parent(child) == path]
+
+    def trail(self, path: str) -> str:
+        """Ancestors from the root down to ``path``, by class name."""
+        names: list[str] = []
+        current: str | None = path
+        while current is not None:
+            names.append(self.name(current))
+            current = self.parent(current)
+        return " › ".join(reversed(names))  # noqa: RUF001 - a breadcrumb separator
+
+    def owner(self, handler_key: str) -> str | None:
+        if handler_key.startswith("__"):
+            return None
+        owners = [path for path in self.components if path != "$" and handler_key.startswith(f"{path}.")]
+        return max(owners, key=len, default="$")
+
+    def controls(self) -> dict[str | None, list[str]]:
+        """Delivered controls by owning path, described as ``"Label" button``."""
+        found: dict[str | None, list[str]] = {}
+        if self.snapshot.scene is None:
+            return found
+        pending = [json.loads(ui.scene.Codec.dumps(self.snapshot.scene))]
+        while pending:
+            value = pending.pop()
+            if isinstance(value, list):
+                pending.extend(reversed(value))
+            elif isinstance(value, dict):
+                action = value.get("action")
+                if isinstance(action, str):
+                    label = value.get("label") or value.get("placeholder") or action
+                    found.setdefault(self.owner(action), []).append(f"“{label}” {value.get('kind', 'control')}")
+                pending.extend(reversed(list(value.values())))
+        return found
+
+    def tree_row(self, path: str, controls: Mapping[str | None, list[str]]) -> ui.TextLike:
+        marks: list[str] = []
+        if path not in self.visible:
+            marks.append("hidden")
+        if count := len(controls.get(path, ())):
+            marks.append(f"{count} control{'s' if count != 1 else ''}")
+        if path in self.redrawn:
+            marks.append("redrawn last")
+        depth = self.depth(path)
+        indent = "\u2003" * (depth - 1) + "└ " if depth else ""
+        suffix = f" · {', '.join(marks)}" if marks else ""
+        if path == "$":
+            return ui.md(t"**{self.name(path)}**{suffix}")
+        return ui.md(t"{indent}**{self.name(path)}** `{path}`{suffix}")
+
+    @staticmethod
+    def label(path: str) -> str:
+        return "root" if path == "$" else path
+
+    def last_redraw(self, path: str | None = None) -> list[str]:
+        """Why the delivered tree last redrew, optionally only the reasons touching ``path``."""
+        changes = self.root.runtime.changes
+        if not changes:
+            return ["Redrawn without a state change, such as a page turn or a refresh."]
+        lines: list[str] = []
+        for change in changes:
+            paths = [self._paths[id(component)] for component in change.components if id(component) in self._paths]
+            if path is not None and path not in paths:
+                continue
+            what = ", ".join(address_text(address, self._paths) for address in change.addresses)
+            cause = f"{what} changed" if what else "A full redraw was requested"
+            target = f"{', '.join(map(self.label, paths))} redrew" if paths else "everything redrew"
+            lines.append(f"{cause}, so {target}.")
+        if path is not None and not lines:
+            return ["Not redrawn for its own state; it was reused or redrawn with its parent."]
+        return list(dict.fromkeys(lines))
+
+    def layout(self) -> list[str]:
+        report = self.snapshot.report
+        metrics = self.snapshot.metrics
+        if report is None or metrics is None:
+            return ["Not laid out yet."]
+        reuse = {
+            PlanReuse.EXACT: "reused the previous layout",
+            PlanReuse.ALLOCATION: "reused the previous page split",
+            PlanReuse.MISS: "laid out from scratch",
+        }[metrics.reuse]
+        limit = CompositionOptions().work_limit
+        lines = [f"Planner {reuse}, using {metrics.work_used:,} of its {limit:,} steps."]
+        if not report.events:
+            lines.append("Everything fit as written.")
+        lines.extend(f"{_SEVERITY_WORDS[event.severity]}: {event.message}" for event in report.events)
+        return lines
+
+    def summary(self) -> ui.TextLike:
+        """Where the message is, who can use it and when it closes, in one paragraph."""
+        snapshot = self.snapshot
+        address = snapshot.address
+        count = len(self.root.message_ids)
+        messages = f"{count} message{'s' if count != 1 else ''}"
+        if address is None:
+            place: ui.TextLike = ui.plain(t"{messages}, location unknown until someone presses a control")
+        elif address.ephemeral:
+            place = ui.plain(t"{ui.text_link(messages, address.jump_url)}, private")
+        else:
+            place = ui.plain(
+                t"{ui.text_link(messages, address.jump_url)} in {ui.mention(address.channel_id, kind='channel')}"
+            )
+        closes = (
+            "never times out"
+            if snapshot.expires_in is None
+            else f"closes after {duration_text(snapshot.expires_in)} more idle"
+        )
+        return ui.plain(t"{place} · {access_text(snapshot.access)} · drawn {snapshot.generation} times · {closes}")
+
+    def state(self, path: str) -> list[ui.TextLike]:
+        """A component's own fields and what each computed value is worked out from."""
+        component = self.components[path]
+        try:
+            model = inspect_model(component)
+            lines: list[ui.TextLike] = [
+                ui.md(t"`{name}` = `{_short(getattr(component, name))}`{'' if cell.assigned else ' (default)'}")
+                for name, cell in model.cells.items()
+                if not cell.opaque
+            ]
+        except Exception as error:
+            return [f"Could not read its state: {type(error).__name__}: {error}"]
+        labels = {
+            identity: name if other is component else f"{type(other).__name__}.{name}"
+            for other in self.components.values()
+            for identity, name in inspect_model(other).names.items()
+        }
+        for name, node in model.computed.items():
+            if not node.evaluated:
+                lines.append(ui.md(t"`{name}` is computed, not used yet"))
+                continue
+            sources = ", ".join(labels.get(source, "an outside value") for source in node.sources) or "nothing"
+            lines.append(ui.md(t"`{name}` is computed from {sources}"))
+        return lines or ["No declared state."]
+
+    def loading(self, path: str) -> str | None:
+        report = self.root.runtime.preparation.reports.get(self.components[path])
+        if report is None:
+            return None
+        reused = ", reused from before" if report.reused else ""
+        return f"Loading took {report.elapsed * 1000:.0f}ms and {report.outcome}{reused}."
+
+
+_SEVERITY_WORDS = {
+    PlanSeverity.ADAPTATION: "Adjusted",
+    PlanSeverity.DEGRADATION: "Simplified",
+    PlanSeverity.WARNING: "Warning",
+}
+
+
+def _short(value: object) -> str:
+    text = repr(value)
+    return text if len(text) <= 80 else f"{text[:79]}…"
+
+
+def access_text(access: AccessPolicy) -> ui.TextLike:
+    """Who may press the controls, without exposing callback internals."""
     if isinstance(access, Everyone):
-        return "Everyone"
+        return "anyone can use it"
     if isinstance(access, Owner):
-        return ui.plain(t"Owner ({ui.mention(access.user_id)})")
+        return ui.plain(t"only {ui.mention(access.user_id)} can use it")
     if isinstance(access, Users):
         users = ui.text.Text.join(", ", (ui.mention(user_id) for user_id in sorted(access.user_ids)))
-        return ui.plain(t"Users ({users})")
+        return ui.plain(t"{users} can use it")
     if isinstance(access, Check):
-        return "Check"
+        return "a custom check decides who can use it"
     return type(access).__name__
-
-
-def flags(snapshot: MessageRootSnapshot) -> str:
-    flags = []
-    if snapshot.lifecycle is MessageRootStatus.RENEWAL_ARMED:
-        flags.append("renewal armed")
-    if snapshot.pending:
-        flags.append("dirty")
-    if snapshot.finished:
-        flags.append("finished")
-    if snapshot.address is not None and snapshot.address.ephemeral:
-        flags.append("ephemeral")
-    return " ".join(flags) if flags else "clean"
-
-
-def expiry(snapshot: MessageRootSnapshot) -> str:
-    timeout = "no timeout" if snapshot.expires_in is None else f"timeout in {duration_text(snapshot.expires_in)}"
-    if snapshot.handle_expires_in is None:
-        return timeout
-    return f"{timeout} · edit handle {duration_text(snapshot.handle_expires_in)} left"
 
 
 def duration_text(seconds: float) -> str:

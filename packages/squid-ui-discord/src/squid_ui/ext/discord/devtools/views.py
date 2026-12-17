@@ -20,21 +20,23 @@ from squid_reactivity.diagnostics import (
     EventLedger,
 )
 from squid_ui.ext.discord.devtools.presentation import (
+    Condition,
+    RootInspection,
     component_state,
     diagnostic_section,
     dump,
     dump_lines,
     durable_summary,
+    duration_text,
     event_summary,
-    flags,
     members,
     operational_attachment,
     plan_text,
+    preparation,
     presentation_state,
     profile_summary,
     reactivity,
     recovery_summary,
-    root_summary,
     scene_attachment,
     scheduler_summary,
     topic_summary,
@@ -46,8 +48,6 @@ from squid_ui.ext.discord.devtools.runtime import (
     DurableRecordInspection,
     OperationalSnapshot,
 )
-from squid_ui.ext.discord.queries import query
-from squid_ui.selectors import SelectorSyntaxError
 
 PAGE_SIZE = 8
 """Rows per page in every list, so each page's picker offers exactly the rows shown."""
@@ -74,15 +74,16 @@ class OperationalInspector(ui.Component):
     session_id: str | None = ui.state(None)
     revision: int = ui.state(0)
     notice: ui.TextLike | None = ui.state(None)
-    showing_diagnostics: bool = ui.state(False)
-    component_selector: str | None = ui.state(None)
+    component_trail: tuple[str, ...] = ui.state(())
+    """Component paths opened in the selected message root; Back returns along them."""
+    showing_raw: bool = ui.state(False)
     confirming_session: str | None = ui.state(None)
     confirming_action: str | None = ui.state(None)
     selected_records: tuple[str, ...] = ui.state(())
     list_page: int = ui.state(0)
     """The page of whichever list is showing. Opening anything else starts it over."""
-    return_page: int = ui.state(0)
-    """The list's page to restore when Back leaves a detail."""
+    page_stack: tuple[int, ...] = ui.state(())
+    """The pages of the lists that Back returns to, innermost last."""
 
     def __init__(
         self,
@@ -101,7 +102,7 @@ class OperationalInspector(ui.Component):
         return await self._devtools_runtime.records()
 
     @override
-    def render(self) -> Sequence[ui.LayoutNode]:
+    def render(self) -> ui.DocumentLike:
         snapshot = self._devtools_runtime.snapshot()
         if self.section == DevToolsSection.ROOTS:
             nodes = self._roots(snapshot)
@@ -124,7 +125,7 @@ class OperationalInspector(ui.Component):
             return content
         return (ui.status(self.notice, tone=ui.Tone.INFO), *content)
 
-    def _overview(self, snapshot: OperationalSnapshot) -> Sequence[ui.LayoutNode]:
+    def _overview(self, snapshot: OperationalSnapshot) -> Sequence[ui.Conditional[ui.LayoutNode]]:
         counts = [
             f"roots        {len(snapshot.message_roots)}",
             f"sessions     {len(snapshot.sessions)}",
@@ -147,63 +148,119 @@ class OperationalInspector(ui.Component):
             self._controls(),
         ]
 
-    def _roots(self, snapshot: OperationalSnapshot) -> Sequence[ui.LayoutNode]:
+    def _roots(self, snapshot: OperationalSnapshot) -> Sequence[ui.Conditional[ui.LayoutNode]]:
+        notice = None
         if self.message_root_id is not None:
             message_root = squid_ui.ext.discord.live.find(self.message_root_id)
             if message_root is not None:
-                if self.component_selector is not None:
-                    return self._components(message_root, self.component_selector)
-                if self.showing_diagnostics:
-                    return self._root_diagnostics(message_root)
-                children: list[ui.LayoutNode] = [
-                    ui.section(
-                        ui.bullets(*root_summary(message_root.snapshot()), key="root_detail"),
-                        title=ui.heading(f"MessageRoot {message_root.id}"),
-                    ),
-                    ui.action_row(
-                        self._selector_form("Inspect components"),
-                        ui.action("Runtime diagnostics", self._show_diagnostics, key="diagnostics"),
-                    ),
-                ]
-                if self._devtools_runtime.policy.permits(DevToolsAction.REFRESH_MOUNT):
-                    children.append(
-                        ui.actions(
-                            ui.action("Refresh root", self._refresh_selected_root, key="refresh-root"),
-                            key="root-actions",
-                            overflow="menu",
-                        )
-                    )
-                return (*children, self._controls(back=True))
-            notice = ui.md(t"MessageRoot `{self.message_root_id}` is no longer live.")
-        else:
-            notice = None
+                inspection = RootInspection(message_root)
+                if self.showing_raw:
+                    return self._raw(message_root)
+                if self.component_trail and self.component_trail[-1] in inspection.components:
+                    return self._component(inspection, self.component_trail[-1])
+                return self._root(inspection)
+            notice = ui.status(ui.md(t"`{self.message_root_id}` has closed."), tone=ui.Tone.WARNING)
 
+        # The dashboard is always mid-render while it lists itself, so it would read "behind".
+        conditions = [
+            "this dashboard"
+            if (live := squid_ui.ext.discord.live.find(root.id)) is not None and live.component is self
+            else Condition.of(root).word
+            for root in snapshot.message_roots
+        ]
         rows = [
             ui.md(
-                t"`{message_root.id}` **{message_root.component.rsplit('.', 1)[-1]}** · gen {message_root.generation} · {flags(message_root)}"
+                t"**{root.component.rsplit('.', 1)[-1]}** `{root.id}` · {condition} · used {duration_text(root.idle)} ago"
             )
-            for message_root in snapshot.message_roots
+            for root, condition in zip(snapshot.message_roots, conditions, strict=True)
         ]
         choices = [
-            ui.choice(message_root.component.rsplit(".", 1)[-1], key=message_root.id, description=message_root.id)
-            for message_root in snapshot.message_roots
+            ui.choice(root.component.rsplit(".", 1)[-1], key=root.id, description=f"{root.id} · {condition}")
+            for root, condition in zip(snapshot.message_roots, conditions, strict=True)
         ]
-        nodes: list[ui.LayoutNode] = [
+        return (
+            notice,
             ui.section(
-                *self._picker(rows, choices, key="roots", on_change=self._open_root)
+                *self._picker(rows, choices, key="roots", on_change=self._open_root, placeholder="Inspect a message")
                 if rows
-                else (ui.paragraph("No message roots."),),
-                title=ui.heading("Message roots"),
+                else (ui.paragraph("No bot messages are live."),),
+                title=ui.heading(f"Live messages · {len(rows)}"),
             ),
+            self._controls(back=True),
+        )
+
+    def _root(self, inspection: RootInspection) -> Sequence[ui.Conditional[ui.LayoutNode]]:
+        controls = inspection.controls()
+        paths = list(inspection.components)
+        rows = [inspection.tree_row(path, controls) for path in paths]
+        choices = [
+            ui.choice(
+                f"{'· ' * inspection.depth(path)}{inspection.name(path)}"[:100],
+                key=path,
+                description=path[:100],
+            )
+            for path in paths
         ]
-        if notice is not None:
-            nodes.insert(0, ui.status(notice, tone=ui.Tone.WARNING))
-        return (*nodes, self._controls(back=True))
+        actions = [ui.action("Raw details", self._show_raw, key="raw")]
+        if self._devtools_runtime.policy.permits(DevToolsAction.REFRESH_MOUNT):
+            actions.append(ui.action("Redraw now", self._refresh_selected_root, key="refresh-root"))
+        return (
+            ui.status(inspection.condition.sentence, tone=inspection.condition.tone),
+            ui.section(
+                ui.paragraph(inspection.summary()),
+                title=ui.heading(f"{inspection.name('$')} · {inspection.root.id}"),
+            ),
+            ui.section(
+                *self._picker(
+                    rows, choices, key="tree", on_change=self._open_component, placeholder="Open a component"
+                ),
+                title=ui.heading("Components"),
+            ),
+            ui.section(ui.bullets(*inspection.last_redraw(), key="redraw"), title=ui.heading("Last redraw")),
+            ui.section(ui.bullets(*inspection.layout(), key="layout"), title=ui.heading("Layout")),
+            ui.actions(*actions, key="root-actions", overflow="menu"),
+            self._controls(back=True),
+        )
 
-    async def _show_diagnostics(self, event: ui.ActionEvent) -> None:
-        self.showing_diagnostics = True
+    def _component(self, inspection: RootInspection, path: str) -> Sequence[ui.Conditional[ui.LayoutNode]]:
+        controls = inspection.controls().get(path, [])
+        loading = inspection.loading(path)
+        children = inspection.children(path)
+        parent = inspection.parent(path)
+        controls_row = []
+        if parent is not None:
+            controls_row.append(ui.action(f"Up to {inspection.name(parent)}", self._open_parent, key="parent"))
+        return (
+            ui.section(
+                ui.note(inspection.trail(path)),
+                path not in inspection.visible and ui.status("Hidden: in the tree but not in the delivered message."),
+                ui.section(ui.bullets(*inspection.state(path), key="state"), title=ui.heading("State")),
+                ui.section(
+                    ui.bullets(*controls, key="controls") if controls else ui.paragraph("No controls of its own."),
+                    title=ui.heading("Controls"),
+                ),
+                ui.section(
+                    ui.bullets(*inspection.last_redraw(path), loading or "", key="redraw"),
+                    title=ui.heading("Last redraw"),
+                ),
+                title=ui.heading(f"{inspection.name(path)} · {inspection.label(path)}"),
+            ),
+            bool(children)
+            and ui.section(
+                *self._picker(
+                    [inspection.tree_row(child, inspection.controls()) for child in children],
+                    [ui.choice(inspection.name(child)[:100], key=child, description=child[:100]) for child in children],
+                    key="children",
+                    on_change=self._open_component,
+                    placeholder="Open a child",
+                ),
+                title=ui.heading("Children"),
+            ),
+            bool(controls_row) and ui.action_row(*controls_row),
+            self._controls(back=True),
+        )
 
-    def _root_diagnostics(self, root: squid_ui.ext.discord.MessageRoot) -> Sequence[ui.LayoutNode]:
+    def _raw(self, root: squid_ui.ext.discord.MessageRoot) -> Sequence[ui.Conditional[ui.LayoutNode]]:
         detail = self._devtools_runtime.inspect_root(root.id)
         histories = (
             "\n".join(
@@ -218,66 +275,23 @@ class OperationalInspector(ui.Component):
             ("Followed", dump(detail.followed)),
             ("History", histories),
             ("Plan", plan_text(detail.snapshot)),
+            ("Handlers", "\n".join(detail.snapshot.handler_keys)),
+            ("Preparation", dump_lines(preparation(root))),
             ("Component state", dump(component_state(root))),
             ("Reactivity", dump_lines(reactivity(root))),
             ("Presentation", dump(presentation_state(root.presentation))),
         )
         body = "\n\n".join(f"{title}\n{content}" for title, content in sections)
-        children: list[ui.LayoutNode] = [
-            diagnostic_section(f"Runtime diagnostics · {root.id}", body, key="runtime-detail"),
-        ]
         asset = scene_attachment(detail.snapshot)
-        if asset is not None:
-            children.append(
-                ui.download(
-                    asset,
-                    label="Download scene",
-                    key="scene",
-                    description="Committed scene protocol JSON",
-                )
-            )
-        return (*children, self._controls(back=True))
-
-    def _selector_form(self, label: str) -> ui.semantic.FormTrigger:
-        field = ui.forms.TextField(
-            key="selector",
-            label="Selector (blank for all)",
-            required=False,
-            placeholder="ActionRow > Button",
-            maximum=200,
-        )
-        form = ui.forms.FormSpec("Inspect components", (field,)).with_prefill(
-            {"selector": self.component_selector or ""}
-        )
-        return ui.form_trigger(label, form, key="inspect-components", on_submit=self._inspect_components)
-
-    async def _inspect_components(self, event: ui.SubmitEvent) -> None:
-        self.component_selector = str(event.values.get("selector") or "").strip()
-
-    def _components(self, root: squid_ui.ext.discord.MessageRoot, selector: str) -> Sequence[ui.LayoutNode]:
-        rows: list[str] = []
-        views = root.delivered_views
-        try:
-            for index, view in enumerate(views, 1):
-                for match in query(view, selector or "*").all():
-                    node = match.node
-                    label = getattr(node, "label", None) or getattr(node, "content", None) or ""
-                    rows.append(f"{index} · {match.path} · {type(node).__name__} {str(label)[:72]}".rstrip())
-        except SelectorSyntaxError as error:
-            body = ui.paragraph(str(error))
-        else:
-            body = (
-                ui.bullets(*rows, key="matches", page_size=6)
-                if rows
-                else ui.paragraph("No matching components." if views else "No delivered view.")
-            )
         return (
-            ui.section(body, title=ui.heading(f"Components · {selector or 'all'}")),
-            self._selector_form("Change selector"),
+            ui.note("Everything the runtime retains for this message, as the code names it."),
+            diagnostic_section(f"Raw details · {root.id}", body, key="runtime-detail"),
+            asset is not None
+            and ui.download(asset, label="Download scene", key="scene", description="Committed scene protocol JSON"),
             self._controls(back=True),
         )
 
-    def _sessions(self, snapshot: OperationalSnapshot) -> Sequence[ui.LayoutNode]:
+    def _sessions(self, snapshot: OperationalSnapshot) -> Sequence[ui.Conditional[ui.LayoutNode]]:
         if self.session_id is not None:
             session = next((item for item in snapshot.sessions if item.id == self.session_id), None)
             if session is not None:
@@ -336,7 +350,7 @@ class OperationalInspector(ui.Component):
             nodes.insert(0, ui.status(notice, tone=ui.Tone.WARNING))
         return (*nodes, self._controls(back=True))
 
-    def _queues(self, snapshot: OperationalSnapshot) -> Sequence[ui.LayoutNode]:
+    def _queues(self, snapshot: OperationalSnapshot) -> Sequence[ui.Conditional[ui.LayoutNode]]:
         lines = [
             f"scheduler  {scheduler_summary(snapshot.scheduler)}",
             f"topics   {topic_summary(snapshot.topics)}",
@@ -355,7 +369,7 @@ class OperationalInspector(ui.Component):
             )
         return (*nodes, self._controls(back=True))
 
-    def _profile(self, snapshot: OperationalSnapshot) -> Sequence[ui.LayoutNode]:
+    def _profile(self, snapshot: OperationalSnapshot) -> Sequence[ui.Conditional[ui.LayoutNode]]:
         health = snapshot.profiler.health
         lines = [
             f"process  {snapshot.profiler.process_id}",
@@ -390,7 +404,7 @@ class OperationalInspector(ui.Component):
             )
         return (*nodes, self._controls(back=True))
 
-    def _persistence(self, snapshot: OperationalSnapshot) -> Sequence[ui.LayoutNode]:
+    def _persistence(self, snapshot: OperationalSnapshot) -> Sequence[ui.Conditional[ui.LayoutNode]]:
         durable = snapshot.durable
         record_nodes: list[ui.LayoutNode] = []
         if durable is None:
@@ -475,7 +489,7 @@ class OperationalInspector(ui.Component):
             nodes.append(ui.actions(*actions, key="persistence-actions", overflow="menu"))
         return (*nodes, self._controls(back=True))
 
-    def _routes(self) -> Sequence[ui.LayoutNode]:
+    def _routes(self) -> Sequence[ui.Conditional[ui.LayoutNode]]:
         if self._client is None:
             body = "Route inspection is unavailable because no Discord client was supplied."
         else:
@@ -504,7 +518,7 @@ class OperationalInspector(ui.Component):
             body = "No routers are installed on this client." if not lines else "\n".join(lines)
         return (diagnostic_section("Routed controls", body, key="routes"), self._controls(back=True))
 
-    def _activity(self, snapshot: OperationalSnapshot) -> Sequence[ui.LayoutNode]:
+    def _activity(self, snapshot: OperationalSnapshot) -> Sequence[ui.Conditional[ui.LayoutNode]]:
         events = () if self._action_ledger is None else self._action_ledger.events[-20:]
         event_text = "No retained causal events." if not events else "\n".join(event_summary(event) for event in events)
         retained = (
@@ -584,28 +598,52 @@ class OperationalInspector(ui.Component):
         return ui.actions(*controls, key="controls", overflow="menu")
 
     async def _select_section(self, event: ui.ChoiceEvent) -> None:
-        self.component_selector = None
         self.section = event.selected[0]
-        self.showing_diagnostics = False
+        self._leave_section()
+
+    def _leave_section(self) -> None:
         self.notice = None
         self.message_root_id = None
+        self.component_trail = ()
+        self.showing_raw = False
         self.session_id = None
         self.confirming_session = None
         self.selected_records = ()
         self.confirming_action = None
         self.list_page = 0
+        self.page_stack = ()
+
+    def _descend(self) -> None:
+        """Remember the current list page before opening one of its rows."""
+        self.notice = None
+        self.page_stack = (*self.page_stack, self.list_page)
+        self.list_page = 0
+
+    def _ascend(self) -> None:
+        self.notice = None
+        *rest, self.list_page = self.page_stack or (0,)
+        self.page_stack = tuple(rest)
 
     async def _open_root(self, event: ui.ChoiceEvent) -> None:
-        self.component_selector = None
-        self.showing_diagnostics = False
-        self.notice = None
+        self._descend()
         self.message_root_id = event.selected[0]
-        self.return_page, self.list_page = self.list_page, 0
+
+    async def _open_component(self, event: ui.ChoiceEvent) -> None:
+        self._descend()
+        self.component_trail = (*self.component_trail, event.selected[0])
+
+    async def _open_parent(self, event: ui.ActionEvent) -> None:
+        if self.component_trail and (parent := RootInspection.parent(self.component_trail[-1])) is not None:
+            self._descend()
+            self.component_trail = (*self.component_trail, parent)
+
+    async def _show_raw(self, event: ui.ActionEvent) -> None:
+        self._descend()
+        self.showing_raw = True
 
     async def _open_session(self, event: ui.ChoiceEvent) -> None:
-        self.notice = None
+        self._descend()
         self.session_id = event.selected[0]
-        self.return_page, self.list_page = self.list_page, 0
 
     async def _select_records(self, event: ui.ChoiceEvent) -> None:
         start = self.list_page * PAGE_SIZE
@@ -722,19 +760,19 @@ class OperationalInspector(ui.Component):
         self._run_operation(event, purge, name="Purge")
 
     async def _back(self, event: ui.ActionEvent) -> None:
-        self.notice = None
-        if self.component_selector is not None or self.showing_diagnostics:
-            self.component_selector = None
-            self.showing_diagnostics = False
+        if self.showing_raw:
+            self.showing_raw = False
+        elif self.component_trail:
+            self.component_trail = self.component_trail[:-1]
         elif self.message_root_id is not None or self.session_id is not None:
             self.message_root_id = None
             self.session_id = None
             self.confirming_session = None
-            self.list_page = self.return_page
         else:
-            self.confirming_action = None
-            self.selected_records = ()
             self.section = DevToolsSection.OVERVIEW
+            self._leave_section()
+            return
+        self._ascend()
 
     async def _refresh(self, event: ui.ActionEvent) -> None:
         del event
