@@ -30,7 +30,9 @@ class RequestAuthorizer:
 class SuggestionSource:
     """Page a complete enumerable catalogue, or one explicitly bounded search result."""
 
-    capabilities = ui.sources.SourceCapabilities(backward=True, offsets=True, count=ui.sources.CountPrecision.EXACT)
+    capabilities = ui.sources.SourceCapabilities(
+        backward=True, offsets=True, fixed_groups=True, jumpable=True, count=ui.sources.CountPrecision.EXACT
+    )
 
     def __init__(
         self,
@@ -54,7 +56,8 @@ class SuggestionSource:
             self._results = ui.sources.ListSource(
                 rank(self.request.query, (Candidate(item) for item in result.items), limit=len(result.items))
                 if self.enumerable
-                else result.items
+                else result.items,
+                fixed_groups=True,
             )
         return self._results.window(position, fetch_size)
 
