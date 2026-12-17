@@ -429,6 +429,13 @@ class MessageRoot[
         return tuple(message.view for message in self._presenter.publication.messages if message.view is not None)
 
     @property
+    def message_ids(self) -> tuple[int, ...]:
+        """Discord ids of the messages delivered so far, first message first."""
+        return tuple(
+            message.message_id for message in self._presenter.publication.messages if message.message_id is not None
+        )
+
+    @property
     def plan(self) -> PlanResult | None:
         """The primary plan adopted by this root, if one exists.
 

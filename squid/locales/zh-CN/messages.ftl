@@ -1190,6 +1190,7 @@ command-creator-name-help = 署名、Discord 提及或用户 ID
 command-creator-name-name = 名称
 command-creator-page-context = 作者页面
 command-dev-help = 仅供开发人员使用的运行诊断。
+command-dev-inspect-name = 检查界面
 command-dev-name = 开发
 command-dev-ui-help = 打开统一操作面板。
 command-dev-ui-name = 操作面板

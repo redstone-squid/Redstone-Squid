@@ -1,12 +1,12 @@
 """Discord commands for inspecting live UI sessions and operating their runtimes.
 
-DevTools uses the bot owner's identity by default; hosts can supply another authorization
-check. The dashboard uses DevToolsRuntime for snapshots and operations, whose policy
+DevTools lets only the bot owner in by default; hosts can supply another authorization
+check, which guards both `dev ui` and the Inspect UI message menu. The dashboard uses DevToolsRuntime for snapshots and operations, whose policy
 separately controls which operations are enabled.
 """
 
 from collections.abc import Awaitable, Callable
-from typing import override
+from typing import Self, override
 
 import discord
 from discord import app_commands
@@ -20,6 +20,7 @@ from squid_reactivity.topics import TopicBus
 from squid_ui.chrome import default as default_chrome
 from squid_ui.ext.discord.access import Owner
 from squid_ui.ext.discord.cog import Cog
+from squid_ui.ext.discord.commands import CommandResult, context_menu
 from squid_ui.ext.discord.contracts import RequestSource
 from squid_ui.ext.discord.devtools.runtime import (
     DevToolsRuntime,
@@ -28,14 +29,16 @@ from squid_ui.ext.discord.devtools.views import (
     DevToolsSection,
     OperationalInspector,
 )
+from squid_ui.ext.discord.live import find_message
 from squid_ui.ext.discord.messages.root import MessageRoot
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
-from squid_ui.ext.discord.request import request
+from squid_ui.ext.discord.request import Request, request
 from squid_ui.ext.discord.response import Presented
 from squid_ui.ext.discord.sessions import SessionManager
 from squid_ui.profiling import Profiler
 
-type DevToolsCheck[BotT: commands.Bot] = Callable[[Context[BotT]], Awaitable[bool]]
+type DevToolsCheck[BotT: commands.Bot] = Callable[[BotT, discord.abc.User], Awaitable[bool]]
+"""Whether this user may open devtools on this bot."""
 
 SESSION_SECONDS = 300
 
@@ -45,9 +48,9 @@ def _command_wording(field: str) -> app_commands.locale_str:
     return app_commands.locale_str(source_text(getattr(default_chrome, field), format="plain"), chrome_field=field)
 
 
-async def _owner_only[BotT: commands.Bot](ctx: Context[BotT]) -> bool:
+async def _owner_only[BotT: commands.Bot](bot: BotT, user: discord.abc.User) -> bool:
     """Use discord.py's configured owner as the safe default authorization policy."""
-    return await ctx.bot.is_owner(ctx.author)
+    return await bot.is_owner(user)
 
 
 async def open_devtools(
@@ -127,7 +130,7 @@ class DevTools[BotT: commands.Bot](Cog[BotT]):
     # pyrefly: ignore[bad-override]  # MaybeCoro[bool] covers a coroutine; pyrefly drops the parameter
     async def cog_check(self, ctx: Context[BotT]) -> bool:  # pyright: ignore[reportIncompatibleMethodOverride]
         """Authorize every command through the single injected gate."""
-        return await self._check(ctx)
+        return await self._check(ctx.bot, ctx.author)
 
     @commands.hybrid_group(
         _command_wording("dev_name"),
@@ -146,6 +149,27 @@ class DevTools[BotT: commands.Bot](Cog[BotT]):
     async def ui_command(self, ctx: Context[BotT]) -> None:
         """Open the operational dashboard."""
         await open_devtools(ctx, runtime=self._runtime, action_ledger=self._action_ledger)
+
+    @context_menu(
+        name=_command_wording("dev_inspect_name"),
+        defer="private",
+        default_permissions=discord.Permissions(administrator=True),
+    )
+    async def inspect_message(self, request: Request[Self, BotT], message: discord.Message) -> CommandResult:
+        """Open the dashboard on the live message root that sent this message."""
+        if not await self._check(self.bot, request.user):
+            return "Only the bot's developers can inspect messages."
+        root = find_message(message.id)
+        if root is None:
+            return "This message has no live UI. It has closed, or another process sent it."
+        await open_devtools(
+            request.source,
+            runtime=self._runtime,
+            action_ledger=self._action_ledger,
+            focus=DevToolsSection.ROOTS,
+            message_root_id=root.id,
+        )
+        return None
 
 
 __all__ = ["DevTools", "DevToolsCheck", "open_devtools"]

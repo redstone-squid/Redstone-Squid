@@ -155,9 +155,10 @@ Migration: replace preset screen bases and class policy fields with `Screen` and
 `screen.session`, and the declaration through `Screen.policy.session`. Inherited policy is an
 ordinary immutable value; use `Base.policy.overlay(...)` to extend it explicitly.
 
-Install `sd.devtools.DevTools` as a Cog for the hybrid `/dev ui` command (prefix: `dev ui`),
-or call `await sd.devtools.open_devtools(ctx, runtime=devtools_runtime)` from an authorized host command.
-Choose a dashboard section from the overview. Under Roots, select a message root to inspect its delivered components.
+Install `sd.devtools.DevTools` as a Cog for the hybrid `/dev ui` command (prefix: `dev ui`) and the
+**Inspect UI** message menu, or call `await sd.devtools.open_devtools(ctx, runtime=devtools_runtime)`
+from an authorized host command. Under Messages, open a message to browse its component tree:
+each component's state, the controls it drew and why it last redrew.
 `sd.devtools.runtime.DevToolsPolicy()` is read-only; mutations require `full_access()` or an
 explicit `allow(...)` list. Persistence records load only when the dashboard visits that section.
 

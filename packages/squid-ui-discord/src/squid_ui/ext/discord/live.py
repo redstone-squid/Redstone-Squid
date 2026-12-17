@@ -42,3 +42,8 @@ def message_roots() -> tuple[AnyMessageRoot, ...]:
 def find(message_root_id: str) -> AnyMessageRoot | None:
     """The live message root with this id, or `None` if it has finished or was collected."""
     return _LIVE.get(message_root_id)
+
+
+def find_message(message_id: int) -> AnyMessageRoot | None:
+    """The live message root that delivered this Discord message, including continuations."""
+    return next((root for root in _LIVE.values() if message_id in root.message_ids), None)

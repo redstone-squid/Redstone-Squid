@@ -2214,6 +2214,8 @@ command-daily-name = daily
 
 command-dev-help = Development-only operational diagnostics.
 
+command-dev-inspect-name = Inspect UI
+
 command-dev-name = dev
 
 command-dev-ui-help = Open the unified operational dashboard.

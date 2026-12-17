@@ -188,6 +188,7 @@ CHROME = ui.chrome.Chrome(
     dev_ui_name=tr(t"command-dev-ui-name = ui"),
     dev_help=tr(t"command-dev-help = Development-only operational diagnostics."),
     dev_ui_help=tr(t"command-dev-ui-help = Open the unified operational dashboard."),
+    dev_inspect_name=tr(t"command-dev-inspect-name = Inspect UI"),
     agreement_participant=_agreement_participant,
     collection_too_few=_collection_too_few,
     collection_too_many=_collection_too_many,

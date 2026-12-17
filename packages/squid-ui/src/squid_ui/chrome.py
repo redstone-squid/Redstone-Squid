@@ -323,6 +323,7 @@ class Chrome:
     dev_ui_name: TextLike = "ui"
     dev_help: TextLike = "Development-only operational diagnostics."
     dev_ui_help: TextLike = "Open the unified operational dashboard."
+    dev_inspect_name: TextLike = "Inspect UI"
 
 
 default = Chrome()
