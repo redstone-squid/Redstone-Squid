@@ -71,7 +71,8 @@ class _SearchBatch(ui.sources.Batch[SearchHit]):
     def from_page(cls, request: SearchRequest, page: SearchPage) -> _SearchBatch:
         if page.offset is not None and page.offset != request.offset:
             request = replace(request, offset=page.offset)
-        # Page numbers cover only reachable groups. The heading still uses the full result count.
+        # Page numbers cover only reachable groups. The heading still uses the full result count,
+        # and a total that is only a lower bound numbers no pages at all.
         reachable = (MAX_PAGE_OFFSET // request.page_size + 1) * request.page_size
         return cls(
             ui.sources.Position(_hit_identity(page.hits[0]) if page.hits else None, request.offset),
@@ -82,7 +83,7 @@ class _SearchBatch(ui.sources.Batch[SearchHit]):
             next=ui.sources.Position(offset=page.next.offset)
             if page.next is not None and page.next.offset is not None
             else None,
-            item_count=min(page.total, reachable),
+            item_count=None if page.total_is_bounded else min(page.total, reachable),
             request=request,
             page=page,
         )

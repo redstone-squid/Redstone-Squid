@@ -15,7 +15,8 @@ CREATE TABLE public.search_documents (
     heading_terms text[] DEFAULT '{}'::text[] NOT NULL,
     search_vector tsvector NOT NULL,
     embedding_text text DEFAULT ''::text NOT NULL,
-    embedding_hash text NOT NULL
+    embedding_hash text NOT NULL,
+    catalogue_order text
 );
 
 COMMENT ON TABLE public.search_documents IS 'A searchable resource: what one search result shows, and the vector that finds it.
@@ -32,11 +33,15 @@ COMMENT ON COLUMN public.search_documents.heading_terms IS 'Distinct sorted term
 
 COMMENT ON COLUMN public.search_documents.embedding_hash IS 'Digest of embedding_text; the embedding is kept while it matches.';
 
+COMMENT ON COLUMN public.search_documents.catalogue_order IS 'A record''s category catalogue order, so record listings can page through an index.';
+
 ALTER TABLE ONLY public.search_documents
     ADD CONSTRAINT search_documents_pkey PRIMARY KEY (id);
 
 ALTER TABLE ONLY public.search_documents
     ADD CONSTRAINT search_documents_resource_key UNIQUE (resource_kind, source_key);
+
+CREATE INDEX search_documents_catalogue_order_idx ON public.search_documents USING btree (resource_kind, catalogue_order, normalized_title, id);
 
 CREATE INDEX search_documents_embedding_hnsw_idx ON public.search_documents USING hnsw (embedding public.vector_cosine_ops) WHERE (embedding IS NOT NULL);
 

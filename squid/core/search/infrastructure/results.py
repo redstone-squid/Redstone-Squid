@@ -63,6 +63,9 @@ _HIT_COLUMNS = load_only(
     raiseload=True,
 )
 
+COUNT_AHEAD = 1_000
+"""How many units past a page's offset its total counts before it becomes a lower bound."""
+
 type ResultOrder = Mapping[int, RankedCandidate] | FieldDefinition | None
 """How result units are ordered.
 
@@ -75,8 +78,9 @@ field in the direction of `SearchRequest.sort`. None uses title order.
 class ResultPager:
     """Map matching documents to result units, page the units in SQL, and load their hits.
 
-    Units are counted, ordered, and sliced before any document is loaded, so the
-    total and the offsets refer to units rather than to matching documents. Ties
+    Units are ordered, sliced, and counted up to `COUNT_AHEAD` past the page before
+    any document is loaded, so the total and the offsets refer to units rather than
+    to matching documents. Ties
     in the requested order are broken by title and then by the unit's document ID.
 
     When grouping, indexed holder IDs connect records to build documents. Visibility
@@ -112,13 +116,24 @@ class ResultPager:
             and not self.request.group_by_build
             and not isinstance(order, FieldDefinition)
         )
+        requested_sizes = (
+            {
+                term
+                for clause in positive_text_expressions(self.query)
+                if isinstance(clause, TextExpression)
+                for term in terms(clause.value)
+                if re.fullmatch(r"[0-9]+x[0-9]+(?:x[0-9]+)?", term)
+            }
+            if category_order and ranked
+            else set()
+        )
         if category_order:
-            # One record document is one result. Preserve documents whose category is missing.
-            statement = select(
-                units.c.unit_id,
-                units.c.unit_title.label("title"),
-                RecordCategory.catalogue_order.label("category_order"),
-            ).outerjoin(RecordCategory, RecordCategory.id == units.c.category_id)
+            # One record document is one result. Title order walks an index, so a page
+            # reads only the records before it.
+            statement = select(units.c.unit_id, units.c.unit_title.label("title"), units.c.category_order)
+            if requested_sizes:
+                # Preserve documents whose category is missing.
+                statement = statement.outerjoin(RecordCategory, RecordCategory.id == units.c.category_id)
         else:
             statement = select(units.c.unit_id, func.min(units.c.unit_title).label("title")).group_by(units.c.unit_id)
         if ranked is not None:
@@ -132,17 +147,6 @@ class ResultPager:
                 SearchValue,
                 (SearchValue.document_id == units.c.document_id) & (SearchValue.field_name == order.storage),
             ).add_columns(self._sort_value(order).label("order_value"))
-        requested_sizes = (
-            {
-                term
-                for clause in positive_text_expressions(self.query)
-                if isinstance(clause, TextExpression)
-                for term in terms(clause.value)
-                if re.fullmatch(r"[0-9]+x[0-9]+(?:x[0-9]+)?", term)
-            }
-            if category_order and ranked
-            else set()
-        )
         if requested_sizes:
             statement = statement.add_columns(RecordCategory.door_size.in_(requested_sizes).label("size_match"))
         paged = statement.cte("result_units")
@@ -178,17 +182,19 @@ class ResultPager:
             offset = case((aligned <= MAX_PAGE_OFFSET, aligned), else_=offset)
         rows = (
             await self.session.execute(
-                select(paged, offset.label("page_offset"), func.count().over().label("total"))
+                select(paged, offset.label("page_offset"))
                 .order_by(*ordering)
                 .offset(offset)
                 .limit(self.request.page_size)
             )
         ).all()
         if not rows:
-            total = await self.session.scalar(select(func.count()).select_from(paged)) if self.request.offset else 0
-            return SearchSlice((), total or 0, warnings)
-        total = rows[0].total
+            if not self.request.offset:
+                return SearchSlice((), 0, warnings)
+            total, bounded = await self._count(paged, self.request.offset)
+            return SearchSlice((), total, warnings, total_is_bounded=bounded)
         page_offset = rows[0].page_offset
+        total, bounded = await self._count(paged, page_offset)
         unit_ids = [row.unit_id for row in rows]
         documents = {
             document.id: document
@@ -216,10 +222,24 @@ class ResultPager:
                 )
                 for unit_id in unit_ids
             )
-            return SearchSlice(hits, total, warnings, page_offset)
+            return SearchSlice(hits, total, warnings, page_offset, bounded)
         # Use every match rather than the ranked ones, so a hit also lists matches outside the candidate pool.
         grouped_hits = await self._grouped_hits(matches, unit_ids, documents, scores, ranked or {})
-        return SearchSlice(grouped_hits, total, warnings, page_offset)
+        return SearchSlice(grouped_hits, total, warnings, page_offset, bounded)
+
+    async def _count(self, units: CTE, offset: int) -> tuple[int, bool]:
+        """Count units up to `COUNT_AHEAD` past `offset`, and whether more may follow.
+
+        An exact count reads every match. A broad filter can match most records, so
+        stopping early keeps a page turn from costing as much as the whole result.
+        """
+        limit = offset + COUNT_AHEAD + 1
+        counted = await self.session.scalar(
+            select(func.count()).select_from(select(units.c.unit_id).limit(limit).subquery())
+        )
+        if counted == limit:
+            return offset + COUNT_AHEAD, True
+        return counted or 0, False
 
     @property
     def _descending(self) -> bool:
@@ -427,7 +447,10 @@ class ResultPager:
             document.normalized_title.label("unit_title"),
         ).where(predicate)
         if not self.request.group_by_build and self.request.scope is SearchScope.RECORDS:
-            own = own.add_columns(document.document_data["category_id"].astext.cast(BigInteger).label("category_id"))
+            own = own.add_columns(
+                document.document_data["category_id"].astext.cast(BigInteger).label("category_id"),
+                document.catalogue_order.label("category_order"),
+            )
         if not self.request.group_by_build or self.request.scope is SearchScope.BUILDS:
             return own.cte("matches")
         build = aliased(SearchDocument)

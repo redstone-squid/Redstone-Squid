@@ -5149,6 +5149,10 @@ export type SearchResultPage = {
     title_baseline?: BaselineRestriction | null;
     items: Array<BuildSearchResult | RecordSearchResult | MetadataSearchResult>;
     total: number;
+    /**
+     * `total` is a lower bound: ranking limited the candidates or counting stopped early.
+     */
+    total_is_bounded: boolean;
     next: PageAnchor | null;
     prev: PageAnchor | null;
     normalized_query: string;

@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from itertools import batched
 from typing import Any, override
 
-from sqlalchemy import BigInteger, Select, case, func, or_, select, true
+from sqlalchemy import Select, case, func, or_, select, true
 from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession, AsyncSessionTransaction
 from sqlalchemy.orm import aliased
@@ -14,7 +14,6 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from squid.core.catalogue.domain.titles import FormattedTitle
 from squid.core.errors import ValidationError
-from squid.core.records.infrastructure.reads import RecordCategory
 from squid.core.search.application import (
     RankedCandidate,
     RankingBranch,
@@ -72,7 +71,7 @@ class PostgresSearchBackend(SearchBackend):
 
     Every branch applies the complete query and visibility filters. Ranked totals
     count the combined candidate pool, while sorted and filter-only totals count
-    everything that matches.
+    matches up to a bound.
     """
 
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
@@ -110,7 +109,7 @@ class PostgresSearchBackend(SearchBackend):
             indexing = bool(
                 await session.scalar(select(pending_record_requests.exists() | missing_current_records.exists()))
             )
-        return replace(page, total_is_bounded=bounded, records_indexing=indexing)
+        return replace(page, total_is_bounded=bounded or page.total_is_bounded, records_indexing=indexing)
 
     async def matching_searches(self, build_id: int, searches: Sequence[str]) -> list[str]:
         """Match one newly approved document against distinct saved build queries."""
@@ -389,9 +388,7 @@ class PostgresSearchBackend(SearchBackend):
         statement = select(SearchDocument.id, SearchDocument.resource_kind, exact).where(predicate)
         ordering = [exact.desc(), order, SearchDocument.resource_kind, SearchDocument.source_key]
         if by_category:
-            category_id = SearchDocument.document_data["category_id"].astext.cast(BigInteger)
-            statement = statement.outerjoin(RecordCategory, RecordCategory.id == category_id)
-            ordering.insert(1, RecordCategory.catalogue_order)
+            ordering.insert(1, SearchDocument.catalogue_order.asc())
         statement = statement.order_by(*ordering).limit(_CANDIDATE_LIMIT)
         return tuple(_Candidate(key, kind, heading=heading) for key, kind, heading in await session.execute(statement))
 

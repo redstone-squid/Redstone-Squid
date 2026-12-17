@@ -6555,7 +6555,8 @@ CREATE TABLE public.search_documents (
     heading_terms text[] DEFAULT '{}'::text[] NOT NULL,
     search_vector tsvector NOT NULL,
     embedding_text text DEFAULT ''::text NOT NULL,
-    embedding_hash text NOT NULL
+    embedding_hash text NOT NULL,
+    catalogue_order text
 );
 
 
@@ -6596,6 +6597,13 @@ COMMENT ON COLUMN public.search_documents.heading_terms IS 'Distinct sorted term
 --
 
 COMMENT ON COLUMN public.search_documents.embedding_hash IS 'Digest of embedding_text; the embedding is kept while it matches.';
+
+
+--
+-- Name: COLUMN search_documents.catalogue_order; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.search_documents.catalogue_order IS 'A record''s category catalogue order, so record listings can page through an index.';
 
 
 --
@@ -10995,6 +11003,13 @@ CREATE INDEX schematic_preview_objects_cleanup_idx ON public.schematic_preview_o
 --
 
 CREATE INDEX schematic_render_queue_ready_idx ON public.schematic_render_queue USING btree (available_at) WHERE ((claimed_at IS NULL) AND (dead_at IS NULL));
+
+
+--
+-- Name: search_documents_catalogue_order_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX search_documents_catalogue_order_idx ON public.search_documents USING btree (resource_kind, catalogue_order, normalized_title, id);
 
 
 --

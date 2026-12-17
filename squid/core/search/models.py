@@ -41,6 +41,7 @@ class SearchDocument(Base, kw_only=True):
         UniqueConstraint("resource_kind", "source_key", name="search_documents_resource_key"),
         Index("search_documents_search_vector_idx", "search_vector", postgresql_using="gin"),
         Index("search_documents_scope_idx", "resource_kind", "status"),
+        Index("search_documents_catalogue_order_idx", "resource_kind", "catalogue_order", "normalized_title", "id"),
         Index(
             "search_documents_embedding_hnsw_idx",
             "embedding",
@@ -59,6 +60,11 @@ class SearchDocument(Base, kw_only=True):
     status: Mapped[str | None] = mapped_column(Text, default=None)
     normalized_title: Mapped[str] = mapped_column(
         Text, nullable=False, comment="Normalized title and subtitle, for title order and suggestions."
+    )
+    catalogue_order: Mapped[str | None] = mapped_column(
+        Text,
+        default=None,
+        comment="A record's category catalogue order, so record listings can page through an index.",
     )
     heading_terms: Mapped[list[str]] = mapped_column(
         ARRAY(Text),

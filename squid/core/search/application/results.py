@@ -141,6 +141,7 @@ class SearchPage:
     """The clauses of `SearchRequest.query`; empty when the request supplied a parsed query."""
     query: SearchQuery = SearchQuery(None, "")
     total_is_bounded: bool = False
+    """Whether `total` is a lower bound: ranking limited the candidates or counting stopped early."""
     records_indexing: bool = False
     counts: dict[SearchScope, int | None] | None = None
     distributions: dict[str, list[tuple[int, int, int]]] | None = None

@@ -17,6 +17,7 @@ function searchResults(): SearchResultPage {
     expression: null,
     filters: [],
     total: 3,
+    total_is_bounded: false,
     next: null,
     prev: null,
     counts: { all: 3, builds: 1, records: 1, metadata: 1 },

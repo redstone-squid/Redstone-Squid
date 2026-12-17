@@ -337,6 +337,9 @@ class SearchResultPage(BaseModel):
     title_baseline: BaselineRestriction | None = None
     items: list[SearchResult]
     total: int
+    total_is_bounded: bool = Field(
+        description="`total` is a lower bound: ranking limited the candidates or counting stopped early."
+    )
     next: PageAnchor | None
     prev: PageAnchor | None
     normalized_query: str

@@ -151,7 +151,8 @@ class SearchService:
                     bins[field] = await backend.histogram(request, filtered, field)
             if request.include_counts:
                 assert registry is not None
-                counts = await self._counts(backend, registry, request, query, result.total)
+                total = None if result.total_is_bounded else result.total
+                counts = await self._counts(backend, registry, request, query, total)
         offset = request.offset if result.offset is None else result.offset
         following = offset + request.page_size
         return SearchPage(
@@ -203,9 +204,16 @@ class SearchService:
 
     @staticmethod
     async def _counts(
-        backend: SearchBackend, registry: FieldRegistry, request: SearchRequest, current: SearchQuery, total: int
+        backend: SearchBackend,
+        registry: FieldRegistry,
+        request: SearchRequest,
+        current: SearchQuery,
+        total: int | None,
     ) -> dict[SearchScope, int | None]:
-        """Count ungrouped matches without the ranking limit, skipping incompatible scopes."""
+        """Count ungrouped matches without the ranking limit, skipping incompatible scopes.
+
+        The current scope reuses an exact `total`; None leaves its count unknown.
+        """
         counts: dict[SearchScope, int | None] = dict.fromkeys(SearchScope)
         # Most queries read the same in every scope, so one scan can count them together.
         # Holder filters apply to records but not to a query parsed for builds.

@@ -73,7 +73,11 @@
     <Layout pattern="stack" gap="md">
       <Tabs label={m.searchScopes()} items={tabs} />
       {#if results.items.length > 0}
-        <ResultsToolbar count={m.searchResultCount({ count: results.total })} />
+        <ResultsToolbar
+          count={results.total_is_bounded
+            ? m.searchResultCountAtLeast({ count: results.total })
+            : m.searchResultCount({ count: results.total })}
+        />
       {/if}
       <ResultsView view="cards" status={results.items.length > 0 ? "ready" : "empty"}>
         {#snippet cards()}

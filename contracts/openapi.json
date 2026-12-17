@@ -80644,6 +80644,10 @@
           "total": {
             "type": "integer"
           },
+          "total_is_bounded": {
+            "type": "boolean",
+            "description": "`total` is a lower bound: ranking limited the candidates or counting stopped early."
+          },
           "next": {
             "oneOf": [
               {
@@ -80723,7 +80727,8 @@
           "next",
           "normalized_query",
           "prev",
-          "total"
+          "total",
+          "total_is_bounded"
         ],
         "title": "SearchResultPage"
       },

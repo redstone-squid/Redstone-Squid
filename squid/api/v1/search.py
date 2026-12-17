@@ -265,6 +265,7 @@ async def search(
         distributions=histograms,
         items=items,
         total=result.total,
+        total_is_bounded=result.total_is_bounded,
         next=PageAnchor.from_domain(result.next) if result.next is not None else None,
         prev=PageAnchor.from_domain(result.prev) if result.prev is not None else None,
         normalized_query=result.query.normalized,

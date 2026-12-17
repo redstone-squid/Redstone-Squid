@@ -89,6 +89,7 @@ search-scopes = 结果类型
 search-scope-all = 全部
 search-count = { NUMBER($count) }
 search-result-count = 共 { NUMBER($count) } 条结果
+search-result-count-at-least = { NUMBER($count) }+ 条结果
 search-results = 搜索结果
 search-no-results = 没有与“{ $query }”匹配的结果
 search-no-results-hint = 请检查拼写、减少关键词，或移除筛选条件。

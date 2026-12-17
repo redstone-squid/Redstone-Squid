@@ -49,6 +49,7 @@ from squid.core.records.domain import BuildKind, RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity, ExtenderShape, PatternShape
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.infrastructure.reads import (
+    RecordCategory,
     RecordVersionAlias,
     TimelineCurrent,
     in_scope,
@@ -261,6 +262,7 @@ class SearchProjectionRepository:
         if existing is not None and existing.source_hash == source_hash:
             return existing.id
         indexed = index_document(projection)
+        category_id = projection.document_data.get("category_id") if projection.resource_kind == "record" else None
         statement = insert(SearchDocument).values(
             resource_kind=projection.resource_kind,
             source_key=projection.source_key,
@@ -269,6 +271,9 @@ class SearchProjectionRepository:
             description=projection.description,
             status=projection.status,
             normalized_title=indexed.normalized_title,
+            catalogue_order=None
+            if category_id is None
+            else select(RecordCategory.catalogue_order).where(RecordCategory.id == category_id).scalar_subquery(),
             heading_terms=list(indexed.heading_terms),
             search_vector=cast(indexed.search_vector, TSVECTOR),
             document_data=projection.document_data,
@@ -289,6 +294,7 @@ class SearchProjectionRepository:
                         "description",
                         "status",
                         "normalized_title",
+                        "catalogue_order",
                         "heading_terms",
                         "search_vector",
                         "document_data",

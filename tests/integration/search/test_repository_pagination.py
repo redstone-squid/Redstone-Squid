@@ -24,6 +24,7 @@ from squid.core.search.domain import (
     SearchSort,
     SortDirection,
 )
+from squid.core.search.infrastructure import results
 from squid.core.search.infrastructure.documents import SearchProjection
 from squid.core.search.infrastructure.projection import SearchProjectionRepository
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -162,6 +163,22 @@ async def test_grouping_precedes_pagination_and_keeps_all_visible_holders(
         assert all(not record.matched for record in builds["1"].records)
     if query:
         assert any(source.branches for hit in hits if isinstance(hit, BuildSearchHit) for source in hit.matches)
+
+
+async def test_a_broad_filter_counts_only_a_bound_past_the_page(
+    search_tables: None,
+    async_session_factory: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(results, "COUNT_AHEAD", 2)
+    await seed_builds(async_session_factory, ["Alpha", "Bravo", "Charlie", "Delta", "Echo"])
+    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+
+    first = await search(backend, SearchRequest("", scope=SearchScope.BUILDS, page_size=1))
+    last = await search(backend, SearchRequest("", scope=SearchScope.BUILDS, page_size=1, offset=3))
+
+    assert (first.total, first.total_is_bounded) == (2, True)
+    assert (last.total, last.total_is_bounded) == (5, False)
 
 
 @pytest.mark.parametrize(("direction", "first"), [(SortDirection.ASCENDING, "2"), (SortDirection.DESCENDING, "1")])

@@ -99,6 +99,7 @@ search-result-count = { $count ->
     [one] { NUMBER($count) } result
    *[other] { NUMBER($count) } results
     }
+search-result-count-at-least = { NUMBER($count) }+ results
 search-results = Search results
 search-no-results = No results for “{ $query }”
 search-no-results-hint = Check the spelling, use fewer words, or remove a filter.
