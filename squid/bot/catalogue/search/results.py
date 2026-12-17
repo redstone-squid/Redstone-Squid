@@ -12,7 +12,7 @@ from squid.bot.catalogue import MAX_CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.build_label import build_count, build_label, build_subtitle
 from squid.bot.catalogue.build_records import history_action
 from squid.bot.catalogue.record_display import BuildOpener, RecordResults, record_result_line
-from squid.bot.catalogue.rows import build_row, catalogue_row
+from squid.bot.catalogue.rows import RECORD_MARKER, build_row, catalogue_row
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.help import baseline_search_hint
 from squid.bot.routes import AppNode, AppRequest
@@ -351,6 +351,12 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
             session,
             key="search",
             label=lambda hit: _result_label(hit, request),
+            # In record scope every build holds one, and its row is named after the record.
+            emoji=lambda hit: (
+                RECORD_MARKER
+                if isinstance(hit, BuildSearchHit) and hit.holds_record and request.scope is SearchScope.BUILDS
+                else None
+            ),
             summary=lambda hit: _result_description(
                 hit, request, common_criterion=common_criterion, shared_filters=shared_filters
             ),
@@ -684,7 +690,7 @@ def _result_description(
             _title(hit),
             subtitle=build_subtitle(hit, render_name=_title_highlighter(hit)),
             dimensions=hit.dimensions,
-            holds_record=bool(hit.records or hit.remaining_records),
+            holds_record=hit.holds_record,
             note=note,
         )
     if isinstance(hit, RecordSearchHit):

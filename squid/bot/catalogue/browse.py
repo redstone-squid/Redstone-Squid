@@ -18,7 +18,7 @@ from squid.bot.catalogue.discovery import similar_builds
 from squid.bot.catalogue.library import SaveBuildScreen
 from squid.bot.catalogue.record_browser import record_browser
 from squid.bot.catalogue.records import RecordsScreen
-from squid.bot.catalogue.rows import build_row
+from squid.bot.catalogue.rows import RECORD_MARKER, build_row
 from squid.bot.catalogue.schematics.tools import BuildSchematics
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.filters import CatalogueSearch, GuidedSearch
@@ -371,6 +371,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             identity=lambda build: str(build.id),
             label=_build_label,
             summary=_build_summary,
+            emoji=lambda build: RECORD_MARKER if build.holds_record else None,
             detail=self._detail,
             refresh_on_back=True,
             pagination=ui.pages.numbered(size=CATALOGUE_PAGE_SIZE, adjustable=True, maximum=MAX_CATALOGUE_PAGE_SIZE),

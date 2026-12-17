@@ -96,6 +96,11 @@ class BuildSearchHit:
     remaining_records: int = 0
     resource_kind: Literal["build"] = field(default="build", init=False)
 
+    @property
+    def holds_record(self) -> bool:
+        """Whether the build holds a record. Only results grouped by build load their records."""
+        return bool(self.records or self.remaining_records)
+
 
 @dataclass(frozen=True, slots=True)
 class MetadataSearchHit:

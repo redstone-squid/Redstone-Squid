@@ -10,6 +10,9 @@ from squid_i18n import Text
 # The zero-width space preserves the visible indent through Markdown whitespace normalization.
 _DETAIL_INDENT = Text("\u200b\u3000")
 
+RECORD_MARKER = "🏆"
+"""Marks a build that holds a record, after its title and on its picker option."""
+
 type Dimensions = tuple[int | None, int | None, int | None]
 
 
@@ -29,7 +32,7 @@ def build_row(
 ) -> Text:
     """Show the build ID, its title and 🏆 if it holds a record, then its subtitle and size."""
     build_id = str(build_id)  # An ID is not a quantity; keep locale digit grouping out of it.
-    heading = Text(t"#{build_id} ") + ui.strong(title) + (" 🏆" if holds_record else "")
+    heading = Text(t"#{build_id} ") + ui.strong(title) + (" " + RECORD_MARKER if holds_record else "")
     size = (
         None
         if all(value is None for value in dimensions)
