@@ -167,6 +167,8 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             query=query,
         )
 
+    @discord.app_commands.allowed_installs(guilds=True, users=True)
+    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=tr(t"command-random-name = random"),
         description=tr(t"command-random-help = Pick a random approved build"),
@@ -185,17 +187,21 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             return ui.status(tr(t"random-empty = No approved builds match that search."))
         return await BuildBrowseScreen.open_detail(request, build_id=build_id)
 
+    @discord.app_commands.allowed_installs(guilds=True, users=True)
+    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=tr(t"command-daily-name = daily"),
         description=tr(t"command-daily-help = See today's featured build"),
-        defer="public",
     )
     async def daily_build(self, request: Request[Self, BotT]) -> CommandResult:
+        await request.defer("private" if user_install_only(request.interaction) else "public")
         build_id = await request.client.current_application().build_queries.pick(daily=True)
         if build_id is None:
             return ui.status(tr(t"daily-empty = No approved builds yet."))
         return await BuildBrowseScreen.open_detail(request, build_id=build_id)
 
+    @discord.app_commands.allowed_installs(guilds=True, users=True)
+    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=tr(t"command-saved-name = saved"),
         description=tr(t"command-build-saved-help = Open bookmarks or a collection"),
@@ -210,6 +216,8 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     async def saved_builds(self, request: Request[Self, BotT], collection: str | None = None) -> LibraryScreen:
         return await LibraryScreen.open(request, collection=collection)
 
+    @discord.app_commands.allowed_installs(guilds=True, users=True)
+    @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=tr(t"command-build-name = build"),
         description=tr(t"command-build-browse-help = Browse builds and the records they hold."),
@@ -231,7 +239,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         self, request: Request[Self, BotT], build_id: int | None = None, private: bool = False
     ) -> CommandResult:
         """Browse builds and the records they hold."""
-        await request.defer("private" if private else "public")
+        await request.defer("private" if private or user_install_only(request.interaction) else "public")
         if build_id is None:
             return await BuildBrowseScreen.open_index(request)
         return await BuildBrowseScreen.open_detail(request, build_id=build_id)
