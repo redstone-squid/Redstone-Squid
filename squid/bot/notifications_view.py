@@ -491,7 +491,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
             await self.session.operation.resolve()
 
     @override
-    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Request[Any, RedstoneSquid]]:
         entries = self.entries
         if not entries:
             return (

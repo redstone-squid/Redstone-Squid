@@ -11,7 +11,7 @@ from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.build_label import build_count
 from squid.bot.catalogue.build_records import HistoryScreen
 from squid.bot.frame import ScreenFrame
-from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
+from squid.bot.routes import AppContent, AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.builds.domain import BuildListFilters
 from squid.core.catalogue.application.portfolio import Portfolio
@@ -138,7 +138,7 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
             ),
         )
 
-    def _entries(self, tab: str) -> tuple[Node, ...]:
+    def _entries(self, tab: str) -> AppContent:
         controls = self.sessions[tab].controls(key=f"{tab}-pages")
         loaded = controls.loaded
         rows = [(index, *self._row(tab, index)) for index in (loaded.batch.items if loaded is not None else ())]
@@ -147,34 +147,31 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
             "people": tr(t"portfolio-collaborator = Open a collaborator"),
         }
         return (
-            *(
-                (
-                    controls.paginated(
-                        ui.stack(
-                            *(
-                                ui.stack(ui.paragraph(truncate_display_text(label, 240)), ui.note(detail))
-                                for _, label, detail in rows
-                            ),
-                            ui.choices(
-                                *(
-                                    ui.choice(
-                                        truncate_display_text(label, 95),
-                                        key=str(index),
-                                        description=truncate_display_text(detail, 95),
-                                    )
-                                    for index, label, detail in rows
-                                ),
-                                # A fresh key per page, so a page never shows another page's pick.
-                                key=f"open-{tab}-{loaded.position.offset}",
-                                placeholder=prompts.get(tab, tr(t"portfolio-history = Open record history")),
-                                on_change=ui.command(partial(self._open, tab), mode=ui.NAVIGATION_MODE),
-                            ),
-                        ),
-                        key=f"{tab}-items",
+            controls.paginated(
+                # One row, so the menu stays with the entries it opens.
+                loaded is not None
+                and bool(rows)
+                and ui.stack(
+                    *(
+                        ui.stack(ui.paragraph(truncate_display_text(label, 240)), ui.note(detail))
+                        for _, label, detail in rows
                     ),
-                )
-                if loaded is not None and rows
-                else ()
+                    ui.choices(
+                        *(
+                            ui.choice(
+                                truncate_display_text(label, 95),
+                                key=str(index),
+                                description=truncate_display_text(detail, 95),
+                            )
+                            for index, label, detail in rows
+                        ),
+                        # A fresh key per page, so a page never shows another page's pick.
+                        key=f"open-{tab}-{loaded.position.offset}",
+                        placeholder=prompts.get(tab, tr(t"portfolio-history = Open record history")),
+                        on_change=ui.command(partial(self._open, tab), mode=ui.NAVIGATION_MODE),
+                    ),
+                ),
+                key=f"{tab}-items",
             ),
             *controls.feedback(),
         )

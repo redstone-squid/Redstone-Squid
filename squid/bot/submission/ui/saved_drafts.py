@@ -11,7 +11,7 @@ from squid.bot.accounts.identity import ensure_account
 from squid.bot.app import RedstoneSquid
 from squid.bot.frame import ScreenFrame
 from squid.bot.page_source import PageListing, PageSource, page_batch
-from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
+from squid.bot.routes import AppContent, AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.ui import drafts as draft_ui
 from squid.bot.submission.ui.inference import reopen_inference
 from squid.core.i18n import tr
@@ -118,12 +118,11 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
 
     def _list[ItemT](
         self, key: str, session: widgets.BrowseSession[ItemT], row: Callable[[ItemT], ScreenNode[RedstoneSquid]]
-    ) -> tuple[ScreenNode[RedstoneSquid], ...]:
+    ) -> AppContent:
         controls = session.controls(key=key)
         items = controls.loaded.batch.items if controls.loaded is not None else ()
         return (
-            *((controls.paginated(*map(row, items), key=f"{key}-items"),) if items else ()),
-            *((ui.paragraph(self._empty(self.mention)),) if controls.loaded is not None and not items else ()),
+            controls.paginated(*map(row, items), key=f"{key}-items", empty=self._empty(self.mention)),
             *controls.feedback(),
         )
 

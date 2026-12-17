@@ -1,5 +1,6 @@
 """Endpoint declarations and delivery policy for Discord extensions."""
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, cast
 
 from squid.bot.actors import user_install_only
@@ -7,6 +8,7 @@ from squid.bot.ui import text_node
 from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.observability import TraceSurface, correlation_scope, trace_span
 from squid_i18n import TextLike
+from squid_ui import Conditional
 from squid_ui.content.text import localization_scope
 from squid_ui.ext.discord import Audience, Request, Response, ResponseSpec, Screen, ScreenNode
 from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
@@ -20,6 +22,8 @@ ACKNOWLEDGEMENT_DELAY_SECONDS = 1.0
 
 type AppRequest = Request[Any, RedstoneSquid]
 type AppNode = ScreenNode[RedstoneSquid]
+type AppContent = Sequence[Conditional[AppNode]]
+"""Nodes for a render or tab body. `None` and `False` entries are skipped, so `cond and node` works."""
 
 
 class ScreenUnavailable(Exception):

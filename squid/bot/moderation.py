@@ -13,7 +13,7 @@ from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.catalogue.report_inbox import ReportInboxScreen
 from squid.bot.frame import ScreenFrame
-from squid.bot.routes import AppRequest, AppRoutes
+from squid.bot.routes import AppContent, AppRequest, AppRoutes
 from squid.bot.submission.ui.attachment_review import review_attachments
 from squid.bot.submission.ui.controls import edit_build
 from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
@@ -126,16 +126,14 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
     async def _refresh(self, _event: PressEvent[RedstoneSquid]) -> None:
         self.queues[Queue(self.tabs.machine_state.selected)].refresh()
 
-    def _queue(self, queue: Queue) -> tuple[Node, ...]:
+    def _queue(self, queue: Queue) -> AppContent:
         controls = self.queues[queue].controls(key=f"{queue.value}-pages")
-        loaded = controls.loaded
-        if loaded is None:
-            return controls.feedback()
-        if not loaded.batch.items:
-            return (ui.note(tr(t"moderation-empty = Nothing to review here.")), *controls.feedback())
+        items = controls.loaded.batch.items if controls.loaded is not None else ()
         return (
             controls.paginated(
-                *(ui.stack(*self._item(queue, item)) for item in loaded.batch.items), key=f"{queue.value}-items"
+                *(ui.stack(*self._item(queue, item)) for item in items),
+                key=f"{queue.value}-items",
+                empty=ui.note(tr(t"moderation-empty = Nothing to review here.")),
             ),
             *controls.footer(),
             *controls.feedback(),

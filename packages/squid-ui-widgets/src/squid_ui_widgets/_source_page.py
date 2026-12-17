@@ -8,10 +8,11 @@ from typing import TYPE_CHECKING, cast
 from squid_reactivity.operations import Failed, OperationExecution, OperationStatus, Pending
 from squid_ui import pages
 from squid_ui.authoring.adaptations import Truncated, Unbreakable
-from squid_ui.authoring.semantic import Action, Actions, Choice, LayoutNode, List, ListItem, Note, Paginated, Paragraph
+from squid_ui.authoring.semantic import Action, Actions, Choice, LayoutNode, List, ListItem, Note, Paragraph
 from squid_ui.chrome import Chrome
 from squid_ui.content.text import TextLike
-from squid_ui.factories import action, actions, note, paginated
+from squid_ui.factories import ChildLike, action, actions, note, paginated
+from squid_ui.factories._inputs import _children
 from squid_ui.interactions import ActionEvent, ChoiceEvent, PressHandler, SubmitEvent
 from squid_ui.layout import element_ref
 from squid_ui.planning.pagination.navigation import (
@@ -226,13 +227,23 @@ class BrowseControls[ItemT]:
         )
 
     def paginated[RenderTargetT: RenderTarget, ContextT](
-        self, *rows: LayoutNode[RenderTargetT, ContextT], key: str
-    ) -> Paginated[RenderTargetT, ContextT]:
+        self,
+        *rows: ChildLike[RenderTargetT, ContextT],
+        key: str,
+        empty: ChildLike[RenderTargetT, ContextT] = None,
+    ) -> LayoutNode[RenderTargetT, ContextT] | None:
         """Page rows you drew yourself, such as rows with their own buttons, like a Browser list.
 
         Each row stays whole. The navigation row shows the page position and follows the session.
+        Returns `empty` when the batch has no rows, and `None` until the first batch loads, when
+        `feedback()` shows progress.
         """
-        return paginated(*map(Unbreakable, rows), key=key, title="", page=self.continuation())
+        if self.loaded is None:
+            return None
+        children = _children(rows)
+        if not children:
+            return next(iter(_children((empty,), parameter="empty")), None)
+        return paginated(*map(Unbreakable, children), key=key, title="", page=self.continuation())
 
     def footer(self) -> tuple[Note, ...]:
         """Report counts only when the pagination policy and source support them."""

@@ -12,7 +12,7 @@ from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.discovery import build_entry
 from squid.bot.frame import ScreenFrame
 from squid.bot.page_source import PageSource
-from squid.bot.routes import AppNode, AppRequest, AppRoutes, ScreenUnavailable
+from squid.bot.routes import AppContent, AppNode, AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.collections.models import CollectionVisibility
@@ -117,39 +117,31 @@ class LibraryScreen(Screen[None, Any, RedstoneSquid]):
     def _close(self) -> None:
         self.opened = None
 
-    def _bookmarks(self) -> tuple[AppNode, ...]:
+    def _bookmarks(self) -> AppContent:
         controls = self.bookmarks.controls(key="bookmarks")
-        loaded = controls.loaded
-        builds: tuple[AppNode, ...] = ()
-        if loaded is not None:
-            builds = (
-                (controls.paginated(*map(build_entry, loaded.batch.items), key="bookmark-items"),)
-                if loaded.batch.items
-                else (ui.paragraph(tr(t"library-empty = No builds saved here yet.")),)
-            )
+        builds = controls.loaded.batch.items if controls.loaded is not None else ()
         return (
-            *builds,
+            controls.paginated(
+                *map(build_entry, builds),
+                key="bookmark-items",
+                empty=tr(t"library-empty = No builds saved here yet."),
+            ),
             *controls.feedback(),
-            *(
-                (
-                    ui.paginated(
-                        *(
-                            ui.action_row(
-                                ui.routed_action(
-                                    truncate_display_text(query, 75),
-                                    f"ui:/saved-search/{identifier}",
-                                    key=f"search-{identifier}",
-                                )
-                            )
-                            for identifier, query in self.searches
-                        ),
-                        title=tr(t"library-searches = Saved searches"),
-                        key="searches",
-                        page_size=4,
-                    ),
-                )
-                if self.searches
-                else ()
+            bool(self.searches)
+            and ui.paginated(
+                *(
+                    ui.action_row(
+                        ui.routed_action(
+                            truncate_display_text(query, 75),
+                            f"ui:/saved-search/{identifier}",
+                            key=f"search-{identifier}",
+                        )
+                    )
+                    for identifier, query in self.searches
+                ),
+                title=tr(t"library-searches = Saved searches"),
+                key="searches",
+                page_size=4,
             ),
         )
 
@@ -211,6 +203,11 @@ class SaveBuildScreen(Screen[None, Any, RedstoneSquid]):
         await app.collections.edit(item.id, item.revision, change)
         self.collections.refresh()
 
+    def _row(self, item: CollectionSummary) -> AppNode:
+        name = truncate_display_text(item.title, 64)
+        label = tr(t"library-remove = Remove from {name}") if item.entry_id else tr(t"library-add = Add to {name}")
+        return ui.action_row(ui.action(label, partial(self._toggle, item), key=f"collection-{item.id}"))
+
     async def _create(self, event: SubmitEvent[RedstoneSquid]) -> None:
         app = await _acting(event, self.account_id)
         await app.collections.create(_collection_settings(event, self.target))
@@ -219,12 +216,7 @@ class SaveBuildScreen(Screen[None, Any, RedstoneSquid]):
     @override
     def render(self) -> ScreenFrame[AppRequest]:
         controls = self.collections.controls(key="collections")
-        loaded = controls.loaded
-        rows: list[AppNode] = []
-        for item in loaded.batch.items if loaded is not None else ():
-            name = truncate_display_text(item.title, 64)
-            label = tr(t"library-remove = Remove from {name}") if item.entry_id else tr(t"library-add = Add to {name}")
-            rows.append(ui.action_row(ui.action(label, partial(self._toggle, item), key=f"collection-{item.id}")))
+        collections = controls.loaded.batch.items if controls.loaded is not None else ()
         build_id = self.target.id
         return ScreenFrame(
             title=tr(t"library-save = Save build #{build_id!s}"),
@@ -238,7 +230,7 @@ class SaveBuildScreen(Screen[None, Any, RedstoneSquid]):
                         key="bookmark",
                     )
                 ),
-                bool(rows) and controls.paginated(*rows, key="collection-items"),
+                controls.paginated(*map(self._row, collections), key="collection-items"),
                 *controls.feedback(),
             ),
             actions=(ui.form_trigger(_NEW_COLLECTION.title, _NEW_COLLECTION, key="new", on_submit=self._create),),
