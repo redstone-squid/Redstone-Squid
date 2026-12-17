@@ -138,7 +138,6 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
             nodes.append(
                 ui.bullets(
                     *(line for report in group.reports for line in self._full_report(report)),
-                    page_size=_SHOWN_REPORTS,
                     key=f"reports-{group.kind}-{group.build_id or group.record_id}",
                 )
             )

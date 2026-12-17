@@ -146,9 +146,7 @@ class LineageScreen(Screen[None, Any, RedstoneSquid]):
             else:
                 children.append(row)
         if children:
-            nodes.append(
-                ui.paginated(*children, key="variations", title=tr(t"lineage-variations = Variations"), page_size=3)
-            )
+            nodes.append(ui.paginated(*children, key="variations", title=tr(t"lineage-variations = Variations")))
         return tuple(nodes)
 
     async def _open(self, build_id: int, event: ui.ActionEvent[AppRequest]) -> None:

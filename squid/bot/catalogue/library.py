@@ -141,7 +141,6 @@ class LibraryScreen(Screen[None, Any, RedstoneSquid]):
                 ),
                 title=tr(t"library-searches = Saved searches"),
                 key="searches",
-                page_size=4,
             ),
         )
 
