@@ -101,6 +101,9 @@ Use `actions(..., overflow="wrap")` for more than one row or
 ## Emoji
 
 Text is CommonMark and rejects Discord's `-#`. Use `ui.note` for small print; it marks every line.
+Inside one block, such as a list entry, `ui.subtext` puts small lines under the main one.
+`ui.underline` marks words where bold already means something else. Targets without
+underline show italics.
 
 Show an outcome with `ui.status(text, tone=...)`, which adds its own marker. Inside a longer line,
 use `tone.status_marker`. Keep markers out of translated text.

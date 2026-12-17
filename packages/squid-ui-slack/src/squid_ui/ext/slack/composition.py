@@ -105,10 +105,11 @@ def _mrkdwn(nodes: tuple[tree.Node, ...]) -> str | None:
             children = _mrkdwn(node.children)
             if children is None:
                 return None
-            if node.kind in ("inline", "sequence"):
+            # mrkdwn has no underline or small text; underline falls back to italics.
+            if node.kind in ("inline", "sequence", "subtext"):
                 parts.append(children)
-            elif node.kind in ("strong", "em", "s"):
-                marker = {"strong": "*", "em": "_", "s": "~"}[node.kind]
+            elif node.kind in ("strong", "em", "u", "s"):
+                marker = {"strong": "*", "em": "_", "u": "_", "s": "~"}[node.kind]
                 parts.append(marker + children + marker)
             elif node.kind == "link":
                 url = dict(node.attrs).get("href", "")

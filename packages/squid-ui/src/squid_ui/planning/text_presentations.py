@@ -49,7 +49,7 @@ class UnsupportedText:
 
 
 _SHORTENABLE = frozenset(
-    {"text", "sequence", "inline", "strong", "em", "s", "code_inline", "softbreak", "hardbreak", "link"}
+    {"text", "sequence", "inline", "strong", "em", "u", "subtext", "s", "code_inline", "softbreak", "hardbreak", "link"}
 )
 _SUPPORTED = _SHORTENABLE | {"mention", "emoji", "timestamp", "discord_markup"}
 

@@ -66,6 +66,8 @@ _INLINE = frozenset(
         "sequence",
         "strong",
         "em",
+        "u",
+        "subtext",
         "s",
         "code_inline",
         "link",

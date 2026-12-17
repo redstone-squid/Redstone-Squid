@@ -12,7 +12,10 @@ from squid_i18n import (
     md,
     resolve_text,
     source_text,
+    strong,
+    subtext,
     tr,
+    underline,
 )
 
 
@@ -54,3 +57,9 @@ def test_authored_subtext_is_rejected_but_interpolated_text_is_not() -> None:
         md("Saved.\n-# Reopen later.").resolve()
     reply = "-# a reader's message"
     assert md(t"{reply}").resolve() == reply
+
+
+def test_underline_and_subtext_render_for_discord_and_fall_back_in_commonmark() -> None:
+    value = strong(Text("Small ") + underline("2x2") + " Door") + " " + subtext("3x4\nBy " + underline("Ann")) + " more"
+    assert discord_text(resolve_text(value, NEUTRAL)) == "**Small __2x2__ Door**\n-# 3x4\n-# By __Ann__\nmore"
+    assert source_text(value, format="markdown") == "**Small *2x2* Door** 3x4\nBy *Ann* more"

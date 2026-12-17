@@ -23,9 +23,11 @@ from squid_i18n.text import (
     resolve_text,
     source_text,
     strong,
+    subtext,
     text_link,
     timestamp_text,
     tr,
+    underline,
 )
 
 __all__ = [
@@ -57,7 +59,9 @@ __all__ = [
     "resolve_text",
     "source_text",
     "strong",
+    "subtext",
     "text_link",
     "timestamp_text",
     "tr",
+    "underline",
 ]

@@ -107,7 +107,7 @@ class _Markdown:
 
 @dataclass(frozen=True, slots=True)
 class _Style:
-    style: Literal["strong", "em"]
+    style: Literal["strong", "em", "u", "subtext"]
     child: Text
 
 
@@ -451,6 +451,11 @@ def md(value: str | Template, /, **values: object) -> Text:
     return Text._from_parts((_Markdown(tuple(parts)),))
 
 
+_STYLE_TAGS = {"strong": "strong", "em": "em", "u": "u", "subtext": "small"}
+# Subtext has no inline delimiter; Markdown output marks its lines instead.
+_STYLE_MARKUP = {"strong": "**", "em": "*", "u": "__", "subtext": ""}
+
+
 def resolve_text(value: TextLike, localization: Localization) -> _Document:
     """Translate and parse ``value`` into a document for ``localization``."""
     value = Text(value)
@@ -477,8 +482,8 @@ def resolve_text(value: TextLike, localization: Localization) -> _Document:
                     tree.Node(
                         part.style,
                         children=resolve_text(part.child, localization).nodes,
-                        tag=part.style,
-                        markup="**" if part.style == "strong" else "*",
+                        tag=_STYLE_TAGS[part.style],
+                        markup=_STYLE_MARKUP[part.style],
                     )
                 )
             case _Link():
@@ -550,6 +555,20 @@ def strong(value: TextLike) -> Text:
 def emphasis(value: TextLike) -> Text:
     """Apply emphasis without interpreting the child as Markdown."""
     return Text._from_parts((_Style("em", Text(value)),))
+
+
+def underline(value: TextLike) -> Text:
+    """Underline the child where the target can; others show it in italics."""
+    return Text._from_parts((_Style("u", Text(value)),))
+
+
+def subtext(value: TextLike) -> Text:
+    """Show the child as small text on lines of its own.
+
+    Unlike `ui.note`, this works inside a single block such as a list entry. On Discord
+    each of its lines starts with `-# `; text before or after it moves to its own line.
+    """
+    return Text._from_parts((_Style("subtext", Text(value)),))
 
 
 def inline_code(value: TextLike) -> Text:

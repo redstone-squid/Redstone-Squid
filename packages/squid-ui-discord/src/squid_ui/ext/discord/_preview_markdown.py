@@ -22,24 +22,34 @@ def _flatten_spoilers(tokens: Sequence[Token]) -> list[Token]:
     return parts
 
 
-def _spoiler(state: StateInline, silent: bool) -> bool:
+def _delimited(state: StateInline, silent: bool, marker: str, kind: str) -> bool:
+    """Parse `marker`-delimited inline content into one `kind` token holding its children."""
     start = state.pos
-    if not state.src.startswith("||", start):
+    if not state.src.startswith(marker, start):
         return False
-    state.pos += 2
+    state.pos += len(marker)
     # Let the inline parser skip escapes and code spans while looking for the closer.
     while state.pos < state.posMax:
-        if state.src.startswith("||", state.pos):
+        if state.src.startswith(marker, state.pos):
             end = state.pos
             if not silent:
-                token = state.push("spoiler", "", 0)
-                children = state.md.parseInline(state.src[start + 2 : end], state.env)[0].children
-                token.children = _flatten_spoilers(children or ())
-            state.pos = end + 2
+                token = state.push(kind, "", 0)
+                children = state.md.parseInline(state.src[start + len(marker) : end], state.env)[0].children or []
+                token.children = _flatten_spoilers(children) if kind == "spoiler" else children
+            state.pos = end + len(marker)
             return True
         state.md.inline.skipToken(state)
     state.pos = start
     return False
+
+
+def _spoiler(state: StateInline, silent: bool) -> bool:
+    return _delimited(state, silent, "||", "spoiler")
+
+
+def _underline(state: StateInline, silent: bool) -> bool:
+    # Discord reads a doubled underscore as underline, where CommonMark reads bold.
+    return _delimited(state, silent, "__", "underline")
 
 
 def _subtext(state: StateBlock, start: int, end: int, silent: bool) -> bool:
@@ -62,6 +72,7 @@ def _parser() -> MarkdownIt:
     parser = MarkdownIt("js-default", {"html": False, "linkify": False})
     parser.inline.add_terminator_char("|")
     parser.inline.ruler.before("text", "spoiler", _spoiler)
+    parser.inline.ruler.before("emphasis", "underline", _underline)
     parser.block.ruler.before("paragraph", "subtext", _subtext, {"alt": ["paragraph"]})
     return parser
 
@@ -95,6 +106,8 @@ class DiscordMarkdownHtml(MarkdownHtml):
                 return "</p>"
             case "spoiler":
                 return self._conceal(self.children(token))
+            case "underline":
+                return f"<u>{self.children(token)}</u>"
             case _:
                 return super().token(token)
 

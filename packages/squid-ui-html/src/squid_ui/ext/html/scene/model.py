@@ -32,6 +32,7 @@ class HtmlTag(StrEnum):
     SMALL = "small"
     STRONG = "strong"
     EM = "em"
+    U = "u"
     S = "s"
     SPAN = "span"
     DIV = "div"

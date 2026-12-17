@@ -148,6 +148,11 @@ def valid_link(destination: str) -> bool:
 def _destination_nodes(nodes: Sequence[Node], discord: bool, escape: Callable[[str], str] | None) -> tuple[Node, ...]:
     result: list[Node] = []
     for node in nodes:
+        if not discord and node.kind == "u":
+            # CommonMark has no underline. Emphasis keeps it visible, even inside bold.
+            node = replace(node, kind="em", tag="em", markup="*")
+        elif not discord and node.kind == "subtext":
+            node = Node("sequence", children=node.children)
         if node.kind == "image":
             # mdformat's image renderer drops code spans and hard breaks,
             # and leaves literal brackets unescaped. An image is a link
@@ -198,6 +203,8 @@ def tokens(nodes: Sequence[Node]) -> list[Token]:
         container = node.kind in {
             "strong",
             "em",
+            "u",
+            "subtext",
             "s",
             "link",
             "paragraph",
@@ -265,6 +272,7 @@ def _markdown(nodes: tuple[Node, ...], escaped: bool) -> str:
     while prefix in repr(nodes):
         prefix += "X"
     raw: dict[str, str] = {}
+    subtext_line, subtext_end = prefix + "SubtextLine", prefix + "SubtextEnd"
 
     def protect_raw(items: Sequence[Token]) -> None:
         for token in items:
@@ -293,13 +301,18 @@ def _markdown(nodes: tuple[Node, ...], escaped: bool) -> str:
         mark = "~~" if node.type == "s" else node.markup
         return f"{left}{mark}{body}{mark}{right}"
 
+    def render_subtext(node: RenderTreeNode, context: RenderContext) -> str:
+        lines = render_children(node, context).split("\n")
+        return "\n".join(subtext_line + line if line.strip() else line for line in lines) + subtext_end
+
     def render_literal(node: RenderTreeNode, context: RenderContext) -> str:
         return node.content
 
     protect_raw(stream)
     # Our parser enables strikethrough and tables. The full GFM plugin
     # treats an ordinary link labelled [x] as a task-list checkbox.
-    renderers = dict.fromkeys(("em", "strong", "s"), render_style)
+    renderers = dict.fromkeys(("em", "strong", "u", "s"), render_style)
+    renderers["subtext"] = render_subtext
     if escaped:
         renderers.update(text=render_literal, paragraph=render_children)
     plugin = SimpleNamespace(
@@ -307,6 +320,11 @@ def _markdown(nodes: tuple[Node, ...], escaped: bool) -> str:
     )
     plugins = [plugin, PARSER_EXTENSIONS["tables"]]
     rendered = MDRenderer().render(stream, {"parser_extension": plugins}, {}, finalize=False)
+    if subtext_end in rendered:
+        # Discord subtext marks a whole line, so give subtext lines of their own.
+        rendered = re.sub(f"[ \t]*(\n?){subtext_line}", lambda m: "\n-# " if m.start() or m[1] else "-# ", rendered)
+        rendered = re.sub(f"{subtext_end}[ \t]*+(?!\n|$)", "\n", rendered)
+        rendered = re.sub(f"{subtext_end}[ \t]*", "", rendered)
     if raw:
         return re.sub("|".join(map(re.escape, raw)), lambda match: raw[match[0]], rendered)
     return rendered

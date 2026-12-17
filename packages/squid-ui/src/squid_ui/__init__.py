@@ -60,8 +60,10 @@ from squid_ui.content.text import (
     mention,
     plain,
     strong,
+    subtext,
     text_link,
     tr,
+    underline,
 )
 from squid_ui.context_keys import ContextKey, ExtensionPoint
 from squid_ui.errors import (
@@ -341,6 +343,7 @@ __all__ = [
     "state",
     "status",
     "strong",
+    "subtext",
     "table",
     "table_row",
     "temporal",
@@ -350,6 +353,7 @@ __all__ = [
     "timestamp",
     "toggle",
     "tr",
+    "underline",
     "use",
     "zoned_timestamp",
 ]
