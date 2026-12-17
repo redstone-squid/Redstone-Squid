@@ -4,7 +4,7 @@ The host authorizes access before opening a dashboard. Labels remain untranslate
 because the panels primarily display Python identifiers and diagnostic event codes.
 """
 
-from collections.abc import Awaitable, Callable, Hashable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from enum import StrEnum
 from typing import override
 
@@ -25,14 +25,11 @@ from squid_ui.ext.discord.devtools.presentation import (
     dump,
     dump_lines,
     durable_summary,
-    duration_text,
     event_summary,
-    expiry,
     flags,
     members,
     operational_attachment,
     plan_text,
-    preparation,
     presentation_state,
     profile_summary,
     reactivity,
@@ -49,15 +46,8 @@ from squid_ui.ext.discord.devtools.runtime import (
     DurableRecordInspection,
     OperationalSnapshot,
 )
-from squid_ui.ext.discord.messages.contracts import MessageRootSnapshot
 from squid_ui.ext.discord.queries import query
 from squid_ui.selectors import SelectorSyntaxError
-
-SESSION_SECONDS = 300
-"""Short-lived on purpose: an inspector left open is one more message root in its own list."""
-
-_SELECT_LIMIT = 25
-"""Discord's option cap. The list itself pages; the picker offers the newest of them."""
 
 
 class DevToolsSection(StrEnum):
@@ -71,182 +61,6 @@ class DevToolsSection(StrEnum):
     QUEUES = "queues"
     PROFILE = "profile"
     PERSISTENCE = "persistence"
-
-
-class MessageRootInspector(ui.Component):
-    """Inspect current roots and one selected root, rereading process state each render.
-
-    The Refresh action invalidates the panel so finished roots disappear on its next render.
-    """
-
-    focus: str | None = ui.state(None)
-    revision: int = ui.state(0)
-    """Bumped by Refresh. A handler that changes nothing leaves the message root clean and the
-    message stale, so re-reading the world has to be a state change like any other."""
-
-    own_id: str | None = ui.state(None)
-    """This panel's own message root id, set by the cog once the message root exists — it is in the list
-    like everything else, and unlabelled it reads as a mystery session."""
-
-    def __init__(self, *, focus: str | None = None, manager: squid_ui.ext.discord.SessionManager | None = None) -> None:
-        self.focus = focus
-        self._manager = manager
-
-    @override
-    def render(self) -> Sequence[ui.LayoutNode]:
-        # Both are explicit invalidation tokens for process state that is not itself
-        # reactive. Observe them even when an empty manager makes their usual branches
-        # unreachable, otherwise a cached empty list cannot be refreshed.
-        _ = self.revision, self.own_id
-        message_roots = squid_ui.ext.discord.live.message_roots()
-        if self.focus is not None:
-            target = squid_ui.ext.discord.live.find(self.focus)
-            if target is not None:
-                return self._detail(target.snapshot(), target)
-        return self._list(message_roots)
-
-    # --- List ---------------------------------------------------------------------------
-
-    def _list(self, message_roots: Sequence[squid_ui.ext.discord.MessageRoot]) -> Sequence[ui.LayoutNode]:
-        # Newest first: the session someone is asking about is almost always the one they
-        # just opened.
-        snapshots = sorted(
-            (message_root.snapshot() for message_root in message_roots), key=lambda snapshot: snapshot.age
-        )
-        missing = self.focus is not None
-        body: ui.LayoutNode
-        if snapshots:
-            body = ui.bullets(*(self._row(snapshot) for snapshot in snapshots), key="roots", page_size=8)
-        else:
-            body = ui.paragraph("Nothing is mounted. Open a panel and run this again.")
-
-        nodes: list[ui.LayoutNode] = [ui.section(body, title=ui.heading(f"Message roots — {len(snapshots)}"))]
-        if missing:
-            nodes.insert(0, ui.status(ui.md(t"MessageRoot `{self.focus}` is no longer live."), tone=ui.Tone.WARNING))
-        if snapshots:
-            nodes.append(
-                ui.choices(
-                    *(
-                        ui.choice(
-                            f"{snapshot.id} — {snapshot.component.rsplit('.', 1)[-1]}",
-                            key=snapshot.id,
-                            description=f"gen {snapshot.generation} · idle {duration_text(snapshot.idle)} · {expiry(snapshot)}",
-                        )
-                        for snapshot in snapshots[:_SELECT_LIMIT]
-                    ),
-                    key="open",
-                    on_change=self._open,
-                )
-            )
-        nodes.append(self._controls(back=False))
-        return nodes
-
-    def _row(self, snapshot: MessageRootSnapshot) -> ui.TextLike:
-        mine = ui.md(" *(this panel)*") if snapshot.id == self.own_id else ""
-        key = self._session_key(snapshot.id)
-        session = "" if key is None else ui.md(t" · session `{key!r}`")
-        location = (
-            "" if snapshot.address is None else ui.text.Text(t" · {ui.text_link('jump', snapshot.address.jump_url)}")
-        )
-        return ui.md(
-            t"`{snapshot.id}` **{snapshot.component.rsplit('.', 1)[-1]}**{mine}\n"
-            t"gen {snapshot.generation} · {flags(snapshot)} · age {duration_text(snapshot.age)}"
-            t" · idle {duration_text(snapshot.idle)} · {expiry(snapshot)}{session}{location}"
-        )
-
-    def _session_key(self, message_root_id: str) -> Hashable | None:
-        if self._manager is None:
-            return None
-        return next(
-            (
-                session.key
-                for session in self._manager.active()
-                if any(message_root.id == message_root_id for message_root in session.message_roots)
-            ),
-            None,
-        )
-
-    # --- Detail -------------------------------------------------------------------------
-
-    def _detail(
-        self, snapshot: MessageRootSnapshot, message_root: squid_ui.ext.discord.MessageRoot
-    ) -> Sequence[ui.LayoutNode]:
-        children: list[ui.LayoutNode] = [ui.bullets(*root_summary(snapshot), key="summary")]
-        if snapshot.handler_keys:
-            children.append(
-                ui.section(
-                    ui.note(f"generation {snapshot.generation}"),
-                    ui.code("\n".join(snapshot.handler_keys)),
-                    title=ui.heading("Handlers"),
-                )
-            )
-        children.extend(self._plan_section(snapshot))
-        children.append(ui.section(ui.code(dump_lines(preparation(message_root))), title=ui.heading("Preparation")))
-        children.append(
-            ui.section(
-                ui.note("declared fields; collaborators omitted"),
-                ui.code(dump(component_state(message_root))),
-                title=ui.heading("Component state"),
-            )
-        )
-        children.append(
-            ui.section(
-                ui.note("cell versions and what each computed last read"),
-                ui.code(dump_lines(reactivity(message_root))),
-                title=ui.heading("Reactivity"),
-            )
-        )
-        children.append(
-            ui.section(
-                ui.note("cursors, node values, declared cells"),
-                ui.code(dump(presentation_state(message_root.presentation))),
-                title=ui.heading("Presentation"),
-            )
-        )
-        return [
-            ui.section(*children, title=ui.heading(f"MessageRoot {snapshot.id}")),
-            self._controls(back=True),
-        ]
-
-    def _plan_section(self, snapshot: MessageRootSnapshot) -> Iterable[ui.LayoutNode]:
-        if snapshot.report is None or snapshot.metrics is None:
-            yield ui.section(ui.note("nothing has been committed yet"), title=ui.heading("Plan"))
-            return
-        metrics = snapshot.metrics
-        yield ui.section(
-            ui.note(
-                f"{metrics.work_used} work units · {metrics.target_evaluations} target evaluations · "
-                f"cache {'hit' if metrics.cache_hit else 'miss'}"
-            ),
-            ui.code(plan_text(snapshot)),
-            title=ui.heading("Plan"),
-        )
-
-    # --- Controls -----------------------------------------------------------------------
-
-    def _controls(self, *, back: bool) -> ui.semantic.Actions:
-        controls: list[ui.semantic.Action] = []
-        if back:
-            controls.append(ui.action("Back", self._back, key="back"))
-        controls.extend(
-            (
-                ui.action("Refresh", self._refresh, key="refresh", emphasis=ui.semantic.Emphasis.SUBTLE),
-                ui.action("Close", self._close, key="close", emphasis=ui.semantic.Emphasis.SUBTLE),
-            )
-        )
-        return ui.actions(*controls, key="controls", overflow="menu")
-
-    async def _open(self, event: ui.ChoiceEvent) -> None:
-        self.focus = event.selected[0]
-
-    async def _back(self, event: ui.ActionEvent) -> None:
-        self.focus = None
-
-    async def _refresh(self, event: ui.ActionEvent) -> None:
-        self.revision += 1
-
-    async def _close(self, event: ui.ActionEvent) -> None:
-        event.finish_on_success()
 
 
 class OperationalInspector(ui.Component):
@@ -743,12 +557,7 @@ class OperationalInspector(ui.Component):
         controls: list[ui.semantic.Action] = []
         if back:
             controls.append(ui.action("Back", self._back, key="back"))
-        controls.extend(
-            (
-                ui.action("Refresh", self._refresh, key="refresh", emphasis=ui.semantic.Emphasis.SUBTLE),
-                ui.action("Close", self._close, key="close", emphasis=ui.semantic.Emphasis.SUBTLE),
-            )
-        )
+        controls.append(ui.action("Refresh", self._refresh, key="refresh", emphasis=ui.semantic.Emphasis.SUBTLE))
         return ui.actions(*controls, key="controls", overflow="menu")
 
     async def _select_section(self, event: ui.ChoiceEvent) -> None:
@@ -901,6 +710,3 @@ class OperationalInspector(ui.Component):
         if self.section == DevToolsSection.PERSISTENCE and self._devtools_runtime.durable is not None:
             await self.persistence_records.reload()
         self.revision += 1
-
-    async def _close(self, event: ui.ActionEvent) -> None:
-        event.finish_on_success()

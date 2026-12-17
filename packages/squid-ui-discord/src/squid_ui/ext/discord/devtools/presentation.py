@@ -161,22 +161,6 @@ def plan_text(snapshot: MessageRootSnapshot) -> str:
     return "\n".join(lines)
 
 
-def metrics_text(snapshot: MessageRootSnapshot) -> str:
-    """Render the planner work and cache disposition retained by a message root."""
-    metrics = snapshot.metrics
-    if metrics is None:
-        return "Nothing has been committed yet, so this message root has no planner metrics."
-    return "\n".join(
-        (
-            f"work_used: {metrics.work_used}",
-            f"target_evaluations: {metrics.target_evaluations}",
-            f"generated_states: {metrics.generated_states}",
-            f"reuse: {metrics.reuse.value}",
-            f"cache: {'hit' if metrics.cache_hit else 'miss'}",
-        )
-    )
-
-
 def root_summary(snapshot: MessageRootSnapshot) -> list[ui.TextLike]:
     entries: list[ui.TextLike] = [
         ui.md(t"**Component**\n`{snapshot.component}`"),
