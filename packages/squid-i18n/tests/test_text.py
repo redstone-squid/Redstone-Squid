@@ -47,3 +47,10 @@ def test_markdown_template_formats_bound_code_without_parsing_its_delimiters() -
     path = "a`b **literal**"
     value = md(t"**Path:** `{path}`")
     assert discord_text(resolve_text(value, NEUTRAL)) == "**Path:** `` a`b **literal** ``"
+
+
+def test_authored_subtext_is_rejected_but_interpolated_text_is_not() -> None:
+    with pytest.raises(ValueError, match="subtext"):
+        md("Saved.\n-# Reopen later.").resolve()
+    reply = "-# a reader's message"
+    assert md(t"{reply}").resolve() == reply

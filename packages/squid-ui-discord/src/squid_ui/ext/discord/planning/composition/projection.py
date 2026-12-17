@@ -37,7 +37,8 @@ def discord_text(payload: TextRealization, escape: Callable[[str], str] | None =
     if payload.role == "heading":
         return "#" * payload.level + " " + content
     if payload.role == "note":
-        return "-# " + content
+        # Discord subtext covers one line, so mark each line. A marker alone would print.
+        return "\n".join("-# " + line if line.strip() else line for line in content.splitlines())
     if payload.role == "quote":
         return "\n".join("> " + line for line in content.splitlines())
     return content

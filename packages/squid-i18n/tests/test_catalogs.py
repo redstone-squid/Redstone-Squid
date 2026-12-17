@@ -31,6 +31,8 @@ def test_conflicting_duplicate_is_rejected() -> None:
         "hello = { INVALID($name) }",
         'hello = { NUMBER($name, style: "percent") }',
         "hello = first\nhello = second",
+        "hello = -# { $name }",
+        "hello =\n    { $name ->\n       *[other] Hi\n        -# small\n    }",
     ],
 )
 def test_invalid_translation_is_rejected(translation: str) -> None:

@@ -14,6 +14,8 @@ from mdformat.renderer import MDRenderer, RenderContext, RenderTreeNode
 
 # Rule configuration is fixed. Each parse owns its tokens and environment.
 _MARKDOWN = MarkdownIt("commonmark", {"html": False}).enable(["strikethrough", "table"])
+# Discord subtext is not CommonMark, so an authored marker would print escaped.
+_SUBTEXT = re.compile(r"^[ \t]*-#", re.MULTILINE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,6 +58,9 @@ def _parse(parts: tuple[str | Node, ...]) -> tuple[Node, ...]:
             marker = f"{prefix}{len(slots)}End"
             slots[marker] = part
             source.append(marker)
+    if _SUBTEXT.search("".join(source)):
+        msg = "Markdown has no Discord subtext (-#). Put small print in a note instead"
+        raise ValueError(msg)
     pattern = re.compile("(" + "|".join(map(re.escape, slots)) + ")") if slots else None
 
     def substitute(content: str) -> tuple[Node, ...]:

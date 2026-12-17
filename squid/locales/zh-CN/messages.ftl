@@ -676,10 +676,10 @@ bot-settings-view-that-role-selection-is-invalid = 此角色选择无效。
 bot-settings-view-vote-weight-for = 投票重量{ $role_name }
 bot-settings-view-voting = 表决
 bot-settings-view-voting-2 = 表决——{ $kind_label }
-bot-starboard-render-no-text-content = -# (没有文本内容)
+bot-starboard-render-no-text-content = *(没有文本内容)*
 bot-starboard-render-original-message = 原始消息内容
 bot-starboard-render-reactions = { " " }({ $count }反应).
-bot-starboard-render-replying-to-message = -# 回复消息`{ $message_id }`
+bot-starboard-render-replying-to-message = 回复消息`{ $message_id }`
 bot-starboard-screen-boards = 董事会
 bot-starboard-screen-channel = 频道
 bot-starboard-screen-create = 创建
@@ -1487,10 +1487,6 @@ draft-editor-size-help = 宽x 高度x 深度以区块表示。 使用您不知�
 draft-editor-status-creating = 创建您的构建。这通常需要一分钟;此消息完成后会更新。
 draft-editor-status-done = 您的作品被保存为**#{ $build_id }**现在等待审查，您仍然可以在等待时编辑它。
 draft-editor-status-done-unknown = 您的作品被节省了，现在等待审查。
-draft-editor-status-editing =
-    你的答案会随时保存。
-    -# 在 { $expires } 前可用 { $drafts } 重新打开此草稿。
-draft-editor-status-editing-kept = 你的答案会保存下来的
 draft-editor-status-expired = 此草稿在提交前已过期。用 { $submit } 开始新的草稿；你的答案列在下方以供参考。
 draft-editor-status-needs-changes = **您的草稿需要修改。**在重新提交前审查以下问题。
 draft-editor-status-waiting = \\**提交。 等待您的文件完成处理。**提交文件一旦准备好，便继续提交。 编辑答案或文件需要重新提交。
@@ -2276,7 +2272,7 @@ runtime-settings-schema =
     JSON 值结构（默认值仅供参考）：
     { $schema_json }
 runtime-settings-unknown = 未知的运行设置。运行 /runtime-settings 可列出可用名称。
-schematic-block-count-disclaimer = -#读 by{ $analyzer }. 块数不是门规则累积卷。
+schematic-block-count-disclaimer = 由 { $analyzer } 读取。方块数不是门规则中的累计体积。
 schematic-build-measured-size =
     ### 建筑图{ $id }
     { "*" }*测量大小**:{ $size }(范围卷{ $volume }).

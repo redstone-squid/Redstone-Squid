@@ -100,7 +100,7 @@ Use `actions(..., overflow="wrap")` for more than one row or
 
 ## Emoji
 
-Text is CommonMark, so Discord's `-#` prints literally. Use `ui.note` for small print.
+Text is CommonMark and rejects Discord's `-#`. Use `ui.note` for small print; it marks every line.
 
 Show an outcome with `ui.status(text, tone=...)`, which adds its own marker. Inside a longer line,
 use `tone.status_marker`. Keep markers out of translated text.

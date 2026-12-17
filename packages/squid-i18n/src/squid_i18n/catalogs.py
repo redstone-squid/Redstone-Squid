@@ -280,6 +280,23 @@ class _Dependencies(Visitor):
             raise CatalogError(msg) from error
 
 
+def _starts_subtext(pattern: ast.Pattern, *, at_line_start: bool = True) -> bool:
+    """Whether a line of the pattern's text, or of a variant's, starts with Discord's -# marker."""
+    for element in pattern.elements:
+        if isinstance(element, ast.TextElement):
+            lines = element.value.split("\n")
+            if any(line.lstrip(" \t").startswith("-#") for line in lines[0 if at_line_start else 1 :]):
+                return True
+            at_line_start = element.value.endswith("\n")
+            continue
+        if isinstance(element.expression, ast.SelectExpression) and any(
+            _starts_subtext(variant.value, at_line_start=at_line_start) for variant in element.expression.variants
+        ):
+            return True
+        at_line_start = False
+    return False
+
+
 def validate(locale: str, resources: tuple[str, ...], declarations: Iterable[Declaration]) -> None:
     """Reject syntax, reference, cycle, function and external-variable errors."""
     compile_catalog(locale, resources)
@@ -293,6 +310,9 @@ def validate(locale: str, resources: tuple[str, ...], declarations: Iterable[Dec
             for name, pattern in patterns:
                 if pattern is None:
                     continue
+                if _starts_subtext(pattern):
+                    msg = f"{name}: Discord subtext (-#) prints literally. Put small print in a note"
+                    raise CatalogError(msg)
                 dependency = _Dependencies(name)
                 dependency.visit(pattern)
                 dependencies[name] = dependency
