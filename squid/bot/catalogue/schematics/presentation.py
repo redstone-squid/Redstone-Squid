@@ -74,7 +74,7 @@ def _describe(stored: StoredSchematic, *, render_skip: RenderSkipReason | None =
     analyzer = stored.analysis.analyzer_version
     lines.append(
         md_tr(
-            t"schematic-block-count-disclaimer = -# Read by {analyzer}. Block count is not "
+            t"schematic-block-count-disclaimer = Read by {analyzer}. Block count is not "
             t"the Door Rules cumulative volume.",
         )
     )

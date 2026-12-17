@@ -25,7 +25,7 @@ def message_preview(
         body_node = ui.paragraph(body).truncate()
         children.append(ui.cluster(body_node, ui.figure(avatar_url)).unbreakable() if avatar_url else body_node)
     if reply is not None:
-        children.append(ui.paragraph(reply).truncate())
+        children.append(ui.note(reply).truncate())
     if media:
         children.append(ui.media(*media[:10], key="preview-attachments", display=ui.semantic.MediaDisplay.COLLECTION))
     if jump_url is not None:

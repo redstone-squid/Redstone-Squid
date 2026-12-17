@@ -24,11 +24,11 @@ def starboard_layout(
     if config.ping_author:
         heading = md(t"{mention(message.author.id)} · **{author_name}**")
     # The source message is already Discord markup, so it is copied as written.
-    content = discord_markup(message.content) or md_tr(t"bot-starboard-render-no-text-content = -# (no text content)")
+    content = discord_markup(message.content) or md_tr(t"bot-starboard-render-no-text-content = *(no text content)*")
     reply = None
     if config.replied_to and message.reference is not None and message.reference.message_id is not None:
         message_id = message.reference.message_id
-        reply = md_tr(t"bot-starboard-render-replying-to-message = -# Replying to message `{message_id!s}`")
+        reply = md_tr(t"bot-starboard-render-replying-to-message = Replying to message `{message_id!s}`")
     preview = message_preview(
         author=heading,
         avatar_url=avatar_url,

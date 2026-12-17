@@ -868,13 +868,13 @@ bot-settings-view-voting = Voting
 
 bot-settings-view-voting-2 = Voting — { $kind_label }
 
-bot-starboard-render-no-text-content = -# (no text content)
+bot-starboard-render-no-text-content = *(no text content)*
 
 bot-starboard-render-original-message = Original message
 
 bot-starboard-render-reactions = { " " }({ $count } reactions)
 
-bot-starboard-render-replying-to-message = -# Replying to message `{ $message_id }`
+bot-starboard-render-replying-to-message = Replying to message `{ $message_id }`
 
 bot-starboard-screen-boards = Boards
 
@@ -4827,7 +4827,7 @@ runtime-settings-schema =
 
 runtime-settings-unknown = Unknown runtime setting. Run runtime-settings to list available names.
 
-schematic-block-count-disclaimer = -# Read by { $analyzer }. Block count is not the Door Rules cumulative volume.
+schematic-block-count-disclaimer = Read by { $analyzer }. Block count is not the Door Rules cumulative volume.
 
 schematic-build-measured-size =
     ### Schematic for build { $id }
