@@ -1393,7 +1393,6 @@ submission-review-stale = 需要重新审核
 submission-reviewed-version = 审核版本 { $revision }
 submission-approve = 批准
 submission-reject = 拒绝
-submission-feedback = 拒绝原因（提交者可见）
 submission-edit-build = 编辑作品
 common-yes = 是
 common-no = 否

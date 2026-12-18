@@ -8,8 +8,9 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import { changeRows, factRows } from "./status";
+  import { changeRows, factRows, type SubmissionFailure } from "./status";
   import SubmissionStatus from "./SubmissionStatus.svelte";
+  import SubmissionConversation from "./SubmissionConversation.svelte";
   import SubmissionVote from "./SubmissionVote.svelte";
 
   /**
@@ -21,9 +22,10 @@
     title: string;
     detail: SubmissionView;
     vote: VoteSessionDetail | null;
+    failure?: SubmissionFailure;
     children?: Snippet;
   };
-  let { title, detail, vote, children }: Props = $props();
+  let { title, detail, vote, failure, children }: Props = $props();
   const submitted = $derived(factRows(detail.facts));
   const changes = $derived(changeRows(detail.changes ?? []));
 </script>
@@ -61,6 +63,7 @@
       {/if}
       {@render children?.()}
     </Layout>
-    <SubmissionVote {detail} {vote} />
+    <SubmissionVote {detail} {vote} failure={failure?.decision} />
+    <SubmissionConversation {detail} failure={failure?.conversation} />
   </Layout>
 </Layout>

@@ -1110,7 +1110,6 @@ async function routeRequest(request: Request): Promise<Response> {
       facts: { description: "A submitted relay" },
       reviewed_facts: {},
       review_revision: null,
-      feedback: "Missing timing evidence",
       can_approve: false,
       can_reject: false,
     });
@@ -1659,6 +1658,15 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
         can_approve: true,
         can_reject: true,
         build: { ...detail, status: "pending" },
+        reasons: [
+          { code: "other", uses: ["reject", "request_changes", "take_down"], fields: false },
+        ],
+        conversation: {
+          state: { awaiting: null, decision: null },
+          entries: [],
+          notes: true,
+          as_staff: true,
+        },
       } satisfies SubmissionView);
     }
     case "/v1/submissions/00000000-0000-4000-8000-000000000031/record-preview": {

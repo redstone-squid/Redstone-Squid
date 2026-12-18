@@ -1,23 +1,69 @@
 <script lang="ts">
   import ThumbsDown from "@lucide/svelte/icons/thumbs-down";
   import ThumbsUp from "@lucide/svelte/icons/thumbs-up";
-  import type { SubmissionDetail, VoteSessionDetail } from "@/generated/types.gen";
+  import type { SubmissionView, VoteSessionDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
+  import type { SubmissionFailure } from "./status";
+  import { decisionReasonGuidanceLabel, decisionReasonLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Heading from "@/ui/content/Heading.svelte";
   import Text from "@/ui/content/Text.svelte";
+  import Disclosure from "@/ui/data/Disclosure.svelte";
+  import Notice from "@/ui/feedback/Notice.svelte";
   import Progress from "@/ui/feedback/Progress.svelte";
+  import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
   import TextareaField from "@/ui/forms/TextareaField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
 
   /**
    * A submission's review, as far as the viewer may see it: the vote tallies, the ballot, and
-   * the approve and reject form. Renders nothing for a viewer with no part in the review. Both
-   * forms post to the current page, which handles them.
+   * the staff decision. Renders nothing for a viewer with no part in the review. The forms post
+   * to the current page, which handles them.
+   *
+   * Asking for changes and rejecting each open with the reasons that fit them. Only a new
+   * build can be sent back for changes.
    */
-  type Props = { detail: SubmissionDetail; vote: VoteSessionDetail | null };
-  let { detail, vote }: Props = $props();
+  type Decision = "request_changes" | "reject";
+  type Props = {
+    detail: SubmissionView;
+    vote: VoteSessionDetail | null;
+    /** Why the last decision was refused, with what was chosen so it is not lost. */
+    failure?: SubmissionFailure["decision"];
+  };
+  let { detail, vote, failure }: Props = $props();
+  const reasonsFor = (use: Decision) =>
+    (detail.reasons ?? [])
+      .filter((reason) => reason.uses.includes(use))
+      .map((reason) => ({
+        value: reason.code,
+        label: decisionReasonLabel(reason.code) ?? reason.code,
+        description: decisionReasonGuidanceLabel(reason.code),
+      }));
+  const decisions = $derived(
+    detail.can_reject === true
+      ? [
+          ...(detail.submission.kind === "new_build"
+            ? [
+                {
+                  value: "request_changes" as const,
+                  summary: m.submissionRequestChanges(),
+                  hint: m.submissionRequestChangesHint(),
+                  submit: m.submissionRequestChangesSubmit(),
+                  reasons: reasonsFor("request_changes"),
+                },
+              ]
+            : []),
+          {
+            value: "reject" as const,
+            summary: m.submissionDecideReject(),
+            hint: m.submissionRejectHint(),
+            submit: m.submissionDecideReject(),
+            reasons: reasonsFor("reject"),
+          },
+        ]
+      : [],
+  );
   const choices: Record<string, { label: () => string; icon: typeof ThumbsUp }> = {
     up: { label: m.submissionApprove, icon: ThumbsUp },
     down: { label: m.submissionReject, icon: ThumbsDown },
@@ -76,39 +122,59 @@
         </form>
       {/if}
       {#if deciding}
-        <form method="post">
-          <input type="hidden" name="revision" value={detail.review_revision} />
-          <Layout pattern="stack" gap="md">
-            <!-- Kept apart from the ballot above, whose buttons also approve and reject. -->
-            <Heading level={3} size="sm">{m.submissionDecideTitle()}</Heading>
-            {#if detail.submission.kind === "edit"}
-              <Text size="sm" tone="muted">{m.submissionDecideEditHint()}</Text>
-            {/if}
-            {#if detail.can_reject === true}
-              <TextareaField
-                label={m.submissionFeedback()}
-                name="feedback"
-                maxlength={2000}
-                rows={3}
-              />
-            {/if}
-            <!-- Not FormActions: its container query inside this narrow panel kept Chromium
-                 relaying out the page for seconds at phone widths. -->
-            <Layout pattern="cluster" gap="xs">
-              {#if detail.can_approve === true}
+        <Layout pattern="stack" gap="md">
+          <!-- Kept apart from the ballot above, whose buttons also approve and reject. -->
+          <Heading level={3} size="sm">{m.submissionDecideTitle()}</Heading>
+          {#if detail.submission.kind === "edit"}
+            <Text size="sm" tone="muted">{m.submissionDecideEditHint()}</Text>
+          {/if}
+          {#if failure}
+            <Notice tone="danger" role="alert">{failure.message}</Notice>
+          {/if}
+          {#if detail.can_approve === true}
+            <form method="post">
+              <input type="hidden" name="revision" value={detail.review_revision} />
+              <!-- Not FormActions: its container query inside this narrow panel kept Chromium
+                   relaying out the page for seconds at phone widths. -->
+              <Layout pattern="cluster" gap="xs">
                 <Button type="submit" name="decision" value="approve" variant="primary">
                   {m.submissionDecideApprove()}
                 </Button>
-              {/if}
-              {#if detail.can_reject === true}
-                <!-- The accent is red, so a danger button would read like the approve button. -->
-                <Button type="submit" name="decision" value="reject">
-                  {m.submissionDecideReject()}
-                </Button>
-              {/if}
-            </Layout>
-          </Layout>
-        </form>
+              </Layout>
+            </form>
+          {/if}
+          {#each decisions as decision (decision.value)}
+            <Disclosure summary={decision.summary} open={failure?.decision === decision.value}>
+              <form method="post">
+                <input type="hidden" name="revision" value={detail.review_revision} />
+                <Layout pattern="stack" gap="md">
+                  <ChoiceGroup
+                    type="checkbox"
+                    name="reasons"
+                    label={m.submissionReasons()}
+                    hint={decision.hint}
+                    options={decision.reasons}
+                    value={failure?.decision === decision.value ? failure.reasons : []}
+                  />
+                  <TextareaField
+                    label={m.submissionDecisionMessage()}
+                    hint={m.submissionDecisionMessageHint()}
+                    name="message"
+                    maxlength={2000}
+                    rows={3}
+                    value={failure?.decision === decision.value ? failure.text : ""}
+                  />
+                  <Layout pattern="cluster" gap="xs">
+                    <!-- The accent is red, so a danger button would read like the approve button. -->
+                    <Button type="submit" name="decision" value={decision.value}>
+                      {decision.submit}
+                    </Button>
+                  </Layout>
+                </Layout>
+              </form>
+            </Disclosure>
+          {/each}
+        </Layout>
       {/if}
     </Layout>
   </Section>

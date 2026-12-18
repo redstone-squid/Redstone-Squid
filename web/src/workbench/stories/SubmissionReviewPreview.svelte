@@ -2,6 +2,7 @@
   import * as m from "@/locales/messages.gen";
   import BuildDetail from "@/features/catalogue/BuildDetail.svelte";
   import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
+  import SubmissionConversation from "@/features/submissions/SubmissionConversation.svelte";
   import SubmissionEdit from "@/features/submissions/SubmissionEdit.svelte";
   import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
   import SubmissionStatus from "@/features/submissions/SubmissionStatus.svelte";
@@ -38,6 +39,7 @@
         {#snippet notice()}<SubmissionStatus detail={review.detail} />{/snippet}
         {#snippet records()}<SubmissionRecords preview={recordPreview} />{/snippet}
         <SubmissionVote detail={review.detail} vote={review.vote} />
+        <SubmissionConversation detail={review.detail} />
       </BuildDetail>
     {:else}
       <SubmissionReview

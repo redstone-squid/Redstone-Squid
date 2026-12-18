@@ -148,3 +148,7 @@ class TimelineEntry:
 class ConversationTimeline:
     state: ConversationState
     entries: tuple[TimelineEntry, ...]
+    notes: bool = False
+    """Whether the viewer reads and writes staff notes."""
+    as_staff: bool = False
+    """Whether the viewer writes as staff, and so may sign as Staff. A participant never does."""

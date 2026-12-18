@@ -25,6 +25,9 @@ const VALUE_TYPES: Record<string, string | null> = {
   record_state: null,
   search_field: null,
   search_field_description: null,
+  // Reason codes are plain strings in the contract.
+  decision_reason: null,
+  decision_reason_guidance: null,
 };
 
 /**

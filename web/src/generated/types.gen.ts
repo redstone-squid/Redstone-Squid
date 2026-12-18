@@ -1111,6 +1111,8 @@ export type ConversationState = {
 export type ConversationTimeline = {
     state: ConversationState;
     entries: Array<TimelineEntry>;
+    notes?: boolean;
+    as_staff?: boolean;
 };
 
 /**
@@ -4031,6 +4033,22 @@ export type ReasonChoice = {
 };
 
 /**
+ * ReasonOption
+ */
+export type ReasonOption = {
+    code: string;
+    uses: Array<ReasonUse>;
+    fields: boolean;
+};
+
+/**
+ * ReasonUse
+ *
+ * A decision that gives reasons.
+ */
+export type ReasonUse = 'request_changes' | 'reject' | 'take_down';
+
+/**
  * RecalculationMatchRequest
  */
 export type RecalculationMatchRequest = {
@@ -5566,6 +5584,7 @@ export type SubmissionView = {
     changes?: Array<SubmissionChange>;
     build?: BuildDetail | null;
     conversation?: ConversationTimeline | null;
+    reasons?: Array<ReasonOption>;
 };
 
 /**

@@ -65993,6 +65993,14 @@
               "$ref": "#/components/schemas/TimelineEntry"
             },
             "type": "array"
+          },
+          "notes": {
+            "type": "boolean",
+            "default": false
+          },
+          "as_staff": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
@@ -76962,6 +76970,39 @@
         ],
         "title": "ReasonChoice"
       },
+      "ReasonOption": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "uses": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonUse"
+            },
+            "type": "array"
+          },
+          "fields": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "fields",
+          "uses"
+        ],
+        "title": "ReasonOption"
+      },
+      "ReasonUse": {
+        "type": "string",
+        "enum": [
+          "request_changes",
+          "reject",
+          "take_down"
+        ],
+        "title": "ReasonUse",
+        "description": "A decision that gives reasons."
+      },
       "RecalculationMatchRequest": {
         "properties": {
           "build_id": {
@@ -82425,6 +82466,12 @@
                 "type": "null"
               }
             ]
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonOption"
+            },
+            "type": "array"
           }
         },
         "type": "object",

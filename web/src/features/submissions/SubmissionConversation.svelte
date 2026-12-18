@@ -1,0 +1,167 @@
+<script lang="ts">
+  import type { SubmissionView, TimelineEntry } from "@/generated/types.gen";
+  import * as m from "@/locales/messages.gen";
+  import type { SubmissionFailure } from "./status";
+  import { decisionReasonGuidanceLabel, decisionReasonLabel } from "@/locales/vocabulary.gen";
+  import Button from "@/ui/actions/Button.svelte";
+  import BulletList from "@/ui/content/BulletList.svelte";
+  import Text from "@/ui/content/Text.svelte";
+  import Timeline from "@/ui/data/Timeline.svelte";
+  import Badge from "@/ui/feedback/Badge.svelte";
+  import Notice from "@/ui/feedback/Notice.svelte";
+  import CheckField from "@/ui/forms/CheckField.svelte";
+  import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
+  import TextareaField from "@/ui/forms/TextareaField.svelte";
+  import Layout from "@/ui/layout/Layout.svelte";
+  import Section from "@/ui/patterns/Section.svelte";
+
+  /**
+   * A submission's conversation between staff and its maintainers: decisions with their
+   * reasons, messages, and for staff their notes, then a box to write the next one. Renders
+   * nothing for a viewer who may not take part. The form posts to the current page.
+   *
+   * Staff start on a note, which never leaves staff, so a reply to the submitter is a choice.
+   */
+  type Props = {
+    detail: SubmissionView;
+    /** Why the last message was refused, with its text so it is not lost. */
+    failure?: SubmissionFailure["conversation"];
+  };
+  let { detail, failure }: Props = $props();
+  const conversation = $derived(detail.conversation);
+  const byId = $derived(new Map(conversation?.entries.map((entry) => [entry.id, entry])));
+
+  function who(entry: TimelineEntry): string {
+    if (entry.author?.name != null) return entry.author.name;
+    if (entry.from_staff) return m.conversationStaff();
+    return entry.author === null ? m.conversationSquid() : m.conversationSomeone();
+  }
+
+  function title(entry: TimelineEntry): string {
+    const author = who(entry);
+    switch (entry.event) {
+      case "approved": {
+        return m.conversationApproved({ author });
+      }
+      case "rejected": {
+        return m.conversationRejected({ author });
+      }
+      case "changes_requested": {
+        return m.conversationChangesRequested({ author });
+      }
+      case "resubmitted": {
+        return m.conversationResubmitted();
+      }
+      case "reopened": {
+        return m.conversationReopened({ author });
+      }
+      case null: {
+        return entry.kind === "note" ? m.conversationNote({ author }) : author;
+      }
+    }
+  }
+
+  const tones = {
+    approved: "success",
+    rejected: "danger",
+    changes_requested: "warning",
+    resubmitted: "accent",
+    reopened: "accent",
+  } as const;
+
+  const items = $derived(
+    (conversation?.entries ?? []).map((entry) => ({
+      id: entry.id,
+      datetime: entry.created_at,
+      dateLabel: m.conversationWritten({ date: entry.created_at }),
+      title: title(entry),
+      ...(entry.event === null ? {} : { tone: tones[entry.event] }),
+    })),
+  );
+</script>
+
+{#if conversation}
+  <Section title={m.conversationTitle()} surface>
+    <Layout pattern="stack" gap="lg">
+      {#if items.length === 0}
+        <Text size="sm" tone="muted">{m.conversationEmpty()}</Text>
+      {:else}
+        <Timeline {items} label={m.conversationTitle()}>
+          {#snippet details(item)}
+            {@const entry = byId.get(Number(item.id))}
+            {#if entry}
+              {#if entry.kind === "note" || entry.signed_as_staff}
+                <Layout pattern="cluster" gap="xs">
+                  {#if entry.kind === "note"}<Badge>{m.conversationNoteBadge()}</Badge>{/if}
+                  {#if entry.signed_as_staff}<Badge>{m.conversationSignedBadge()}</Badge>{/if}
+                </Layout>
+              {/if}
+              {#if entry.reasons.length > 0}
+                <BulletList
+                  items={entry.reasons.map((reason) =>
+                    m.conversationReason({
+                      reason: decisionReasonLabel(reason.code) ?? reason.code,
+                      guidance: decisionReasonGuidanceLabel(reason.code) ?? "",
+                    }),
+                  )}
+                />
+              {/if}
+              {#if entry.body}<p class="text-sm wrap-break-word whitespace-pre-line">
+                  {entry.body}
+                </p>{/if}
+            {/if}
+          {/snippet}
+        </Timeline>
+      {/if}
+      <form method="post">
+        <input type="hidden" name="action" value="converse" />
+        <Layout pattern="stack" gap="md">
+          {#if failure}
+            <Notice tone="danger" role="alert">{failure.message}</Notice>
+          {/if}
+          {#if conversation.notes}
+            <ChoiceGroup
+              name="kind"
+              label={m.conversationKind()}
+              variant="inline"
+              value="note"
+              options={[
+                {
+                  value: "note",
+                  label: m.conversationKindNote(),
+                  description: m.conversationKindNoteHint(),
+                },
+                {
+                  value: "message",
+                  label: m.conversationKindMessage(),
+                  description: m.conversationKindMessageHint(),
+                },
+              ]}
+            />
+          {:else}
+            <input type="hidden" name="kind" value="message" />
+          {/if}
+          <TextareaField
+            label={m.conversationBody()}
+            name="body"
+            required
+            maxlength={2000}
+            rows={3}
+            value={failure?.text ?? ""}
+          />
+          {#if conversation.as_staff}
+            <CheckField
+              name="signed"
+              value="true"
+              label={m.conversationSign()}
+              hint={m.conversationSignHint()}
+            />
+          {/if}
+          <Layout pattern="cluster" gap="xs">
+            <Button type="submit" variant="primary">{m.conversationSend()}</Button>
+          </Layout>
+        </Layout>
+      </form>
+    </Layout>
+  </Section>
+{/if}

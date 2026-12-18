@@ -16,6 +16,7 @@ from squid.core.builds.domain.models import (
 )
 from squid.core.builds.domain.opening_filter import OpeningShape
 from squid.core.builds.form import SubmissionOrigin
+from squid.core.conversations.reasons import REASONS
 from squid.core.i18n import tr
 from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
 from squid.core.tags.domain import PatternGroup
@@ -267,4 +268,6 @@ VOCABULARY: Mapping[str, Mapping[str, Text]] = {
     "record_state": RECORD_STATES,
     "search_field": SEARCH_FIELDS,
     "search_field_description": SEARCH_FIELD_DESCRIPTIONS,
+    "decision_reason": {code: reason.title for code, reason in REASONS.items()},
+    "decision_reason_guidance": {code: reason.guidance for code, reason in REASONS.items()},
 }

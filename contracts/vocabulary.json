@@ -172,6 +172,34 @@
       "retraction_time": "Ticks from input until the extender is retracted.",
       "extension_reset_time": "Ticks after extending until the extender accepts input again.",
       "retraction_reset_time": "Ticks after retracting until the extender accepts input again."
+    },
+    "decision_reason": {
+      "missing_evidence": "Missing evidence",
+      "incomplete": "Incomplete details",
+      "media": "Unreadable media",
+      "measurement": "Measurements need checking",
+      "category": "Wrong category",
+      "rules": "Outside the build rules",
+      "not_a_build": "Not a working build",
+      "conduct": "Breaks community rules",
+      "duplicate": "Duplicate",
+      "community_vote": "Community vote",
+      "no_response": "No response",
+      "other": "Other"
+    },
+    "decision_reason_guidance": {
+      "missing_evidence": "Add a video, a schematic or a source link that shows the build working.",
+      "incomplete": "Fill in the details listed so reviewers can check the build.",
+      "media": "Upload the images or videos again in a supported format.",
+      "measurement": "Measure the listed values again in game and correct them.",
+      "category": "Move the build to the category and restrictions it belongs in.",
+      "rules": "Read the rules for this category; a build that meets them can be submitted again.",
+      "not_a_build": "Only submit builds that exist and work.",
+      "conduct": "Read the community rules before submitting again.",
+      "duplicate": "This build is already in the catalogue, and its credits were kept.",
+      "community_vote": "Voters did not approve this build.",
+      "no_response": "The requested changes were not made in time. You can submit the build again.",
+      "other": "See the reviewer's message."
     }
   },
   "zh-CN": {
@@ -347,6 +375,34 @@
       "retraction_time": "从输入到伸缩器收回的游戏刻数。",
       "extension_reset_time": "伸出后到伸缩器可再次接收输入的游戏刻数。",
       "retraction_reset_time": "收回后到伸缩器可再次接收输入的游戏刻数。"
+    },
+    "decision_reason": {
+      "missing_evidence": "Missing evidence",
+      "incomplete": "Incomplete details",
+      "media": "Unreadable media",
+      "measurement": "Measurements need checking",
+      "category": "Wrong category",
+      "rules": "Outside the build rules",
+      "not_a_build": "Not a working build",
+      "conduct": "Breaks community rules",
+      "duplicate": "Duplicate",
+      "community_vote": "Community vote",
+      "no_response": "No response",
+      "other": "Other"
+    },
+    "decision_reason_guidance": {
+      "missing_evidence": "Add a video, a schematic or a source link that shows the build working.",
+      "incomplete": "Fill in the details listed so reviewers can check the build.",
+      "media": "Upload the images or videos again in a supported format.",
+      "measurement": "Measure the listed values again in game and correct them.",
+      "category": "Move the build to the category and restrictions it belongs in.",
+      "rules": "Read the rules for this category; a build that meets them can be submitted again.",
+      "not_a_build": "Only submit builds that exist and work.",
+      "conduct": "Read the community rules before submitting again.",
+      "duplicate": "This build is already in the catalogue, and its credits were kept.",
+      "community_vote": "Voters did not approve this build.",
+      "no_response": "The requested changes were not made in time. You can submit the build again.",
+      "other": "See the reviewer's message."
     }
   }
 }

@@ -525,6 +525,7 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
         (EntryKind.MESSAGE, False),
     ]
     assert seen.state == ConversationState(Awaiting.STAFF, EventKind.CHANGES_REQUESTED)
+    assert (seen.notes, seen.as_staff) == (False, False)
 
     edited = await executor(context=ActingContext.direct(owner)).execute(
         EditCommand(
@@ -538,6 +539,7 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     assert detail.submission.status == "pending"
     timeline = await conversations(staff).timeline(submission_id)
     assert len(timeline.entries) == 5
+    assert (timeline.notes, timeline.as_staff) == (True, True)
     assert (timeline.entries[-1].event, timeline.state) == (EventKind.RESUBMITTED, ConversationState(Awaiting.STAFF))
 
     # Staff can still decide a build waiting on changes, which settles its submission.

@@ -1,5 +1,6 @@
 """Read a submission's conversation and write to it, as a participant or as staff."""
 
+from dataclasses import replace
 from typing import Protocol
 from uuid import UUID
 
@@ -64,8 +65,9 @@ class Conversations:
 
     async def timeline(self, submission_id: UUID) -> ConversationTimeline:
         async with self._uow_factory() as uow:
-            subject, _, staff = await self._access(uow, submission_id)
-            return await uow.conversations.timeline(subject, staff=staff)
+            subject, participant, staff = await self._access(uow, submission_id)
+            timeline = await uow.conversations.timeline(subject, staff=staff)
+        return replace(timeline, notes=staff, as_staff=staff and not participant)
 
     async def post(
         self, submission_id: UUID, kind: EntryKind, text: str, *, signed_as_staff: bool = False
@@ -98,7 +100,7 @@ class Conversations:
             )
             timeline = await uow.conversations.timeline(subject, staff=staff)
             await uow.commit()
-            return timeline
+        return replace(timeline, notes=staff, as_staff=from_staff)
 
     async def note_resubmission(self, build_id: int, revision: int) -> None:
         """Hand a build back to staff when its author edits it after staff asked for changes.

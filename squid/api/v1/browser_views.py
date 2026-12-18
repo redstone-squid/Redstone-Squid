@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass, fields, replace
+from dataclasses import field as dataclass_field
 from decimal import Decimal
 from typing import Self
 
@@ -20,6 +21,7 @@ from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.baseline import BaselineRestriction, baseline_search_option
 from squid.core.conversations.domain import ConversationTimeline
+from squid.core.conversations.reasons import REASONS, ReasonUse
 from squid.core.errors import NotFoundError
 from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.notifications.domain import RecordSubscriptionFilter, SubscriptionKind, SubscriptionTarget, TagPredicate
@@ -53,12 +55,22 @@ class SessionSnapshot:
     title_baseline: BaselineRestriction | None = None
 
 
+class ReasonOption(BaseModel):
+    """A reason staff may give; its title and guidance are in the decision_reason vocabulary."""
+
+    code: str
+    uses: list[ReasonUse]
+    fields: bool
+
+
 @dataclass(frozen=True)
 class SubmissionView(SubmissionDetail):
     build: BuildDetail | None = None
     """The reviewed revision as a build page. Null once the build has moved past it, as after a decision."""
     conversation: ConversationTimeline | None = None
     """Messages and decisions, with staff notes for staff. Null for a reviewer who may not discuss it."""
+    reasons: list[ReasonOption] = dataclass_field(default_factory=list)
+    """The reasons the viewer may give when rejecting or asking for changes; empty when they may do neither."""
 
 
 @dataclass(frozen=True)
@@ -252,6 +264,13 @@ class BrowserViews:
             **{field.name: getattr(detail, field.name) for field in fields(detail)},
             build=reviewed,
             conversation=conversation,
+            reasons=[
+                ReasonOption(code=reason.code, uses=sorted(reason.uses), fields=reason.fields)
+                for reason in REASONS.values()
+                if not reason.system
+            ]
+            if detail.can_reject
+            else [],
         )
 
     async def record(self, detail: PublicRecordDetail, version: str, request: Request) -> RecordView:
