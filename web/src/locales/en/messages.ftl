@@ -2276,6 +2276,14 @@ notifications-search-match = A new build matches your saved search
 notifications-draft-shared = You were invited to edit { $draft }
 notifications-draft-shared-untitled = You were invited to edit a draft
 notifications-staff-submission = A build is waiting for review
+notifications-case-changes = Staff asked for changes
+notifications-case-edit-approved = Your edit was accepted
+notifications-case-edit-rejected = Your edit was declined
+notifications-case-message = { $author } wrote to you
+notifications-case-message-staff = Staff wrote to you
+notifications-case-reply = { $author } replied
+notifications-case-reply-submitter = The submitter replied
+notifications-case-detail = { $build }: “{ $message }”
 notifications-record-gained = { $count ->
     [one] New record
    *[other] New records

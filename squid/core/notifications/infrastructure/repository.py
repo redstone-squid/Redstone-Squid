@@ -29,14 +29,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.infrastructure.attribution import attributed_credits
+from squid.core.accounts.infrastructure.names import account_names
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.domain import BuildStatus, CreditRole
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, StoredTitleTerm
+from squid.core.conversations.domain import EntryKind, EventKind, Subject, SubjectKind
+from squid.core.conversations.infrastructure import PostgresConversations
+from squid.core.conversations.models import ConversationEntry
 from squid.core.events.models import DomainEvent
 from squid.core.notifications.domain import (
     ALL_INBOX_ITEMS,
+    STAFF_KINDS,
     InboxListFilters,
     InboxVisibility,
     NotificationCandidate,
@@ -44,6 +49,7 @@ from squid.core.notifications.domain import (
     NotificationPreferences,
     NotificationSource,
     NotifiedBuild,
+    NotifiedEntry,
     PendingNotificationDelivery,
     RecordSubscriptionFilter,
     SubscriptionKind,
@@ -131,7 +137,7 @@ def _sendable() -> ColumnElement[bool]:
         exists().where(
             InboxNotification.id == NotificationDeliveryRecord.notification_id,
             or_(
-                InboxNotification.kind != NotificationKind.STAFF_BUILD_SUBMITTED,
+                InboxNotification.kind.not_in(STAFF_KINDS),
                 _is_durable_staff_notification_recipient(recipient),
             ),
         ),
@@ -526,6 +532,8 @@ class PostgresNotificationRepository:
             await self._materialize_record_changes(session, event)
         elif event.event_type == "submission_draft.editor_added":
             await self._materialize_draft_shared(session, event)
+        elif event.event_type == "conversation.entry_added":
+            await self._materialize_case_entry(session, event)
 
     async def cleanup(self, *, retention_days: int) -> int:
         session = self._active_session()
@@ -674,6 +682,64 @@ class PostgresNotificationRepository:
         )
         return decision == SubmissionStatus.CANCELLED
 
+    async def _materialize_case_entry(self, session: AsyncSession, event: DomainEvent) -> None:
+        """Send staff's messages and decisions to participants, and participants' messages to staff.
+
+        Decisions on a build's own review reach its maintainers as build outcomes instead.
+        """
+        found = await PostgresConversations(self._active_session).entry(type_cast(int, event.payload["entry_id"]))
+        if found is None:
+            return
+        case, row = found
+        to_staff = row.kind == EntryKind.MESSAGE and not row.from_staff
+        if to_staff:
+            recipients = set(
+                (
+                    await session.scalars(
+                        select(Account.id).where(_is_durable_staff_notification_recipient(Account.id))
+                    )
+                ).all()
+            )
+        elif (
+            row.kind == EntryKind.MESSAGE
+            or row.event == EventKind.CHANGES_REQUESTED
+            or (case.subject.kind is SubjectKind.BUILD_EDIT and row.event in {EventKind.APPROVED, EventKind.REJECTED})
+        ):
+            recipients = set(case.participants)
+        else:
+            return
+        build = await PostgresBuildRepository(self._active_session).get(case.build_id)
+        if build is None:
+            return
+        kind = NotificationKind.STAFF_CASE_REPLY if to_staff else NotificationKind.CASE_UPDATE
+        payload = {
+            "build_id": build.id,
+            **NotifiedBuild.snapshot(build),
+            "submission_id": str(case.submission_id),
+            **await self._notified_entry(session, row, staff=to_staff),
+        }
+        await self._insert_candidates(
+            session,
+            event=event,
+            candidates=[
+                NotificationCandidate(
+                    account_id=account_id,
+                    kind=kind,
+                    source_key=NotificationSource(event.id, kind).key_for(account_id),
+                    payload=payload,
+                )
+                for account_id in sorted(recipients - {row.author_account_id})
+            ],
+        )
+
+    @staticmethod
+    async def _notified_entry(session: AsyncSession, row: ConversationEntry, *, staff: bool) -> dict[str, object]:
+        """The entry as stored in a payload. Participants never learn who signed as Staff."""
+        named = row.author_account_id if staff or not row.signed_as_staff else None
+        author = None if named is None else (await account_names(session, {named}, private=staff)).get(named)
+        reasons = tuple(str(reason["code"]) for reason in row.reasons)
+        return {"entry": asdict(NotifiedEntry(row.event, author, row.body, reasons))}
+
     async def _materialize_staff_submission(self, session: AsyncSession, event: DomainEvent) -> None:
         build = await PostgresBuildRepository(self._active_session).get(event.aggregate_id)
         if build is None or build.submission_status != BuildStatus.PENDING:
@@ -732,6 +798,12 @@ class PostgresNotificationRepository:
             maintainers.add(build.submitter_account_id)
         snapshot = NotifiedBuild.snapshot(build)
         payload = {"build_id": build.id, **snapshot, **await self._submission_link(session, build.id)}
+        # A staff decision carries its reasons and message; a vote outcome follows a later event, or none.
+        decision = await PostgresConversations(self._active_session).latest_event(Subject.build(build.id))
+        if decision is not None and decision.event == (
+            EventKind.APPROVED if expected_status is BuildStatus.APPROVED else EventKind.REJECTED
+        ):
+            payload |= await self._notified_entry(session, decision, staff=False)
         candidates = [
             NotificationCandidate(
                 account_id=account_id,
@@ -1356,7 +1428,7 @@ def inbox_predicates(account_id: int, visibility: InboxVisibility) -> tuple[Colu
     )
     if visibility.include_staff:
         return predicates
-    return (*predicates, InboxNotification.kind != NotificationKind.STAFF_BUILD_SUBMITTED)
+    return (*predicates, InboxNotification.kind.not_in(STAFF_KINDS))
 
 
 def _inbox_filter[S: Select[Any]](

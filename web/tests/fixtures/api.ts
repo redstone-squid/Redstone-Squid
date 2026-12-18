@@ -681,7 +681,7 @@ function inbox(request: Request): InboxNotificationDetail[] {
       created_at: "2026-11-18T09:30:00Z",
       read_at: null,
       href: "/builds/1",
-      payload: { kind: "build_confirmed", build },
+      payload: { kind: "build_confirmed", build, entry: null },
     },
   ];
   const dismissed = notificationsDismissed.get(user) ?? new Set();

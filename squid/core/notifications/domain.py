@@ -28,6 +28,7 @@ from squid.core.builds.domain.opening_filter import ANY_DOOR_OPENING, DoorOpenin
 from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, StoredTitleTerm
+from squid.core.conversations.domain import EventKind
 from squid.core.errors import DataIntegrityError, ValidationError
 from squid.core.filters import MatchMode
 from squid.core.i18n import tr
@@ -64,6 +65,15 @@ class NotificationKind(StrEnum):
     RECORD_GAINED = "record_gained"
     RECORD_RETIRED = "record_retired"
     STAFF_BUILD_SUBMITTED = "staff_build_submitted"
+    CASE_UPDATE = "case_update"
+    """Staff wrote to the recipient about their submission, or decided an edit or asked for changes."""
+    STAFF_CASE_REPLY = "staff_case_reply"
+    """A submitter wrote to staff."""
+
+
+STAFF_KINDS = frozenset({NotificationKind.STAFF_BUILD_SUBMITTED, NotificationKind.STAFF_CASE_REPLY})
+"""Kinds only current staff may read; losing staff access hides them."""
+CASE_KINDS = frozenset({NotificationKind.CASE_UPDATE, NotificationKind.STAFF_CASE_REPLY})
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,6 +109,8 @@ class NotificationSource:
             NotificationKind.SEARCH_MATCH: "search",
             NotificationKind.DRAFT_SHARED: "draft-editor",
             NotificationKind.RECORD_RETIRED: "record-retired",
+            NotificationKind.CASE_UPDATE: "case",
+            NotificationKind.STAFF_CASE_REPLY: "staff-case",
         }[self.kind]
         return f"event:{self.event_id}:{label}:{account_id}"
 
@@ -153,6 +165,19 @@ class NotifiedDraft:
 
 
 @dataclass(frozen=True, slots=True)
+class NotifiedEntry:
+    """A message or decision from a case conversation, as the recipient may see it."""
+
+    event: EventKind | None = None
+    """The decision, or None for a message."""
+    author: str | None = None
+    """None when a staff member signed as Staff."""
+    body: str | None = None
+    reasons: tuple[str, ...] = ()
+    """Reason codes from `REASONS`."""
+
+
+@dataclass(frozen=True, slots=True)
 class NotifiedRecord:
     """A record named by a notification, with its title when the notification was created."""
 
@@ -193,6 +218,7 @@ class _StoredPayload(BaseModel):
     account_ids: list[UUID] = Field(default_factory=list)
     draft_id: UUID | None = None
     draft_title: str | None = None
+    entry: NotifiedEntry | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -201,7 +227,8 @@ class NotificationMessage:
 
     `DRAFT_SHARED` names a draft; every other kind except `RECORD_RETIRED` names a build.
     Record kinds list at least one record. `account_ids` lists the followed creators of a
-    `CREATOR_BUILD_CONFIRMED` build.
+    `CREATOR_BUILD_CONFIRMED` build. Case kinds carry their entry, and an outcome carries the
+    staff decision behind it, if any.
     """
 
     kind: NotificationKind
@@ -209,6 +236,7 @@ class NotificationMessage:
     records: tuple[NotifiedRecord, ...] = ()
     account_ids: tuple[UUID, ...] = ()
     draft: NotifiedDraft | None = None
+    entry: NotifiedEntry | None = None
 
     submission_id: UUID | None = None
 
@@ -231,6 +259,7 @@ class NotificationMessage:
             or names_draft != (stored.draft_id is not None)
             or lists_records != bool(stored.records)
             or any(record.catalogue_name is None and record.title is None for record in stored.records)
+            or (kind in CASE_KINDS and stored.entry is None)
         ):
             msg = "A stored notification payload does not match its kind."
             raise DataIntegrityError(msg, context={"kind": kind.value})
@@ -260,6 +289,7 @@ class NotificationMessage:
                 for record in stored.records
             ),
             account_ids=tuple(stored.account_ids),
+            entry=stored.entry,
             submission_id=stored.submission_id,
         )
 

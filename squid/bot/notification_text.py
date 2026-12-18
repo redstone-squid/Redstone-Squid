@@ -1,10 +1,15 @@
 """Shared notification summaries and details for DMs and the inbox."""
 
 from squid.bot.catalogue.build_label import build_label
+from squid.core.conversations.domain import EventKind
+from squid.core.conversations.reasons import REASONS
 from squid.core.i18n import tr
 from squid.core.notifications.domain import NotificationKind, NotificationMessage
 from squid.core.records.domain.events import FrontierGainKind, PublishedPerformance
-from squid_i18n import Text, md_tr, strikethrough
+from squid_i18n import Text, discord_markup, md_tr, strikethrough
+
+_EXCERPT = 1000
+"""Characters of a message a DM quotes. Escaping can grow it, so this leaves room under Discord's 2000."""
 
 
 def notification_summary(message: NotificationMessage) -> Text:
@@ -39,6 +44,22 @@ def notification_summary(message: NotificationMessage) -> Text:
             return tr(t"notifications-record-holder = {build} is now a record holder.")
         case NotificationKind.RECORD_RETIRED:
             return tr(t"notifications-retired-titles = No eligible builds remain for the following titles.")
+        case NotificationKind.CASE_UPDATE | NotificationKind.STAFF_CASE_REPLY:
+            assert message.entry is not None
+            author = message.entry.author
+            match message.entry.event:
+                case EventKind.CHANGES_REQUESTED:
+                    return tr(t"notifications-case-changes = Staff asked for changes to {build}.")
+                case EventKind.APPROVED:
+                    return tr(t"notifications-case-edit-approved = Your edit to {build} was approved.")
+                case EventKind.REJECTED:
+                    return tr(t"notifications-case-edit-rejected = Your edit to {build} was rejected.")
+                case _ if author is not None:
+                    return md_tr(t"notifications-case-reply = **{author}** wrote about {build}.")
+                case _ if message.kind is NotificationKind.CASE_UPDATE:
+                    return tr(t"notifications-case-reply-staff = Staff wrote about {build}.")
+                case _:
+                    return tr(t"notifications-case-reply-submitter = The submitter wrote about {build}.")
 
 
 def _performance_text(point: PublishedPerformance) -> Text:
@@ -52,8 +73,18 @@ def _performance_text(point: PublishedPerformance) -> Text:
 
 
 def notification_details(message: NotificationMessage) -> Text:
-    """Show record names without letting large record groups overwhelm a message."""
+    """Show record names without letting large record groups overwhelm a message.
+
+    A case entry adds its reasons and the start of its message, quoted.
+    """
     lines: list[Text] = [notification_summary(message)]
+    if (entry := message.entry) is not None:
+        if titles := [REASONS[code].title for code in entry.reasons if code in REASONS]:
+            reasons = Text.join(", ", titles)
+            lines.append(md_tr(t"notifications-case-reasons = **Reasons:** {reasons}"))
+        body = entry.body or ""
+        excerpt = body if len(body) <= _EXCERPT else body[: _EXCERPT - 1] + "…"
+        lines.extend(discord_markup("> ") + line for line in excerpt.splitlines() if line.strip())
     for record in message.records[:5]:
         label = record.catalogue_name.inline if record.catalogue_name else record.historical_label
         if title := " ".join((label or "").split()):

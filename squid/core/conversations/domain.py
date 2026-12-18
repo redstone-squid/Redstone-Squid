@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import ClassVar
 from uuid import UUID
 
 from whenever import Instant
@@ -98,6 +99,34 @@ class NewEntry:
     body: str | None = None
     reasons: tuple[ReasonChoice, ...] = ()
     revision: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Case:
+    """The submission a conversation is about, and who takes part.
+
+    Participants are the build's maintainers and whoever submitted this version.
+    """
+
+    subject: Subject
+    submission_id: UUID
+    build_id: int
+    participants: frozenset[int]
+
+
+@dataclass(frozen=True, slots=True)
+class ConversationEntryAdded:
+    """Published with every entry, so workers can deliver it after commit."""
+
+    event_type: ClassVar[str] = "conversation.entry_added"
+    aggregate_kind: ClassVar[str] = "conversation"
+    schema_version: ClassVar[int] = 1
+
+    aggregate_id: int
+    entry_id: int
+
+    def payload(self) -> dict[str, object]:
+        return {"entry_id": self.entry_id}
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -10,11 +10,18 @@ from squid.api.pagination import PageAnchor
 from squid.core.builds.domain.models import PublicBuildStatus
 from squid.core.builds.domain.opening_filter import MAX_EXPRESSION_LENGTH, DoorOpeningFilter
 from squid.core.catalogue.domain.titles import CatalogueName
+from squid.core.conversations.domain import EventKind
 from squid.core.errors import ValidationError
 from squid.core.filters import MatchMode
 from squid.core.notifications import NotificationPreferences, RecordSubscriptionFilter, SubscriptionKind, TagPredicate
 from squid.core.notifications.application import FollowedSubject, Inbox, InboxEntry
-from squid.core.notifications.domain import NotificationKind, NotifiedBuild, NotifiedRecord, SubscriptionTarget
+from squid.core.notifications.domain import (
+    NotificationKind,
+    NotifiedBuild,
+    NotifiedEntry,
+    NotifiedRecord,
+    SubscriptionTarget,
+)
 from squid.core.records.domain.events import FrontierGain
 from squid.core.records.domain.models import DOOR_SIZE_PATTERN, RecordCriterion
 
@@ -217,13 +224,39 @@ class NotifiedRecordDetail(BaseModel):
         )
 
 
+class NotifiedEntryDetail(BaseModel):
+    """A case message or decision. author is null when staff signed as Staff; reasons are codes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    event: EventKind | None
+    author: str | None
+    body: str | None
+    reasons: list[str]
+
+    @classmethod
+    def from_domain(cls, entry: NotifiedEntry) -> NotifiedEntryDetail:
+        return cls(event=entry.event, author=entry.author, body=entry.body, reasons=list(entry.reasons))
+
+
 class BuildOutcomeNotification(BaseModel):
-    """The caller's submission was approved or rejected."""
+    """The caller's submission was approved or rejected. entry is the staff decision, if staff made it."""
 
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal[NotificationKind.BUILD_CONFIRMED, NotificationKind.BUILD_DENIED]
     build: NotifiedBuildDetail
+    entry: NotifiedEntryDetail | None
+
+
+class CaseNotification(BaseModel):
+    """Staff wrote to the caller about a submission, or the submitter wrote to staff."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal[NotificationKind.CASE_UPDATE, NotificationKind.STAFF_CASE_REPLY]
+    build: NotifiedBuildDetail
+    entry: NotifiedEntryDetail
 
 
 class SearchMatchNotification(BaseModel):
@@ -286,7 +319,8 @@ type NotificationPayload = Annotated[
     | DraftSharedNotification
     | StaffSubmissionNotification
     | RecordGainedNotification
-    | RecordRetiredNotification,
+    | RecordRetiredNotification
+    | CaseNotification,
     Field(discriminator="kind"),
 ]
 
@@ -308,11 +342,12 @@ class InboxNotificationDetail(BaseModel):
         message = entry.message
         build = None if message.build is None else NotifiedBuildDetail.from_domain(message.build)
         records = [NotifiedRecordDetail.from_domain(record) for record in message.records]
+        case_entry = None if message.entry is None else NotifiedEntryDetail.from_domain(message.entry)
         payload: NotificationPayload
         match message.kind:
             case NotificationKind.BUILD_CONFIRMED | NotificationKind.BUILD_DENIED:
                 assert build is not None
-                payload = BuildOutcomeNotification(kind=message.kind, build=build)
+                payload = BuildOutcomeNotification(kind=message.kind, build=build, entry=case_entry)
             case NotificationKind.SEARCH_MATCH:
                 assert build is not None
                 payload = SearchMatchNotification(kind=message.kind, build=build)
@@ -334,6 +369,9 @@ class InboxNotificationDetail(BaseModel):
                 payload = RecordGainedNotification(kind=message.kind, build=build, records=records)
             case NotificationKind.RECORD_RETIRED:
                 payload = RecordRetiredNotification(kind=message.kind, records=records)
+            case NotificationKind.CASE_UPDATE | NotificationKind.STAFF_CASE_REPLY:
+                assert build is not None and case_entry is not None
+                payload = CaseNotification(kind=message.kind, build=build, entry=case_entry)
         return cls(
             id=entry.id,
             revision=entry.revision,

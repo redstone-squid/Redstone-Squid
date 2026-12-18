@@ -4,7 +4,15 @@ from typing import Protocol
 from uuid import UUID
 
 from squid.core.actors import Actor
-from squid.core.conversations.domain import MESSAGE_LIMIT, ConversationTimeline, EntryKind, EventKind, NewEntry, Subject
+from squid.core.conversations.domain import (
+    MESSAGE_LIMIT,
+    Case,
+    ConversationTimeline,
+    EntryKind,
+    EventKind,
+    NewEntry,
+    Subject,
+)
 from squid.core.errors import AuthorizationError, NotFoundError, ValidationError
 from squid.core.i18n import tr
 from squid.core.permissions.application.ports import PermissionUnitOfWork
@@ -20,7 +28,7 @@ class ConversationRepository(Protocol):
 
     async def changes_requested(self, subject: Subject) -> bool: ...
 
-    async def submission_subject(self, submission_id: UUID) -> tuple[Subject, frozenset[int]] | None: ...
+    async def case(self, submission_id: UUID) -> Case | None: ...
 
 
 class ConversationUnitOfWork(PermissionUnitOfWork, Protocol):
@@ -114,13 +122,12 @@ class Conversations:
         Raises:
             NotFoundError: The submission does not exist, or the caller can neither take part nor discuss it.
         """
-        found = await uow.conversations.submission_subject(submission_id)
+        case = await uow.conversations.case(submission_id)
         account_id = self._actor.linked_account_id
-        if found is None:
+        if case is None:
             raise NotFoundError
-        subject, participants = found
         staff = (await self._permissions.check(self._actor, BUILD_SUBMISSION_DISCUSS, uow=uow)).allowed
-        participant = account_id is not None and account_id in participants
+        participant = account_id is not None and account_id in case.participants
         if not (staff or participant):
             raise NotFoundError
-        return subject, participant, staff
+        return case.subject, participant, staff

@@ -178,6 +178,7 @@ async def test_periodic_polls_route_supported_events_and_reject_unknown_versions
         claim("build.denied", 3),
         claim("record_run.published", 2),
         claim("submission_draft.editor_added", 1),
+        claim("conversation.entry_added", 1),
     ]
     edited = claim("build.edited", 1)
     future = claim("build.confirmed", 4)

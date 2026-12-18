@@ -10,7 +10,7 @@ from uuid import uuid4
 
 import anyio
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
@@ -49,6 +49,8 @@ from squid.core.errors import AuthorizationError, NotFoundError, ValidationError
 from squid.core.events import DomainEvent
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.media.domain import MediaLimits
+from squid.core.notifications.domain import NotificationKind, NotificationMessage, NotifiedEntry
+from squid.core.notifications.models import InboxNotification, NotificationProfile
 from squid.core.pagination import FIRST_PAGE
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import (
@@ -497,6 +499,9 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     def conversations(actor: Actor) -> Conversations:
         return Conversations(factory, permissions, actor=actor)
 
+    async with sessions.begin() as session:
+        session.add(NotificationProfile(account_id=owner.require_account_id(), web_enabled=True))
+        before = await session.scalar(select(func.max(DomainEvent.id)))
     with pytest.raises(ValidationError):
         await reviews.decide(submission_id, build.revision, "request_changes", uuid4())
     asked = [ReasonChoice(code="incomplete", fields=("description",))]
@@ -541,6 +546,33 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
         submission_id, revision.value, "reject", uuid4(), reasons=[ReasonChoice(code="rules")]
     )
     assert rejected.submission.status == "rejected"
+
+    # The author hears every staff message and request, and the reasons for the rejection, but no note.
+    async with sessions() as session:
+        events = (await session.scalars(select(DomainEvent).where(DomainEvent.id > (before or 0)))).all()
+        session.expunge_all()
+    for event in events:
+        async with factory() as uow:
+            await uow.notifications.materialize(event)
+            await uow.commit()
+    async with sessions() as session:
+        inbox = (
+            await session.scalars(
+                select(InboxNotification)
+                .where(InboxNotification.account_id == owner.require_account_id())
+                .order_by(InboxNotification.id)
+            )
+        ).all()
+    entries = [NotificationMessage.from_payload(item.kind, item.payload).entry for item in inbox]
+    assert [
+        (item.kind, entry and entry.event, entry and entry.reasons) for item, entry in zip(inbox, entries, strict=True)
+    ] == [
+        (NotificationKind.CASE_UPDATE, EventKind.CHANGES_REQUESTED, ("incomplete",)),
+        (NotificationKind.CASE_UPDATE, None, ()),
+        (NotificationKind.CASE_UPDATE, EventKind.CHANGES_REQUESTED, ("incomplete",)),
+        (NotificationKind.BUILD_DENIED, EventKind.REJECTED, ("rules",)),
+    ]
+    assert entries[1] == NotifiedEntry(body="Say what it does")
 
 
 async def test_submitter_withdraws_a_pending_build_without_a_rejection_notice(

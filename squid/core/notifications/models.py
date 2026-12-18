@@ -167,7 +167,8 @@ class InboxNotification(CreatedAtMixin, Revisioned, Base, kw_only=True):
         CheckConstraint("revision > 0", name="notifications_revision_positive"),
         CheckConstraint(
             "kind IN ('build_confirmed', 'build_denied', 'creator_build_confirmed', 'draft_shared', "
-            "'record_gained', 'record_retired', 'staff_build_submitted', 'search_match')",
+            "'record_gained', 'record_retired', 'staff_build_submitted', 'search_match', "
+            "'case_update', 'staff_case_reply')",
             name="notifications_kind_check",
         ),
         UniqueConstraint("source_key", name="notifications_source_key_key"),

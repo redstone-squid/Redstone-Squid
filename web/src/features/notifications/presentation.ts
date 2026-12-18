@@ -3,12 +3,15 @@ import CircleCheck from "@lucide/svelte/icons/circle-check";
 import CircleX from "@lucide/svelte/icons/circle-x";
 import ClipboardList from "@lucide/svelte/icons/clipboard-list";
 import FilePen from "@lucide/svelte/icons/file-pen";
+import MessageSquare from "@lucide/svelte/icons/message-square";
+import MessageSquareReply from "@lucide/svelte/icons/message-square-reply";
 import Search from "@lucide/svelte/icons/search";
 import Trophy from "@lucide/svelte/icons/trophy";
 import UserRound from "@lucide/svelte/icons/user-round";
 import type { LucideIcon } from "@lucide/svelte";
 import { notificationsRoute, openNotificationRoute } from "@/navigation/notifications";
 import type {
+  CaseNotification,
   InboxNotificationDetail,
   NotifiedBuildDetail,
   NotifiedRecordDetail,
@@ -28,6 +31,31 @@ const recordsText = (records: NotifiedRecordDetail[]): string =>
     records.flatMap((record) => record.catalogue_name?.inline ?? record.historical_label ?? []),
   );
 
+const caseTitle = ({ kind, entry }: CaseNotification): string => {
+  if (entry.event === "changes_requested") return m.notificationsCaseChanges();
+  if (entry.event === "approved") return m.notificationsCaseEditApproved();
+  if (entry.event === "rejected") return m.notificationsCaseEditRejected();
+  if (kind === "staff_case_reply") {
+    return entry.author === null
+      ? m.notificationsCaseReplySubmitter()
+      : m.notificationsCaseReply({ author: entry.author });
+  }
+  return entry.author === null
+    ? m.notificationsCaseMessageStaff()
+    : m.notificationsCaseMessage({ author: entry.author });
+};
+
+// Long messages are cut here; the submission page shows them whole.
+const EXCERPT = 140;
+
+const caseDetail = (build: NotifiedBuildDetail, body: string | null | undefined): string =>
+  body === null || body === undefined || body === ""
+    ? buildText(build)
+    : m.notificationsCaseDetail({
+        build: buildText(build),
+        message: body.length > EXCERPT ? `${body.slice(0, EXCERPT - 1)}…` : body,
+      });
+
 /** What a notification says: a headline, and the build or records it is about. */
 export function notificationText({ payload }: InboxNotificationDetail): {
   title: string;
@@ -38,7 +66,10 @@ export function notificationText({ payload }: InboxNotificationDetail): {
       return { title: m.notificationsBuildConfirmed(), description: buildText(payload.build) };
     }
     case "build_denied": {
-      return { title: m.notificationsBuildDenied(), description: buildText(payload.build) };
+      return {
+        title: m.notificationsBuildDenied(),
+        description: caseDetail(payload.build, payload.entry?.body),
+      };
     }
     case "search_match": {
       return { title: m.notificationsSearchMatch(), description: buildText(payload.build) };
@@ -76,6 +107,13 @@ export function notificationText({ payload }: InboxNotificationDetail): {
         description: recordsText(payload.records),
       };
     }
+    case "case_update":
+    case "staff_case_reply": {
+      return {
+        title: caseTitle(payload),
+        description: caseDetail(payload.build, payload.entry.body),
+      };
+    }
   }
 }
 
@@ -90,6 +128,8 @@ const looks = {
   staff_build_submitted: { icon: ClipboardList, tone: "bg-warning-soft text-warning" },
   record_gained: { icon: Trophy, tone: "bg-accent-soft text-accent" },
   record_retired: { icon: Archive, tone: "bg-surface-muted text-fg-muted" },
+  case_update: { icon: MessageSquare, tone: "bg-accent-soft text-accent" },
+  staff_case_reply: { icon: MessageSquareReply, tone: "bg-warning-soft text-warning" },
 } satisfies Record<Kind, { icon: LucideIcon; tone: string }>;
 
 /** The icon that says at a glance what kind of news a notification is, and its colors. */

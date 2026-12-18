@@ -63835,11 +63835,22 @@
           },
           "build": {
             "$ref": "#/components/schemas/NotifiedBuildDetail"
+          },
+          "entry": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NotifiedEntryDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "build",
+          "entry",
           "kind"
         ],
         "title": "BuildOutcomeNotification"
@@ -64517,6 +64528,30 @@
           "field"
         ],
         "title": "CandidateGap"
+      },
+      "CaseNotification": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "case_update",
+              "staff_case_reply"
+            ]
+          },
+          "build": {
+            "$ref": "#/components/schemas/NotifiedBuildDetail"
+          },
+          "entry": {
+            "$ref": "#/components/schemas/NotifiedEntryDetail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "build",
+          "entry",
+          "kind"
+        ],
+        "title": "CaseNotification"
       },
       "CatalogueName": {
         "properties": {
@@ -71454,6 +71489,9 @@
               },
               {
                 "$ref": "#/components/schemas/RecordRetiredNotification"
+              },
+              {
+                "$ref": "#/components/schemas/CaseNotification"
               }
             ]
           }
@@ -72760,6 +72798,54 @@
           "status"
         ],
         "title": "NotifiedBuildDetail"
+      },
+      "NotifiedEntryDetail": {
+        "properties": {
+          "event": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "author": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "author",
+          "body",
+          "event",
+          "reasons"
+        ],
+        "title": "NotifiedEntryDetail"
       },
       "NotifiedRecordDetail": {
         "properties": {

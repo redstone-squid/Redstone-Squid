@@ -38,6 +38,7 @@ The envelope contains `event_type`, `schema_version`, aggregate identity, occurr
 | `record_run.published` | 1 | Records whose holders changed, and records that retired or came back |
 | `submission_draft.editor_added` | 1 | Invite a new draft editor, unless they were removed or the draft left editing first |
 | `vote_session.closed` | 1 | Existing vote outcome processing |
+| `conversation.entry_added` | 1 | Staff messages and decisions to the submitter, the submitter's messages to staff |
 
 The first batch to publish any record of a kind is a baseline and sends no notifications. Later batches group every
 record a build newly holds, including revived records, into one notification per recipient. Followers of a retired
@@ -58,7 +59,7 @@ Subscriptions may target:
 
 The REST surface is under `/v1/accounts/me/notifications`. It exposes notification consent/preferences, subscription
 CRUD, a cursor-paginated inbox, and read acknowledgements. Subscriptions carry a readable label, site link, and
-localized filter summary. Inbox items carry a payload typed by kind, which names builds by their current title. Staff
+localized filter summary. Inbox items carry a payload typed by kind, which names builds by their current title. A case notification and a staff decision's outcome carry the entry: its text, reason codes and author, who is null when staff signed as Staff. Staff
 inbox entries are authorization-checked on every read and DM claim, so revoking a global-administrator grant removes
 access to already materialized staff alerts. Configured owner IDs remain staff recipients.
 

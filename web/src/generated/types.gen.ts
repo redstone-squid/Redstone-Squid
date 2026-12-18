@@ -523,6 +523,7 @@ export type BuildMedia = {
 export type BuildOutcomeNotification = {
     kind: 'build_confirmed' | 'build_denied';
     build: NotifiedBuildDetail;
+    entry: NotifiedEntryDetail | null;
 };
 
 /**
@@ -665,6 +666,15 @@ export type BuildViewer = {
 export type CandidateGap = {
     build_id: number;
     field: RecordFact;
+};
+
+/**
+ * CaseNotification
+ */
+export type CaseNotification = {
+    kind: 'case_update' | 'staff_case_reply';
+    build: NotifiedBuildDetail;
+    entry: NotifiedEntryDetail;
 };
 
 /**
@@ -2572,7 +2582,7 @@ export type InboxNotificationDetail = {
     created_at: string;
     read_at: string | null;
     href: string | null;
-    payload: BuildOutcomeNotification | SearchMatchNotification | CreatorBuildNotification | DraftSharedNotification | StaffSubmissionNotification | RecordGainedNotification | RecordRetiredNotification;
+    payload: BuildOutcomeNotification | SearchMatchNotification | CreatorBuildNotification | DraftSharedNotification | StaffSubmissionNotification | RecordGainedNotification | RecordRetiredNotification | CaseNotification;
 };
 
 /**
@@ -2970,6 +2980,16 @@ export type NotifiedBuildDetail = {
     catalogue_name: CatalogueName | null;
     status: PublicBuildStatus;
     given_name: string | null;
+};
+
+/**
+ * NotifiedEntryDetail
+ */
+export type NotifiedEntryDetail = {
+    event: EventKind | null;
+    author: string | null;
+    body: string | null;
+    reasons: Array<string>;
 };
 
 /**

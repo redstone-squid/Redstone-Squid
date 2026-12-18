@@ -3923,6 +3923,20 @@ notifications-build = A build
 
 notifications-build-number = Build #{ $build_id }
 
+notifications-case-changes = Staff asked for changes to { $build }.
+
+notifications-case-edit-approved = Your edit to { $build } was approved.
+
+notifications-case-edit-rejected = Your edit to { $build } was rejected.
+
+notifications-case-reasons = **Reasons:** { $reasons }
+
+notifications-case-reply = **{ $author }** wrote about { $build }.
+
+notifications-case-reply-staff = Staff wrote about { $build }.
+
+notifications-case-reply-submitter = The submitter wrote about { $build }.
+
 notifications-channel-preferences = Open your inbox, follows, and delivery preferences
 
 notifications-confirmed-summary = { $build } was approved.
