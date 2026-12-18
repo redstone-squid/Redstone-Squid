@@ -117,7 +117,7 @@ def render_build_edit(build: Build, target: BuildEditVoteTarget) -> ui.semantic.
         for field, before, after in target.changes
         for before, after in [_edit_values(field, before, after)]
     ]
-    reason = (ui.paragraph(ui.md(t"> {user_inline_text(target.comment)}")).truncate(),) if target.comment else ()
+    reason = (ui.quote(user_inline_text(target.comment)).truncate(),) if target.comment else ()
     return ui.section(
         ui.paragraph(ui.md(t"**{build_label(build)}**")),
         *reason,
