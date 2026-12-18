@@ -17,7 +17,7 @@ from tests.support.discord import make_layout_bot
 
 
 async def test_button_and_direct_call_dispatch_the_same_endpoint() -> None:
-    router = Router[AppRequest]()
+    router = Router[AppRequest, ResponseSpec]()
     router.add_middleware(deliver)
     seen: list[tuple[int, int]] = []
 
@@ -26,7 +26,7 @@ async def test_button_and_direct_call_dispatch_the_same_endpoint() -> None:
         seen.append((request.user.id, build_id))
         return Response("Recorded.")
 
-    routes = MountedRouter[AppRequest]()
+    routes = MountedRouter[AppRequest, ResponseSpec]()
     bot = make_layout_bot(routes=routes, add_dynamic_items=MagicMock(), remove_dynamic_items=MagicMock())
     routes.mount("votes", vote)
     bot.add_dynamic_items.assert_called_once()
@@ -44,7 +44,7 @@ async def test_button_and_direct_call_dispatch_the_same_endpoint() -> None:
 
 
 async def test_screen_endpoint_is_delivered_without_a_forwarding_route() -> None:
-    router = Router[AppRequest]()
+    router = Router[AppRequest, ResponseSpec]()
     router.add_middleware(deliver)
 
     class RoutedScreen(Screen):
@@ -57,7 +57,7 @@ async def test_screen_endpoint_is_delivered_without_a_forwarding_route() -> None
         async def open(cls, request: AppRequest) -> Self:
             return cls()
 
-    routes = MountedRouter[AppRequest]()
+    routes = MountedRouter[AppRequest, ResponseSpec]()
     bot = make_layout_bot(routes=routes, add_dynamic_items=MagicMock(), remove_dynamic_items=MagicMock())
     routes.mount("screens", RoutedScreen.open)
     dispatch_type = bot.add_dynamic_items.call_args.args[0]
@@ -68,7 +68,7 @@ async def test_screen_endpoint_is_delivered_without_a_forwarding_route() -> None
 
 
 async def test_unknown_address_has_a_private_retired_control_reply() -> None:
-    routes = MountedRouter[AppRequest]()
+    routes = MountedRouter[AppRequest, ResponseSpec]()
     bot = make_layout_bot(routes=routes, add_dynamic_items=MagicMock(), remove_dynamic_items=MagicMock())
     dispatch_type = bot.add_dynamic_items.call_args.args[0]
     clicked = InteractionHarness(user_id=77, client=bot)
@@ -77,15 +77,15 @@ async def test_unknown_address_has_a_private_retired_control_reply() -> None:
 
 
 @pytest.mark.parametrize("audience", ["public", "personal"])
-async def test_watchdog_uses_endpoint_policy_before_delivery(
+async def test_watchdog_uses_endpoint_meta_before_delivery(
     audience: Literal["public", "personal"], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(squid.bot.routes, "ACKNOWLEDGEMENT_DELAY_SECONDS", 0)
     clicked = InteractionHarness(user_id=77, client=make_layout_bot())
-    router = Router[AppRequest]()
+    router = Router[AppRequest, ResponseSpec]()
     router.add_middleware(deliver)
 
-    @router.route("/slow", policy=ResponseSpec(audience=audience))
+    @router.route("/slow", meta=ResponseSpec(audience=audience))
     async def slow(request: AppRequest) -> Response:
         while not clicked.response.is_done():
             await anyio.lowlevel.checkpoint()
@@ -97,7 +97,7 @@ async def test_watchdog_uses_endpoint_policy_before_delivery(
 
 
 async def test_domain_errors_are_not_wrapped_by_acknowledgement_task_group() -> None:
-    router = Router[AppRequest]()
+    router = Router[AppRequest, ResponseSpec]()
     router.add_middleware(deliver)
 
     @router.route("/failed")

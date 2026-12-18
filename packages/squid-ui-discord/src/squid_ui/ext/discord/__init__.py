@@ -136,7 +136,15 @@ from squid_ui.ext.discord.runtime import (
     DiscordUIRuntimeMissing,
     install,
 )
-from squid_ui.ext.discord.screen import Cancelled, Completed, Screen, ScreenCancelReason, ScreenNode, ScreenResultEvent
+from squid_ui.ext.discord.screen import (
+    Cancelled,
+    Completed,
+    Screen,
+    ScreenCancelReason,
+    ScreenNode,
+    ScreenResultEvent,
+    endpoint_response_spec,
+)
 from squid_ui.ext.discord.screen_commands import CommandInput, CommandTarget, ScreenCommand, TakesCommandInput
 from squid_ui.ext.discord.session_specs import OpenContext, ScopeKind, SessionSpec
 from squid_ui.ext.discord.sessions import (
@@ -260,6 +268,7 @@ __all__ = [
     "delivery",
     "devtools",
     "durability",
+    "endpoint_response_spec",
     "facade",
     "fragments",
     "guards",

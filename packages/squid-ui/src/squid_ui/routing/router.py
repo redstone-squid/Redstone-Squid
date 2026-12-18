@@ -10,34 +10,37 @@ from squid_ui.routing.address import AddressParts, AddressRoute, InvalidAddress
 from squid_ui.routing.pattern import RouteTable
 
 type Proceed = Callable[[], Awaitable[Any]]
-type Middleware[Context] = Callable[[Context, RouteMatch[Context], Proceed], Awaitable[Any]]
+type Middleware[Context, Meta] = Callable[[Context, RouteMatch[Context, Meta], Proceed], Awaitable[Any]]
 
 
 @dataclass(frozen=True, slots=True)
-class RouteMatch[Context]:
-    endpoint: Endpoint[Context, ...]
+class RouteMatch[Context, Meta]:
+    endpoint: Endpoint[Context, Meta, ...]
     arguments: Mapping[str, Any]
 
 
-class Endpoint[Context, **P]:
-    """A stable, typed endpoint. Direct calls use the same middleware as address dispatch."""
+class Endpoint[Context, Meta, **P]:
+    """A stable, typed endpoint. Direct calls use the same middleware as address dispatch.
+
+    `meta` is whatever the route declared, for the adapter's middleware to interpret.
+    """
 
     def __init__(
         self,
-        router: Router[Context],
+        router: Router[Context, Meta],
         path: str,
         handler: Any,
         fragment: str | None,
-        policy: object | None,
-        group: RouteGroup[Context] | None,
+        meta: Meta | None,
+        group: RouteGroup[Context, Meta] | None,
     ) -> None:
         self.router = router
         self.path = path
         self.group = group
         self.owner: type[Any] | None = None
-        self._bind(handler, fragment, policy)
+        self._bind(handler, fragment, meta)
 
-    def _bind(self, handler: Any, fragment: str | None, policy: object | None) -> None:
+    def _bind(self, handler: Any, fragment: str | None, meta: Meta | None) -> None:
         is_classmethod = isinstance(handler, classmethod)
         function = handler.__func__ if is_classmethod else handler
         parameters = tuple(inspect.signature(function).parameters.values())
@@ -53,7 +56,7 @@ class Endpoint[Context, **P]:
             message = "Reloading an endpoint cannot change its address parameters"
             raise ValueError(message)
         self.address_route = address
-        self.policy = policy
+        self.meta = meta
         self.function = function
         self.is_classmethod = is_classmethod
 
@@ -77,32 +80,34 @@ class Endpoint[Context, **P]:
 
 
 @dataclass(frozen=True, slots=True)
-class _Declare[Context]:
-    router: Router[Context]
+class _Declare[Context, Meta]:
+    router: Router[Context, Meta]
     path: str
     fragment: str | None
-    policy: object | None
-    group: RouteGroup[Context] | None = None
+    meta: Meta | None
+    group: RouteGroup[Context, Meta] | None = None
 
     @overload
     def __call__[**P](
         self, handler: Callable[Concatenate[type[Any], Context, P], Awaitable[Any]], /
-    ) -> Endpoint[Context, P]: ...
+    ) -> Endpoint[Context, Meta, P]: ...
 
     @overload
-    def __call__[**P](self, handler: Callable[Concatenate[Context, P], Awaitable[Any]], /) -> Endpoint[Context, P]: ...
+    def __call__[**P](
+        self, handler: Callable[Concatenate[Context, P], Awaitable[Any]], /
+    ) -> Endpoint[Context, Meta, P]: ...
 
-    def __call__(self, handler: Any, /) -> Endpoint[Context, ...]:
-        return self.router._register(self.path, handler, self.fragment, self.policy, self.group)
+    def __call__(self, handler: Any, /) -> Endpoint[Context, Meta, ...]:
+        return self.router._register(self.path, handler, self.fragment, self.meta, self.group)
 
 
-class AddressRegistry[Context]:
+class AddressRegistry[Context, Meta]:
     """Resolve addresses against the currently registered endpoints."""
 
     def __init__(self) -> None:
-        self._table = RouteTable[Endpoint[Context, ...]]()
+        self._table = RouteTable[Endpoint[Context, Meta, ...]]()
 
-    def resolve(self, address: str) -> RouteMatch[Context]:
+    def resolve(self, address: str) -> RouteMatch[Context, Meta]:
         parts = AddressParts.parse(address)
         found = self._table.match(parts.path[1:])
         if found is None:
@@ -112,7 +117,7 @@ class AddressRegistry[Context]:
         return RouteMatch(endpoint, endpoint.address_route.decode(parts, arguments))
 
 
-class Router[Context](AddressRegistry[Context]):
+class Router[Context, Meta](AddressRegistry[Context, Meta]):
     """Own endpoint identities, typed addresses, and the middleware invocation chain.
 
     Freeze after importing endpoint modules. Redeclaration replaces handlers on stable
@@ -122,15 +127,15 @@ class Router[Context](AddressRegistry[Context]):
 
     def __init__(self) -> None:
         super().__init__()
-        self._endpoints: dict[str, Endpoint[Context, ...]] = {}
-        self._middleware: list[Middleware[Context]] = []
-        self._groups: dict[str, RouteGroup[Context]] = {}
+        self._endpoints: dict[str, Endpoint[Context, Meta, ...]] = {}
+        self._middleware: list[Middleware[Context, Meta]] = []
+        self._groups: dict[str, RouteGroup[Context, Meta]] = {}
         self._frozen = False
 
-    def route(self, path: str, *, fragment: str | None = None, policy: object | None = None) -> _Declare[Context]:
-        return _Declare(self, path, fragment, policy)
+    def route(self, path: str, *, fragment: str | None = None, meta: Meta | None = None) -> _Declare[Context, Meta]:
+        return _Declare(self, path, fragment, meta)
 
-    def group(self, prefix: str) -> RouteGroup[Context]:
+    def group(self, prefix: str) -> RouteGroup[Context, Meta]:
         if prefix not in self._groups:
             if self._frozen:
                 message = "Routes are frozen"
@@ -141,25 +146,25 @@ class Router[Context](AddressRegistry[Context]):
             self._groups[prefix] = RouteGroup(self, prefix)
         return self._groups[prefix]
 
-    def add_middleware(self, middleware: Middleware[Context]) -> None:
+    def add_middleware(self, middleware: Middleware[Context, Meta]) -> None:
         if self._frozen:
             message = "Routes are frozen"
             raise RuntimeError(message)
         self._middleware.append(middleware)
 
     def _register(
-        self, path: str, handler: Any, fragment: str | None, policy: object | None, group: RouteGroup[Context] | None
-    ) -> Endpoint[Context, ...]:
+        self, path: str, handler: Any, fragment: str | None, meta: Meta | None, group: RouteGroup[Context, Meta] | None
+    ) -> Endpoint[Context, Meta, ...]:
         if endpoint := self._endpoints.get(path):
             if endpoint.group is not group:
                 message = f"Reloading {path!r} cannot change its middleware group"
                 raise ValueError(message)
-            endpoint._bind(handler, fragment, policy)
+            endpoint._bind(handler, fragment, meta)
             return endpoint
         if self._frozen:
             message = "Routes are frozen"
             raise RuntimeError(message)
-        endpoint = Endpoint(self, path, handler, fragment, policy, group)
+        endpoint = Endpoint(self, path, handler, fragment, meta, group)
         self._table.add(endpoint.address_route.pattern, endpoint)
         self._endpoints[path] = endpoint
         return endpoint
@@ -167,10 +172,10 @@ class Router[Context](AddressRegistry[Context]):
     def freeze(self) -> None:
         self._frozen = True
 
-    def endpoints(self) -> tuple[Endpoint[Context, ...], ...]:
+    def endpoints(self) -> tuple[Endpoint[Context, Meta, ...], ...]:
         return tuple(self._endpoints.values())
 
-    async def dispatch(self, request: Context, match: str | RouteMatch[Context]) -> Any:
+    async def dispatch(self, request: Context, match: str | RouteMatch[Context, Meta]) -> Any:
         """Invoke an address directly or dispatch a match inspected by the caller."""
         if isinstance(match, str):
             match = self.resolve(match)
@@ -209,19 +214,19 @@ class Router[Context](AddressRegistry[Context]):
         return await invoke(0)
 
 
-class RouteGroup[Context]:
+class RouteGroup[Context, Meta]:
     """A path prefix and middleware within the owning router's registry."""
 
-    def __init__(self, router: Router[Context], prefix: str) -> None:
+    def __init__(self, router: Router[Context, Meta], prefix: str) -> None:
         self.router = router
         self.prefix = prefix
-        self.middleware: list[Middleware[Context]] = []
+        self.middleware: list[Middleware[Context, Meta]] = []
         self._middleware_keys: dict[str, int] = {}
 
-    def route(self, path: str, *, fragment: str | None = None, policy: object | None = None) -> _Declare[Context]:
-        return _Declare(self.router, self.prefix + path, fragment, policy, self)
+    def route(self, path: str, *, fragment: str | None = None, meta: Meta | None = None) -> _Declare[Context, Meta]:
+        return _Declare(self.router, self.prefix + path, fragment, meta, self)
 
-    def add_middleware(self, middleware: Middleware[Context], *, key: str | None = None) -> None:
+    def add_middleware(self, middleware: Middleware[Context, Meta], *, key: str | None = None) -> None:
         if key is not None and key in self._middleware_keys:
             self.middleware[self._middleware_keys[key]] = middleware
             return
@@ -233,15 +238,15 @@ class RouteGroup[Context]:
         self.middleware.append(middleware)
 
 
-class MountedRouter[Context](AddressRegistry[Context]):
+class MountedRouter[Context, Meta](AddressRegistry[Context, Meta]):
     """Publish extension-owned endpoints as one address table per client."""
 
     def __init__(self) -> None:
         super().__init__()
-        self._mounted: frozenset[Endpoint[Context, ...]] = frozenset()
-        self._extensions: dict[str, tuple[Endpoint[Context, ...], ...]] = {}
+        self._mounted: frozenset[Endpoint[Context, Meta, ...]] = frozenset()
+        self._extensions: dict[str, tuple[Endpoint[Context, Meta, ...], ...]] = {}
 
-    def mount(self, extension: str, *endpoints: Endpoint[Context, ...]) -> None:
+    def mount(self, extension: str, *endpoints: Endpoint[Context, Meta, ...]) -> None:
         if extension in self._extensions:
             message = f"Routes already mounted for {extension}"
             raise ValueError(message)
@@ -251,8 +256,8 @@ class MountedRouter[Context](AddressRegistry[Context]):
         if extension in self._extensions:
             self._replace({key: value for key, value in self._extensions.items() if key != extension})
 
-    def _replace(self, extensions: dict[str, tuple[Endpoint[Context, ...], ...]]) -> None:
-        table = RouteTable[Endpoint[Context, ...]]()
+    def _replace(self, extensions: dict[str, tuple[Endpoint[Context, Meta, ...], ...]]) -> None:
+        table = RouteTable[Endpoint[Context, Meta, ...]]()
         for endpoints in extensions.values():
             for endpoint in endpoints:
                 table.add(endpoint.address_route.pattern, endpoint)
@@ -260,10 +265,10 @@ class MountedRouter[Context](AddressRegistry[Context]):
         self._mounted = frozenset(self.endpoints())
         self._table = table
 
-    def endpoints(self) -> tuple[Endpoint[Context, ...], ...]:
+    def endpoints(self) -> tuple[Endpoint[Context, Meta, ...], ...]:
         return tuple(endpoint for routes in self._extensions.values() for endpoint in routes)
 
-    async def dispatch(self, request: Context, match: str | RouteMatch[Context]) -> Any:
+    async def dispatch(self, request: Context, match: str | RouteMatch[Context, Meta]) -> Any:
         """Only dispatch endpoints still mounted on this client."""
         if isinstance(match, str):
             match = self.resolve(match)

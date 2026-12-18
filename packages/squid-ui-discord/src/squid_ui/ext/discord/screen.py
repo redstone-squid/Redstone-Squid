@@ -23,6 +23,7 @@ from squid_ui.ext.discord.response import Abandoned, Presented, Rejected, Respon
 from squid_ui.ext.discord.session_specs import SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.interactions import ActionEvent as PortableActionEvent
+from squid_ui.routing import Endpoint
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.tasks import anyio, task_is_within
 
@@ -460,4 +461,19 @@ class Screen[ResultT = None, OwnerT = Any, ClientT: discord.Client = discord.Cli
 
 Screen.__response_spec__ = Screen._screen_compile_response_spec()
 
-__all__ = ["Cancelled", "Completed", "Screen", "ScreenCancelReason", "ScreenResultEvent"]
+
+def endpoint_response_spec(endpoint: Endpoint[Any, ResponseSpec, ...]) -> ResponseSpec:
+    """The spec a route answers with: its own `meta` over its owning screen's spec.
+
+    Free-function routes have no owner and start from a personal audience.
+    """
+    owner = endpoint.owner
+    base = (
+        owner.__response_spec__
+        if owner is not None and issubclass(owner, Screen)
+        else ResponseSpec(audience="personal")
+    )
+    return base.overlay(endpoint.meta)
+
+
+__all__ = ["Cancelled", "Completed", "Screen", "ScreenCancelReason", "ScreenResultEvent", "endpoint_response_spec"]

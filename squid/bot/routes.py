@@ -10,9 +10,9 @@ from squid.core.observability import TraceSurface, correlation_scope, trace_span
 from squid_i18n import TextLike
 from squid_ui import Conditional
 from squid_ui.content.text import localization_scope
-from squid_ui.ext.discord import Audience, Request, Response, ResponseSpec, Screen, ScreenNode
+from squid_ui.ext.discord import Audience, Request, Response, ResponseSpec, Screen, ScreenNode, endpoint_response_spec
 from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
-from squid_ui.routing import Endpoint, Proceed, RouteMatch, Router
+from squid_ui.routing import Proceed, RouteMatch, Router
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
@@ -22,6 +22,7 @@ ACKNOWLEDGEMENT_DELAY_SECONDS = 1.0
 
 type AppRequest = Request[Any, RedstoneSquid]
 type AppNode = ScreenNode[RedstoneSquid]
+type AppMatch = RouteMatch[AppRequest, ResponseSpec]
 type AppContent = Sequence[Conditional[AppNode]]
 """Nodes for a render or tab body. `None` and `False` entries are skipped, so `cond and node` works."""
 
@@ -34,17 +35,9 @@ class ScreenUnavailable(Exception):
         self.message = message
 
 
-def response_policy(endpoint: Endpoint[AppRequest, ...]) -> ResponseSpec:
-    if isinstance(endpoint.policy, ResponseSpec):
-        return ResponseSpec(audience="personal").overlay(endpoint.policy)
-    if endpoint.owner is not None and issubclass(endpoint.owner, Screen):
-        return endpoint.owner.__response_spec__
-    return ResponseSpec(audience="personal")
-
-
-async def deliver(request: AppRequest, match: RouteMatch[AppRequest], proceed: Proceed) -> Any:
+async def deliver(request: AppRequest, match: AppMatch, proceed: Proceed) -> Any:
     """Apply the same tracing, acknowledgement, and delivery to every invocation."""
-    policy = response_policy(match.endpoint)
+    policy = endpoint_response_spec(match.endpoint)
     deferral = "public" if policy.audience == "public" else "private"
 
     async def acknowledge() -> None:
@@ -87,7 +80,7 @@ async def deliver(request: AppRequest, match: RouteMatch[AppRequest], proceed: P
             return result
 
 
-class AppRoutes(Router[AppRequest]):
+class AppRoutes(Router[AppRequest, ResponseSpec]):
     def __init__(self) -> None:
         super().__init__()
         self.add_middleware(deliver)

@@ -28,7 +28,7 @@ from squid.core.suggestions.application import SuggestionService
 from squid.runtime import BotApplication
 from squid_reactivity.topics import LocalTopicBus
 from squid_ui.content.text import NEUTRAL, Localization
-from squid_ui.ext.discord import Config, Request
+from squid_ui.ext.discord import Config, Request, ResponseSpec
 from squid_ui.ext.discord.testing import AsyncCallRecorder
 from squid_ui.ext.discord.testing import InteractionHarness as UIInteractionHarness
 from squid_ui.routing import MountedRouter
@@ -401,7 +401,7 @@ class FakeClient:
         return f"FakeClient({', '.join(sorted(self.__dict__))})"
 
 
-def make_layout_bot(*, routes: MountedRouter[Request[Any, Any]] | None = None, **attributes: Any) -> Any:
+def make_layout_bot(*, routes: MountedRouter[Request[Any, Any], ResponseSpec] | None = None, **attributes: Any) -> Any:
     """Install the application UI defaults and error handling on a bot double.
 
     Panels find their configuration through DiscordUIRuntime.of(source), so tests need a

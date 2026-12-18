@@ -74,7 +74,7 @@ class DiscordUIRuntime[ClientT: discord.Client]:
         localization: LocalizationResolver | None,
         response_defaults: ResponseSpec,
         config: Config,
-        routes: MountedRouter[Request[Any, ClientT]] | None = None,
+        routes: MountedRouter[Request[Any, ClientT], ResponseSpec] | None = None,
     ) -> None:
         self._client = client
         self.sessions = sessions
@@ -298,7 +298,7 @@ def install[ClientT: discord.Client](
     client: ClientT,
     config: Config | None = None,
     *,
-    routes: MountedRouter[Request[Any, ClientT]] | None = None,
+    routes: MountedRouter[Request[Any, ClientT], ResponseSpec] | None = None,
 ) -> DiscordUIRuntime[ClientT]:
     """Assemble and register the UI runtime for a client without starting its tasks.
 

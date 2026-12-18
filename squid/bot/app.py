@@ -65,7 +65,7 @@ from squid_reactivity.diagnostics import EventLedger, observe_events
 from squid_reactivity.topics import LocalTopicBus
 from squid_storage import PostgresTopicBridge
 from squid_ui.content.text import localization_scope
-from squid_ui.ext.discord import Config, DiscordUIRuntime, SessionManager, install
+from squid_ui.ext.discord import Config, DiscordUIRuntime, ResponseSpec, SessionManager, install
 from squid_ui.profiling import MemoryProfiler
 from squid_ui.routing import MountedRouter
 
@@ -199,7 +199,7 @@ class RedstoneSquid(Bot):
         self.members = DiscordMembers(self)
         self.interaction_metrics = InteractionMetrics()
         self.gateway_history = GatewayHistory()
-        self.ui_router = MountedRouter[AppRequest]()
+        self.ui_router = MountedRouter[AppRequest, ResponseSpec]()
         self.layout_profiler = MemoryProfiler()
         self.action_ledger = EventLedger(limit=200)
         self.topic_bus = LocalTopicBus()

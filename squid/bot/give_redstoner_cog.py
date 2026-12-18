@@ -12,7 +12,7 @@ import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot._types import GuildMessageable
 from squid.bot.i18n import resolve_locale
-from squid.bot.routes import AppRequest, AppRoutes
+from squid.bot.routes import AppMatch, AppRequest, AppRoutes
 from squid.bot.ui import text_node, tr
 from squid.bot.utils.permissions import Grants, enforce, hide_unless, requires_grant
 from squid.core.community.application import RedstonerService
@@ -23,7 +23,7 @@ from squid_i18n import md_tr
 from squid_ui.ext.discord import Cog, CommandResult, Request, Response, ResponseSpec, ScopeKind, Screen, SessionSpec
 from squid_ui.ext.discord.commands import to_locale_str
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.routing import Proceed, RouteMatch
+from squid_ui.routing import Proceed
 
 router = AppRoutes()
 
@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     import squid.bot.app
 
 
-async def owner_guild_only(request: AppRequest, match: RouteMatch[AppRequest], proceed: Proceed) -> Any:
+async def owner_guild_only(request: AppRequest, match: AppMatch, proceed: Proceed) -> Any:
     if request.interaction is None or request.interaction.guild is None:
         return None
     if request.interaction.guild.id != request.client.owner_server_id:

@@ -10,9 +10,9 @@ from squid_ui.routing import InvalidAddress, Proceed, RouteMatch, Router
 
 
 async def test_class_and_function_endpoints_share_dispatch_and_middleware() -> None:
-    router = Router[list[str]]()
+    router = Router[list[str], None]()
 
-    async def audit(context: list[str], match: RouteMatch[list[str]], proceed: Proceed) -> Any:
+    async def audit(context: list[str], match: RouteMatch[list[str], None], proceed: Proceed) -> Any:
         context.append(match.endpoint.path)
         return await proceed()
 
@@ -38,7 +38,7 @@ async def test_class_and_function_endpoints_share_dispatch_and_middleware() -> N
 
 
 async def test_reload_updates_imported_handles_and_resolved_matches() -> None:
-    router = Router[object]()
+    router = Router[object, None]()
 
     @router.route("/items/{id}")
     async def first(context: object, id: int) -> str:
@@ -69,7 +69,7 @@ async def test_reload_updates_imported_handles_and_resolved_matches() -> None:
     "address", ["items/2", "//host/items/2", "/items/0", "/items/x", "/items/2?extra=true", "/items/2#bad"]
 )
 def test_invalid_addresses(address: str) -> None:
-    router = Router[object]()
+    router = Router[object, None]()
 
     @router.route("/items/{id}")
     async def item(context: object, id: int) -> None:
@@ -82,10 +82,10 @@ def test_invalid_addresses(address: str) -> None:
 
 
 async def test_group_middleware_runs_for_direct_calls_and_can_short_circuit() -> None:
-    router = Router[object]()
+    router = Router[object, None]()
     group = router.group("/private")
 
-    async def deny(context: object, match: RouteMatch[object], proceed: Proceed) -> str:
+    async def deny(context: object, match: RouteMatch[object, None], proceed: Proceed) -> str:
         return "denied"
 
     group.add_middleware(deny)
