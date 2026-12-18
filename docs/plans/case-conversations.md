@@ -35,6 +35,18 @@ card per resource and is the wrong shape for an append-only log, so the conversa
 own sender. Each sender records the delivery before it sends, as the reconciler does, so a
 restart recognizes a message Discord already accepted.
 
+## Staff inbox and general threads
+
+Queue items and conversations stay separate. A queue item means something needs a decision,
+and its domain state says so: a pending build, an open report. A conversation means someone
+needs a reply. Many queue items have nobody to talk to, such as tag names or version results,
+and a report group collects reporters who should not read each other. So the staff inbox
+merges both, oldest wait first, rather than making queues a kind of conversation.
+
+Later, a member may open a thread with the staff team about anything, such as an appeal. It
+needs stored participants, since no build supplies them, and an explicit close, since no
+decision settles it. Every conversation includes staff; Squid is not a chat between members.
+
 ## Names
 
 Every message shows its author's name. People owning their decisions makes the conversation
