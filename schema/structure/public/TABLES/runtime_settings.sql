@@ -19,6 +19,8 @@ CREATE TABLE public.runtime_settings (
     build_log_channel_ids bigint[] NOT NULL,
     revision bigint DEFAULT 1 NOT NULL,
     title_baseline bigint[] DEFAULT '{}'::bigint[] NOT NULL,
+    case_forum_channel_ids bigint[] DEFAULT '{}'::bigint[] NOT NULL,
+    case_staff_role_ids bigint[] DEFAULT '{}'::bigint[] NOT NULL,
     CONSTRAINT runtime_settings_chance CHECK (((welcome_forward_chance >= (0)::double precision) AND (welcome_forward_chance <= (1)::double precision))),
     CONSTRAINT runtime_settings_retention CHECK (((notification_retention_days >= 1) AND (notification_retention_days <= 3650))),
     CONSTRAINT runtime_settings_revision_positive CHECK ((revision > 0)),

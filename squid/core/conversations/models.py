@@ -81,3 +81,37 @@ class ConversationEntry(Base, kw_only=True):
     revision: Mapped[int | None] = mapped_column(BigInteger, default=None)
     """The build revision an event concerns."""
     created_at: Mapped[Instant] = mapped_column(InstantUTC(), server_default=func.now(), init=False)
+
+
+class ConversationThread(Base, kw_only=True):
+    """The case forum post that mirrors a conversation on Discord."""
+
+    __tablename__ = "conversation_threads"
+
+    conversation_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("conversations.id", name="conversation_threads_conversation_id_fkey", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    thread_id: Mapped[int] = mapped_column(BigInteger, unique=True)
+    created_at: Mapped[Instant] = mapped_column(InstantUTC(), server_default=func.now(), init=False)
+
+
+class ConversationDelivery(Base, kw_only=True):
+    """An entry's message in its case forum post.
+
+    The row is written before the bot sends, so a restart resends with the same nonce rather
+    than posting twice. `message_id` stays null until Discord accepts the message. A note typed
+    in the forum is recorded as already delivered.
+    """
+
+    __tablename__ = "conversation_deliveries"
+
+    entry_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("conversation_entries.id", name="conversation_deliveries_entry_id_fkey", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    thread_id: Mapped[int] = mapped_column(BigInteger)
+    message_id: Mapped[int | None] = mapped_column(BigInteger, default=None, unique=True)
+    created_at: Mapped[Instant] = mapped_column(InstantUTC(), server_default=func.now(), init=False)

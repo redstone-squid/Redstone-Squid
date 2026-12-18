@@ -243,7 +243,7 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     ) -> CommandResult:
         """Inspect settings or change one using a JSON value, e.g. welcome_forward_chance 0.25.
 
-        Booleans use true/false; build_log_channel_ids accepts an array of IDs.
+        Booleans use true/false; settings ending in _ids accept an array of IDs.
         Changes apply to subsequent operations. Vote defaults affect new sessions only.
         """
         await enforce(request, SETTINGS_RUNTIME_EDIT if value is not None else SETTINGS_RUNTIME_VIEW)

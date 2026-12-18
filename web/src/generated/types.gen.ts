@@ -4836,6 +4836,8 @@ export type RuntimeSettingsDetail = {
     welcome_relay_channel_id: DiscordReference;
     version_tracker_channel_id: DiscordReference;
     build_log_channel_ids: Array<DiscordReference>;
+    case_forum_channel_ids: Array<DiscordReference>;
+    case_staff_role_ids: Array<DiscordReference>;
 };
 
 /**
@@ -4860,6 +4862,8 @@ export type RuntimeSettingsPatch = {
     welcome_relay_channel_id?: string | null;
     version_tracker_channel_id?: string | null;
     build_log_channel_ids?: Array<string> | null;
+    case_forum_channel_ids?: Array<string> | null;
+    case_staff_role_ids?: Array<string> | null;
 };
 
 /**

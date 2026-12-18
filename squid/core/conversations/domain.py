@@ -117,6 +117,14 @@ class Case:
 
 
 @dataclass(frozen=True, slots=True)
+class ForumMessage:
+    """A Discord message in a case forum post."""
+
+    thread_id: int
+    message_id: int
+
+
+@dataclass(frozen=True, slots=True)
 class ConversationEntryAdded:
     """Published with every entry, so workers can deliver it after commit."""
 
@@ -154,3 +162,15 @@ class ConversationTimeline:
     """Whether the viewer reads and writes staff notes."""
     as_staff: bool = False
     """Whether the viewer writes as staff, and so may sign as Staff. A participant never does."""
+
+
+@dataclass(frozen=True, slots=True)
+class ForumItem:
+    """An entry still to be posted in the case forum, as staff see it."""
+
+    case: Case
+    conversation_id: int
+    thread_id: int | None
+    """None until the bot opens the conversation's post."""
+    state: ConversationState
+    entry: TimelineEntry

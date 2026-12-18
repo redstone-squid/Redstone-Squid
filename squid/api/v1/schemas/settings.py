@@ -58,6 +58,8 @@ class RuntimeSettingsDetail(BaseModel):
     welcome_relay_channel_id: DiscordReference
     version_tracker_channel_id: DiscordReference
     build_log_channel_ids: list[DiscordReference]
+    case_forum_channel_ids: list[DiscordReference]
+    case_staff_role_ids: list[DiscordReference]
 
     @classmethod
     def from_domain(cls, settings: RuntimeSettings, *, revision: int, names: Mapping[int, str] | None) -> Self:
@@ -98,6 +100,8 @@ class RuntimeSettingsPatch(BaseModel):
     welcome_relay_channel_id: str | None = None
     version_tracker_channel_id: str | None = None
     build_log_channel_ids: list[str] | None = None
+    case_forum_channel_ids: list[str] | None = None
+    case_staff_role_ids: list[str] | None = None
 
     @model_validator(mode="after")
     def validate_patch(self) -> Self:

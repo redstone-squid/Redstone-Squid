@@ -1,10 +1,13 @@
 """Read a submission's conversation and write to it, as a participant or as staff."""
 
+from collections.abc import Sequence
 from dataclasses import replace
 from typing import Protocol
 from uuid import UUID
 
-from squid.core.actors import Actor
+from whenever import Instant
+
+from squid.core.actors import Actor, UserActor
 from squid.core.conversations.domain import (
     MESSAGE_LIMIT,
     UNANSWERED_LIMIT,
@@ -12,6 +15,8 @@ from squid.core.conversations.domain import (
     ConversationTimeline,
     EntryKind,
     EventKind,
+    ForumItem,
+    ForumMessage,
     NewEntry,
     Subject,
 )
@@ -25,7 +30,7 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 
 
 class ConversationRepository(Protocol):
-    async def append(self, subject: Subject, entry: NewEntry) -> None: ...
+    async def append(self, subject: Subject, entry: NewEntry, *, forum_message: ForumMessage | None = None) -> int: ...
 
     async def timeline(self, subject: Subject, *, staff: bool) -> ConversationTimeline: ...
 
@@ -36,9 +41,32 @@ class ConversationRepository(Protocol):
     async def case(self, submission_id: UUID) -> Case | None: ...
 
 
+class CaseForumRepository(Protocol):
+    async def pending(self, *, since: Instant, limit: int) -> tuple[ForumItem, ...]: ...
+
+    async def open(self, subject: Subject) -> tuple[int, int | None]: ...
+
+    async def attach(self, conversation_id: int, thread_id: int) -> int: ...
+
+    async def claim(self, entry_id: int, thread_id: int) -> bool: ...
+
+    async def unsent(self, *, older_than: Instant, limit: int) -> tuple[int, ...]: ...
+
+    async def release(self, entry_ids: Sequence[int]) -> None: ...
+
+    async def delivered(self, entry_id: int, message_id: int) -> None: ...
+
+    async def submission_for_thread(self, thread_id: int) -> UUID | None: ...
+
+    async def staff_candidates(self) -> dict[int, int]: ...
+
+
 class ConversationUnitOfWork(PermissionUnitOfWork, Protocol):
     @property
     def conversations(self) -> ConversationRepository: ...
+
+    @property
+    def case_forum(self) -> CaseForumRepository: ...
 
 
 def message_body(text: str | None) -> str | None:
@@ -74,9 +102,17 @@ class Conversations:
         return replace(timeline, notes=staff, as_staff=staff and not participant)
 
     async def post(
-        self, submission_id: UUID, kind: EntryKind, text: str, *, signed_as_staff: bool = False
+        self,
+        submission_id: UUID,
+        kind: EntryKind,
+        text: str,
+        *,
+        signed_as_staff: bool = False,
+        forum_message: ForumMessage | None = None,
     ) -> ConversationTimeline:
         """Write a message, or a note for staff only, and return the timeline after it.
+
+        `forum_message` is the case forum message the entry was typed as, so it is not posted again.
 
         Raises:
             AuthorizationError: The caller may not write this kind of entry here.
@@ -108,6 +144,7 @@ class Conversations:
                     signed_as_staff=signed_as_staff,
                     body=body,
                 ),
+                forum_message=forum_message,
             )
             timeline = await uow.conversations.timeline(subject, staff=staff)
             await uow.commit()
@@ -144,3 +181,86 @@ class Conversations:
         if not (staff or participant):
             raise NotFoundError
         return case.subject, participant, staff
+
+
+class CaseForum:
+    """The Discord mirror of case conversations: one forum post each, one message per entry.
+
+    The bot's sender works as a worker. Staff open a case's post from its review.
+    """
+
+    def __init__(
+        self, uow_factory: UnitOfWorkFactory[ConversationUnitOfWork], permissions: PermissionService, *, actor: Actor
+    ) -> None:
+        self._uow_factory = uow_factory
+        self._permissions = permissions
+        self._actor = actor
+
+    async def open(self, submission_id: UUID) -> tuple[int, int | None]:
+        """The case's conversation ID and forum thread, for staff starting a discussion.
+
+        Raises:
+            NotFoundError: The submission does not exist, or the caller may not discuss it.
+        """
+        async with self._uow_factory() as uow:
+            case = await uow.conversations.case(submission_id)
+            if (
+                case is None
+                or not (await self._permissions.check(self._actor, BUILD_SUBMISSION_DISCUSS, uow=uow)).allowed
+            ):
+                raise NotFoundError
+            opened = await uow.case_forum.open(case.subject)
+            await uow.commit()
+            return opened
+
+    async def submission_for_thread(self, thread_id: int) -> UUID | None:
+        async with self._uow_factory() as uow:
+            return await uow.case_forum.submission_for_thread(thread_id)
+
+    async def pending(self, *, since: Instant, limit: int) -> tuple[ForumItem, ...]:
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            return await uow.case_forum.pending(since=since, limit=limit)
+
+    async def attach(self, conversation_id: int, thread_id: int) -> int:
+        """Record a newly opened post; the thread to use, which is another's if two raced."""
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            recorded = await uow.case_forum.attach(conversation_id, thread_id)
+            await uow.commit()
+            return recorded
+
+    async def claim(self, entry_id: int, thread_id: int) -> bool:
+        """Record an entry as about to be sent; False when another sender has it."""
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            claimed = await uow.case_forum.claim(entry_id, thread_id)
+            await uow.commit()
+            return claimed
+
+    async def delivered(self, entry_id: int, message_id: int) -> None:
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            await uow.case_forum.delivered(entry_id, message_id)
+            await uow.commit()
+
+    async def retry_unsent(self, *, older_than: Instant, limit: int) -> int:
+        """Offer claims Discord never confirmed to `pending` again; how many were released."""
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            stale = await uow.case_forum.unsent(older_than=older_than, limit=limit)
+            await uow.case_forum.release(stale)
+            await uow.commit()
+            return len(stale)
+
+    async def staff(self) -> frozenset[int]:
+        """The Discord IDs of linked accounts that may discuss cases everywhere."""
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            candidates = await uow.case_forum.staff_candidates()
+            staff = set()
+            for account_id, discord_id in candidates.items():
+                actor = UserActor(account_id=account_id, discord_user_id=discord_id)
+                if (await self._permissions.check(actor, BUILD_SUBMISSION_DISCUSS, uow=uow)).allowed:
+                    staff.add(discord_id)
+            return frozenset(staff)

@@ -76,6 +76,12 @@ class RuntimeSetting(Revisioned, Base):
     welcome_relay_channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     version_tracker_channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     build_log_channel_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False)
+    case_forum_channel_ids: Mapped[tuple[int, ...]] = mapped_column(
+        ARRAY(BigInteger, as_tuple=True), nullable=False, server_default=text("'{}'")
+    )
+    case_staff_role_ids: Mapped[tuple[int, ...]] = mapped_column(
+        ARRAY(BigInteger, as_tuple=True), nullable=False, server_default=text("'{}'")
+    )
 
 
 class DiscordLocalePreference(Base):

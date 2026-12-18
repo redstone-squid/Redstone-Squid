@@ -46,7 +46,7 @@ from squid.core.cli_auth import CliAuthorizationService
 from squid.core.collections.favourites import FavouriteService
 from squid.core.collections.service import CollectionService
 from squid.core.community.application import WelcomeRelayService
-from squid.core.conversations.application import Conversations
+from squid.core.conversations.application import CaseForum, Conversations
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.diagnostics.log_capture import captured, install_log_capture
 from squid.core.door_ranges.application.publication import RangePublicationService
@@ -238,6 +238,9 @@ class BotApplication:
     discord_reconciliation: DiscordReconciliationService
     domain_events: DomainEventService
     notifications: NotificationService
+    conversations: Conversations
+    case_forum: CaseForum
+    submission_reviews: SubmissionReviews
     welcome_relay: WelcomeRelayService
     viewer_queries: ViewerQueries
     schematic_summaries: BuildSchematicSummaryProvider | None = None

@@ -1,14 +1,16 @@
 """Conversation storage bound to the current transaction."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, exists, func, select, union, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
+from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.infrastructure.names import history_actors
+from squid.core.accounts.models import AccountIdentity
 from squid.core.builds.domain.credits import CreditRole
 from squid.core.builds.models import Build
 from squid.core.conversations.domain import (
@@ -18,23 +20,58 @@ from squid.core.conversations.domain import (
     ConversationTimeline,
     EntryKind,
     EventKind,
+    ForumItem,
+    ForumMessage,
     NewEntry,
     Subject,
     SubjectKind,
     TimelineEntry,
 )
-from squid.core.conversations.models import Conversation, ConversationEntry
+from squid.core.conversations.models import (
+    Conversation,
+    ConversationDelivery,
+    ConversationEntry,
+    ConversationThread,
+)
 from squid.core.conversations.reasons import ReasonChoice
 from squid.core.events.infrastructure.repository import publish_domain_event
+from squid.core.permissions.models import PermissionGrant, PermissionRoleAssignment
 from squid.core.submissions.models.reviews import BuildSubmission
+
+
+async def _timeline_entries(
+    session: AsyncSession, rows: Sequence[ConversationEntry], *, staff: bool
+) -> tuple[TimelineEntry, ...]:
+    def named(row: ConversationEntry) -> int | None:
+        return None if row.signed_as_staff and not staff else row.author_account_id
+
+    actors = await history_actors(session, {author for row in rows if (author := named(row))}, private=staff)
+    return tuple(
+        TimelineEntry(
+            id=row.id,
+            kind=row.kind,
+            created_at=row.created_at,
+            author=actors.get(author) if (author := named(row)) else None,
+            from_staff=row.from_staff,
+            signed_as_staff=row.signed_as_staff,
+            event=row.event,
+            body=row.body,
+            reasons=tuple(ReasonChoice.model_validate(reason) for reason in row.reasons),
+            revision=row.revision,
+        )
+        for row in rows
+    )
 
 
 class PostgresConversations:
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
 
-    async def append(self, subject: Subject, entry: NewEntry) -> None:
-        """Add an entry and move the conversation's state, creating the conversation on first use."""
+    async def append(self, subject: Subject, entry: NewEntry, *, forum_message: ForumMessage | None = None) -> int:
+        """Add an entry and move the conversation's state, creating the conversation on first use.
+
+        `forum_message` records an entry typed in the case forum as already posted there.
+        """
         session = self._active_session()
         await session.execute(
             insert(Conversation)
@@ -66,6 +103,14 @@ class PostgresConversations:
         session.add(row)
         await session.flush()
         await publish_domain_event(session, ConversationEntryAdded(conversation.id, row.id))
+        if forum_message is not None:
+            session.add(
+                ConversationDelivery(
+                    entry_id=row.id, thread_id=forum_message.thread_id, message_id=forum_message.message_id
+                )
+            )
+            await session.flush()
+        return row.id
 
     async def timeline(self, subject: Subject, *, staff: bool) -> ConversationTimeline:
         """Read every entry oldest first. Participants see no notes, nor who signed as Staff."""
@@ -81,28 +126,9 @@ class PostgresConversations:
         if not staff:
             query = query.where(ConversationEntry.kind != EntryKind.NOTE)
         rows = (await session.scalars(query.order_by(ConversationEntry.id))).all()
-
-        def named(row: ConversationEntry) -> int | None:
-            return None if row.signed_as_staff and not staff else row.author_account_id
-
-        actors = await history_actors(session, {author for row in rows if (author := named(row))}, private=staff)
         return ConversationTimeline(
             ConversationState(conversation.awaiting, conversation.decision),
-            tuple(
-                TimelineEntry(
-                    id=row.id,
-                    kind=row.kind,
-                    created_at=row.created_at,
-                    author=actors.get(author) if (author := named(row)) else None,
-                    from_staff=row.from_staff,
-                    signed_as_staff=row.signed_as_staff,
-                    event=row.event,
-                    body=row.body,
-                    reasons=tuple(ReasonChoice.model_validate(reason) for reason in row.reasons),
-                    revision=row.revision,
-                )
-                for row in rows
-            ),
+            await _timeline_entries(session, rows, staff=staff),
         )
 
     async def unanswered(self, subject: Subject) -> int:
@@ -196,3 +222,153 @@ class PostgresConversations:
         participants = {row.submitter_account_id, row.build_submitter, *creators.all()} - {None}
         subject = Subject.build(row.build_id) if row.edit_vote_id is None else Subject.edit(submission_id)
         return Case(subject, submission_id, row.build_id, frozenset(participants))
+
+
+class PostgresCaseForum:
+    """Which entries the case forum still lacks, and the posts and messages that mirror them."""
+
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
+        self._conversations = PostgresConversations(active_session)
+
+    async def pending(self, *, since: Instant, limit: int) -> tuple[ForumItem, ...]:
+        """Entries written since `since` and not yet posted, oldest first."""
+        session = self._active_session()
+        rows = (
+            await session.execute(
+                select(ConversationEntry, Conversation, ConversationThread.thread_id)
+                .join(Conversation, Conversation.id == ConversationEntry.conversation_id)
+                .outerjoin(ConversationThread, ConversationThread.conversation_id == Conversation.id)
+                .where(
+                    ConversationEntry.created_at >= since,
+                    ~exists().where(ConversationDelivery.entry_id == ConversationEntry.id),
+                )
+                .order_by(ConversationEntry.id)
+                .limit(limit)
+            )
+        ).all()
+        entries = await _timeline_entries(session, [entry for entry, _, _ in rows], staff=True)
+        items = []
+        for (_, conversation, thread_id), entry in zip(rows, entries, strict=True):
+            found = await self._conversations.entry(entry.id)
+            if found is None:
+                continue
+            state = ConversationState(conversation.awaiting, conversation.decision)
+            items.append(ForumItem(found[0], conversation.id, thread_id, state, entry))
+        return tuple(items)
+
+    async def open(self, subject: Subject) -> tuple[int, int | None]:
+        """The conversation's ID, creating it empty if needed, and its post's thread if it has one."""
+        session = self._active_session()
+        await session.execute(
+            insert(Conversation)
+            .values(subject_kind=subject.kind, subject_key=subject.key)
+            .on_conflict_do_nothing(constraint="conversations_subject_key")
+        )
+        conversation_id = await session.scalar(
+            select(Conversation.id).where(
+                Conversation.subject_kind == subject.kind, Conversation.subject_key == subject.key
+            )
+        )
+        assert conversation_id is not None
+        thread_id = await session.scalar(
+            select(ConversationThread.thread_id).where(ConversationThread.conversation_id == conversation_id)
+        )
+        return conversation_id, thread_id
+
+    async def attach(self, conversation_id: int, thread_id: int) -> int:
+        """Record the conversation's post, returning the thread already recorded if another won."""
+        session = self._active_session()
+        await session.execute(
+            insert(ConversationThread)
+            .values(conversation_id=conversation_id, thread_id=thread_id)
+            .on_conflict_do_nothing(index_elements=[ConversationThread.conversation_id])
+        )
+        recorded = await session.scalar(
+            select(ConversationThread.thread_id).where(ConversationThread.conversation_id == conversation_id)
+        )
+        assert recorded is not None
+        return recorded
+
+    async def claim(self, entry_id: int, thread_id: int) -> bool:
+        """Record that the entry is about to be sent; False when it already was."""
+        inserted = await self._active_session().scalar(
+            insert(ConversationDelivery)
+            .values(entry_id=entry_id, thread_id=thread_id)
+            .on_conflict_do_nothing(index_elements=[ConversationDelivery.entry_id])
+            .returning(ConversationDelivery.entry_id)
+        )
+        return inserted is not None
+
+    async def unsent(self, *, older_than: Instant, limit: int) -> tuple[int, ...]:
+        """Entries claimed before `older_than` that Discord never confirmed, to send again."""
+        return tuple(
+            (
+                await self._active_session().scalars(
+                    select(ConversationDelivery.entry_id)
+                    .where(ConversationDelivery.message_id.is_(None), ConversationDelivery.created_at < older_than)
+                    .order_by(ConversationDelivery.entry_id)
+                    .limit(limit)
+                )
+            ).all()
+        )
+
+    async def release(self, entry_ids: Sequence[int]) -> None:
+        """Forget unconfirmed claims so `pending` offers their entries again."""
+        await self._active_session().execute(
+            delete(ConversationDelivery).where(
+                ConversationDelivery.entry_id.in_(entry_ids), ConversationDelivery.message_id.is_(None)
+            )
+        )
+
+    async def delivered(self, entry_id: int, message_id: int) -> None:
+        await self._active_session().execute(
+            update(ConversationDelivery).where(ConversationDelivery.entry_id == entry_id).values(message_id=message_id)
+        )
+
+    async def submission_for_thread(self, thread_id: int) -> UUID | None:
+        """The submission whose conversation a forum post mirrors."""
+        session = self._active_session()
+        row = (
+            await session.execute(
+                select(Conversation.subject_kind, Conversation.subject_key)
+                .join(ConversationThread, ConversationThread.conversation_id == Conversation.id)
+                .where(ConversationThread.thread_id == thread_id)
+            )
+        ).one_or_none()
+        if row is None:
+            return None
+        kind, key = row
+        if kind == SubjectKind.BUILD_EDIT:
+            return UUID(key)
+        return await session.scalar(
+            select(BuildSubmission.id).where(
+                BuildSubmission.build_id == int(key), BuildSubmission.edit_vote_id.is_(None)
+            )
+        )
+
+    async def staff_candidates(self) -> dict[int, int]:
+        """Accounts granted anything outside a guild, by account ID, with their newest Discord ID.
+
+        Only these can hold a permission everywhere, so the caller checks each one.
+        """
+        session = self._active_session()
+        accounts = union(
+            select(PermissionGrant.subject_account_id.label("account_id")).where(
+                PermissionGrant.subject_account_id.is_not(None), PermissionGrant.scope_guild_id.is_(None)
+            ),
+            select(PermissionRoleAssignment.subject_account_id).where(
+                PermissionRoleAssignment.subject_account_id.is_not(None),
+                PermissionRoleAssignment.scope_guild_id.is_(None),
+            ),
+        ).subquery()
+        rows = await session.execute(
+            select(AccountIdentity.account_id, AccountIdentity.subject)
+            .where(
+                AccountIdentity.account_id.in_(select(accounts.c.account_id)),
+                AccountIdentity.provider == IdentityProvider.DISCORD,
+            )
+            .order_by(AccountIdentity.account_id, AccountIdentity.verified_at.desc(), AccountIdentity.id.desc())
+            .distinct(AccountIdentity.account_id)
+        )
+        return {account_id: int(subject) for account_id, subject in rows}

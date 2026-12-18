@@ -77,7 +77,7 @@ from squid.core.collections.favourites import FavouriteService
 from squid.core.collections.service import CollectionService
 from squid.core.community.application import WelcomeRelayService
 from squid.core.community.domain import WelcomeRelayPolicy
-from squid.core.conversations.application import Conversations
+from squid.core.conversations.application import CaseForum, Conversations
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.door_ranges.application.publication import RangePublicationService
 from squid.core.door_ranges.infrastructure.analyzer import SubprocessRangeAnalyzer
@@ -824,6 +824,21 @@ class Services:
         return Conversations(self.uow_factory, self.permissions, actor=self.context.effective)
 
     @cached_property
+    def case_forum(self) -> CaseForum:
+        return CaseForum(self.uow_factory, self.permissions, actor=self.context.effective)
+
+    @cached_property
+    def submission_reviews(self) -> SubmissionReviews:
+        return SubmissionReviews(
+            self.viewer_queries,
+            self.edits,
+            self.uow_factory,
+            self.permissions,
+            builds=self.builds,
+            actor=self.context.effective,
+        )
+
+    @cached_property
     def viewer_queries(self) -> ViewerQueries:
         return ViewerQueries(self.uow_factory, self.permissions, actor=self.context.effective)
 
@@ -863,14 +878,7 @@ def create_api_applications(
             impersonation=services.impersonation,
             viewer_queries=services.viewer_queries,
             record_previews=services.records.previews,
-            submission_reviews=SubmissionReviews(
-                services.viewer_queries,
-                services.edits,
-                services.uow_factory,
-                services.permissions,
-                builds=services.builds,
-                actor=context.effective,
-            ),
+            submission_reviews=services.submission_reviews,
             conversations=services.conversations,
             settings=services.settings,
             edits=services.edits,
@@ -976,6 +984,9 @@ def create_bot_applications(
             discord_reconciliation=DiscordReconciliationService(uow_factory=services.uow_factory),
             domain_events=services.domain_events,
             notifications=services.notifications,
+            conversations=services.conversations,
+            case_forum=services.case_forum,
+            submission_reviews=services.submission_reviews,
             open_topic_bridge=partial(open_topic_bridge, config.database),
             welcome_relay=infra.welcome_relay,
             viewer_queries=services.viewer_queries,

@@ -21,6 +21,7 @@ class SettingGroup(StrEnum):
     NOTIFICATIONS = "notifications"
     VERSIONS = "versions"
     BUILDS = "builds"
+    CASES = "cases"
 
 
 class DiscordKind(StrEnum):
@@ -67,6 +68,13 @@ class RuntimeSettings(BaseModel):
         726156829629087814,
         667401499554611210,
     )
+    # Each holds at most one ID; empty leaves case conversations off Discord.
+    case_forum_channel_ids: Annotated[
+        tuple[ChannelId, ...], Field(max_length=1), SettingGroup.CASES, DiscordKind.CHANNEL
+    ] = ()
+    """The owner guild's private forum where staff discuss cases, one post per conversation."""
+    case_staff_role_ids: Annotated[tuple[RoleId, ...], Field(max_length=1), SettingGroup.CASES, DiscordKind.ROLE] = ()
+    """The role the bot gives to members who may discuss cases, and the only one that should see the forum."""
 
     @field_validator("title_baseline")
     @classmethod

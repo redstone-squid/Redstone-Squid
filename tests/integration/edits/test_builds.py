@@ -41,8 +41,15 @@ from squid.core.builds.form import CheckedInFormManifestRegistry
 from squid.core.builds.history_models import BuildHistoryEntry
 from squid.core.builds.models import Build, Door, Extender, OtherBuild
 from squid.core.cache import TtlCache
-from squid.core.conversations.application import Conversations
-from squid.core.conversations.domain import UNANSWERED_LIMIT, Awaiting, ConversationState, EntryKind, EventKind
+from squid.core.conversations.application import CaseForum, Conversations
+from squid.core.conversations.domain import (
+    UNANSWERED_LIMIT,
+    Awaiting,
+    ConversationState,
+    EntryKind,
+    EventKind,
+    ForumMessage,
+)
 from squid.core.conversations.errors import AwaitingStaffError
 from squid.core.conversations.reasons import ReasonChoice
 from squid.core.edits.application import EditExecutor
@@ -611,6 +618,24 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     assert len(replies) == UNANSWERED_LIMIT + 1
     assert [reply.web_visible for reply in replies].count(True) == 1
     assert sent == 0
+
+    # The bot posts every entry once in the case forum, and a note typed there is not posted back.
+    forum = CaseForum(factory, permissions, actor=WorkerActor(worker_name="case-forum"))
+    pending = await forum.pending(since=Instant.from_utc(2000, 1, 1), limit=100)
+    conversation_id, thread = await CaseForum(factory, permissions, actor=staff).open(submission_id)
+    assert {item.conversation_id for item in pending} == {conversation_id}
+    assert thread is None
+    assert await forum.attach(conversation_id, 111) == 111
+    assert await forum.attach(conversation_id, 222) == 111
+    first = pending[0].entry.id
+    assert await forum.claim(first, 111)
+    assert not await forum.claim(first, 111)
+    await forum.delivered(first, 999)
+    await conversations(staff).post(submission_id, EntryKind.NOTE, "Typed", forum_message=ForumMessage(111, 1000))
+    left = await forum.pending(since=Instant.from_utc(2000, 1, 1), limit=100)
+    assert [item.entry.id for item in left] == [item.entry.id for item in pending[1:]]
+    assert await forum.submission_for_thread(111) == submission_id
+    assert await forum.staff() == {700000000000000099}
 
 
 async def test_submitter_withdraws_a_pending_build_without_a_rejection_notice(
