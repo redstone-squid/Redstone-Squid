@@ -63,6 +63,12 @@ async def _timeline_entries(
     )
 
 
+async def _build_submission(session: AsyncSession, build_id: int) -> UUID | None:
+    return await session.scalar(
+        select(BuildSubmission.id).where(BuildSubmission.build_id == build_id, BuildSubmission.edit_vote_id.is_(None))
+    )
+
+
 class PostgresConversations:
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
@@ -191,13 +197,14 @@ class PostgresConversations:
         if kind == SubjectKind.BUILD_EDIT:
             submission_id = UUID(key)
         else:
-            submission_id = await session.scalar(
-                select(BuildSubmission.id).where(
-                    BuildSubmission.build_id == int(key), BuildSubmission.edit_vote_id.is_(None)
-                )
-            )
+            submission_id = await _build_submission(session, int(key))
         case = None if submission_id is None else await self.case(submission_id)
         return None if case is None else (case, row)
+
+    async def build_case(self, build_id: int) -> Case | None:
+        """The case of the submission that created `build_id`."""
+        submission_id = await _build_submission(self._active_session(), build_id)
+        return None if submission_id is None else await self.case(submission_id)
 
     async def case(self, submission_id: UUID) -> Case | None:
         session = self._active_session()
@@ -341,11 +348,7 @@ class PostgresCaseForum:
         kind, key = row
         if kind == SubjectKind.BUILD_EDIT:
             return UUID(key)
-        return await session.scalar(
-            select(BuildSubmission.id).where(
-                BuildSubmission.build_id == int(key), BuildSubmission.edit_vote_id.is_(None)
-            )
-        )
+        return await _build_submission(session, int(key))
 
     async def staff_candidates(self) -> dict[int, int]:
         """Accounts granted anything outside a guild, by account ID, with their newest Discord ID.

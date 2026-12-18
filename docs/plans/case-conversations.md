@@ -20,9 +20,11 @@ the other queues can join later without a migration.
 - `conversation_entries`: append-only. A `message` is read by everyone in the conversation, a
   `note` by staff only, and an `event` records a decision, a resubmission or a reopening,
   with its reasons.
-- `conversation_deliveries` (step 4): the Discord messages an entry was mirrored to, so edits
-  and deletions follow it. A message typed in Discord is recorded as already delivered there,
-  so it is not echoed back.
+- `conversation_threads` and `conversation_deliveries`: a conversation's forum post, and each
+  entry's message in it. A delivery is claimed before the bot sends with the entry's ID as
+  nonce, so a restart resends rather than posting twice. A note typed in the forum is recorded
+  as already delivered, so it is not echoed back. Editing or deleting that message does not yet
+  change the note.
 
 Participants are the build's maintainers and whoever submitted the version. Staff hold
 `build.submission.discuss`. A participant who is also staff writes as a participant.
@@ -56,13 +58,14 @@ Anonymity is chosen on each message, never set as a default.
 
 ## Discord
 
-**Staff** work in one home guild, set by a runtime setting with its case channel: a private
-forum with one post per conversation, linked from the review card. Its tags say who must write
-next and the decision, so the forum is the staff inbox on Discord. Only a role the bot manages
-can see it. Squid stays the authority: the bot gives that role to members whose accounts hold
-`build.submission.discuss`, after permission changes and on a sweep that catches expired
-grants, and removes it from everyone else. Staff outside the home guild use the web page, and
-the staff screen lists them. Home-guild administrators see every channel, so all of them must
+**Staff** work in the owner guild. `case_forum_channel_ids` names a private forum with one
+post per conversation, opened by the review card's **Discuss** or by the case's first entry.
+Its tags say who must write next or that it is decided, so the forum is the staff inbox on
+Discord. Only `case_staff_role_ids` can see it. Squid stays the authority: every five minutes
+the bot gives that role to members whose accounts hold `build.submission.discuss` everywhere,
+and to the bot's owners, and removes it from everyone else. Granting it after a permission
+change, rather than on the next sweep, is still to do. Staff outside the home guild use the
+web page; a staff screen listing them is still to do. Home-guild administrators see every channel, so all of them must
 be people who may read notes. Plain messages in a post become notes. A reply to the author takes a **Reply** button that opens a form, and the
 thread marks it "sent to author". Typing is the cheap action, so it must be the safe one. A
 staff note must never reach the author by accident.
@@ -122,9 +125,10 @@ A Discord card opened from a review queue preselects the reasons that match its 
 ## Order
 
 1. ~~core: reasons, conversations and entries, decision APIs with reasons and request-changes~~
-2. ~~delivery: worker subscription, DMs and the inbox~~ (DM Reply buttons come with step 4)
+2. ~~delivery: worker subscription, DMs and the inbox~~
 3. ~~web: timeline, decision form and replies~~
-4. bot: home-guild thread, Reply forms and the reject and request-changes forms
+4. ~~bot: case forum, Reply forms, and the reject and request-changes forms~~ (edit vote cards
+   have no Discuss yet)
 5. merges, vote denials and the timeout record their reasons
 6. drop `build_submissions.feedback`
 

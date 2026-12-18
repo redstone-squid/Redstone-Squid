@@ -1779,9 +1779,17 @@ build-review-approve-effect = The build becomes visible in the public catalogue.
 
 build-review-approve-title = Approve build #{ $build_id }?
 
-build-review-reject-effect = The build is rejected and leaves the catalogue.
+build-review-ask-changes = Ask for changes
 
-build-review-reject-title = Reject build #{ $build_id }?
+build-review-changes-asked = Asked the author for changes.
+
+build-review-discuss = Discuss
+
+build-review-message = Message to the author
+
+build-review-reasons = Reasons
+
+build-review-reject = Reject build
 
 build-review-state-updated = Build review state updated.
 
@@ -1918,6 +1926,66 @@ builds-revision-conflict-action = Fetch the latest build, merge the changes, and
 builds-tag-edition-conflict = Remove { $tags } or change the Minecraft edition before saving.
 
 builds-unofficial-tag-invalid = Choose an approved tag of the same kind.
+
+case-forum-approved = **{ $author }** approved the submission
+
+case-forum-changes = **{ $author }** asked for changes
+
+case-forum-intro = Messages typed here are notes for staff. Use Reply to write to the submitter.
+
+case-forum-note = **{ $author }** left a note
+
+case-forum-off = The case forum is not set up.
+
+case-forum-open = Discuss it in { $link }
+
+case-forum-reasons = **Reasons:** { $reasons }
+
+case-forum-rejected = **{ $author }** rejected the submission
+
+case-forum-reopened = **{ $author }** reopened the review
+
+case-forum-reply = **{ $author }** replied to the submitter
+
+case-forum-reply-signed = **{ $author }** replied to the submitter, signed as Staff
+
+case-forum-resubmitted = The build was edited and is back in review
+
+case-forum-someone = Someone
+
+case-forum-squid = Squid
+
+case-forum-staff = Staff
+
+case-forum-tag-author = Waiting on author
+
+case-forum-tag-decided = Decided
+
+case-forum-tag-staff = Waiting on staff
+
+case-forum-wrote = **{ $author }** wrote to staff
+
+case-reply = Reply
+
+case-reply-body = Message
+
+case-reply-invalid = Write a message of up to 2000 characters.
+
+case-reply-sent = Sent.
+
+case-reply-sign = Sign as
+
+case-reply-sign-name = My name
+
+case-reply-sign-staff = Staff, hiding my name from the submitter
+
+case-reply-staff-title = Reply to the submitter
+
+case-reply-title = Reply
+
+case-reply-to-submitter = Reply to submitter
+
+case-staff-role-reason = Follows who may discuss cases
 
 catalogue-command-private = Only show the results to you, using your title preference.
 
@@ -3936,6 +4004,8 @@ notifications-case-edit-rejected = Your edit to { $build } was rejected.
 notifications-case-reasons = **Reasons:** { $reasons }
 
 notifications-case-reply = **{ $author }** wrote about { $build }.
+
+notifications-case-reply-button = Reply
 
 notifications-case-reply-staff = Staff wrote about { $build }.
 

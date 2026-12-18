@@ -108,7 +108,7 @@ class SubmissionReviews:
                 raise ValidationError(tr(t"submission-edit-changes = Approve or reject a proposed edit."))
             await self._decide_edit(detail, revision, decision, reasons, message_body(message))
         elif decision == "request_changes":
-            await self._request_changes(detail.submission.build_id, revision, reasons, message_body(message))
+            await self.request_changes(detail.submission.build_id, revision, reasons, message)
         else:
             status = BuildStatus.APPROVED if decision == "approve" else BuildStatus.REJECTED
             await self._edits.execute(
@@ -127,9 +127,11 @@ class SubmissionReviews:
             )
         return await self._views.submission(submission_id)
 
-    async def _request_changes(
+    async def request_changes(
         self, build_id: int, revision: int, reasons: Sequence[ReasonChoice], message: str | None
     ) -> None:
+        """Ask the author of new build `build_id` for changes, as `decide` does."""
+        message = message_body(message)
         async with self._uow_factory() as uow:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_REJECT, uow=uow)
             build = await uow.builds.get_for_update(build_id)

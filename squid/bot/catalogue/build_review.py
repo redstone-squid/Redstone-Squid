@@ -2,11 +2,11 @@
 
 from collections.abc import Iterator
 from functools import partial
-from typing import Literal
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid.bot.accounts.identity import ensure_account
+from squid.bot.cases_cog import discuss
 from squid.bot.catalogue import build
 from squid.bot.edit_controller import BoundEdit, EditController
 from squid.bot.routes import AppRequest
@@ -15,16 +15,17 @@ from squid.bot.submission.ui.impact import RecordImpact
 from squid.bot.utils.permissions import Grants
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
 from squid.core.builds.domain import BuildStatus, EditAccess
+from squid.core.conversations.reasons import REASONS, ReasonChoice, ReasonUse
 from squid.core.edits.domain import EditValues
 from squid.core.i18n import tr
+from squid.core.permissions.domain import PermissionNode
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_APPROVE,
+    BUILD_SUBMISSION_DISCUSS,
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_REJECT,
 )
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-
-type Verdict = Literal[BuildStatus.APPROVED, BuildStatus.REJECTED]
 
 
 class BuildReview(ui.Reactive):
@@ -57,62 +58,117 @@ class BuildReview(ui.Reactive):
             yield RecordImpact.review_action(view.id)
             yield ui.action(
                 tr(t"bot-submission-build-browse-approve = Approve"),
-                partial(self._request, BuildStatus.APPROVED, view.id, view.build.revision),
+                partial(self._request, view.id, view.build.revision),
                 key="approve",
                 tone=ui.Tone.SUCCESS,
             )
         if BUILD_SUBMISSION_REJECT in self.grants:
-            yield ui.action(
+            yield ui.form_trigger(
+                tr(t"build-review-ask-changes = Ask for changes"),
+                ChangesForm().spec(),
+                key="request-changes",
+                on_submit=partial(self._request_changes, view.id, view.build.revision),
+            )
+            yield ui.form_trigger(
                 tr(t"bot-submission-build-browse-reject = Reject"),
-                partial(self._request, BuildStatus.REJECTED, view.id, view.build.revision),
+                RejectForm().spec(),
                 key="reject",
                 tone=ui.Tone.DANGER,
+                on_submit=partial(self._reject, view.id, view.build.revision),
+            )
+        if BUILD_SUBMISSION_DISCUSS in self.grants:
+            yield ui.routed_action(
+                tr(t"build-review-discuss = Discuss"), discuss.custom_id(build_id=view.id), key="discuss"
             )
 
-    async def _request(self, verdict: Verdict, build_id: int, revision: int, _event: ui.ActionEventView) -> None:
-        if verdict is BuildStatus.APPROVED:
-            prompt = ui.section(
-                ui.paragraph(tr(t"build-review-approve-effect = The build becomes visible in the public catalogue.")),
-                title=ui.heading(tr(t"build-review-approve-title = Approve build #{build_id!s}?")),
-                accent=ui.Tone.SUCCESS,
-            )
-            confirm = widgets.DecisionOption(
-                "confirm", tr(t"bot-submission-build-browse-approve = Approve"), ui.Tone.SUCCESS
-            )
-        else:
-            prompt = ui.section(
-                ui.paragraph(tr(t"build-review-reject-effect = The build is rejected and leaves the catalogue.")),
-                title=ui.heading(tr(t"build-review-reject-title = Reject build #{build_id!s}?")),
-                accent=ui.Tone.DANGER,
-            )
-            confirm = widgets.DecisionOption(
-                "confirm", tr(t"bot-submission-build-browse-reject = Reject"), ui.Tone.DANGER
-            )
+    async def _request(self, build_id: int, revision: int, _event: ui.ActionEventView) -> None:
+        prompt = ui.section(
+            ui.paragraph(tr(t"build-review-approve-effect = The build becomes visible in the public catalogue.")),
+            title=ui.heading(tr(t"build-review-approve-title = Approve build #{build_id!s}?")),
+            accent=ui.Tone.SUCCESS,
+        )
+        confirm = widgets.DecisionOption(
+            "confirm", tr(t"bot-submission-build-browse-approve = Approve"), ui.Tone.SUCCESS
+        )
         edit = self.edits.bind(BUILD_STATUS_EDIT, build_target(build_id), revision)
         self.decision = widgets.Decision[ComponentsV2Target, AppRequest](
             prompt,
             (confirm, widgets.DecisionOption("cancel", tr(t"bot-submission-build-browse-cancel = Cancel"))),
             key="build-review",
-        ).build_component(on_decide=partial(self._decide, verdict, edit))
+        ).build_component(on_decide=partial(self._approve, edit))
 
-    async def _decide(
-        self,
-        verdict: Verdict,
-        edit: BoundEdit,
-        event: widgets.TransitionEvent[widgets.DecisionState, AppRequest],
-        choice: str,
+    async def _approve(
+        self, edit: BoundEdit, event: widgets.TransitionEvent[widgets.DecisionState, AppRequest], choice: str
     ) -> None:
         self.decision = None
-        if choice == "cancel":
+        if choice == "cancel" or not await self._confirm(event.source, BUILD_SUBMISSION_APPROVE):
             return
-        node = BUILD_SUBMISSION_APPROVE if verdict is BuildStatus.APPROVED else BUILD_SUBMISSION_REJECT
-        source = event.source
-        if not await self.grants.confirm(source, node):
+        await self._save(event.source, edit, EditValues.of({"submission_status": BuildStatus.APPROVED.value}))
+
+    async def _reject(self, build_id: int, revision: int, event: ui.SubmitEvent[AppRequest]) -> None:
+        if not await self._confirm(event, BUILD_SUBMISSION_REJECT):
             return
+        form = RejectForm.from_submission(event)
+        values = {
+            "submission_status": BuildStatus.REJECTED.value,
+            "reasons": [{"code": code} for code in form.reasons or ()],
+            "message": form.message or None,
+        }
+        await self._save(
+            event, self.edits.bind(BUILD_STATUS_EDIT, build_target(build_id), revision), EditValues.of(values)
+        )
+
+    async def _request_changes(self, build_id: int, revision: int, event: ui.SubmitEvent[AppRequest]) -> None:
+        if not await self._confirm(event, BUILD_SUBMISSION_REJECT):
+            return
+        form = ChangesForm.from_submission(event)
+        reasons = [ReasonChoice(code=code) for code in form.reasons]
+        reviews = event.context.client.current_application().submission_reviews
+        await reviews.request_changes(build_id, revision, reasons, form.message or None)
+        await self.edits.refresh()
+        await event.notice(tr(t"build-review-changes-asked = Asked the author for changes."))
+
+    async def _confirm(self, event: ui.ActionEventView[AppRequest], node: PermissionNode) -> bool:
+        if not await self.grants.confirm(event, node):
+            return False
         if self.actor_account_id is None:
-            await ensure_account(source.context)
-            if not await self.grants.confirm(source, node):
-                return
+            await ensure_account(event.context)
+            return await self.grants.confirm(event, node)
+        return True
+
+    @staticmethod
+    async def _save(event: ui.ActionEventView[AppRequest], edit: BoundEdit, values: EditValues) -> None:
         message = tr(t"build-review-state-updated = Build review state updated.")
-        await edit.save(EditValues.of({"submission_status": verdict.value}), message)
-        await source.notice(message)
+        await edit.save(values, message)
+        await event.notice(message)
+
+
+def _reason_options(use: ReasonUse) -> tuple[ui.forms.ChoiceOption[str], ...]:
+    return tuple(
+        ui.forms.ChoiceOption(reason.code, reason.title, reason.code)
+        for reason in REASONS.values()
+        if use in reason.uses and not reason.system
+    )
+
+
+_MESSAGE = ui.forms.TextAreaField(
+    label=tr(t"build-review-message = Message to the author"),
+    required=False,
+    maximum=2000,
+)
+
+
+class ChangesForm(ui.forms.Form[AppRequest]):
+    title = tr(t"build-review-ask-changes = Ask for changes")
+    reasons = ui.forms.MultiChoiceField(
+        label=tr(t"build-review-reasons = Reasons"), options=_reason_options(ReasonUse.REQUEST_CHANGES)
+    )
+    message = _MESSAGE
+
+
+class RejectForm(ui.forms.Form[AppRequest]):
+    title = tr(t"build-review-reject = Reject build")
+    reasons = ui.forms.MultiChoiceField(
+        label=tr(t"build-review-reasons = Reasons"), options=_reason_options(ReasonUse.REJECT), required=False
+    )
+    message = _MESSAGE

@@ -8,6 +8,7 @@ from uuid import UUID
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid.bot.app import RedstoneSquid
+from squid.bot.cases_cog import reply
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.edit_controller import EditController
 from squid.bot.lookup import pick
@@ -20,6 +21,7 @@ from squid.core.builds.domain.opening_filter import DoorOpeningFilter
 from squid.core.edits.domain import EditValues, Revision
 from squid.core.notifications.application import FollowedSubject, InboxEntry
 from squid.core.notifications.domain import (
+    STAFF_KINDS,
     NotificationMessage,
     NotificationPreferences,
     RecordSubscriptionFilter,
@@ -589,7 +591,16 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
 
 
 def notification_action(message: NotificationMessage) -> ui.semantic.RoutedAction | None:
-    """Open the notification's subject from either the inbox or its Discord DM."""
+    """Open the notification's subject from either the inbox or its Discord DM.
+
+    A message from staff to the submitter offers Reply instead; staff answer in the case forum.
+    """
+    if message.entry is not None and message.submission_id is not None and message.kind not in STAFF_KINDS:
+        return ui.routed_action(
+            tr(t"notifications-case-reply-button = Reply"),
+            reply.custom_id(submission_id=message.submission_id),
+            key="case-reply",
+        )
     if message.draft is not None:
         return ui.routed_action(
             tr(t"notifications-open-draft-button = Open draft"),

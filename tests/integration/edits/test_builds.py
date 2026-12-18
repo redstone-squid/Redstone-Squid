@@ -622,7 +622,8 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     # The bot posts every entry once in the case forum, and a note typed there is not posted back.
     forum = CaseForum(factory, permissions, actor=WorkerActor(worker_name="case-forum"))
     pending = await forum.pending(since=Instant.from_utc(2000, 1, 1), limit=100)
-    conversation_id, thread = await CaseForum(factory, permissions, actor=staff).open(submission_id)
+    case, conversation_id, thread = await CaseForum(factory, permissions, actor=staff).open(build.id)
+    assert case.submission_id == submission_id
     assert {item.conversation_id for item in pending} == {conversation_id}
     assert thread is None
     assert await forum.attach(conversation_id, 111) == 111

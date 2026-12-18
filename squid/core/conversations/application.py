@@ -40,6 +40,8 @@ class ConversationRepository(Protocol):
 
     async def case(self, submission_id: UUID) -> Case | None: ...
 
+    async def build_case(self, build_id: int) -> Case | None: ...
+
 
 class CaseForumRepository(Protocol):
     async def pending(self, *, since: Instant, limit: int) -> tuple[ForumItem, ...]: ...
@@ -196,22 +198,23 @@ class CaseForum:
         self._permissions = permissions
         self._actor = actor
 
-    async def open(self, submission_id: UUID) -> tuple[int, int | None]:
-        """The case's conversation ID and forum thread, for staff starting a discussion.
+    async def open(self, build_id: int) -> tuple[Case, int, int | None]:
+        """The case of the submission that created `build_id`, its conversation ID and its forum
+        thread, for staff starting a discussion.
 
         Raises:
-            NotFoundError: The submission does not exist, or the caller may not discuss it.
+            NotFoundError: The build has no submission, or the caller may not discuss it.
         """
         async with self._uow_factory() as uow:
-            case = await uow.conversations.case(submission_id)
+            case = await uow.conversations.build_case(build_id)
             if (
                 case is None
                 or not (await self._permissions.check(self._actor, BUILD_SUBMISSION_DISCUSS, uow=uow)).allowed
             ):
                 raise NotFoundError
-            opened = await uow.case_forum.open(case.subject)
+            conversation_id, thread_id = await uow.case_forum.open(case.subject)
             await uow.commit()
-            return opened
+            return case, conversation_id, thread_id
 
     async def submission_for_thread(self, thread_id: int) -> UUID | None:
         async with self._uow_factory() as uow:

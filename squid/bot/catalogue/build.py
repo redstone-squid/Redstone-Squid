@@ -31,7 +31,9 @@ class View:
         return self.build.submission_status is BuildStatus.APPROVED
 
 
-type Action = ui.semantic.Action[AppRequest] | ui.semantic.RoutedAction | ui.semantic.Link
+type Action = (
+    ui.semantic.Action[AppRequest] | ui.semantic.RoutedAction | ui.semantic.Link | ui.semantic.FormTrigger[AppRequest]
+)
 type ActionGroup = Callable[[View], Iterable[Action]]
 
 primary = ui.ExtensionPoint[ActionGroup]("build primary action")
