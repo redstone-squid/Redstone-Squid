@@ -56,9 +56,14 @@ Anonymity is chosen on each message, never set as a default.
 
 ## Discord
 
-**Staff** work in one home guild, set by a runtime setting with its case channel. Each
-conversation gets a private thread there, linked from the review card. Plain messages in the
-thread become notes. A reply to the author takes a **Reply** button that opens a form, and the
+**Staff** work in one home guild, set by a runtime setting with its case channel: a private
+forum with one post per conversation, linked from the review card. Its tags say who must write
+next and the decision, so the forum is the staff inbox on Discord. Only a role the bot manages
+can see it. Squid stays the authority: the bot gives that role to members whose accounts hold
+`build.submission.discuss`, after permission changes and on a sweep that catches expired
+grants, and removes it from everyone else. Staff outside the home guild use the web page, and
+the staff screen lists them. Home-guild administrators see every channel, so all of them must
+be people who may read notes. Plain messages in a post become notes. A reply to the author takes a **Reply** button that opens a form, and the
 thread marks it "sent to author". Typing is the cheap action, so it must be the safe one. A
 staff note must never reach the author by accident.
 
@@ -67,6 +72,10 @@ replies cannot work, because someone with two open cases cannot say which one th
 Authors are never added to a guild thread, so notes and replies stay separate.
 
 The public vote card shows the state, such as "Changes requested", but not the conversation.
+
+Staff get no DM for an author's reply, since the forum already shows new activity. Their
+inbox keeps one item per conversation, updated in place. An author may send five messages in a
+row before staff write again; any staff entry resets the count, and waiting does not.
 
 ## Web
 
@@ -121,7 +130,5 @@ A Discord card opened from a review queue preselects the reasons that match its 
 
 ## Open questions
 
-- How the home guild's thread finds staff who lack review grants in that guild but hold them
-  globally.
 - Whether an edit review can ask for changes, revising the proposal in place or opening a new
   review.
