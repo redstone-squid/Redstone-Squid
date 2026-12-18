@@ -1,9 +1,14 @@
-"""Decide who may interact with a mounted Discord component.
+"""Decide who may drive a mounted Discord component.
 
-MessageRoot checks its AccessPolicy before dispatching an interaction. This controls
-who may use the panel; the response audience separately controls who can see it.
-An outsider is refused like a denied actor unless the root can answer them with a
-message of their own, which is how a screen offers its own copy to someone else.
+MessageRoot checks its AccessPolicy before dispatching an interaction; the response
+audience separately controls who can see it. An outsider is refused like a denied
+actor unless the root can answer them with a message of their own, which is how a
+screen offers its own copy to someone else.
+
+A policy is not authorization. Owner says whose conversation a message is, which
+holds even for someone with every permission. An application whose owners depend on
+its own permissions implements AccessPolicy by asking its permission engine, so the
+refusal comes before any handler runs; the services behind the handlers still enforce.
 """
 
 from collections.abc import Awaitable, Callable
@@ -82,13 +87,3 @@ class Users:
 
     async def check(self, interaction: discord.Interaction) -> AccessDecision:
         return Allowed() if interaction.user.id in self.user_ids else Outsider()
-
-
-@dataclass(frozen=True, slots=True)
-class Check:
-    """Delegate access to an application-provided asynchronous check."""
-
-    callback: Callable[[discord.Interaction], Awaitable[AccessDecision]]
-
-    async def check(self, interaction: discord.Interaction) -> AccessDecision:
-        return await self.callback(interaction)

@@ -19,7 +19,7 @@ from squid_reactivity.diagnostics import (
 )
 from squid_reactivity.topics import CellAddress, DependencyAddress, TopicBusStats
 from squid_reactivity.transactions import CausalRef
-from squid_ui.ext.discord.access import AccessPolicy, Check, Everyone, Owner, Users
+from squid_ui.ext.discord.access import AccessPolicy, Everyone, Owner, Users
 from squid_ui.ext.discord.devtools.runtime import OperationalSnapshot, SessionInspection
 from squid_ui.ext.discord.messages.contracts import MessageRootSnapshot, MessageRootStatus
 from squid_ui.ext.discord.messages.root import MessageRoot
@@ -438,8 +438,6 @@ def access_text(access: AccessPolicy) -> ui.TextLike:
     if isinstance(access, Users):
         users = ui.text.Text.join(", ", (ui.mention(user_id) for user_id in sorted(access.user_ids)))
         return ui.plain(t"{users} can use it")
-    if isinstance(access, Check):
-        return "a custom check decides who can use it"
     return type(access).__name__
 
 
