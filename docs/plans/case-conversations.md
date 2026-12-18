@@ -112,7 +112,7 @@ A Discord card opened from a review queue preselects the reasons that match its 
 ## Order
 
 1. ~~core: reasons, conversations and entries, decision APIs with reasons and request-changes~~
-2. delivery: worker subscription, DMs and the inbox
+2. ~~delivery: worker subscription, DMs and the inbox~~ (DM Reply buttons come with step 4)
 3. web: timeline, decision form and replies
 4. bot: home-guild thread, Reply forms and the reject and request-changes forms
 5. merges, vote denials and the timeout record their reasons
