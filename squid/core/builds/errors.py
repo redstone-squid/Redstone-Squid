@@ -85,7 +85,7 @@ class RestrictionNotFoundError(NotFoundError):
 
     def __init__(self, name: str) -> None:
         super().__init__(
-            md_tr(t"builds-restriction-does-not-exist = Restriction '{name}' does not exist."),
+            md_tr(t"builds-restriction-does-not-exist = Restriction “{name}” does not exist."),
             context={"name": name},
             public_context={"name": name},
         )

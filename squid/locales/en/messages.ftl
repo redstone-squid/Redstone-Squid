@@ -1909,7 +1909,7 @@ builds-errors-wait-for-the-other-edit-to-finish = Wait for the other edit to fin
 
 builds-not-dataclass = { $class_name } is not a dataclass
 
-builds-restriction-does-not-exist = Restriction '{ $name }' does not exist.
+builds-restriction-does-not-exist = Restriction “{ $name }” does not exist.
 
 builds-revision-conflict = The build changed after it was read.
 
