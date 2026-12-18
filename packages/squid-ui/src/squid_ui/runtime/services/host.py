@@ -159,17 +159,14 @@ class UIExecutionHost:
         finally:
             # The run is done now, so an error handler can finish its message root and
             # wait for service cleanup. Shield reporting so host shutdown lets it finish.
-
-            try:
-                with anyio.CancelScope(shield=True):
-                    if run._errors:
-                        error = ExceptionGroup("owned service failed", run._errors)
-                        if on_error is None:
-                            _logger.error("owned service failed", exc_info=error)
-                        else:
-                            try:
-                                await on_error(error)
-                            except Exception:
-                                _logger.exception("owned service failure handler failed")
-            finally:
-                self._runs.discard(run)
+            with anyio.CancelScope(shield=True):
+                if run._errors:
+                    error = ExceptionGroup("owned service failed", run._errors)
+                    if on_error is None:
+                        _logger.error("owned service failed", exc_info=error)
+                    else:
+                        try:
+                            await on_error(error)
+                        except Exception:
+                            _logger.exception("owned service failure handler failed")
+            self._runs.discard(run)

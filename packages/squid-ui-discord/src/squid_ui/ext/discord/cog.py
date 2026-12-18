@@ -1,5 +1,6 @@
 """A cog that owns a UI scope and registers its declared context menus."""
 
+from contextlib import AsyncExitStack
 from functools import wraps
 from typing import Self, cast, override
 
@@ -36,25 +37,19 @@ class Cog[BotT: commands.Bot](commands.Cog):
 
         @wraps(load)
         async def cog_load() -> None:
-            try:
+            async with AsyncExitStack() as rollback:
+                rollback.push_async_callback(self.ui.close)
+                rollback.callback(self._remove_context_menus)
                 self._register_context_menus()
                 await discord.utils.maybe_coroutine(load)
-            except BaseException:
-                try:
-                    self._remove_context_menus()
-                finally:
-                    await self.ui.close()
-                raise
+                rollback.pop_all()
 
         @wraps(unload)
         async def cog_unload() -> None:
-            try:
+            async with AsyncExitStack() as cleanup:
+                cleanup.push_async_callback(self.ui.close)
+                cleanup.callback(self._remove_context_menus)
                 await discord.utils.maybe_coroutine(unload)
-            finally:
-                try:
-                    self._remove_context_menus()
-                finally:
-                    await self.ui.close()
 
         self.cog_load = cog_load
         self.cog_unload = cog_unload

@@ -1,6 +1,7 @@
 """Experimental reactive rendering for a native discord.py view."""
 
 import asyncio
+from contextlib import ExitStack
 
 import anyio
 
@@ -68,7 +69,9 @@ async def _mount(view: ReactiveView | ReactiveLayoutView, interaction: discord.I
             else:
                 await interaction.edit_original_response(content=text, view=view)
 
-    try:
+    with ExitStack() as cleanup:
+        cleanup.callback(view.stop)
+        cleanup.callback(subscriptions.close)
         text = content()
         if isinstance(view, ReactiveLayoutView):
             await interaction.response.send_message(view=view, ephemeral=ephemeral)
@@ -78,8 +81,3 @@ async def _mount(view: ReactiveView | ReactiveLayoutView, interaction: discord.I
             tasks.start_soon(refresh)
             await view.wait()
             tasks.cancel_scope.cancel()
-    finally:
-        try:
-            subscriptions.close()
-        finally:
-            view.stop()

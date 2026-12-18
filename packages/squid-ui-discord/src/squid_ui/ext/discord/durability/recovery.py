@@ -149,12 +149,11 @@ class RecoverySweep:
             self.failed.append(_with_reason(item, error))
         finally:
             if not adopted:
+                # Finishing logs its own failures, so the claim is always released.
                 with anyio.CancelScope(shield=True):
-                    try:
-                        await _finish_roots(tuple(roots.values()))
-                    finally:
-                        if not deleted:
-                            await self.store.release(token)
+                    await _finish_roots(tuple(roots.values()))
+                    if not deleted:
+                        await self.store.release(token)
 
     async def _delete(self, token: ClaimToken, item: RecoveryItem, outcome: list[RecoveryItem], reason: str) -> bool:
         if await self.store.delete(token):
