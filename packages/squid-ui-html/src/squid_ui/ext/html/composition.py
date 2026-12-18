@@ -1,6 +1,8 @@
 """Unbounded HTML realization through the shared composition contract."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 
 from squid_i18n import tree
 from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
@@ -114,341 +116,7 @@ class HtmlCompositionRules[RenderTargetT]:
     def evaluate(
         self, candidate: CandidateComposition[RenderTargetT, Realization], context: PlanningContext
     ) -> Evaluation[Asset, scene.HtmlBody]:
-        texts: list[str] = []
-        uses: list[SharedUse[Asset]] = [SharedUse.attachment(asset) for asset in context.assets]
-        violations: list[CandidateViolation] = []
-        effects: list[FidelityEffect] = []
-        interactions: set[SemanticRef] = set()
-        scopes: dict[OccurrenceId, ResourceCost] = {}
-
-        def visit(part: CandidateComposition[RenderTargetT, Realization]) -> tuple[scene.HtmlNode, ...]:
-            start = len(texts)
-            payload = part.offer.payload
-            if isinstance(payload, ImageRealization | DownloadRealization) and payload.spoiler:
-                # Native disclosure hides the content from assistive technology too.
-                label = resolve_text(context.chrome.spoiler, context.localization).plain()
-                texts.append(label)
-                summary = scene.HtmlElement(scene.HtmlTag.SUMMARY, (scene.HtmlText(label),))
-                rendered = (scene.HtmlElement(scene.HtmlTag.DETAILS, (summary, *render(part))),)
-            else:
-                rendered = render(part)
-            context.work.consume(1 + len(texts) - start)
-            scopes[part.offer.occurrence.identity] = ResourceCost({Axis.DISPLAY_TEXT: sum(map(len, texts[start:]))})
-            return rendered
-
-        def render(part: CandidateComposition[RenderTargetT, Realization]) -> tuple[scene.HtmlNode, ...]:
-            context.work.consume()
-            effects.extend(part.offer.effects)
-            if part.offer.interaction:
-                interactions.update(part.offer.occurrence.sources)
-
-            def text(nodes: tuple[tree.Node, ...], *, in_link: bool = False) -> scene.HtmlNode:
-                if not _inline_supported(nodes, context):
-                    violations.append(
-                        UnsupportedCapability(part.offer.occurrence.identity, "HTML block or entity text")
-                    )
-                    return scene.HtmlText("")
-                result = html_text(nodes, in_link=in_link)
-                texts.extend(_text_leaves(result))
-                return result
-
-            match part.offer.payload:
-                case ControlRealization() as control:
-                    if part.offer.form is not None:
-                        rendered_form = HtmlFormRenderer(context.localization, context.chrome).render(
-                            part.offer.form, disabled=control.disabled, style=control.style
-                        )
-                        texts.extend(_text_leaves(rendered_form))
-                        return (rendered_form,)
-                    action, route, url = _references(control.destination)
-                    label = url.url if url is not None and not control.label.strip() else control.label
-                    texts.append(label)
-                    attributes = _attributes(
-                        (scene.HtmlAttributeName.DISABLED, control.disabled or None),
-                        (scene.HtmlAttributeName.ARIA_CURRENT, "page" if control.current else None),
-                        (
-                            scene.HtmlAttributeName.ARIA_PRESSED,
-                            str(control.selected).lower() if control.selected is not None else None,
-                        ),
-                        (scene.HtmlAttributeName.TONE, control.style.value),
-                    )
-                    return (
-                        scene.HtmlElement(
-                            scene.HtmlTag.A if url is not None else scene.HtmlTag.BUTTON,
-                            (scene.HtmlText(label),),
-                            attributes=attributes,
-                            action=action,
-                            route=route,
-                            url=url,
-                        ),
-                    )
-                case EntityRealization() as entity:
-                    picker = _picker(entity, context)
-                    texts.extend(_text_leaves(picker))
-                    return (picker,)
-                case SelectRealization(navigation=navigation, summaries=summaries) as select:
-                    overview = (
-                        (
-                            scene.HtmlElement(
-                                scene.HtmlTag.UL,
-                                tuple(
-                                    scene.HtmlElement(scene.HtmlTag.LI, (text(summary.nodes),)) for summary in summaries
-                                ),
-                            ),
-                        )
-                        if summaries is not None
-                        else ()
-                    )
-                    picker = _picker(select, context)
-                    texts.extend(_text_leaves(picker))
-                    result = (*overview, picker)
-                    result += tuple(node for child in part.children for node in visit(child))
-                    return (scene.HtmlElement(scene.HtmlTag.NAV, result),) if navigation else result
-                case TextSequenceRealization() as sequence:
-                    if sequence.list_ordered is not None:
-                        items = tuple(
-                            scene.HtmlElement(
-                                scene.HtmlTag.LI,
-                                (text(item.nodes),),
-                                attributes=(scene.HtmlAttribute(scene.HtmlAttributeName.VALUE, item.ordinal),)
-                                if sequence.list_ordered
-                                else (),
-                            )
-                            for item in sequence.display_items
-                        )
-                        return (
-                            scene.HtmlElement(scene.HtmlTag.OL if sequence.list_ordered else scene.HtmlTag.UL, items),
-                            *(
-                                (scene.HtmlElement(scene.HtmlTag.P, (text(sequence.notice),)),)
-                                if sequence.notice
-                                else ()
-                            ),
-                            *(node for child in part.children for node in visit(child)),
-                        )
-                    rendered = (
-                        *tuple(
-                            node
-                            for index, item in enumerate(sequence.display_items)
-                            for node in (
-                                tree.literal((sequence.separator if index else sequence.prefix) + item.prefix),
-                                *item.nodes,
-                            )
-                        ),
-                        tree.literal(sequence.suffix),
-                    )
-                    return (
-                        scene.HtmlElement(scene.HtmlTag.P, (text(rendered),)),
-                        *(node for child in part.children for node in visit(child)),
-                    )
-                case StatusRealization() as status:
-                    return (
-                        scene.HtmlElement(
-                            scene.HtmlTag.DIV,
-                            (text(status.nodes),),
-                            attributes=(
-                                scene.HtmlAttribute(scene.HtmlAttributeName.ROLE, "status"),
-                                scene.HtmlAttribute(scene.HtmlAttributeName.TONE, status.tone),
-                                scene.HtmlAttribute(scene.HtmlAttributeName.EMPHASIS, status.emphasis),
-                            ),
-                            colour=scene.HtmlColourRef(status.colour) if status.colour is not None else None,
-                        ),
-                    )
-                case ProgressRealization() as progress:
-                    # Browsers hide the contents of a supported progress element.
-                    label = f"{progress.label} " if progress.label else ""
-                    caption = text((tree.literal(f"{label}{progress.value / progress.maximum:.0%} "),))
-                    bar = scene.HtmlElement(
-                        scene.HtmlTag.PROGRESS,
-                        (text((tree.literal(f"{progress.value}/{progress.maximum}"),)),),
-                        attributes=(
-                            scene.HtmlAttribute(scene.HtmlAttributeName.VALUE, progress.value),
-                            scene.HtmlAttribute(scene.HtmlAttributeName.MAX, progress.maximum),
-                        ),
-                    )
-                    return (scene.HtmlElement(scene.HtmlTag.LABEL, (caption, bar)),)
-                case MetricRealization() as metric:
-                    return (
-                        scene.HtmlElement(
-                            scene.HtmlTag.DL,
-                            (
-                                scene.HtmlElement(scene.HtmlTag.DT, (text(metric.label),)),
-                                scene.HtmlElement(scene.HtmlTag.DD, (text((tree.literal(metric.value),)),)),
-                            ),
-                            attributes=(scene.HtmlAttribute(scene.HtmlAttributeName.CLASS, "squid-metric"),),
-                        ),
-                    )
-                case TimeRealization() as time:
-                    prefix = (text(time.prefix),) if time.prefix else ()
-                    content = scene.HtmlElement(
-                        scene.HtmlTag.TIME,
-                        (text((tree.literal(time.display),)),),
-                        time=scene.HtmlTimeRef(time.instant.isoformat(), timezone=time.timezone, style=time.style),
-                    )
-                    return (scene.HtmlElement(scene.HtmlTag.P, (*prefix, content)),)
-                case TextRealization() as payload:
-                    if payload.shortening is not None and not payload.visible_nodes:
-                        return ()
-                    if payload.role == "code":
-                        value = "".join(tree.plain(node) for node in payload.visible_nodes)
-                        texts.append(value)
-                        return (
-                            scene.HtmlElement(
-                                scene.HtmlTag.PRE, (scene.HtmlElement(scene.HtmlTag.CODE, (scene.HtmlText(value),)),)
-                            ),
-                        )
-                    tag = (
-                        scene.HtmlTag(f"h{payload.level}")
-                        if payload.role == "heading"
-                        else scene.HtmlTag.SMALL
-                        if payload.role == "note"
-                        else scene.HtmlTag.BLOCKQUOTE
-                        if payload.role == "quote"
-                        else scene.HtmlTag.P
-                    )
-                    return (scene.HtmlElement(tag, (text(payload.visible_nodes),)),)
-                case TableRealization() as table:
-                    context.work.consume(len(table.columns) + sum(1 + len(row.cells) for row in table.rows))
-                    if table.form == TableForm.RECORDS:
-                        return tuple(scene.HtmlElement(scene.HtmlTag.P, (text(nodes),)) for nodes in record_text(table))
-                    heading = scene.HtmlElement(
-                        scene.HtmlTag.TR,
-                        tuple(scene.HtmlElement(scene.HtmlTag.TH, (text(column.nodes),)) for column in table.columns),
-                    )
-                    rows = tuple(
-                        scene.HtmlElement(
-                            scene.HtmlTag.TR,
-                            tuple(scene.HtmlElement(scene.HtmlTag.TD, (text(cell.nodes),)) for cell in row.cells),
-                        )
-                        for row in table.rows
-                    )
-                    return (
-                        scene.HtmlElement(
-                            scene.HtmlTag.TABLE,
-                            (
-                                scene.HtmlElement(scene.HtmlTag.THEAD, (heading,)),
-                                scene.HtmlElement(scene.HtmlTag.TBODY, rows),
-                            ),
-                        ),
-                    )
-                case DisclosureRealization(open=open_):
-                    children = tuple(node for child in part.children for node in visit(child))
-                    toggle = children[0]
-                    if not isinstance(toggle, scene.HtmlElement) or toggle.action is None:
-                        message = "disclosure needs its toggle control"
-                        raise DrawInvariantError(message)
-                    return (
-                        scene.HtmlElement(
-                            scene.HtmlTag.DETAILS,
-                            (replace(toggle, tag=scene.HtmlTag.SUMMARY, action=None), *children[1:]),
-                            attributes=(scene.HtmlAttribute(scene.HtmlAttributeName.OPEN, value=True),)
-                            if open_
-                            else (),
-                            action=toggle.action,
-                        ),
-                    )
-                case (ActionsRealization() | RowRealization()) as actions:
-                    return (
-                        scene.HtmlElement(
-                            scene.HtmlTag.NAV,
-                            tuple(node for child in part.children for node in visit(child)),
-                            attributes=(
-                                scene.HtmlAttribute(
-                                    scene.HtmlAttributeName.CLASS,
-                                    "squid-action-row" if isinstance(actions, RowRealization) else "squid-actions",
-                                ),
-                            ),
-                        ),
-                    )
-                case FieldsRealization(notice=notice):
-                    return (
-                        *(node for child in part.children for node in visit(child)),
-                        *((scene.HtmlElement(scene.HtmlTag.P, (text(notice),)),) if notice else ()),
-                    )
-                case FigureRealization(caption=caption):
-                    media = tuple(
-                        node for child in (part.children[:-1] if caption else part.children) for node in visit(child)
-                    )
-                    caption_nodes = (
-                        (scene.HtmlElement(scene.HtmlTag.FIGCAPTION, visit(part.children[-1])),) if caption else ()
-                    )
-                    return (scene.HtmlElement(scene.HtmlTag.FIGURE, (*media, *caption_nodes)),)
-                case DividerRealization():
-                    return (scene.HtmlElement(scene.HtmlTag.HR),)
-                case FlowRealization():
-                    children = tuple(node for child in part.children for node in visit(child))
-                    occurrence = part.offer.occurrence
-                    value = occurrence.graph.units[occurrence.reference].value
-                    if children and isinstance(value, Media) and value.display is MediaDisplay.COLLECTION:
-                        gallery = scene.HtmlAttribute(scene.HtmlAttributeName.CLASS, "squid-gallery")
-                        return (scene.HtmlElement(scene.HtmlTag.DIV, children, attributes=(gallery,)),)
-                    return children
-                case PanelRealization() as panel:
-                    children = tuple(node for child in part.children for node in visit(child))
-                    if panel.thumbnail is not None:
-                        thumbnail = scene.HtmlElement(
-                            scene.HtmlTag.IMG,
-                            (),
-                            attributes=(scene.HtmlAttribute(scene.HtmlAttributeName.ALT, panel.heading),),
-                            url=scene.HtmlUrlRef(panel.thumbnail),
-                        )
-                        children = (*children[:1], thumbnail, *children[1:])
-                    colour = scene.HtmlColourRef(panel.accent) if panel.accent is not None else None
-                    tag = scene.HtmlTag.DIV if panel.kind == "block" else scene.HtmlTag(panel.kind)
-                    attributes = _attributes(
-                        (scene.HtmlAttributeName.CLASS, f"squid-{panel.kind}" if panel.framed else "squid-group"),
-                        (scene.HtmlAttributeName.TONE, panel.tone),
-                    )
-                    return (scene.HtmlElement(tag, children, colour=colour, attributes=attributes),)
-                case ImageRealization() as media:
-                    asset = media.source if isinstance(media.source, Asset) else None
-                    if asset is not None:
-                        uses.append(SharedUse.attachment(asset))
-                    return (
-                        scene.HtmlElement(
-                            scene.HtmlTag.IMG,
-                            (),
-                            attributes=(scene.HtmlAttribute(scene.HtmlAttributeName.ALT, media.description),),
-                            url=scene.HtmlUrlRef(media.source) if isinstance(media.source, str) else None,
-                            asset=scene.Asset.from_source(asset) if asset is not None else None,
-                        ),
-                    )
-                case DownloadRealization() as download:
-                    asset = download.asset
-                    uses.append(SharedUse.attachment(asset))
-                    visible = "".join(map(tree.plain, download.label)).strip()
-                    label = download.label if visible else (tree.literal(asset.name),)
-                    accessible = f"{visible} ({asset.name})" if visible and asset.name not in visible else None
-                    link = scene.HtmlElement(
-                        scene.HtmlTag.A,
-                        (text(label, in_link=True),),
-                        attributes=_attributes(
-                            (scene.HtmlAttributeName.DOWNLOAD, asset.name),
-                            (scene.HtmlAttributeName.ARIA_LABEL, accessible),
-                            (scene.HtmlAttributeName.CLASS, "squid-download"),
-                        ),
-                        asset=scene.Asset.from_source(asset),
-                    )
-                    return (
-                        (link, scene.HtmlElement(scene.HtmlTag.P, (text(download.description),)))
-                        if download.description
-                        else (link,)
-                    )
-                case unknown:
-                    violations.append(UnsupportedCapability(part.offer.occurrence.identity, type(unknown).__name__))
-                    return ()
-
-        body = scene.HtmlBody(visit(candidate), locale=context.localization.locale)
-        return Evaluation(
-            additive_cost=scopes[candidate.offer.occurrence.identity],
-            scoped_costs=scopes,
-            resource_axes=frozenset({Axis.DISPLAY_TEXT}),
-            resources=SharedResources.combine(uses),
-            violations=tuple(violations),
-            effects=tuple(effects),
-            interactions=frozenset(interactions),
-            preparation=body,
-            text=tuple(texts),
-        )
+        return _HtmlEvaluation[RenderTargetT](context).evaluate(candidate)
 
     def build(self, preparation: scene.HtmlBody, context: PlanningContext) -> scene.HtmlBody:
         context.work.consume()
@@ -489,6 +157,348 @@ class HtmlCompositionRules[RenderTargetT]:
         ):
             message = "built HTML composition disagrees with evaluation"
             raise DrawInvariantError(message)
+
+
+class _HtmlEvaluation[RenderTargetT]:
+    """Renders one candidate to HTML, collecting what it costs, uses, and cannot show."""
+
+    def __init__(self, context: PlanningContext) -> None:
+        self.context = context
+        self.texts: list[str] = []
+        self.uses: list[SharedUse[Asset]] = [SharedUse.attachment(asset) for asset in context.assets]
+        self.violations: list[CandidateViolation] = []
+        self.effects: list[FidelityEffect] = []
+        self.interactions: set[SemanticRef] = set()
+        self.scopes: dict[OccurrenceId, ResourceCost] = {}
+
+    def evaluate(
+        self, candidate: CandidateComposition[RenderTargetT, Realization]
+    ) -> Evaluation[Asset, scene.HtmlBody]:
+        body = scene.HtmlBody(self._visit(candidate), locale=self.context.localization.locale)
+        return Evaluation(
+            additive_cost=self.scopes[candidate.offer.occurrence.identity],
+            scoped_costs=self.scopes,
+            resource_axes=frozenset({Axis.DISPLAY_TEXT}),
+            resources=SharedResources.combine(self.uses),
+            violations=tuple(self.violations),
+            effects=tuple(self.effects),
+            interactions=frozenset(self.interactions),
+            preparation=body,
+            text=tuple(self.texts),
+        )
+
+    def _visit(self, part: CandidateComposition[RenderTargetT, Realization]) -> tuple[scene.HtmlNode, ...]:
+        start = len(self.texts)
+        payload = part.offer.payload
+        if isinstance(payload, ImageRealization | DownloadRealization) and payload.spoiler:
+            # Native disclosure hides the content from assistive technology too.
+            label = resolve_text(self.context.chrome.spoiler, self.context.localization).plain()
+            self.texts.append(label)
+            summary = scene.HtmlElement(scene.HtmlTag.SUMMARY, (scene.HtmlText(label),))
+            rendered = (scene.HtmlElement(scene.HtmlTag.DETAILS, (summary, *self._render(part))),)
+        else:
+            rendered = self._render(part)
+        self.context.work.consume(1 + len(self.texts) - start)
+        self.scopes[part.offer.occurrence.identity] = ResourceCost(
+            {Axis.DISPLAY_TEXT: sum(map(len, self.texts[start:]))}
+        )
+        return rendered
+
+    def _visit_all(
+        self, parts: Sequence[CandidateComposition[RenderTargetT, Realization]]
+    ) -> tuple[scene.HtmlNode, ...]:
+        return tuple(node for part in parts for node in self._visit(part))
+
+    def _text(self, identity: OccurrenceId, nodes: tuple[tree.Node, ...], *, in_link: bool = False) -> scene.HtmlNode:
+        if not _inline_supported(nodes, self.context):
+            self.violations.append(UnsupportedCapability(identity, "HTML block or entity text"))
+            return scene.HtmlText("")
+        result = html_text(nodes, in_link=in_link)
+        self.texts.extend(_text_leaves(result))
+        return result
+
+    def _render(self, part: CandidateComposition[RenderTargetT, Realization]) -> tuple[scene.HtmlNode, ...]:
+        self.context.work.consume()
+        self.effects.extend(part.offer.effects)
+        if part.offer.interaction:
+            self.interactions.update(part.offer.occurrence.sources)
+
+        text = partial(self._text, part.offer.occurrence.identity)
+
+        match part.offer.payload:
+            case ControlRealization() as control:
+                if part.offer.form is not None:
+                    rendered_form = HtmlFormRenderer(self.context.localization, self.context.chrome).render(
+                        part.offer.form, disabled=control.disabled, style=control.style
+                    )
+                    self.texts.extend(_text_leaves(rendered_form))
+                    return (rendered_form,)
+                action, route, url = _references(control.destination)
+                label = url.url if url is not None and not control.label.strip() else control.label
+                self.texts.append(label)
+                attributes = _attributes(
+                    (scene.HtmlAttributeName.DISABLED, control.disabled or None),
+                    (scene.HtmlAttributeName.ARIA_CURRENT, "page" if control.current else None),
+                    (
+                        scene.HtmlAttributeName.ARIA_PRESSED,
+                        str(control.selected).lower() if control.selected is not None else None,
+                    ),
+                    (scene.HtmlAttributeName.TONE, control.style.value),
+                )
+                return (
+                    scene.HtmlElement(
+                        scene.HtmlTag.A if url is not None else scene.HtmlTag.BUTTON,
+                        (scene.HtmlText(label),),
+                        attributes=attributes,
+                        action=action,
+                        route=route,
+                        url=url,
+                    ),
+                )
+            case EntityRealization() as entity:
+                picker = _picker(entity, self.context)
+                self.texts.extend(_text_leaves(picker))
+                return (picker,)
+            case SelectRealization(navigation=navigation, summaries=summaries) as select:
+                overview = (
+                    (
+                        scene.HtmlElement(
+                            scene.HtmlTag.UL,
+                            tuple(scene.HtmlElement(scene.HtmlTag.LI, (text(summary.nodes),)) for summary in summaries),
+                        ),
+                    )
+                    if summaries is not None
+                    else ()
+                )
+                picker = _picker(select, self.context)
+                self.texts.extend(_text_leaves(picker))
+                result = (*overview, picker)
+                result += self._visit_all(part.children)
+                return (scene.HtmlElement(scene.HtmlTag.NAV, result),) if navigation else result
+            case TextSequenceRealization() as sequence:
+                if sequence.list_ordered is not None:
+                    items = tuple(
+                        scene.HtmlElement(
+                            scene.HtmlTag.LI,
+                            (text(item.nodes),),
+                            attributes=(scene.HtmlAttribute(scene.HtmlAttributeName.VALUE, item.ordinal),)
+                            if sequence.list_ordered
+                            else (),
+                        )
+                        for item in sequence.display_items
+                    )
+                    return (
+                        scene.HtmlElement(scene.HtmlTag.OL if sequence.list_ordered else scene.HtmlTag.UL, items),
+                        *((scene.HtmlElement(scene.HtmlTag.P, (text(sequence.notice),)),) if sequence.notice else ()),
+                        *self._visit_all(part.children),
+                    )
+                rendered = (
+                    *tuple(
+                        node
+                        for index, item in enumerate(sequence.display_items)
+                        for node in (
+                            tree.literal((sequence.separator if index else sequence.prefix) + item.prefix),
+                            *item.nodes,
+                        )
+                    ),
+                    tree.literal(sequence.suffix),
+                )
+                return (
+                    scene.HtmlElement(scene.HtmlTag.P, (text(rendered),)),
+                    *self._visit_all(part.children),
+                )
+            case StatusRealization() as status:
+                return (
+                    scene.HtmlElement(
+                        scene.HtmlTag.DIV,
+                        (text(status.nodes),),
+                        attributes=(
+                            scene.HtmlAttribute(scene.HtmlAttributeName.ROLE, "status"),
+                            scene.HtmlAttribute(scene.HtmlAttributeName.TONE, status.tone),
+                            scene.HtmlAttribute(scene.HtmlAttributeName.EMPHASIS, status.emphasis),
+                        ),
+                        colour=scene.HtmlColourRef(status.colour) if status.colour is not None else None,
+                    ),
+                )
+            case ProgressRealization() as progress:
+                # Browsers hide the contents of a supported progress element.
+                label = f"{progress.label} " if progress.label else ""
+                caption = text((tree.literal(f"{label}{progress.value / progress.maximum:.0%} "),))
+                bar = scene.HtmlElement(
+                    scene.HtmlTag.PROGRESS,
+                    (text((tree.literal(f"{progress.value}/{progress.maximum}"),)),),
+                    attributes=(
+                        scene.HtmlAttribute(scene.HtmlAttributeName.VALUE, progress.value),
+                        scene.HtmlAttribute(scene.HtmlAttributeName.MAX, progress.maximum),
+                    ),
+                )
+                return (scene.HtmlElement(scene.HtmlTag.LABEL, (caption, bar)),)
+            case MetricRealization() as metric:
+                return (
+                    scene.HtmlElement(
+                        scene.HtmlTag.DL,
+                        (
+                            scene.HtmlElement(scene.HtmlTag.DT, (text(metric.label),)),
+                            scene.HtmlElement(scene.HtmlTag.DD, (text((tree.literal(metric.value),)),)),
+                        ),
+                        attributes=(scene.HtmlAttribute(scene.HtmlAttributeName.CLASS, "squid-metric"),),
+                    ),
+                )
+            case TimeRealization() as time:
+                prefix = (text(time.prefix),) if time.prefix else ()
+                content = scene.HtmlElement(
+                    scene.HtmlTag.TIME,
+                    (text((tree.literal(time.display),)),),
+                    time=scene.HtmlTimeRef(time.instant.isoformat(), timezone=time.timezone, style=time.style),
+                )
+                return (scene.HtmlElement(scene.HtmlTag.P, (*prefix, content)),)
+            case TextRealization() as payload:
+                if payload.shortening is not None and not payload.visible_nodes:
+                    return ()
+                if payload.role == "code":
+                    value = "".join(tree.plain(node) for node in payload.visible_nodes)
+                    self.texts.append(value)
+                    return (
+                        scene.HtmlElement(
+                            scene.HtmlTag.PRE, (scene.HtmlElement(scene.HtmlTag.CODE, (scene.HtmlText(value),)),)
+                        ),
+                    )
+                tag = (
+                    scene.HtmlTag(f"h{payload.level}")
+                    if payload.role == "heading"
+                    else scene.HtmlTag.SMALL
+                    if payload.role == "note"
+                    else scene.HtmlTag.BLOCKQUOTE
+                    if payload.role == "quote"
+                    else scene.HtmlTag.P
+                )
+                return (scene.HtmlElement(tag, (text(payload.visible_nodes),)),)
+            case TableRealization() as table:
+                self.context.work.consume(len(table.columns) + sum(1 + len(row.cells) for row in table.rows))
+                if table.form == TableForm.RECORDS:
+                    return tuple(scene.HtmlElement(scene.HtmlTag.P, (text(nodes),)) for nodes in record_text(table))
+                heading = scene.HtmlElement(
+                    scene.HtmlTag.TR,
+                    tuple(scene.HtmlElement(scene.HtmlTag.TH, (text(column.nodes),)) for column in table.columns),
+                )
+                rows = tuple(
+                    scene.HtmlElement(
+                        scene.HtmlTag.TR,
+                        tuple(scene.HtmlElement(scene.HtmlTag.TD, (text(cell.nodes),)) for cell in row.cells),
+                    )
+                    for row in table.rows
+                )
+                return (
+                    scene.HtmlElement(
+                        scene.HtmlTag.TABLE,
+                        (
+                            scene.HtmlElement(scene.HtmlTag.THEAD, (heading,)),
+                            scene.HtmlElement(scene.HtmlTag.TBODY, rows),
+                        ),
+                    ),
+                )
+            case DisclosureRealization(open=open_):
+                children = self._visit_all(part.children)
+                toggle = children[0]
+                if not isinstance(toggle, scene.HtmlElement) or toggle.action is None:
+                    message = "disclosure needs its toggle control"
+                    raise DrawInvariantError(message)
+                return (
+                    scene.HtmlElement(
+                        scene.HtmlTag.DETAILS,
+                        (replace(toggle, tag=scene.HtmlTag.SUMMARY, action=None), *children[1:]),
+                        attributes=(scene.HtmlAttribute(scene.HtmlAttributeName.OPEN, value=True),) if open_ else (),
+                        action=toggle.action,
+                    ),
+                )
+            case (ActionsRealization() | RowRealization()) as actions:
+                return (
+                    scene.HtmlElement(
+                        scene.HtmlTag.NAV,
+                        self._visit_all(part.children),
+                        attributes=(
+                            scene.HtmlAttribute(
+                                scene.HtmlAttributeName.CLASS,
+                                "squid-action-row" if isinstance(actions, RowRealization) else "squid-actions",
+                            ),
+                        ),
+                    ),
+                )
+            case FieldsRealization(notice=notice):
+                return (
+                    *self._visit_all(part.children),
+                    *((scene.HtmlElement(scene.HtmlTag.P, (text(notice),)),) if notice else ()),
+                )
+            case FigureRealization(caption=caption):
+                media = self._visit_all(part.children[:-1] if caption else part.children)
+                caption_nodes = (
+                    (scene.HtmlElement(scene.HtmlTag.FIGCAPTION, self._visit(part.children[-1])),) if caption else ()
+                )
+                return (scene.HtmlElement(scene.HtmlTag.FIGURE, (*media, *caption_nodes)),)
+            case DividerRealization():
+                return (scene.HtmlElement(scene.HtmlTag.HR),)
+            case FlowRealization():
+                children = self._visit_all(part.children)
+                occurrence = part.offer.occurrence
+                value = occurrence.graph.units[occurrence.reference].value
+                if children and isinstance(value, Media) and value.display is MediaDisplay.COLLECTION:
+                    gallery = scene.HtmlAttribute(scene.HtmlAttributeName.CLASS, "squid-gallery")
+                    return (scene.HtmlElement(scene.HtmlTag.DIV, children, attributes=(gallery,)),)
+                return children
+            case PanelRealization() as panel:
+                children = self._visit_all(part.children)
+                if panel.thumbnail is not None:
+                    thumbnail = scene.HtmlElement(
+                        scene.HtmlTag.IMG,
+                        (),
+                        attributes=(scene.HtmlAttribute(scene.HtmlAttributeName.ALT, panel.heading),),
+                        url=scene.HtmlUrlRef(panel.thumbnail),
+                    )
+                    children = (*children[:1], thumbnail, *children[1:])
+                colour = scene.HtmlColourRef(panel.accent) if panel.accent is not None else None
+                tag = scene.HtmlTag.DIV if panel.kind == "block" else scene.HtmlTag(panel.kind)
+                attributes = _attributes(
+                    (scene.HtmlAttributeName.CLASS, f"squid-{panel.kind}" if panel.framed else "squid-group"),
+                    (scene.HtmlAttributeName.TONE, panel.tone),
+                )
+                return (scene.HtmlElement(tag, children, colour=colour, attributes=attributes),)
+            case ImageRealization() as media:
+                asset = media.source if isinstance(media.source, Asset) else None
+                if asset is not None:
+                    self.uses.append(SharedUse.attachment(asset))
+                return (
+                    scene.HtmlElement(
+                        scene.HtmlTag.IMG,
+                        (),
+                        attributes=(scene.HtmlAttribute(scene.HtmlAttributeName.ALT, media.description),),
+                        url=scene.HtmlUrlRef(media.source) if isinstance(media.source, str) else None,
+                        asset=scene.Asset.from_source(asset) if asset is not None else None,
+                    ),
+                )
+            case DownloadRealization() as download:
+                asset = download.asset
+                self.uses.append(SharedUse.attachment(asset))
+                visible = "".join(map(tree.plain, download.label)).strip()
+                label = download.label if visible else (tree.literal(asset.name),)
+                accessible = f"{visible} ({asset.name})" if visible and asset.name not in visible else None
+                link = scene.HtmlElement(
+                    scene.HtmlTag.A,
+                    (text(label, in_link=True),),
+                    attributes=_attributes(
+                        (scene.HtmlAttributeName.DOWNLOAD, asset.name),
+                        (scene.HtmlAttributeName.ARIA_LABEL, accessible),
+                        (scene.HtmlAttributeName.CLASS, "squid-download"),
+                    ),
+                    asset=scene.Asset.from_source(asset),
+                )
+                return (
+                    (link, scene.HtmlElement(scene.HtmlTag.P, (text(download.description),)))
+                    if download.description
+                    else (link,)
+                )
+            case unknown:
+                self.violations.append(UnsupportedCapability(part.offer.occurrence.identity, type(unknown).__name__))
+                return ()
 
 
 def _references(

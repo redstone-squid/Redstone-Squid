@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass
 from squid_ui.content.assets import Asset
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import ClassicLimits
-from squid_ui.ext.discord.planning.composition.classic.evaluation import evaluate_candidate
+from squid_ui.ext.discord.planning.composition.classic.evaluation import ClassicEvaluation
 from squid_ui.ext.discord.planning.composition.classic.validation import validate_scene
 from squid_ui.ext.discord.planning.composition.constraints import constrain_offers
 from squid_ui.ext.discord.planning.policy import DiscordOfferPolicy
@@ -51,7 +51,7 @@ class ClassicCompositionRules[RenderTargetT]:
     def evaluate(
         self, candidate: CandidateComposition[RenderTargetT, Realization], context: PlanningContext
     ) -> Evaluation[Asset, scene.ClassicMessage]:
-        return evaluate_candidate(self.limits, candidate, context)
+        return ClassicEvaluation[RenderTargetT](self.limits, candidate, context).evaluate()
 
     def build(self, preparation: scene.ClassicMessage, context: PlanningContext) -> scene.ClassicMessage:
         context.work.consume()
