@@ -4,7 +4,7 @@ import { expect, openNavigation, test } from "@tests/support/test";
 
 test.use({ reducedMotion: "reduce" });
 
-test("a moderator takes a meme down and maps a misspelled tag in place", async ({
+test("a moderator opens a case waiting on staff, takes a meme down and maps a misspelled tag", async ({
   context,
   page,
 }) => {
@@ -14,6 +14,11 @@ test("a moderator takes a meme down and maps a misspelled tag in place", async (
   await page.getByRole("button", { name: "Lamp Keeper" }).click();
   await page.getByRole("link", { name: m.submissionReviewQueue("en") }).click();
   const queues = page.getByRole("navigation", { name: m.reviewQueues("en") });
+  await queues.getByRole("link", { name: m.reviewTabCases("en") }).click();
+  await expect(page.getByRole("link", { name: "Copper Bolt 5×5" })).toHaveAttribute(
+    "href",
+    "/submissions/00000000-0000-4000-8000-000000000031",
+  );
   await queues.getByRole("link", { name: m.reportsTitle("en") }).click();
 
   const group = page.getByRole("article").filter({ hasText: m.reportsInvalid("en") });

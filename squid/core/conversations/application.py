@@ -19,10 +19,12 @@ from squid.core.conversations.domain import (
     ForumMessage,
     NewEntry,
     Subject,
+    WaitingCase,
 )
 from squid.core.conversations.errors import AwaitingStaffError
 from squid.core.errors import AuthorizationError, NotFoundError, ValidationError
 from squid.core.i18n import tr
+from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_DISCUSS
@@ -37,6 +39,8 @@ class ConversationRepository(Protocol):
     async def changes_requested(self, subject: Subject) -> bool: ...
 
     async def unanswered_changes(self, *, before: Instant, limit: int) -> tuple[int, ...]: ...
+
+    async def waiting_on_staff(self, selector: PageSelector, page_size: int) -> Page[WaitingCase]: ...
 
     async def unanswered(self, subject: Subject) -> int: ...
 
@@ -154,6 +158,12 @@ class Conversations:
             await uow.commit()
         return replace(timeline, notes=staff, as_staff=from_staff)
 
+    async def waiting_on_staff(self, selector: PageSelector, page_size: int) -> Page[WaitingCase]:
+        """Cases whose next entry is staff's, longest waiting first, for those who may discuss them."""
+        async with self._uow_factory() as uow:
+            await self._permissions.require(self._actor, BUILD_SUBMISSION_DISCUSS, uow=uow)
+            return await uow.conversations.waiting_on_staff(selector, page_size)
+
     async def note_resubmission(self, build_id: int, revision: int) -> None:
         """Hand a build back to staff when its author edits it after staff asked for changes.
 
@@ -258,14 +268,16 @@ class CaseForum:
             await uow.commit()
             return len(stale)
 
-    async def staff(self) -> frozenset[int]:
-        """The Discord IDs of linked accounts that may discuss cases everywhere."""
+    async def staff(self) -> tuple[int, frozenset[int]]:
+        """The permission epoch, and the Discord IDs of linked accounts that may discuss cases
+        everywhere as of it. The epoch moves whenever a permission changes."""
         self._actor.require_worker()
         async with self._uow_factory() as uow:
+            epoch = await uow.permissions.epoch()
             candidates = await uow.case_forum.staff_candidates()
             staff = set()
             for account_id, discord_id in candidates.items():
                 actor = UserActor(account_id=account_id, discord_user_id=discord_id)
                 if (await self._permissions.check(actor, BUILD_SUBMISSION_DISCUSS, uow=uow)).allowed:
                     staff.add(discord_id)
-            return frozenset(staff)
+            return epoch, frozenset(staff)

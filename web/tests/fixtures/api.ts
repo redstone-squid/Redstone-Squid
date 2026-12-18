@@ -719,11 +719,20 @@ function session(request: Request): SessionSnapshot {
       unread_notifications: inbox(request).filter((item) => item.read_at === null).length,
       drafts: 0,
       drafts_needing_attention: 0,
-      // One item in each of the seven queues moderators read.
-      review_queue: name === "moderator" ? 7 : null,
+      // One item in each of the eight queues moderators read.
+      review_queue: name === "moderator" ? 8 : null,
       review_queues:
         name === "moderator"
-          ? { builds: 1, attention: 1, corrections: 1, reports: 1, versions: 1, tags: 1, claims: 1 }
+          ? {
+              builds: 1,
+              cases: 1,
+              attention: 1,
+              corrections: 1,
+              reports: 1,
+              versions: 1,
+              tags: 1,
+              claims: 1,
+            }
           : null,
     },
     title_baseline: titleBaselines.get(cookie(request, "__Host-squid_session") ?? "")?.includes(21)
@@ -1279,11 +1288,13 @@ async function routeRequest(request: Request): Promise<Response> {
     const reads = session(request).permissions.includes("catalogue.report.list");
     return json([
       ...(reads
-        ? ["builds", "attention", "corrections", "versions", "tags", "claims"].map((key) => ({
-            key,
-            pending_path: `/v1/${key}`,
-            submit_path: null,
-          }))
+        ? ["builds", "cases", "attention", "corrections", "versions", "tags", "claims"].map(
+            (key) => ({
+              key,
+              pending_path: `/v1/${key}`,
+              submit_path: null,
+            }),
+          )
         : []),
       {
         key: "reports",
@@ -1719,6 +1730,17 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
           applied_revision: null,
         },
       ] satisfies RecalculationProposalResponse[]);
+    }
+    case "/v1/review-queues/cases/items": {
+      return page([
+        {
+          build: detail,
+          id: "00000000-0000-4000-8000-000000000031",
+          subject: "submission",
+          subject_id: "00000000-0000-4000-8000-000000000031",
+          description: "build",
+        },
+      ] satisfies ReviewItem[]);
     }
     case "/v1/review-queues/versions/items": {
       return page([

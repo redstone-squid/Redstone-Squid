@@ -49,6 +49,7 @@ _BATCH = 20
 _BACKLOG = TimeDelta(hours=24 * 7)
 """How far back the forum catches up, so enabling it does not replay every old case."""
 _UNCONFIRMED = TimeDelta(minutes=2)
+_SWEEP = TimeDelta(minutes=5)
 _EXCERPT = 1500
 """Characters of a message a forum post quotes, leaving room for escaping and the heading."""
 
@@ -119,13 +120,15 @@ class CaseCog(Cog):
         self._jobs: list[JobHandle] = []
         # One sender at a time, so a post is never opened twice by this process.
         self._lock = asyncio.Lock()
+        self._synced: tuple[int, Instant] | None = None
+        """The permission epoch the staff role last matched, and when."""
 
     @override
     async def cog_load(self) -> None:
         tasks = self.bot.background_tasks
         self._jobs = [
             tasks.start_periodic(self.sync_forum, name="case-forum", interval=10),
-            tasks.start_periodic(self.sync_staff_role, name="case-staff-role", interval=300),
+            tasks.start_periodic(self.sync_staff_role, name="case-staff-role", interval=30),
         ]
 
     @override
@@ -292,9 +295,13 @@ class CaseCog(Cog):
         if role is None:
             logger.warning("The case staff role is not in the owner guild")
             return
+        # A permission change moves the epoch; a grant that expires does not, so sweep anyway.
+        now = Instant.now()
+        epoch, staff = await application.case_forum.staff()
+        if self._synced is not None and self._synced[0] == epoch and now - self._synced[1] < _SWEEP:
+            return
         info = await self.bot.application_info()
-        owners = {member.id for member in info.team.members} if info.team else {info.owner.id}
-        staff = await application.case_forum.staff() | owners
+        staff |= {member.id for member in info.team.members} if info.team else {info.owner.id}
         reason = _plain(tr(t"case-staff-role-reason = Follows who may discuss cases"))
         for member in role.members:
             if member.id not in staff and not member.bot:
@@ -303,6 +310,7 @@ class CaseCog(Cog):
             member = guild.get_member(discord_id)
             if member is not None and role not in member.roles:
                 await member.add_roles(role, reason=reason)
+        self._synced = epoch, now
 
 
 class ReplyForm(ui.forms.Form[Any]):

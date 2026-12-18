@@ -50,6 +50,7 @@ type Address = { offset: number; page_size: number };
 
 type Items = {
   builds: ReviewVoteSummary;
+  cases: ReviewItem;
   attention: DraftSummaryResponse;
   corrections: RecalculationProposalResponse;
   reports: ReportGroupView;
@@ -249,6 +250,7 @@ export async function loadReviewQueue(context: Context) {
           )),
         };
       }
+      case "cases":
       case "versions": {
         return {
           tab,
@@ -256,7 +258,7 @@ export async function loadReviewQueue(context: Context) {
             reviewQueueItems({
               client,
               headers,
-              path: { queue_key: "versions" },
+              path: { queue_key: tab },
               query: address,
             }),
           )),

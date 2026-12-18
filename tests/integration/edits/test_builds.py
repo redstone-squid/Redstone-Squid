@@ -585,6 +585,8 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
         await conversations(owner).post(submission_id, EntryKind.MESSAGE, "Why?")
     with pytest.raises(AwaitingStaffError):
         await conversations(owner).post(submission_id, EntryKind.MESSAGE, "Hello?")
+    [waiting] = (await conversations(staff).waiting_on_staff(FIRST_PAGE, 10)).items
+    assert (waiting.submission_id, waiting.build_id, waiting.edit) == (submission_id, build.id, False)
 
     # The author hears every staff message and request, and the reasons for the rejection, but no note.
     async with sessions() as session:
@@ -644,7 +646,7 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     left = await forum.pending(since=Instant.from_utc(2000, 1, 1), limit=100)
     assert [item.entry.id for item in left] == [item.entry.id for item in pending[1:]]
     assert await forum.submission_for_thread(111) == submission_id
-    assert await forum.staff() == {700000000000000099}
+    assert (await forum.staff())[1] == {700000000000000099}
 
 
 async def test_submitter_withdraws_a_pending_build_without_a_rejection_notice(

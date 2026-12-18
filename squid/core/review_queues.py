@@ -11,10 +11,12 @@ from squid.core.actors import Actor
 from squid.core.builds.application import BuildCompatibilityService, BuildQueryService
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.application.tag_review import TagReview
+from squid.core.conversations.application import Conversations
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
     ACCOUNT_CLAIM_LIST,
+    BUILD_SUBMISSION_DISCUSS,
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_VIEW_PENDING,
     REPORT_LIST,
@@ -84,6 +86,8 @@ class QueueSources(Protocol):
     def submission_drafts(self) -> SubmissionDraftService: ...
     @property
     def accounts(self) -> AccountService: ...
+    @property
+    def conversations(self) -> Conversations: ...
 
 
 class BuildReviewQueue(ReviewQueue):
@@ -173,6 +177,29 @@ class VersionResultQueue(ReviewQueue):
         return Page(items, pending_results_page.total, pending_results_page.next, pending_results_page.prev)
 
 
+class CaseQueue(ReviewQueue):
+    """Case conversations whose author wrote or resubmitted last, so staff owe a reply."""
+
+    @override
+    async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
+        cases = await sources.conversations.waiting_on_staff(selector, page_size)
+        summaries = {
+            summary.id: summary
+            for summary in await sources.build_queries.get_summaries([case.build_id for case in cases.items])
+        }
+        items = tuple(
+            ReviewItem(
+                str(case.submission_id),
+                "submission",
+                str(case.submission_id),
+                "edit" if case.edit else "build",
+                summaries.get(case.build_id),
+            )
+            for case in cases.items
+        )
+        return Page(items, cases.total, cases.next, cases.prev)
+
+
 class CreditClaimQueue(ReviewQueue):
     @override
     async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
@@ -183,6 +210,7 @@ class CreditClaimQueue(ReviewQueue):
 
 REVIEW_QUEUES = (
     BuildReviewQueue("builds", "/v1/vote-sessions?status=open&sort=oldest", BUILD_SUBMISSION_VIEW_PENDING),
+    CaseQueue("cases", "/v1/review-queues/cases/items", BUILD_SUBMISSION_DISCUSS),
     DraftAttentionQueue("attention", "/v1/submissions/inbox?sort=oldest", BUILD_SUBMISSION_EDIT),
     RecalculationQueue("corrections", "/v1/submissions/revisions?status=pending&sort=oldest", BUILD_SUBMISSION_EDIT),
     TagNameQueue("tags", "/v1/tags/review", TAG_PROPOSAL_LIST),

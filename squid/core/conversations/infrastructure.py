@@ -3,7 +3,8 @@
 from collections.abc import Callable, Sequence
 from uuid import UUID
 
-from sqlalchemy import delete, exists, func, select, union, update
+from sqlalchemy import BigInteger, and_, case, cast, delete, exists, func, or_, select, union, update
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
@@ -14,6 +15,7 @@ from squid.core.accounts.models import AccountIdentity
 from squid.core.builds.domain.credits import CreditRole
 from squid.core.builds.models import Build
 from squid.core.conversations.domain import (
+    Awaiting,
     Case,
     ConversationEntryAdded,
     ConversationState,
@@ -26,6 +28,7 @@ from squid.core.conversations.domain import (
     Subject,
     SubjectKind,
     TimelineEntry,
+    WaitingCase,
 )
 from squid.core.conversations.models import (
     Conversation,
@@ -35,7 +38,9 @@ from squid.core.conversations.models import (
 )
 from squid.core.conversations.reasons import ReasonChoice
 from squid.core.events.infrastructure.repository import publish_domain_event
+from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.models import PermissionGrant, PermissionRoleAssignment
+from squid.core.persistence.paging import KeysetOrder
 from squid.core.submissions.models.reviews import BuildSubmission
 
 
@@ -172,6 +177,46 @@ class PostgresConversations:
             .order_by(ConversationEntry.id.desc())
             .limit(1)
         )
+
+    async def waiting_on_staff(self, selector: PageSelector, page_size: int) -> Page[WaitingCase]:
+        """Cases whose next entry is staff's, longest waiting first."""
+        session = self._active_session()
+        waits = (
+            select(
+                Conversation.id,
+                Conversation.subject_kind,
+                Conversation.subject_key,
+                func.max(ConversationEntry.created_at).label("since"),
+            )
+            .join(ConversationEntry, ConversationEntry.conversation_id == Conversation.id)
+            .where(Conversation.awaiting == Awaiting.STAFF, ConversationEntry.kind != EntryKind.NOTE)
+            .group_by(Conversation.id)
+            .subquery()
+        )
+        # CASE casts only the key of its own kind, so a build ID is never read as a UUID.
+        build = waits.c.subject_kind == SubjectKind.BUILD
+        submission = (
+            select(waits.c.id, waits.c.since, BuildSubmission.id, BuildSubmission.build_id, ~build)
+            .select_from(waits)
+            .join(
+                BuildSubmission,
+                or_(
+                    and_(
+                        BuildSubmission.build_id == case((build, cast(waits.c.subject_key, BigInteger))),
+                        BuildSubmission.edit_vote_id.is_(None),
+                    ),
+                    BuildSubmission.id == case((~build, cast(waits.c.subject_key, PG_UUID(as_uuid=True)))),
+                ),
+            )
+        )
+        total = await session.scalar(select(func.count()).select_from(submission.subquery()))
+        page = await KeysetOrder("cases_waiting", waits.c.since, waits.c.id, descending=False).page(
+            session, submission, selector, page_size=page_size, total=total or 0
+        )
+        items = tuple(
+            WaitingCase(submission_id, build_id, edit, since) for _, since, submission_id, build_id, edit in page.items
+        )
+        return Page(items, page.total, page.next, page.prev)
 
     async def unanswered_changes(self, *, before: Instant, limit: int) -> tuple[int, ...]:
         """Builds whose requested changes nobody has answered since `before`, oldest first.

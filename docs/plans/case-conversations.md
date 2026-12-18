@@ -42,8 +42,9 @@ restart recognizes a message Discord already accepted.
 Queue items and conversations stay separate. A queue item means something needs a decision,
 and its domain state says so: a pending build, an open report. A conversation means someone
 needs a reply. Many queue items have nobody to talk to, such as tag names or version results,
-and a report group collects reporters who should not read each other. So the staff inbox
-merges both, oldest wait first, rather than making queues a kind of conversation.
+and a report group collects reporters who should not read each other. So conversations waiting
+on staff are one more review queue, `cases` ("Replies" on `/review`), longest wait first,
+rather than queues being a kind of conversation.
 
 Later, a member may open a thread with the staff team about anything, such as an appeal. It
 needs stored participants, since no build supplies them, and an explicit close, since no
@@ -61,10 +62,10 @@ Anonymity is chosen on each message, never set as a default.
 **Staff** work in the owner guild. `case_forum_channel_ids` names a private forum with one
 post per conversation, opened by the review card's **Discuss** or by the case's first entry.
 Its tags say who must write next or that it is decided, so the forum is the staff inbox on
-Discord. Only `case_staff_role_ids` can see it. Squid stays the authority: every five minutes
-the bot gives that role to members whose accounts hold `build.submission.discuss` everywhere,
-and to the bot's owners, and removes it from everyone else. Granting it after a permission
-change, rather than on the next sweep, is still to do. Staff outside the home guild use the
+Discord. Only `case_staff_role_ids` can see it. Squid stays the authority: the bot gives that
+role to members whose accounts hold `build.submission.discuss` everywhere, and to the bot's
+owners, and removes it from everyone else. It syncs within 30 seconds of the permission epoch
+moving, and every five minutes for grants that expire. Staff outside the home guild use the
 web page; a staff screen listing them is still to do. Home-guild administrators see every channel, so all of them must
 be people who may read notes. Plain messages in a post become notes. A reply to the author takes a **Reply** button that opens a form, and the
 thread marks it "sent to author". Typing is the cheap action, so it must be the safe one. A
