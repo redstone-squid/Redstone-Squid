@@ -12,6 +12,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.errors import BuildRevisionMismatchError
 from squid.core.builds.history_models import BuildHistoryEntry
 from squid.core.builds.models import BuildCredit, Door
+from squid.core.conversations.models import Conversation, ConversationEntry
 from squid.core.errors import AuthorizationError, ValidationError
 from squid.core.permissions.application import PermissionService
 from tests.support.build_edits import build_edit_session
@@ -79,6 +80,12 @@ async def test_moderators_review_and_merge_without_losing_ownership_or_history(
         stored = await session.get(Door, duplicate_id)
         assert stored is not None
         assert stored.submission_status == BuildStatus.REJECTED
+        reasons = await session.scalars(
+            select(ConversationEntry.reasons)
+            .join(Conversation, Conversation.id == ConversationEntry.conversation_id)
+            .where(Conversation.subject_key == str(duplicate_id))
+        )
+        assert list(reasons) == [[{"code": "duplicate", "build_id": keep_id}]]
         for build_id in (keep_id, duplicate_id):
             owners = await session.scalars(
                 select(BuildCredit.account_id).where(BuildCredit.build_id == build_id).order_by(BuildCredit.position)

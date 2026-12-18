@@ -86,6 +86,12 @@ CROSS_PACKAGE_TRANSACTIONS = {
         "builds.application.edits.BuildReviewUnitOfWork",
         ("builds", "conversations", "voting"),
     ): "A build status decision writes to the build's conversation and closes any active vote.",
+    ("builds.application.moderation.ModerationUnitOfWork", ("builds", "conversations")): (
+        "Merging a duplicate rejects it and tells its conversation which build was kept."
+    ),
+    ("builds.application.services.BuildServiceUnitOfWork", ("builds", "conversations")): (
+        "A vote's decision changes the build's status and records it in the build's conversation."
+    ),
     (
         "builds.application.queries.BuildQueryUnitOfWork",
         ("builds", "records"),

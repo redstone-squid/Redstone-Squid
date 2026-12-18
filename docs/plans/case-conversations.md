@@ -97,8 +97,9 @@ requests review, which opens a vote on the new revision, and a worker subscripti
 
 Edit reviews are approved or rejected only.
 
-After a configurable number of days with no edit or reply, the build will be rejected with
-the reason "no response" (step 5). Any author activity restarts the timer.
+After `changes_response_days` (30 by default) with no message or event in the conversation,
+an hourly worker job rejects the build with the reason `no_response`. An edit resubmits the
+build and stops the timer; any reply, from the author or staff, restarts it.
 
 ## Reasons
 
@@ -120,7 +121,8 @@ with review flags. Revisit if staff keep typing the same message.
 
 The system supplies some reasons itself: `duplicate` with the kept build when staff merge
 duplicates, `community_vote` when a vote denies a build, and `no_response` from the timeout.
-A Discord card opened from a review queue preselects the reasons that match its flags.
+A vote's approval is recorded too, by Squid, with no reason. A Discord card opened from a
+review queue could preselect the reasons that match its flags; it does not yet.
 
 ## Order
 
@@ -129,7 +131,7 @@ A Discord card opened from a review queue preselects the reasons that match its 
 3. ~~web: timeline, decision form and replies~~
 4. ~~bot: case forum, Reply forms, and the reject and request-changes forms~~ (edit vote cards
    have no Discuss yet)
-5. merges, vote denials and the timeout record their reasons
+5. ~~merges, vote denials and the timeout record their reasons~~
 6. drop `build_submissions.feedback`
 
 ## Open questions

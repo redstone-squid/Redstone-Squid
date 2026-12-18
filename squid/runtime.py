@@ -263,6 +263,8 @@ class WorkerApplication:
     events: DomainEventService
     notifications: NotificationService
     conversations: Conversations
+    submission_reviews: SubmissionReviews
+    settings: SettingsService
     schematics: SchematicService
     schematic_jobs: SchematicJobService
     schematic_renders: SchematicRenderJobService

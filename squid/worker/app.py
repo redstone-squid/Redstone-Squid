@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 import anyio
-from whenever import Instant
+from whenever import Instant, TimeDelta
 
 from squid.bootstrap import create_worker_runtime
 from squid.config import WorkerConfig, WorkerProcessConfig, load_or_exit, load_worker_process_config
@@ -223,6 +223,7 @@ class DatabaseWorker:
                 self._process_submission_finalization,
                 wake_on="jobs",
             ),
+            WorkerJobSpec("unanswered-changes", 3600, self._reject_unanswered_changes, critical=False),
             WorkerJobSpec("search-projections", event_interval, self._refresh_search),
             WorkerJobSpec("search-embeddings", event_interval, self._process_search_embeddings),
             WorkerJobSpec("record-maintenance", maintenance_interval, self._process_records),
@@ -328,6 +329,11 @@ class DatabaseWorker:
     async def _cleanup_media_storage(self, context: ActingContext) -> None:
         with trace_span("squid.worker.media_storage_cleanup", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
             await self._open(context).media_cleanup.process_batch()
+
+    async def _reject_unanswered_changes(self, context: ActingContext) -> None:
+        application = self._open(context)
+        days = (await application.settings.get_runtime()).changes_response_days
+        await application.submission_reviews.reject_unanswered(before=Instant.now() - TimeDelta(hours=24 * days))
 
     async def _process_submission_finalization(self, context: ActingContext) -> None:
         await self._open(context).submission_finalization.process_batch()

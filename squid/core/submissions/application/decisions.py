@@ -4,6 +4,8 @@ from collections.abc import Sequence
 from typing import Literal, Protocol
 from uuid import UUID
 
+from whenever import Instant
+
 from squid.core.actors import Actor
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
@@ -159,6 +161,41 @@ class SubmissionReviews:
                 ),
             )
             await uow.commit()
+
+    async def reject_unanswered(self, *, before: Instant, limit: int = 50) -> int:
+        """Reject builds whose requested changes went unanswered since `before`; return how many.
+
+        Squid records the rejection with the `no_response` reason. A build the author edited in
+        the meantime is back in review and is skipped.
+        """
+        worker_name = self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            build_ids = await uow.conversations.unanswered_changes(before=before, limit=limit)
+        rejected = 0
+        for build_id in build_ids:
+            async with self._uow_factory() as uow:
+                build = await uow.builds.get_for_update(build_id)
+                if (
+                    build is None
+                    or build.submission_status is not BuildStatus.PENDING
+                    or not await uow.conversations.changes_requested(Subject.build(build_id))
+                ):
+                    continue
+                async with uow.builds.editing(actor=worker_name, source="no_response", operation="moderation"):
+                    await uow.builds.reject(build)
+                await uow.conversations.append(
+                    Subject.build(build_id),
+                    NewEntry(
+                        kind=EntryKind.EVENT,
+                        event=EventKind.REJECTED,
+                        from_staff=True,
+                        reasons=(ReasonChoice(code="no_response"),),
+                        revision=build.revision,
+                    ),
+                )
+                await uow.commit()
+                rejected += 1
+        return rejected
 
     async def _decide_edit(
         self,

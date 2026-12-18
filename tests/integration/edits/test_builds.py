@@ -12,7 +12,7 @@ import anyio
 import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from whenever import Instant
+from whenever import Instant, TimeDelta
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import IdentityProvider
@@ -565,14 +565,22 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     assert (timeline.notes, timeline.as_staff) == (True, True)
     assert (timeline.entries[-1].event, timeline.state) == (EventKind.RESUBMITTED, ConversationState(Awaiting.STAFF))
 
-    # Staff can still decide a build waiting on changes, which settles its submission.
+    # Changes nobody answers in time reject the build, which settles its submission.
     await reviews.decide(submission_id, revision.value, "request_changes", uuid4(), reasons=asked)
-    rejected = await reviews.decide(
-        submission_id, revision.value, "reject", uuid4(), reasons=[ReasonChoice(code="rules")]
+    timeout = SubmissionReviews(
+        ViewerQueries(factory, permissions, actor=staff),
+        edit_executor(factory, {})(actor=staff),
+        factory,
+        permissions,
+        builds=service(actor=staff),
+        actor=WorkerActor(worker_name="unanswered-changes"),
     )
+    assert await timeout.reject_unanswered(before=Instant.from_utc(2000, 1, 1)) == 0
+    assert await timeout.reject_unanswered(before=Instant.now() + TimeDelta(seconds=1)) == 1
+    rejected = await ViewerQueries(factory, permissions, actor=staff).submission(submission_id)
     assert rejected.submission.status == "rejected"
 
-    # The rejection was staff's last entry, so the author may write five times and then waits.
+    # The rejection was Squid's last entry, so the author may write five times and then waits.
     for _ in range(UNANSWERED_LIMIT):
         await conversations(owner).post(submission_id, EntryKind.MESSAGE, "Why?")
     with pytest.raises(AwaitingStaffError):
@@ -601,7 +609,7 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
         (NotificationKind.CASE_UPDATE, EventKind.CHANGES_REQUESTED, ("incomplete",)),
         (NotificationKind.CASE_UPDATE, None, ()),
         (NotificationKind.CASE_UPDATE, EventKind.CHANGES_REQUESTED, ("incomplete",)),
-        (NotificationKind.BUILD_DENIED, EventKind.REJECTED, ("rules",)),
+        (NotificationKind.BUILD_DENIED, EventKind.REJECTED, ("no_response",)),
     ]
     assert entries[1] == NotifiedEntry(body="Say what it does")
     # Staff hear of the author's six replies once, in the inbox only.

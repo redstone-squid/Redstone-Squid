@@ -48,6 +48,7 @@ class RuntimeSetting(Revisioned, Base):
         CheckConstraint("revision > 0", name="runtime_settings_revision_positive"),
         CheckConstraint("welcome_forward_chance BETWEEN 0 AND 1", name="runtime_settings_chance"),
         CheckConstraint("notification_retention_days BETWEEN 1 AND 3650", name="runtime_settings_retention"),
+        CheckConstraint("changes_response_days BETWEEN 1 AND 365", name="runtime_settings_changes_response"),
         CheckConstraint(
             "build_vote_pass_threshold > 0 AND build_vote_fail_threshold < 0 "
             "AND delete_vote_pass_threshold > 0 AND delete_vote_fail_threshold < 0",
@@ -82,6 +83,7 @@ class RuntimeSetting(Revisioned, Base):
     case_staff_role_ids: Mapped[tuple[int, ...]] = mapped_column(
         ARRAY(BigInteger, as_tuple=True), nullable=False, server_default=text("'{}'")
     )
+    changes_response_days: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("30"))
 
 
 class DiscordLocalePreference(Base):

@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from copy import copy
 from dataclasses import replace
 from functools import partial
-from typing import Literal, override
+from typing import Literal, cast, override
 from uuid import UUID
 
 import pytest
@@ -23,6 +23,8 @@ from squid.core.builds.errors import (
     BuildNotFoundError,
 )
 from squid.core.builds.models import Build, Door, OtherBuild
+from squid.core.conversations.application import ConversationRepository
+from squid.core.conversations.domain import NewEntry, Subject
 from squid.core.errors import AuthorizationError
 from squid.core.messages.domain import MessageRef
 from squid.core.permissions.application import PermissionService
@@ -122,10 +124,22 @@ def copy_repository(repository: FakeBuildRepository) -> FakeBuildRepository:
     return clone
 
 
+class EntryLog:
+    """Conversation entries a decision appends; the service under test only appends."""
+
+    def __init__(self) -> None:
+        self.entries: list[NewEntry] = []
+
+    async def append(self, _subject: Subject, entry: NewEntry, **_: object) -> int:
+        self.entries.append(entry)
+        return len(self.entries)
+
+
 class BuildScope(PublishingFakeUnitOfWork[FakeBuildRepository]):
     def __init__(self, repository: FakeBuildRepository, permissions: PermissionRepository | None = None) -> None:
         super().__init__(repository, clone=copy_repository)
         self.permissions = permissions or EmptyPermissions()
+        self.conversations = cast(ConversationRepository, EntryLog())
 
     @override
     async def commit(self) -> None:

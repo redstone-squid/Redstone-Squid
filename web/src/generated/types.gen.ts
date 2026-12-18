@@ -4838,6 +4838,7 @@ export type RuntimeSettingsDetail = {
     build_log_channel_ids: Array<DiscordReference>;
     case_forum_channel_ids: Array<DiscordReference>;
     case_staff_role_ids: Array<DiscordReference>;
+    changes_response_days: number;
 };
 
 /**
@@ -4864,6 +4865,7 @@ export type RuntimeSettingsPatch = {
     build_log_channel_ids?: Array<string> | null;
     case_forum_channel_ids?: Array<string> | null;
     case_staff_role_ids?: Array<string> | null;
+    changes_response_days?: number | null;
 };
 
 /**

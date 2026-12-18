@@ -85,9 +85,9 @@ class ConversationState:
 
 
 MESSAGE_LIMIT = 2000
+"""Characters in a message, as many as one Discord message holds."""
 UNANSWERED_LIMIT = 5
 """Messages a participant may send in a row; any staff entry resets the count."""
-"""Characters in a message, as many as one Discord message holds."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

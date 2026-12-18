@@ -79718,6 +79718,10 @@
             "type": "array",
             "x-squid-discord-kind": "role",
             "x-squid-group": "cases"
+          },
+          "changes_response_days": {
+            "type": "integer",
+            "x-squid-group": "cases"
           }
         },
         "type": "object",
@@ -79727,6 +79731,7 @@
           "build_vote_pass_threshold",
           "case_forum_channel_ids",
           "case_staff_role_ids",
+          "changes_response_days",
           "delete_vote_fail_threshold",
           "delete_vote_pass_threshold",
           "names_resolved",
@@ -79990,6 +79995,17 @@
               }
             ],
             "x-squid-discord-kind": "role",
+            "x-squid-group": "cases"
+          },
+          "changes_response_days": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "x-squid-group": "cases"
           }
         },

@@ -173,6 +173,28 @@ class PostgresConversations:
             .limit(1)
         )
 
+    async def unanswered_changes(self, *, before: Instant, limit: int) -> tuple[int, ...]:
+        """Builds whose requested changes nobody has answered since `before`, oldest first.
+
+        Any message or event restarts the wait, so a staff reply also gives the author more time.
+        """
+        session = self._active_session()
+        last = func.max(ConversationEntry.created_at)
+        rows = await session.scalars(
+            select(Conversation.subject_key)
+            .join(ConversationEntry, ConversationEntry.conversation_id == Conversation.id)
+            .where(
+                Conversation.subject_kind == SubjectKind.BUILD,
+                Conversation.decision == EventKind.CHANGES_REQUESTED,
+                ConversationEntry.kind != EntryKind.NOTE,
+            )
+            .group_by(Conversation.id, Conversation.subject_key)
+            .having(last < before)
+            .order_by(last)
+            .limit(limit)
+        )
+        return tuple(int(key) for key in rows)
+
     async def changes_requested(self, subject: Subject) -> bool:
         decision = await self._active_session().scalar(
             select(Conversation.decision).where(

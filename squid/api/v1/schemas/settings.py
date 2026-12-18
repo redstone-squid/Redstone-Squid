@@ -60,6 +60,7 @@ class RuntimeSettingsDetail(BaseModel):
     build_log_channel_ids: list[DiscordReference]
     case_forum_channel_ids: list[DiscordReference]
     case_staff_role_ids: list[DiscordReference]
+    changes_response_days: int
 
     @classmethod
     def from_domain(cls, settings: RuntimeSettings, *, revision: int, names: Mapping[int, str] | None) -> Self:
@@ -102,6 +103,7 @@ class RuntimeSettingsPatch(BaseModel):
     build_log_channel_ids: list[str] | None = None
     case_forum_channel_ids: list[str] | None = None
     case_staff_role_ids: list[str] | None = None
+    changes_response_days: int | None = None
 
     @model_validator(mode="after")
     def validate_patch(self) -> Self:

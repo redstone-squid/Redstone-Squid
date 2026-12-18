@@ -1060,6 +1060,8 @@ def create_worker_runtime(config: RuntimeConfig, db: DatabaseEngine | None = Non
             events=services.domain_events,
             notifications=services.notifications,
             conversations=services.conversations,
+            submission_reviews=services.submission_reviews,
+            settings=services.settings,
             schematics=services.schematics,
             schematic_jobs=services.schematic_jobs,
             schematic_renders=SchematicRenderJobService(uow_factory=services.uow_factory, actor=context.effective),

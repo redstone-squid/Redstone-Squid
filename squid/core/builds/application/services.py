@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from contextlib import nullcontext
 from dataclasses import replace
 from functools import cache
+from typing import Protocol
 from uuid import UUID
 
 from squid.core.actors import Actor, WorkerActor
@@ -23,6 +24,9 @@ from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundErro
 from squid.core.builds.form import SubmissionOrigin, build_edit_manifest
 from squid.core.builds.history import BuildEditContext, HistoryOperation
 from squid.core.builds.models import Build
+from squid.core.conversations.application import ConversationRepository
+from squid.core.conversations.domain import EntryKind, EventKind, NewEntry, Subject
+from squid.core.conversations.reasons import ReasonChoice
 from squid.core.errors import (
     AccountRequiredError,
     AuthorizationError,
@@ -42,6 +46,13 @@ from squid.core.voting.domain import BuildEditVoteTarget
 _edit_manifest = cache(build_edit_manifest)
 
 
+class BuildServiceUnitOfWork(BuildUnitOfWork, Protocol):
+    @property
+    def conversations(self) -> ConversationRepository:
+        """Where a vote's decision is recorded."""
+        ...
+
+
 class BuildService:
     """Save new builds and apply edits to existing builds.
 
@@ -56,7 +67,7 @@ class BuildService:
         versions: DefaultVersionResolver,
         tags: BuildTagResolver,
         *,
-        uow_factory: UnitOfWorkFactory[BuildUnitOfWork],
+        uow_factory: UnitOfWorkFactory[BuildServiceUnitOfWork],
         permissions: PermissionService | None = None,
         actor: Actor,
     ) -> None:
@@ -314,37 +325,18 @@ class BuildService:
         correlation_id: str | None = None,
     ) -> Build:
         """Apply a vote approval under the build lease, ignoring builds already reviewed."""
-        principal = self._actor
-        actor = principal.worker_name if isinstance(principal, WorkerActor) else principal.require_account_id()
-        history = BuildEditContext.from_actor(
-            actor, source=source, operation=operation, correlation_kind=correlation_kind, correlation_id=correlation_id
-        )
-        async with (
-            self._locks.locked(build_id),
-            self._uow_factory() as uow,
-            uow.builds.editing(
-                actor=history.actor,
-                source=history.source,
-                operation=history.operation,
-                correlation_kind=history.correlation_kind,
-                correlation_id=history.correlation_id,
+        return await self._decide(
+            build_id,
+            BuildStatus.APPROVED,
+            BuildEditContext.from_actor(
+                self._history_actor(),
+                source=source,
+                operation=operation,
+                correlation_kind=correlation_kind,
+                correlation_id=correlation_id,
             ),
-        ):
-            if isinstance(principal, WorkerActor):
-                if principal.worker_name != "events.core.vote_session.closed":
-                    raise AuthorizationError
-            else:
-                if self._permissions is None:
-                    raise AuthorizationError
-                await self._permissions.require(self._actor, BUILD_SUBMISSION_APPROVE, uow=uow)
-            build = await self._get_for_update(uow, build_id)
-            if reviewed_revision is not None and build.revision != reviewed_revision:
-                return build
-            if build.submission_status is not BuildStatus.PENDING:
-                return build
-            await uow.builds.approve(build)
-            await uow.commit()
-        return build
+            reviewed_revision,
+        )
 
     async def reject(
         self,
@@ -357,11 +349,33 @@ class BuildService:
         correlation_id: str | None = None,
     ) -> Build:
         """Apply a vote rejection under the build lease, ignoring builds already reviewed."""
-        principal = self._actor
-        actor = principal.worker_name if isinstance(principal, WorkerActor) else principal.require_account_id()
-        history = BuildEditContext.from_actor(
-            actor, source=source, operation=operation, correlation_kind=correlation_kind, correlation_id=correlation_id
+        return await self._decide(
+            build_id,
+            BuildStatus.REJECTED,
+            BuildEditContext.from_actor(
+                self._history_actor(),
+                source=source,
+                operation=operation,
+                correlation_kind=correlation_kind,
+                correlation_id=correlation_id,
+            ),
+            reviewed_revision,
         )
+
+    def _history_actor(self) -> int | str:
+        principal = self._actor
+        return principal.worker_name if isinstance(principal, WorkerActor) else principal.require_account_id()
+
+    async def _decide(
+        self, build_id: int, status: BuildStatus, history: BuildEditContext, reviewed_revision: int | None
+    ) -> Build:
+        """Write a vote's decision and its event in the build's conversation.
+
+        Only the vote outcome worker decides for the community, and the denial gives the
+        `community_vote` reason. Anyone else needs the decision's permission and gives none.
+        """
+        principal = self._actor
+        approving = status is BuildStatus.APPROVED
         async with (
             self._locks.locked(build_id),
             self._uow_factory() as uow,
@@ -373,19 +387,32 @@ class BuildService:
                 correlation_id=history.correlation_id,
             ),
         ):
-            if isinstance(principal, WorkerActor):
+            voted = isinstance(principal, WorkerActor)
+            if voted:
                 if principal.worker_name != "events.core.vote_session.closed":
                     raise AuthorizationError
             else:
                 if self._permissions is None:
                     raise AuthorizationError
-                await self._permissions.require(self._actor, BUILD_SUBMISSION_REJECT, uow=uow)
+                node = BUILD_SUBMISSION_APPROVE if approving else BUILD_SUBMISSION_REJECT
+                await self._permissions.require(self._actor, node, uow=uow)
             build = await self._get_for_update(uow, build_id)
             if reviewed_revision is not None and build.revision != reviewed_revision:
                 return build
             if build.submission_status is not BuildStatus.PENDING:
                 return build
-            await uow.builds.reject(build)
+            await (uow.builds.approve(build) if approving else uow.builds.reject(build))
+            await uow.conversations.append(
+                Subject.build(build_id),
+                NewEntry(
+                    kind=EntryKind.EVENT,
+                    event=EventKind.APPROVED if approving else EventKind.REJECTED,
+                    author_account_id=None if voted else principal.require_account_id(),
+                    from_staff=True,
+                    reasons=() if approving or not voted else (ReasonChoice(code="community_vote"),),
+                    revision=build.revision,
+                ),
+            )
             await uow.commit()
         return build
 

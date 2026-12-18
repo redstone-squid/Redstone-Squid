@@ -9,6 +9,9 @@ from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.errors import BuildRevisionMismatchError
 from squid.core.builds.models import Build
+from squid.core.conversations.application import ConversationRepository
+from squid.core.conversations.domain import EntryKind, EventKind, NewEntry, Subject
+from squid.core.conversations.reasons import ReasonChoice
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
 from squid.core.permissions.application import PermissionService
@@ -55,6 +58,9 @@ class ModerationUnitOfWork(BuildUnitOfWork, Protocol):
     @property
     def moderation(self) -> ModerationRepository: ...
 
+    @property
+    def conversations(self) -> ConversationRepository: ...
+
 
 @dataclass(frozen=True, slots=True)
 class DuplicatePair:
@@ -96,7 +102,10 @@ class BuildModeration:
             return DuplicatePair(builds[0], builds[1])
 
     async def merge(self, preview: DuplicatePair) -> None:
-        """Withdraw only the duplicate. Leave evidence, claims and historical rows on their original builds."""
+        """Reject only the duplicate, giving the kept build as the `duplicate` reason.
+
+        Evidence, claims and historical rows stay on their original builds.
+        """
         actor = self._actor.require_account_id()
         async with self._factory() as uow:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_REJECT, uow=uow)
@@ -119,4 +128,15 @@ class BuildModeration:
             ):
                 await uow.moderation.copy_credits(pair.keep, pair.duplicate)
                 await uow.builds.reject(pair.duplicate)
+            await uow.conversations.append(
+                Subject.build(pair.duplicate.id),
+                NewEntry(
+                    kind=EntryKind.EVENT,
+                    event=EventKind.REJECTED,
+                    author_account_id=actor,
+                    from_staff=True,
+                    reasons=(ReasonChoice(code="duplicate", build_id=pair.keep.id),),
+                    revision=pair.duplicate.revision,
+                ),
+            )
             await uow.commit()
