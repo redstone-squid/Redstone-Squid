@@ -8,29 +8,27 @@ The first version covers build submissions and edit reviews. The schema keys con
 any [review queue](../../squid/core/review_queues.py) subject, so reports, credit claims and
 the other queues can join later without a migration.
 
-## Today
-
-`build_submissions.feedback` holds one optional note from a web decision or a take-down. The
-Discord **Reject** button, duplicate merges and vote denials leave none. Only the web
-submission page shows it, so DMs and the inbox say "Build #N was rejected." with nothing more.
-Nobody can ask the submitter a question without deciding.
-
 ## Model
 
-- `conversations`: subject kind and ID, and a state of `waiting_on_staff`,
-  `waiting_on_author` or `closed`. The state orders the staff queue.
-- `conversation_entries`: append-only. Each has an author account, an origin (web or
-  Discord), a visibility (`participants` or `staff`) and a kind:
-  - `message`: a reply the participants read
-  - `note`: staff only
-  - `event`: requested changes, the author's edit to a revision, an approval or a rejection,
-    with the decision's reasons
-- `conversation_deliveries`: the Discord messages an entry was mirrored to, so edits and
-  deletions follow it
+[squid/core/conversations](../../squid/core/conversations) holds the core.
 
-Participants are the build's maintainers (`Build.maintainer_account_ids`), the same people
-told about its outcome, plus staff holding the review nodes. The `feedback` column moves into
-`rejected` events and is then dropped.
+- `conversations`: one per subject. A build's own review is keyed by the build, so its
+  submission, requested changes and a later take-down share one timeline. A proposed edit is
+  keyed by its submission. `awaiting` says whether staff or the author must write next, which
+  orders the staff queue. `decision` is the staff decision in force: approved, rejected or
+  changes requested.
+- `conversation_entries`: append-only. A `message` is read by everyone in the conversation, a
+  `note` by staff only, and an `event` records a decision, a resubmission or a reopening,
+  with its reasons.
+- `conversation_deliveries` (step 4): the Discord messages an entry was mirrored to, so edits
+  and deletions follow it. A message typed in Discord is recorded as already delivered there,
+  so it is not echoed back.
+
+Participants are the build's maintainers and whoever submitted the version. Staff hold
+`build.submission.discuss`. A participant who is also staff writes as a participant.
+
+Existing rejection feedback became `rejected` events. `build_submissions.feedback` is unused
+and stays only while the previous release can still write it.
 
 Entries are delivered after commit, by a worker subscription. The post reconciler keeps one
 card per resource and is the wrong shape for an append-only log, so the conversation gets its
@@ -66,28 +64,29 @@ reasons when the entry is a decision.
 
 ## Changes requested
 
-A third decision beside approve and reject. The build stays pending and the conversation
-waits on the author. The author fixes the build through the normal edit flow, not by
-attaching files to a message. The edit is recorded as an event, and the case returns to the
-queue.
+A third decision for new builds. Staff give at least one reason. The build stays pending, its
+vote closes as cancelled, its submission reads `changes_requested`, and it leaves the pending
+moderation queue. The author fixes the build through the normal edit flow. That edit already
+requests review, which opens a vote on the new revision, and a worker subscription to
+`build.review_requested` records a `resubmitted` event and hands the case back to staff.
 
-- An edit already cancels a pending build's open vote (see `withdraw` in
-  [decisions.py](../../squid/core/submissions/application/decisions.py)). Requesting changes
-  closes the vote as well, and resubmitting opens one on the new revision.
-- After a configurable number of days with no edit or reply, the build is rejected with the
-  reason "no response". Any author activity restarts the timer.
+Edit reviews are approved or rejected only.
+
+After a configurable number of days with no edit or reply, the build will be rejected with
+the reason "no response" (step 5). Any author activity restarts the timer.
 
 ## Reasons
 
-One vocabulary for every workflow. A reason has:
+One vocabulary for every workflow, in
+[reasons.py](../../squid/core/conversations/reasons.py). A reason has:
 
 - a code, with a translated title and guidance telling the author what to do
-- a group: evidence, media, measurement, rules, duplicate, scope, conduct or other
-- the decisions it may be used for, such as requesting changes, rejecting, taking down,
-  dismissing a report or denying a credit claim
-- optional targets: edit-manifest field keys such as `schematic` (the keys `SimpleIssue`
-  already uses, so the web edit form can highlight them), a build for duplicates, or a
-  [door rules](../door-rules.md) section
+- the decisions it may be used for: requesting changes, rejecting or taking down for now, and
+  later dismissing a report or denying a credit claim
+- optional targets: the build category's edit-form fields, so the web edit form can highlight
+  them, or the kept build for duplicates
+
+Rule sections and reason groups can come when a picker needs them.
 
 A decision carries one or more reasons and an optional message. Only codes and targets are
 stored, so each reader sees reasons in their own language. Messages stay as written. Reasons
@@ -100,16 +99,16 @@ A Discord card opened from a review queue preselects the reasons that match its 
 
 ## Order
 
-1. core: reasons, conversations and entries, decision APIs with reasons and request-changes
+1. ~~core: reasons, conversations and entries, decision APIs with reasons and request-changes~~
 2. delivery: worker subscription, DMs and the inbox
 3. web: timeline, decision form and replies
 4. bot: home-guild thread, Reply forms and the reject and request-changes forms
 5. merges, vote denials and the timeout record their reasons
-6. move `feedback` into events and drop the column
+6. drop `build_submissions.feedback`
 
 ## Open questions
 
 - How the home guild's thread finds staff who lack review grants in that guild but hold them
   globally.
-- Whether an edit review that requests changes edits the proposed change in place or opens a
-  new edit review.
+- Whether an edit review can ask for changes, revising the proposal in place or opening a new
+  review.
