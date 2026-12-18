@@ -172,13 +172,26 @@ can add to a point. Reading it has to wait until setup finishes.
 ## Choose who can see and use a screen
 
 A screen's `ResponseSpec` controls opening behavior. `audience` governs who can
-see the message. `access` governs who can interact with it. For example, a shared
-counter needs both a public message and access for everyone who can see it.
+see the message. `access` governs who can drive it, which only matters once others
+can see it. For example, a shared counter needs both a public message and access
+for everyone who can see it.
 
 ```python
 class SharedCounter(Counter):
     policy = ResponseSpec(audience="public", access=Everyone())
 ```
+
+Access says whose conversation a message is. It does not decide what anyone is
+allowed to do: the services behind your handlers check that on every action.
+
+- **Opener only**, the default. Everyone else is an outsider. They are told the
+  controls belong to someone else, unless the screen overrides `answer_outsider`
+  to send them a screen of their own, such as a catalogue opened where they pressed.
+- **`Everyone()`.** Anyone who sees it can press. Handlers that need a
+  permission check it themselves, so a refusal can name the action.
+- **Your own `AccessPolicy`**, for owners worked out at press time, such as a
+  draft's editors. Ask your permission service and return `Allowed`, `Outsider`,
+  or `Denied(reason)`. `Denied` refuses without offering a copy.
 
 Use the [standalone rendering guide](squid-ui-slack-quickstart.md) if your
 application already handles delivery and needs to produce output for another target.

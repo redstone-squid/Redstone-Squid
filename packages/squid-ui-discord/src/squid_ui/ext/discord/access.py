@@ -1,14 +1,10 @@
 """Decide who may drive a mounted Discord component.
 
 MessageRoot checks its AccessPolicy before dispatching an interaction; the response
-audience separately controls who can see it. An outsider is refused like a denied
-actor unless the root can answer them with a message of their own, which is how a
-screen offers its own copy to someone else.
-
-A policy is not authorization. Owner says whose conversation a message is, which
-holds even for someone with every permission. An application whose owners depend on
-its own permissions implements AccessPolicy by asking its permission engine, so the
-refusal comes before any handler runs; the services behind the handlers still enforce.
+audience separately controls who can see it. A policy says whose conversation a
+message is, not what anyone may do, so services still check permissions on every
+action. An application whose owners depend on its permissions implements
+AccessPolicy by asking its permission engine, which refuses before any handler runs.
 """
 
 from collections.abc import Awaitable, Callable
@@ -27,14 +23,20 @@ class Allowed:
 
 @dataclass(frozen=True, slots=True)
 class Denied:
-    """An access policy refused the interaction, optionally with host-supplied wording."""
+    """The actor may not use this message and is not offered anything else.
+
+    Without a reason they see the root's usual "belongs to someone else" refusal.
+    """
 
     reason: TextLike | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class Outsider:
-    """The actor may not use this message, but may be sent something of their own instead."""
+    """The actor may not use this message, but the screen may send them one of their own.
+
+    Without such an answer they are refused like Denied.
+    """
 
 
 type AccessDecision = Allowed | Outsider | Denied

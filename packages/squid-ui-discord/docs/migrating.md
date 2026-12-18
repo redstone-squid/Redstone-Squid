@@ -259,7 +259,7 @@ its callback body into the submit handler.
 | discord.py surface | Squid surface | Migration note |
 |---|---|---|
 | `View.on_timeout` | `MessageRoot(timeout=...)`, `MessageRoot.on_finish(...)` | The message root disables and tears down its generated view; use a finish hook for host cleanup. |
-| `View.interaction_check` | `AccessPolicy`; action guards | `Owner`, `Users`, `Everyone`, or async `Check` gates the message root. Guards apply finer action policy. |
+| `View.interaction_check` | `AccessPolicy`; action guards | `Owner`, `Users`, `Everyone`, or your own policy gates the message root. Guards apply finer action policy. |
 | `View.on_error` | `MessageRoot(on_error=...)` / `MessageRootDefaults(on_error=...)` | One host hook receives the interaction, exception, and action source. Routers configure their own hook. |
 | `DynamicItem` | `Route`, `RouteGroup`, `Router` | Keep stable IDs and aliases; register the router at startup. |
 | Decorated button callback | `ui.action(..., on_click=...)` | Reuse the service call, not the live item. Annotate the callback with `sd.PressEvent` and use `event.context` for Discord facts. |
