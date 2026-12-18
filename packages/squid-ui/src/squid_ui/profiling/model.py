@@ -41,6 +41,8 @@ class DispatchDisposition(StrEnum):
 
     MESSAGE_ROOT_FINISHED = "message_root_finished"
     ACCESS_DENIED = "access_denied"
+    OUTSIDER_ANSWERED = "outsider_answered"
+    """Someone without access pressed a control and was sent a message of their own instead."""
     ACCESS_FAILED = "access_failed"
     GUARD_DENIED = "guard_denied"
     GUARD_FAILED = "guard_failed"

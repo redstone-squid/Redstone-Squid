@@ -22,7 +22,7 @@ from squid_ui.content.text import Localization, TextLike, localization_scope
 from squid_ui.errors import FailureCollector, LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord._shutdown import Shutdown
-from squid_ui.ext.discord.access import AccessPolicy
+from squid_ui.ext.discord.access import AccessPolicy, OutsiderAnswer
 from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.ext.discord.adapter import require_discord_py_target
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
@@ -248,6 +248,8 @@ class MessageRoot[
             raise ValueError(message)
         self.max_messages = config.max_messages
         self.access = access
+        self.answer_outsider: OutsiderAnswer | None = None
+        """Answers a press by someone the access policy calls an outsider; a Screen sets it."""
         self.on_error = config.on_error
         self._actions = _Actions.of(config.middleware)
         if (profiler := config.profiler) is not None:

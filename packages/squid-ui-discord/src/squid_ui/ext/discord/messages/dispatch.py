@@ -29,7 +29,7 @@ from squid_reactivity.transactions import (
 from squid_ui.content.text import TextLike
 from squid_ui.errors import FailureCollector, LayoutInvariantError, LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
-from squid_ui.ext.discord.access import Allowed, Denied
+from squid_ui.ext.discord.access import Allowed, Denied, Outsider, OutsiderPress
 from squid_ui.ext.discord.acknowledgement import watch_acknowledgement, would_wait
 from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.lifetime import DiscordUIRuntimeMissing
@@ -316,6 +316,9 @@ class _Dispatch:
         except Exception as error:
             await self._fail(error, "access", DispatchDisposition.ACCESS_FAILED)
             return False
+        if isinstance(decision, Outsider):
+            await self.outsider()
+            return False
         if isinstance(decision, Denied):
             reason = root.chrome.not_yours if decision.reason is None else decision.reason
             await self._refuse(reason, "access_denied", DispatchDisposition.ACCESS_DENIED)
@@ -329,6 +332,10 @@ class _Dispatch:
             root.status = None
             root.invalidate()
         return True
+
+    async def outsider(self) -> None:
+        """Answer someone the access policy calls an outsider; only a fresh press can be answered."""
+        await self._refuse(self.root.chrome.not_yours, "access_denied", DispatchDisposition.ACCESS_DENIED)
 
     async def reject(self, disposition: _ControlDisposition) -> None:
         """Answer a control the root no longer runs, redrawing when the message is behind."""
@@ -692,6 +699,32 @@ class _PressDispatch(_Dispatch):
                 return None
             current = current.routed(tuple(self.selection))
         return current if current is not None and current.key == self.key and current.mode is binding.mode else None
+
+    @override
+    async def outsider(self) -> None:
+        answer = self.root.answer_outsider
+        if answer is None or self.resumed:
+            await super().outsider()
+            return
+        match self.selection:
+            case list() as values:
+                press = OutsiderPress(self.control_key, tuple(values))
+            case _EntityValues(refs=refs):
+                press = OutsiderPress(self.control_key, tuple(str(ref.id) for ref in refs))
+            case None:
+                press = OutsiderPress(self.control_key)
+        try:
+            with self.profile.operation.span("outsider"):
+                answered = await answer(self.interaction, press)
+        except Exception as error:
+            await self._fail(error, "outsider", DispatchDisposition.ACTION_FAILED)
+            return
+        if not answered:
+            await super().outsider()
+            return
+        self.profile.presentation = PresentationStatus.WRITTEN
+        self.profile.acknowledge("outsider")
+        self.profile.finish(DispatchDisposition.OUTSIDER_ANSWERED)
 
     @override
     async def route(self) -> None:

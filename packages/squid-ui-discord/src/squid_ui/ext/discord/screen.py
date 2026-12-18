@@ -14,12 +14,13 @@ from squid_reactivity.transactions import current_transaction
 from squid_ui.authoring.semantic import LayoutNode
 from squid_ui.errors import FailureCollector
 from squid_ui.ext.discord._shutdown import cleanup_outside_action
+from squid_ui.ext.discord.access import OutsiderPress
 from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.command_tree import CommandTree
-from squid_ui.ext.discord.contracts import Private
+from squid_ui.ext.discord.contracts import FacadeContent, Private
 from squid_ui.ext.discord.events import ActionEvent
 from squid_ui.ext.discord.lifetime import CloseReason
-from squid_ui.ext.discord.request import Request
+from squid_ui.ext.discord.request import Request, _resolve_request
 from squid_ui.ext.discord.response import Abandoned, Presented, Rejected, ResponseOverrides, ResponseSpec, invoker_only
 from squid_ui.ext.discord.session_specs import SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -197,6 +198,27 @@ class Screen[ResultT = None, OwnerT = Any, ClientT: discord.Client = discord.Cli
     async def on_close(self, outcome: Completed[ResultT] | Cancelled) -> None:
         """Run once after owned children close; failures join supervised shutdown."""
 
+    async def answer_outsider(
+        self, request: Request[Any, ClientT], press: OutsiderPress
+    ) -> FacadeContent[ClientT] | None:
+        """Choose what to send someone who pressed this screen without access to it.
+
+        Typically a fresh screen of their own, at the place the press would have taken them.
+        `request` is theirs, so whatever it loads uses their permissions; the answer is sent
+        only to them and this screen is left unchanged. Return None to refuse them as usual.
+        Only presses and selections reach here, never modal submissions or child results.
+        """
+        return None
+
+    async def _screen_answer_outsider(self, interaction: discord.Interaction, press: OutsiderPress) -> bool:
+        root = self._screen_require_root()
+        request = await _resolve_request(interaction, root=root)
+        answer = await self.answer_outsider(request, press)
+        if answer is None:
+            return False
+        await request.respond(answer, audience="personal")
+        return True
+
     def _screen_claim(self, scope: Scope[OwnerT, ClientT], opening: Request[OwnerT, ClientT] | None) -> None:
         state = self._screen_flow
         if state.claimed or state.closing:
@@ -218,6 +240,8 @@ class Screen[ResultT = None, OwnerT = Any, ClientT: discord.Client = discord.Cli
             raise RuntimeError(msg)
         state.root = root
         root.on_finish(self._screen_root_finished)
+        if type(self).answer_outsider is not Screen.answer_outsider:
+            root.answer_outsider = self._screen_answer_outsider
         if state.parent is not None:
             parent_root = state.parent._screen_require_root()
             parent_root._lifetime.adopt(root._lifetime)

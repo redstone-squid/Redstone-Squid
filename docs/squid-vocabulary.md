@@ -38,7 +38,8 @@ to replace when the limit is reached.
   marks it stale. `await root.refresh()` attempts delivery. Persistence
   `flush()` writes pending data.
 - Use `permits()` for a yes or no answer. [`AccessPolicy.check()`](../packages/squid-ui-discord/src/squid_ui/ext/discord/access.py)
-  returns an `AccessDecision`, either `Allowed` or `Denied` with an optional reason.
+  returns an `AccessDecision`: `Allowed`, `Outsider` (refused unless the screen sends them
+  something of their own), or `Denied` with an optional reason.
 - A `HistoryResult` describes an undo or redo attempt. Its `HistoryResultStatus`
   tells you which case to handle, such as `APPLIED` or `CONFLICT`.
 - Use `of` or `from_…` for alternate constructors, as in

@@ -124,3 +124,35 @@ async def test_one_screen_instance_cannot_be_presented_twice() -> None:
         request = await scope.request(_context(client))
         with pytest.raises(RuntimeError, match="one presentation attempt"):
             await request.respond(screen)
+
+
+@pytest.mark.parametrize("answers", [True, False])
+async def test_outsider_press_is_answered_with_their_own_message_or_refused(answers: bool) -> None:
+    async with _ui() as (scope, client):
+        presses: list[sd.OutsiderPress] = []
+
+        class Shared(Screen[None, ScopeOwner]):
+            @override
+            def render(self):
+                return ui.action_row(ui.action("Go", self._go, key="go"))
+
+            async def _go(self, _event: ui.PressEvent[Any]) -> None:
+                pytest.fail("an outsider's press must not run the owner's handler")
+
+            @override
+            async def answer_outsider(self, request, press):
+                presses.append(press)
+                return ui.heading("Yours") if answers else None
+
+        opening = interaction_harness(user_id=7)
+        opening.client = client
+        outcome = await (await scope.request(opening)).respond(Shared())
+        assert isinstance(outcome, Presented)
+
+        outsider = interaction_harness(user_id=9)
+        outsider.client = client
+        await outcome.root.dispatch("go", outsider)
+
+        assert presses == [sd.OutsiderPress("go")]
+        assert outsider.response.send_message.await_args.kwargs["ephemeral"] is True
+        assert not outcome.root.finished

@@ -58,6 +58,7 @@ from squid_ui.ext.discord import (
 from squid_ui.ext.discord.access import (
     AccessPolicy,
     Everyone,
+    OutsiderPress,
     Owner,
     Users,
 )
@@ -216,6 +217,7 @@ __all__ = [
     "OpenContext",
     "OpenEvent",
     "Option",
+    "OutsiderPress",
     "Owner",
     "PauseUpdates",
     "PendingCard",
