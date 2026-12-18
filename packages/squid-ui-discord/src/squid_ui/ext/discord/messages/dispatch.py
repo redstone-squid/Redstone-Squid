@@ -27,7 +27,7 @@ from squid_reactivity.transactions import (
     transaction,
 )
 from squid_ui.content.text import TextLike
-from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError, UnsolvableLayoutError
+from squid_ui.errors import FailureCollector, LayoutInvariantError, LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord.access import Allowed, Denied
 from squid_ui.ext.discord.acknowledgement import watch_acknowledgement, would_wait
@@ -642,9 +642,10 @@ class _Dispatch:
     async def _present_result(self, responder: ActionResponder) -> PresentationStatus:
         if responder._after_commit:
             await _acknowledge(self.interaction, profile=self.profile, source="after_commit")
-        errors = await responder._wait_after_commit()
+        failures = FailureCollector("action committed, but its subsequent work failed")
+        await responder._wait_after_commit(failures)
         presentation = PresentationStatus.NOT_REQUIRED
-        try:
+        with failures:
             if responder._finish_accepted or self.root.finished:
                 await self.root.wait()
                 # Closing through the original message can leave the button press unanswered.
@@ -652,11 +653,7 @@ class _Dispatch:
                 presentation = PresentationStatus.WRITTEN
             else:
                 presentation = await self.presenter.flush(self.interaction, self.profile)
-        except Exception as error:
-            errors.append(error)
-        if errors:
-            message = "action committed, but its subsequent work failed"
-            raise ExceptionGroup(message, errors)
+        failures.raise_group()
         return presentation
 
 

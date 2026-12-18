@@ -1,5 +1,7 @@
 """Typed failures raised at the logical, planning, and drawing boundaries."""
 
+from types import TracebackType
+
 
 class SquidUiError(Exception):
     """Base for UI-specific failures across layout, forms, history, and adapters.
@@ -60,9 +62,52 @@ class LimitViolationError(LayoutError):
         self.interventions = interventions
 
 
+class FailureCollector:
+    """Keep running independent steps past their failures, then raise them together.
+
+    Each ``with failures:`` block records an ``Exception`` and continues after it.
+    Cancellation and other ``BaseException`` types still propagate.
+
+        failures = FailureCollector("shutdown failed")
+        with failures:
+            close_view()
+        with failures:
+            await wait_services()
+        failures.raise_group()
+    """
+
+    def __init__(self, message: str) -> None:
+        self.message = message
+        self.errors: list[Exception] = []
+
+    def __enter__(self) -> None:
+        pass
+
+    def __exit__(
+        self, kind: type[BaseException] | None, error: BaseException | None, traceback: TracebackType | None
+    ) -> bool:
+        if isinstance(error, Exception):
+            self.errors.append(error)
+            return True
+        return False
+
+    def take(self) -> ExceptionGroup[Exception] | None:
+        """Group and clear the recorded failures, or return None when there are none."""
+        if not self.errors:
+            return None
+        errors, self.errors = self.errors, []
+        return ExceptionGroup(self.message, errors)
+
+    def raise_group(self) -> None:
+        """Raise and clear the recorded failures as one group, if there are any."""
+        if (group := self.take()) is not None:
+            raise group
+
+
 __all__ = [
     "DrawInvariantError",
     "ExistingLayoutError",
+    "FailureCollector",
     "LayoutDegradedError",
     "LayoutError",
     "LayoutInvariantError",

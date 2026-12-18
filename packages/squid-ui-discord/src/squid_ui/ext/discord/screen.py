@@ -12,6 +12,7 @@ from squid_i18n import Text
 from squid_reactivity.completion import Completion
 from squid_reactivity.transactions import current_transaction
 from squid_ui.authoring.semantic import LayoutNode
+from squid_ui.errors import FailureCollector
 from squid_ui.ext.discord._shutdown import cleanup_outside_action
 from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.command_tree import CommandTree
@@ -438,25 +439,19 @@ class Screen[ResultT = None, OwnerT = Any, ClientT: discord.Client = discord.Cli
         state.closing_task = anyio.get_current_task().id
         outcome = state.outcome
         assert outcome is not None
-        errors: list[Exception] = []
+        failures = FailureCollector("screen closure failed")
         try:
             if state.opened and isinstance(outcome, Cancelled) and state.on_cancel is not None:
-                try:
+                with failures:
                     await state.on_cancel(outcome)
-                except Exception as error:
-                    errors.append(error)
-            try:
+            with failures:
                 await self.on_close(outcome)
-            except Exception as error:
-                errors.append(error)
         finally:
             state.on_result = None
             state.on_cancel = None
             state.done.resolve(outcome)
             state.closing_task = None
-        if errors:
-            msg = "screen closure failed"
-            raise ExceptionGroup(msg, errors)
+        failures.raise_group()
 
 
 Screen.__response_spec__ = Screen._screen_compile_response_spec()

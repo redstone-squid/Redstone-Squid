@@ -15,7 +15,7 @@ import anyio
 import discord
 from discord.ext import commands
 from squid_reactivity.transactions import current_transaction
-from squid_ui.errors import SquidUiError
+from squid_ui.errors import FailureCollector, SquidUiError
 
 if TYPE_CHECKING:
     from squid_ui.ext.discord.facade import Scope
@@ -190,20 +190,14 @@ class Lifetime:
     @staticmethod
     async def finish_roots(roots: tuple[AnyMessageRoot, ...], *, reason: CloseReason, disable: bool = True) -> None:
         """Transfer all roots to host cleanup before joining any of them."""
-        errors: list[Exception] = []
+        failures = FailureCollector("owned presentation shutdown failed")
         with anyio.CancelScope(shield=True):
             for root in roots:
                 if not root.finished:
-                    try:
+                    with failures:
                         await root.finish(disable=disable, wait=False, reason=reason)
-                    except Exception as error:
-                        errors.append(error)
         for root in roots:
             if root.finished:
-                try:
+                with failures:
                     await root.wait()
-                except Exception as error:
-                    errors.append(error)
-        if errors:
-            message = "owned presentation shutdown failed"
-            raise ExceptionGroup(message, errors)
+        failures.raise_group()

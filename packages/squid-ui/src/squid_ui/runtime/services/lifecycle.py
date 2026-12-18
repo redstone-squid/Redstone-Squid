@@ -1,5 +1,6 @@
 """Coordinate service owners in a mounted component tree, shutting down descendants first."""
 
+from squid_ui.errors import FailureCollector
 from squid_ui.runtime.services.host import ServiceFailure, UIExecutionHost
 from squid_ui.runtime.services.owner import ServiceOwner
 from squid_ui.runtime.services.runs import ServiceRun, _owns_current_activity, _wait_ready
@@ -72,12 +73,10 @@ class ServiceLifecycle:
                 return
             message = "service activity cannot await its own component's shutdown"
             raise RuntimeError(message)
-        errors: list[Exception] = []
+        failures = FailureCollector("component service shutdown failed")
         for owner, snapshot in pending:
-            try:
+            with failures:
                 await owner._wait(snapshot)
-            except Exception as error:
-                errors.append(error)
         # Release owners whose cleanup finished, even if another owner failed.
         self._owners = {owner: None for owner in self._owners if owner.active or owner._retired}
         self._retiring_children = {
@@ -85,6 +84,4 @@ class ServiceLifecycle:
             for run, children in self._retiring_children.items()
             if not run._execution.done and (unfinished := {child for child in children if not child._execution.done})
         }
-        if errors:
-            message = "component service shutdown failed"
-            raise ExceptionGroup(message, errors)
+        failures.raise_group()

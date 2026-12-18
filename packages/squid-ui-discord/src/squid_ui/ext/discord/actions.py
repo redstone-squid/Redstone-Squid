@@ -15,6 +15,7 @@ import discord
 from squid_reactivity.operations import Cancelled
 from squid_reactivity.transactions import Transaction, TransactionCommit, TransactionContext
 from squid_ui.content.text import TextLike, capture_label, discord_text, resolve_text, strong
+from squid_ui.errors import FailureCollector
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord.acknowledgement import defer_once
 from squid_ui.ext.discord.conformance import conform
@@ -251,8 +252,7 @@ class ActionResponder:
         for operation in self._after_commit:
             operation._commit(commit, host)
 
-    async def _wait_after_commit(self) -> list[Exception]:
-        errors: list[Exception] = []
+    async def _wait_after_commit(self, failures: FailureCollector) -> None:
         for operation in self._after_commit:
             try:
                 await operation.wait()
@@ -262,10 +262,9 @@ class ActionResponder:
                     raise
                 if not isinstance(operation.status, Cancelled):
                     raise
-                errors.append(RuntimeError("an after-commit operation was cancelled"))
+                failures.errors.append(RuntimeError("an after-commit operation was cancelled"))
             except Exception as error:
-                errors.append(error)
-        return errors
+                failures.errors.append(error)
 
 
 def _responder(event: ActionEvent) -> ActionResponder:

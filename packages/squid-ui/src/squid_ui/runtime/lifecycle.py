@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from types import MappingProxyType
 
+from squid_ui.errors import FailureCollector
 from squid_ui.runtime.definition import AnyComponent
 from squid_ui.runtime.services.lifecycle import ServiceLifecycle
 
@@ -33,7 +34,7 @@ class ComponentLifecycle:
         self._visible: dict[str, AnyComponent] = {}
         self.components = MappingProxyType(self._mounted)
         self.visible = MappingProxyType(self._visible)
-        self.errors: list[Exception] = []
+        self.failures = FailureCollector("component lifecycle failed")
 
     def hide_removed(self, desired: Mapping[str, AnyComponent]) -> None:
         removed = ((path, held) for path, held in self._visible.items() if desired.get(path) is not held)
@@ -41,10 +42,8 @@ class ComponentLifecycle:
             if self._visible.get(path) is not component:
                 continue
             del self._visible[path]
-            try:
+            with self.failures:
                 component.on_hide(path)
-            except Exception as error:
-                self.errors.append(error)
 
     def show_added(self, desired: Mapping[str, AnyComponent]) -> None:
         added = ((path, held) for path, held in desired.items() if self._visible.get(path) is not held)
@@ -54,10 +53,8 @@ class ComponentLifecycle:
             if self._visible.get(path) is component:
                 continue
             self._visible[path] = component
-            try:
+            with self.failures:
                 component.on_show(path)
-            except Exception as error:
-                self.errors.append(error)
 
     def reconcile(self, desired: Mapping[str, AnyComponent]) -> None:
         previous = _placements(self._mounted)
@@ -87,7 +84,7 @@ class ComponentLifecycle:
                 if owner is not None:
                     self._retire_services(component, paths)
                     self.services.cancel(owner)
-                self.errors.append(error)
+                self.failures.errors.append(error)
 
     def _retire_services(self, component: AnyComponent, paths: list[str]) -> None:
         owner = component._owned_services
@@ -112,18 +109,10 @@ class ComponentLifecycle:
                 del self._mounted[path]
             if (owner := component._owned_services) is not None:
                 self.services.cancel(owner)
-            try:
+            with self.failures:
                 component.on_unmount()
-            except Exception as error:
-                self.errors.append(error)
 
     def close(self) -> None:
         self.closed = True
         self.hide_removed({})
         self._unmount(list(_placements(self._mounted).items()))
-
-    def take_errors(self) -> ExceptionGroup[Exception] | None:
-        if self.errors:
-            errors, self.errors = self.errors, []
-            return ExceptionGroup("component lifecycle failed", errors)
-        return None

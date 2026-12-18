@@ -19,7 +19,7 @@ from squid_reactivity.topics import CellAddress, DependencyAddress
 from squid_reactivity.transactions import current_origin, current_transaction
 from squid_ui import chrome, nav
 from squid_ui.content.text import Localization, TextLike, localization_scope
-from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
+from squid_ui.errors import FailureCollector, LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord._shutdown import Shutdown
 from squid_ui.ext.discord.access import AccessPolicy
@@ -122,15 +122,11 @@ class _LifecycleHooks:
         self.presented.clear()
         self.committed.clear()
         callbacks, self.finish = self.finish, []
-        errors: list[Exception] = []
+        failures = FailureCollector("finish callbacks failed")
         for hook in callbacks:
-            try:
+            with failures:
                 await hook(message_root)
-            except Exception as error:
-                errors.append(error)
-        if errors:
-            message = "finish callbacks failed"
-            raise ExceptionGroup(message, errors)
+        failures.raise_group()
 
 
 class MessageRoot[
@@ -296,7 +292,8 @@ class MessageRoot[
         self._finishing_hooks: list[Callable[[AnyMessageRoot], None]] = []
         self._lifetime = Lifetime(root=self)
         self._shutdown.add_done_callback(self._lifetime.detach)
-        self._acceptance_errors: list[Exception] = []
+        # Collects from accepting a finish through the shutdown work that it starts.
+        self._shutdown_failures = FailureCollector("message root shutdown failed")
         self._hooks = _LifecycleHooks()
         self._presenter = _Presenter[RenderTargetT](self, binding)
 
@@ -819,18 +816,14 @@ class MessageRoot[
         self._shutdown.start(self.config.execution_host, work)
         self._close_reason = reason
         if not delete and disable and (self.handle is not None or interaction is not None):
-            try:
+            with self._shutdown_failures:
                 candidate = self._presenter.stage_terminal(retain_routed=retain_routed)
-            except Exception as error:
-                self._acceptance_errors.append(error)
         # Session callbacks are one-shot. Keeping a bound method here would
         # retain its entire session manager through a finished root.
         callbacks, self._finishing_hooks = self._finishing_hooks, []
         for callback in callbacks:
-            try:
+            with self._shutdown_failures:
                 callback(self)
-            except Exception as error:
-                self._acceptance_errors.append(error)
 
     async def _finish_work(
         self,
@@ -839,39 +832,26 @@ class MessageRoot[
         delete: bool,
         candidate: _Candidate[RenderTargetT] | None,
     ) -> None:
-        errors = self._acceptance_errors
+        failures = self._shutdown_failures
         try:
-            try:
+            with failures:
                 await Lifetime.finish_roots(
                     self._lifetime.start_close(), reason=CloseReason.PARENT_CLOSED, disable=disable
                 )
-            except Exception as error:
-                errors.append(error)
-            async with self._presenter.lock:
-                await self._presenter.delivery.present_terminal(candidate, delete=delete, interaction=interaction)
-        except Exception as error:
-            errors.append(error)
+            with failures:
+                async with self._presenter.lock:
+                    await self._presenter.delivery.present_terminal(candidate, delete=delete, interaction=interaction)
         finally:
             if candidate is not None and not candidate.settled:
-                try:
+                with failures:
                     self._presenter.publication.discard(candidate)
-                except Exception as error:
-                    errors.append(error)
-        try:
+        with failures:
             self._teardown()
-        except Exception as error:
-            errors.append(error)
-        try:
+        with failures:
             await self.runtime.wait_services()
-        except Exception as error:
-            errors.append(error)
-        try:
+        with failures:
             await self._hooks.run_finish(self)
-        except Exception as error:
-            errors.append(error)
-        if errors:
-            message = "message root shutdown failed"
-            raise ExceptionGroup(message, errors)
+        failures.raise_group()
 
     def _teardown(self) -> None:
         """Stop the live view and unmount the committed tree, once."""
@@ -881,15 +861,11 @@ class MessageRoot[
             self._unwatch_expiry = None
         cleanup.append(self._presenter.delivery.close)
         cleanup.append(self.runtime.finish)
-        errors: list[Exception] = []
+        failures = FailureCollector("message root teardown failed")
         for callback in cleanup:
-            try:
+            with failures:
                 callback()
-            except Exception as error:
-                errors.append(error)
-        if errors:
-            message = "message root teardown failed"
-            raise ExceptionGroup(message, errors)
+        failures.raise_group()
 
     async def _service_failed(self, error: Exception) -> None:
         """Finish the message root when one of its services fails."""

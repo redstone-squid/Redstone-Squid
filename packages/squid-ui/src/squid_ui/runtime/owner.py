@@ -237,9 +237,9 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             self.subscriptions.commit()
         except ExceptionGroup as error:
             # The delivered tree already owns its new subscriptions.
-            self._lifecycle.errors.append(error)
+            self._lifecycle.failures.errors.append(error)
         self._commit_tree(tree, rendered_revision=candidate.revision, visible=paths, document=document)
-        return self._lifecycle.take_errors()
+        return self._lifecycle.failures.take()
 
     def discard(self, candidate: RenderCandidate[RenderTargetT]) -> None:
         """Release a candidate's prospective reads while retaining the delivered tree's reads."""
@@ -573,7 +573,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         try:
             self.subscriptions.close()
         except ExceptionGroup as error:
-            self._lifecycle.errors.append(error)
+            self._lifecycle.failures.errors.append(error)
         for component in self._claimed:
             component._detach(self)
         self._claimed.clear()
@@ -581,6 +581,4 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self._cache.clear()
         self.queries.publish(())
         self.presentation.retained_composition = None
-        errors = self._lifecycle.take_errors()
-        if errors is not None:
-            raise errors
+        self._lifecycle.failures.raise_group()
