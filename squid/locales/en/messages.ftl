@@ -2475,6 +2475,10 @@ context-follow-record = Follow record
 
 context-follow-saved = Following. Manage your follows in { $notifications }.
 
+conversation-awaiting-staff = Wait for staff to reply before sending another message.
+
+conversation-awaiting-staff-title = Waiting for staff
+
 conversation-empty = Write a message first.
 
 conversation-too-long = Keep messages to { $MESSAGE_LIMIT } characters.

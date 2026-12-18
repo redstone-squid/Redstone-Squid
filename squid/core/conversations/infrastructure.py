@@ -105,6 +105,29 @@ class PostgresConversations:
             ),
         )
 
+    async def unanswered(self, subject: Subject) -> int:
+        """Lock the conversation and count participant messages since staff last wrote."""
+        session = self._active_session()
+        conversation_id = await session.scalar(
+            select(Conversation.id)
+            .where(Conversation.subject_kind == subject.kind, Conversation.subject_key == subject.key)
+            .with_for_update()
+        )
+        if conversation_id is None:
+            return 0
+        entries = select(ConversationEntry.id).where(ConversationEntry.conversation_id == conversation_id)
+        last_staff = entries.where(ConversationEntry.from_staff.is_(True)).with_only_columns(
+            func.coalesce(func.max(ConversationEntry.id), 0)
+        )
+        count = await session.scalar(
+            entries.where(
+                ConversationEntry.kind == EntryKind.MESSAGE,
+                ConversationEntry.from_staff.is_(False),
+                ConversationEntry.id > last_staff.scalar_subquery(),
+            ).with_only_columns(func.count())
+        )
+        return count or 0
+
     async def latest_event(self, subject: Subject) -> ConversationEntry | None:
         return await self._active_session().scalar(
             select(ConversationEntry)

@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor, WorkerActor
 from squid.core.artifacts.infrastructure import LocalArtifactStore
@@ -41,7 +42,8 @@ from squid.core.builds.history_models import BuildHistoryEntry
 from squid.core.builds.models import Build, Door, Extender, OtherBuild
 from squid.core.cache import TtlCache
 from squid.core.conversations.application import Conversations
-from squid.core.conversations.domain import Awaiting, ConversationState, EntryKind, EventKind
+from squid.core.conversations.domain import UNANSWERED_LIMIT, Awaiting, ConversationState, EntryKind, EventKind
+from squid.core.conversations.errors import AwaitingStaffError
 from squid.core.conversations.reasons import ReasonChoice
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, EditResult, EditValues, LatestRevision, Revision, RevisionConflictError
@@ -50,15 +52,16 @@ from squid.core.events import DomainEvent
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.media.domain import MediaLimits
 from squid.core.notifications.domain import NotificationKind, NotificationMessage, NotifiedEntry
-from squid.core.notifications.models import InboxNotification, NotificationProfile
+from squid.core.notifications.models import InboxNotification, NotificationDeliveryRecord, NotificationProfile
 from squid.core.pagination import FIRST_PAGE
 from squid.core.permissions.application.services import PermissionService
+from squid.core.permissions.domain import BuiltinRoleKeys
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_CREATE,
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_RECLASSIFY,
 )
-from squid.core.permissions.models import PermissionGrant
+from squid.core.permissions.models import PermissionGrant, PermissionRole, PermissionRoleAssignment
 from squid.core.schematics.application import IngestedSchematic, SchematicPreviewService
 from squid.core.schematics.application.services import SchematicService
 from squid.core.schematics.application.storage import SchematicStorageService
@@ -500,7 +503,20 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
         return Conversations(factory, permissions, actor=actor)
 
     async with sessions.begin() as session:
-        session.add(NotificationProfile(account_id=owner.require_account_id(), web_enabled=True))
+        admin = await session.scalar(
+            select(PermissionRole.id).where(PermissionRole.builtin_key == BuiltinRoleKeys.GLOBAL_ADMIN)
+        )
+        assert admin is not None
+        session.add_all(
+            [
+                NotificationProfile(account_id=owner.require_account_id(), web_enabled=True),
+                PermissionRoleAssignment(role_id=admin, subject_account_id=moderator.id),
+                NotificationProfile(account_id=moderator.id, web_enabled=True, dm_enabled=True),
+                AccountIdentity(
+                    account_id=moderator.id, provider=IdentityProvider.DISCORD, subject="700000000000000099"
+                ),
+            ]
+        )
         before = await session.scalar(select(func.max(DomainEvent.id)))
     with pytest.raises(ValidationError):
         await reviews.decide(submission_id, build.revision, "request_changes", uuid4())
@@ -549,6 +565,12 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     )
     assert rejected.submission.status == "rejected"
 
+    # The rejection was staff's last entry, so the author may write five times and then waits.
+    for _ in range(UNANSWERED_LIMIT):
+        await conversations(owner).post(submission_id, EntryKind.MESSAGE, "Why?")
+    with pytest.raises(AwaitingStaffError):
+        await conversations(owner).post(submission_id, EntryKind.MESSAGE, "Hello?")
+
     # The author hears every staff message and request, and the reasons for the rejection, but no note.
     async with sessions() as session:
         events = (await session.scalars(select(DomainEvent).where(DomainEvent.id > (before or 0)))).all()
@@ -575,6 +597,20 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
         (NotificationKind.BUILD_DENIED, EventKind.REJECTED, ("rules",)),
     ]
     assert entries[1] == NotifiedEntry(body="Say what it does")
+    # Staff hear of the author's six replies once, in the inbox only.
+    async with sessions() as session:
+        replies = (
+            await session.scalars(
+                select(InboxNotification).where(
+                    InboxNotification.account_id == moderator.id,
+                    InboxNotification.kind == NotificationKind.STAFF_CASE_REPLY,
+                )
+            )
+        ).all()
+        sent = await session.scalar(select(func.count()).where(NotificationDeliveryRecord.account_id == moderator.id))
+    assert len(replies) == UNANSWERED_LIMIT + 1
+    assert [reply.web_visible for reply in replies].count(True) == 1
+    assert sent == 0
 
 
 async def test_submitter_withdraws_a_pending_build_without_a_rejection_notice(

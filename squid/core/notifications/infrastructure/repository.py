@@ -685,7 +685,8 @@ class PostgresNotificationRepository:
     async def _materialize_case_entry(self, session: AsyncSession, event: DomainEvent) -> None:
         """Send staff's messages and decisions to participants, and participants' messages to staff.
 
-        Decisions on a build's own review reach its maintainers as build outcomes instead.
+        Decisions on a build's own review reach its maintainers as build outcomes instead. Staff
+        get no DM, and each reply hides the conversation's earlier ones from their inbox.
         """
         found = await PostgresConversations(self._active_session).entry(type_cast(int, event.payload["entry_id"]))
         if found is None:
@@ -712,6 +713,21 @@ class PostgresNotificationRepository:
         if build is None:
             return
         kind = NotificationKind.STAFF_CASE_REPLY if to_staff else NotificationKind.CASE_UPDATE
+        recipients.discard(row.author_account_id)
+        if to_staff:
+            # Staff see new activity in the case forum, so their inbox keeps only the latest reply.
+            await session.execute(
+                update(InboxNotification)
+                .where(
+                    InboxNotification.kind == NotificationKind.STAFF_CASE_REPLY,
+                    InboxNotification.account_id.in_(recipients),
+                    InboxNotification.payload["submission_id"].astext == str(case.submission_id),
+                    InboxNotification.web_visible.is_(True),
+                    # Only earlier replies: a redelivery or a late event must not hide a newer item.
+                    InboxNotification.event_id < event.id,
+                )
+                .values(web_visible=False, revision=InboxNotification.revision + 1)
+            )
         payload = {
             "build_id": build.id,
             **NotifiedBuild.snapshot(build),
@@ -728,8 +744,9 @@ class PostgresNotificationRepository:
                     source_key=NotificationSource(event.id, kind).key_for(account_id),
                     payload=payload,
                 )
-                for account_id in sorted(recipients - {row.author_account_id})
+                for account_id in sorted(recipients)
             ],
+            dm=not to_staff,
         )
 
     @staticmethod
@@ -1092,6 +1109,7 @@ class PostgresNotificationRepository:
         *,
         event: DomainEvent,
         candidates: Sequence[NotificationCandidate],
+        dm: bool = True,
     ) -> None:
         if not candidates:
             return
@@ -1156,6 +1174,8 @@ class PostgresNotificationRepository:
             .values(values)
             .on_conflict_do_nothing(index_elements=[InboxNotification.source_key])
         )
+        if not dm:
+            return
         source_keys = [value["source_key"] for value in values]
         deliverable = (
             select(InboxNotification.id, InboxNotification.account_id)

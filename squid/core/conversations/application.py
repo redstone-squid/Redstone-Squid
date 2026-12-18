@@ -7,6 +7,7 @@ from uuid import UUID
 from squid.core.actors import Actor
 from squid.core.conversations.domain import (
     MESSAGE_LIMIT,
+    UNANSWERED_LIMIT,
     Case,
     ConversationTimeline,
     EntryKind,
@@ -14,6 +15,7 @@ from squid.core.conversations.domain import (
     NewEntry,
     Subject,
 )
+from squid.core.conversations.errors import AwaitingStaffError
 from squid.core.errors import AuthorizationError, NotFoundError, ValidationError
 from squid.core.i18n import tr
 from squid.core.permissions.application.ports import PermissionUnitOfWork
@@ -28,6 +30,8 @@ class ConversationRepository(Protocol):
     async def timeline(self, subject: Subject, *, staff: bool) -> ConversationTimeline: ...
 
     async def changes_requested(self, subject: Subject) -> bool: ...
+
+    async def unanswered(self, subject: Subject) -> int: ...
 
     async def case(self, submission_id: UUID) -> Case | None: ...
 
@@ -76,6 +80,7 @@ class Conversations:
 
         Raises:
             AuthorizationError: The caller may not write this kind of entry here.
+            AwaitingStaffError: A participant already sent `UNANSWERED_LIMIT` messages in a row.
             ValidationError: The text is blank or too long.
         """
         if kind is EntryKind.EVENT:
@@ -88,6 +93,12 @@ class Conversations:
             from_staff = staff and not participant
             if (kind is EntryKind.NOTE and not staff) or (signed_as_staff and not from_staff):
                 raise AuthorizationError
+            if (
+                not from_staff
+                and kind is EntryKind.MESSAGE
+                and await uow.conversations.unanswered(subject) >= UNANSWERED_LIMIT
+            ):
+                raise AwaitingStaffError
             await uow.conversations.append(
                 subject,
                 NewEntry(

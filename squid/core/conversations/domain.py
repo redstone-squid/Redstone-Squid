@@ -85,6 +85,8 @@ class ConversationState:
 
 
 MESSAGE_LIMIT = 2000
+UNANSWERED_LIMIT = 5
+"""Messages a participant may send in a row; any staff entry resets the count."""
 """Characters in a message, as many as one Discord message holds."""
 
 

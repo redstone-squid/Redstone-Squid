@@ -38,7 +38,7 @@ The envelope contains `event_type`, `schema_version`, aggregate identity, occurr
 | `record_run.published` | 1 | Records whose holders changed, and records that retired or came back |
 | `submission_draft.editor_added` | 1 | Invite a new draft editor, unless they were removed or the draft left editing first |
 | `vote_session.closed` | 1 | Existing vote outcome processing |
-| `conversation.entry_added` | 1 | Staff messages and decisions to the submitter, the submitter's messages to staff |
+| `conversation.entry_added` | 1 | Staff messages and decisions to the submitter; the submitter's messages to staff, inbox only, latest per conversation |
 
 The first batch to publish any record of a kind is a baseline and sends no notifications. Later batches group every
 record a build newly holds, including revived records, into one notification per recipient. Followers of a retired
