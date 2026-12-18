@@ -1,6 +1,7 @@
 """Canonical build catalogue, review, and schematic workspace."""
 
 from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
+from contextlib import suppress
 from functools import partial
 from typing import Any, Literal, Self, cast, override
 from urllib.parse import urlencode
@@ -70,7 +71,7 @@ from squid.core.search.domain.query import (
 from squid.core.vocabulary import RECORD_CRITERIA, VERSION_SCOPES
 from squid_i18n import Text, inline_code
 from squid_reactivity.topics import Topic, TopicBus
-from squid_ui.ext.discord import ChoiceEvent, ResponseSpec, Screen, SessionSpec
+from squid_ui.ext.discord import ChoiceEvent, OutsiderPress, ResponseSpec, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 type RefreshPosts = Callable[[int], Awaitable[None]]
@@ -533,6 +534,32 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             raise ScreenUnavailable(tr(t"navigation-build-unavailable = That build is unavailable."))
         screen._initial_build = build
         return screen
+
+    @override
+    async def answer_outsider(self, request: AppRequest, press: OutsiderPress) -> Self:
+        """Give someone else a catalogue of their own, at the build they picked or this one's place.
+
+        Their copy keeps this catalogue's tab and search. A build they cannot see, such as a
+        pending one, leaves them at that search instead.
+        """
+        match press:
+            case OutsiderPress(key="builds.open", values=(picked,)):
+                build_id = int(picked)
+            case OutsiderPress(key="search.open", values=(hit,)) if hit.startswith("build:"):
+                build_id = int(hit.removeprefix("build:"))
+            case _:
+                focus = self._search_focus()
+                build_id = int(focus.source_id) if focus is not None and focus.resource_kind == "build" else None
+        if build_id is not None:
+            with suppress(ScreenUnavailable):
+                return await self.open_detail(request, build_id)
+        copy = await self.create(request, restore_preferences=False, initial_records=self._mode == "records")
+        search = self._search
+        if search.query.parsed.expression is not None or search.sort:
+            copy._search_fields = self._search_fields
+            copy._search.mode = search.mode
+            await copy._run_search(search.query, search.sort, registry=self._search_fields)
+        return copy
 
     @override
     async def on_load(self) -> None:
