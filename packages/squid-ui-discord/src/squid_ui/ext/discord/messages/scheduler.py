@@ -282,29 +282,31 @@ class MessageRootScheduler(Scheduler):
     async def _worker(self) -> None:
         while True:
             reference = await self._queue.get()
-            message_root = reference()
             try:
-                if message_root is None:
-                    continue
-                causes = self._queued.pop(message_root)
-                if message_root.finished:
-                    continue
-                self._in_flight.add(message_root)
-                try:
-                    await self._deliver(message_root, causes)
-                finally:
-                    self._in_flight.remove(message_root)
-                    # Preserve a new request even if cancellation interrupted this refresh.
-                    pending = self._redeliver.pop(message_root, None)
-                    if pending is not None and not message_root.finished:
-                        self._queued[message_root] = pending
-                        self._queue.put_nowait(reference)
+                # Resolve the root in another frame, so an idle worker does not keep it alive.
+                await self._deliver_queued(reference)
             finally:
                 self._queue.task_done()
                 if not self._in_flight and self._queue.empty():
                     self._drained_or_stopped.set()
-                # An idle worker may wait indefinitely for the next root.
-                del message_root
+
+    async def _deliver_queued(self, reference: weakref.ReferenceType[AnyMessageRoot]) -> None:
+        message_root = reference()
+        if message_root is None:
+            return
+        causes = self._queued.pop(message_root)
+        if message_root.finished:
+            return
+        self._in_flight.add(message_root)
+        try:
+            await self._deliver(message_root, causes)
+        finally:
+            self._in_flight.remove(message_root)
+            # Preserve a new request even if cancellation interrupted this refresh.
+            pending = self._redeliver.pop(message_root, None)
+            if pending is not None and not message_root.finished:
+                self._queued[message_root] = pending
+                self._queue.put_nowait(reference)
 
     async def _deliver(self, message_root: AnyMessageRoot, causes: _Causes) -> None:
         try:

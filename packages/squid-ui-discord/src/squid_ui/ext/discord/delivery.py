@@ -203,30 +203,33 @@ class _WebhookMessageHandle:
         return self._interaction.is_expired()
 
     async def write(self, payload: MessagePayload, *, keep_attachments: bool = False) -> None:
-        interaction = self._interaction
         fields = await _write_fields(payload, self.mode, keep_attachments=keep_attachments)
         try:
-            # An unspent response is the cheap path: it edits the source message with no
-            # extra round trip. Afterwards the message has to be named explicitly.
-            if not interaction.response.is_done():
-                try:
-                    await interaction.response.edit_message(**fields)
-                except (discord.InteractionResponded, discord.HTTPException) as error:
-                    if isinstance(error, discord.HTTPException) and error.code != 40060:
-                        raise
-                    # The watchdog may claim the response after the upload was read.
-                    # The webhook retry must start each file at its original position.
-                    for file in fields.get("attachments", ()):
-                        file.reset()
-                    self._message = await interaction.followup.edit_message(self._message_id, **fields)
-            else:
-                self._message = await interaction.followup.edit_message(self._message_id, **fields)
+            await self._edit(fields)
         except discord.HTTPException as error:
             if _is_stale(error):
                 message = "the credentials behind this interaction have expired"
                 raise StaleHandleError(message) from error
             raise
         self.mode = payload.mode
+
+    async def _edit(self, fields: dict[str, Any]) -> None:
+        interaction = self._interaction
+        # An unspent response is the cheap path: it edits the source message with no
+        # extra round trip. Afterwards the message has to be named explicitly.
+        if not interaction.response.is_done():
+            try:
+                await interaction.response.edit_message(**fields)
+            except (discord.InteractionResponded, discord.HTTPException) as error:
+                if isinstance(error, discord.HTTPException) and error.code != 40060:
+                    raise
+            else:
+                return
+            # The watchdog may claim the response after the upload was read.
+            # The webhook retry must start each file at its original position.
+            for file in fields.get("attachments", ()):
+                file.reset()
+        self._message = await interaction.followup.edit_message(self._message_id, **fields)
 
     async def delete(self) -> None:
         try:
