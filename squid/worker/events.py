@@ -73,6 +73,10 @@ def embedding_subscriptions(index: EventHandler) -> tuple[Subscription, ...]:
     )
 
 
+def conversation_subscriptions(note_resubmission: EventHandler) -> tuple[Subscription, ...]:
+    return (Subscription("conversations", "build.review_requested", frozenset({1}), note_resubmission),)
+
+
 def vote_subscriptions(apply: EventHandler) -> tuple[Subscription, ...]:
     # Reload the authoritative decision from the session ID regardless of the payload.
     return (Subscription("vote-outcome", "vote_session.closed", None, apply),)

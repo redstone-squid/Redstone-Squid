@@ -38,6 +38,8 @@ class BuildSubmission(Base, kw_only=True):
     content: Mapped[dict[str, object]] = mapped_column(JSONB)
     decision: Mapped[str] = mapped_column(Text, default="pending", server_default=text("'pending'"))
     decided_revision: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    # Superseded by conversation events and kept only while the previous release can still
+    # write it; drop it in the next migration (docs/plans/case-conversations.md).
     feedback: Mapped[str | None] = mapped_column(Text, default=None)
 
     @property

@@ -77,6 +77,7 @@ from squid.core.collections.favourites import FavouriteService
 from squid.core.collections.service import CollectionService
 from squid.core.community.application import WelcomeRelayService
 from squid.core.community.domain import WelcomeRelayPolicy
+from squid.core.conversations.application import Conversations
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.door_ranges.application.publication import RangePublicationService
 from squid.core.door_ranges.infrastructure.analyzer import SubprocessRangeAnalyzer
@@ -819,6 +820,10 @@ class Services:
         )
 
     @cached_property
+    def conversations(self) -> Conversations:
+        return Conversations(self.uow_factory, self.permissions, actor=self.context.effective)
+
+    @cached_property
     def viewer_queries(self) -> ViewerQueries:
         return ViewerQueries(self.uow_factory, self.permissions, actor=self.context.effective)
 
@@ -866,6 +871,7 @@ def create_api_applications(
                 builds=services.builds,
                 actor=context.effective,
             ),
+            conversations=services.conversations,
             settings=services.settings,
             edits=services.edits,
             builds=services.builds,
@@ -1042,6 +1048,7 @@ def create_worker_runtime(config: RuntimeConfig, db: DatabaseEngine | None = Non
             records=services.records.computation,
             events=services.domain_events,
             notifications=services.notifications,
+            conversations=services.conversations,
             schematics=services.schematics,
             schematic_jobs=services.schematic_jobs,
             schematic_renders=SchematicRenderJobService(uow_factory=services.uow_factory, actor=context.effective),

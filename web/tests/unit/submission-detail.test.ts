@@ -2,8 +2,11 @@ import { expect, it } from "vitest";
 import { changeRows, factRows, statusLabel } from "@/features/submissions/status";
 
 it("labels every submission outcome", () => {
-  expect(["pending", "approved", "rejected", "cancelled", "stale"].map(statusLabel)).toEqual([
+  expect(
+    ["pending", "changes_requested", "approved", "rejected", "cancelled", "stale"].map(statusLabel),
+  ).toEqual([
     "Awaiting review",
+    "Changes requested",
     "Approved",
     "Rejected",
     "Cancelled",

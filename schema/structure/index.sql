@@ -111,6 +111,10 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/cli_sessions.sql
 \ir public/TABLES/collection_entries.sql
 \ir public/TABLES/collections.sql
+\ir public/TABLES/conversation_entries.sql
+\ir public/SEQUENCES/conversation_entries_id_seq.sql
+\ir public/TABLES/conversations.sql
+\ir public/SEQUENCES/conversations_id_seq.sql
 \ir public/TABLES/creator_alias_claims.sql
 \ir public/SEQUENCES/creator_alias_claims_id_seq.sql
 \ir public/TABLES/creator_aliases.sql

@@ -43,6 +43,7 @@ from squid.core.cli_auth.errors import InvalidCliEnrollmentError
 from squid.core.cli_auth.models import CliDevice, CliDeviceEnrollment
 from squid.core.collections.favourites import FavouriteService
 from squid.core.collections.service import CollectionService
+from squid.core.conversations.application import Conversations
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.door_ranges.application.publication import RangePublicationService
 from squid.core.door_ranges.application.snapshots import RangePublication
@@ -912,6 +913,7 @@ def build_application(
         impersonation=create_autospec(ImpersonationService, instance=True),
         record_previews=unconfigured(RecordPreviews),
         submission_reviews=unconfigured(SubmissionReviews),
+        conversations=unconfigured(Conversations),
         viewer_queries=unconfigured(ViewerQueries),
         settings=RuntimeSettingsStub(),
         edits=MockEditRunner(),

@@ -185,7 +185,6 @@ class PostgresViewerRepository:
             reviewed_facts,
             comment=vote.comment if vote is not None else None,
             changes=changes,
-            feedback=row.feedback if row.decision == "rejected" else None,
         )
 
     async def session(self, account_id: int, *, staff: bool) -> tuple[SessionUser, SessionCounts]:

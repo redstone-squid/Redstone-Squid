@@ -29,6 +29,7 @@ SUBMISSION_REFERENCES = (
     AccountReference("submission_draft_editors", "account_id"),
     AccountReference("submission_draft_changes", "actor_account_id"),
     AccountReference("build_schematics", "rights_attested_by_account_id"),
+    AccountReference("conversation_entries", "author_account_id"),
 )
 
 # Before editor rows move, drop any that would duplicate an editor row or the draft's owner.

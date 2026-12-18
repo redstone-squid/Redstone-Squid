@@ -14,6 +14,8 @@ from squid.core.catalogue.domain.titles import CatalogueName
 
 class SubmissionStatus(StrEnum):
     PENDING = "pending"
+    CHANGES_REQUESTED = "changes_requested"
+    """Staff asked the author to edit the build; their edit sends it back to review."""
     APPROVED = "approved"
     REJECTED = "rejected"
     CANCELLED = "cancelled"
@@ -109,7 +111,6 @@ class SubmissionDetail:
     facts: dict[str, JsonValue]
     review_revision: int | None
     reviewed_facts: dict[str, JsonValue]
-    feedback: str | None = None
     can_approve: bool = False
     can_reject: bool = False
     comment: str | None = None
@@ -137,13 +138,9 @@ class SubmissionListFilters:
 ALL_SUBMISSIONS = SubmissionListFilters()
 
 
-class ReviewFeedbackWriter(Protocol):
-    async def set_feedback(self, build_id: int, feedback: str | None, *, edit_vote_id: int | None = None) -> None:
-        """Store the reviewer's feedback on a new build's submission, or on the edit reviewed by `edit_vote_id`."""
-        ...
-
-
-class SubmissionReviewRepository(ReviewFeedbackWriter, Protocol):
+class SubmissionReviewRepository(Protocol):
     async def target(self, submission_id: UUID, account_id: int) -> tuple[int, int | None] | None: ...
 
     async def cancel_pending(self, submission_id: UUID, account_id: int) -> None: ...
+
+    async def request_changes(self, build_id: int) -> bool: ...

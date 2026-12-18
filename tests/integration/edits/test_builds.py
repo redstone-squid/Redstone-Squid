@@ -25,7 +25,9 @@ from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, Bu
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.edits import (
     BUILD_EDIT,
+    BUILD_STATUS_EDIT,
     BuildFieldsEdit,
+    BuildStatusEdit,
     build_target,
 )
 from squid.core.builds.application.locks import BuildLockService, BuildLockTracker
@@ -38,9 +40,12 @@ from squid.core.builds.form import CheckedInFormManifestRegistry
 from squid.core.builds.history_models import BuildHistoryEntry
 from squid.core.builds.models import Build, Door, Extender, OtherBuild
 from squid.core.cache import TtlCache
+from squid.core.conversations.application import Conversations
+from squid.core.conversations.domain import Awaiting, ConversationState, EntryKind, EventKind
+from squid.core.conversations.reasons import ReasonChoice
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, EditResult, EditValues, LatestRevision, Revision, RevisionConflictError
-from squid.core.errors import AuthorizationError, NotFoundError
+from squid.core.errors import AuthorizationError, NotFoundError, ValidationError
 from squid.core.events import DomainEvent
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.media.domain import MediaLimits
@@ -77,7 +82,7 @@ from squid.core.voting.domain import BuildEditVoteTarget, VoteChoice, VoteKind, 
 from squid.worker.events import ApplyBuildVoteOutcomeHandler
 from tests.integration.media.test_jobs_repository import completed_artifacts, enqueue_upload, upload
 from tests.support.build_edits import build_edit_session
-from tests.support.database import TEST_WORKER, acting_as
+from tests.support.database import TEST_WORKER, acting_as, edit_executor
 from tests.support.submission_form import Forms
 from tests.support.submission_targets import seed_account_and_version
 from tests.unit.schematics.fakes import FakeSchematicAnalyzer, FakeVersionResolver, make_analysis
@@ -429,7 +434,10 @@ async def test_staff_decide_a_proposed_edit_without_waiting_for_its_vote(
     pending = await views.submission(submission_id)
     assert (pending.can_approve, pending.can_reject) == (True, True)
     assert pending.changes == (SubmissionChange("dimensions", [None, None, None], [1, 2, 3]),)
-    result = await reviews.decide(submission_id, current.revision, decision, "Show the reset.", uuid4())
+    reasons = [ReasonChoice(code="other")] if decision == "reject" else []
+    result = await reviews.decide(
+        submission_id, current.revision, decision, uuid4(), reasons=reasons, message="Show the reset."
+    )
 
     updated = await service(actor=AnonymousActor()).get(build.id)
     assert updated is not None
@@ -440,13 +448,99 @@ async def test_staff_decide_a_proposed_edit_without_waiting_for_its_vote(
         assert updated.dimensions == (1, 2, 3)
         assert vote.result is VoteSessionResult.APPROVED
     else:
-        assert (result.submission.status, result.feedback) == ("rejected", "Show the reset.")
+        assert result.submission.status == "rejected"
         assert updated.revision == current.revision
         assert vote.result is VoteSessionResult.DENIED
     assert vote.decided_by_staff
     assert (result.can_approve, result.can_reject) == (False, False)
+    # The edit's author reads the decision in the edit's own conversation.
+    timeline = await Conversations(factory, permissions, actor=UserActor(account_id=creator.id)).timeline(submission_id)
+    [entry] = timeline.entries
+    event = EventKind.APPROVED if decision == "approve" else EventKind.REJECTED
+    assert (entry.event, entry.body, entry.reasons) == (event, "Show the reset.", tuple(reasons))
     with pytest.raises(SubmissionNotPendingError):
-        await reviews.decide(submission_id, current.revision, decision, None, uuid4())
+        await reviews.decide(submission_id, current.revision, decision, uuid4())
+
+
+async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_review(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    service, executor, owner, build = await setup(sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    permissions = PermissionService(uow_factory=factory)
+    async with sessions.begin() as session:
+        moderator = Account()
+        session.add(moderator)
+        await session.flush()
+        submission_id = await session.scalar(select(BuildSubmission.id).where(BuildSubmission.build_id == build.id))
+    assert submission_id is not None
+    async with factory() as uow:
+        vote_id = await uow.votes.create_build_session(
+            author_account_id=owner.require_account_id(),
+            pass_threshold=3,
+            fail_threshold=-3,
+            build_id=build.id,
+            changes=[],
+        )
+        await uow.commit()
+    staff = UserActor(account_id=moderator.id, is_bot_owner=True)
+    reviews = SubmissionReviews(
+        ViewerQueries(factory, permissions, actor=staff),
+        edit_executor(factory, {BUILD_STATUS_EDIT: BuildStatusEdit(permissions)})(actor=staff),
+        factory,
+        permissions,
+        builds=service(actor=staff),
+        actor=staff,
+    )
+
+    def conversations(actor: Actor) -> Conversations:
+        return Conversations(factory, permissions, actor=actor)
+
+    with pytest.raises(ValidationError):
+        await reviews.decide(submission_id, build.revision, "request_changes", uuid4())
+    asked = [ReasonChoice(code="incomplete", fields=("description",))]
+    result = await reviews.decide(submission_id, build.revision, "request_changes", uuid4(), reasons=asked)
+
+    assert result.submission.status == "changes_requested"
+    async with factory() as uow:
+        vote = await uow.votes.get(vote_id)
+    assert vote is not None
+    assert vote.result is VoteSessionResult.CANCELLED
+    await conversations(staff).post(submission_id, EntryKind.NOTE, "Probably fine once described")
+    await conversations(staff).post(submission_id, EntryKind.MESSAGE, "Say what it does", signed_as_staff=True)
+    with pytest.raises(AuthorizationError):
+        await conversations(owner).post(submission_id, EntryKind.NOTE, "Let me in")
+    await conversations(owner).post(submission_id, EntryKind.MESSAGE, "On it")
+    seen = await conversations(owner).timeline(submission_id)
+    # The author sees no note, and the signed reply names no one.
+    assert [(entry.kind, entry.author is None) for entry in seen.entries] == [
+        (EntryKind.EVENT, False),
+        (EntryKind.MESSAGE, True),
+        (EntryKind.MESSAGE, False),
+    ]
+    assert seen.state == ConversationState(Awaiting.STAFF, EventKind.CHANGES_REQUESTED)
+
+    edited = await executor(context=ActingContext.direct(owner)).execute(
+        EditCommand(
+            BUILD_EDIT, (Revision(build_target(build.id), build.revision),), EditValues.of({"description": "A door"})
+        )
+    )
+    [revision] = edited.outcome.revisions
+    await conversations(WorkerActor(worker_name="conversations")).note_resubmission(build.id, revision.value)
+
+    detail = await ViewerQueries(factory, permissions, actor=staff).submission(submission_id)
+    assert detail.submission.status == "pending"
+    timeline = await conversations(staff).timeline(submission_id)
+    assert len(timeline.entries) == 5
+    assert (timeline.entries[-1].event, timeline.state) == (EventKind.RESUBMITTED, ConversationState(Awaiting.STAFF))
+
+    # Staff can still decide a build waiting on changes, which settles its submission.
+    await reviews.decide(submission_id, revision.value, "request_changes", uuid4(), reasons=asked)
+    rejected = await reviews.decide(
+        submission_id, revision.value, "reject", uuid4(), reasons=[ReasonChoice(code="rules")]
+    )
+    assert rejected.submission.status == "rejected"
 
 
 async def test_submitter_withdraws_a_pending_build_without_a_rejection_notice(

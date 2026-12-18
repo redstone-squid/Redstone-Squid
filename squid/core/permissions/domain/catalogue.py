@@ -191,6 +191,12 @@ BUILD_SUBMISSION_VIEW_PENDING = _b.node(
     tr(t"permissions-view-unreviewed-builds = View builds that have not been reviewed yet."),
     tags=(Tag.MODERATION, Tag.READONLY),
 )
+BUILD_SUBMISSION_DISCUSS = _b.node(
+    "build.submission.discuss",
+    NodeScope.GLOBAL,
+    tr(t"permissions-discuss-submissions = Read staff notes on submissions and write to their authors as staff."),
+    tags=(Tag.MODERATION,),
+)
 BUILD_SUBMISSION_RECALC = _b.node(
     "build.submission.recalc",
     NodeScope.GLOBAL,

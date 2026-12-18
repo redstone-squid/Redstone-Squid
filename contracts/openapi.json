@@ -46701,6 +46701,236 @@
         }
       }
     },
+    "/v1/submissions/{submission_id}/conversation": {
+      "post": {
+        "tags": [
+          "submissions"
+        ],
+        "summary": "Converse",
+        "description": "Write to a submission's conversation as one of its participants or as staff.",
+        "operationId": "submissions_converse",
+        "parameters": [
+          {
+            "name": "submission_id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7e]+$"
+            },
+            "description": "Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationPost"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationTimeline"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": [],
+            "CsrfToken": []
+          }
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
     "/v1/submissions/{submission_id}/withdrawal": {
       "post": {
         "tags": [
@@ -61943,6 +62173,14 @@
         ],
         "title": "AvatarDetail"
       },
+      "Awaiting": {
+        "type": "string",
+        "enum": [
+          "staff",
+          "author"
+        ],
+        "title": "Awaiting"
+      },
       "BaselinePreferences": {
         "properties": {
           "options": {
@@ -65657,6 +65895,78 @@
         "title": "ControlKind",
         "description": "Control types a submission client may render."
       },
+      "ConversationPost": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "message",
+              "note"
+            ]
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1
+          },
+          "signed_as_staff": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "body",
+          "kind"
+        ],
+        "title": "ConversationPost"
+      },
+      "ConversationState": {
+        "properties": {
+          "awaiting": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Awaiting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "ConversationState"
+      },
+      "ConversationTimeline": {
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/ConversationState"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineEntry"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entries",
+          "state"
+        ],
+        "title": "ConversationTimeline"
+      },
       "CreatorAliasDetail": {
         "properties": {
           "id": {
@@ -68925,6 +69235,15 @@
         "required": [],
         "title": "EntranceSpec"
       },
+      "EntryKind": {
+        "type": "string",
+        "enum": [
+          "message",
+          "note",
+          "event"
+        ],
+        "title": "EntryKind"
+      },
       "ErrorCode": {
         "type": "string",
         "enum": [
@@ -69170,6 +69489,17 @@
           "surface"
         ],
         "title": "ErrorReportSummary"
+      },
+      "EventKind": {
+        "type": "string",
+        "enum": [
+          "approved",
+          "rejected",
+          "changes_requested",
+          "resubmitted",
+          "reopened"
+        ],
+        "title": "EventKind"
       },
       "ExpansionBranch": {
         "properties": {
@@ -76511,6 +76841,41 @@
         "title": "Reason",
         "description": "Why a decision came out the way it did."
       },
+      "ReasonChoice": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {}
+              ]
+            },
+            "type": "array",
+            "maxItems": 20,
+            "default": []
+          },
+          "build_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "ReasonChoice"
+      },
       "RecalculationMatchRequest": {
         "properties": {
           "build_id": {
@@ -81566,10 +81931,18 @@
             "type": "string",
             "enum": [
               "approve",
-              "reject"
+              "reject",
+              "request_changes"
             ]
           },
-          "feedback": {
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonChoice"
+            },
+            "type": "array",
+            "maxItems": 10
+          },
+          "message": {
             "oneOf": [
               {
                 "type": "string"
@@ -81577,7 +81950,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "maxLength": 2000
           }
         },
         "type": "object",
@@ -81682,16 +82056,6 @@
             },
             "type": "object"
           },
-          "feedback": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "can_approve": {
             "type": "boolean",
             "default": false
@@ -81768,6 +82132,7 @@
         "type": "string",
         "enum": [
           "pending",
+          "changes_requested",
           "approved",
           "rejected",
           "cancelled",
@@ -81930,16 +82295,6 @@
             },
             "type": "object"
           },
-          "feedback": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "can_approve": {
             "type": "boolean",
             "default": false
@@ -81969,6 +82324,16 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/BuildDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conversation": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ConversationTimeline"
               },
               {
                 "type": "null"
@@ -82908,7 +83273,14 @@
       },
       "TakeDown": {
         "properties": {
-          "feedback": {
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonChoice"
+            },
+            "type": "array",
+            "maxItems": 10
+          },
+          "message": {
             "oneOf": [
               {
                 "type": "string"
@@ -82923,6 +83295,86 @@
         "type": "object",
         "required": [],
         "title": "TakeDown"
+      },
+      "TimelineEntry": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EntryKind"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "author": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HistoryActor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from_staff": {
+            "type": "boolean"
+          },
+          "signed_as_staff": {
+            "type": "boolean"
+          },
+          "event": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonChoice"
+            },
+            "type": "array"
+          },
+          "revision": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "author",
+          "body",
+          "created_at",
+          "event",
+          "from_staff",
+          "id",
+          "kind",
+          "reasons",
+          "revision",
+          "signed_as_staff"
+        ],
+        "title": "TimelineEntry"
       },
       "TimingConvention": {
         "type": "string",

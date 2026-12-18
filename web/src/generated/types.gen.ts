@@ -182,6 +182,11 @@ export type AvatarDetail = {
 };
 
 /**
+ * Awaiting
+ */
+export type Awaiting = 'staff' | 'author';
+
+/**
  * BaselinePreferences
  */
 export type BaselinePreferences = {
@@ -1072,6 +1077,31 @@ export type CompatibilityRun = {
  * Control types a submission client may render.
  */
 export type ControlKind = 'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links' | 'compatibility' | 'door_expansion' | 'build';
+
+/**
+ * ConversationPost
+ */
+export type ConversationPost = {
+    kind: 'message' | 'note';
+    body: string;
+    signed_as_staff?: boolean;
+};
+
+/**
+ * ConversationState
+ */
+export type ConversationState = {
+    awaiting?: Awaiting | null;
+    decision?: EventKind | null;
+};
+
+/**
+ * ConversationTimeline
+ */
+export type ConversationTimeline = {
+    state: ConversationState;
+    entries: Array<TimelineEntry>;
+};
 
 /**
  * CreatorAliasDetail
@@ -2003,6 +2033,11 @@ export type EntranceSpec = {
 };
 
 /**
+ * EntryKind
+ */
+export type EntryKind = 'message' | 'note' | 'event';
+
+/**
  * ErrorCode
  *
  * Stable machine-readable application error codes.
@@ -2060,6 +2095,11 @@ export type ErrorReportSummary = {
     code?: ErrorCode | null;
     work_lost?: boolean;
 };
+
+/**
+ * EventKind
+ */
+export type EventKind = 'approved' | 'rejected' | 'changes_requested' | 'resubmitted' | 'reopened';
 
 /**
  * ExpansionBranch
@@ -3962,6 +4002,15 @@ export type ReadyResponse = {
 export type Reason = 'credential' | 'owner' | 'forbidden' | 'rule' | 'default';
 
 /**
+ * ReasonChoice
+ */
+export type ReasonChoice = {
+    code: string;
+    fields?: Array<string | unknown>;
+    build_id?: number | null;
+};
+
+/**
  * RecalculationMatchRequest
  */
 export type RecalculationMatchRequest = {
@@ -5404,8 +5453,9 @@ export type SubmissionChange = {
  */
 export type SubmissionDecision = {
     revision: number;
-    decision: 'approve' | 'reject';
-    feedback?: string | null;
+    decision: 'approve' | 'reject' | 'request_changes';
+    reasons?: Array<ReasonChoice>;
+    message?: string | null;
 };
 
 /**
@@ -5426,7 +5476,6 @@ export type SubmissionDetail = {
             [key: string]: unknown;
         } | string | boolean | number | number | null;
     };
-    feedback?: string | null;
     can_approve?: boolean;
     can_reject?: boolean;
     comment?: string | null;
@@ -5457,7 +5506,7 @@ export type SubmissionSchematicVisibility = 'reviewer_only' | 'public_download';
 /**
  * SubmissionStatus
  */
-export type SubmissionStatus = 'pending' | 'approved' | 'rejected' | 'cancelled' | 'stale';
+export type SubmissionStatus = 'pending' | 'changes_requested' | 'approved' | 'rejected' | 'cancelled' | 'stale';
 
 /**
  * SubmissionSummary
@@ -5491,12 +5540,12 @@ export type SubmissionView = {
             [key: string]: unknown;
         } | string | boolean | number | number | null;
     };
-    feedback?: string | null;
     can_approve?: boolean;
     can_reject?: boolean;
     comment?: string | null;
     changes?: Array<SubmissionChange>;
     build?: BuildDetail | null;
+    conversation?: ConversationTimeline | null;
 };
 
 /**
@@ -5758,7 +5807,24 @@ export type TagViewer = {
  * TakeDown
  */
 export type TakeDown = {
-    feedback?: string | null;
+    reasons?: Array<ReasonChoice>;
+    message?: string | null;
+};
+
+/**
+ * TimelineEntry
+ */
+export type TimelineEntry = {
+    id: number;
+    kind: EntryKind;
+    created_at: string;
+    author: HistoryActor | null;
+    from_staff: boolean;
+    signed_as_staff: boolean;
+    event: EventKind | null;
+    body: string | null;
+    reasons: Array<ReasonChoice>;
+    revision: number | null;
 };
 
 /**
@@ -17194,6 +17260,63 @@ export type SubmissionsDecideResponses = {
 };
 
 export type SubmissionsDecideResponse = SubmissionsDecideResponses[keyof SubmissionsDecideResponses];
+
+export type SubmissionsConverseData = {
+    body: ConversationPost;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        submission_id: string;
+    };
+    query?: never;
+    url: '/v1/submissions/{submission_id}/conversation';
+};
+
+export type SubmissionsConverseErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type SubmissionsConverseError = SubmissionsConverseErrors[keyof SubmissionsConverseErrors];
+
+export type SubmissionsConverseResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: ConversationTimeline;
+};
+
+export type SubmissionsConverseResponse = SubmissionsConverseResponses[keyof SubmissionsConverseResponses];
 
 export type SubmissionsWithdrawData = {
     body?: never;

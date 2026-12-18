@@ -1,5 +1,6 @@
 """Staff decisions on submitted builds and edits, and their withdrawal by the submitter."""
 
+from collections.abc import Sequence
 from typing import Literal, Protocol
 from uuid import UUID
 
@@ -10,10 +11,13 @@ from squid.core.builds.application.ports import BuildRepository
 from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.errors import BuildRevisionMismatchError
+from squid.core.conversations.application import ConversationUnitOfWork, message_body
+from squid.core.conversations.domain import EntryKind, EventKind, NewEntry, Subject
+from squid.core.conversations.reasons import ReasonChoice, ReasonUse, check_reasons
 from squid.core.edits.application import EditRunner
-from squid.core.edits.domain import EditCommand, EditValues, Revision
-from squid.core.errors import NotFoundError
-from squid.core.permissions.application.ports import PermissionUnitOfWork
+from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionConflictError
+from squid.core.errors import NotFoundError, ValidationError
+from squid.core.i18n import tr
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_APPROVE,
@@ -25,6 +29,8 @@ from squid.core.submissions.errors import SubmissionNotPendingError
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.voting.domain import BuildEditVoteTarget, VoteSessionResult, VoteSessionSnapshot
 
+type Decision = Literal["approve", "reject", "request_changes"]
+
 
 class ReviewBuilds(BuildRepository, Protocol):
     async def lock_id(self, build_id: int) -> None: ...
@@ -33,6 +39,8 @@ class ReviewBuilds(BuildRepository, Protocol):
 class ReviewVotes(Protocol):
     async def lock_id(self, vote_session_id: int) -> None: ...
 
+    async def decide_build_review(self, build_id: int, result: VoteSessionResult) -> None: ...
+
     async def get(self, vote_session_id: int) -> VoteSessionSnapshot | None: ...
 
     async def close(self, vote_session_id: int) -> object | None: ...
@@ -40,7 +48,7 @@ class ReviewVotes(Protocol):
     async def decide(self, vote_session_id: int, result: VoteSessionResult) -> object | None: ...
 
 
-class ReviewUnitOfWork(PermissionUnitOfWork, Protocol):
+class ReviewUnitOfWork(ConversationUnitOfWork, Protocol):
     @property
     def builds(self) -> ReviewBuilds: ...
 
@@ -73,38 +81,90 @@ class SubmissionReviews:
         self,
         submission_id: UUID,
         revision: int,
-        decision: Literal["approve", "reject"],
-        feedback: str | None,
+        decision: Decision,
         operation_id: UUID,
+        *,
+        reasons: Sequence[ReasonChoice] = (),
+        message: str | None = None,
     ) -> SubmissionDetail:
-        """Approve or reject the candidate revision the reviewer was shown.
+        """Approve, reject or ask for changes to the candidate revision the reviewer was shown.
 
-        A new build's decision is an undoable status edit at `revision`. An edit's decision
-        closes its review vote with that result regardless of the tally; approving also writes
-        the change, exactly as voters saw it, in the same transaction.
+        A new build's approval or rejection is an undoable status edit at `revision`. Asking for
+        changes keeps it pending, closes its vote and waits on the author, whose next edit opens a
+        new review. An edit's decision closes its review vote with that result regardless of the
+        tally; approving also writes the change, exactly as voters saw it, in the same
+        transaction. Edits cannot be sent back for changes. The decision, its reasons and
+        `message` go to the submission's conversation.
 
         Raises:
             RevisionConflictError: A new build moved past `revision`.
             BuildRevisionMismatchError: An edit's base revision is not `revision`.
-            SubmissionNotPendingError: The edit was already decided, or no longer applies.
+            SubmissionNotPendingError: The submission was already decided, or no longer applies.
+            ValidationError: The reasons do not suit the decision.
         """
         detail = await self._views.submission(submission_id)
         if detail.submission.kind == "edit":
-            await self._decide_edit(detail, revision, decision, feedback)
-            return await self._views.submission(submission_id)
-        status = BuildStatus.APPROVED if decision == "approve" else BuildStatus.REJECTED
-        await self._edits.execute(
-            EditCommand(
-                BUILD_STATUS_EDIT,
-                (Revision(build_target(detail.submission.build_id), revision),),
-                EditValues.of({"submission_status": status.value, "feedback": feedback}),
-                operation_id,
+            if decision == "request_changes":
+                raise ValidationError(tr(t"submission-edit-changes = Approve or reject a proposed edit."))
+            await self._decide_edit(detail, revision, decision, reasons, message_body(message))
+        elif decision == "request_changes":
+            await self._request_changes(detail.submission.build_id, revision, reasons, message_body(message))
+        else:
+            status = BuildStatus.APPROVED if decision == "approve" else BuildStatus.REJECTED
+            await self._edits.execute(
+                EditCommand(
+                    BUILD_STATUS_EDIT,
+                    (Revision(build_target(detail.submission.build_id), revision),),
+                    EditValues.of(
+                        {
+                            "submission_status": status.value,
+                            "reasons": [reason.model_dump(mode="json") for reason in reasons],
+                            "message": message,
+                        }
+                    ),
+                    operation_id,
+                )
             )
-        )
         return await self._views.submission(submission_id)
 
+    async def _request_changes(
+        self, build_id: int, revision: int, reasons: Sequence[ReasonChoice], message: str | None
+    ) -> None:
+        async with self._uow_factory() as uow:
+            await self._permissions.require(self._actor, BUILD_SUBMISSION_REJECT, uow=uow)
+            build = await uow.builds.get_for_update(build_id)
+            if build is None:
+                raise NotFoundError
+            if build.revision != revision:
+                raise RevisionConflictError(Revision(build_target(build_id), revision), build.revision)
+            checked = check_reasons(reasons, ReasonUse.REQUEST_CHANGES, message, category=build.category)
+            # The same order as withdrawal and vote closure: build, then vote, then submission.
+            await uow.votes.decide_build_review(build_id, VoteSessionResult.CANCELLED)
+            if build.submission_status is not BuildStatus.PENDING or not await uow.submission_reviews.request_changes(
+                build_id
+            ):
+                raise SubmissionNotPendingError
+            await uow.conversations.append(
+                Subject.build(build_id),
+                NewEntry(
+                    kind=EntryKind.EVENT,
+                    event=EventKind.CHANGES_REQUESTED,
+                    author_account_id=self._actor.require_account_id(),
+                    from_staff=True,
+                    body=message,
+                    reasons=checked,
+                    revision=revision,
+                ),
+            )
+            await uow.commit()
+
     async def _decide_edit(
-        self, detail: SubmissionDetail, revision: int, decision: Literal["approve", "reject"], feedback: str | None
+        self,
+        detail: SubmissionDetail,
+        revision: int,
+        decision: Literal["approve", "reject"],
+        reasons: Sequence[ReasonChoice],
+        message: str | None,
     ) -> None:
         build_id, vote_id = detail.submission.build_id, detail.vote_session_id
         if vote_id is None:
@@ -113,7 +173,15 @@ class SubmissionReviews:
             node = BUILD_SUBMISSION_APPROVE if decision == "approve" else BUILD_SUBMISSION_REJECT
             await self._permissions.require(self._actor, node, uow=uow)
             # The same order as withdrawal and vote closure: build, then vote, then submission.
-            await uow.builds.lock_id(build_id)
+            build = await uow.builds.get_for_update(build_id)
+            if build is None:
+                raise SubmissionNotPendingError
+            if decision == "reject":
+                checked = check_reasons(reasons, ReasonUse.REJECT, message, category=build.category)
+            elif reasons:
+                raise ValidationError
+            else:
+                checked = ()
             await uow.votes.lock_id(vote_id)
             vote = await uow.votes.get(vote_id)
             if vote is None or not vote.is_open or not isinstance(vote.target, BuildEditVoteTarget):
@@ -122,7 +190,6 @@ class SubmissionReviews:
                 raise BuildRevisionMismatchError(build_id, expected=revision, current=vote.target.revision)
             if decision == "reject":
                 await uow.votes.decide(vote_id, VoteSessionResult.DENIED)
-                await uow.submission_reviews.set_feedback(build_id, feedback, edit_vote_id=vote_id)
             else:
                 # Closed first, so the worker that applies approved votes finds the build
                 # already moved and leaves it alone.
@@ -131,6 +198,18 @@ class SubmissionReviews:
                     uow, vote.target, author_account_id=vote.author_account_id, vote_id=vote_id
                 ):
                     raise SubmissionNotPendingError
+            await uow.conversations.append(
+                Subject.edit(detail.submission.id),
+                NewEntry(
+                    kind=EntryKind.EVENT,
+                    event=EventKind.APPROVED if decision == "approve" else EventKind.REJECTED,
+                    author_account_id=self._actor.require_account_id(),
+                    from_staff=True,
+                    body=message,
+                    reasons=checked,
+                    revision=revision,
+                ),
+            )
             await uow.commit()
 
     async def withdraw(self, submission_id: UUID) -> SubmissionDetail:

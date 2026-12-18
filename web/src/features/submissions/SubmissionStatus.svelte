@@ -1,6 +1,6 @@
 <script lang="ts">
   import { buildRoute } from "@/navigation/builds";
-  import type { SubmissionDetail } from "@/generated/types.gen";
+  import type { SubmissionView } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Text from "@/ui/content/Text.svelte";
@@ -9,11 +9,20 @@
 
   /**
    * The banner atop a submission: where its review stands, when it was submitted, the
-   * reviewer's feedback after a rejection, and a link to the build once it is published.
+   * reviewer's message with a rejection or a request for changes, and a link to the build
+   * once it is published.
    */
-  type Props = { detail: SubmissionDetail };
+  type Props = { detail: SubmissionView };
   let { detail }: Props = $props();
   const row = $derived(detail.submission);
+  const decision = $derived(
+    detail.conversation?.entries.findLast(
+      (entry) => entry.event === "rejected" || entry.event === "changes_requested",
+    ),
+  );
+  const feedback = $derived(
+    (row.status === "rejected" || row.status === "changes_requested") && decision?.body,
+  );
 </script>
 
 {#snippet published()}
@@ -28,9 +37,9 @@
   tone={row.published ? "success" : statusTone(row.status)}
   title={row.published ? m.submissionPublished() : statusLabel(row.status)}
 >
-  {#if detail.feedback}
+  {#if feedback}
     <Text weight="semibold">{m.submissionFeedbackTitle()}</Text>
-    <Text>{detail.feedback}</Text>
+    <Text>{feedback}</Text>
   {/if}
   <Text size="sm" tone="muted">{m.submissionSubmittedOn({ date: row.submitted_at })}</Text>
 </Notice>

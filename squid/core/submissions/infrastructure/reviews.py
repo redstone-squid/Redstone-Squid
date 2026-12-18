@@ -31,17 +31,21 @@ class PostgresSubmissionReviews:
         )
         if submission is None or submission.submitter_account_id != account_id:
             raise NotFoundError
-        if submission.decision != SubmissionStatus.PENDING:
+        if submission.decision not in (SubmissionStatus.PENDING, SubmissionStatus.CHANGES_REQUESTED):
             raise SubmissionNotPendingError
         submission.decision = SubmissionStatus.CANCELLED
         await self._active_session().flush()
 
-    async def set_feedback(self, build_id: int, feedback: str | None, *, edit_vote_id: int | None = None) -> None:
-        edit = (
-            BuildSubmission.edit_vote_id.is_(None)
-            if edit_vote_id is None
-            else BuildSubmission.edit_vote_id == edit_vote_id
+    async def request_changes(self, build_id: int) -> bool:
+        """Mark a new build's pending submission as waiting on its author; False when it is not pending."""
+        result = await self._active_session().execute(
+            update(BuildSubmission)
+            .where(
+                BuildSubmission.build_id == build_id,
+                BuildSubmission.edit_vote_id.is_(None),
+                BuildSubmission.decision == SubmissionStatus.PENDING,
+            )
+            .values(decision=SubmissionStatus.CHANGES_REQUESTED)
+            .returning(BuildSubmission.id)
         )
-        await self._active_session().execute(
-            update(BuildSubmission).where(BuildSubmission.build_id == build_id, edit).values(feedback=feedback)
-        )
+        return result.first() is not None

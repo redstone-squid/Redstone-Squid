@@ -10,6 +10,8 @@ from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, BuildStatusEdit
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.models import OtherBuild
+from squid.core.conversations.domain import EventKind, Subject
+from squid.core.conversations.reasons import ReasonChoice
 from squid.core.edits.application import EditRunner
 from squid.core.errors import AuthenticationError, AuthorizationError, NotFoundError, ValidationError
 from squid.core.pagination import FIRST_PAGE
@@ -174,7 +176,9 @@ async def test_taking_a_build_down_rejects_it_and_closes_its_reports(
     await reports(member_actor).submit(build.id, ReportKind.INVALID)
     await reports(member_actor).submit(build.id, ReportKind.INCORRECT_DATA, note="Not 2x2")
 
-    closed = await reports(UserActor(account_id=moderator.id, is_bot_owner=True)).take_down(build.id, "A meme")
+    closed = await reports(UserActor(account_id=moderator.id, is_bot_owner=True)).take_down(
+        build.id, [ReasonChoice(code="not_a_build")], "A meme"
+    )
 
     assert {(r.kind, r.status) for r in closed} == {
         (ReportKind.INVALID, ReportStatus.ACTIONED),
@@ -182,8 +186,15 @@ async def test_taking_a_build_down_rejects_it_and_closes_its_reports(
     }
     async with factory() as uow:
         stored = await uow.builds.get(build.id)
+        timeline = await uow.conversations.timeline(Subject.build(build.id), staff=False)
     assert stored is not None
     assert stored.submission_status is BuildStatus.REJECTED
+    [entry] = timeline.entries
+    assert (entry.event, entry.body, entry.reasons) == (
+        EventKind.REJECTED,
+        "A meme",
+        (ReasonChoice(code="not_a_build"),),
+    )
 
 
 async def test_record_reports_name_another_build_and_only_moderators_close_them(

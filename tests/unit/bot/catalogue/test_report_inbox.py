@@ -75,7 +75,7 @@ async def test_a_moderator_takes_down_a_build_reported_as_not_real() -> None:
         form = await ui.press("take-down", expect="form")
         await form.submit({"reason": "Memes go in #off-topic"})
         assert ui.has_text("No reports are waiting")
-    reports.take_down.assert_awaited_once_with(12, "Memes go in #off-topic")
+    reports.take_down.assert_awaited_once_with(12, message="Memes go in #off-topic")
 
 
 async def test_a_wrong_category_offers_the_category_editor_and_pages_on() -> None:

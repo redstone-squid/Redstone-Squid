@@ -49,8 +49,7 @@ if (Astro.request.method === "POST") {
         body: {
           decision,
           revision: Number(form.get("revision")),
-          feedback:
-            decision === "reject" ? String(form.get("feedback") ?? "").trim() || null : null,
+          message: decision === "reject" ? String(form.get("feedback") ?? "").trim() || null : null,
         },
       }),
     );

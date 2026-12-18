@@ -10,6 +10,7 @@ const STATUSES = {
   cancelled: { label: m.submissionCancelled, tone: "info" },
   stale: { label: m.submissionReviewStale, tone: "warning" },
   pending: { label: m.creatorClaimPending, tone: "info" },
+  changes_requested: { label: m.submissionChangesRequested, tone: "warning" },
 } as const;
 
 const status = (value: string) =>

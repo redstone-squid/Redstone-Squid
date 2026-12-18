@@ -39,7 +39,7 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 _SHOWN = 5
 """Newest items shown in each list; the catalogue and drafts screens page the rest."""
 _NEWEST = PageSelector(sort=ChronologicalSort.NEWEST)
-_IN_REVIEW = SubmissionListFilters(statuses=(SubmissionStatus.PENDING,))
+_IN_REVIEW = SubmissionListFilters(statuses=(SubmissionStatus.PENDING, SubmissionStatus.CHANGES_REQUESTED))
 
 _CLAIM_TONES = {
     ClaimStatus.PENDING: ui.Tone.INFO,

@@ -2475,6 +2475,10 @@ context-follow-record = Follow record
 
 context-follow-saved = Following. Manage your follows in { $notifications }.
 
+conversation-empty = Write a message first.
+
+conversation-too-long = Keep messages to { $MESSAGE_LIMIT } characters.
+
 core-account-required-action = A linked account is required for this action.
 
 core-configuration-invalid = Application configuration is invalid.
@@ -4181,6 +4185,8 @@ permissions-deny-reason = an explicit deny rule blocks that permission
 
 permissions-discord-membership-information = Discord membership information is temporarily unavailable.
 
+permissions-discuss-submissions = Read staff notes on submissions and write to their authors as staff.
+
 permissions-download-convert-schematics = Download or convert non-public schematics you did not upload.
 
 permissions-edit-profile-visibility = Edit your own profile, visibility, linked identities, and merges.
@@ -4488,6 +4494,64 @@ random-empty = No approved builds match that search.
 reactions-role-multiplier-finite = Role multiplier must be finite and greater than zero.
 
 reactions-staff-multiplier-finite = Staff multiplier must be finite and greater than zero.
+
+reason-build = Only a duplicate names another build.
+
+reason-category = Wrong category
+
+reason-category-guidance = Move the build to the category and restrictions it belongs in.
+
+reason-community-vote = Community vote
+
+reason-community-vote-guidance = Voters did not approve this build.
+
+reason-conduct = Breaks community rules
+
+reason-conduct-guidance = Read the community rules before submitting again.
+
+reason-duplicate = Duplicate
+
+reason-duplicate-guidance = This build is already in the catalogue, and its credits were kept.
+
+reason-fields = That reason cannot point at those fields.
+
+reason-incomplete = Incomplete details
+
+reason-incomplete-guidance = Fill in the details listed so reviewers can check the build.
+
+reason-measurement = Measurements need checking
+
+reason-measurement-guidance = Measure the listed values again in game and correct them.
+
+reason-media = Unreadable media
+
+reason-media-guidance = Upload the images or videos again in a supported format.
+
+reason-missing-evidence = Missing evidence
+
+reason-missing-evidence-guidance = Add a video, a schematic or a source link that shows the build working.
+
+reason-no-response = No response
+
+reason-no-response-guidance = The requested changes were not made in time. You can submit the build again.
+
+reason-not-a-build = Not a working build
+
+reason-not-a-build-guidance = Only submit builds that exist and work.
+
+reason-other = Other
+
+reason-other-guidance = See the reviewer's message.
+
+reason-other-message = Explain the reason in a message.
+
+reason-required = Give at least one reason.
+
+reason-rules = Outside the build rules
+
+reason-rules-guidance = Read the rules for this category; a build that meets them can be submitted again.
+
+reason-unavailable = That reason cannot be given here.
 
 recalculation-applied = Applied to build #{ $build_id }, revision { $revision }.
 
@@ -5239,6 +5303,8 @@ starboard-starboard-name-empty = Starboard name cannot be empty.
 starboard-starboard-thresholds-finite = Starboard thresholds must be finite.
 
 starboard-unknown-role = Deleted role
+
+submission-edit-changes = Approve or reject a proposed edit.
 
 submissions-about-submission = About this submission
 

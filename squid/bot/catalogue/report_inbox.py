@@ -284,7 +284,7 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
 
     async def _take_down(self, event: ui.SubmitEvent[Any]) -> None:
         assert self.case is not None and self.case.group.build_id is not None
-        await self._reports().take_down(self.case.group.build_id, cast(str | None, event.values.get("reason")))
+        await self._reports().take_down(self.case.group.build_id, message=cast(str | None, event.values.get("reason")))
         self.cases.refresh()
         await event.notice(
             tr(t"report-inbox-taken-down = Taken down. Its maintainers were told, and its reports are closed.")

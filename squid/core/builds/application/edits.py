@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID, uuid4
 
+from pydantic import ValidationError as PydanticValidationError
+
 from squid.core.builds.application.edit_values import DRAFT_FILE_EDIT, BuildState
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.application.services import BuildService
@@ -18,6 +20,9 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.edit_policy import BuildEditDecision
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.models import Build
+from squid.core.conversations.application import ConversationRepository, message_body
+from squid.core.conversations.domain import EntryKind, EventKind, NewEntry, Subject
+from squid.core.conversations.reasons import ReasonChoice, ReasonUse, check_reasons
 from squid.core.edits.application import EditUnitOfWork
 from squid.core.edits.domain import (
     EditCommand,
@@ -40,7 +45,6 @@ from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_APPROVE, BUILD_SUBMISSION_REJECT
 from squid.core.settings.application.ports import SettingsUnitOfWork
 from squid.core.settings.domain.runtime import RuntimeSettings
-from squid.core.submissions.application.reviews import ReviewFeedbackWriter
 from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.voting.domain import BuildEditVoteTarget, VoteSessionResult
 
@@ -205,40 +209,48 @@ class BuildReviewVotes(Protocol):
 
 class BuildReviewUnitOfWork(BuildEditUnitOfWork, Protocol):
     @property
-    def submission_reviews(self) -> ReviewFeedbackWriter: ...
+    def conversations(self) -> ConversationRepository: ...
 
     @property
     def votes(self) -> BuildReviewVotes: ...
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PreparedStatusEdit(PreparedBuildEdit):
+    event: EventKind
+    reasons: tuple[ReasonChoice, ...] = ()
+    message: str | None = None
+
+
 class BuildStatusEdit:
     """Review a pending build, take a published one down, or reverse a review at its recorded revision.
 
-    Undoing a review or a take-down returns the build to pending, so it is reviewed again.
+    Values are `submission_status`, and optionally `reasons` (a list of `ReasonChoice`) and a
+    `message` for the build's maintainers. Only rejections and take-downs give reasons. The
+    decision is written to the build's conversation. Undoing a review or a take-down returns the
+    build to pending, so it is reviewed again.
     """
 
     def __init__(self, permissions: PermissionService) -> None:
         self._permissions = permissions
 
-    async def prepare(self, uow: BuildReviewUnitOfWork, command: EditCommand) -> PreparedBuildEdit:
+    async def prepare(self, uow: BuildReviewUnitOfWork, command: EditCommand) -> PreparedStatusEdit:
         actor = uow.context.effective
         if actor.linked_account_id is None:
             raise AccountRequiredError
         if len(command.expected) != 1 or command.expected[0].target.kind != "build":
             raise ValidationError
         values = command.values.unpack()
-        feedback = values.pop("feedback", None)
-        if feedback is not None and (
-            not isinstance(feedback, str)
-            or len(feedback) > 2000
-            or values.get("submission_status") != BuildStatus.REJECTED
-        ):
+        raw_reasons = values.pop("reasons", [])
+        message = values.pop("message", None)
+        if values.keys() != {"submission_status"} or not isinstance(raw_reasons, list):
             raise ValidationError
-        if values.keys() != {"submission_status"}:
+        if message is not None and not isinstance(message, str):
             raise ValidationError
         try:
             status = BuildStatus(values["submission_status"])
-        except (ValueError, TypeError) as error:
+            choices = [ReasonChoice.model_validate(reason) for reason in raw_reasons]
+        except (ValueError, TypeError, PydanticValidationError) as error:
             raise ValidationError from error
         build_id = int(command.expected[0].target.key)
         build = await uow.builds.get_for_update(build_id)
@@ -246,31 +258,43 @@ class BuildStatusEdit:
             raise BuildNotFoundError(build_id)
         expected = require_revision(command.expected[0], build.revision)
         previous = build.submission_status
+        message = message_body(message)
         if command.purpose == "undo":
             if status is not BuildStatus.PENDING or previous not in (BuildStatus.APPROVED, BuildStatus.REJECTED):
                 raise InvalidStateError
-            decision = previous
+            decision, event = previous, EventKind.REOPENED
         else:
             reviewing = previous is BuildStatus.PENDING and status in (BuildStatus.APPROVED, BuildStatus.REJECTED)
             taking_down = previous is BuildStatus.APPROVED and status is BuildStatus.REJECTED
             if not (reviewing or taking_down):
                 raise InvalidStateError
             decision = status
+            event = EventKind.APPROVED if status is BuildStatus.APPROVED else EventKind.REJECTED
+        if event is EventKind.REJECTED:
+            use = ReasonUse.TAKE_DOWN if previous is BuildStatus.APPROVED else ReasonUse.REJECT
+            reasons = check_reasons(choices, use, message, category=build.category)
+        elif choices or (event is EventKind.REOPENED and message):
+            raise ValidationError
+        else:
+            reasons = ()
         permission = BUILD_SUBMISSION_APPROVE if decision is BuildStatus.APPROVED else BUILD_SUBMISSION_REJECT
         await self._permissions.require(actor, permission, uow=uow)
         assert previous is not None
-        return PreparedBuildEdit(
+        return PreparedStatusEdit(
             EditValues.of({"submission_status": previous.value}),
             EditValues.of({"submission_status": status.value}),
             revisions=(expected,),
             build=build,
+            event=event,
+            reasons=reasons,
+            message=message,
         )
 
     async def apply(
         self, uow: BuildReviewUnitOfWork, command: EditCommand, prepared: PreparedEdit
     ) -> tuple[Revision, ...]:
         actor = uow.context.effective
-        assert isinstance(prepared, PreparedBuildEdit)
+        assert isinstance(prepared, PreparedStatusEdit)
         assert actor.linked_account_id is not None
         async with uow.builds.editing(
             actor=actor.linked_account_id,
@@ -279,7 +303,6 @@ class BuildStatusEdit:
             correlation_kind="edit_operation",
             correlation_id=str(command.operation_id),
         ):
-            feedback = command.values.unpack().get("feedback")
             status = BuildStatus(prepared.after.unpack()["submission_status"])
             if prepared.before.unpack()["submission_status"] == BuildStatus.PENDING:
                 # A decision on a pending build ends its review vote with the same result.
@@ -288,7 +311,16 @@ class BuildStatusEdit:
                     VoteSessionResult.APPROVED if status is BuildStatus.APPROVED else VoteSessionResult.DENIED,
                 )
             await uow.builds.set_status(prepared.build, status)
-            await uow.submission_reviews.set_feedback(
-                prepared.build.id, feedback if isinstance(feedback, str) else None
-            )
+        await uow.conversations.append(
+            Subject.build(prepared.build.id),
+            NewEntry(
+                kind=EntryKind.EVENT,
+                event=prepared.event,
+                author_account_id=actor.linked_account_id,
+                from_staff=True,
+                body=prepared.message,
+                reasons=prepared.reasons,
+                revision=prepared.build.revision,
+            ),
+        )
         return (Revision(command.expected[0].target, prepared.build.revision),)

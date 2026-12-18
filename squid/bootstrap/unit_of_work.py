@@ -28,6 +28,7 @@ from squid.core.builds.infrastructure.tags import PostgresBuildTags
 from squid.core.cli_auth.repository import PostgresCliAuthorizationRepository
 from squid.core.collections.infrastructure.favourites import PostgresFavouriteRepository
 from squid.core.collections.infrastructure.repository import PostgresCollectionRepository
+from squid.core.conversations.infrastructure import PostgresConversations
 from squid.core.diagnostics.infrastructure.repository import PostgresErrorReportRepository
 from squid.core.door_ranges.infrastructure.repository import PostgresRangePublicationRepository
 from squid.core.edits.domain import ConcurrentEditError
@@ -272,6 +273,10 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
     @cached_property
     def submission_reviews(self) -> PostgresSubmissionReviews:
         return PostgresSubmissionReviews(self._active_session)
+
+    @cached_property
+    def conversations(self) -> PostgresConversations:
+        return PostgresConversations(self._active_session)
 
     @cached_property
     def builds(self) -> PostgresBuildRepository:

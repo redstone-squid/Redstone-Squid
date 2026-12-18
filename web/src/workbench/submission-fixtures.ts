@@ -127,7 +127,28 @@ export function submissionScenarios() {
       vote: null,
     },
     rejected: {
-      detail: submission({ status: "rejected" }, { feedback: m.storyAFastFlush55Door() }),
+      detail: submission(
+        { status: "rejected" },
+        {
+          conversation: {
+            state: { awaiting: null, decision: "rejected" },
+            entries: [
+              {
+                id: 1,
+                kind: "event",
+                created_at: "2026-01-14T00:00:00Z",
+                author: { name: "Moderator", account_id: "story-moderator" },
+                from_staff: true,
+                signed_as_staff: false,
+                event: "rejected",
+                body: m.storyAFastFlush55Door(),
+                reasons: [{ code: "other" }],
+                revision: 1,
+              },
+            ],
+          },
+        },
+      ),
       vote: null,
     },
   };

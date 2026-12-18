@@ -12,6 +12,7 @@ from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
 from squid.core.builds.application.queries import private_build_submitter
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.models import Build
+from squid.core.conversations.reasons import ReasonChoice
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditValues, LatestRevision
 from squid.core.errors import AuthenticationError, NotFoundError, ValidationError
@@ -240,17 +241,23 @@ class CatalogueReports:
             await uow.commit()
             return closed
 
-    async def take_down(self, build_id: int, feedback: str | None) -> list[CatalogueReport]:
+    async def take_down(
+        self, build_id: int, reasons: Sequence[ReasonChoice] = (), message: str | None = None
+    ) -> list[CatalogueReport]:
         """Reject a published build and close every open report on it as actioned.
 
-        The build leaves the catalogue and its maintainers are told, with `feedback` as the reason.
-        Reports of other kinds close too, since there is nothing left to fix. Undoing the take-down
-        from build history returns the build to review.
+        The build leaves the catalogue, and its conversation tells its maintainers the reasons and
+        `message`. Reports of other kinds close too, since there is nothing left to fix. Undoing
+        the take-down from build history returns the build to review.
         """
         actor = self._actor
         reviewer_id = actor.require_account_id()
         await self.permissions.require(actor, REPORT_RESOLVE)
-        status = {"submission_status": BuildStatus.REJECTED.value, "feedback": (feedback or "").strip() or None}
+        status = {
+            "submission_status": BuildStatus.REJECTED.value,
+            "reasons": [reason.model_dump(mode="json") for reason in reasons],
+            "message": message,
+        }
         await self._edits.execute(
             EditCommand(BUILD_STATUS_EDIT, (LatestRevision(build_target(build_id)),), EditValues.of(status))
         )

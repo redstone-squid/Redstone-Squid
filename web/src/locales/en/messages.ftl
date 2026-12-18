@@ -1864,6 +1864,7 @@ submission-field-title = Title
 submission-field-description = Description
 submission-submitted-on = Submitted { DATETIME($date, dateStyle: "medium") }
 submission-feedback-title = Reviewer feedback
+submission-changes-requested = Changes requested
 submission-published = This submission is published.
 submission-review-title = Review
 submission-score = Score

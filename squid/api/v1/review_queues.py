@@ -17,6 +17,8 @@ from squid.core.accounts.domain import IdentityProvider
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import BuildCategory
 from squid.core.catalogue.domain.titles import CatalogueName
+from squid.core.conversations.domain import MESSAGE_LIMIT
+from squid.core.conversations.reasons import ReasonChoice
 from squid.core.errors import NotFoundError
 from squid.core.permissions.domain.catalogue import REPORT_LIST, REPORT_RESOLVE, REPORT_SUBMIT
 from squid.core.reports.application import ReportCase
@@ -113,8 +115,9 @@ class ReportGroupView(BaseModel):
 
 
 class TakeDown(BaseModel):
-    feedback: str | None = Field(default=None, max_length=2000)
-    """Why the build was taken down, shown to its maintainers."""
+    reasons: list[ReasonChoice] = Field(default_factory=list, max_length=10)
+    message: str | None = Field(default=None, max_length=MESSAGE_LIMIT)
+    """Why the build was taken down, written to its maintainers."""
 
 
 class Resolution(BaseModel):
@@ -260,7 +263,7 @@ async def take_down(
 ) -> None:
     """Reject a published build and close every open report on it."""
     caller.require_account_id()
-    await application.catalogue_reports.take_down(build_id, data.feedback)
+    await application.catalogue_reports.take_down(build_id, data.reasons, data.message)
 
 
 @get(

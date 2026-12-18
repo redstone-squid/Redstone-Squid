@@ -304,6 +304,30 @@ SECTIONS = (
         "FROM catalogue_reports WHERE reporter_id = :account ORDER BY id",
     ),
     Section(
+        "conversation_entries",
+        {
+            "id": "id",
+            "subject_kind": "string",
+            "subject_key": "string",
+            "kind": "string",
+            "event": "string?",
+            "body": "string?",
+            "reasons": "json",
+            "written_by_you": "boolean",
+            "created_at": "timestamp",
+        },
+        # What the account wrote anywhere, and what everyone else wrote to it about its submissions.
+        "SELECT entry.id, conversation.subject_kind, conversation.subject_key, entry.kind, entry.event, "
+        "entry.body, entry.reasons, entry.author_account_id IS NOT DISTINCT FROM :account, entry.created_at "
+        "FROM conversation_entries AS entry JOIN conversations AS conversation ON conversation.id = entry.conversation_id "
+        "WHERE entry.author_account_id = :account OR (entry.kind <> 'note' AND EXISTS ("
+        "SELECT 1 FROM build_submissions AS submission WHERE submission.submitter_account_id = :account AND ("
+        "(conversation.subject_kind = 'build' AND submission.edit_vote_id IS NULL "
+        "AND conversation.subject_key = submission.build_id::text) "
+        "OR (conversation.subject_kind = 'build_edit' AND conversation.subject_key = submission.id::text)))) "
+        "ORDER BY entry.id",
+    ),
+    Section(
         "votes",
         {
             "id": "id",
@@ -461,7 +485,6 @@ async def submission_rows(session: AsyncSession, account_id: int) -> AsyncIterat
                 "submitted_at": str(row.submitted_at),
                 "content": row.visible_content,
                 "decision": row.decision,
-                "feedback": row.feedback,
             }
     finally:
         await rows.close()
@@ -499,7 +522,6 @@ class AccountExports:
                         "submitted_at": "timestamp",
                         "content": "json",
                         "decision": "string",
-                        "feedback": "string?",
                     },
                     submission_rows(session, account_id),
                 )

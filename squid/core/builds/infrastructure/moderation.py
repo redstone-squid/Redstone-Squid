@@ -15,6 +15,8 @@ from squid.core.builds.models import Build, BuildCredit, BuildLink, BuildSourceM
 from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.media.models import BuildImageMirror
 from squid.core.schematics.models import BuildSchematic
+from squid.core.submissions.application.reviews import SubmissionStatus
+from squid.core.submissions.models.reviews import BuildSubmission
 
 
 class PostgresModeration:
@@ -54,7 +56,15 @@ class PostgresModeration:
             .correlate(Build)
         )
         condition = {
-            Queue.PENDING: Build.submission_status == BuildStatus.PENDING,
+            # Builds sent back for changes wait on their authors, not on staff.
+            Queue.PENDING: (Build.submission_status == BuildStatus.PENDING)
+            & ~select(BuildSubmission.id)
+            .where(
+                BuildSubmission.build_id == Build.id,
+                BuildSubmission.edit_vote_id.is_(None),
+                BuildSubmission.decision == SubmissionStatus.CHANGES_REQUESTED,
+            )
+            .exists(),
             Queue.INCOMPLETE: published
             & or_(
                 no_evidence,

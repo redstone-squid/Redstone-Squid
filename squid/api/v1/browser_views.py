@@ -19,6 +19,8 @@ from squid.core.builds.domain import BuildCategory
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.baseline import BaselineRestriction, baseline_search_option
+from squid.core.conversations.domain import ConversationTimeline
+from squid.core.errors import NotFoundError
 from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.notifications.domain import RecordSubscriptionFilter, SubscriptionKind, SubscriptionTarget, TagPredicate
 from squid.core.permissions.domain.catalogue import (
@@ -55,6 +57,8 @@ class SessionSnapshot:
 class SubmissionView(SubmissionDetail):
     build: BuildDetail | None = None
     """The reviewed revision as a build page. Null once the build has moved past it, as after a decision."""
+    conversation: ConversationTimeline | None = None
+    """Messages and decisions, with staff notes for staff. Null for a reviewer who may not discuss it."""
 
 
 @dataclass(frozen=True)
@@ -235,12 +239,20 @@ class BrowserViews:
         return PublishedMediaItem.linked(build)
 
     async def submission(self, detail: SubmissionDetail, request: Request) -> SubmissionView:
-        """Add the reviewed build page while the reviewed revision is still the build's current one."""
+        """Add the conversation, and the reviewed build page while the reviewed revision is still the build's current one."""
         build = await self.application.build_queries.get(detail.submission.build_id)
         reviewed = (
             await self.build(build, request) if build is not None and build.revision == detail.review_revision else None
         )
-        return SubmissionView(**{field.name: getattr(detail, field.name) for field in fields(detail)}, build=reviewed)
+        try:
+            conversation = await self.application.conversations.timeline(detail.submission.id)
+        except NotFoundError:
+            conversation = None
+        return SubmissionView(
+            **{field.name: getattr(detail, field.name) for field in fields(detail)},
+            build=reviewed,
+            conversation=conversation,
+        )
 
     async def record(self, detail: PublicRecordDetail, version: str, request: Request) -> RecordView:
         """Add the sole holder's build page and the viewer's follow of the record in the `version` scope."""

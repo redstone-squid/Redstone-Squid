@@ -7,7 +7,7 @@ reports required corrections or processing waits, or starts a durable
 finalization attempt that produces a build.
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from hashlib import sha256
 from time import monotonic, time
 from typing import Annotated, Literal, Protocol
@@ -27,6 +27,7 @@ from litestar.params import (
     SkipValidation,
 )
 from litestar.serialization import encode_json
+from pydantic import BaseModel, Field
 
 from squid.api.contract import (
     ANONYMOUS,
@@ -84,6 +85,8 @@ from squid.api.v1.schemas.submissions import (
 from squid.core.actors import ActingContext
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.form import FormManifest, FormProgress, SubmissionOrigin
+from squid.core.conversations.domain import MESSAGE_LIMIT, ConversationTimeline, EntryKind
+from squid.core.conversations.reasons import ReasonChoice
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import Revision
 from squid.core.errors import AuthenticationError, AuthorizationError, NotFoundError, ValidationError
@@ -100,6 +103,7 @@ from squid.core.submissions.application import (
     StoredDraft,
     SubmissionRequestResult,
 )
+from squid.core.submissions.application.decisions import Decision
 from squid.core.submissions.application.edits import change_command, draft_target
 from squid.core.submissions.application.finalization import DraftEditor
 from squid.core.submissions.application.reviews import (
@@ -1093,11 +1097,13 @@ async def get_submission(
     return await BrowserViews(application, caller).submission(detail, request)
 
 
-@dataclass
-class SubmissionDecision:
+class SubmissionDecision(BaseModel):
     revision: int
-    decision: Literal["approve", "reject"]
-    feedback: str | None = None
+    decision: Decision
+    reasons: list[ReasonChoice] = Field(default_factory=list, max_length=10)
+    """Why staff reject or ask for changes. Asking for changes needs at least one."""
+    message: str | None = Field(default=None, max_length=MESSAGE_LIMIT)
+    """Written to the submission's conversation with the decision."""
 
 
 @post(
@@ -1123,7 +1129,38 @@ async def decide_submission(
 ) -> SubmissionDetail:
     """Apply a review decision to the displayed candidate revision."""
     return await application.submission_reviews.decide(
-        submission_id, data.revision, data.decision, data.feedback, operation_id
+        submission_id, data.revision, data.decision, operation_id, reasons=data.reasons, message=data.message
+    )
+
+
+class ConversationPost(BaseModel):
+    kind: Literal[EntryKind.MESSAGE, EntryKind.NOTE]
+    """A message everyone in the conversation reads, or a note for staff only."""
+    body: str = Field(min_length=1, max_length=MESSAGE_LIMIT)
+    signed_as_staff: bool = False
+    """Show a staff message to its readers as from "Staff" instead of by name."""
+
+
+@post(
+    "/{submission_id:uuid}/conversation",
+    operation_id="submissions_converse",
+    security=[WEB_WRITE],
+    opt=contract(cli=transport_only()),
+    responses=responses(400, 401, 403, 404, 422, 503),
+    status_code=200,
+    before_request=reserve_idempotent_before_request,
+    dependencies={"context": Provide(submission_reader)},
+)
+@private_response
+async def converse(
+    submission_id: FromPath[UUID],
+    data: JSONBody[ConversationPost],
+    application: Application,
+    context: SubmissionContext,
+) -> ConversationTimeline:
+    """Write to a submission's conversation as one of its participants or as staff."""
+    return await application.conversations.post(
+        submission_id, data.kind, data.body, signed_as_staff=data.signed_as_staff
     )
 
 
@@ -1187,6 +1224,7 @@ router = Router(
         draft_record_preview,
         submission_record_preview,
         decide_submission,
+        converse,
         withdraw_submission,
         list_submissions,
         get_submission,

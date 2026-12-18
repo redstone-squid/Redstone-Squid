@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { SubmissionDetail, VoteSessionDetail } from "@/generated/types.gen";
+  import type { SubmissionView, VoteSessionDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
@@ -19,7 +19,7 @@
    */
   type Props = {
     title: string;
-    detail: SubmissionDetail;
+    detail: SubmissionView;
     vote: VoteSessionDetail | null;
     children?: Snippet;
   };

@@ -36,7 +36,7 @@ BEGIN
         END IF;
         IF NEW.operation = 'delete' THEN
             UPDATE public.build_submissions SET decision = 'cancelled'
-            WHERE build_id = NEW.build_id AND edit_vote_id IS NULL AND decision = 'pending';
+            WHERE build_id = NEW.build_id AND edit_vote_id IS NULL AND decision IN ('pending', 'changes_requested');
         ELSIF decided_status = 0 AND NEW.before_state_id IS NOT NULL THEN
             UPDATE public.build_submissions SET decision = 'pending', decided_revision = NULL
             WHERE build_id = NEW.build_id AND edit_vote_id IS NULL;
@@ -44,7 +44,7 @@ BEGIN
         ELSIF decided_status IN (1, 2) THEN
             UPDATE public.build_submissions SET decision = CASE decided_status WHEN 1 THEN 'approved' ELSE 'rejected' END,
                 decided_revision = target_revision
-            WHERE build_id = NEW.build_id AND edit_vote_id IS NULL AND decision = 'pending';
+            WHERE build_id = NEW.build_id AND edit_vote_id IS NULL AND decision IN ('pending', 'changes_requested');
         END IF;
     END IF;
     RETURN NULL;

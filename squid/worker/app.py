@@ -30,6 +30,7 @@ from squid.runtime import BackgroundTaskSupervisor, JobHandle, RuntimeJob, Worke
 from squid.worker.events import (
     ApplyBuildVoteOutcomeHandler,
     compile_handlers,
+    conversation_subscriptions,
     embedding_subscriptions,
     notification_subscriptions,
     vote_subscriptions,
@@ -123,6 +124,7 @@ class DatabaseWorker:
                 (
                     *notification_subscriptions(lambda context: runtime.open(context).notifications),
                     *vote_subscriptions(self._apply_vote_outcome),
+                    *conversation_subscriptions(self._note_resubmission),
                 ),
             ),
         )
@@ -314,6 +316,11 @@ class DatabaseWorker:
     async def _apply_vote_outcome(self, event: DomainEvent, context: ActingContext) -> None:
         application = self._open(context)
         await ApplyBuildVoteOutcomeHandler(application.votes, application.builds).handle(event)
+
+    async def _note_resubmission(self, event: DomainEvent, context: ActingContext) -> None:
+        revision = event.payload.get("revision")
+        assert isinstance(revision, int)
+        await self._open(context).conversations.note_resubmission(event.aggregate_id, revision)
 
     async def _index_build_embedding(self, event: DomainEvent, context: ActingContext) -> None:
         await self._open(context).embeddings.handle(event)

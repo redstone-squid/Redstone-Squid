@@ -287,7 +287,7 @@ export async function loadReviewQueue(context: Context) {
             client,
             headers: writes,
             path: { build_id: id("build_id") },
-            body: { feedback: text("reason") === "" ? null : text("reason") },
+            body: { message: text("reason") === "" ? null : text("reason") },
           }),
         );
         return 0;
