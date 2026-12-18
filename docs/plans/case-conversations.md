@@ -70,9 +70,10 @@ The public vote card shows the state, such as "Changes requested", but not the c
 
 ## Web
 
-The timeline goes on the existing submission page. Staff switch between a note and a reply.
-Authors see participant entries only. The inbox and its API carry the entry's text, and the
-reasons when the entry is a decision.
+The timeline and a reply box sit on the submission page. Staff start on a note and choose to
+reply, as on Discord. Asking for changes and rejecting each open with the reasons that fit
+them. Reason titles and guidance reach the site through the vocabulary. The form does not yet
+point reasons at edit-form fields, nor does the edit form highlight them.
 
 ## Changes requested
 
@@ -113,7 +114,7 @@ A Discord card opened from a review queue preselects the reasons that match its 
 
 1. ~~core: reasons, conversations and entries, decision APIs with reasons and request-changes~~
 2. ~~delivery: worker subscription, DMs and the inbox~~ (DM Reply buttons come with step 4)
-3. web: timeline, decision form and replies
+3. ~~web: timeline, decision form and replies~~
 4. bot: home-guild thread, Reply forms and the reject and request-changes forms
 5. merges, vote denials and the timeout record their reasons
 6. drop `build_submissions.feedback`
