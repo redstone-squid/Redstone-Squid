@@ -3242,7 +3242,6 @@ CREATE TABLE public.build_submissions (
     content jsonb NOT NULL,
     decision text DEFAULT 'pending'::text NOT NULL,
     decided_revision bigint,
-    feedback text,
     CONSTRAINT build_submissions_origin_check CHECK ((((edit_vote_id IS NULL) AND (base_revision IS NULL)) OR ((finalization_job_id IS NULL) AND (edit_vote_id IS NOT NULL) AND (base_revision IS NOT NULL) AND (base_revision > 0))))
 );
 

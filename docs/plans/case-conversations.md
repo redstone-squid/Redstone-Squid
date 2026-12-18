@@ -29,8 +29,8 @@ the other queues can join later without a migration.
 Participants are the build's maintainers and whoever submitted the version. Staff hold
 `build.submission.discuss`. A participant who is also staff writes as a participant.
 
-Existing rejection feedback became `rejected` events. `build_submissions.feedback` is unused
-and stays only while the previous release can still write it.
+Existing rejection feedback became `rejected` events, and `build_submissions.feedback` is
+gone.
 
 Entries are delivered after commit, by a worker subscription. The post reconciler keeps one
 card per resource and is the wrong shape for an append-only log, so the conversation gets its
@@ -132,7 +132,7 @@ review queue could preselect the reasons that match its flags; it does not yet.
 4. ~~bot: case forum, Reply forms, and the reject and request-changes forms~~ (edit vote cards
    have no Discuss yet)
 5. ~~merges, vote denials and the timeout record their reasons~~
-6. drop `build_submissions.feedback`
+6. ~~drop `build_submissions.feedback`~~
 
 ## Open questions
 
