@@ -66143,18 +66143,18 @@
             "type": "array"
           },
           "notes": {
-            "type": "boolean",
-            "default": false
+            "type": "boolean"
           },
           "as_staff": {
-            "type": "boolean",
-            "default": false
+            "type": "boolean"
           }
         },
         "type": "object",
         "required": [
+          "as_staff",
           "awaiting",
-          "entries"
+          "entries",
+          "notes"
         ],
         "title": "ConversationTimeline"
       },

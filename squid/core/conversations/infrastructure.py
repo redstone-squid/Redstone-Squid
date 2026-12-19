@@ -156,17 +156,21 @@ class PostgresConversations:
             await session.flush()
         return row.id
 
-    async def timeline(self, subject: Subject, *, staff: bool) -> ConversationTimeline:
-        """Read every entry oldest first. Participants see no notes, nor who signed as Staff."""
+    async def timeline(self, subject: Subject, *, staff: bool, as_staff: bool) -> ConversationTimeline:
+        """Read every entry oldest first. Participants see no notes, nor who signed as Staff.
+
+        `as_staff` says the viewer writes as staff rather than as a participant.
+        """
         session = self._active_session()
         conversation = await session.scalar(select(Conversation).where(Conversation.about(subject)))
         if conversation is None:
-            return ConversationTimeline(None, ())
+            return ConversationTimeline(None, (), notes=staff, as_staff=as_staff)
         query = select(ConversationEntry).where(ConversationEntry.conversation_id == conversation.id)
         if not staff:
             query = query.where(ConversationEntry.kind != EntryKind.NOTE)
         rows = (await session.scalars(query.order_by(ConversationEntry.id))).all()
-        return ConversationTimeline(conversation.awaiting, await _timeline_entries(session, rows, staff=staff))
+        entries = await _timeline_entries(session, rows, staff=staff)
+        return ConversationTimeline(conversation.awaiting, entries, notes=staff, as_staff=as_staff)
 
     async def unanswered(self, subject: Subject) -> int:
         """Lock the conversation and count participant messages since staff last wrote."""

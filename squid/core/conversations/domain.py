@@ -140,9 +140,9 @@ class ConversationTimeline:
     awaiting: Awaiting | None
     """Who must write next; None once the case is settled and nobody has written since."""
     entries: tuple[TimelineEntry, ...]
-    notes: bool = False
+    notes: bool
     """Whether the viewer reads and writes staff notes."""
-    as_staff: bool = False
+    as_staff: bool
     """Whether the viewer writes as staff, and so may sign as Staff. A participant never does."""
 
 

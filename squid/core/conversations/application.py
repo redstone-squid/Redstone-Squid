@@ -1,7 +1,6 @@
 """Read a submission's conversation and write to it, as a participant or as staff."""
 
 from collections.abc import Sequence
-from dataclasses import replace
 from typing import Protocol
 from uuid import UUID
 
@@ -35,7 +34,7 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 class ConversationRepository(Protocol):
     async def append(self, subject: Subject, entry: NewEntry, *, forum_message: ForumMessage | None = None) -> int: ...
 
-    async def timeline(self, subject: Subject, *, staff: bool) -> ConversationTimeline: ...
+    async def timeline(self, subject: Subject, *, staff: bool, as_staff: bool) -> ConversationTimeline: ...
 
     async def changes_requested(self, subject: Subject) -> bool: ...
 
@@ -117,8 +116,7 @@ class Conversations:
     async def timeline(self, submission_id: UUID) -> ConversationTimeline:
         async with self._uow_factory() as uow:
             subject, participant, staff = await self._access(uow, await uow.conversations.case(submission_id))
-            timeline = await uow.conversations.timeline(subject, staff=staff)
-        return replace(timeline, notes=staff, as_staff=staff and not participant)
+            return await uow.conversations.timeline(subject, staff=staff, as_staff=staff and not participant)
 
     async def requested_changes(self, build_id: int) -> TimelineEntry | None:
         """The decision asking for changes while it stands, so the build's edit form can show
@@ -180,9 +178,9 @@ class Conversations:
                 ),
                 forum_message=forum_message,
             )
-            timeline = await uow.conversations.timeline(subject, staff=staff)
+            timeline = await uow.conversations.timeline(subject, staff=staff, as_staff=from_staff)
             await uow.commit()
-        return replace(timeline, notes=staff, as_staff=from_staff)
+        return timeline
 
     async def waiting_on_staff(self, selector: PageSelector, page_size: int) -> Page[WaitingCase]:
         """Cases whose next entry is staff's, longest waiting first, for those who may discuss them."""

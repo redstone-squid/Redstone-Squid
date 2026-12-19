@@ -185,6 +185,8 @@ export function submissionScenarios() {
         {
           conversation: {
             awaiting: null,
+            notes: false,
+            as_staff: false,
             entries: [
               {
                 id: 1,

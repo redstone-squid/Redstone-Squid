@@ -1103,8 +1103,8 @@ export type ConversationPost = {
 export type ConversationTimeline = {
     awaiting: Awaiting | null;
     entries: Array<TimelineEntry>;
-    notes?: boolean;
-    as_staff?: boolean;
+    notes: boolean;
+    as_staff: boolean;
 };
 
 /**
