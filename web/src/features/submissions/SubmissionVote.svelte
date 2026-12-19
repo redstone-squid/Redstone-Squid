@@ -22,7 +22,8 @@
    * to the current page, which handles them.
    *
    * Asking for changes and rejecting each open with the reasons that fit them. Only a new
-   * build can be sent back for changes.
+   * build can be sent back for changes. Reasons that can point at edit-form fields offer them
+   * under a disclosure as `fields.<code>`; the page keeps only those of chosen reasons.
    */
   type Decision = "request_changes" | "reject";
   type Props = {
@@ -39,7 +40,11 @@
         value: reason.code,
         label: decisionReasonLabel(reason.code) ?? reason.code,
         description: decisionReasonGuidanceLabel(reason.code),
+        fields: reason.fields,
       }));
+  const fieldOptions = $derived(
+    (detail.fields ?? []).map((field) => ({ value: field.id, label: field.label })),
+  );
   const decisions = $derived(
     detail.can_reject === true
       ? [
@@ -156,6 +161,25 @@
                     options={decision.reasons}
                     value={failure?.decision === decision.value ? failure.reasons : []}
                   />
+                  {#if fieldOptions.length > 0 && decision.reasons.some((reason) => reason.fields)}
+                    <Disclosure summary={m.submissionReasonFields()}>
+                      <Layout pattern="stack" gap="md">
+                        <Text size="sm" tone="muted">{m.submissionReasonFieldsHint()}</Text>
+                        {#each decision.reasons.filter((reason) => reason.fields) as reason (reason.value)}
+                          <ChoiceGroup
+                            type="checkbox"
+                            variant="inline"
+                            name={`fields.${reason.value}`}
+                            label={reason.label}
+                            options={fieldOptions}
+                            value={failure?.decision === decision.value
+                              ? (failure.fields[reason.value] ?? [])
+                              : []}
+                          />
+                        {/each}
+                      </Layout>
+                    </Disclosure>
+                  {/if}
                   <TextareaField
                     label={m.submissionDecisionMessage()}
                     hint={m.submissionDecisionMessageHint()}

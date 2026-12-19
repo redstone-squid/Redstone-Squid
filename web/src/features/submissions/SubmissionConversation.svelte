@@ -2,6 +2,7 @@
   import type { SubmissionView, TimelineEntry } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import type { SubmissionFailure } from "./status";
+  import { formatList } from "@/locales/format";
   import { decisionReasonGuidanceLabel, decisionReasonLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
   import BulletList from "@/ui/content/BulletList.svelte";
@@ -30,6 +31,18 @@
   let { detail, failure }: Props = $props();
   const conversation = $derived(detail.conversation);
   const byId = $derived(new Map(conversation?.entries.map((entry) => [entry.id, entry])));
+  const fieldLabels = $derived(new Map(detail.fields?.map((field) => [field.id, field.label])));
+
+  function reasonText(reason: TimelineEntry["reasons"][number]): string {
+    const parts = {
+      reason: decisionReasonLabel(reason.code) ?? reason.code,
+      guidance: decisionReasonGuidanceLabel(reason.code) ?? "",
+    };
+    const fields = (reason.fields ?? []).map((id) => fieldLabels.get(id) ?? id);
+    return fields.length === 0
+      ? m.conversationReason(parts)
+      : m.conversationReasonFields({ ...parts, fields: formatList(fields) });
+  }
 
   function who(entry: TimelineEntry): string {
     if (entry.author?.name != null) return entry.author.name;
@@ -97,14 +110,7 @@
                 </Layout>
               {/if}
               {#if entry.reasons.length > 0}
-                <BulletList
-                  items={entry.reasons.map((reason) =>
-                    m.conversationReason({
-                      reason: decisionReasonLabel(reason.code) ?? reason.code,
-                      guidance: decisionReasonGuidanceLabel(reason.code) ?? "",
-                    }),
-                  )}
-                />
+                <BulletList items={entry.reasons.map(reasonText)} />
               {/if}
               {#if entry.body}<p class="text-sm wrap-break-word whitespace-pre-line">
                   {entry.body}

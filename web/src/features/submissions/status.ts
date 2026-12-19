@@ -144,6 +144,13 @@ export function changeRows(changes: SubmissionChange[]) {
 
 /** Why a decision or a message on the submission page was refused, with what was entered. */
 export type SubmissionFailure = {
-  decision?: { message: string; decision: string; reasons: string[]; text: string };
+  decision?: {
+    message: string;
+    decision: string;
+    reasons: string[];
+    /** The fields chosen for each reason, by reason code. */
+    fields: Record<string, string[]>;
+    text: string;
+  };
   conversation?: { message: string; text: string };
 };

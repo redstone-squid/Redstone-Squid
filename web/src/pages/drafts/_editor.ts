@@ -1,6 +1,8 @@
 import type { Client } from "@/generated/client";
+import { ApiError } from "@/api-client/api-error";
 import {
   buildsGet,
+  buildsRequestedChangesGet,
   buildSchematicSharingList,
   submissionDraftRecordPreview,
   submissionFormCurrent,
@@ -9,15 +11,56 @@ import {
   submissionMediaList,
   submissionSchematicList,
 } from "@/generated/sdk.gen";
-import type { DraftMediaLimitsResponse, StoredDraftResponse } from "@/generated/types.gen";
+import type {
+  DraftMediaLimitsResponse,
+  StoredDraftResponse,
+  TimelineEntry,
+} from "@/generated/types.gen";
 import { buildName, editionLabel, releaseRangeText } from "@/features/catalogue/presentation";
 import type { OptionSets } from "@/features/submissions/draft-form";
-import type { EditTarget } from "@/features/submissions/edit-target";
+import type { EditTarget, RequestedChanges } from "@/features/submissions/edit-target";
+import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
+import { decisionReasonGuidanceLabel, decisionReasonLabel } from "@/locales/vocabulary.gen";
 import { buildRoute } from "@/navigation/builds";
 import { load } from "@/server/api";
 
 const SHARING_FIELDS = new Set(["schematic_visibility", "schematic_license", "rights_attestation"]);
+
+/** The changes staff asked for, worded here so the editor bundle carries no reason vocabulary. */
+function requestedChanges(entry: TimelineEntry): RequestedChanges {
+  const fields: Record<string, string[]> = {};
+  const reasons = entry.reasons.map((reason) => {
+    const title = decisionReasonLabel(reason.code) ?? reason.code;
+    for (const field of reason.fields ?? []) (fields[field] ??= []).push(title);
+    const guidance = decisionReasonGuidanceLabel(reason.code) ?? "";
+    return m.conversationReason({ reason: title, guidance });
+  });
+  return {
+    reasons,
+    message: entry.body,
+    fields: Object.fromEntries(
+      Object.entries(fields).map(([id, titles]) => [
+        id,
+        m.draftFieldRequested({ reasons: formatList(titles) }),
+      ]),
+    ),
+  };
+}
+
+/** Only the build's maintainers and staff who discuss it read its requested changes. */
+async function loadRequestedChanges(
+  client: Client,
+  headers: { Cookie: string },
+  buildId: number,
+): Promise<TimelineEntry | null> {
+  try {
+    return await load(buildsRequestedChangesGet({ client, headers, path: { build_id: buildId } }));
+  } catch (caught) {
+    if (caught instanceof ApiError && caught.status === 404) return null;
+    throw caught;
+  }
+}
 
 /**
  * Load what the draft editor shows besides the draft: its pinned form and option sets, its
@@ -50,32 +93,35 @@ export async function loadDraftEditor(
   ];
   const sourceId = draft.source_build_id;
   const editing = sourceId != null;
-  const [options, build, files, records, schematics, submitManifest] = await Promise.all([
-    Promise.all(
-      sources.map(async (source) => {
-        const set = await load(
-          submissionFormOptionsGet({
-            client,
-            path: { source },
-            query: { category: draft.category },
-          }),
-        );
-        return [source, set.options] as const;
-      }),
-    ).then((entries): OptionSets => Object.fromEntries(entries)),
-    editing ? load(buildsGet({ client, headers, path: { build_id: sourceId } })) : null,
-    limits
-      ? { schematics: [], media: { limits, media: [] } }
-      : Promise.all([
-          load(submissionSchematicList({ client, headers, path })),
-          load(submissionMediaList({ client, headers, path })),
-        ]).then(([schematics, media]) => ({ schematics, media })),
-    editing ? null : load(submissionDraftRecordPreview({ client, headers, path })),
-    editing
-      ? load(buildSchematicSharingList({ client, headers, path: { build_id: sourceId } }))
-      : [],
-    editing ? load(submissionFormCurrent({ client })) : null,
-  ]);
+  const [options, build, files, records, schematics, submitManifest, requested] = await Promise.all(
+    [
+      Promise.all(
+        sources.map(async (source) => {
+          const set = await load(
+            submissionFormOptionsGet({
+              client,
+              path: { source },
+              query: { category: draft.category },
+            }),
+          );
+          return [source, set.options] as const;
+        }),
+      ).then((entries): OptionSets => Object.fromEntries(entries)),
+      editing ? load(buildsGet({ client, headers, path: { build_id: sourceId } })) : null,
+      limits
+        ? { schematics: [], media: { limits, media: [] } }
+        : Promise.all([
+            load(submissionSchematicList({ client, headers, path })),
+            load(submissionMediaList({ client, headers, path })),
+          ]).then(([schematics, media]) => ({ schematics, media })),
+      editing ? null : load(submissionDraftRecordPreview({ client, headers, path })),
+      editing
+        ? load(buildSchematicSharingList({ client, headers, path: { build_id: sourceId } }))
+        : [],
+      editing ? load(submissionFormCurrent({ client })) : null,
+      editing ? loadRequestedChanges(client, headers, sourceId) : null,
+    ],
+  );
   const edit: EditTarget | undefined = build
     ? {
         name: buildName(build),
@@ -100,6 +146,7 @@ export async function loadDraftEditor(
           submitManifest?.common_sections
             .flatMap((section) => section.fields)
             .filter((field) => SHARING_FIELDS.has(field.id)) ?? [],
+        ...(requested ? { requested: requestedChanges(requested) } : {}),
       }
     : undefined;
   const name = typeof draft.answers.display_name === "string" ? draft.answers.display_name : "";

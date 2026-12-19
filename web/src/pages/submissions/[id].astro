@@ -59,6 +59,12 @@ if (Astro.request.method === "POST") {
   const back = submissionRoute({ id: row.id }).href();
   if (decision === "approve" || decision === "reject" || decision === "request_changes") {
     const reasons = form.getAll("reasons").filter((code) => typeof code === "string");
+    const fields = Object.fromEntries(
+      reasons.map((code) => [
+        code,
+        form.getAll(`fields.${code}`).filter((field) => typeof field === "string"),
+      ]),
+    );
     try {
       await load(
         submissionsDecide({
@@ -68,14 +74,22 @@ if (Astro.request.method === "POST") {
           body: {
             decision,
             revision: Number(form.get("revision")),
-            reasons: reasons.map((code) => ({ code })),
+            reasons: reasons.map((code) =>
+              fields[code]?.length ? { code, fields: fields[code] } : { code },
+            ),
             message: text("message").trim() || null,
           },
         }),
       );
       return Astro.redirect(back, 303);
     } catch (caught) {
-      failure.decision = { message: refused(caught), decision, reasons, text: text("message") };
+      failure.decision = {
+        message: refused(caught),
+        decision,
+        reasons,
+        fields,
+        text: text("message"),
+      };
     }
   } else if (text("action") === "converse") {
     const kind = text("kind") === "note" ? "note" : "message";

@@ -85,8 +85,10 @@ row before staff write again; any staff entry resets the count, and waiting does
 
 The timeline and a reply box sit on the submission page. Staff start on a note and choose to
 reply, as on Discord. Asking for changes and rejecting each open with the reasons that fit
-them. Reason titles and guidance reach the site through the vocabulary. The form does not yet
-point reasons at edit-form fields, nor does the edit form highlight them.
+them. Reason titles and guidance reach the site through the vocabulary. A reason that can
+point at fields offers the build's edit-form fields; the timeline names them, and while the
+request stands the author's edit form lists its reasons and marks those fields. Discord's forms
+give reasons without fields.
 
 ## Changes requested
 

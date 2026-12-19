@@ -95,6 +95,10 @@ export function submissionScenarios() {
             { code: "rules", uses: ["reject", "take_down"], fields: false },
             { code: "other", uses: ["reject", "request_changes", "take_down"], fields: false },
           ],
+          fields: [
+            { id: "links", label: "Links" },
+            { id: "description", label: m.submissionFieldDescription() },
+          ],
           conversation: {
             state: { awaiting: "staff", decision: "changes_requested" },
             notes: true,
@@ -109,7 +113,7 @@ export function submissionScenarios() {
                 signed_as_staff: false,
                 event: "changes_requested",
                 body: null,
-                reasons: [{ code: "missing_evidence" }],
+                reasons: [{ code: "missing_evidence", fields: ["links"] }],
                 revision: 1,
               },
               {

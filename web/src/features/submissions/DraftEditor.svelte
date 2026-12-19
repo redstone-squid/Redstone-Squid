@@ -33,6 +33,7 @@
   import { submissionOriginLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Link from "@/ui/content/Link.svelte";
+  import BulletList from "@/ui/content/BulletList.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Disclosure from "@/ui/data/Disclosure.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
@@ -299,7 +300,9 @@
 
   /** Whether a detail field holds an answer or a problem, so its disclosure starts open. */
   const noticed = (field: Field) =>
-    form.display(field, form.value(field, values)) !== null || fieldError(field) !== undefined;
+    form.display(field, form.value(field, values)) !== null ||
+    fieldError(field) !== undefined ||
+    edit?.requested?.fields[field.id] !== undefined;
 
   function setLocalError(field: Field, message: string | null): void {
     if (message === null) local.delete(field.id);
@@ -602,6 +605,17 @@
   {#if !draft.viewer.can_edit}
     <Notice>{m.draftReadOnly()}</Notice>
   {/if}
+  {#if edit?.requested}
+    <Notice tone="warning" title={m.draftChangesRequested()}>
+      <Layout pattern="stack" gap="sm">
+        <Text>{m.draftChangesRequestedHint()}</Text>
+        <BulletList items={edit.requested.reasons} />
+        {#if edit.requested.message}
+          <Text class="whitespace-pre-line">{edit.requested.message}</Text>
+        {/if}
+      </Layout>
+    </Notice>
+  {/if}
   {#if expiresSoon && expiresAt !== null}
     <Notice tone="warning">{m.draftExpiresSoon({ date: new Date(expiresAt) })}</Notice>
   {/if}
@@ -808,6 +822,9 @@
               {expansion}
               {builds}
             />
+            {#if edit?.requested?.fields[field.id]}
+              <Notice tone="warning">{edit.requested.fields[field.id]}</Notice>
+            {/if}
             {#if field.control === "compatibility" && compatibilityIssues.length > 0}
               <Notice tone="warning">
                 <Layout pattern="stack" gap="xs">
