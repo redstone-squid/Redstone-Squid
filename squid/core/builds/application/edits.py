@@ -176,7 +176,7 @@ class BuildFieldsEdit:
             )
             if revised is not None:
                 await uow.conversations.append(
-                    Subject.edit(revised),
+                    Subject(build_id, revised),
                     NewEntry(kind=EntryKind.EVENT, event=EventKind.RESUBMITTED, revision=expected.value),
                 )
             return PreparedBuildEdit(
@@ -326,7 +326,7 @@ class BuildStatusEdit:
                 )
             await uow.builds.set_status(prepared.build, status)
         await uow.conversations.append(
-            Subject.build(prepared.build.id),
+            Subject(prepared.build.id),
             NewEntry(
                 kind=EntryKind.EVENT,
                 event=prepared.event,

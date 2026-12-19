@@ -22,6 +22,8 @@ from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.builds.form.fields import SubmissionOrigin
 from squid.core.builds.models import Build, OtherBuild
 from squid.core.catalogue_exports import CatalogueExports
+from squid.core.conversations.domain import EntryKind
+from squid.core.conversations.models import Conversation, ConversationEntry
 from squid.core.events.models import DomainEvent
 from squid.core.exports import ExportFormat
 from squid.core.media.domain import MediaKind
@@ -96,7 +98,8 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
             fail_threshold=None,
         )
         event = DomainEvent(event_type="test", aggregate_kind="account", aggregate_id=owner)
-        session.add_all((draft, poll, event))
+        conversation = Conversation(build_id=first.build_id)
+        session.add_all((draft, poll, event, conversation))
         await session.flush()
         draft_id = str(draft.id)
         upload_id = uuid4()
@@ -179,6 +182,12 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
                 CatalogueReport(
                     build_id=first.build_id, kind=ReportKind.INCORRECT_DATA, reporter_id=owner, note="Fix size"
                 ),
+                ConversationEntry(
+                    conversation_id=conversation.id, kind=EntryKind.MESSAGE, from_staff=True, body="Add a video"
+                ),
+                ConversationEntry(
+                    conversation_id=conversation.id, kind=EntryKind.NOTE, from_staff=True, body="Staff only"
+                ),
                 WebSession(
                     account_id=owner, token_hash=b"private-browser-hash", expires_at=now, user_agent="Test browser"
                 ),
@@ -222,6 +231,10 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
     assert [row["change"] for row in owner_json["vote_ballot_events"]] == ["cast"]
     assert owner_json["authored_vote_options"] == []
     assert [row["note"] for row in owner_json["catalogue_reports"]] == ["Fix size"]
+    # Staff messages about the owner's submission are theirs; staff notes are not.
+    assert [(row["body"], row["submission_id"]) for row in owner_json["conversation_entries"]] == [
+        ("Add a video", str(submission.id))
+    ]
     (notification,) = owner_json["notifications"]
     assert notification["payload"] == {"draft_id": draft_id}
     assert notification["read_at"]

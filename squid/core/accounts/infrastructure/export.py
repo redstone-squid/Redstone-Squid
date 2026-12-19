@@ -307,8 +307,8 @@ SECTIONS = (
         "conversation_entries",
         {
             "id": "id",
-            "subject_kind": "string",
-            "subject_key": "string",
+            "build_id": "id",
+            "submission_id": "id?",
             "kind": "string",
             "event": "string?",
             "body": "string?",
@@ -317,14 +317,15 @@ SECTIONS = (
             "created_at": "timestamp",
         },
         # What the account wrote anywhere, and what everyone else wrote to it about its submissions.
-        "SELECT entry.id, conversation.subject_kind, conversation.subject_key, entry.kind, entry.event, "
-        "entry.body, entry.reasons, entry.author_account_id IS NOT DISTINCT FROM :account, entry.created_at "
-        "FROM conversation_entries AS entry JOIN conversations AS conversation ON conversation.id = entry.conversation_id "
-        "WHERE entry.author_account_id = :account OR (entry.kind <> 'note' AND EXISTS ("
-        "SELECT 1 FROM build_submissions AS submission WHERE submission.submitter_account_id = :account AND ("
-        "(conversation.subject_kind = 'build' AND submission.edit_vote_id IS NULL "
-        "AND conversation.subject_key = submission.build_id::text) "
-        "OR (conversation.subject_kind = 'build_edit' AND conversation.subject_key = submission.id::text)))) "
+        "SELECT entry.id, conversation.build_id, submission.id AS submission_id, entry.kind, entry.event, "
+        "entry.body, entry.reasons, entry.author_account_id IS NOT DISTINCT FROM :account AS written_by_you, "
+        "entry.created_at FROM conversation_entries AS entry "
+        "JOIN conversations AS conversation ON conversation.id = entry.conversation_id "
+        "LEFT JOIN build_submissions AS submission ON submission.build_id = conversation.build_id AND ("
+        "submission.id = conversation.edit_submission_id "
+        "OR (conversation.edit_submission_id IS NULL AND submission.edit_vote_id IS NULL)) "
+        "WHERE entry.author_account_id = :account "
+        "OR (entry.kind <> 'note' AND submission.submitter_account_id = :account) "
         "ORDER BY entry.id",
     ),
     Section(

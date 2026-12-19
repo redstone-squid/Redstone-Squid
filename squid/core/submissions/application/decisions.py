@@ -14,7 +14,7 @@ from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.errors import BuildRevisionMismatchError
 from squid.core.conversations.application import ConversationUnitOfWork, message_body
-from squid.core.conversations.domain import EntryKind, EventKind, NewEntry, Subject, SubjectKind
+from squid.core.conversations.domain import EntryKind, EventKind, NewEntry, Subject
 from squid.core.conversations.reasons import ReasonChoice, ReasonUse, check_reasons
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionConflictError
@@ -151,7 +151,7 @@ class SubmissionReviews:
             ):
                 raise SubmissionNotPendingError
             await uow.conversations.append(
-                Subject.build(build_id),
+                Subject(build_id),
                 NewEntry(
                     kind=EntryKind.EVENT,
                     event=EventKind.CHANGES_REQUESTED,
@@ -176,12 +176,12 @@ class SubmissionReviews:
         rejected = 0
         for subject in subjects:
             async with self._uow_factory() as uow:
-                if subject.kind is SubjectKind.BUILD_EDIT:
-                    revision = await uow.submission_reviews.reject_edit_changes(UUID(subject.key))
+                if subject.edit_submission_id is not None:
+                    revision = await uow.submission_reviews.reject_edit_changes(subject.edit_submission_id)
                     if revision is None:
                         continue
                 else:
-                    build = await uow.builds.get_for_update(int(subject.key))
+                    build = await uow.builds.get_for_update(subject.build_id)
                     if (
                         build is None
                         or build.submission_status is not BuildStatus.PENDING
@@ -252,7 +252,7 @@ class SubmissionReviews:
                 ):
                     raise SubmissionNotPendingError
             await uow.conversations.append(
-                Subject.edit(detail.submission.id),
+                Subject(detail.submission.build_id, detail.submission.id),
                 NewEntry(
                     kind=EntryKind.EVENT,
                     event={

@@ -45,7 +45,6 @@ from squid.core.conversations.application import CaseForum, Conversations
 from squid.core.conversations.domain import (
     UNANSWERED_LIMIT,
     Awaiting,
-    ConversationState,
     EntryKind,
     EventKind,
     ForumMessage,
@@ -574,7 +573,7 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
         (EntryKind.MESSAGE, True),
         (EntryKind.MESSAGE, False),
     ]
-    assert seen.state == ConversationState(Awaiting.STAFF, EventKind.CHANGES_REQUESTED)
+    assert seen.awaiting is Awaiting.STAFF
     assert (seen.notes, seen.as_staff) == (False, False)
     requested = await conversations(owner).requested_changes(build.id)
     assert requested is not None
@@ -593,10 +592,11 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     timeline = await conversations(staff).timeline(submission_id)
     assert len(timeline.entries) == 5
     assert (timeline.notes, timeline.as_staff) == (True, True)
-    assert (timeline.entries[-1].event, timeline.state) == (EventKind.RESUBMITTED, ConversationState(Awaiting.STAFF))
+    assert (timeline.entries[-1].event, timeline.awaiting) == (EventKind.RESUBMITTED, Awaiting.STAFF)
     assert await conversations(owner).requested_changes(build.id) is None
 
-    # Changes nobody answers in time reject the build, which settles its submission.
+    # Changes nobody answers in time reject the build, which settles its submission. The clock
+    # runs only while the author owes the answer.
     await reviews.decide(submission_id, revision.value, "request_changes", uuid4(), reasons=asked)
     timeout = SubmissionReviews(
         ViewerQueries(factory, permissions, actor=staff),
@@ -606,6 +606,9 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
         builds=service(actor=staff),
         actor=WorkerActor(worker_name="unanswered-changes"),
     )
+    await conversations(owner).post(submission_id, EntryKind.MESSAGE, "Which part?")
+    assert await timeout.reject_unanswered(before=Instant.now() + TimeDelta(seconds=1)) == 0
+    await conversations(staff).post(submission_id, EntryKind.MESSAGE, "The description")
     assert await timeout.reject_unanswered(before=Instant.from_utc(2000, 1, 1)) == 0
     assert await timeout.reject_unanswered(before=Instant.now() + TimeDelta(seconds=1)) == 1
     rejected = await ViewerQueries(factory, permissions, actor=staff).submission(submission_id)
@@ -642,10 +645,11 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
         (NotificationKind.CASE_UPDATE, EventKind.CHANGES_REQUESTED, ("incomplete",)),
         (NotificationKind.CASE_UPDATE, None, ()),
         (NotificationKind.CASE_UPDATE, EventKind.CHANGES_REQUESTED, ("incomplete",)),
+        (NotificationKind.CASE_UPDATE, None, ()),
         (NotificationKind.BUILD_DENIED, EventKind.REJECTED, ("no_response",)),
     ]
     assert entries[1] == NotifiedEntry(body="Say what it does")
-    # Staff hear of the author's six replies once, in the inbox only.
+    # Staff hear of the author's seven replies once, in the inbox only.
     async with sessions() as session:
         replies = (
             await session.scalars(
@@ -656,7 +660,7 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
             )
         ).all()
         sent = await session.scalar(select(func.count()).where(NotificationDeliveryRecord.account_id == moderator.id))
-    assert len(replies) == UNANSWERED_LIMIT + 1
+    assert len(replies) == UNANSWERED_LIMIT + 2
     assert [reply.web_visible for reply in replies].count(True) == 1
     assert sent == 0
 

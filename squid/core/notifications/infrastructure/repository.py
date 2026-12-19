@@ -35,7 +35,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, StoredTitleTerm
-from squid.core.conversations.domain import EntryKind, EventKind, Subject, SubjectKind
+from squid.core.conversations.domain import EntryKind, EventKind, Subject
 from squid.core.conversations.infrastructure import PostgresConversations
 from squid.core.conversations.models import ConversationEntry
 from squid.core.events.models import DomainEvent
@@ -704,7 +704,7 @@ class PostgresNotificationRepository:
         elif (
             row.kind == EntryKind.MESSAGE
             or row.event == EventKind.CHANGES_REQUESTED
-            or (case.subject.kind is SubjectKind.BUILD_EDIT and row.event in {EventKind.APPROVED, EventKind.REJECTED})
+            or (case.subject.edit_submission_id is not None and row.event in {EventKind.APPROVED, EventKind.REJECTED})
         ):
             recipients = set(case.participants)
         else:
@@ -809,7 +809,7 @@ class PostgresNotificationRepository:
         snapshot = NotifiedBuild.snapshot(build)
         payload = {"build_id": build.id, **snapshot, **await self._submission_link(session, build.id)}
         # A staff decision carries its reasons and message; a vote outcome follows a later event, or none.
-        decision = await PostgresConversations(self._active_session).latest_event(Subject.build(build.id))
+        decision = await PostgresConversations(self._active_session).latest_event(Subject(build.id))
         if decision is not None and decision.event == (
             EventKind.APPROVED if expected_status is BuildStatus.APPROVED else EventKind.REJECTED
         ):

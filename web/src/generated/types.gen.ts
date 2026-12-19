@@ -1098,18 +1098,10 @@ export type ConversationPost = {
 };
 
 /**
- * ConversationState
- */
-export type ConversationState = {
-    awaiting?: Awaiting | null;
-    decision?: EventKind | null;
-};
-
-/**
  * ConversationTimeline
  */
 export type ConversationTimeline = {
-    state: ConversationState;
+    awaiting: Awaiting | null;
     entries: Array<TimelineEntry>;
     notes?: boolean;
     as_staff?: boolean;

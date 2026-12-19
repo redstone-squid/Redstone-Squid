@@ -1,14 +1,17 @@
 """Stored conversations between staff and the people a review concerns."""
 
+from uuid import UUID
+
 from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    ColumnElement,
     ForeignKey,
     Identity,
     Index,
     Text,
-    UniqueConstraint,
+    and_,
     func,
     text,
 )
@@ -16,33 +19,35 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from whenever import Instant
 
-from squid.core.conversations.domain import Awaiting, EntryKind, EventKind, SubjectKind
+from squid.core.conversations.domain import Awaiting, EntryKind, EventKind, Subject
 from squid.core.persistence.base import Base
 from squid.core.persistence.types import InstantUTC, StrEnumText
 
 
 class Conversation(Base, kw_only=True):
-    """One review subject's timeline, with who it waits on."""
+    """A build's own review, or one proposed edit to it, with who it waits on."""
 
     __tablename__ = "conversations"
     __table_args__ = (
-        UniqueConstraint("subject_kind", "subject_key", name="conversations_subject_key"),
-        CheckConstraint("subject_kind IN ('build', 'build_edit')", name="conversations_subject_kind_check"),
         CheckConstraint("awaiting IN ('staff', 'author')", name="conversations_awaiting_check"),
-        CheckConstraint(
-            "decision IN ('approved', 'rejected', 'changes_requested')", name="conversations_decision_check"
-        ),
+        Index("conversations_build_key", "build_id", unique=True, postgresql_where=text("edit_submission_id IS NULL")),
         Index("conversations_awaiting_idx", "awaiting", "updated_at", postgresql_where=text("awaiting IS NOT NULL")),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
-    subject_kind: Mapped[SubjectKind] = mapped_column(StrEnumText(SubjectKind))
-    subject_key: Mapped[str] = mapped_column(Text)
+    build_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("builds.id", ondelete="CASCADE"))
+    edit_submission_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("build_submissions.id", ondelete="CASCADE"), unique=True, default=None
+    )
+    """The proposed edit; None for the build's own review."""
     awaiting: Mapped[Awaiting | None] = mapped_column(StrEnumText(Awaiting), default=None)
-    decision: Mapped[EventKind | None] = mapped_column(StrEnumText(EventKind), default=None)
-    """The staff decision in force; None while staff have not decided."""
     created_at: Mapped[Instant] = mapped_column(InstantUTC(), server_default=func.now(), init=False)
     updated_at: Mapped[Instant] = mapped_column(InstantUTC(), server_default=func.now(), init=False)
+
+    @classmethod
+    def about(cls, subject: Subject) -> ColumnElement[bool]:
+        # Comparing with None renders IS NULL, which picks the build's own review.
+        return and_(cls.build_id == subject.build_id, cls.edit_submission_id == subject.edit_submission_id)
 
 
 class ConversationEntry(Base, kw_only=True):

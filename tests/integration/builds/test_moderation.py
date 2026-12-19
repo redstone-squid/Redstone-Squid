@@ -83,7 +83,7 @@ async def test_moderators_review_and_merge_without_losing_ownership_or_history(
         reasons = await session.scalars(
             select(ConversationEntry.reasons)
             .join(Conversation, Conversation.id == ConversationEntry.conversation_id)
-            .where(Conversation.subject_key == str(duplicate_id))
+            .where(Conversation.build_id == duplicate_id)
         )
         assert list(reasons) == [[{"code": "duplicate", "build_id": keep_id}]]
         for build_id in (keep_id, duplicate_id):

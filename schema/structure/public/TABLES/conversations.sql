@@ -1,25 +1,30 @@
 CREATE TABLE public.conversations (
     id bigint NOT NULL,
-    subject_kind text NOT NULL,
-    subject_key text NOT NULL,
     awaiting text,
-    decision text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT conversations_awaiting_check CHECK ((awaiting = ANY (ARRAY['staff'::text, 'author'::text]))),
-    CONSTRAINT conversations_decision_check CHECK ((decision = ANY (ARRAY['approved'::text, 'rejected'::text, 'changes_requested'::text]))),
-    CONSTRAINT conversations_subject_kind_check CHECK ((subject_kind = ANY (ARRAY['build'::text, 'build_edit'::text])))
+    build_id bigint NOT NULL,
+    edit_submission_id uuid,
+    CONSTRAINT conversations_awaiting_check CHECK ((awaiting = ANY (ARRAY['staff'::text, 'author'::text])))
 );
 
-COMMENT ON TABLE public.conversations IS 'One review subject''s timeline, with who it waits on.';
+COMMENT ON TABLE public.conversations IS 'A build''s own review, or one proposed edit to it, with who it waits on.';
 
-COMMENT ON COLUMN public.conversations.decision IS 'The staff decision in force; None while staff have not decided.';
+COMMENT ON COLUMN public.conversations.edit_submission_id IS 'The proposed edit; None for the build''s own review.';
+
+ALTER TABLE ONLY public.conversations
+    ADD CONSTRAINT conversations_edit_submission_id_key UNIQUE (edit_submission_id);
 
 ALTER TABLE ONLY public.conversations
     ADD CONSTRAINT conversations_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY public.conversations
-    ADD CONSTRAINT conversations_subject_key UNIQUE (subject_kind, subject_key);
-
 CREATE INDEX conversations_awaiting_idx ON public.conversations USING btree (awaiting, updated_at) WHERE (awaiting IS NOT NULL);
+
+CREATE UNIQUE INDEX conversations_build_key ON public.conversations USING btree (build_id) WHERE (edit_submission_id IS NULL);
+
+ALTER TABLE ONLY public.conversations
+    ADD CONSTRAINT conversations_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY public.conversations
+    ADD CONSTRAINT conversations_edit_submission_id_fkey FOREIGN KEY (edit_submission_id) REFERENCES public.build_submissions(id) ON DELETE CASCADE;
 

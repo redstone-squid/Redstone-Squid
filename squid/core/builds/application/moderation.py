@@ -129,7 +129,7 @@ class BuildModeration:
                 await uow.moderation.copy_credits(pair.keep, pair.duplicate)
                 await uow.builds.reject(pair.duplicate)
             await uow.conversations.append(
-                Subject.build(pair.duplicate.id),
+                Subject(pair.duplicate.id),
                 NewEntry(
                     kind=EntryKind.EVENT,
                     event=EventKind.REJECTED,

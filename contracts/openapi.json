@@ -66124,7 +66124,7 @@
         ],
         "title": "ConversationPost"
       },
-      "ConversationState": {
+      "ConversationTimeline": {
         "properties": {
           "awaiting": {
             "oneOf": [
@@ -66135,26 +66135,6 @@
                 "type": "null"
               }
             ]
-          },
-          "decision": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/EventKind"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [],
-        "title": "ConversationState"
-      },
-      "ConversationTimeline": {
-        "properties": {
-          "state": {
-            "$ref": "#/components/schemas/ConversationState"
           },
           "entries": {
             "items": {
@@ -66173,8 +66153,8 @@
         },
         "type": "object",
         "required": [
-          "entries",
-          "state"
+          "awaiting",
+          "entries"
         ],
         "title": "ConversationTimeline"
       },

@@ -186,7 +186,7 @@ async def test_taking_a_build_down_rejects_it_and_closes_its_reports(
     }
     async with factory() as uow:
         stored = await uow.builds.get(build.id)
-        timeline = await uow.conversations.timeline(Subject.build(build.id), staff=False)
+        timeline = await uow.conversations.timeline(Subject(build.id), staff=False)
     assert stored is not None
     assert stored.submission_status is BuildStatus.REJECTED
     [entry] = timeline.entries

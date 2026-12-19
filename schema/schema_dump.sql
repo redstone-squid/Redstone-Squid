@@ -3679,7 +3679,10 @@ CREATE TABLE public.conversation_entries (
 -- Name: TABLE conversation_entries; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.conversation_entries IS 'A message, staff note or review event, never changed once written.';
+COMMENT ON TABLE public.conversation_entries IS 'A message, staff note or review event.
+
+Messages and events never change. A note typed in the case forum follows its Discord message
+when that is edited or deleted.';
 
 
 --
@@ -3741,15 +3744,12 @@ COMMENT ON TABLE public.conversation_threads IS 'The case forum post that mirror
 
 CREATE TABLE public.conversations (
     id bigint NOT NULL,
-    subject_kind text NOT NULL,
-    subject_key text NOT NULL,
     awaiting text,
-    decision text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT conversations_awaiting_check CHECK ((awaiting = ANY (ARRAY['staff'::text, 'author'::text]))),
-    CONSTRAINT conversations_decision_check CHECK ((decision = ANY (ARRAY['approved'::text, 'rejected'::text, 'changes_requested'::text]))),
-    CONSTRAINT conversations_subject_kind_check CHECK ((subject_kind = ANY (ARRAY['build'::text, 'build_edit'::text])))
+    build_id bigint NOT NULL,
+    edit_submission_id uuid,
+    CONSTRAINT conversations_awaiting_check CHECK ((awaiting = ANY (ARRAY['staff'::text, 'author'::text])))
 );
 
 
@@ -3757,14 +3757,14 @@ CREATE TABLE public.conversations (
 -- Name: TABLE conversations; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.conversations IS 'One review subject''s timeline, with who it waits on.';
+COMMENT ON TABLE public.conversations IS 'A build''s own review, or one proposed edit to it, with who it waits on.';
 
 
 --
--- Name: COLUMN conversations.decision; Type: COMMENT; Schema: public; Owner: -
+-- Name: COLUMN conversations.edit_submission_id; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.conversations.decision IS 'The staff decision in force; None while staff have not decided.';
+COMMENT ON COLUMN public.conversations.edit_submission_id IS 'The proposed edit; None for the build''s own review.';
 
 
 --
@@ -8736,19 +8736,19 @@ ALTER TABLE ONLY public.conversation_threads
 
 
 --
+-- Name: conversations conversations_edit_submission_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conversations
+    ADD CONSTRAINT conversations_edit_submission_id_key UNIQUE (edit_submission_id);
+
+
+--
 -- Name: conversations conversations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.conversations
     ADD CONSTRAINT conversations_pkey PRIMARY KEY (id);
-
-
---
--- Name: conversations conversations_subject_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.conversations
-    ADD CONSTRAINT conversations_subject_key UNIQUE (subject_kind, subject_key);
 
 
 --
@@ -10515,6 +10515,13 @@ CREATE INDEX conversation_entries_conversation_idx ON public.conversation_entrie
 --
 
 CREATE INDEX conversations_awaiting_idx ON public.conversations USING btree (awaiting, updated_at) WHERE (awaiting IS NOT NULL);
+
+
+--
+-- Name: conversations_build_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX conversations_build_key ON public.conversations USING btree (build_id) WHERE (edit_submission_id IS NULL);
 
 
 --
@@ -13113,6 +13120,22 @@ ALTER TABLE ONLY public.conversation_entries
 
 ALTER TABLE ONLY public.conversation_threads
     ADD CONSTRAINT conversation_threads_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.conversations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conversations conversations_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conversations
+    ADD CONSTRAINT conversations_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conversations conversations_edit_submission_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conversations
+    ADD CONSTRAINT conversations_edit_submission_id_fkey FOREIGN KEY (edit_submission_id) REFERENCES public.build_submissions(id) ON DELETE CASCADE;
 
 
 --

@@ -11,25 +11,15 @@ from squid.core.builds.history import HistoryActor
 from squid.core.conversations.reasons import ReasonChoice
 
 
-class SubjectKind(StrEnum):
-    BUILD = "build"
-    """A build's own review: its submission, any requested changes, and a later take-down."""
-    BUILD_EDIT = "build_edit"
-    """One proposed edit, keyed by its submission."""
-
-
 @dataclass(frozen=True, slots=True)
 class Subject:
-    kind: SubjectKind
-    key: str
+    """What a conversation is about: a build's own review, or one proposed edit to it.
 
-    @classmethod
-    def build(cls, build_id: int) -> Subject:
-        return cls(SubjectKind.BUILD, str(build_id))
+    A build's own review covers its submission, any requested changes and a later take-down.
+    """
 
-    @classmethod
-    def edit(cls, submission_id: UUID) -> Subject:
-        return cls(SubjectKind.BUILD_EDIT, str(submission_id))
+    build_id: int
+    edit_submission_id: UUID | None = None
 
 
 class EntryKind(StrEnum):
@@ -56,34 +46,6 @@ class Awaiting(StrEnum):
     AUTHOR = "author"
 
 
-@dataclass(frozen=True, slots=True)
-class ConversationState:
-    """Who must write or act next, and the staff decision in force.
-
-    Nobody is awaited once a case is approved or rejected, until someone writes again.
-    """
-
-    awaiting: Awaiting | None = None
-    decision: EventKind | None = None
-    """`APPROVED`, `REJECTED` or `CHANGES_REQUESTED`; None while staff have not decided."""
-
-    def after(self, kind: EntryKind, *, event: EventKind | None = None, from_staff: bool = False) -> ConversationState:
-        match kind, event:
-            case EntryKind.NOTE, _:
-                return self
-            case EntryKind.MESSAGE, _:
-                if not from_staff:
-                    return ConversationState(Awaiting.STAFF, self.decision)
-                closed = self.decision in (EventKind.APPROVED, EventKind.REJECTED)
-                return ConversationState(None if closed else Awaiting.AUTHOR, self.decision)
-            case _, EventKind.APPROVED | EventKind.REJECTED:
-                return ConversationState(None, event)
-            case _, EventKind.CHANGES_REQUESTED:
-                return ConversationState(Awaiting.AUTHOR, event)
-            case _:
-                return ConversationState(Awaiting.STAFF)
-
-
 MESSAGE_LIMIT = 2000
 """Characters in a message, as many as one Discord message holds."""
 UNANSWERED_LIMIT = 5
@@ -101,6 +63,25 @@ class NewEntry:
     body: str | None = None
     reasons: tuple[ReasonChoice, ...] = ()
     revision: int | None = None
+
+    def awaiting_after(self, current: Awaiting | None, *, settled: bool) -> Awaiting | None:
+        """Who must write next once this entry is added.
+
+        `settled` says the submission is decided or withdrawn, so a staff message expects no answer.
+        """
+        match self.kind, self.event:
+            case EntryKind.NOTE, _:
+                return current
+            case EntryKind.MESSAGE, _:
+                if not self.from_staff:
+                    return Awaiting.STAFF
+                return None if settled else Awaiting.AUTHOR
+            case _, EventKind.APPROVED | EventKind.REJECTED:
+                return None
+            case _, EventKind.CHANGES_REQUESTED:
+                return Awaiting.AUTHOR
+            case _:
+                return Awaiting.STAFF
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,7 +137,8 @@ class TimelineEntry:
 
 @dataclass(frozen=True, slots=True)
 class ConversationTimeline:
-    state: ConversationState
+    awaiting: Awaiting | None
+    """Who must write next; None once the case is settled and nobody has written since."""
     entries: tuple[TimelineEntry, ...]
     notes: bool = False
     """Whether the viewer reads and writes staff notes."""
@@ -172,7 +154,7 @@ class ForumItem:
     conversation_id: int
     thread_id: int | None
     """None until the bot opens the conversation's post."""
-    state: ConversationState
+    awaiting: Awaiting | None
     entry: TimelineEntry
 
 

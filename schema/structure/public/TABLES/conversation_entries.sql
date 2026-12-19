@@ -17,7 +17,10 @@ CREATE TABLE public.conversation_entries (
     CONSTRAINT conversation_entries_signature_check CHECK (((NOT signed_as_staff) OR from_staff))
 );
 
-COMMENT ON TABLE public.conversation_entries IS 'A message, staff note or review event, never changed once written.';
+COMMENT ON TABLE public.conversation_entries IS 'A message, staff note or review event.
+
+Messages and events never change. A note typed in the case forum follows its Discord message
+when that is edited or deleted.';
 
 COMMENT ON COLUMN public.conversation_entries.author_account_id IS 'None when Squid wrote the entry itself.';
 

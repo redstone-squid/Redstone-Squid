@@ -39,6 +39,8 @@ class ConversationRepository(Protocol):
 
     async def changes_requested(self, subject: Subject) -> bool: ...
 
+    async def awaits_resubmission(self, subject: Subject) -> bool: ...
+
     async def requested_changes(self, subject: Subject, *, staff: bool) -> TimelineEntry | None: ...
 
     async def unanswered_changes(self, *, before: Instant, limit: int) -> tuple[Subject, ...]: ...
@@ -191,13 +193,14 @@ class Conversations:
     async def note_resubmission(self, build_id: int, revision: int) -> None:
         """Hand a build back to staff when its author edits it after staff asked for changes.
 
-        Any edit to a pending build requests review again, so the conversation only moves while
-        changes are requested. A repeated delivery finds them already resubmitted and does nothing.
+        Any edit to a pending build requests review again, so the conversation only moves when
+        staff's latest event asked for changes. By then the submission is already back in review.
+        A repeated delivery finds the resubmission recorded and does nothing.
         """
         self._actor.require_worker()
-        subject = Subject.build(build_id)
+        subject = Subject(build_id)
         async with self._uow_factory() as uow:
-            if not await uow.conversations.changes_requested(subject):
+            if not await uow.conversations.awaits_resubmission(subject):
                 return
             await uow.conversations.append(
                 subject, NewEntry(kind=EntryKind.EVENT, event=EventKind.RESUBMITTED, revision=revision)

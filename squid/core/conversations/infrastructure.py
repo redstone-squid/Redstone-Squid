@@ -3,8 +3,19 @@
 from collections.abc import Callable, Sequence
 from uuid import UUID
 
-from sqlalchemy import BigInteger, Select, and_, case, cast, delete, exists, func, or_, select, union, update
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    SQLColumnExpression,
+    and_,
+    delete,
+    exists,
+    func,
+    or_,
+    select,
+    union,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
@@ -18,7 +29,6 @@ from squid.core.conversations.domain import (
     Awaiting,
     Case,
     ConversationEntryAdded,
-    ConversationState,
     ConversationTimeline,
     EntryKind,
     EventKind,
@@ -26,7 +36,6 @@ from squid.core.conversations.domain import (
     ForumMessage,
     NewEntry,
     Subject,
-    SubjectKind,
     TimelineEntry,
     WaitingCase,
 )
@@ -75,6 +84,34 @@ async def _build_submission(session: AsyncSession, build_id: int) -> UUID | None
     )
 
 
+def _submission_of(
+    build_id: SQLColumnExpression[int], edit_submission_id: SQLColumnExpression[UUID | None]
+) -> ColumnElement[bool]:
+    """Join a conversation to its submission: the proposed edit, or the one that created the build.
+
+    Builds imported without a submitter have no submission, so their conversations join nothing.
+    """
+    return and_(
+        BuildSubmission.build_id == build_id,
+        or_(
+            BuildSubmission.id == edit_submission_id,
+            and_(edit_submission_id.is_(None), BuildSubmission.edit_vote_id.is_(None)),
+        ),
+    )
+
+
+_SUBMISSION = _submission_of(Conversation.build_id, Conversation.edit_submission_id)
+_OPEN = (SubmissionStatus.PENDING, SubmissionStatus.CHANGES_REQUESTED)
+
+
+async def _create(session: AsyncSession, subject: Subject) -> None:
+    await session.execute(
+        insert(Conversation)
+        .values(build_id=subject.build_id, edit_submission_id=subject.edit_submission_id)
+        .on_conflict_do_nothing()
+    )
+
+
 class PostgresConversations:
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
@@ -85,21 +122,16 @@ class PostgresConversations:
         `forum_message` records an entry typed in the case forum as already posted there.
         """
         session = self._active_session()
-        await session.execute(
-            insert(Conversation)
-            .values(subject_kind=subject.kind, subject_key=subject.key)
-            .on_conflict_do_nothing(constraint="conversations_subject_key")
-        )
-        conversation = await session.scalar(
-            select(Conversation)
-            .where(Conversation.subject_kind == subject.kind, Conversation.subject_key == subject.key)
-            .with_for_update()
-        )
-        assert conversation is not None
-        state = ConversationState(conversation.awaiting, conversation.decision).after(
-            entry.kind, event=entry.event, from_staff=entry.from_staff
-        )
-        conversation.awaiting, conversation.decision = state.awaiting, state.decision
+        await _create(session, subject)
+        conversation, status = (
+            await session.execute(
+                select(Conversation, BuildSubmission.decision)
+                .outerjoin(BuildSubmission, _SUBMISSION)
+                .where(Conversation.about(subject))
+                .with_for_update(of=Conversation)
+            )
+        ).one()
+        conversation.awaiting = entry.awaiting_after(conversation.awaiting, settled=status not in _OPEN)
         conversation.updated_at = Instant.now()
         row = ConversationEntry(
             conversation_id=conversation.id,
@@ -127,29 +159,20 @@ class PostgresConversations:
     async def timeline(self, subject: Subject, *, staff: bool) -> ConversationTimeline:
         """Read every entry oldest first. Participants see no notes, nor who signed as Staff."""
         session = self._active_session()
-        conversation = await session.scalar(
-            select(Conversation).where(
-                Conversation.subject_kind == subject.kind, Conversation.subject_key == subject.key
-            )
-        )
+        conversation = await session.scalar(select(Conversation).where(Conversation.about(subject)))
         if conversation is None:
-            return ConversationTimeline(ConversationState(), ())
+            return ConversationTimeline(None, ())
         query = select(ConversationEntry).where(ConversationEntry.conversation_id == conversation.id)
         if not staff:
             query = query.where(ConversationEntry.kind != EntryKind.NOTE)
         rows = (await session.scalars(query.order_by(ConversationEntry.id))).all()
-        return ConversationTimeline(
-            ConversationState(conversation.awaiting, conversation.decision),
-            await _timeline_entries(session, rows, staff=staff),
-        )
+        return ConversationTimeline(conversation.awaiting, await _timeline_entries(session, rows, staff=staff))
 
     async def unanswered(self, subject: Subject) -> int:
         """Lock the conversation and count participant messages since staff last wrote."""
         session = self._active_session()
         conversation_id = await session.scalar(
-            select(Conversation.id)
-            .where(Conversation.subject_kind == subject.kind, Conversation.subject_key == subject.key)
-            .with_for_update()
+            select(Conversation.id).where(Conversation.about(subject)).with_for_update()
         )
         if conversation_id is None:
             return 0
@@ -170,11 +193,7 @@ class PostgresConversations:
         return await self._active_session().scalar(
             select(ConversationEntry)
             .join(Conversation, Conversation.id == ConversationEntry.conversation_id)
-            .where(
-                Conversation.subject_kind == subject.kind,
-                Conversation.subject_key == subject.key,
-                ConversationEntry.kind == EntryKind.EVENT,
-            )
+            .where(Conversation.about(subject), ConversationEntry.kind == EntryKind.EVENT)
             .order_by(ConversationEntry.id.desc())
             .limit(1)
         )
@@ -185,8 +204,8 @@ class PostgresConversations:
         waits = (
             select(
                 Conversation.id,
-                Conversation.subject_kind,
-                Conversation.subject_key,
+                Conversation.build_id,
+                Conversation.edit_submission_id,
                 func.max(ConversationEntry.created_at).label("since"),
             )
             .join(ConversationEntry, ConversationEntry.conversation_id == Conversation.id)
@@ -194,21 +213,16 @@ class PostgresConversations:
             .group_by(Conversation.id)
             .subquery()
         )
-        # CASE casts only the key of its own kind, so a build ID is never read as a UUID.
-        build = waits.c.subject_kind == SubjectKind.BUILD
         submission = (
-            select(waits.c.id, waits.c.since, BuildSubmission.id, BuildSubmission.build_id, ~build)
-            .select_from(waits)
-            .join(
-                BuildSubmission,
-                or_(
-                    and_(
-                        BuildSubmission.build_id == case((build, cast(waits.c.subject_key, BigInteger))),
-                        BuildSubmission.edit_vote_id.is_(None),
-                    ),
-                    BuildSubmission.id == case((~build, cast(waits.c.subject_key, PG_UUID(as_uuid=True)))),
-                ),
+            select(
+                waits.c.id,
+                waits.c.since,
+                BuildSubmission.id,
+                BuildSubmission.build_id,
+                waits.c.edit_submission_id.is_not(None),
             )
+            .select_from(waits)
+            .join(BuildSubmission, _submission_of(waits.c.build_id, waits.c.edit_submission_id))
         )
         total = await session.scalar(select(func.count()).select_from(submission.subquery()))
         page = await KeysetOrder("cases_waiting", waits.c.since, waits.c.id, descending=False).page(
@@ -220,33 +234,40 @@ class PostgresConversations:
         return Page(items, page.total, page.next, page.prev)
 
     async def unanswered_changes(self, *, before: Instant, limit: int) -> tuple[Subject, ...]:
-        """Cases whose requested changes nobody has answered since `before`, oldest first.
+        """Cases sent back for changes where staff had the last word before `before`, oldest first.
 
-        Any message or event restarts the wait, so a staff reply also gives the author more time.
+        The wait runs only while the case waits on its author, so an author's question never
+        times out their own case. Notes do not count as staff's word.
         """
         session = self._active_session()
         last = func.max(ConversationEntry.created_at)
         rows = await session.execute(
-            select(Conversation.subject_kind, Conversation.subject_key)
+            select(Conversation.build_id, Conversation.edit_submission_id)
+            .join(BuildSubmission, _SUBMISSION)
             .join(ConversationEntry, ConversationEntry.conversation_id == Conversation.id)
             .where(
-                Conversation.decision == EventKind.CHANGES_REQUESTED,
+                Conversation.awaiting == Awaiting.AUTHOR,
+                BuildSubmission.decision == SubmissionStatus.CHANGES_REQUESTED,
                 ConversationEntry.kind != EntryKind.NOTE,
             )
-            .group_by(Conversation.id, Conversation.subject_kind, Conversation.subject_key)
+            .group_by(Conversation.id)
             .having(last < before)
             .order_by(last)
             .limit(limit)
         )
-        return tuple(Subject(kind, key) for kind, key in rows)
+        return tuple(Subject(build_id, edit) for build_id, edit in rows)
 
     async def changes_requested(self, subject: Subject) -> bool:
+        """Whether the subject's submission is waiting on its author for changes."""
         decision = await self._active_session().scalar(
-            select(Conversation.decision).where(
-                Conversation.subject_kind == subject.kind, Conversation.subject_key == subject.key
-            )
+            select(BuildSubmission.decision).join(Conversation, _SUBMISSION).where(Conversation.about(subject))
         )
-        return decision is EventKind.CHANGES_REQUESTED
+        return decision == SubmissionStatus.CHANGES_REQUESTED
+
+    async def awaits_resubmission(self, subject: Subject) -> bool:
+        """Whether staff's latest event asked for changes, so the author's next revision answers it."""
+        latest = await self.latest_event(subject)
+        return latest is not None and latest.event is EventKind.CHANGES_REQUESTED
 
     async def requested_changes(self, subject: Subject, *, staff: bool) -> TimelineEntry | None:
         """The latest request for changes, while it is the decision in force."""
@@ -254,10 +275,10 @@ class PostgresConversations:
         row = await session.scalar(
             select(ConversationEntry)
             .join(Conversation, Conversation.id == ConversationEntry.conversation_id)
+            .join(BuildSubmission, _SUBMISSION)
             .where(
-                Conversation.subject_kind == subject.kind,
-                Conversation.subject_key == subject.key,
-                Conversation.decision == EventKind.CHANGES_REQUESTED,
+                Conversation.about(subject),
+                BuildSubmission.decision == SubmissionStatus.CHANGES_REQUESTED,
                 ConversationEntry.event == EventKind.CHANGES_REQUESTED,
             )
             .order_by(ConversationEntry.id.desc())
@@ -266,23 +287,19 @@ class PostgresConversations:
         return None if row is None else (await _timeline_entries(session, [row], staff=staff))[0]
 
     async def entry(self, entry_id: int) -> tuple[Case, ConversationEntry] | None:
-        """An entry and the case it belongs to; None once its submission is gone."""
-        session = self._active_session()
+        """An entry and the case it belongs to; None when the build has no submission."""
         found = (
-            await session.execute(
-                select(Conversation.subject_kind, Conversation.subject_key, ConversationEntry)
-                .join(ConversationEntry, ConversationEntry.conversation_id == Conversation.id)
+            await self._active_session().execute(
+                select(BuildSubmission.id, ConversationEntry)
+                .join(Conversation, Conversation.id == ConversationEntry.conversation_id)
+                .join(BuildSubmission, _SUBMISSION)
                 .where(ConversationEntry.id == entry_id)
             )
         ).one_or_none()
         if found is None:
             return None
-        kind, key, row = found
-        if kind == SubjectKind.BUILD_EDIT:
-            submission_id = UUID(key)
-        else:
-            submission_id = await _build_submission(session, int(key))
-        case = None if submission_id is None else await self.case(submission_id)
+        submission_id, row = found
+        case = await self.case(submission_id)
         return None if case is None else (case, row)
 
     async def sent_back_edit(self, build_id: int, account_id: int) -> Case | None:
@@ -326,7 +343,7 @@ class PostgresConversations:
             select(credited.c.account_id).where(credited.c.role == CreditRole.CREATOR.value)
         )
         participants = {row.submitter_account_id, row.build_submitter, *creators.all()} - {None}
-        subject = Subject.build(row.build_id) if row.edit_vote_id is None else Subject.edit(submission_id)
+        subject = Subject(row.build_id, None if row.edit_vote_id is None else submission_id)
         return Case(subject, submission_id, row.build_id, frozenset(participants))
 
 
@@ -342,8 +359,9 @@ class PostgresCaseForum:
         session = self._active_session()
         rows = (
             await session.execute(
-                select(ConversationEntry, Conversation, ConversationThread.thread_id)
+                select(ConversationEntry, Conversation, ConversationThread.thread_id, BuildSubmission.id)
                 .join(Conversation, Conversation.id == ConversationEntry.conversation_id)
+                .join(BuildSubmission, _SUBMISSION)
                 .outerjoin(ConversationThread, ConversationThread.conversation_id == Conversation.id)
                 .where(
                     ConversationEntry.created_at >= since,
@@ -353,29 +371,21 @@ class PostgresCaseForum:
                 .limit(limit)
             )
         ).all()
-        entries = await _timeline_entries(session, [entry for entry, _, _ in rows], staff=True)
+        entries = await _timeline_entries(session, [entry for entry, *_ in rows], staff=True)
+        cases: dict[UUID, Case | None] = {}
         items = []
-        for (_, conversation, thread_id), entry in zip(rows, entries, strict=True):
-            found = await self._conversations.entry(entry.id)
-            if found is None:
-                continue
-            state = ConversationState(conversation.awaiting, conversation.decision)
-            items.append(ForumItem(found[0], conversation.id, thread_id, state, entry))
+        for (_, conversation, thread_id, submission_id), entry in zip(rows, entries, strict=True):
+            if submission_id not in cases:
+                cases[submission_id] = await self._conversations.case(submission_id)
+            if (case := cases[submission_id]) is not None:
+                items.append(ForumItem(case, conversation.id, thread_id, conversation.awaiting, entry))
         return tuple(items)
 
     async def open(self, subject: Subject) -> tuple[int, int | None]:
         """The conversation's ID, creating it empty if needed, and its post's thread if it has one."""
         session = self._active_session()
-        await session.execute(
-            insert(Conversation)
-            .values(subject_kind=subject.kind, subject_key=subject.key)
-            .on_conflict_do_nothing(constraint="conversations_subject_key")
-        )
-        conversation_id = await session.scalar(
-            select(Conversation.id).where(
-                Conversation.subject_kind == subject.kind, Conversation.subject_key == subject.key
-            )
-        )
+        await _create(session, subject)
+        conversation_id = await session.scalar(select(Conversation.id).where(Conversation.about(subject)))
         assert conversation_id is not None
         thread_id = await session.scalar(
             select(ConversationThread.thread_id).where(ConversationThread.conversation_id == conversation_id)
@@ -459,20 +469,12 @@ class PostgresCaseForum:
 
     async def submission_for_thread(self, thread_id: int) -> UUID | None:
         """The submission whose conversation a forum post mirrors."""
-        session = self._active_session()
-        row = (
-            await session.execute(
-                select(Conversation.subject_kind, Conversation.subject_key)
-                .join(ConversationThread, ConversationThread.conversation_id == Conversation.id)
-                .where(ConversationThread.thread_id == thread_id)
-            )
-        ).one_or_none()
-        if row is None:
-            return None
-        kind, key = row
-        if kind == SubjectKind.BUILD_EDIT:
-            return UUID(key)
-        return await _build_submission(session, int(key))
+        return await self._active_session().scalar(
+            select(BuildSubmission.id)
+            .join(Conversation, _SUBMISSION)
+            .join(ConversationThread, ConversationThread.conversation_id == Conversation.id)
+            .where(ConversationThread.thread_id == thread_id)
+        )
 
     async def staff_candidates(self) -> dict[int, int]:
         """Accounts granted anything outside a guild, by account ID, with their newest Discord ID.

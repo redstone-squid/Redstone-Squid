@@ -4,19 +4,19 @@ Staff and a submission's maintainers talk about it in one conversation, on Disco
 website. Staff approve, reject or request changes, and every decision gives its reasons. The
 conversation lives in core. Discord threads, DMs and web pages show it.
 
-The first version covers build submissions and edit reviews. The schema keys conversations by
-any [review queue](../../squid/core/review_queues.py) subject, so reports, credit claims and
-the other queues can join later without a migration.
+The first version covers build submissions and edit reviews. Other
+[review queues](../../squid/core/review_queues.py), such as reports and credit claims, can
+join later.
 
 ## Model
 
 [squid/core/conversations](../../squid/core/conversations) holds the core.
 
-- `conversations`: one per subject. A build's own review is keyed by the build, so its
-  submission, requested changes and a later take-down share one timeline. A proposed edit is
-  keyed by its submission. `awaiting` says whether staff or the author must write next, which
-  orders the staff queue. `decision` is the staff decision in force: approved, rejected or
-  changes requested.
+- `conversations`: one per build's own review, and one per proposed edit, which also names
+  the edit's submission. A build's submission, requested changes and a later take-down share
+  one timeline. `awaiting` says whether staff or the author must write next, which orders the
+  staff queue. Whether changes are requested is the submission's status, not the
+  conversation's.
 - `conversation_entries`: append-only. A `message` is read by everyone in the conversation, a
   `note` by staff only, and an `event` records a decision, a resubmission or a reopening,
   with its reasons.
@@ -109,9 +109,10 @@ reopens. Submitting that draft, or any new edit of theirs to the build, moves th
 submission to a new vote and records `resubmitted`. The submission page offers its author
 **Make changes**, and the edit form shows the reasons for either kind.
 
-After `changes_response_days` (30 by default) with no message or event in the conversation,
-an hourly worker job rejects the build or edit with the reason `no_response`. Resubmitting
-stops the timer; any reply, from the author or staff, restarts it.
+After `changes_response_days` (30 by default) waiting on the author since staff's last
+message or event, an hourly worker job rejects the build or edit with the reason
+`no_response`. The timer runs only while the author owes the reply: their message or a
+resubmission stops it, and staff's next message starts it again.
 
 ## Reasons
 

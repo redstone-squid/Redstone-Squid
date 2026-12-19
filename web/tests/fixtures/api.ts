@@ -1673,7 +1673,7 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
           { code: "other", uses: ["reject", "request_changes", "take_down"], fields: false },
         ],
         conversation: {
-          state: { awaiting: null, decision: null },
+          awaiting: null,
           entries: [],
           notes: true,
           as_staff: true,

@@ -24,7 +24,6 @@ from squid.core.actors import ActingContext
 from squid.core.conversations.domain import (
     Awaiting,
     Case,
-    ConversationState,
     EntryKind,
     EventKind,
     ForumItem,
@@ -187,7 +186,7 @@ class CaseCog(Cog):
             nonce=item.entry.id,
         )
         await application.case_forum.delivered(item.entry.id, message.id)
-        await self._tag(forum, thread, item.state)
+        await self._tag(forum, thread, item.awaiting)
         return thread.id
 
     async def open_post(
@@ -248,8 +247,8 @@ class CaseCog(Cog):
             return other
         return created.thread
 
-    async def _tag(self, forum: discord.ForumChannel, thread: discord.Thread, state: ConversationState) -> None:
-        name = _plain(_TAGS[state.awaiting])
+    async def _tag(self, forum: discord.ForumChannel, thread: discord.Thread, awaiting: Awaiting | None) -> None:
+        name = _plain(_TAGS[awaiting])
         tag = discord.utils.get(forum.available_tags, name=name)
         try:
             if tag is None:

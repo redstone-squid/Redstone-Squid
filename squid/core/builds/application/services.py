@@ -403,7 +403,7 @@ class BuildService:
                 return build
             await (uow.builds.approve(build) if approving else uow.builds.reject(build))
             await uow.conversations.append(
-                Subject.build(build_id),
+                Subject(build_id),
                 NewEntry(
                     kind=EntryKind.EVENT,
                     event=EventKind.APPROVED if approving else EventKind.REJECTED,

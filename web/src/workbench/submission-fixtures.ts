@@ -100,7 +100,7 @@ export function submissionScenarios() {
             { id: "description", label: m.submissionFieldDescription() },
           ],
           conversation: {
-            state: { awaiting: "staff", decision: "changes_requested" },
+            awaiting: "staff",
             notes: true,
             as_staff: true,
             entries: [
@@ -184,7 +184,7 @@ export function submissionScenarios() {
         { status: "rejected" },
         {
           conversation: {
-            state: { awaiting: null, decision: "rejected" },
+            awaiting: null,
             entries: [
               {
                 id: 1,
