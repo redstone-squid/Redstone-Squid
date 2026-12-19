@@ -41,6 +41,7 @@ from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.models import PermissionGrant, PermissionRoleAssignment
 from squid.core.persistence.paging import KeysetOrder
+from squid.core.submissions.application.reviews import SubmissionStatus
 from squid.core.submissions.models.reviews import BuildSubmission
 
 
@@ -218,27 +219,26 @@ class PostgresConversations:
         )
         return Page(items, page.total, page.next, page.prev)
 
-    async def unanswered_changes(self, *, before: Instant, limit: int) -> tuple[int, ...]:
-        """Builds whose requested changes nobody has answered since `before`, oldest first.
+    async def unanswered_changes(self, *, before: Instant, limit: int) -> tuple[Subject, ...]:
+        """Cases whose requested changes nobody has answered since `before`, oldest first.
 
         Any message or event restarts the wait, so a staff reply also gives the author more time.
         """
         session = self._active_session()
         last = func.max(ConversationEntry.created_at)
-        rows = await session.scalars(
-            select(Conversation.subject_key)
+        rows = await session.execute(
+            select(Conversation.subject_kind, Conversation.subject_key)
             .join(ConversationEntry, ConversationEntry.conversation_id == Conversation.id)
             .where(
-                Conversation.subject_kind == SubjectKind.BUILD,
                 Conversation.decision == EventKind.CHANGES_REQUESTED,
                 ConversationEntry.kind != EntryKind.NOTE,
             )
-            .group_by(Conversation.id, Conversation.subject_key)
+            .group_by(Conversation.id, Conversation.subject_kind, Conversation.subject_key)
             .having(last < before)
             .order_by(last)
             .limit(limit)
         )
-        return tuple(int(key) for key in rows)
+        return tuple(Subject(kind, key) for kind, key in rows)
 
     async def changes_requested(self, subject: Subject) -> bool:
         decision = await self._active_session().scalar(
@@ -284,6 +284,21 @@ class PostgresConversations:
             submission_id = await _build_submission(session, int(key))
         case = None if submission_id is None else await self.case(submission_id)
         return None if case is None else (case, row)
+
+    async def sent_back_edit(self, build_id: int, account_id: int) -> Case | None:
+        """The newest edit `account_id` proposed to `build_id` that staff sent back for changes."""
+        submission_id = await self._active_session().scalar(
+            select(BuildSubmission.id)
+            .where(
+                BuildSubmission.build_id == build_id,
+                BuildSubmission.submitter_account_id == account_id,
+                BuildSubmission.edit_vote_id.is_not(None),
+                BuildSubmission.decision == SubmissionStatus.CHANGES_REQUESTED,
+            )
+            .order_by(BuildSubmission.submitted_at.desc())
+            .limit(1)
+        )
+        return None if submission_id is None else await self.case(submission_id)
 
     async def build_case(self, build_id: int) -> Case | None:
         """The case of the submission that created `build_id`."""

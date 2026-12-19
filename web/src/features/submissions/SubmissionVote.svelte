@@ -21,8 +21,7 @@
    * the staff decision. Renders nothing for a viewer with no part in the review. The forms post
    * to the current page, which handles them.
    *
-   * Asking for changes and rejecting each open with the reasons that fit them. Only a new
-   * build can be sent back for changes. Reasons that can point at edit-form fields offer them
+   * Asking for changes and rejecting each open with the reasons that fit them. Reasons that can point at edit-form fields offer them
    * under a disclosure as `fields.<code>`; the page keeps only those of chosen reasons.
    */
   type Decision = "request_changes" | "reject";
@@ -48,17 +47,16 @@
   const decisions = $derived(
     detail.can_reject === true
       ? [
-          ...(detail.submission.kind === "new_build"
-            ? [
-                {
-                  value: "request_changes" as const,
-                  summary: m.submissionRequestChanges(),
-                  hint: m.submissionRequestChangesHint(),
-                  submit: m.submissionRequestChangesSubmit(),
-                  reasons: reasonsFor("request_changes"),
-                },
-              ]
-            : []),
+          {
+            value: "request_changes" as const,
+            summary: m.submissionRequestChanges(),
+            hint:
+              detail.submission.kind === "edit"
+                ? m.submissionRequestEditChangesHint()
+                : m.submissionRequestChangesHint(),
+            submit: m.submissionRequestChangesSubmit(),
+            reasons: reasonsFor("request_changes"),
+          },
           {
             value: "reject" as const,
             summary: m.submissionDecideReject(),

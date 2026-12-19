@@ -79,8 +79,9 @@ CROSS_PACKAGE_TRANSACTIONS = {
         "auth.application.ports.WebSessionUnitOfWork",
         ("accounts", "auth"),
     ): "Signing in creates or links the account with its session.",
-    ("builds.application.edits.BuildFieldsUnitOfWork", ("builds", "settings", "voting")): (
-        "An edit that needs a vote reads runtime settings and opens the vote with the edit."
+    ("builds.application.edits.BuildFieldsUnitOfWork", ("builds", "conversations", "settings", "voting")): (
+        "An edit that needs a vote reads runtime settings and opens the vote with the edit; revising an edit "
+        "sent back for changes records the resubmission in its conversation."
     ),
     (
         "builds.application.edits.BuildReviewUnitOfWork",
@@ -142,8 +143,8 @@ CROSS_PACKAGE_TRANSACTIONS = {
     ): "Guild settings include vote emoji and role weights.",
     (
         "submissions.application.build_drafts.BuildDraftUnitOfWork",
-        ("builds", "settings", "submissions", "voting"),
-    ): "Rebasing a draft locks the build it edits.",
+        ("builds", "conversations", "settings", "submissions", "voting"),
+    ): "Rebasing a draft locks the build it edits, and submitting it may revise an edit sent back for changes.",
     (
         "submissions.application.commit.SubmissionCommitUnitOfWork",
         ("builds", "submissions"),

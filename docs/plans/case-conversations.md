@@ -95,17 +95,23 @@ give reasons without fields.
 
 ## Changes requested
 
-A third decision for new builds. Staff give at least one reason. The build stays pending, its
+A third decision, beside approving and rejecting. Staff give at least one reason.
+
+For a new build, the build stays pending, its
 vote closes as cancelled, its submission reads `changes_requested`, and it leaves the pending
 moderation queue. The author fixes the build through the normal edit flow. That edit already
 requests review, which opens a vote on the new revision, and a worker subscription to
 `build.review_requested` records a `resubmitted` event and hands the case back to staff.
 
-Edit reviews are approved or rejected only.
+A proposed edit is revised in place, so its conversation carries on. Its vote closes as
+cancelled, its submission reads `changes_requested`, and the proposer's submitted draft
+reopens. Submitting that draft, or any new edit of theirs to the build, moves the same
+submission to a new vote and records `resubmitted`. The submission page offers its author
+**Make changes**, and the edit form shows the reasons for either kind.
 
 After `changes_response_days` (30 by default) with no message or event in the conversation,
-an hourly worker job rejects the build with the reason `no_response`. An edit resubmits the
-build and stops the timer; any reply, from the author or staff, restarts it.
+an hourly worker job rejects the build or edit with the reason `no_response`. Resubmitting
+stops the timer; any reply, from the author or staff, restarts it.
 
 ## Reasons
 
@@ -139,8 +145,6 @@ missing credits or volume, conflicting measurements and failed attachments.
 4. ~~bot: case forum, Reply forms, and the reject and request-changes forms~~
 5. ~~merges, vote denials and the timeout record their reasons~~
 6. ~~drop `build_submissions.feedback`~~
+7. ~~edits can be sent back for changes and revised in place~~
 
-## Open questions
-
-- Whether an edit review can ask for changes, revising the proposal in place or opening a new
-  review.
+General threads (see above) are the remaining work, deferred until there is demand.

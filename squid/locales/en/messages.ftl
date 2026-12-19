@@ -5402,8 +5402,6 @@ starboard-starboard-thresholds-finite = Starboard thresholds must be finite.
 
 starboard-unknown-role = Deleted role
 
-submission-edit-changes = Approve or reject a proposed edit.
-
 submissions-about-submission = About this submission
 
 submissions-ai-generated-ai = AI-generated or AI-assisted

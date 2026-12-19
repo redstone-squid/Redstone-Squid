@@ -70,12 +70,16 @@ class BuildEditVoteWriter(Protocol):
         fail_threshold: int,
         target: BuildEditVoteTarget,
         submitter_account_id: int,
+        revising: bool = False,
     ) -> int: ...
 
 
 class BuildFieldsUnitOfWork(BuildEditUnitOfWork, SettingsUnitOfWork, Protocol):
     @property
     def votes(self) -> BuildEditVoteWriter: ...
+
+    @property
+    def conversations(self) -> ConversationRepository: ...
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -149,10 +153,14 @@ class BuildFieldsEdit:
             raise AuthorizationError(public_context={"fields": sorted(changed)})
         if decision is BuildEditDecision.REVIEW:
             settings = await uow.settings.runtime(RuntimeSettings())
-            submission_id = uuid4()
+            submitter = draft_owner_id or actor.linked_account_id
+            # An edit staff sent back for changes is revised in place, keeping its conversation.
+            sent_back = await uow.conversations.sent_back_edit(build_id, submitter)
+            revised = None if sent_back is None else sent_back.submission_id
+            submission_id = revised or uuid4()
             vote_id = await uow.votes.create_build_edit_session(
                 author_account_id=actor.linked_account_id,
-                submitter_account_id=draft_owner_id or actor.linked_account_id,
+                submitter_account_id=submitter,
                 pass_threshold=settings.build_vote_pass_threshold,
                 fail_threshold=settings.build_vote_fail_threshold,
                 target=BuildEditVoteTarget(
@@ -164,7 +172,13 @@ class BuildFieldsEdit:
                     public_suggestion=suggestion,
                     submission_id=submission_id,
                 ),
+                revising=revised is not None,
             )
+            if revised is not None:
+                await uow.conversations.append(
+                    Subject.edit(revised),
+                    NewEntry(kind=EntryKind.EVENT, event=EventKind.RESUBMITTED, revision=expected.value),
+                )
             return PreparedBuildEdit(
                 before.values(),
                 before.values(),

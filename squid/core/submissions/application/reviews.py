@@ -7,6 +7,7 @@ from typing import Literal, Protocol
 from uuid import UUID
 
 from pydantic import JsonValue
+from whenever import Instant
 
 from squid.core.builds.domain.models import PublicBuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
@@ -141,6 +142,10 @@ ALL_SUBMISSIONS = SubmissionListFilters()
 class SubmissionReviewRepository(Protocol):
     async def target(self, submission_id: UUID, account_id: int) -> tuple[int, int | None] | None: ...
 
-    async def cancel_pending(self, submission_id: UUID, account_id: int) -> None: ...
+    async def cancel_pending(self, submission_id: UUID, account_id: int) -> SubmissionStatus: ...
 
     async def request_changes(self, build_id: int) -> bool: ...
+
+    async def request_edit_changes(self, submission_id: UUID, now: Instant) -> bool: ...
+
+    async def reject_edit_changes(self, submission_id: UUID) -> int | None: ...

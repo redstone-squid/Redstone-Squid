@@ -41,7 +41,7 @@ class ConversationRepository(Protocol):
 
     async def requested_changes(self, subject: Subject, *, staff: bool) -> TimelineEntry | None: ...
 
-    async def unanswered_changes(self, *, before: Instant, limit: int) -> tuple[int, ...]: ...
+    async def unanswered_changes(self, *, before: Instant, limit: int) -> tuple[Subject, ...]: ...
 
     async def waiting_on_staff(self, selector: PageSelector, page_size: int) -> Page[WaitingCase]: ...
 
@@ -50,6 +50,8 @@ class ConversationRepository(Protocol):
     async def case(self, submission_id: UUID) -> Case | None: ...
 
     async def build_case(self, build_id: int) -> Case | None: ...
+
+    async def sent_back_edit(self, build_id: int, account_id: int) -> Case | None: ...
 
 
 class CaseForumRepository(Protocol):
@@ -117,14 +119,18 @@ class Conversations:
         return replace(timeline, notes=staff, as_staff=staff and not participant)
 
     async def requested_changes(self, build_id: int) -> TimelineEntry | None:
-        """The decision asking for changes to a new build while it stands, so its edit form can
-        show what to fix; None once the author resubmits or staff decide otherwise.
+        """The decision asking for changes while it stands, so the build's edit form can show
+        what to fix: on the caller's own edit to `build_id` if staff sent one back, otherwise on
+        the new build. None once the author resubmits or staff decide otherwise.
 
         Raises:
             NotFoundError: The build has no submission, or the caller can neither take part nor discuss it.
         """
         async with self._uow_factory() as uow:
-            subject, _, staff = await self._access(uow, await uow.conversations.build_case(build_id))
+            account_id = self._actor.linked_account_id
+            edit = None if account_id is None else await uow.conversations.sent_back_edit(build_id, account_id)
+            case = edit or await uow.conversations.build_case(build_id)
+            subject, _, staff = await self._access(uow, case)
             return await uow.conversations.requested_changes(subject, staff=staff)
 
     async def post(

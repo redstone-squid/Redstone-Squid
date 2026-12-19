@@ -404,9 +404,10 @@ async def test_competing_build_edits_and_unrelated_child_write_fence_undo(
         )
 
 
-@pytest.mark.parametrize("decision", ["approve", "reject"])
+@pytest.mark.parametrize("decision", ["approve", "reject", "request_changes"])
 async def test_staff_decide_a_proposed_edit_without_waiting_for_its_vote(
-    migrated_session_factory: async_sessionmaker[AsyncSession], decision: Literal["approve", "reject"]
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+    decision: Literal["approve", "reject", "request_changes"],
 ) -> None:
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     service, executor, owner, build = await setup(migrated_session_factory)
@@ -446,7 +447,7 @@ async def test_staff_decide_a_proposed_edit_without_waiting_for_its_vote(
     pending = await views.submission(submission_id)
     assert (pending.can_approve, pending.can_reject) == (True, True)
     assert pending.changes == (SubmissionChange("dimensions", [None, None, None], [1, 2, 3]),)
-    reasons = [ReasonChoice(code="other")] if decision == "reject" else []
+    reasons = [] if decision == "approve" else [ReasonChoice(code="other")]
     result = await reviews.decide(
         submission_id, current.revision, decision, uuid4(), reasons=reasons, message="Show the reset."
     )
@@ -459,17 +460,43 @@ async def test_staff_decide_a_proposed_edit_without_waiting_for_its_vote(
         assert (result.submission.status, result.submission.decided_revision) == ("approved", updated.revision)
         assert updated.dimensions == (1, 2, 3)
         assert vote.result is VoteSessionResult.APPROVED
-    else:
+    elif decision == "reject":
         assert result.submission.status == "rejected"
         assert updated.revision == current.revision
         assert vote.result is VoteSessionResult.DENIED
+    else:
+        assert result.submission.status == "changes_requested"
+        assert vote.result is VoteSessionResult.CANCELLED
     assert vote.decided_by_staff
     assert (result.can_approve, result.can_reject) == (False, False)
     # The edit's author reads the decision in the edit's own conversation.
-    timeline = await Conversations(factory, permissions, actor=UserActor(account_id=creator.id)).timeline(submission_id)
-    [entry] = timeline.entries
-    event = EventKind.APPROVED if decision == "approve" else EventKind.REJECTED
-    assert (entry.event, entry.body, entry.reasons) == (event, "Show the reset.", tuple(reasons))
+    proposer = Conversations(factory, permissions, actor=UserActor(account_id=creator.id))
+    [entry] = (await proposer.timeline(submission_id)).entries
+    event = {
+        "approve": EventKind.APPROVED,
+        "reject": EventKind.REJECTED,
+        "request_changes": EventKind.CHANGES_REQUESTED,
+    }
+    assert (entry.event, entry.body, entry.reasons) == (event[decision], "Show the reset.", tuple(reasons))
+    if decision == "request_changes":
+        assert await proposer.requested_changes(build.id) == entry
+        # Proposing again revises the same edit under a new vote.
+        revised = await executor(context=ActingContext.direct(UserActor(account_id=creator.id))).execute(
+            EditCommand(
+                BUILD_EDIT,
+                (Revision(build_target(build.id), current.revision),),
+                EditValues.of({"dimensions": [1, 2, 4]}),
+            )
+        )
+        again = await views.submission(submission_id)
+        assert (again.vote_session_id, again.submission.status) == (revised.outcome.review_vote_id, "pending")
+        assert again.changes == (SubmissionChange("dimensions", [None, None, None], [1, 2, 4]),)
+        assert [entry.event for entry in (await proposer.timeline(submission_id)).entries] == [
+            EventKind.CHANGES_REQUESTED,
+            EventKind.RESUBMITTED,
+        ]
+        assert await proposer.requested_changes(build.id) is None
+        return
     with pytest.raises(SubmissionNotPendingError):
         await reviews.decide(submission_id, current.revision, decision, uuid4())
 

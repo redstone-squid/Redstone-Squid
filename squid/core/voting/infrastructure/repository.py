@@ -7,7 +7,7 @@ from itertools import batched
 from typing import Any
 
 from advanced_alchemy.repository import SQLAlchemyAsyncRepository
-from sqlalchemy import BigInteger, Select, Text, delete, func, insert, select
+from sqlalchemy import BigInteger, Select, Text, delete, func, insert, select, update
 from sqlalchemy import cast as cast_sql
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,6 +28,7 @@ from squid.core.posts.models import DiscordPost
 from squid.core.scores import round_score
 from squid.core.settings.infrastructure.repository import ensure_server_settings
 from squid.core.settings.models import ServerSetting
+from squid.core.submissions.application.reviews import SubmissionStatus
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.voting.domain import (
     DEFAULT_VOTE_MENU,
@@ -107,7 +108,13 @@ class PostgresVoteRepository:
         fail_threshold: int,
         target: BuildEditVoteTarget,
         submitter_account_id: int,
+        revising: bool = False,
     ) -> int:
+        """Open a review vote on a proposed edit, with its submission.
+
+        `revising` moves the existing submission `target.submission_id`, which staff sent back
+        for changes, to this vote and back into review.
+        """
         session = self._active_session()
         guild_ids = (
             await session.scalars(
@@ -122,19 +129,37 @@ class PostgresVoteRepository:
             session, author_account_id, VoteKind.BUILD_EDIT, pass_threshold, fail_threshold, menu
         )
         assert target.submission_id is not None
-        submission = BuildSubmission(
-            id=target.submission_id,
-            build_id=target.build_id,
-            submitter_account_id=submitter_account_id,
-            edit_vote_id=session_id,
-            base_revision=target.revision,
-            content={
-                "patch": dict(target.patch),
-                "changes": list(target.changes),
-                **({"comment": target.comment} if target.comment else {}),
-            },
-        )
-        session.add(submission)
+        content: dict[str, object] = {
+            "patch": dict(target.patch),
+            "changes": list(target.changes),
+            **({"comment": target.comment} if target.comment else {}),
+        }
+        if revising:
+            await session.execute(
+                update(BuildSubmission)
+                .where(
+                    BuildSubmission.id == target.submission_id,
+                    BuildSubmission.decision == SubmissionStatus.CHANGES_REQUESTED,
+                )
+                .values(
+                    edit_vote_id=session_id,
+                    base_revision=target.revision,
+                    content=content,
+                    decision=SubmissionStatus.PENDING,
+                )
+            )
+        else:
+            session.add(
+                BuildSubmission(
+                    id=target.submission_id,
+                    build_id=target.build_id,
+                    submitter_account_id=submitter_account_id,
+                    edit_vote_id=session_id,
+                    base_revision=target.revision,
+                    content=content,
+                )
+            )
+            await session.flush()
         await session.execute(
             insert(BuildVoteSession).values(
                 vote_session_id=session_id,
@@ -143,7 +168,7 @@ class PostgresVoteRepository:
                 comment=target.comment,
                 public_suggestion=target.public_suggestion,
                 proposal_revision=target.revision,
-                submission_id=submission.id,
+                submission_id=target.submission_id,
                 proposal_patch=dict(target.patch),
             )
         )

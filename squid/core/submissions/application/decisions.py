@@ -14,19 +14,22 @@ from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.errors import BuildRevisionMismatchError
 from squid.core.conversations.application import ConversationUnitOfWork, message_body
-from squid.core.conversations.domain import EntryKind, EventKind, NewEntry, Subject
+from squid.core.conversations.domain import EntryKind, EventKind, NewEntry, Subject, SubjectKind
 from squid.core.conversations.reasons import ReasonChoice, ReasonUse, check_reasons
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionConflictError
 from squid.core.errors import NotFoundError, ValidationError
-from squid.core.i18n import tr
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_APPROVE,
     BUILD_SUBMISSION_CREATE,
     BUILD_SUBMISSION_REJECT,
 )
-from squid.core.submissions.application.reviews import SubmissionDetail, SubmissionReviewRepository
+from squid.core.submissions.application.reviews import (
+    SubmissionDetail,
+    SubmissionReviewRepository,
+    SubmissionStatus,
+)
 from squid.core.submissions.errors import SubmissionNotPendingError
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.voting.domain import BuildEditVoteTarget, VoteSessionResult, VoteSessionSnapshot
@@ -95,8 +98,9 @@ class SubmissionReviews:
         changes keeps it pending, closes its vote and waits on the author, whose next edit opens a
         new review. An edit's decision closes its review vote with that result regardless of the
         tally; approving also writes the change, exactly as voters saw it, in the same
-        transaction. Edits cannot be sent back for changes. The decision, its reasons and
-        `message` go to the submission's conversation.
+        transaction. Asking for changes to an edit reopens the proposer's draft, and submitting it
+        again revises the same edit under a new vote. The decision, its reasons and `message` go
+        to the submission's conversation.
 
         Raises:
             RevisionConflictError: A new build moved past `revision`.
@@ -106,8 +110,6 @@ class SubmissionReviews:
         """
         detail = await self._views.submission(submission_id)
         if detail.submission.kind == "edit":
-            if decision == "request_changes":
-                raise ValidationError(tr(t"submission-edit-changes = Approve or reject a proposed edit."))
             await self._decide_edit(detail, revision, decision, reasons, message_body(message))
         elif decision == "request_changes":
             await self.request_changes(detail.submission.build_id, revision, reasons, message)
@@ -163,34 +165,40 @@ class SubmissionReviews:
             await uow.commit()
 
     async def reject_unanswered(self, *, before: Instant, limit: int = 50) -> int:
-        """Reject builds whose requested changes went unanswered since `before`; return how many.
+        """Reject builds and edits whose requested changes went unanswered since `before`; return how many.
 
-        Squid records the rejection with the `no_response` reason. A build the author edited in
+        Squid records the rejection with the `no_response` reason. A case the author revised in
         the meantime is back in review and is skipped.
         """
         worker_name = self._actor.require_worker()
         async with self._uow_factory() as uow:
-            build_ids = await uow.conversations.unanswered_changes(before=before, limit=limit)
+            subjects = await uow.conversations.unanswered_changes(before=before, limit=limit)
         rejected = 0
-        for build_id in build_ids:
+        for subject in subjects:
             async with self._uow_factory() as uow:
-                build = await uow.builds.get_for_update(build_id)
-                if (
-                    build is None
-                    or build.submission_status is not BuildStatus.PENDING
-                    or not await uow.conversations.changes_requested(Subject.build(build_id))
-                ):
-                    continue
-                async with uow.builds.editing(actor=worker_name, source="no_response", operation="moderation"):
-                    await uow.builds.reject(build)
+                if subject.kind is SubjectKind.BUILD_EDIT:
+                    revision = await uow.submission_reviews.reject_edit_changes(UUID(subject.key))
+                    if revision is None:
+                        continue
+                else:
+                    build = await uow.builds.get_for_update(int(subject.key))
+                    if (
+                        build is None
+                        or build.submission_status is not BuildStatus.PENDING
+                        or not await uow.conversations.changes_requested(subject)
+                    ):
+                        continue
+                    async with uow.builds.editing(actor=worker_name, source="no_response", operation="moderation"):
+                        await uow.builds.reject(build)
+                    revision = build.revision
                 await uow.conversations.append(
-                    Subject.build(build_id),
+                    subject,
                     NewEntry(
                         kind=EntryKind.EVENT,
                         event=EventKind.REJECTED,
                         from_staff=True,
                         reasons=(ReasonChoice(code="no_response"),),
-                        revision=build.revision,
+                        revision=revision,
                     ),
                 )
                 await uow.commit()
@@ -201,7 +209,7 @@ class SubmissionReviews:
         self,
         detail: SubmissionDetail,
         revision: int,
-        decision: Literal["approve", "reject"],
+        decision: Decision,
         reasons: Sequence[ReasonChoice],
         message: str | None,
     ) -> None:
@@ -215,12 +223,13 @@ class SubmissionReviews:
             build = await uow.builds.get_for_update(build_id)
             if build is None:
                 raise SubmissionNotPendingError
-            if decision == "reject":
-                checked = check_reasons(reasons, ReasonUse.REJECT, message, category=build.category)
-            elif reasons:
-                raise ValidationError
-            else:
+            if decision == "approve":
+                if reasons:
+                    raise ValidationError
                 checked = ()
+            else:
+                use = ReasonUse.REJECT if decision == "reject" else ReasonUse.REQUEST_CHANGES
+                checked = check_reasons(reasons, use, message, category=build.category)
             await uow.votes.lock_id(vote_id)
             vote = await uow.votes.get(vote_id)
             if vote is None or not vote.is_open or not isinstance(vote.target, BuildEditVoteTarget):
@@ -229,6 +238,11 @@ class SubmissionReviews:
                 raise BuildRevisionMismatchError(build_id, expected=revision, current=vote.target.revision)
             if decision == "reject":
                 await uow.votes.decide(vote_id, VoteSessionResult.DENIED)
+            elif decision == "request_changes":
+                # Marked first, so closing the vote does not cancel the submission.
+                if not await uow.submission_reviews.request_edit_changes(detail.submission.id, Instant.now()):
+                    raise SubmissionNotPendingError
+                await uow.votes.decide(vote_id, VoteSessionResult.CANCELLED)
             else:
                 # Closed first, so the worker that applies approved votes finds the build
                 # already moved and leaves it alone.
@@ -241,7 +255,11 @@ class SubmissionReviews:
                 Subject.edit(detail.submission.id),
                 NewEntry(
                     kind=EntryKind.EVENT,
-                    event=EventKind.APPROVED if decision == "approve" else EventKind.REJECTED,
+                    event={
+                        "approve": EventKind.APPROVED,
+                        "reject": EventKind.REJECTED,
+                        "request_changes": EventKind.CHANGES_REQUESTED,
+                    }[decision],
                     author_account_id=self._actor.require_account_id(),
                     from_staff=True,
                     body=message,
@@ -274,9 +292,10 @@ class SubmissionReviews:
             await uow.builds.lock_id(build_id)
             if vote_id is not None:
                 await uow.votes.lock_id(vote_id)
-            await uow.submission_reviews.cancel_pending(submission_id, account_id)
+            previous = await uow.submission_reviews.cancel_pending(submission_id, account_id)
             if vote_id is not None:
-                if await uow.votes.close(vote_id) is None:
+                # An edit sent back for changes has no open vote left to close.
+                if previous is SubmissionStatus.PENDING and await uow.votes.close(vote_id) is None:
                     raise SubmissionNotPendingError
             else:
                 build = await uow.builds.get_for_update(build_id)
