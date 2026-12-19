@@ -20,6 +20,8 @@ revision: str = "5b1d7e3a9c42"
 down_revision: str | Sequence[str] | None = "d03e0bbd315a"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
+# The previous release inserts publications without the flag, which then defaults to false.
+compatible_with_parent = True
 
 _GAINS = """
 SELECT p.id
@@ -58,7 +60,6 @@ def upgrade() -> None:
     op.execute("ALTER TABLE record_timeline_publications DISABLE TRIGGER record_timeline_publications_immutable")
     op.execute(f"UPDATE record_timeline_publications SET gains_holder = true WHERE id IN ({_GAINS})")
     op.execute("ALTER TABLE record_timeline_publications ENABLE TRIGGER record_timeline_publications_immutable")
-    op.alter_column("record_timeline_publications", "gains_holder", server_default=None)
     op.drop_index("record_timeline_publications_time_idx", table_name="record_timeline_publications")
     op.create_index(
         "record_timeline_publications_gains_idx",

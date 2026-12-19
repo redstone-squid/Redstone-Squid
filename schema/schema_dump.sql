@@ -6162,7 +6162,7 @@ CREATE TABLE public.record_timeline_publications (
     title_id bigint NOT NULL,
     run_id bigint,
     published_at timestamp with time zone NOT NULL,
-    gains_holder boolean NOT NULL
+    gains_holder boolean DEFAULT false NOT NULL
 );
 
 

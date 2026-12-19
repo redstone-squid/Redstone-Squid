@@ -24,6 +24,7 @@ from sqlalchemy import (
     and_,
     any_,
     cast,
+    false,
     func,
     literal,
     or_,
@@ -322,7 +323,7 @@ class TimelinePublication(Base, kw_only=True):
     published_at: Mapped[Instant] = mapped_column(InstantUTC())
     # Some scope gained a holder. A new release republishes every title without changing
     # holders, so recent changes cannot afford to compare every publication.
-    gains_holder: Mapped[bool] = mapped_column(Boolean)
+    gains_holder: Mapped[bool] = mapped_column(Boolean, server_default=false())
 
 
 class TimelinePublishedOutcome(Base, kw_only=True):
