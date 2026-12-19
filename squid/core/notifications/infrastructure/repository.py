@@ -31,7 +31,7 @@ from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.infrastructure.attribution import attributed_credits
 from squid.core.accounts.infrastructure.names import account_names
 from squid.core.accounts.models import Account, AccountIdentity
-from squid.core.builds.domain import BuildStatus, CreditRole
+from squid.core.builds.domain import BuildStatus
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, StoredTitleTerm
@@ -804,15 +804,8 @@ class PostgresNotificationRepository:
         kind = (
             NotificationKind.BUILD_CONFIRMED if event.event_type == "build.confirmed" else NotificationKind.BUILD_DENIED
         )
-        # Every maintainer hears the outcome, matching who may edit the build (`Build.maintainer_account_ids`).
-        credited = func.build_credit_accounts(build.id).table_valued("account_id", "role")
-        maintainers = set(
-            (
-                await session.scalars(select(credited.c.account_id).where(credited.c.role == CreditRole.CREATOR.value))
-            ).all()
-        )
-        if build.submitter_account_id is not None:
-            maintainers.add(build.submitter_account_id)
+        # Every maintainer hears the outcome: whoever may edit the build.
+        maintainers = set(build.maintainer_account_ids)
         snapshot = NotifiedBuild.snapshot(build)
         payload = {"build_id": build.id, **snapshot, **await self._submission_link(session, build.id)}
         # A staff decision carries its reasons and message; a vote outcome follows a later event, or none.
