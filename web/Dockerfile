@@ -1,8 +1,8 @@
-FROM oven/bun:1.4.4 AS bun
+FROM oven/bun:1.5.0 AS bun
 
 FROM node:24-bookworm-slim AS build
 
-# The PWA build uses node:module.findPackageJSON, which Bun 1.4.4 lacks.
+# The PWA build uses node:module.findPackageJSON, which Bun 1.5.0 lacks.
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 COPY web/package.json web/bun.lock ./
