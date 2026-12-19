@@ -66,7 +66,8 @@ Discord. Only `case_staff_role_ids` can see it. Squid stays the authority: the b
 role to members whose accounts hold `build.submission.discuss` everywhere, and to the bot's
 owners, and removes it from everyone else. It syncs within 30 seconds of the permission epoch
 moving, and every five minutes for grants that expire. Staff outside the home guild use the
-web page; a staff screen listing them is still to do. Home-guild administrators see every channel, so all of them must
+web page: **Discuss** sends them there, and the `case-staff` operator command lists them so
+they can be invited. Home-guild administrators see every channel, so all of them must
 be people who may read notes. Plain messages in a post become notes. A reply to the author takes a **Reply** button that opens a form, and the
 thread marks it "sent to author". Typing is the cheap action, so it must be the safe one. A
 staff note must never reach the author by accident.
@@ -76,6 +77,8 @@ replies cannot work, because someone with two open cases cannot say which one th
 Authors are never added to a guild thread, so notes and replies stay separate.
 
 The public vote card shows the state, such as "Changes requested", but not the conversation.
+Its menu offers **Discuss** to everyone, for edits and new builds alike, and tells anyone but
+staff where they can write instead.
 
 Staff get no DM for an author's reply, since the forum already shows new activity. Their
 inbox keeps one item per conversation, updated in place. An author may send five messages in a
@@ -124,16 +127,16 @@ with review flags. Revisit if staff keep typing the same message.
 
 The system supplies some reasons itself: `duplicate` with the kept build when staff merge
 duplicates, `community_vote` when a vote denies a build, and `no_response` from the timeout.
-A vote's approval is recorded too, by Squid, with no reason. A Discord card opened from a
-review queue could preselect the reasons that match its flags; it does not yet.
+A vote's approval is recorded too, by Squid, with no reason. On a Discord build card, Ask for
+changes preselects the reasons that match the gaps the review inbox flags: no evidence,
+missing credits or volume, conflicting measurements and failed attachments.
 
 ## Order
 
 1. ~~core: reasons, conversations and entries, decision APIs with reasons and request-changes~~
 2. ~~delivery: worker subscription, DMs and the inbox~~
 3. ~~web: timeline, decision form and replies~~
-4. ~~bot: case forum, Reply forms, and the reject and request-changes forms~~ (edit vote cards
-   have no Discuss yet)
+4. ~~bot: case forum, Reply forms, and the reject and request-changes forms~~
 5. ~~merges, vote denials and the timeout record their reasons~~
 6. ~~drop `build_submissions.feedback`~~
 

@@ -15,6 +15,10 @@ published Discord build and vote cards. Readers can follow the default or
 disable it under **Display** in `/settings`. Use `/notifications` to open its Notifications tab directly.
 Server channels, language, and voting are configured with `/server-settings`.
 
+The prefix command `case-staff` lists staff who cannot see the case forum because they
+are not in the home server, so operators can invite them. It needs the runtime-settings
+view permission.
+
 The hidden owner-only prefix command `s` synchronizes application commands. Use
 the configured bot prefix before these forms:
 

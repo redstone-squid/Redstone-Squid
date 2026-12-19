@@ -74,9 +74,9 @@ class RuntimeSettings(BaseModel):
     ] = ()
     """The owner guild's private forum where staff discuss cases, one post per conversation."""
     case_staff_role_ids: Annotated[tuple[RoleId, ...], Field(max_length=1), SettingGroup.CASES, DiscordKind.ROLE] = ()
+    """The role the bot gives to members who may discuss cases, and the only one that should see the forum."""
     changes_response_days: Annotated[int, Field(ge=1, le=365), SettingGroup.CASES] = 30
     """Days an author may leave requested changes unanswered before the build is rejected."""
-    """The role the bot gives to members who may discuss cases, and the only one that should see the forum."""
 
     @field_validator("title_baseline")
     @classmethod

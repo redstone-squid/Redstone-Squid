@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 import squid_ui.ext.discord as sd
 from squid.bot.actors import user_install_only
+from squid.bot.cases_cog import CaseCog
 from squid.bot.reactions import ReactionEvent, ReactionFilter, reaction_handler
 from squid.bot.tags_view import TagsScreen
 from squid.bot.ui import link_node, text_node
@@ -310,6 +311,25 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         saved = json.dumps(result.receipt.after.unpack()[setting])
         new_revision = result.outcome.revisions[0].value
         return text_node(tr(t"runtime-settings-saved = Saved {setting}: {saved} (revision {new_revision!s})"))
+
+    @sd.prefix_command(name="case-staff")
+    @requires(SETTINGS_RUNTIME_VIEW)
+    async def case_staff(self, request: Request[Self, BotT]) -> CommandResult:
+        """List staff who cannot see the case forum because they are not in the home server."""
+        cog = self.bot.get_cog(CaseCog.__name__)
+        outside = await cog.staff_outside() if isinstance(cog, CaseCog) else []
+        if not outside:
+            return text_node(tr(t"case-staff-all-in = Everyone who may discuss cases is in the home server."))
+        names = "\n".join(
+            f"{discord.utils.escape_markdown(user.name)} ({user.id})" if isinstance(user, discord.User) else str(user)
+            for user in outside
+        )
+        return text_node(
+            tr(t"""
+                case-staff-outside = These staff are not in the home server, so they cannot see the case forum. Invite them, or they can use the website.
+                    {names}
+                """)
+        )
 
     @sd.prefix_command(name="s", hidden=True)
     @commands.is_owner()

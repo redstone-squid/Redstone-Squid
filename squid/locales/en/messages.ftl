@@ -1939,6 +1939,8 @@ case-forum-off = The case forum is not set up.
 
 case-forum-open = Discuss it in { $link }
 
+case-forum-outside = You are not in the home server, so discuss it on the website: { $link }
+
 case-forum-reasons = **Reasons:** { $reasons }
 
 case-forum-rejected = **{ $author }** rejected the submission
@@ -1956,6 +1958,8 @@ case-forum-someone = Someone
 case-forum-squid = Squid
 
 case-forum-staff = Staff
+
+case-forum-staff-only = Only staff discuss cases here. Maintainers can reply from their case messages or the website.
 
 case-forum-tag-author = Waiting on author
 
@@ -1984,6 +1988,12 @@ case-reply-staff-title = Reply to the submitter
 case-reply-title = Reply
 
 case-reply-to-submitter = Reply to submitter
+
+case-staff-all-in = Everyone who may discuss cases is in the home server.
+
+case-staff-outside =
+    These staff are not in the home server, so they cannot see the case forum. Invite them, or they can use the website.
+    { $names }
 
 case-staff-role-reason = Follows who may discuss cases
 
@@ -6448,6 +6458,8 @@ vote-card-threshold-instructions = React with { $approve } to { $approve_verb } 
 vote-card-threshold-score = **Score { $net }** · passes at { $pass_score }, fails at { $fail_score } · { $upvotes } { $approve_verb }, { $downvotes } { $deny_verb }
 
 vote-card-yes = Yes
+
+vote-controls-discuss = Discuss
 
 vote-controls-mine = My vote
 
