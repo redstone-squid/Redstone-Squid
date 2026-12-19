@@ -35,5 +35,5 @@
   role={wrap ? undefined : "region"}
   aria-label={label}><code
     >{#each tokens as token, index (index)}<span class={token.class}>{token.content}</span
-      >{/each}</code
+    >{/each}</code
   ></pre>
