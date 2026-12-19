@@ -8,6 +8,7 @@ by accident. The staff role follows who may discuss cases.
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
 
@@ -21,6 +22,7 @@ from squid.bot.errors import render_request_error
 from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.ui import text_node, truncate_display_text
 from squid.core.actors import ActingContext
+from squid.core.conversations.application import CaseForum
 from squid.core.conversations.domain import (
     Awaiting,
     Case,
@@ -51,6 +53,9 @@ _UNCONFIRMED = TimeDelta(minutes=2)
 _SWEEP = TimeDelta(minutes=5)
 _EXCERPT = 1500
 """Characters of a message a forum post quotes, leaving room for escaping and the heading."""
+
+type CaseOpening = Callable[[CaseForum], Awaitable[tuple[Case, int, int | None]]]
+"""Finds a case and its conversation for staff, as `CaseForum.open` or `CaseForum.open_build` do."""
 
 
 def _plain(text: Text) -> str:
@@ -189,12 +194,9 @@ class CaseCog(Cog):
         await self._tag(forum, thread, item.awaiting)
         return thread.id
 
-    async def open_post(
-        self, staff: BotApplication, *, build_id: int | None = None, submission_id: UUID | None = None
-    ) -> tuple[Case, discord.Thread] | None:
-        """The case and its forum post, opened now if it has none; None when the forum is not set.
-
-        The case is `submission_id`'s, or that of the submission that created `build_id`.
+    async def open_post(self, staff: BotApplication, opening: CaseOpening) -> tuple[Case, discord.Thread] | None:
+        """The case `opening` finds and its forum post, opened now if it has none; None when the
+        forum is not set.
 
         Raises:
             NotFoundError: `staff` may not discuss the submission.
@@ -202,7 +204,7 @@ class CaseCog(Cog):
         forum = await self._forum(await staff.settings.get_runtime())
         if forum is None:
             return None
-        case, conversation_id, thread_id = await staff.case_forum.open(build_id=build_id, submission_id=submission_id)
+        case, conversation_id, thread_id = await opening(staff.case_forum)
         async with self._lock:
             worker = self.bot.open(ActingContext.worker("case-forum"))
             return case, await self._thread(worker, forum, case, conversation_id, thread_id)
@@ -418,22 +420,22 @@ async def staff_reply(request: AppRequest, submission_id: UUID) -> None:
 @router.route("/builds/{build_id}/discuss")
 async def discuss(request: AppRequest, build_id: int) -> None:
     """Open the forum post of a new build's case for staff, creating it if the case has none yet."""
-    await _discuss(request, build_id=build_id)
+    await _discuss(request, lambda forum: forum.open_build(build_id))
 
 
 @router.route("/cases/{submission_id}/discuss")
 async def discuss_submission(request: AppRequest, submission_id: UUID) -> None:
     """Open a submission's forum post for staff, as `discuss` does, from a public vote card."""
-    await _discuss(request, submission_id=submission_id)
+    await _discuss(request, lambda forum: forum.open(submission_id))
 
 
-async def _discuss(request: AppRequest, *, build_id: int | None = None, submission_id: UUID | None = None) -> None:
+async def _discuss(request: AppRequest, opening: CaseOpening) -> None:
     bot = request.client
     actor = await bot.actors.resolve(request, refresh=True)
     cog = bot.get_cog(CaseCog.__name__)
     assert isinstance(cog, CaseCog)
     try:
-        opened = await cog.open_post(bot.application_for(actor), build_id=build_id, submission_id=submission_id)
+        opened = await cog.open_post(bot.application_for(actor), opening)
     except NotFoundError:
         # Public vote cards show Discuss to everyone.
         message = tr(
