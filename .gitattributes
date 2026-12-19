@@ -132,6 +132,7 @@ babel.cfg      text
 justfile       text
 gradlew        text eol=lf
 web/.prettierignore text
+.tool-versions text
 *.js           text
 *.lock         text
 *.mako         text

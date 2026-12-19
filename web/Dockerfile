@@ -1,3 +1,4 @@
+# Keep in step with .tool-versions.
 FROM oven/bun:1.5.0 AS bun
 
 FROM node:24-bookworm-slim AS build
