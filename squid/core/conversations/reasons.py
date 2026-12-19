@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from squid.core.builds.domain import BuildCategory
 from squid.core.builds.form import build_edit_manifest
+from squid.core.builds.models import Build
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
 from squid_i18n import Text
@@ -131,6 +132,20 @@ REASONS: Mapping[str, Reason] = {
         ),
     )
 }
+
+
+def suggested_reasons(build: Build, *, has_schematic: bool) -> tuple[str, ...]:
+    """Reasons to ask for changes that match what `build` visibly lacks, for a form to preselect.
+
+    These are the gaps the review inbox flags. Staff still choose; a suggestion is only a start.
+    """
+    gaps = {
+        "missing_evidence": not (build.links or build.source_messages or has_schematic),
+        "incomplete": not build.credits or build.catalogue_volume[0] is None,
+        "measurement": build.volume_conflict,
+        "media": bool(build.extra_info.get("attachment_failures")),
+    }
+    return tuple(code for code, missing in gaps.items() if missing)
 
 
 class ReasonChoice(BaseModel):

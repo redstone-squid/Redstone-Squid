@@ -15,7 +15,7 @@ from squid.bot.submission.ui.impact import RecordImpact
 from squid.bot.utils.permissions import Grants
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
 from squid.core.builds.domain import BuildStatus, EditAccess
-from squid.core.conversations.reasons import REASONS, ReasonChoice, ReasonUse
+from squid.core.conversations.reasons import REASONS, ReasonChoice, ReasonUse, suggested_reasons
 from squid.core.edits.domain import EditValues
 from squid.core.i18n import tr
 from squid.core.permissions.domain import PermissionNode
@@ -65,7 +65,7 @@ class BuildReview(ui.Reactive):
         if BUILD_SUBMISSION_REJECT in self.grants:
             yield ui.form_trigger(
                 tr(t"build-review-ask-changes = Ask for changes"),
-                ChangesForm().spec(),
+                ChangesForm(reasons=suggested_reasons(view.build, has_schematic=view.has_schematic)).spec(),
                 key="request-changes",
                 on_submit=partial(self._request_changes, view.id, view.build.revision),
             )

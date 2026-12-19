@@ -2,8 +2,9 @@
 
 import pytest
 
-from squid.core.builds.domain import BuildCategory
-from squid.core.conversations.reasons import ReasonChoice, ReasonUse, check_reasons
+from squid.core.builds.domain import BuildCategory, BuildStatus
+from squid.core.builds.models import Door
+from squid.core.conversations.reasons import ReasonChoice, ReasonUse, check_reasons, suggested_reasons
 from squid.core.errors import ValidationError
 
 
@@ -31,3 +32,9 @@ def test_squid_gives_its_own_reasons_and_staff_point_at_fields() -> None:
     assert check_reasons([duplicate], ReasonUse.REJECT, None, category=BuildCategory.DOOR, system=True) == (duplicate,)
     incomplete = ReasonChoice(code="incomplete", fields=("description", "opening_width"))
     assert check_reasons([incomplete], ReasonUse.REQUEST_CHANGES, None, category=BuildCategory.DOOR) == (incomplete,)
+
+
+def test_a_build_missing_evidence_and_credits_suggests_those_reasons() -> None:
+    build = Door(id=1, submission_status=BuildStatus.PENDING, submitter_account_id=1)
+    assert suggested_reasons(build, has_schematic=False) == ("missing_evidence", "incomplete")
+    assert suggested_reasons(build, has_schematic=True) == ("incomplete",)
