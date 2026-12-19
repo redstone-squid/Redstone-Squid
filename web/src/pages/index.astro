@@ -4,6 +4,7 @@ import RecentHolderChanges from "@/features/catalogue/RecentHolderChanges.svelte
 import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
 import { SHOWCASE_ROWS } from "@/features/catalogue/showcase";
 import { recordsChanges, recordsList } from "@/generated/sdk.gen";
+import type { RecordHolderChange } from "@/generated/types.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
@@ -21,7 +22,10 @@ const [rows, changes] = await Promise.all([
       records: (await load(recordsList({ client, query }))).items,
     })),
   ),
-  load(recordsChanges({ client })),
+  // Recent changes are a side section, so a slow or failing query hides it instead of the page.
+  load(recordsChanges({ client, signal: AbortSignal.timeout(1_000) })).catch(
+    (): RecordHolderChange[] => [],
+  ),
 ]);
 ---
 
