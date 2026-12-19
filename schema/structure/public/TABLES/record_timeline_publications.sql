@@ -2,7 +2,8 @@ CREATE TABLE public.record_timeline_publications (
     id bigint NOT NULL,
     title_id bigint NOT NULL,
     run_id bigint,
-    published_at timestamp with time zone NOT NULL
+    published_at timestamp with time zone NOT NULL,
+    gains_holder boolean NOT NULL
 );
 
 COMMENT ON TABLE public.record_timeline_publications IS 'A snapshot of the releases and outcomes shown for a title.';
@@ -10,7 +11,7 @@ COMMENT ON TABLE public.record_timeline_publications IS 'A snapshot of the relea
 ALTER TABLE ONLY public.record_timeline_publications
     ADD CONSTRAINT record_timeline_publications_pkey PRIMARY KEY (id);
 
-CREATE INDEX record_timeline_publications_time_idx ON public.record_timeline_publications USING btree (published_at);
+CREATE INDEX record_timeline_publications_gains_idx ON public.record_timeline_publications USING btree (published_at) WHERE gains_holder;
 
 CREATE INDEX record_timeline_publications_title_time_idx ON public.record_timeline_publications USING btree (title_id, published_at, id);
 

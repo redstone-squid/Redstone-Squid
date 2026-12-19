@@ -698,8 +698,8 @@ class PostgresRecordQueries:
                 else model.releases.contains(sql_cast(Version.id, Integer))
             )
 
-        # Walking publications newest first and looking up each one's predecessor lets the
-        # query stop after `limit` changes instead of comparing every publication ever made.
+        # Walking only publications that gained a holder, newest first, lets the query stop
+        # after `limit` changes. Comparing with the predecessor decides which scopes gained one.
         predecessor = (
             select(earlier.id)
             .where(
@@ -717,7 +717,7 @@ class PostgresRecordQueries:
             current.with_only_columns(
                 TimelineCurrent.title_id, publication.published_at, outcome.payload, previous.payload
             )
-            .join(publication, publication.title_id == TimelineCurrent.title_id)
+            .join(publication, and_(publication.title_id == TimelineCurrent.title_id, publication.gains_holder))
             .join(published, and_(published.publication_id == publication.id, in_scope(published)))
             .join(outcome, outcome.id == published.outcome_id)
             .outerjoin(predecessor, true())

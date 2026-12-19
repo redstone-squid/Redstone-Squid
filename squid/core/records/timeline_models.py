@@ -308,14 +308,21 @@ class TimelinePublication(Base, kw_only=True):
     __tablename__ = "record_timeline_publications"
     __table_args__ = (
         Index("record_timeline_publications_title_time_idx", "title_id", "published_at", "id"),
-        # Recent holder changes walk publications newest first.
-        Index("record_timeline_publications_time_idx", "published_at"),
+        # Recent holder changes walk these newest first.
+        Index(
+            "record_timeline_publications_gains_idx",
+            "published_at",
+            postgresql_where=text("gains_holder"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     title_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_titles.id", ondelete="RESTRICT"))
     run_id: Mapped[int | None] = mapped_column(ForeignKey("record_computation_runs.id", ondelete="RESTRICT"))
     published_at: Mapped[Instant] = mapped_column(InstantUTC())
+    # Some scope gained a holder. A new release republishes every title without changing
+    # holders, so recent changes cannot afford to compare every publication.
+    gains_holder: Mapped[bool] = mapped_column(Boolean)
 
 
 class TimelinePublishedOutcome(Base, kw_only=True):

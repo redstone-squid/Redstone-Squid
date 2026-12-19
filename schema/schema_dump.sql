@@ -6161,7 +6161,8 @@ CREATE TABLE public.record_timeline_publications (
     id bigint NOT NULL,
     title_id bigint NOT NULL,
     run_id bigint,
-    published_at timestamp with time zone NOT NULL
+    published_at timestamp with time zone NOT NULL,
+    gains_holder boolean NOT NULL
 );
 
 
@@ -11197,10 +11198,10 @@ CREATE INDEX record_timeline_periods_outcome_idx ON public.record_timeline_perio
 
 
 --
--- Name: record_timeline_publications_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: record_timeline_publications_gains_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX record_timeline_publications_time_idx ON public.record_timeline_publications USING btree (published_at);
+CREATE INDEX record_timeline_publications_gains_idx ON public.record_timeline_publications USING btree (published_at) WHERE gains_holder;
 
 
 --

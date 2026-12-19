@@ -256,7 +256,7 @@ async def replace_release_timelines(
     )
     # Archive after comparing, so a revived frontier title finds its last awarded performances.
     if run is not None:
-        await _archive_results(session, run, previous, current_by_title)
+        await _archive_results(session, run, previous, current_by_title, changes)
 
     for chunk in batched(orphan_candidates - set(outcome_ids.values()), 1000, strict=False):
         await session.execute(
@@ -318,7 +318,9 @@ async def _archive_results(
     run: ComputationRun,
     previous: dict[int, set[tuple[int, _Releases]]],
     current: dict[int, set[tuple[int, _Releases]]],
+    changes: Sequence[RecordChange],
 ) -> None:
+    gains = {change.record_id for change in changes if set(change.holder_ids) - set(change.previous_holder_ids)}
     changed = sorted(
         title_id for title_id in previous.keys() | current.keys() if previous.get(title_id) != current.get(title_id)
     )
@@ -326,7 +328,15 @@ async def _archive_results(
         record_rebuild_checkpoint("archiving release results")
         versions = await session.execute(
             insert(TimelinePublication).returning(TimelinePublication.id, TimelinePublication.title_id),
-            [{"title_id": title_id, "run_id": run.id, "published_at": run.completed_at} for title_id in chunk],
+            [
+                {
+                    "title_id": title_id,
+                    "run_id": run.id,
+                    "published_at": run.completed_at,
+                    "gains_holder": title_id in gains,
+                }
+                for title_id in chunk
+            ],
         )
         states = [
             {
