@@ -32,7 +32,7 @@ from squid.core.conversations.domain import (
     TimelineEntry,
 )
 from squid.core.conversations.reasons import REASONS
-from squid.core.errors import DomainError
+from squid.core.errors import DomainError, NotFoundError
 from squid.core.i18n import DEFAULT_LOCALE, localization_for, tr
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.runtime import BotApplication, JobHandle
@@ -190,8 +190,12 @@ class CaseCog(Cog):
         await self._tag(forum, thread, item.state)
         return thread.id
 
-    async def open_post(self, staff: BotApplication, build_id: int) -> discord.Thread | None:
-        """The case's forum post, opened now if it has none; None when the forum is not set.
+    async def open_post(
+        self, staff: BotApplication, *, build_id: int | None = None, submission_id: UUID | None = None
+    ) -> tuple[Case, discord.Thread] | None:
+        """The case and its forum post, opened now if it has none; None when the forum is not set.
+
+        The case is `submission_id`'s, or that of the submission that created `build_id`.
 
         Raises:
             NotFoundError: `staff` may not discuss the submission.
@@ -199,10 +203,10 @@ class CaseCog(Cog):
         forum = await self._forum(await staff.settings.get_runtime())
         if forum is None:
             return None
-        case, conversation_id, thread_id = await staff.case_forum.open(build_id)
+        case, conversation_id, thread_id = await staff.case_forum.open(build_id=build_id, submission_id=submission_id)
         async with self._lock:
             worker = self.bot.open(ActingContext.worker("case-forum"))
-            return await self._thread(worker, forum, case, conversation_id, thread_id)
+            return case, await self._thread(worker, forum, case, conversation_id, thread_id)
 
     async def _thread(
         self,
@@ -309,6 +313,22 @@ class CaseCog(Cog):
         settings = await self.bot.current_application().settings.get_runtime()
         return channel.parent_id in settings.case_forum_channel_ids
 
+    async def _staff(self, application: BotApplication) -> tuple[int, frozenset[int]]:
+        """The permission epoch, and the Discord IDs of everyone who should hold the staff role:
+        accounts that may discuss cases everywhere, and the bot's owners."""
+        epoch, staff = await application.case_forum.staff()
+        info = await self.bot.application_info()
+        return epoch, staff | ({member.id for member in info.team.members} if info.team else {info.owner.id})
+
+    async def staff_outside(self) -> list[discord.User | int]:
+        """Staff who cannot see the case forum because they are not in the owner guild, by
+        name where Discord knows them. Empty when there is no owner guild."""
+        guild = None if self.bot.owner_server_id is None else self.bot.get_guild(self.bot.owner_server_id)
+        if guild is None:
+            return []
+        _, staff = await self._staff(self.bot.open(ActingContext.worker("case-forum")))
+        return [self.bot.get_user(i) or i for i in sorted(staff) if guild.get_member(i) is None]
+
     async def sync_staff_role(self, context: ActingContext) -> None:
         """Give the staff role to everyone who may discuss cases, and take it from everyone else."""
         await self.bot.wait_until_ready()
@@ -324,11 +344,9 @@ class CaseCog(Cog):
             return
         # A permission change moves the epoch; a grant that expires does not, so sweep anyway.
         now = Instant.now()
-        epoch, staff = await application.case_forum.staff()
+        epoch, staff = await self._staff(application)
         if self._synced is not None and self._synced[0] == epoch and now - self._synced[1] < _SWEEP:
             return
-        info = await self.bot.application_info()
-        staff |= {member.id for member in info.team.members} if info.team else {info.owner.id}
         reason = _plain(tr(t"case-staff-role-reason = Follows who may discuss cases"))
         for member in role.members:
             if member.id not in staff and not member.bot:
@@ -400,14 +418,44 @@ async def staff_reply(request: AppRequest, submission_id: UUID) -> None:
 
 @router.route("/builds/{build_id}/discuss")
 async def discuss(request: AppRequest, build_id: int) -> None:
-    """Open the case's forum post for staff, creating it if the case has none yet."""
+    """Open the forum post of a new build's case for staff, creating it if the case has none yet."""
+    await _discuss(request, build_id=build_id)
+
+
+@router.route("/cases/{submission_id}/discuss")
+async def discuss_submission(request: AppRequest, submission_id: UUID) -> None:
+    """Open a submission's forum post for staff, as `discuss` does, from a public vote card."""
+    await _discuss(request, submission_id=submission_id)
+
+
+async def _discuss(request: AppRequest, *, build_id: int | None = None, submission_id: UUID | None = None) -> None:
     bot = request.client
     actor = await bot.actors.resolve(request, refresh=True)
     cog = bot.get_cog(CaseCog.__name__)
     assert isinstance(cog, CaseCog)
-    thread = await cog.open_post(bot.application_for(actor), build_id)
-    if thread is None:
+    try:
+        opened = await cog.open_post(bot.application_for(actor), build_id=build_id, submission_id=submission_id)
+    except NotFoundError:
+        # Public vote cards show Discuss to everyone.
+        message = tr(
+            t"case-forum-staff-only = Only staff discuss cases here. Maintainers can reply from their case messages or the website."
+        )
+        await request.respond(text_node(message), audience="personal")
+        return
+    if opened is None:
         await request.respond(text_node(tr(t"case-forum-off = The case forum is not set up.")), audience="personal")
+        return
+    case, thread = opened
+    site = bot.notification_site_url
+    if thread.guild.get_member(request.user.id) is None and site:
+        # The forum is only visible in the home server; elsewhere the website shows the case.
+        link = f"{site.rstrip('/')}/submissions/{case.submission_id}"
+        await request.respond(
+            text_node(
+                md_tr(t"case-forum-outside = You are not in the home server, so discuss it on the website: {link}")
+            ),
+            audience="personal",
+        )
         return
     link = thread.jump_url
     await request.respond(text_node(md_tr(t"case-forum-open = Discuss it in {link}")), audience="personal")
@@ -415,7 +463,7 @@ async def discuss(request: AppRequest, build_id: int) -> None:
 
 async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
     await bot.add_cog(CaseCog(bot))
-    bot.ui_router.mount(__name__, reply, staff_reply, discuss)
+    bot.ui_router.mount(__name__, reply, staff_reply, discuss, discuss_submission)
 
 
 async def teardown(bot: squid.bot.app.RedstoneSquid) -> None:

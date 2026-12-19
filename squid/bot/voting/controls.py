@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, cast
 import discord
 
 import squid_ui as ui
+from squid.bot.cases_cog import discuss_submission
 from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.submission.ui.impact import RecordImpact
 from squid.bot.ui import text_node
@@ -69,6 +70,14 @@ def vote_controls(snapshot: VoteSessionSnapshot) -> tuple[ui.semantic.Actions, .
     target = snapshot.target
     if snapshot.is_open and isinstance(target, BuildVoteTarget | BuildEditVoteTarget) and target.submission_id:
         controls.append(RecordImpact.review_action(target.build_id, submission=target.submission_id, vote=snapshot.id))
+        # Everyone sees the card, so Discuss tells anyone but staff where they can write instead.
+        controls.append(
+            ui.routed_action(
+                tr(t"vote-controls-discuss = Discuss"),
+                discuss_submission.custom_id(submission_id=target.submission_id),
+                key="discuss",
+            )
+        )
     if snapshot.is_open and snapshot.poll is not None:
         controls.append(
             ui.routed_action(

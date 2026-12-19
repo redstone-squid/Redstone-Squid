@@ -227,15 +227,20 @@ class CaseForum:
         self._permissions = permissions
         self._actor = actor
 
-    async def open(self, build_id: int) -> tuple[Case, int, int | None]:
-        """The case of the submission that created `build_id`, its conversation ID and its forum
-        thread, for staff starting a discussion.
+    async def open(
+        self, *, build_id: int | None = None, submission_id: UUID | None = None
+    ) -> tuple[Case, int, int | None]:
+        """The case of `submission_id`, or of the submission that created `build_id`, with its
+        conversation ID and forum thread, for staff starting a discussion.
 
         Raises:
-            NotFoundError: The build has no submission, or the caller may not discuss it.
+            NotFoundError: There is no such case, or the caller may not discuss it.
         """
         async with self._uow_factory() as uow:
-            case = await uow.conversations.build_case(build_id)
+            if submission_id is not None:
+                case = await uow.conversations.case(submission_id)
+            else:
+                case = None if build_id is None else await uow.conversations.build_case(build_id)
             if (
                 case is None
                 or not (await self._permissions.check(self._actor, BUILD_SUBMISSION_DISCUSS, uow=uow)).allowed
