@@ -648,6 +648,14 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     assert await forum.submission_for_thread(111) == submission_id
     assert (await forum.staff())[1] == {700000000000000099}
 
+    # The typed note follows its message; deleting the bot's copy of another entry keeps the entry.
+    await CaseForum(factory, permissions, actor=staff).rewrite_note(1000, "Retyped")
+    await forum.delete_notes([999])
+    entries = (await conversations(staff).timeline(submission_id)).entries
+    assert (entries[0].id, entries[-1].body) == (first, "Retyped")
+    await forum.delete_notes([1000])
+    assert (await conversations(staff).timeline(submission_id)).entries == entries[:-1]
+
 
 async def test_submitter_withdraws_a_pending_build_without_a_rejection_notice(
     migrated_session_factory: async_sessionmaker[AsyncSession],

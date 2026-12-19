@@ -23,8 +23,8 @@ the other queues can join later without a migration.
 - `conversation_threads` and `conversation_deliveries`: a conversation's forum post, and each
   entry's message in it. A delivery is claimed before the bot sends with the entry's ID as
   nonce, so a restart resends rather than posting twice. A note typed in the forum is recorded
-  as already delivered, so it is not echoed back. Editing or deleting that message does not yet
-  change the note.
+  as already delivered, so it is not echoed back, and it follows edits and deletion of that
+  message.
 
 Participants are the build's maintainers and whoever submitted the version. Staff hold
 `build.submission.discuss`. A participant who is also staff writes as a participant.

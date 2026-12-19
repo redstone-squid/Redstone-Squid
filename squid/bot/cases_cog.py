@@ -1,7 +1,7 @@
 """Mirror case conversations into the staff forum, and take replies from Discord.
 
 Each conversation gets one post in the owner guild's case forum and one message per entry.
-A message typed in a post becomes a staff note. Replies to the submitter go through the Reply
+A message typed in a post becomes a staff note, and follows edits and deletion of that message. Replies to the submitter go through the Reply
 form, from the post for staff and from their DM for authors, so a note never reaches an author
 by accident. The staff role follows who may discuss cases.
 """
@@ -266,11 +266,9 @@ class CaseCog(Cog):
             return
         if message.type is not discord.MessageType.default:
             return
-        application = self.bot.current_application()
-        settings = await application.settings.get_runtime()
-        if channel.parent_id not in settings.case_forum_channel_ids:
+        if not await self._in_forum(channel):
             return
-        submission_id = await application.case_forum.submission_for_thread(channel.id)
+        submission_id = await self.bot.current_application().case_forum.submission_for_thread(channel.id)
         if submission_id is None or not isinstance(message.author, discord.Member):
             return
         actor = await self.bot.actors.resolve(message.author)
@@ -281,6 +279,35 @@ class CaseCog(Cog):
         except DomainError:
             # Someone who cannot discuss cases sees the forum: keep the message out of the record.
             await message.add_reaction("\N{CROSS MARK}")
+
+    @Cog.listener(name="on_raw_message_edit")
+    async def rewrite_note(self, payload: discord.RawMessageUpdateEvent) -> None:
+        """Change a note when its author edits the message it was typed as."""
+        message = payload.message
+        if message.author.bot or not message.content.strip() or not await self._in_forum(message.channel):
+            return
+        actor = await self.bot.actors.resolve(message.author)
+        try:
+            await self.bot.application_for(actor).case_forum.rewrite_note(message.id, message.content)
+        except DomainError:
+            await message.add_reaction("\N{CROSS MARK}")
+
+    @Cog.listener(name="on_raw_message_delete")
+    async def delete_note(self, payload: discord.RawMessageDeleteEvent) -> None:
+        if await self._in_forum(self.bot.get_channel(payload.channel_id)):
+            await self.bot.open(ActingContext.worker("case-forum")).case_forum.delete_notes([payload.message_id])
+
+    @Cog.listener(name="on_raw_bulk_message_delete")
+    async def delete_notes(self, payload: discord.RawBulkMessageDeleteEvent) -> None:
+        if await self._in_forum(self.bot.get_channel(payload.channel_id)):
+            await self.bot.open(ActingContext.worker("case-forum")).case_forum.delete_notes(list(payload.message_ids))
+
+    async def _in_forum(self, channel: object) -> bool:
+        """Whether `channel` is a post in the case forum."""
+        if not isinstance(channel, discord.Thread):
+            return False
+        settings = await self.bot.current_application().settings.get_runtime()
+        return channel.parent_id in settings.case_forum_channel_ids
 
     async def sync_staff_role(self, context: ActingContext) -> None:
         """Give the staff role to everyone who may discuss cases, and take it from everyone else."""

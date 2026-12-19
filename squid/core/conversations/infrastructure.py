@@ -3,7 +3,7 @@
 from collections.abc import Callable, Sequence
 from uuid import UUID
 
-from sqlalchemy import BigInteger, and_, case, cast, delete, exists, func, or_, select, union, update
+from sqlalchemy import BigInteger, Select, and_, case, cast, delete, exists, func, or_, select, union, update
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -398,6 +398,31 @@ class PostgresCaseForum:
     async def delivered(self, entry_id: int, message_id: int) -> None:
         await self._active_session().execute(
             update(ConversationDelivery).where(ConversationDelivery.entry_id == entry_id).values(message_id=message_id)
+        )
+
+    async def rewrite_note(self, message_id: int, author_account_id: int, body: str) -> None:
+        """Change the note an author typed as a forum message."""
+        await self._active_session().execute(
+            update(ConversationEntry)
+            .where(
+                ConversationEntry.id.in_(self._notes([message_id])),
+                ConversationEntry.author_account_id == author_account_id,
+            )
+            .values(body=body)
+        )
+
+    async def delete_notes(self, message_ids: Sequence[int]) -> None:
+        """Delete the notes these forum messages hold. Other entries' messages are only copies."""
+        await self._active_session().execute(
+            delete(ConversationEntry).where(ConversationEntry.id.in_(self._notes(message_ids)))
+        )
+
+    @staticmethod
+    def _notes(message_ids: Sequence[int]) -> Select[int]:
+        return (
+            select(ConversationEntry.id)
+            .join(ConversationDelivery, ConversationDelivery.entry_id == ConversationEntry.id)
+            .where(ConversationDelivery.message_id.in_(message_ids), ConversationEntry.kind == EntryKind.NOTE)
         )
 
     async def submission_for_thread(self, thread_id: int) -> UUID | None:

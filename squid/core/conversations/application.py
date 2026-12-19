@@ -66,6 +66,10 @@ class CaseForumRepository(Protocol):
 
     async def submission_for_thread(self, thread_id: int) -> UUID | None: ...
 
+    async def rewrite_note(self, message_id: int, author_account_id: int, body: str) -> None: ...
+
+    async def delete_notes(self, message_ids: Sequence[int]) -> None: ...
+
     async def staff_candidates(self) -> dict[int, int]: ...
 
 
@@ -231,6 +235,28 @@ class CaseForum:
     async def submission_for_thread(self, thread_id: int) -> UUID | None:
         async with self._uow_factory() as uow:
             return await uow.case_forum.submission_for_thread(thread_id)
+
+    async def rewrite_note(self, message_id: int, text: str) -> None:
+        """Follow an edit to a note the caller typed in the forum. Other messages are left alone.
+
+        Raises:
+            AuthorizationError: The caller may no longer discuss cases.
+            ValidationError: The text is blank or too long.
+        """
+        body = message_body(text)
+        if body is None:
+            raise ValidationError(tr(t"conversation-empty = Write a message first."))
+        async with self._uow_factory() as uow:
+            await self._permissions.require(self._actor, BUILD_SUBMISSION_DISCUSS, uow=uow)
+            await uow.case_forum.rewrite_note(message_id, self._actor.require_account_id(), body)
+            await uow.commit()
+
+    async def delete_notes(self, message_ids: Sequence[int]) -> None:
+        """Follow forum messages being deleted: a note goes with its message. Other entries stay."""
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            await uow.case_forum.delete_notes(message_ids)
+            await uow.commit()
 
     async def pending(self, *, since: Instant, limit: int) -> tuple[ForumItem, ...]:
         self._actor.require_worker()

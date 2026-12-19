@@ -46,7 +46,11 @@ class Conversation(Base, kw_only=True):
 
 
 class ConversationEntry(Base, kw_only=True):
-    """A message, staff note or review event, never changed once written."""
+    """A message, staff note or review event.
+
+    Messages and events never change. A note typed in the case forum follows its Discord message
+    when that is edited or deleted.
+    """
 
     __tablename__ = "conversation_entries"
     __table_args__ = (
