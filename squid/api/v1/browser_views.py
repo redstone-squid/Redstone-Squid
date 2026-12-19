@@ -10,6 +10,7 @@ from litestar import Request
 from pydantic import BaseModel, Field
 from whenever import Instant
 
+from squid.api.i18n import locale_for_request
 from squid.api.links import relative_url_for
 from squid.api.security import Caller
 from squid.api.v1.schemas.builds import BuildDetail, BuildMedia, BuildSchematicOverview, BuildViewer
@@ -61,6 +62,12 @@ class ReasonOption(BaseModel):
     code: str
     uses: list[ReasonUse]
     fields: bool
+    """Whether the reason may point at edit-form fields, from `SubmissionView.fields`."""
+
+
+class FieldOption(BaseModel):
+    id: str
+    label: str
 
 
 @dataclass(frozen=True)
@@ -71,6 +78,8 @@ class SubmissionView(SubmissionDetail):
     """Messages and decisions, with staff notes for staff. Null for a reviewer who may not discuss it."""
     reasons: list[ReasonOption] = dataclass_field(default_factory=list)
     """The reasons the viewer may give when rejecting or asking for changes; empty when they may do neither."""
+    fields: list[FieldOption] = dataclass_field(default_factory=list)
+    """The build's edit-form fields, which reasons may point at; empty when the viewer neither decides nor takes part."""
 
 
 @dataclass(frozen=True)
@@ -260,17 +269,26 @@ class BrowserViews:
             conversation = await self.application.conversations.timeline(detail.submission.id)
         except NotFoundError:
             conversation = None
-        return SubmissionView(
-            **{field.name: getattr(detail, field.name) for field in fields(detail)},
-            build=reviewed,
-            conversation=conversation,
-            reasons=[
+        reasons = (
+            [
                 ReasonOption(code=reason.code, uses=sorted(reason.uses), fields=reason.fields)
                 for reason in REASONS.values()
                 if not reason.system
             ]
             if detail.can_reject
-            else [],
+            else []
+        )
+        targets: list[FieldOption] = []
+        if build is not None and (detail.can_reject or conversation is not None):
+            manifest = await self.application.submission_forms.edit_manifest(locale=locale_for_request(request))
+            category = build.category.value.lower()
+            targets = [FieldOption(id=field.id, label=field.label) for field in manifest.fields_for(category)]
+        return SubmissionView(
+            **{field.name: getattr(detail, field.name) for field in fields(detail)},
+            build=reviewed,
+            conversation=conversation,
+            reasons=reasons,
+            fields=targets,
         )
 
     async def record(self, detail: PublicRecordDetail, version: str, request: Request) -> RecordView:

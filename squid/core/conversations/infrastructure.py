@@ -248,6 +248,23 @@ class PostgresConversations:
         )
         return decision is EventKind.CHANGES_REQUESTED
 
+    async def requested_changes(self, subject: Subject, *, staff: bool) -> TimelineEntry | None:
+        """The latest request for changes, while it is the decision in force."""
+        session = self._active_session()
+        row = await session.scalar(
+            select(ConversationEntry)
+            .join(Conversation, Conversation.id == ConversationEntry.conversation_id)
+            .where(
+                Conversation.subject_kind == subject.kind,
+                Conversation.subject_key == subject.key,
+                Conversation.decision == EventKind.CHANGES_REQUESTED,
+                ConversationEntry.event == EventKind.CHANGES_REQUESTED,
+            )
+            .order_by(ConversationEntry.id.desc())
+            .limit(1)
+        )
+        return None if row is None else (await _timeline_entries(session, [row], staff=staff))[0]
+
     async def entry(self, entry_id: int) -> tuple[Case, ConversationEntry] | None:
         """An entry and the case it belongs to; None once its submission is gone."""
         session = self._active_session()

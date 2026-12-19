@@ -139,7 +139,7 @@ class ReasonChoice(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     code: str
-    fields: tuple[str, ...] = Field(default=(), max_length=20)
+    fields: list[str] = Field(default_factory=list, max_length=20)
     build_id: int | None = Field(default=None, gt=0)
 
     @property

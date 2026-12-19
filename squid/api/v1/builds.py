@@ -38,6 +38,7 @@ from squid.api.pagination import (
     PageSizeParam,
     resolve_selector,
 )
+from squid.api.private_responses import private_response
 from squid.api.revisions import (
     EDIT_ETAG,
     IfMatch,
@@ -89,6 +90,7 @@ from squid.core.builds.errors import (
 )
 from squid.core.builds.history import PublicBuildRevision
 from squid.core.builds.models import Build
+from squid.core.conversations.domain import TimelineEntry
 from squid.core.edits.domain import EditCommand, EditValues, Revision
 from squid.core.exports import ExportFormat
 from squid.core.filters import MatchMode, SetMatchMode
@@ -772,6 +774,22 @@ async def decide_version_results(
     await application.build_compatibility.settle_reports(build_id, data.version, compatible=data.compatible)
 
 
+@get(
+    "/{build_id:int}/requested-changes",
+    responses=responses(401, 404, 503),
+    operation_id="builds_requested_changes_get",
+    security=[WEB],
+    opt=contract(cli=transport_only()),
+)
+@private_response
+async def get_requested_changes(build_id: FromPath[int], application: Application) -> TimelineEntry | None:
+    """The changes staff asked for on a new build while they stand; null otherwise.
+
+    Its maintainers and staff who may discuss it can read this.
+    """
+    return await application.conversations.requested_changes(build_id)
+
+
 router = Router(
     dependencies={
         "build_queries": Provide(get_build_queries, sync_to_thread=False),
@@ -803,5 +821,6 @@ router = Router(
         report_compatibility,
         pending_version_results,
         decide_version_results,
+        get_requested_changes,
     ],
 )

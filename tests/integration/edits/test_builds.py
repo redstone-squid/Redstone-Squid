@@ -549,6 +549,9 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     ]
     assert seen.state == ConversationState(Awaiting.STAFF, EventKind.CHANGES_REQUESTED)
     assert (seen.notes, seen.as_staff) == (False, False)
+    requested = await conversations(owner).requested_changes(build.id)
+    assert requested is not None
+    assert requested.reasons == tuple(asked)
 
     edited = await executor(context=ActingContext.direct(owner)).execute(
         EditCommand(
@@ -564,6 +567,7 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     assert len(timeline.entries) == 5
     assert (timeline.notes, timeline.as_staff) == (True, True)
     assert (timeline.entries[-1].event, timeline.state) == (EventKind.RESUBMITTED, ConversationState(Awaiting.STAFF))
+    assert await conversations(owner).requested_changes(build.id) is None
 
     # Changes nobody answers in time reject the build, which settles its submission.
     await reviews.decide(submission_id, revision.value, "request_changes", uuid4(), reasons=asked)

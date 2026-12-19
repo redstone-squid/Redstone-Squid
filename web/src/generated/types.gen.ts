@@ -2326,6 +2326,14 @@ export type FieldOperationRequest = {
 };
 
 /**
+ * FieldOption
+ */
+export type FieldOption = {
+    id: string;
+    label: string;
+};
+
+/**
  * FieldType
  *
  * Storage-independent field value types.
@@ -4028,7 +4036,7 @@ export type Reason = 'credential' | 'owner' | 'forbidden' | 'rule' | 'default';
  */
 export type ReasonChoice = {
     code: string;
-    fields?: Array<string | unknown>;
+    fields?: Array<string>;
     build_id?: number | null;
 };
 
@@ -5591,6 +5599,7 @@ export type SubmissionView = {
     build?: BuildDetail | null;
     conversation?: ConversationTimeline | null;
     reasons?: Array<ReasonOption>;
+    fields?: Array<FieldOption>;
 };
 
 /**
@@ -10193,6 +10202,49 @@ export type BuildsDecideVersionResultsResponses = {
 };
 
 export type BuildsDecideVersionResultsResponse = BuildsDecideVersionResultsResponses[keyof BuildsDecideVersionResultsResponses];
+
+export type BuildsRequestedChangesGetData = {
+    body?: never;
+    path: {
+        build_id: number;
+    };
+    query?: never;
+    url: '/v1/builds/{build_id}/requested-changes';
+};
+
+export type BuildsRequestedChangesGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type BuildsRequestedChangesGetError = BuildsRequestedChangesGetErrors[keyof BuildsRequestedChangesGetErrors];
+
+export type BuildsRequestedChangesGetResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: TimelineEntry | null;
+};
+
+export type BuildsRequestedChangesGetResponse = BuildsRequestedChangesGetResponses[keyof BuildsRequestedChangesGetResponses];
 
 export type CapabilitiesGetData = {
     body?: never;

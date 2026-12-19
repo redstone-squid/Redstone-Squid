@@ -19,6 +19,7 @@ from squid.core.conversations.domain import (
     ForumMessage,
     NewEntry,
     Subject,
+    TimelineEntry,
     WaitingCase,
 )
 from squid.core.conversations.errors import AwaitingStaffError
@@ -37,6 +38,8 @@ class ConversationRepository(Protocol):
     async def timeline(self, subject: Subject, *, staff: bool) -> ConversationTimeline: ...
 
     async def changes_requested(self, subject: Subject) -> bool: ...
+
+    async def requested_changes(self, subject: Subject, *, staff: bool) -> TimelineEntry | None: ...
 
     async def unanswered_changes(self, *, before: Instant, limit: int) -> tuple[int, ...]: ...
 
@@ -109,9 +112,20 @@ class Conversations:
 
     async def timeline(self, submission_id: UUID) -> ConversationTimeline:
         async with self._uow_factory() as uow:
-            subject, participant, staff = await self._access(uow, submission_id)
+            subject, participant, staff = await self._access(uow, await uow.conversations.case(submission_id))
             timeline = await uow.conversations.timeline(subject, staff=staff)
         return replace(timeline, notes=staff, as_staff=staff and not participant)
+
+    async def requested_changes(self, build_id: int) -> TimelineEntry | None:
+        """The decision asking for changes to a new build while it stands, so its edit form can
+        show what to fix; None once the author resubmits or staff decide otherwise.
+
+        Raises:
+            NotFoundError: The build has no submission, or the caller can neither take part nor discuss it.
+        """
+        async with self._uow_factory() as uow:
+            subject, _, staff = await self._access(uow, await uow.conversations.build_case(build_id))
+            return await uow.conversations.requested_changes(subject, staff=staff)
 
     async def post(
         self,
@@ -137,7 +151,7 @@ class Conversations:
         if body is None:
             raise ValidationError(tr(t"conversation-empty = Write a message first."))
         async with self._uow_factory() as uow:
-            subject, participant, staff = await self._access(uow, submission_id)
+            subject, participant, staff = await self._access(uow, await uow.conversations.case(submission_id))
             from_staff = staff and not participant
             if (kind is EntryKind.NOTE and not staff) or (signed_as_staff and not from_staff):
                 raise AuthorizationError
@@ -184,13 +198,12 @@ class Conversations:
             )
             await uow.commit()
 
-    async def _access(self, uow: ConversationUnitOfWork, submission_id: UUID) -> tuple[Subject, bool, bool]:
-        """The submission's subject, whether the caller takes part, and whether they are staff.
+    async def _access(self, uow: ConversationUnitOfWork, case: Case | None) -> tuple[Subject, bool, bool]:
+        """The case's subject, whether the caller takes part, and whether they are staff.
 
         Raises:
-            NotFoundError: The submission does not exist, or the caller can neither take part nor discuss it.
+            NotFoundError: There is no case, or the caller can neither take part nor discuss it.
         """
-        case = await uow.conversations.case(submission_id)
         account_id = self._actor.linked_account_id
         if case is None:
             raise NotFoundError
