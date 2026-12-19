@@ -83,7 +83,5 @@
   labels={{
     showData: m.catalogueShowData(),
     unknown: m.buildTimingUnknown(),
-    improved: m.recordFrontierImproved(),
-    tiebreak: m.recordFrontierTiebreak(),
   }}
 />

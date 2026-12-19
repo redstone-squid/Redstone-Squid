@@ -228,8 +228,6 @@
     labels={{
       ...labels,
       unknown: m.buildTimingUnknown(),
-      improved: m.recordFrontierImproved(),
-      tiebreak: m.recordFrontierTiebreak(),
     }}
   />
 </Story>

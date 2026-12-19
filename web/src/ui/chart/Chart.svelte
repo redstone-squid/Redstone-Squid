@@ -3,7 +3,7 @@
   import { cn } from "@/ui/cn";
   import Disclosure from "@/ui/data/Disclosure.svelte";
   import Skeleton from "@/ui/feedback/Skeleton.svelte";
-  import { toneBackground, toneBorder } from "./styles";
+  import { toneBackground } from "./styles";
   import type { ChartStatus, ChartTable, ChartTone } from "./types";
 
   /**
@@ -19,8 +19,7 @@
     title: string;
     description: string;
     table?: ChartTable;
-    /** `ring` keys a hollow marker, for charts that tell points apart by fill. */
-    legend?: { label: string; tone: ChartTone; marker?: "ring" }[];
+    legend?: { label: string; tone: ChartTone }[];
     height?: "sm" | "md" | "lg";
     group?: boolean;
     measurePlot?: boolean;
@@ -64,14 +63,7 @@
     <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted">
       {#each legend as item (item.label)}
         <li class="flex items-center gap-1.5">
-          <span
-            class={cn(
-              "size-2.5",
-              item.marker === "ring"
-                ? cn("rounded-full border-2", toneBorder[item.tone])
-                : cn("rounded-xs", toneBackground[item.tone]),
-            )}
-            aria-hidden="true"
+          <span class={cn("size-2.5 rounded-xs", toneBackground[item.tone])} aria-hidden="true"
           ></span>
           {item.label}
         </li>

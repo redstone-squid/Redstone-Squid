@@ -14,9 +14,9 @@
    * magnitude; zero is still drawn.
    *
    * A point with a `tiebreak` keeps the previous point's `y`, so it sits on a flat stretch of
-   * the line; it is drawn hollow, captioned with its tiebreak when there is room, and keyed in
-   * the legend with `labels.tiebreak`. A point with an unknown coordinate sits in a lane past
-   * that axis, labelled `labels.unknown`, and the steps reaching it are dashed.
+   * the line, which shows the tie; it is captioned with its tiebreak when there is room. A point
+   * with an unknown coordinate sits in a lane past that axis, labelled `labels.unknown`, and the
+   * steps reaching it are dashed.
    *
    * Points with `href` are links. With `interactive`, the hydrated plot shows a point's
    * details under the pointer, a tap picks the nearest point, and the plot takes focus: arrow
@@ -32,7 +32,7 @@
     table?: ChartTable;
     height?: "sm" | "md" | "lg";
     interactive?: boolean;
-    labels: { showData: string; unknown: string; improved: string; tiebreak: string };
+    labels: { showData: string; unknown: string };
     class?: string;
   };
   let {
@@ -139,12 +139,6 @@
   {title}
   {description}
   {table}
-  legend={marks.some((mark) => mark.tiebreak !== undefined)
-    ? [
-        { label: labels.improved, tone: "accent" },
-        { label: labels.tiebreak, tone: "accent", marker: "ring" },
-      ]
-    : []}
   {height}
   group={interactive || marks.some((mark) => mark.href !== undefined)}
   {labels}
@@ -309,8 +303,7 @@
             {/if}
             {#each marks as mark, index (mark.id)}
               {@const isActive = active === index}
-              {@const hollow = mark.tiebreak !== undefined}
-              {@const caption = mark.tiebreak ?? ""}
+              {@const caption = mark.tiebreak}
               {@const room = Math.min(
                 ...[marks[index - 1], marks[index + 1]].map((neighbour) =>
                   neighbour === undefined ? Infinity : Math.abs(px(neighbour) - px(mark)),
@@ -321,7 +314,7 @@
                   cx={px(mark)}
                   cy={py(mark)}
                   r={isActive ? 7 : 5}
-                  class={hollow ? "fill-surface stroke-accent" : "fill-accent stroke-surface"}
+                  class="fill-accent stroke-surface"
                   stroke-width="2"
                 />
               {/snippet}
@@ -332,7 +325,7 @@
               {/if}
               <!-- A rough width for xs text: caption only when the neighbours leave room. -->
               <!-- Above the step at the bottom of the plot, so it clears the axis. -->
-              {#if hollow && room > caption.length * 3.5 + 12}
+              {#if caption !== undefined && room > caption.length * 3.5 + 12}
                 <text
                   x={px(mark)}
                   y={py(mark) + (py(mark) > context.height - 30 ? -18 : 18)}
