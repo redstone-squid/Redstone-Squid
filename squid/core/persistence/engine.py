@@ -40,12 +40,14 @@ class DatabaseEngine:
         self,
         config: DatabaseConfig,
         *,
+        application_name: str = "squid",
         debug: bool = False,
     ) -> None:
         """Create an asyncpg connection pool for the configured database.
 
         Args:
             config: Database connection settings.
+            application_name: How the connections appear in `pg_stat_activity`.
             debug: Whether to log SQL statements.
         """
         base = make_url(config.url.get_secret_value())
@@ -55,6 +57,7 @@ class DatabaseEngine:
             pool_size=config.pool_size,
             max_overflow=config.pool_max_overflow,
             pool_timeout=config.pool_timeout_seconds,
+            connect_args={"server_settings": {"application_name": application_name}},
         )
         self.async_session: async_sessionmaker[AsyncSession] = async_sessionmaker(
             self.async_engine, expire_on_commit=False

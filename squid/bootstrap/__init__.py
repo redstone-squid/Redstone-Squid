@@ -995,8 +995,10 @@ def create_bot_applications(
     return open_application
 
 
-def _runtime_resources(config: RuntimeConfig, db: DatabaseEngine | None) -> tuple[DatabaseEngine, AsyncExitStack]:
-    database = db or DatabaseEngine(config.database)
+def _runtime_resources(
+    config: RuntimeConfig, db: DatabaseEngine | None, service: str
+) -> tuple[DatabaseEngine, AsyncExitStack]:
+    database = db or DatabaseEngine(config.database, application_name=f"squid-{service}")
     resources_stack = AsyncExitStack()
     # Close adapters before the database so they can finish any in-flight writes.
     resources_stack.push_async_callback(database.close)
@@ -1005,7 +1007,7 @@ def _runtime_resources(config: RuntimeConfig, db: DatabaseEngine | None) -> tupl
 
 def create_worker_runtime(config: RuntimeConfig, db: DatabaseEngine | None = None) -> WorkerRuntime:
     """Bind worker jobs to process capabilities without opening an actor's application."""
-    db, resources_stack = _runtime_resources(config, db)
+    db, resources_stack = _runtime_resources(config, db, "worker")
     infra = Infrastructure(db, config, resources_stack)
     listener_url = config.database.listener_url
     event_wake_listener = None if listener_url is None else DomainEventWakeListener(listener_url)
@@ -1095,18 +1097,19 @@ def _create_runtime[AppT](
     config: RuntimeConfig,
     application_factory: Callable[[DatabaseEngine, RuntimeConfig, AsyncExitStack], Callable[[ActingContext], AppT]],
     db: DatabaseEngine | None,
+    service: str,
 ) -> ApplicationRuntime[AppT]:
     """Create a runtime that closes its adapters and then its database, including a supplied database."""
-    database, resources_stack = _runtime_resources(config, db)
+    database, resources_stack = _runtime_resources(config, db, service)
     open_application = application_factory(database, config, resources_stack)
     return ApplicationRuntime(open_application, resources_stack.aclose, database.ping, database.check_readiness)
 
 
 def create_api_runtime(config: RuntimeConfig, db: DatabaseEngine | None = None) -> ApplicationRuntime[ApiApplication]:
     """Create process-owned API infrastructure and services."""
-    return _create_runtime(config, create_api_applications, db)
+    return _create_runtime(config, create_api_applications, db, "api")
 
 
 def create_bot_runtime(config: RuntimeConfig, db: DatabaseEngine | None = None) -> ApplicationRuntime[BotApplication]:
     """Create process-owned Discord infrastructure and services."""
-    return _create_runtime(config, create_bot_applications, db)
+    return _create_runtime(config, create_bot_applications, db, "bot")
