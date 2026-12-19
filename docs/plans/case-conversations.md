@@ -17,14 +17,14 @@ join later.
   one timeline. `awaiting` says whether staff or the author must write next, which orders the
   staff queue. Whether changes are requested is the submission's status, not the
   conversation's.
-- `conversation_entries`: append-only. A `message` is read by everyone in the conversation, a
-  `note` by staff only, and an `event` records a decision, a resubmission or a reopening,
-  with its reasons.
+- `conversation_entries`: a `message` is read by everyone in the conversation, a `note` by
+  staff only, and an `event` records a decision, a resubmission or a reopening, with its
+  reasons. Messages and events never change. A note typed in the forum is edited or deleted
+  with its Discord message, since staff who delete what they typed expect it gone.
 - `conversation_threads` and `conversation_deliveries`: a conversation's forum post, and each
   entry's message in it. A delivery is claimed before the bot sends with the entry's ID as
   nonce, so a restart resends rather than posting twice. A note typed in the forum is recorded
-  as already delivered, so it is not echoed back, and it follows edits and deletion of that
-  message.
+  as already delivered, so it is not echoed back.
 
 Participants are the build's maintainers and whoever submitted the version. Staff hold
 `build.submission.discuss`. A participant who is also staff writes as a participant.
@@ -33,7 +33,7 @@ Existing rejection feedback became `rejected` events, and `build_submissions.fee
 gone.
 
 Entries are delivered after commit, by a worker subscription. The post reconciler keeps one
-card per resource and is the wrong shape for an append-only log, so the conversation gets its
+card per resource and is the wrong shape for a timeline, so the conversation gets its
 own sender. Each sender records the delivery before it sends, as the reconciler does, so a
 restart recognizes a message Discord already accepted.
 
