@@ -43,9 +43,11 @@ class SuggestionFormOptionCatalog(FormOptionCatalog):
         Raise ValueError for unknown or non-enumerable sources. Forms need a full
         choice list, which a source that only supports queries cannot provide.
         """
-        if source in {"build_compatibility_versions", "compatibility_servers"}:
-            versions = (await self.options("approved_source_versions", category, locale=locale)).options
-            names = {version.value for version in versions}
+        if source == "compatibility_servers":
+            names = {
+                version.value
+                for version in (await self.options("approved_source_versions", category, locale=locale)).options
+            }
             servers = []
             for server in self._compatibility_servers:
                 version = server.version
@@ -58,23 +60,10 @@ class SuggestionFormOptionCatalog(FormOptionCatalog):
                         ChoiceOption(
                             CompatibilityChoice(version, server.key, server.server_only).option_value,
                             f"Works on {server.name} · {version}",
-                            edition=MinecraftVersion.parse(version).edition
-                            if source == "compatibility_servers"
-                            else None,
+                            edition=MinecraftVersion.parse(version).edition,
                         )
                     )
-            if source == "compatibility_servers":
-                return FormOptionSet(source, category, content_revision(servers), tuple(servers))
-            latest: dict[str, ChoiceOption] = {}
-            older: list[ChoiceOption] = []
-            for version in versions:
-                edition = version.value.split(" ", 1)[0]
-                if edition not in latest:
-                    latest[edition] = ChoiceOption(version.value, f"{version.label} (latest {edition})")
-                else:
-                    older.append(version)
-            choices = (*latest.values(), *servers, *older)
-            return FormOptionSet(source, category, content_revision(choices), choices)
+            return FormOptionSet(source, category, content_revision(servers), tuple(servers))
         try:
             definition = self._suggestions.registry.resolve(source)
         except UnknownSuggestionSourceError as error:

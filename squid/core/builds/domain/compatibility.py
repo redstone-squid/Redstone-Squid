@@ -181,10 +181,7 @@ class BuildEditions(frozenset[str]):
                 and isinstance(entry.get("edition"), str)
                 and entry["edition"] in {"Java", "Bedrock"}
             )
-        versions = answers.get("versions")
-        declared = (v for v in versions if isinstance(v, str)) if isinstance(versions, list) else ()
-        spec = answers.get("version_compatibility")
-        return cls.from_compatibility(spec if isinstance(spec, str) else None, (*declared, *reports))
+        return cls.from_compatibility(None, reports)
 
     def allows(self, edition: Edition | None) -> bool:
         return edition is None or not self or edition in self
