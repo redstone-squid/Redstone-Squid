@@ -24,7 +24,7 @@
    * A build's media beside its timings, size, configurations, description and tags. `media`
    * replaces the static gallery, such as with a hydrated one. `intro` heads the text column.
    * `measurements` are the numbers a record is decided by: they lead, large, and the build's
-   * own figures for the same metrics are left out.
+   * other figures shrink beneath them. A leading volume names the dimensions it comes from.
    */
   type Props = {
     build: BuildDetail;
@@ -121,18 +121,24 @@
   const branches = $derived(parameterization?.branches ?? []);
   const volume = $derived(catalogueVolume(build));
   const calculatedVolume = $derived(buildVolume(build.dimensions));
+  const dimensions = $derived(
+    Object.values(build.dimensions).some((axis) => axis !== null)
+      ? {
+          key: "dimensions",
+          label: parameterization ? m.buildSampleDimensions() : m.buildDimensions(),
+          value: measurement(buildSize(build.dimensions), build.dimensions_approximate),
+        }
+      : null,
+  );
+  const leads = $derived(
+    measurements.map((item) =>
+      item.key === "volume" && dimensions ? { ...item, hint: dimensions.value } : item,
+    ),
+  );
   const headline = $derived(
     [
       ...timings,
-      ...(Object.values(build.dimensions).some((axis) => axis !== null)
-        ? [
-            {
-              key: "dimensions",
-              label: parameterization ? m.buildSampleDimensions() : m.buildDimensions(),
-              value: measurement(buildSize(build.dimensions), build.dimensions_approximate),
-            },
-          ]
-        : []),
+      ...(dimensions === null ? [] : [dimensions]),
       ...(volume === null
         ? []
         : [
@@ -142,7 +148,12 @@
               value: volume,
             },
           ]),
-    ].filter((item) => !measurements.some((lead) => lead.key === item.key)),
+    ].filter(
+      (item) =>
+        !measurements.some(
+          (lead) => lead.key === item.key || (lead.key === "volume" && item.key === "dimensions"),
+        ),
+    ),
   );
   const tagLinks = $derived(
     new Map((build.tag_links ?? []).map((tag) => [tag.key, officialTagLink(tag)])),
@@ -160,7 +171,7 @@
   <Layout pattern="stack" gap="lg">
     {@render intro?.()}
     {#if measurements.length > 0}
-      <StatGroup layout="inline" size="lg" lead items={measurements} />
+      <StatGroup layout="inline" size="lg" lead items={leads} />
     {/if}
     {#if build.volume_conflict && calculatedVolume !== null && build.reported_volume != null}
       <Text size="sm" tone="warning">
@@ -170,7 +181,9 @@
         })}
       </Text>
     {/if}
-    {#if headline.length > 0}<StatGroup layout="inline" items={headline} />{/if}
+    {#if headline.length > 0}
+      <StatGroup layout="inline" size={measurements.length > 0 ? "sm" : "md"} items={headline} />
+    {/if}
     {#each branches as branch, index (index)}
       {@const opening = openingFormula(branch)}
       {#if opening !== null || branch.build_dimensions != null || branch.volume != null}
