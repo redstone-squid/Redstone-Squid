@@ -1,4 +1,4 @@
-import { accent, padding } from "./pseudo";
+import { accent, padding } from "../../src/locales/pseudo";
 import {
   parse,
   type Expression,
@@ -104,6 +104,12 @@ export function compileCatalogs(
       // Resolve the entire message in the source locale, including plurals and references.
       if (!pattern)
         return `    case ${JSON.stringify(scope.locale)}:\n      return ${name}(${variables.size > 0 ? "args, " : ""}${JSON.stringify(reference.locale)});`;
+      // Plain messages can reuse the English string. Avoid shipping an accented copy
+      // of every label to every island just for the layout review locale.
+      if (scope.pseudo && pattern.elements.every((item) => item.type === "TextElement")) {
+        helpers.add("pseudoText");
+        return `    case ${JSON.stringify(scope.locale)}:\n      return pseudoText(${name}(${variables.size > 0 ? "args, " : ""}${JSON.stringify(reference.locale)}));`;
+      }
       const compiled = compilePattern(pattern, {
         scope,
         variables,

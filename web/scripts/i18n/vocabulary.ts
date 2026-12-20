@@ -1,5 +1,5 @@
 import { functionName } from "./compile";
-import { pseudoText } from "./pseudo";
+import { pseudoText } from "../../src/locales/pseudo";
 
 /** `{locale: {group: {value: label}}}`, as written by scripts/export_contracts.py. */
 export type Vocabulary = Record<string, Record<string, Record<string, string>>>;

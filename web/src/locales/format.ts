@@ -108,3 +108,5 @@ export function select(
   }
   return variants[fallback] ?? "";
 }
+
+export { pseudoText } from "./pseudo";
