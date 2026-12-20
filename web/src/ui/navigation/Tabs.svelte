@@ -17,14 +17,15 @@
    *
    * In `link` mode (the default) each tab is a link, for listings whose view lives in the URL,
    * such as search scopes; it works without JavaScript and Back returns to the previous view.
-   * A disabled link tab renders without an href, for a view that does not exist.
+   * A disabled link tab renders without an href, for a view that does not exist. `end` sits at
+   * the row's end, such as a picker that narrows every tab's view; the tabs scroll beside it.
    *
    * `panel` mode switches in-page content that needs no URL, rendering `panel(tab)` for the
    * selected tab. Arrow keys move between tabs and select them. Without JavaScript only the
    * first panel shows, so use it for alternatives, not for content found nowhere else.
    */
   type Props = { label: string; class?: string } & (
-    | { mode?: "link"; items: LinkTab[] }
+    | { mode?: "link"; items: LinkTab[]; end?: Snippet }
     | { mode: "panel"; items: PanelTab[]; value?: string; panel: Snippet<[PanelTab]> }
   );
   let {
@@ -69,21 +70,24 @@
     {/each}
   </Primitive.Root>
 {:else}
-  <nav aria-label={label} class={cn("min-w-0 border-b border-line", className)}>
-    <ul class="-mb-px flex gap-1 overflow-x-auto">
-      {#each props.items as tab (tab.href)}
-        <li class="shrink-0">
-          <a
-            href={tab.disabled === true ? undefined : tab.href}
-            role={tab.disabled === true ? "link" : undefined}
-            aria-disabled={tab.disabled === true ? "true" : undefined}
-            aria-current={tab.current === true ? "page" : undefined}
-            class={tabClass}>{@render tabLabel(tab)}</a
-          >
-        </li>
-      {/each}
-    </ul>
-  </nav>
+  <div class={cn("flex min-w-0 items-end gap-3 border-b border-line", className)}>
+    <nav aria-label={label} class="min-w-0 flex-1">
+      <ul class="-mb-px flex gap-1 overflow-x-auto">
+        {#each props.items as tab (tab.href)}
+          <li class="shrink-0">
+            <a
+              href={tab.disabled === true ? undefined : tab.href}
+              role={tab.disabled === true ? "link" : undefined}
+              aria-disabled={tab.disabled === true ? "true" : undefined}
+              aria-current={tab.current === true ? "page" : undefined}
+              class={tabClass}>{@render tabLabel(tab)}</a
+            >
+          </li>
+        {/each}
+      </ul>
+    </nav>
+    {#if props.end}<div class="shrink-0 self-center">{@render props.end()}</div>{/if}
+  </div>
 {/if}
 
 <style>

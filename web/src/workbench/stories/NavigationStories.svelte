@@ -1,9 +1,11 @@
 <script lang="ts">
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import Table from "@lucide/svelte/icons/table";
   import Bell from "@lucide/svelte/icons/bell";
   import User from "@lucide/svelte/icons/user";
   import * as m from "@/locales/messages-navigation.gen";
+  import Button from "@/ui/actions/Button.svelte";
   import Breadcrumbs from "@/ui/navigation/Breadcrumbs.svelte";
   import NavList from "@/ui/navigation/NavList.svelte";
   import Pagination from "@/ui/navigation/Pagination.svelte";
@@ -41,7 +43,9 @@
         { label: m.navRecords(), href: "#tabs-records", count: "32" },
         { label: m.storyDoors(), href: "#tabs-doors", disabled: true },
       ]}
-    />
+    >
+      {#snippet end()}<Button size="sm" iconEnd={ChevronDown}>{m.storyAllTime()}</Button>{/snippet}
+    </Tabs>
   </Variant>
   <Variant label={m.storyPanelMode()}>
     <Tabs

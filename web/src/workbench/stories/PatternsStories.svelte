@@ -2,6 +2,7 @@
   import * as m from "@/locales/messages-patterns.gen";
   import Bell from "@lucide/svelte/icons/bell";
   import Blocks from "@lucide/svelte/icons/blocks";
+  import Ellipsis from "@lucide/svelte/icons/ellipsis";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Trophy from "@lucide/svelte/icons/trophy";
   import BuildCard from "@/features/catalogue/BuildCard.svelte";
@@ -136,6 +137,14 @@
     {#snippet meta()}<Badge tone="success" dot>{m.storyApproved()}</Badge>{/snippet}
     {#snippet actions()}<Button icon={Pencil}>{m.storyEdit()}</Button>{/snippet}
     {#snippet notice()}<Notice tone="warning">{m.storyPendingReviewByStaff()}</Notice>{/snippet}
+  </PageHeader>
+  <PageHeader title={m.storyCopperBolt55()} description={m.storyAFastFlush55Door()} pinActions>
+    {#snippet actions()}<Button
+        variant="quiet"
+        icon={Ellipsis}
+        iconOnly
+        label={m.storyMoreActions()}
+      />{/snippet}
   </PageHeader>
 </Story>
 
