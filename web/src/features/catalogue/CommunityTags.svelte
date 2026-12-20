@@ -14,7 +14,7 @@
   import TagsHeader from "./TagsHeader.svelte";
 
   /**
-   * Tags members proposed, by name. With `q`, the patterns and restrictions it matches come
+   * Community tags and measurements, by name. With `q`, the patterns and restrictions it matches come
    * first, so the filter finds any tag without knowing its kind. Community tags decide no record,
    * so they have no page of their own: a row links to the builds that carry the tag.
    */
@@ -51,21 +51,26 @@
   {@render officialSection(m.tagsPatterns(), patterns)}
   {@render officialSection(m.tagsRestrictions(), restrictions)}
   {#if community.length > 0}
-    <Section title={m.tagsCommunity()}>
-      <List>
-        {#each community as tag (tag.id)}
-          <ListItem
-            title={tag.name}
-            href={buildsRoute.href({ query: { tag: [tag.slug] } })}
-            description={tag.description ?? undefined}
-          >
-            {#snippet meta()}
-              <Text size="sm" tone="muted">{m.tagsBuildCount({ count: tag.build_count })}</Text>
-            {/snippet}
-          </ListItem>
-        {/each}
-      </List>
-    </Section>
+    {#each [false, true] as measured}
+      {@const group = community.filter((tag) => (tag.value_type !== "none") === measured)}
+      {#if group.length}
+        <Section title={measured ? m.tagsMeasurements() : m.tagsCommunity()}>
+          <List>
+            {#each group as tag (tag.id)}
+              <ListItem
+                title={tag.name}
+                href={buildsRoute.href({ query: { tag: [tag.slug] } })}
+                description={tag.description ?? undefined}
+              >
+                {#snippet meta()}
+                  <Text size="sm" tone="muted">{m.tagsBuildCount({ count: tag.build_count })}</Text>
+                {/snippet}
+              </ListItem>
+            {/each}
+          </List>
+        </Section>
+      {/if}
+    {/each}
   {:else if q === ""}
     <EmptyState icon={Tags} title={m.tagsCommunityEmpty()} />
   {:else if official.length === 0}

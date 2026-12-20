@@ -1,6 +1,7 @@
 import { isEqual } from "es-toolkit";
 import type {
   ChoiceOptionResponse,
+  CommunityTag,
   FormFieldResponse,
   FormManifestResponse,
   FormSectionResponse,
@@ -102,6 +103,16 @@ export function guessLinkKind(url: string): LinkKind {
   if (VIDEO_HOSTS.has(host) || /\.(?:mp4|webm|mov|mkv)$/.test(path)) return "video";
   if (IMAGE_HOSTS.has(host) || /\.(?:png|jpe?g|gif|webp|avif)$/.test(path)) return "image";
   return "world-download";
+}
+
+export function readDefinitions(value: FieldValue): CommunityTag[] {
+  return Array.isArray(value)
+    ? value.flatMap((item) =>
+        record(item) && typeof item.name === "string" && typeof item.description === "string"
+          ? [{ name: item.name, description: item.description }]
+          : [],
+      )
+    : [];
 }
 
 /** Read showcase tags from an answer, dropping anything that is not one. */
@@ -299,6 +310,12 @@ export class DraftForm {
       const urls = readLinks(value).map((link) => link.url);
       return urls.length > 0 ? urls.join("\n") : null;
     }
+    if (field.control === "new_community_tags")
+      return formatList(
+        readDefinitions(value).map(({ name, description }) =>
+          m.draftTagValue({ tag: name, value: description }),
+        ),
+      );
     if (field.control === "showcase_tags")
       return formatList(
         readTags(value).map((tag) =>

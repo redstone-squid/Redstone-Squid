@@ -9,6 +9,7 @@
   import TextField from "@/ui/forms/TextField.svelte";
   import UnitField from "@/ui/forms/UnitField.svelte";
   import CompatibilityField from "./CompatibilityField.svelte";
+  import CommunityTagDefinitions from "./CommunityTagDefinitions.svelte";
   import CreditsField from "./CreditsField.svelte";
   import ExpansionField from "./ExpansionField.svelte";
   import LinksField from "./LinksField.svelte";
@@ -97,7 +98,16 @@
           selected.includes(option.value),
       );
   });
-  const catalogue = $derived(available.map(({ value, label }) => ({ value, label })));
+  const catalogue = $derived(
+    available.map(({ value, label, description, build_count }) => ({
+      value,
+      label,
+      description:
+        [description, build_count == null ? null : m.tagsBuildCount({ count: build_count })]
+          .filter(Boolean)
+          .join(" ") || undefined,
+    })),
+  );
   // Proposed names sit beside catalogue keys in one picker and are split apart on change.
   const options = $derived([
     ...catalogue,
@@ -316,6 +326,19 @@
     {value}
     max={field.constraints.max_items ?? undefined}
     onedit={(next) => commit(next, "idle")}
+  />
+{:else if field.control === "new_community_tags"}
+  <CommunityTagDefinitions
+    label={field.label}
+    {value}
+    error={shown}
+    {disabled}
+    options={form.options(form.field("community_tags") ?? field)}
+    onedit={(next) => commit(next, "idle")}
+    onerror={(message) => {
+      local = message;
+      onerror(message);
+    }}
   />
 {:else if field.control === "showcase_tags"}
   <ShowcaseTagsField

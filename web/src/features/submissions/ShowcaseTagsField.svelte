@@ -49,7 +49,11 @@
     const known = new Set(options.map((option) => option.value));
     tags = keys
       .filter((key) => known.has(key))
-      .map((key) => tags.find((tag) => tag.key === key) ?? { key });
+      .map(
+        (key) =>
+          tags.find((tag) => tag.key === key) ??
+          (typeOf(key) === "boolean" ? { key, value: "false" } : { key }),
+      );
     onedit(tags, "now");
     proposals?.onchange(keys.filter((key) => !known.has(key)));
   }
@@ -58,12 +62,12 @@
     const kind = typeOf(key);
     let next: ShowcaseTag["value"];
     if (typeof raw === "boolean" || kind === "text")
-      next = typeof raw === "string" ? (raw.trim() === "" ? undefined : raw.trim()) : raw;
+      next = typeof raw === "string" ? (raw.trim() === "" ? undefined : raw.trim()) : String(raw);
     else {
       const number = Number(raw.trim().replace(",", "."));
       invalid[key] = raw.trim() !== "" && !Number.isFinite(number);
       if (invalid[key]) return;
-      next = raw.trim() === "" ? undefined : number;
+      next = raw.trim() === "" ? undefined : String(number);
     }
     tags = tags.map((tag) =>
       tag.key === key ? (next === undefined ? { key } : { key, value: next }) : tag,
@@ -98,7 +102,7 @@
       <CheckField
         label={labelOf(tag.key)}
         {disabled}
-        checked={tag.value === true}
+        checked={tag.value === true || tag.value === "true"}
         onchange={(event) => setValue(tag.key, event.currentTarget.checked)}
       />
     {:else}

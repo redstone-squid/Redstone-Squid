@@ -50,7 +50,12 @@ export function loadOfficialTags(context: Context, kind: Official, q: string) {
 /** Community tags by name, and with `q`, official tags matching it too, grouped by the page. */
 export async function loadCommunityTags(context: Context, q: string) {
   const [community, official] = await Promise.all([
-    allTags(context, { authority: "user", sort: "display", ...(q === "" ? {} : { q }) }),
+    allTags(context, {
+      kind: "showcase",
+      authority: "user",
+      sort: "display",
+      ...(q === "" ? {} : { q }),
+    }),
     q === "" ? [] : allTags(context, { authority: "official", sort: "rules", q }),
   ]);
   return { community, official };
