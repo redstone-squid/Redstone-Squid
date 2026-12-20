@@ -1,6 +1,6 @@
 """Application orchestration for account-owned revisioned drafts."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Protocol
@@ -9,18 +9,7 @@ from uuid import UUID, uuid7
 from whenever import Instant
 
 from squid.core.actors import Actor
-from squid.core.builds.domain.compatibility import CompatibilityChoice
-from squid.core.builds.domain.completion import CompletionDate
-from squid.core.builds.domain.credits import name_credits
-from squid.core.builds.domain.expansion import DoorParameterization
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
-from squid.core.builds.form import IMPORT_PROVENANCE_REVISION, FormManifest, FormProgress, SubmissionOrigin
-from squid.core.builds.form.manifest import (
-    COMMUNITY_TAGS_REVISION,
-    COMPLETION_DATE_REVISION,
-    DOOR_EXPANSION_REVISION,
-    RELEASE_CLAIMS_REVISION,
-)
+from squid.core.builds.form import FormManifest, FormProgress, SubmissionOrigin
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
 from squid.core.i18n import tr
 from squid.core.messages.domain import MessageSnapshot
@@ -44,8 +33,7 @@ from squid.core.submissions.errors import (
     DraftValidationError,
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
-from squid.core.validation import FieldErrorCode, SimpleIssue
-from squid.core.versions.domain import MinecraftVersion
+from squid.core.validation import FieldErrorCode
 
 DEFAULT_DRAFT_RETENTION_DAYS = 7
 DEFAULT_ACCOUNT_DRAFT_CAPACITY = 10
@@ -53,7 +41,6 @@ DEFAULT_INFERRED_DRAFT_CAPACITY = 1_000
 MAX_DRAFT_EDITORS = 10
 INGESTION_OPTIONAL_FIELDS = frozenset(
     {
-        "creators",
         "credits",
         "capture_width",
         "capture_height",
@@ -125,8 +112,6 @@ class StoredDraft:
     preparation_retry_at: Instant | None = None
     inferred: bool = False
     submission_actor_account_id: int | None = None
-    door_expansion: DoorParameterization | None = None
-    """Expansion facts of a draft pinned before revision 20, which keeps them in `answers`."""
     source_messages: tuple[MessageSnapshot, ...] = ()
     source_files: tuple[SubmissionSourceFile, ...] = ()
     source_issues: tuple[str, ...] = ()
@@ -192,14 +177,6 @@ class AppliedDraftChange:
 
 
 @dataclass(frozen=True, slots=True)
-class AppliedDraftUpgrade:
-    """Result of moving a draft to a newer checked-in manifest revision."""
-
-    draft: StoredDraft
-    replayed: bool = False
-
-
-@dataclass(frozen=True, slots=True)
 class ValidatedDraft:
     """Answers checked against the draft's form revision, ready for artifact checks."""
 
@@ -253,18 +230,6 @@ class DraftRepository(Protocol):
         actor_account_id: int | None = None,
     ) -> AppliedDraftChange: ...
 
-    async def upgrade_manifest(
-        self,
-        draft_id: UUID,
-        account_id: int,
-        *,
-        expected_revision: int,
-        target_schema_revision: int,
-        answers: Mapping[str, JSONValue],
-        updated_at: Instant,
-        expires_at: Instant | None,
-    ) -> AppliedDraftUpgrade: ...
-
     async def delete_owned(self, draft_id: UUID, account_id: int) -> bool: ...
 
     async def add_editor(self, draft_id: UUID, account_id: int, *, limit: int) -> StoredDraft:
@@ -285,95 +250,6 @@ class AccountDraftCapacity(Protocol):
     async def limit_for(self, account_id: int) -> int: ...
 
 
-class FormRevisionMigration(Protocol):
-    """Transform answers between two immutable manifests without persistence authority."""
-
-    def migrate(
-        self,
-        draft: StoredDraft,
-        source: FormManifest,
-        target: FormManifest,
-    ) -> Mapping[str, JSONValue]: ...
-
-
-class CheckedInFormRevisionMigration:
-    """Migrate compatible checked-in revisions while preserving answer field IDs."""
-
-    def migrate(
-        self,
-        draft: StoredDraft,
-        source: FormManifest,
-        target: FormManifest,
-    ) -> Mapping[str, JSONValue]:
-        if source.schema_id != target.schema_id or target.revision != source.revision + 1:
-            msg = tr(
-                t"submissions-submission-form-revisions = "
-                t"submission form revisions must be upgraded one checked-in revision at a time"
-            )
-            raise ValidationError(msg)
-        source_fields = {field.id for field in source.fields_for(draft.snapshot.category)}
-        target_fields = {field.id for field in target.fields_for(draft.snapshot.category)}
-        answers = dict(draft.snapshot.answers)
-        if source.revision == 4 and target.revision == 5 and "creators" in answers:
-            names = answers.pop("creators")
-            if isinstance(names, list):
-                answers["credits"] = [
-                    credit.to_json()
-                    for credit in name_credits((item for item in names if isinstance(item, str)), legacy=True)
-                ]
-        if source.revision == 8 and target.revision == 9 and isinstance(keys := answers.get("showcase_tags"), list):
-            answers["showcase_tags"] = [{"key": key} if isinstance(key, str) else key for key in keys]
-        if source.revision < IMPORT_PROVENANCE_REVISION <= target.revision:
-            answers.pop("ai_generated", None)
-        if target.revision == DOOR_EXPANSION_REVISION and draft.edit_source is None and draft.door_expansion:
-            answers["door_expansion"] = draft.door_expansion.model_dump(mode="json")
-        if target.revision == RELEASE_CLAIMS_REVISION and draft.edit_source is None:
-            value = answers.pop("version_compatibility", None)
-            if isinstance(value, str):
-                choice = CompatibilityChoice.parse(value)
-                release = MinecraftVersion.parse(choice.version)
-                claims = () if choice.server_only else (ReleaseClaim("exact", release.number),)
-                answers["compatibility"] = BuildCompatibility((EditionClaims(release.edition, claims),)).to_json()
-                if choice.server_key:
-                    answers["tested_server"] = choice.option_value
-        if target.revision == COMPLETION_DATE_REVISION and draft.edit_source is None:
-            # Submissions ask for a date; free text the date can't hold is kept as the evidence.
-            note = answers.pop("completion", None)
-            if isinstance(note, str) and note.strip():
-                known = CompletionDate.parse(note)
-                answers["completion_date" if known is not None else "completion_evidence"] = (
-                    str(known) if known is not None else note.strip()[:200]
-                )
-        if target.revision == COMMUNITY_TAGS_REVISION:
-            # Empty legacy proposals are safe to drop. Names without a definition need the
-            # original draft editor, so the removed-field check below refuses that upgrade.
-            if not answers.get("showcase_tag_proposals"):
-                answers.pop("showcase_tag_proposals", None)
-            old_tags = answers.pop("showcase_tags", [])
-            if isinstance(old_tags, list) and old_tags:
-                answers["community_tags"] = [
-                    tag["key"] for tag in old_tags if isinstance(tag, dict) and tag.get("value") is None
-                ]
-                answers["measurements"] = [
-                    tag for tag in old_tags if isinstance(tag, dict) and tag.get("value") is not None
-                ]
-        removed_answers = answers.keys() & (source_fields - target_fields)
-        if removed_answers:
-            errors = tuple(
-                SimpleIssue(field=field_id, code=FieldErrorCode.REMOVED_FIELD) for field_id in sorted(removed_answers)
-            )
-            raise DraftValidationError(errors)
-        errors = target.answer_issues(
-            draft.snapshot.category,
-            answers,
-            origin=draft.origin,
-            require_complete=False,
-        )
-        if errors:
-            raise DraftValidationError(errors)
-        return answers
-
-
 class FixedAccountDraftCapacity:
     """Use the same configured draft capacity for every account."""
 
@@ -392,10 +268,9 @@ class FixedAccountDraftCapacity:
 class SubmissionDraftService:
     """Let clients create, resume, and edit account-owned submission drafts.
 
-    A new draft uses the current form manifest. Edits are checked against that
-    same manifest revision until the owner explicitly upgrades it, allowing a
-    draft to be resumed even after the current form changes. Incomplete answers
-    are allowed while editing; validate_for_finalization checks required fields.
+    Every draft uses the current form manifest; migrations move drafts forward when
+    the form changes. Incomplete answers are allowed while editing;
+    validate_for_finalization checks required fields.
 
     Access checks require an Actor and allow the owner, invited editors, or staff with
     submission-edit permission (see `DraftRole`). Transports construct that subject once
@@ -410,7 +285,6 @@ class SubmissionDraftService:
         self,
         manifests: FormManifestRegistry,
         capacity: AccountDraftCapacity | None = None,
-        revision_migration: FormRevisionMigration | None = None,
         *,
         uow_factory: UnitOfWorkFactory[DraftUnitOfWork],
         retention_days: int = DEFAULT_DRAFT_RETENTION_DAYS,
@@ -426,7 +300,6 @@ class SubmissionDraftService:
         self._uow_factory = uow_factory
         self._manifests = manifests
         self._capacity = capacity or FixedAccountDraftCapacity()
-        self._revision_migration = revision_migration or CheckedInFormRevisionMigration()
         self._retention_days = retention_days
         self._now = now
         self._inferred_capacity = inferred_capacity
@@ -555,37 +428,6 @@ class SubmissionDraftService:
         actor = self._actor
         async with self._uow_factory() as uow:
             return await self.get_accessible_in(uow, draft_id, actor, access=access)
-
-    async def open_editor(self, draft_id: UUID) -> StoredDraft:
-        """Bring an editable draft up to the current form in one transaction."""
-        async with self._uow_factory() as uow:
-            draft = await self.get_accessible_in(uow, draft_id, self._actor)
-            if draft.snapshot.status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
-                return draft
-            latest = await self._manifests.current(locale=None)
-            if draft.snapshot.schema_revision == latest.revision:
-                return draft
-            if draft.snapshot.schema_revision > latest.revision:
-                raise DraftSchemaUnsupportedError((draft.snapshot.schema_id,))
-            source = await self._pinned_manifest(draft, None)
-            for revision in range(source.revision + 1, latest.revision + 1):
-                target = await self._manifests.get(source.schema_id, revision, locale=None)
-                if target is None:
-                    raise DraftSchemaUnsupportedError((source.schema_id,))
-                answers = self._revision_migration.migrate(draft, source, target)
-                upgraded = await uow.submission_drafts.upgrade_manifest(
-                    draft_id,
-                    draft.snapshot.owner_account_id,
-                    expected_revision=draft.snapshot.revision,
-                    target_schema_revision=revision,
-                    answers=answers,
-                    updated_at=draft.updated_at,
-                    expires_at=draft.expires_at,
-                )
-                draft = upgraded.draft
-                source = target
-            await uow.commit()
-            return draft
 
     async def get_accessible_in(
         self,
@@ -749,47 +591,6 @@ class SubmissionDraftService:
             expires_at=current.expiry_after(touched_at, self._retention_days),
             actor_account_id=draft_actor_id(actor),
         )
-
-    async def upgrade_manifest(
-        self,
-        draft_id: UUID,
-        *,
-        expected_revision: int,
-        target_revision: int,
-        locale: str | None,
-        now: Instant | None = None,
-    ) -> AppliedDraftUpgrade:
-        """Upgrade to the next form revision without dropping answered fields.
-
-        If the draft already uses target_revision, return it as a replay before
-        checking its editability or expected revision.
-        """
-        account_id = self._actor.require_account_id()
-        current = await self.get_owned(draft_id)
-        if current.snapshot.schema_revision == target_revision:
-            return AppliedDraftUpgrade(current, replayed=True)
-        if current.snapshot.status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
-            raise DraftStateConflictError(current.snapshot.status.value, operation="upgrade_manifest")
-        source = await self._pinned_manifest(current, locale)
-        target = await self._manifests.get(current.snapshot.schema_id, target_revision, locale=locale)
-        if target is None:
-            raise DraftSchemaUnsupportedError((f"{current.snapshot.schema_id}@{target_revision}",))
-        answers = self._revision_migration.migrate(current, source, target)
-        touched_at = now or self._now()
-        async with self._uow_factory() as uow:
-            latest = await self.get_accessible_in(uow, draft_id, self._actor)
-            self._require_owner(latest, account_id)
-            result = await uow.submission_drafts.upgrade_manifest(
-                draft_id,
-                account_id,
-                expected_revision=expected_revision,
-                target_schema_revision=target_revision,
-                answers=answers,
-                updated_at=touched_at,
-                expires_at=latest.expiry_after(touched_at, self._retention_days),
-            )
-            await uow.commit()
-            return result
 
     async def validate_for_finalization(self, draft_id: UUID, *, locale: str | None) -> ValidatedDraft:
         """Validate a pinned manifest without trusting client artifact assertions.

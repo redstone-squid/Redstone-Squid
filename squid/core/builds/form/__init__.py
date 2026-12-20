@@ -21,30 +21,20 @@ from squid.core.builds.form.fields import (
     match_choice,
 )
 from squid.core.builds.form.manifest import (
-    COMPATIBILITY_ATTESTATION_REVISION,
     CURRENT_SUBMISSION_PROTOCOL,
     CURRENT_SUBMISSION_SCHEMA,
     CURRENT_SUBMISSION_SCHEMA_REVISION,
     DOOR_GEOMETRY_SECTION_ID,
-    GROUPED_CONTROLS_REVISION,
-    IMPORT_PROVENANCE_REVISION,
-    RESET_TIMES_REVISION,
-    SECTION_ORDER_REVISION,
     CheckedInFormManifestRegistry,
     build_edit_manifest,
     build_submission_manifest,
 )
 
 __all__ = [
-    "COMPATIBILITY_ATTESTATION_REVISION",
     "CURRENT_SUBMISSION_PROTOCOL",
     "CURRENT_SUBMISSION_SCHEMA",
     "CURRENT_SUBMISSION_SCHEMA_REVISION",
     "DOOR_GEOMETRY_SECTION_ID",
-    "GROUPED_CONTROLS_REVISION",
-    "IMPORT_PROVENANCE_REVISION",
-    "RESET_TIMES_REVISION",
-    "SECTION_ORDER_REVISION",
     "CategoryForm",
     "CheckedInFormManifestRegistry",
     "ChoiceOption",

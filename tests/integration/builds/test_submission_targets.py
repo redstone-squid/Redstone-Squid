@@ -25,7 +25,7 @@ from squid.core.builds.domain.compatibility import CompatibilityChoice, PendingV
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.form import SubmissionOrigin
+from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.builds.models import Build
 from squid.core.cache import TtlCache
 from squid.core.errors import DataIntegrityError
@@ -190,7 +190,7 @@ async def test_submission_target_persists_only_the_exact_canonical_source_versio
     result = await _execute_submission(
         target,
         migrated_session_factory,
-        replace(submission, schema_revision=19, spec=replace(submission.spec, compatibility=declared)),
+        replace(submission, spec=replace(submission.spec, compatibility=declared)),
     )
     assert isinstance(result, FinalizedBuild)
     persisted = await transact(repository, lambda uow: uow.builds.get(result.build_id))
@@ -520,7 +520,7 @@ async def test_account_merge_refuses_to_bless_a_conflicting_finalization_digest(
             id=draft_id,
             owner_account_id=absorbed.id,
             schema_id="build_submission.v1",
-            schema_revision=1,
+            schema_revision=CURRENT_SUBMISSION_SCHEMA_REVISION,
             category="other",
         ),
         origin=SubmissionOrigin.WEB,

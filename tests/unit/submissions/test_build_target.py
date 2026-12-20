@@ -9,7 +9,8 @@ import pytest
 
 from squid.core.builds.domain import BuildCategory, BuildSpec, ShowcaseTag
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole, name_credits
-from squid.core.builds.form import SubmissionOrigin
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
+from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.builds.models import Build, Door
 from squid.core.errors import DataIntegrityError
 from squid.core.sponsors import PublicSponsor
@@ -89,9 +90,6 @@ class FakeVersions:
     async def list_all(self) -> tuple[VersionEntry, ...]:
         return tuple(VersionEntry(index, version) for index, version in enumerate(self.versions))
 
-    async def resolve_spec(self, version_spec: str) -> list[str]:
-        raise ValueError("No compatibility resolution configured")
-
 
 def _definition(
     stable_key: str,
@@ -120,7 +118,7 @@ def _submission(category: SubmissionCategory) -> NormalizedSubmission:
         credits=tuple(name_credits(["Builder"], legacy=True)),
         dimensions=(8, 9, 10),
         versions=("Java 26.1.2",),
-        version_spec=">=26.1",
+        compatibility=BuildCompatibility((EditionClaims("Java", (ReleaseClaim("exact", "26.1.2"),)),)),
         completion_time="August 2026",
     )
     if spec.door is not None:
@@ -132,7 +130,7 @@ def _submission(category: SubmissionCategory) -> NormalizedSubmission:
         owner_account_id=17,
         origin=SubmissionOrigin.WEB,
         schema_id="redstone_squid.submission",
-        schema_revision=2,
+        schema_revision=CURRENT_SUBMISSION_SCHEMA_REVISION,
         spec=spec,
         tags=SubmissionTags(),
         schematic_policy=SchematicRightsPolicy(
@@ -186,7 +184,6 @@ async def test_adapter_creates_every_category_with_direct_account_ownership(
     assert build.display_name == "Workshop prototype"
     assert build.dimensions == (8, 9, 10)
     assert build.versions == ["Java 26.1.2"]
-    assert build.version_spec == ">=26.1"
 
 
 def test_payload_details_must_match_the_spec_category() -> None:

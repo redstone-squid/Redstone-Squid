@@ -17,9 +17,7 @@ from squid.core.builds.domain import (
 from squid.core.builds.domain.compatibility import BuildEditions, CompatibilityChoice
 from squid.core.builds.domain.tags import IMPLICIT_RESTRICTION_KEYS, RESTRICTION_FIELD_BY_TYPE
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.form import COMPATIBILITY_ATTESTATION_REVISION
 from squid.core.builds.form.binding import spec_from_answers
-from squid.core.builds.form.manifest import COMMUNITY_TAGS_REVISION, RELEASE_CLAIMS_REVISION
 from squid.core.builds.models import Build
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
 from squid.core.submissions.domain.finalization import (
@@ -58,11 +56,9 @@ class ApprovedSubmissionTags(Protocol):
 
 
 class CanonicalSubmissionVersions(Protocol):
-    """Resolve compatibility claims and read canonical version names."""
+    """Read the canonical versions that compatibility claims resolve against."""
 
     async def list_all(self) -> Sequence[VersionEntry]: ...
-
-    async def resolve_spec(self, version_spec: str) -> list[str]: ...
 
 
 class SubmissionBuildPreparation:
@@ -96,46 +92,26 @@ class SubmissionBuildPreparation:
         if isinstance(resolved, BuildSubmissionRejected):
             return resolved
         build = _to_build(submission, *resolved)
-        if submission.schema_revision >= RELEASE_CLAIMS_REVISION:
-            declaration = submission.spec.compatibility
-            if declaration is None:
+        declaration = submission.spec.compatibility
+        if declaration is None:
+            return BuildSubmissionRejected(
+                (SubmissionAttentionIssue("compatibility", SubmissionAttentionReason.REQUIRED),)
+            )
+        if submission.tested_server:
+            selected = CompatibilityChoice.parse(submission.tested_server)
+            if selected.server_key is None or selected.version.split(" ", 1)[0] not in {
+                entry.edition for entry in declaration.editions
+            }:
                 return BuildSubmissionRejected(
-                    (SubmissionAttentionIssue("compatibility", SubmissionAttentionReason.REQUIRED),)
+                    (SubmissionAttentionIssue("tested_server", SubmissionAttentionReason.INCOMPATIBLE_EDITION),)
                 )
-            if submission.tested_server:
-                selected = CompatibilityChoice.parse(submission.tested_server)
-                if selected.server_key is None or selected.version.split(" ", 1)[0] not in {
-                    entry.edition for entry in declaration.editions
-                }:
-                    return BuildSubmissionRejected(
-                        (SubmissionAttentionIssue("tested_server", SubmissionAttentionReason.INCOMPATIBLE_EDITION),)
-                    )
-                build.compatibility_attestation = selected
-            try:
-                build.versions = list(declaration.resolve(entry.version for entry in await self._versions.list_all()))
-            except InvalidVersionError:
-                return BuildSubmissionRejected(
-                    (SubmissionAttentionIssue("compatibility", SubmissionAttentionReason.UNKNOWN_OPTION),)
-                )
-        elif submission.schema_revision >= COMPATIBILITY_ATTESTATION_REVISION:
-            choice = submission.spec.version_spec
-            if choice is None:
-                return BuildSubmissionRejected(
-                    (SubmissionAttentionIssue("version_compatibility", SubmissionAttentionReason.REQUIRED),)
-                )
-            selected = CompatibilityChoice.parse(choice)
-            if selected.version not in {str(entry) for entry in await self._versions.list_all()}:
-                return BuildSubmissionRejected(
-                    (SubmissionAttentionIssue("version_compatibility", SubmissionAttentionReason.UNKNOWN_OPTION),)
-                )
-            build.version_spec = selected.version
             build.compatibility_attestation = selected
-            build.versions = [] if selected.server_only else [selected.version]
-        elif submission.spec.version_spec:
-            # Keep an unparseable claim as editable text without guessing
-            # compatible releases or refusing an otherwise usable build.
-            with suppress(ValueError, InvalidVersionError):
-                build.versions = list(dict.fromkeys(await self._versions.resolve_spec(submission.spec.version_spec)))
+        try:
+            build.versions = list(declaration.resolve(entry.version for entry in await self._versions.list_all()))
+        except InvalidVersionError:
+            return BuildSubmissionRejected(
+                (SubmissionAttentionIssue("compatibility", SubmissionAttentionReason.UNKNOWN_OPTION),)
+            )
         try:
             return await self._builds.prepare_for_account(
                 build,
@@ -169,23 +145,23 @@ class SubmissionBuildPreparation:
             for definition in await self._tags.public_definitions()
             if definition.moderation_status is TagModerationStatus.APPROVED
         }
+        compatibility = submission.spec.compatibility
         editions = (
-            BuildEditions(entry.edition for entry in submission.spec.compatibility.editions)
-            if submission.spec.compatibility is not None
-            else BuildEditions.from_compatibility(submission.spec.version_spec)
+            BuildEditions(entry.edition for entry in compatibility.editions)
+            if compatibility is not None
+            else BuildEditions()
         )
         requested: dict[str, tuple[tuple[str, ...], TagSemanticKind]] = {
             "restrictions": (submission.tags.restriction_keys, TagSemanticKind.RESTRICTION),
-            "showcase_tags": (tuple(tag.key for tag in submission.tags.showcase_tags), TagSemanticKind.SHOWCASE),
-        }
-        if submission.schema_revision >= COMMUNITY_TAGS_REVISION:
-            requested.pop("showcase_tags")
-            for field, measured in (("community_tags", False), ("measurements", True)):
-                requested[field] = (
+            **{
+                field: (
                     tuple(tag.key for tag in submission.tags.showcase_tags if (tag.value is not None) == measured),
                     TagSemanticKind.SHOWCASE,
                 )
-        requested["patterns"] = (submission.tags.pattern_keys, TagSemanticKind.PATTERN)
+                for field, measured in (("community_tags", False), ("measurements", True))
+            },
+            "patterns": (submission.tags.pattern_keys, TagSemanticKind.PATTERN),
+        }
 
         issues: list[SubmissionAttentionIssue] = []
         selected: dict[str, TagDefinition] = {}
@@ -224,8 +200,7 @@ class SubmissionBuildPreparation:
                     )
                 )
             except ValidationError:
-                field = "measurements" if submission.schema_revision >= COMMUNITY_TAGS_REVISION else "showcase_tags"
-                issues.append(SubmissionAttentionIssue(field, SubmissionAttentionReason.WRONG_TYPE))
+                issues.append(SubmissionAttentionIssue("measurements", SubmissionAttentionReason.WRONG_TYPE))
         if submission.spec.display_name is not None and len(submission.spec.display_name) > 120:
             issues.append(SubmissionAttentionIssue("display_name", SubmissionAttentionReason.TOO_LONG))
         if issues:
@@ -296,7 +271,6 @@ def _to_build(
                 *(("miscellaneous_restrictions", name) for name in submission.tags.restriction_proposals),
             ],
             patterns=submission.tags.pattern_proposals,
-            showcase=submission.tags.showcase_proposals,
         ),
     )
     build = Build.from_spec(
@@ -319,11 +293,7 @@ def _source_submission(submission: NormalizedSubmission) -> dict[str, JSONValue]
         "source_draft_id": str(submission.source_draft_id),
         "owner_account_id": submission.owner_account_id,
         "origin": submission.origin.value,
-        **(
-            {"export_version": submission.spec.versions[0]}
-            if submission.schema_revision >= RELEASE_CLAIMS_REVISION and submission.spec.versions
-            else {}
-        ),
+        **({"export_version": submission.spec.versions[0]} if submission.spec.versions else {}),
         "schema_id": submission.schema_id,
         "schema_revision": submission.schema_revision,
         "sponsor_attribution": submission.sponsor_attribution,
@@ -409,7 +379,6 @@ def preview_build(
         keys("patterns"),
         definitions,
         [
-            *_preview_showcase(answers.get("showcase_tags"), definitions),
             *_preview_showcase(answers.get("community_tags"), definitions),
             *_preview_showcase(answers.get("measurements"), definitions),
         ],
@@ -419,7 +388,6 @@ def preview_build(
         unresolved=UnresolvedTags().add(
             restrictions=[("miscellaneous_restrictions", name) for name in keys("restriction_proposals")],
             patterns=keys("pattern_proposals"),
-            showcase=keys("showcase_tag_proposals"),
         ),
     )
     spec = tags.apply(spec)

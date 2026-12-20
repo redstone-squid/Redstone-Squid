@@ -40,7 +40,7 @@ async def test_suggestions_preserve_player_answers_and_leave_semantic_fields_unk
     inference: SchematicSubmissionInference,
 ) -> None:
     draft = stored_draft()
-    draft = replace(draft, snapshot=replace(draft.snapshot, schema_revision=8, answers={"capture_width": 99}))
+    draft = replace(draft, origin=SubmissionOrigin.CLI, snapshot=replace(draft.snapshot, answers={"capture_width": 99}))
     analysis = make_analysis()
     analysis = replace(
         analysis,
@@ -83,7 +83,7 @@ async def test_untrusted_metadata_is_validated_and_source_version_respects_origi
     inference: SchematicSubmissionInference,
 ) -> None:
     draft = stored_draft()
-    draft = replace(draft, origin=SubmissionOrigin.DISCORD, snapshot=replace(draft.snapshot, schema_revision=8))
+    draft = replace(draft, origin=SubmissionOrigin.DISCORD)
     analysis = make_analysis()
     analysis = replace(
         analysis,
@@ -99,6 +99,7 @@ async def test_untrusted_metadata_is_validated_and_source_version_respects_origi
         "capture_width",
         "capture_height",
         "capture_depth",
+        "dimensions_approximate",
     }
 
 

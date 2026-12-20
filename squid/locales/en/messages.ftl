@@ -1633,25 +1633,13 @@ build-edit-field-visible-opening = Visible opening time
 
 build-edit-first-release = Starting release
 
-build-edit-form-about = About this build
-
 build-edit-form-command = Command to get there
 
 build-edit-form-coordinates = Coordinates
 
-build-edit-form-images = Image links
-
 build-edit-form-links-location = Links and location
 
-build-edit-form-one-per-line = One link per line.
-
 build-edit-form-server = Server address
-
-build-edit-form-versions = Minecraft versions
-
-build-edit-form-videos = Video links
-
-build-edit-form-world-downloads = World download links
 
 build-edit-history-discard = Discard changes
 
@@ -2864,8 +2852,6 @@ draft-editor-issue-media-rejected = A file could not be used. Replace or remove 
 draft-editor-issue-permission = You no longer have permission to submit this draft.
 
 draft-editor-issue-retry-exhausted = Creating the build failed several times. Try submitting again or ask staff for help if it keeps failing.
-
-draft-editor-issue-schema-unsupported-account = This draft uses an old version of the form. Open your drafts from { $account } and choose Get help.
 
 draft-editor-issue-schematic-primary = You added several schematics. Choose the main one under **Files**.
 
@@ -5418,15 +5404,9 @@ starboard-starboard-thresholds-finite = Starboard thresholds must be finite.
 
 starboard-unknown-role = Deleted role
 
-submissions-about-submission = About this submission
-
-submissions-ai-generated-ai = AI-generated or AI-assisted
-
 submissions-application-forms-build-depth = Build depth
 
 submissions-application-forms-build-height = Build height
-
-submissions-application-forms-build-identity = Name and creators
 
 submissions-application-forms-build-width = Build width
 
@@ -5436,15 +5416,11 @@ submissions-application-forms-cc-by = CC BY 4.0
 
 submissions-application-forms-closing-time = Closing time
 
-submissions-application-forms-creators = Creators
-
 submissions-application-forms-description = Description
 
 submissions-application-forms-display-name = Build name
 
 submissions-application-forms-door = Door
-
-submissions-application-forms-door-geometry = Door size and door type
 
 submissions-application-forms-door-orientation = Door type
 
@@ -5468,15 +5444,7 @@ submissions-application-forms-mechanism-patterns = Patterns
 
 submissions-application-forms-movement-orientation = Direction
 
-submissions-application-forms-opening-depth = Opening depth
-
-submissions-application-forms-opening-height = Opening height
-
 submissions-application-forms-opening-time = Opening time
-
-submissions-application-forms-opening-width = Opening width
-
-submissions-application-forms-origin = About this submission
 
 submissions-application-forms-other = Other
 
@@ -5487,8 +5455,6 @@ submissions-application-forms-retraction-time = Retraction time
 submissions-application-forms-reviewer-only = Staff reviewers only
 
 submissions-application-forms-schematic-visibility = Who can download the schematic
-
-submissions-application-forms-showcase-tags = Tags
 
 submissions-application-forms-skydoor = Skydoor
 
@@ -5550,10 +5516,6 @@ submissions-closing-reset-time-approximate = Closing reset time is approximate
 
 submissions-closing-time-approximate = Closing time is approximate
 
-submissions-compatibility-attestation = Confirm the build works in
-
-submissions-compatibility-attestation-help = Choose a release or a server you know the build works on.
-
 submissions-completion-date-context = When it was finished
 
 submissions-completion-date-help = A year, month or day, such as 2019, 2019-03 or 2019-03-14.
@@ -5570,11 +5532,7 @@ submissions-credit-minecraft-server = Credit the Minecraft server this submissio
 
 submissions-credits = Credits
 
-submissions-declared-version-compatibility = Works in versions
-
 submissions-dimensions-approximate = Dimensions are approximate
-
-submissions-dimensions-versions = Size and version
 
 submissions-door-expansion = Other sizes
 
@@ -5706,8 +5664,6 @@ submissions-option-revisions-positive = option revisions must be positive
 
 submissions-optional-default-timing = Timings
 
-submissions-optional-name-shown = Optional. Shown next to the title generated from the build's details.
-
 submissions-overall-size = Overall size
 
 submissions-owner-account-id = owner_account_id must be positive
@@ -5725,8 +5681,6 @@ submissions-propose-component-restrictions = Other component restrictions
 submissions-propose-missing-patterns = Other patterns
 
 submissions-propose-missing-restrictions = Other restrictions
-
-submissions-propose-showcase-tags = Other tags
 
 submissions-propose-wiring-restrictions = Other wiring restrictions
 
@@ -5758,11 +5712,7 @@ submissions-schema-id-stable = schema_id must be a stable lowercase identifier
 
 submissions-schema-revision-positive = schema_revision must be positive and revision cannot be negative
 
-submissions-schematic-rights-privacy = Schematic sharing
-
 submissions-section-blank-title = section { $section_id } has a blank title
-
-submissions-show-sponsoring-server = Show the sponsoring server on this build
 
 submissions-source-version-help = The version the schematic or world capture was exported from.
 
@@ -5771,8 +5721,6 @@ submissions-sponsor-installation-match-required = Sponsor attribution requires a
 submissions-staged-attachment-unavailable = The staged attachment is no longer available.
 
 submissions-state-edited = drafts in { $current_status } state cannot be edited
-
-submissions-submission-form-revisions = submission form revisions must be upgraded one checked-in revision at a time
 
 submissions-submission-retain-sponsor = A submission cannot retain a sponsor projection when attribution was not requested.
 
@@ -5794,8 +5742,6 @@ submissions-unknown-submission-category = unknown submission category: { $catego
 
 submissions-unset-operations-carry = unset operations cannot carry a value
 
-submissions-unsupported-checked-submission = unsupported checked-in submission form revision
-
 submissions-validated-field-not = validated field { $field_id } is not a boolean
 
 submissions-verified-artifact-identifiers = verified artifact identifiers cannot be nil UUIDs
@@ -5809,10 +5755,6 @@ submissions-visible-closing-time-approximate = Visible closing time is approxima
 submissions-visible-opening-time = Visible opening time
 
 submissions-visible-opening-time-approximate = Visible opening time is approximate
-
-submissions-works-in = Works in
-
-submissions-works-in-help = A release you tested it in, or a server it runs on.
 
 submit-another-attachment-help = Another schematic, image, or video.
 

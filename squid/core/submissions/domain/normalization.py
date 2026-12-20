@@ -1,16 +1,13 @@
 """Pure conversion from validated form values to canonical submission input."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
 from typing import cast
 from uuid import UUID
 
 from squid.core.builds.domain import ShowcaseTag, read_showcase_tags
 from squid.core.builds.domain.community import CommunityTag
-from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.form.binding import spec_from_answers
-from squid.core.builds.form.manifest import DOOR_EXPANSION_REVISION
 from squid.core.errors import InvalidStateError, JSONValue
 from squid.core.sponsors import PublicSponsor
 from squid.core.submissions.domain import DraftSnapshot
@@ -36,7 +33,6 @@ def normalize_submission(
     origin: SubmissionOrigin,
     ai_generated: bool = False,
     source_installation_id: UUID | None = None,
-    door_expansion: DoorParameterization | None = None,
 ) -> NormalizedSubmission:
     """Convert validated form answers and resolved facts to a finalization payload.
 
@@ -53,8 +49,6 @@ def normalize_submission(
         rights_attested=_required_bool(answers, "rights_attestation") if public else False,
     )
     spec = spec_from_answers(SubmissionCategory(draft.category).build_category, answers)
-    if spec.door is not None and draft.schema_revision < DOOR_EXPANSION_REVISION:
-        spec = replace(spec, details=replace(spec.door, parameterization=door_expansion))
     return NormalizedSubmission(
         source_draft_id=draft.id,
         owner_account_id=draft.owner_account_id,
@@ -74,7 +68,6 @@ def normalize_submission(
             ),
             pattern_keys=_string_tuple(answers, "patterns"),
             pattern_proposals=_string_tuple(answers, "pattern_proposals"),
-            showcase_proposals=_string_tuple(answers, "showcase_tag_proposals"),
         ),
         schematic_policy=policy,
         ai_generated=ai_generated,
@@ -89,16 +82,10 @@ def normalize_submission(
 
 
 def _showcase_tags(answers: Mapping[str, JSONValue]) -> tuple[ShowcaseTag, ...]:
-    if "community_tags" in answers or "measurements" in answers:
-        return (
-            *(ShowcaseTag(key) for key in _string_tuple(answers, "community_tags")),
-            *read_showcase_tags(answers.get("measurements", [])),
-        )
-    # Drafts pinned before form revision 9 answer with bare keys.
-    value = answers.get("showcase_tags", [])
-    if isinstance(value, list) and all(isinstance(item, str) for item in value):
-        return tuple(ShowcaseTag(key) for key in _string_tuple(answers, "showcase_tags"))
-    return read_showcase_tags(value)
+    return (
+        *(ShowcaseTag(key) for key in _string_tuple(answers, "community_tags")),
+        *read_showcase_tags(answers.get("measurements", [])),
+    )
 
 
 def _required_str(answers: Mapping[str, JSONValue], field_id: str) -> str:

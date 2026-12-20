@@ -28,7 +28,6 @@ class RecordServices:
     def previews(self) -> RecordPreviews:
         return RecordPreviews(
             self.computation,
-            self.scope.versions,
             self.scope.submissions.drafts,
             self.scope.viewer_queries,
             uow_factory=self.scope.uow_factory,

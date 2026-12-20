@@ -712,11 +712,11 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 command options that could not be used.
 
         Raises:
-            ValueError: This server can no longer read the draft's form revision.
+            ValueError: The draft is on a form revision this server does not serve, as during a deploy.
         """
         actor = await resolve_actor()
         application = client.application_for(actor)
-        draft = await application.submission_drafts.open_editor(draft_id)
+        draft = await application.submission_drafts.get_accessible(draft_id)
         manifest = await application.submission_forms.manifest_revision(
             draft.snapshot.schema_id, draft.snapshot.schema_revision, locale=None
         )
@@ -1376,7 +1376,7 @@ def _header(ws: DraftWorkspace, phase: Phase, mention: Callable[[str], Text]) ->
     ]
     if phase in {Phase.NEEDS_CHANGES, Phase.WAITING_FOR_FILES} and issues:
         labels = {field.id: field.label for field in ws.manifest.fields_for(ws.category)}
-        lines.extend(Text(t"- {_issue_text(issue, labels, mention)}") for issue in issues)
+        lines.extend(Text(t"- {_issue_text(issue, labels)}") for issue in issues)
     if ws.notice:
         lines.append(Text(t"{ui.Tone.WARNING.status_marker}{ws.notice}"))
     return ui.paragraph(Text.join("\n", lines)).truncate()
@@ -1487,7 +1487,7 @@ _FIELD_REASONS = frozenset(
 )
 
 
-def _issue_text(issue: SubmissionAttentionIssue, labels: Mapping[str, str], mention: Callable[[str], Text]) -> TextLike:
+def _issue_text(issue: SubmissionAttentionIssue, labels: Mapping[str, str]) -> TextLike:
     """Explain one submission issue as a line the submitter can act on.
 
     Field problems read "Label: problem". Issues about files or the submission as a whole
@@ -1497,12 +1497,6 @@ def _issue_text(issue: SubmissionAttentionIssue, labels: Mapping[str, str], ment
         label = labels.get(issue.field_id, issue.field_id)
         return Text(t"{label}: {problem_text(issue.reason)}")
     match issue.reason:
-        case SubmissionAttentionReason.SCHEMA_UNSUPPORTED:
-            account = mention("account")
-            return md_tr(
-                t"draft-editor-issue-schema-unsupported-account = This draft uses an old version of the form. "
-                t"Open your drafts from {account} and choose Get help.",
-            )
         case SubmissionAttentionReason.SCHEMATIC_REQUIRED:
             return md_tr(t"draft-editor-issue-schematic-required = Add a schematic under **Files**.")
         case SubmissionAttentionReason.SCHEMATIC_PROCESSING:

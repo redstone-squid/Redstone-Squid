@@ -4,7 +4,6 @@ import asyncio
 from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
-from functools import partial
 from typing import TYPE_CHECKING, Literal, Protocol, Self
 from uuid import UUID
 
@@ -29,7 +28,6 @@ if TYPE_CHECKING:
     from squid.core.records.application.computation import RecordComputationService
     from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
     from squid.core.submissions.application.reviews import SubmissionDetail
-    from squid.core.versions.application.services import VersionService
 
 
 @dataclass(frozen=True)
@@ -363,7 +361,6 @@ class PreviewReader(Protocol):
     async def capture(
         self,
         subject: PreviewSubject,
-        resolve_versions: Callable[[str], Awaitable[list[str]]],
         cache: CandidateCache,
     ) -> RecordPreview | PreviewInputs: ...
 
@@ -386,7 +383,6 @@ class RecordPreviews:
     def __init__(
         self,
         engine: RecordComputationService,
-        versions: VersionService,
         drafts: SubmissionDraftService,
         views: ViewerQueries,
         *,
@@ -394,7 +390,6 @@ class RecordPreviews:
         candidates: CandidateCache,
     ) -> None:
         self._uow_factory = uow_factory
-        self.versions = versions
         self.engine = engine
         self.drafts = drafts
         self.views = views
@@ -467,7 +462,7 @@ class RecordPreviews:
     async def _evaluate(self, subject: PreviewSubject) -> tuple[RecordPreview | PreviewInputs, tuple[PreviewRow, ...]]:
         """Every size or speed title `subject` competes for, or a preview without records when it cannot enter a category."""
         async with self._uow_factory() as uow:
-            inputs = await uow.record_previews.capture(subject, partial(self.versions.resolve_spec), self._candidates)
+            inputs = await uow.record_previews.capture(subject, self._candidates)
         if isinstance(inputs, RecordPreview):
             return inputs, ()
         rows = await self.engine.preview(inputs.snapshot, inputs.candidate, inputs.releases)

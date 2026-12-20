@@ -41,7 +41,6 @@ from squid.core.submissions.domain import DraftSnapshot
 from squid.core.tags.infrastructure.official import sync_official_tags
 from squid.core.tags.models import TagDefinition, UnitDefinition
 from squid.core.tags.official import OFFICIAL_TAGS
-from squid.core.versions.application.services import VersionService
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
@@ -276,7 +275,6 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
     views = create_autospec(ViewerQueries, instance=True)
     previews = RecordPreviews(
         computation(actor=ctx.effective),
-        create_autospec(VersionService, instance=True),
         drafts,
         views,
         uow_factory=partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER),

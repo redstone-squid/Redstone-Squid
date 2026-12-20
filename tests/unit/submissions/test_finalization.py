@@ -1,6 +1,6 @@
 """Submission finalization tests: the same path serves the bot and the API."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
 from uuid import UUID
@@ -9,14 +9,15 @@ import pytest
 from whenever import Instant
 
 from squid.core.actors import ActingContext, Actor, UserActor, WorkerActor
-from squid.core.builds.form import CheckedInFormManifestRegistry, SubmissionOrigin
+from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
+from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, CheckedInFormManifestRegistry, SubmissionOrigin
 from squid.core.errors import JSONValue
 from squid.core.pagination import Page, PageSelector, offset_page
 from squid.core.permissions.application.ports import PermissionRepository
 from squid.core.sponsors import PublicSponsor
 from squid.core.submissions.application import (
     AppliedDraftChange,
-    AppliedDraftUpgrade,
     ClaimedFinalizationJob,
     DraftPreparationSnapshot,
     FinalizationFailureOutcome,
@@ -101,20 +102,6 @@ class FakeDraftRepository:
         actor_account_id: int | None = None,
     ) -> AppliedDraftChange:
         del draft_id, account_id, change, updated_at, expires_at
-        raise NotImplementedError
-
-    async def upgrade_manifest(
-        self,
-        draft_id: UUID,
-        account_id: int,
-        *,
-        expected_revision: int,
-        target_schema_revision: int,
-        answers: Mapping[str, JSONValue],
-        updated_at: Instant,
-        expires_at: Instant | None,
-    ) -> AppliedDraftUpgrade:
-        del draft_id, account_id, expected_revision, target_schema_revision, answers, updated_at, expires_at
         raise NotImplementedError
 
     async def delete_owned(self, draft_id: UUID, account_id: int) -> bool:
@@ -277,11 +264,11 @@ def _answers() -> dict[str, JSONValue]:
         "capture_height": 4,
         "capture_depth": 5,
         "source_version": "26.1.2",
-        "version_compatibility": "26.1.x",
-        "creators": ["Builder"],
+        "compatibility": BuildCompatibility((EditionClaims("Java", (ReleaseClaim("exact", "26.1.2"),)),)).to_json(),
+        "credits": [credit.to_json() for credit in name_credits(["Builder"])],
         "restrictions": ["locational"],
         "restriction_proposals": ["Needs a new restriction"],
-        "showcase_tags": ["compact"],
+        "community_tags": ["compact"],
         "schematic_visibility": "reviewer_only",
     }
 
@@ -298,7 +285,7 @@ def _stored(
             id=DRAFT_ID,
             owner_account_id=7,
             schema_id="build_submission.v1",
-            schema_revision=2,
+            schema_revision=CURRENT_SUBMISSION_SCHEMA_REVISION,
             category=category,
             answers=answers or _answers(),
         ),
@@ -407,11 +394,11 @@ async def test_public_license_and_rights_are_retained() -> None:
 @pytest.mark.asyncio
 async def test_manifest_failures_are_retained_as_stable_attention_codes() -> None:
     answers = _answers()
-    del answers["source_version"]
+    del answers["schematic_visibility"]
     result, jobs = await _submit(SubmissionOrigin.WEB, SubmissionArtifactReadiness(), answers=answers)
 
     assert result.status == DraftStatus.NEEDS_ATTENTION
-    assert SubmissionAttentionIssue("source_version", SubmissionAttentionReason.REQUIRED) in jobs.attention
+    assert SubmissionAttentionIssue("schematic_visibility", SubmissionAttentionReason.REQUIRED) in jobs.attention
 
 
 async def _payload() -> NormalizedSubmission:

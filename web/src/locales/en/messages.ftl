@@ -2264,7 +2264,6 @@ draft-issue-too-few-items = Add at least { $count }.
 draft-issue-too-many-items = Choose at most { $count }.
 draft-issue-unknown-option = Choose one of the listed options.
 draft-issue-incompatible-edition = This version doesn't match the build's edition.
-draft-issue-schema-unsupported = This draft needs help with an older form. Choose Get help in My drafts.
 draft-issue-schematic-required = Upload a schematic.
 draft-issue-schematic-processing = The schematic is still being processed.
 draft-issue-schematic-rejected = The schematic couldn't be read. Upload another.

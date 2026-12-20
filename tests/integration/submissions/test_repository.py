@@ -162,48 +162,6 @@ async def test_create_replays_change(
 
 
 @pytest.mark.asyncio
-async def test_manifest_upgrade_is_optimistic_and_idempotent_by_target(
-    account_id: int,
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    await transact(repository, lambda uow: uow.submission_drafts.create(_stored(account_id)), commit=True)
-
-    upgraded = await transact(
-        repository,
-        lambda uow: uow.submission_drafts.upgrade_manifest(
-            DRAFT_ID,
-            account_id,
-            expected_revision=0,
-            target_schema_revision=3,
-            answers={"completion": "Built at spawn"},
-            updated_at=NOW.add(seconds=1),
-            expires_at=NOW.add(days=7, seconds=1, days_assumed_24h_ok=True),
-        ),
-        commit=True,
-    )
-    replayed = await transact(
-        repository,
-        lambda uow: uow.submission_drafts.upgrade_manifest(
-            DRAFT_ID,
-            account_id,
-            expected_revision=0,
-            target_schema_revision=3,
-            answers={"completion": "ignored replay payload"},
-            updated_at=NOW.add(seconds=2),
-            expires_at=NOW.add(days=7, seconds=2, days_assumed_24h_ok=True),
-        ),
-        commit=True,
-    )
-
-    assert upgraded.draft.snapshot.schema_revision == 3
-    assert upgraded.draft.snapshot.revision == 1
-    assert upgraded.draft.snapshot.answers == {"completion": "Built at spawn"}
-    assert replayed.replayed
-    assert replayed.draft == upgraded.draft
-
-
-@pytest.mark.asyncio
 async def test_concurrent_same_revision_changes_have_one_winner(
     account_id: int,
     migrated_session_factory: async_sessionmaker[AsyncSession],

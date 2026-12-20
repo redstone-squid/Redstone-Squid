@@ -78,5 +78,3 @@ def test_unknown_restrictions_retain_their_categories_through_normalization() ->
         ("component_restrictions", "Contained"),
     )
     assert normalized.tags.restriction_proposals == ("Other",)
-    old = project_submission(source, build_submission_manifest(revision=6), {}, origin=SubmissionOrigin.DISCORD)
-    assert old.answers["restriction_proposals"] == ["Seamless", "Full Sync", "Contained", "Other"]

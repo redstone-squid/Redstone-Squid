@@ -9,7 +9,7 @@ catalogue turns keys into names depends on the caller.
 
 from collections.abc import Iterable, Mapping
 from dataclasses import fields, replace
-from typing import Any, Literal, cast
+from typing import Any, cast
 
 from pydantic import ValidationError as PydanticValidationError
 
@@ -21,52 +21,31 @@ from squid.core.builds.domain import (
     EntranceSpec,
     ExtenderSpec,
     MediaLink,
-    creator_names,
 )
 from squid.core.builds.domain.completion import CompletionDate
-from squid.core.builds.domain.credits import name_credits, read_credits
+from squid.core.builds.domain.credits import read_credits
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import LINK_KINDS
 from squid.core.builds.domain.timing import ENTRANCE_TIMINGS, TIMING_FIELDS, TimingConvention
-from squid.core.builds.form.manifest import (
-    COMPLETION_DATE_REVISION,
-    CURRENT_SUBMISSION_SCHEMA_REVISION,
-    DOOR_EXPANSION_REVISION,
-    EXTENDER_RESET_TIMES_REVISION,
-    GROUPED_CONTROLS_REVISION,
-    ITERATION_LINK_REVISION,
-    MEASUREMENT_PRECISION_REVISION,
-    RELEASE_CLAIMS_REVISION,
-    TIMING_CONVENTION_REVISION,
-)
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.versions.domain import MinecraftVersion
-
-LINK_FIELDS: Mapping[str, Literal["image", "video", "world-download"]] = {
-    "image_urls": "image",
-    "video_urls": "video",
-    "world_download_urls": "world-download",
-}
-"""Link fields by kind, before revision 16 put every link in `links`."""
 
 SPEC_FIELDS: Mapping[str, tuple[str, ...]] = {
     "display_name": ("display_name",),
     "description": ("description",),
-    "credits": ("credits", "creators"),
+    "credits": ("credits",),
     "dimensions": ("capture_width", "capture_height", "capture_depth"),
     "dimensions_approximate": ("dimensions_approximate", "capture_width", "capture_height", "capture_depth"),
     "reported_volume": ("reported_volume",),
     "reported_volume_approximate": ("reported_volume_approximate", "reported_volume"),
     "compatibility": ("compatibility",),
-    "versions": ("versions", "source_version"),
-    "version_spec": ("version_compatibility",),
     "timing_convention": ("timing_convention",),
     "completion_time": ("completion_date", "completion"),
     "completion_evidence": ("completion_evidence",),
     "predecessor_id": ("earlier_version",),
     "iteration_note": ("iteration_note",),
-    "links": ("links", *LINK_FIELDS),
+    "links": ("links",),
     "server_address": ("server_ip",),
     "server_coordinates": ("coordinates",),
     "server_command": ("command_to_get_to_build",),
@@ -88,79 +67,55 @@ _EXTENDER_DIRECTIONS = {"Horizontal": "horizontal", "Upward": "vertical_up", "Do
 _STORED_EXTENDER_DIRECTIONS = {answer: stored for stored, answer in _EXTENDER_DIRECTIONS.items()}
 
 
-def answers_from_spec(
-    spec: BuildSpec,
-    *,
-    revision: int = CURRENT_SUBMISSION_SCHEMA_REVISION,
-    releases: Iterable[MinecraftVersion] | None = None,
-) -> dict[str, JSONValue]:
-    """Return the spec's non-catalogue fields as answers for a form of `revision`.
+def answers_from_spec(spec: BuildSpec, *, releases: Iterable[MinecraftVersion] | None = None) -> dict[str, JSONValue]:
+    """Return the spec's non-catalogue fields as answers.
 
-    Unknown values are `None`. Revisions before 5 name creators instead of credits, links
-    arrived in revision 6, and revision 16 lists them in one field. `versions` holds every version; a submission instead picks one
-    `source_version` from its catalogue.
+    Unknown values are `None`. `releases` turns a build's legacy `version_spec` into
+    compatibility claims when it has none.
     """
+    known = CompletionDate.parse(spec.completion_time)
     answers: dict[str, JSONValue] = {
         "display_name": spec.display_name,
         "description": spec.description,
         "capture_width": spec.dimensions[0],
         "capture_height": spec.dimensions[1],
         "capture_depth": spec.dimensions[2],
-        "versions": list(spec.versions),
-        "version_compatibility": spec.version_spec,
-        "completion": spec.completion_time,
+        "reported_volume": spec.reported_volume,
+        "reported_volume_approximate": spec.reported_volume_approximate or None,
+        "dimensions_approximate": spec.dimensions_approximate or None,
+        "compatibility": (
+            spec.compatibility
+            or BuildCompatibility.from_legacy(
+                spec.version_spec,
+                spec.versions,
+                releases if releases is not None else (MinecraftVersion.parse(value) for value in spec.versions),
+            )
+        ).to_json(),
+        "credits": [credit.to_json() for credit in spec.credits],
+        "links": [
+            link.to_json() for link in {link.url: link for link in spec.links if link.media_type in LINK_KINDS}.values()
+        ],
+        "completion_date": str(known) if known is not None else None,
+        "completion_evidence": spec.completion_evidence,
+        "earlier_version": spec.predecessor_id,
+        "iteration_note": spec.iteration_note,
         "server_ip": spec.server_address,
         "coordinates": spec.server_coordinates,
         "command_to_get_to_build": spec.server_command,
     }
-    if revision >= COMPLETION_DATE_REVISION:
-        # An older free-text note stays in `completion` until someone gives the date.
-        known = CompletionDate.parse(spec.completion_time)
-        answers["completion_date"] = str(known) if known is not None else None
-        answers["completion_evidence"] = spec.completion_evidence
-        if known is not None or spec.completion_time is None:
-            del answers["completion"]
-    if revision >= ITERATION_LINK_REVISION:
-        answers |= {"earlier_version": spec.predecessor_id, "iteration_note": spec.iteration_note}
-    if revision >= RELEASE_CLAIMS_REVISION:
-        declaration = spec.compatibility or BuildCompatibility.from_legacy(
-            spec.version_spec,
-            spec.versions,
-            releases if releases is not None else (MinecraftVersion.parse(value) for value in spec.versions),
-        )
-        answers["compatibility"] = declaration.to_json()
-        del answers["versions"], answers["version_compatibility"]
-    if revision >= MEASUREMENT_PRECISION_REVISION:
-        answers |= {
-            "reported_volume": spec.reported_volume,
-            "reported_volume_approximate": spec.reported_volume_approximate or None,
-            "dimensions_approximate": spec.dimensions_approximate or None,
-        }
-        if (entrance := spec.entrance) is not None:
-            answers |= {field_id: getattr(entrance, name) or None for name, field_id in _APPROXIMATION_FIELDS.items()}
-    if revision >= TIMING_CONVENTION_REVISION and spec.entrance is not None:
-        answers["timing_convention"] = spec.timing_convention
-    if revision >= 5:
-        answers["credits"] = [credit.to_json() for credit in spec.credits]
-    else:
-        answers["creators"] = list(creator_names(spec.credits))
-    if revision >= GROUPED_CONTROLS_REVISION:
-        kept = {link.url: link for link in spec.links if link.media_type in LINK_KINDS}
-        answers["links"] = [link.to_json() for link in kept.values()]
-    elif revision >= 6:
-        for field_id, media_type in LINK_FIELDS.items():
-            answers[field_id] = list(dict.fromkeys(link.url for link in spec.links if link.media_type == media_type))
+    if known is None and spec.completion_time is not None:
+        # A saved free-text note stays in `completion` until someone gives the date.
+        answers["completion"] = spec.completion_time
     if (door := spec.door) is not None:
         answers |= {
             "opening_width": door.door_dimensions[0],
             "opening_height": door.door_dimensions[1],
             "opening_depth": door.door_dimensions[2],
             "door_orientation": door.orientation.lower() if door.orientation is not None else None,
+            "door_expansion": door.parameterization.model_dump(mode="json")
+            if door.parameterization is not None
+            else None,
         }
-        if revision >= DOOR_EXPANSION_REVISION:
-            answers["door_expansion"] = (
-                door.parameterization.model_dump(mode="json") if door.parameterization is not None else None
-            )
     elif (entrance := spec.entrance) is not None:
         answers |= dict(zip(DETAIL_FIELDS["door_dimensions"], entrance.door_dimensions, strict=True))
     elif (extender := spec.extender) is not None:
@@ -168,12 +123,9 @@ def answers_from_spec(
         answers["movement_orientation"] = _EXTENDER_DIRECTIONS.get(orientation, orientation) if orientation else None
     else:
         return answers
-    if spec.extender is not None and revision < EXTENDER_RESET_TIMES_REVISION:
-        return answers | {
-            "extension_length": spec.extender.extension_length,
-            "extension_time": spec.extender.extension_time,
-            "retraction_time": spec.extender.retraction_time,
-        }
+    if (entrance := spec.entrance) is not None:
+        answers["timing_convention"] = spec.timing_convention
+        answers |= {field_id: getattr(entrance, name) or None for name, field_id in _APPROXIMATION_FIELDS.items()}
     details = spec.details
     return answers | {field_id: getattr(details, name) for name, field_id in _NUMBERS.items() if hasattr(details, name)}
 
@@ -183,7 +135,6 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
 
     Accepts incomplete drafts: a missing, blank or wrongly typed answer becomes an unknown value.
     Text is stripped.
-    Credits come from `credits`, or from `creators` in forms before revision 5.
     """
 
     def text(field_id: str) -> str | None:
@@ -193,11 +144,6 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
     def integer(field_id: str) -> int | None:
         value = answers.get(field_id)
         return value if isinstance(value, int) and not isinstance(value, bool) else None
-
-    def strings(field_id: str) -> tuple[str, ...]:
-        value = answers.get(field_id)
-        items = value if isinstance(value, list) else []
-        return tuple(item.strip() for item in items if isinstance(item, str) and item.strip())
 
     def links() -> tuple[MediaLink, ...]:
         value = answers.get("links")
@@ -220,30 +166,15 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
         dimensions_approximate=answers.get("dimensions_approximate") is True,
         reported_volume=integer("reported_volume"),
         reported_volume_approximate=answers.get("reported_volume_approximate") is True,
-        versions=strings("versions") or ((source_version,) if source_version is not None else ()),
-        version_spec=text("version_compatibility"),
+        versions=(source_version,) if source_version is not None else (),
         timing_convention=TimingConvention(convention)
         if convention is not None and convention in TimingConvention
         else None,
         compatibility=BuildCompatibility.from_json(answers["compatibility"])
         if answers.get("compatibility") is not None
         else None,
-        credits=tuple(
-            read_credits(answers["credits"]) if "credits" in answers else name_credits(strings("creators"), legacy=True)
-        ),
-        links=tuple(
-            {
-                link.url: link
-                for link in (
-                    *(
-                        MediaLink(url, media_type)
-                        for field_id, media_type in LINK_FIELDS.items()
-                        for url in strings(field_id)
-                    ),
-                    *links(),
-                )
-            }.values()
-        ),
+        credits=tuple(read_credits(answers.get("credits", []))),
+        links=tuple({link.url: link for link in links()}.values()),
         completion_time=text("completion_date") or text("completion"),
         completion_evidence=text("completion_evidence"),
         predecessor_id=integer("earlier_version"),
@@ -279,4 +210,4 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
     return replace(spec, details=replace(details, **values))
 
 
-__all__ = ["DETAIL_FIELDS", "LINK_FIELDS", "SPEC_FIELDS", "answers_from_spec", "spec_from_answers"]
+__all__ = ["DETAIL_FIELDS", "SPEC_FIELDS", "answers_from_spec", "spec_from_answers"]

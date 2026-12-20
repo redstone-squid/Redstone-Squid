@@ -22,9 +22,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from whenever import Instant
 
-from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.form import SubmissionOrigin
-from squid.core.builds.persistence_types import DoorParameterizationJSON
 from squid.core.persistence.base import Base
 from squid.core.persistence.types import InstantUTC, StrEnumText
 from squid.core.submissions.domain import DraftStatus
@@ -37,7 +35,6 @@ class SubmissionDraft(Base, kw_only=True):
     predecessor_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("builds.id"), default=None)
     iteration_note: Mapped[str | None] = mapped_column(Text, default=None)
     edit_source: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True), default=None)
-    door_parameterization: Mapped[DoorParameterization | None] = mapped_column(DoorParameterizationJSON(), default=None)
     source_messages: Mapped[list[dict[str, object]]] = mapped_column(
         JSONB, default_factory=list, server_default=text("'[]'::jsonb")
     )
@@ -47,11 +44,6 @@ class SubmissionDraft(Base, kw_only=True):
     source_issues: Mapped[list[str]] = mapped_column(JSONB, default_factory=list, server_default=text("'[]'::jsonb"))
     inference_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), default=None, index=True)
     __table_args__ = (
-        CheckConstraint(
-            "door_parameterization IS NULL OR (category = 'door' AND jsonb_typeof(door_parameterization) = 'object' "
-            "AND door_parameterization->'schema_version' = '1'::jsonb) IS TRUE",
-            name="submission_drafts_parameterization_check",
-        ),
         CheckConstraint("schema_revision > 0", name="submission_drafts_schema_revision_positive"),
         CheckConstraint("revision >= 0", name="submission_drafts_revision_nonnegative"),
         CheckConstraint("NOT inferred OR origin = 'discord'", name="submission_drafts_inference_origin_check"),

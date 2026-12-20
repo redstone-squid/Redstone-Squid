@@ -10,8 +10,8 @@ The Discord editor edits saved builds with the submission form's sections and pi
    opening and saving a build without touching a field cannot rewrite how that field is stored.
 
 Restrictions and patterns are stored on a build as display names, and some match no approved
-tag. From revision 21 those unofficial names are answers of the "Other restrictions", "Other
-patterns" and "Other tags" fields, so they are edited like any other list; before it they
+tag. Unofficial restriction and pattern names are answers of the "Other restrictions" and
+"Other patterns" fields, so they are edited like any other list; unofficial showcase names
 travel unchanged beside the answers. Whatever remains is written back so a save never drops
 them silently. Saving turns the names back into tags, so it does not matter which restriction
 list a resolved name is sent in, and a name that now matches an official tag becomes one.
@@ -27,9 +27,8 @@ from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.credits import restore_credits
 from squid.core.builds.domain.spec import LINK_KINDS
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS, RestrictionField, normalize_tag_name
-from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, ChoiceOption, match_choice
+from squid.core.builds.form import ChoiceOption, match_choice
 from squid.core.builds.form.binding import DETAIL_FIELDS, SPEC_FIELDS, answers_from_spec, spec_from_answers
-from squid.core.builds.form.manifest import COMMUNITY_TAGS_REVISION, UNOFFICIAL_TAG_EDIT_REVISION
 from squid.core.builds.models import Build
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.tags.domain import TagSemanticKind
@@ -42,7 +41,7 @@ type CatalogueOptions = Mapping[str, Sequence[ChoiceOption]]
 class BuildAnswers:
     """A saved build as edit-form answers, plus the names no catalogue entry matches.
 
-    `unresolved` holds every such name; from revision 21 the answers list them too.
+    `unresolved` holds every such name; the answers list the restriction and pattern names too.
     """
 
     answers: dict[str, JSONValue]
@@ -53,8 +52,6 @@ class BuildAnswers:
         cls,
         build: Build,
         options: CatalogueOptions | None = None,
-        *,
-        revision: int = CURRENT_SUBMISSION_SCHEMA_REVISION,
     ) -> Self:
         """Return `build` as edit-form answers.
 
@@ -62,33 +59,20 @@ class BuildAnswers:
         match none of them become `unresolved` names, after the build's existing unresolved names.
         Without `options`, restrictions and patterns are the keys of the build's tags.
         """
-        saved = cls._of(build, options, revision=revision)
-        if revision >= UNOFFICIAL_TAG_EDIT_REVISION:
-            unresolved = saved.unresolved
-            saved.answers.update(
-                {
-                    "restriction_proposals": list(dict.fromkeys(unresolved.restriction_names())),
-                    "pattern_proposals": list(unresolved.patterns),
-                    **(
-                        {"showcase_tag_proposals": list(unresolved.showcase)}
-                        if revision < COMMUNITY_TAGS_REVISION
-                        else {}
-                    ),
-                }
-            )
+        saved = cls._of(build, options)
+        unresolved = saved.unresolved
+        saved.answers["restriction_proposals"] = list(dict.fromkeys(unresolved.restriction_names()))
+        saved.answers["pattern_proposals"] = list(unresolved.patterns)
         return saved
 
     @classmethod
-    def _of(cls, build: Build, options: CatalogueOptions | None, *, revision: int) -> Self:
+    def _of(cls, build: Build, options: CatalogueOptions | None) -> Self:
         state = BuildState.of(build)
-        answers = answers_from_spec(state.spec, revision=revision)
-        if revision < COMMUNITY_TAGS_REVISION:
-            answers["showcase_tags"] = [tag.to_json() for tag in state.showcase_tags]
-        else:
-            answers["community_tags"] = [tag.key for tag in state.showcase_tags if tag.value is None]
-            answers["measurements"] = [tag.to_json() for tag in state.showcase_tags if tag.value is not None]
-            answers["record_eligible"] = state.record_eligible
-            answers["new_community_tags"] = [tag.document() for tag in state.new_community_tags]
+        answers = answers_from_spec(state.spec)
+        answers["community_tags"] = [tag.key for tag in state.showcase_tags if tag.value is None]
+        answers["measurements"] = [tag.to_json() for tag in state.showcase_tags if tag.value is not None]
+        answers["record_eligible"] = state.record_eligible
+        answers["new_community_tags"] = [tag.document() for tag in state.new_community_tags]
         if not state.verified:
             answers["details_verified"] = False
         unresolved = state.spec.unresolved
@@ -154,10 +138,6 @@ class BuildAnswers:
             fields["unresolved"] = replace(
                 cast(UnresolvedTags, fields.get("unresolved", spec.unresolved)), patterns=unresolved.patterns
             )
-        if unresolved.showcase != self.unresolved.showcase:
-            fields["unresolved"] = replace(
-                cast(UnresolvedTags, fields.get("unresolved", spec.unresolved)), showcase=unresolved.showcase
-            )
         if spec.details is not None and edited.details is not None:
             details = {
                 name: getattr(edited.details, name)
@@ -167,9 +147,7 @@ class BuildAnswers:
             if details:
                 fields["details"] = replace(spec.details, **details)
 
-        showcase_tags = (
-            read_showcase_tags(after.get("showcase_tags", [])) if changed(("showcase_tags",)) else state.showcase_tags
-        )
+        showcase_tags = state.showcase_tags
         if changed(("community_tags", "measurements")):
             showcase_tags = (
                 *(ShowcaseTag(key) for key in _strings(after.get("community_tags"))),
@@ -193,7 +171,10 @@ class BuildAnswers:
         return BuildState(replace(spec, **fields), showcase_tags, verified, eligible, new_tags)
 
     def _unresolved(self, after: Mapping[str, JSONValue]) -> UnresolvedTags:
-        """The unofficial names `after` keeps. A kept restriction stays in its restriction list."""
+        """The unofficial names `after` keeps. A kept restriction stays in its restriction list.
+
+        Edits started before the form listed unofficial names keep every one.
+        """
         if "restriction_proposals" not in self.answers:
             return self.unresolved
         lists: dict[str, RestrictionField] = {
@@ -206,9 +187,7 @@ class BuildAnswers:
                 for name in _strings(after.get("restriction_proposals"))
             ),
             patterns=_strings(after.get("pattern_proposals")),
-            showcase=_strings(after.get("showcase_tag_proposals"))
-            if "showcase_tag_proposals" in self.answers
-            else self.unresolved.showcase,
+            showcase=self.unresolved.showcase,
         )
 
 

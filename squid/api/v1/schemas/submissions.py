@@ -426,7 +426,7 @@ class StoredDraftResponse(StrictSchema):
     preparation_issues: list[SubmissionAttentionIssueResponse] = Field(default_factory=list)
     waiting_for_artifacts: bool = False
     progress: DraftProgressResponse | None = None
-    """Null when this server no longer serves the draft's form revision."""
+    """Null when this server does not serve the draft's form revision, as during a deploy."""
     inferred: bool = False
     """The bot filled the draft from a Discord post."""
     source_messages: list[DraftSourceMessageResponse] = Field(default_factory=list)
@@ -566,13 +566,6 @@ class DraftChangeResponse(StrictSchema):
     replayed: bool
 
 
-class DraftManifestUpgradeRequest(StrictSchema):
-    """Move a draft to the next checked-in form revision."""
-
-    base_revision: int = Field(ge=0)
-    target_revision: int = Field(ge=2)
-
-
 class DraftSubmitRequest(StrictSchema):
     base_revision: int | None = Field(default=None, ge=0)
     files: EditFileSelection | None = None
@@ -583,13 +576,6 @@ class DraftRebaseRequest(StrictSchema):
     """Move an edit draft onto its build's latest revision."""
 
     base_revision: int = Field(ge=0)
-
-
-class DraftManifestUpgradeResponse(StrictSchema):
-    """The upgraded draft and whether the requested target was already current."""
-
-    draft: StoredDraftResponse
-    replayed: bool
 
 
 class SubmissionAttentionIssueResponse(StrictSchema):

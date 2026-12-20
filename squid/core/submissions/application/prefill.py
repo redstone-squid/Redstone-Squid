@@ -10,15 +10,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from squid.core.builds.domain import BuildSpec, UnresolvedTags
-from squid.core.builds.form import (
-    COMPATIBILITY_ATTESTATION_REVISION,
-    ChoiceOption,
-    FormManifest,
-    SubmissionOrigin,
-    match_choice,
-)
+from squid.core.builds.form import ChoiceOption, FormManifest, SubmissionOrigin, match_choice
 from squid.core.builds.form.binding import answers_from_spec
-from squid.core.builds.form.manifest import RELEASE_CLAIMS_REVISION
 from squid.core.errors import JSONValue
 from squid.core.submissions.application.forms import SubmissionFormService
 from squid.core.submissions.domain.finalization import RESTRICTION_PROPOSAL_FIELDS
@@ -64,23 +57,13 @@ def project_submission(
     if category is None:
         return SubmissionPrefill(None, {}, ("category",))
     versions = options.get("approved_source_versions", ())
-    values = answers_from_spec(
-        source, revision=manifest.revision, releases=(MinecraftVersion.parse(option.label) for option in versions)
-    )
-    if COMPATIBILITY_ATTESTATION_REVISION <= manifest.revision < RELEASE_CLAIMS_REVISION:
-        # The field became a compatibility choice that only the submitter can make.
-        del values["version_compatibility"]
+    values = answers_from_spec(source, releases=(MinecraftVersion.parse(option.label) for option in versions))
     asked = {field.id for field in manifest.fields_for(category)}
     for_origin = {field.id for field in manifest.fields_for(category) if origin in field.origins}
     answers: dict[str, JSONValue] = {
         "schematic_visibility": "reviewer_only",
         **{key: value for key, value in values.items() if key in asked and value is not None and value != []},
     }
-    exact_version = match_choice(
-        source.version_spec or (source.versions[0] if len(source.versions) == 1 else ""), versions
-    )
-    if manifest.revision < RELEASE_CLAIMS_REVISION and exact_version is not None:
-        answers["source_version"] = exact_version
     # Names the resolver could not match still go through the catalog match below, so they become
     # proposals and reach the finalized build as unresolved names instead of disappearing.
     unresolved_tags = source.unresolved
@@ -94,14 +77,8 @@ def project_submission(
     for field, name in restrictions.restrictions:
         key = match_choice(name, options.get("approved_restrictions", ()))
         typed = proposal_fields.get(field, "restriction_proposals")
-        # Since revision 16 only Discord imports keep a proposal's restriction type.
-        destination = (
-            "restrictions"
-            if key is not None
-            else typed
-            if manifest.revision >= 7 and typed in for_origin
-            else "restriction_proposals"
-        )
+        # Only Discord imports keep a proposal's restriction type.
+        destination = "restrictions" if key is not None else typed if typed in for_origin else "restriction_proposals"
         current = answers.setdefault(destination, [])
         assert isinstance(current, list)
         if (value := key if key is not None else name) not in current:

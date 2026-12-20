@@ -789,7 +789,6 @@ The primitives each one composes are listed after the arrow.
 - `DraftList` and `InferredDraftList`: List, Badge, Progress meter, Timestamp, Menu, ConfirmDialog.
 - `DraftMedia`, `DraftSchematics` and `SuppliedFiles`: MediaUploader.
 - `SchematicSuggestions`: Chip ("Use 5 wide"), Notice.
-- `ManifestUpgradeNotice`: Notice with action.
 - `SubmitPanel`: ErrorSummary, FormActions, Notice.
 - `SubmissionStatus`: StepFlow, List of issues linking to fields, Button to the build.
 

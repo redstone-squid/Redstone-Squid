@@ -388,7 +388,6 @@ const ISSUES = {
       : m.draftIssueTooManyItems({ count: c.max_items }),
   unknown_option: () => m.draftIssueUnknownOption(),
   incompatible_edition: () => m.draftIssueIncompatibleEdition(),
-  schema_unsupported: () => m.draftIssueSchemaUnsupported(),
   schematic_required: () => m.draftIssueSchematicRequired(),
   schematic_processing: () => m.draftIssueSchematicProcessing(),
   schematic_rejected: () => m.draftIssueSchematicRejected(),

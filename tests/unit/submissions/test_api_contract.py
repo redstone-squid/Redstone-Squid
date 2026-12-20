@@ -28,12 +28,18 @@ from squid.api.v1.submissions import (
     router,
 )
 from squid.core.actors import ActingContext, Actor, UserActor
-from squid.core.builds.form import ChoiceOption, FormManifest, FormProgress, SubmissionOrigin, build_submission_manifest
+from squid.core.builds.form import (
+    CURRENT_SUBMISSION_SCHEMA_REVISION,
+    ChoiceOption,
+    FormManifest,
+    FormProgress,
+    SubmissionOrigin,
+    build_submission_manifest,
+)
 from squid.core.errors import AuthenticationError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.submissions.application import (
     AppliedDraftChange,
-    AppliedDraftUpgrade,
     FinalizationJobSnapshot,
     FormOptionSet,
     StoredDraft,
@@ -69,7 +75,7 @@ def stored_draft(
             id=UUID("64760b2f-b352-45e0-9ed1-67b9da901992"),
             owner_account_id=owner_account_id,
             schema_id="build_submission.v1",
-            schema_revision=2,
+            schema_revision=CURRENT_SUBMISSION_SCHEMA_REVISION,
             category=category,
         ),
         origin=origin,
@@ -93,8 +99,8 @@ class FakeForms(SubmissionFormReader):
     @override
     async def manifest_revision(self, schema_id: str, revision: int, *, locale: str | None) -> FormManifest | None:
         self.revision_calls.append((schema_id, revision, locale))
-        if schema_id == "build_submission.v1" and revision == 2:
-            return build_submission_manifest(locale, revision=revision)
+        if schema_id == "build_submission.v1" and revision == CURRENT_SUBMISSION_SCHEMA_REVISION:
+            return build_submission_manifest(locale)
         return None
 
     @override
@@ -154,10 +160,6 @@ class FakeDrafts(ActorBound, SubmissionDraftCommands):
         return offset_page((self.current,), offset=selector.offset, page_size=page_size)
 
     @override
-    async def open_editor(self, draft_id: UUID) -> StoredDraft:
-        return await self.get_accessible(draft_id)
-
-    @override
     async def get_accessible(self, draft_id: UUID) -> StoredDraft:
         actor = self.acting_actor()
         assert draft_id == self.current.snapshot.id
@@ -176,27 +178,6 @@ class FakeDrafts(ActorBound, SubmissionDraftCommands):
         self.change_seen = change
         self.current = replace(self.current, snapshot=self.current.snapshot.apply(change))
         return AppliedDraftChange(self.current)
-
-    @override
-    async def upgrade_manifest(
-        self, draft_id: UUID, *, expected_revision: int, target_revision: int, locale: str | None
-    ) -> AppliedDraftUpgrade:
-        actor = self.acting_actor()
-        account_id = actor.require_account_id()
-        assert draft_id == self.current.snapshot.id
-        assert account_id == ACCOUNT_ID
-        assert expected_revision == self.current.snapshot.revision
-        assert target_revision == 2
-        assert locale == "en"
-        self.current = replace(
-            self.current,
-            snapshot=replace(
-                self.current.snapshot,
-                schema_revision=target_revision,
-                revision=self.current.snapshot.revision + 1,
-            ),
-        )
-        return AppliedDraftUpgrade(self.current)
 
     @override
     async def delete(self, draft_id: UUID) -> None:
@@ -269,27 +250,21 @@ class FakeFinalization(ActorBound, SubmissionFinalizationCommands):
         return offset_page((self.snapshot,), offset=selector.offset, page_size=page_size)
 
 
-@pytest.mark.parametrize(
-    ("revision", "expected_digest"),
-    [
-        (2, "2c236412ca422f89e222b2e3d93e90d7e1147e2ed6d580e6488f3a658c2c0aa6"),
-        (3, "3e7da454f1c9051b065bbdca821672843069169ec14ac6f7a65a72a12c04213a"),
-        (4, "347029c10c1d041e79ef8e80f1ea6635fd1e4fbe4f9e445905f8d04f37569b60"),
-    ],
-)
-def test_checked_in_manifest_wire_contract_is_immutable(revision: int, expected_digest: str) -> None:
-    """Pin the full wire shape of each published manifest revision.
+def test_manifest_wire_contract_changes_with_its_revision() -> None:
+    """Pin the full wire shape of the current manifest revision.
 
-    Field IDs, value kinds, options, visibility, and validation rules must not change within a
-    revision; that needs a new revision. Rewording English labels or help text, or adding presentation
-    hints such as units, is allowed like a translation update, but update the digest deliberately.
+    Changing field IDs, value kinds, options, visibility or validation rules needs a new revision
+    and a migration that moves stored drafts onto it. Rewording English labels or help text, or
+    adding presentation hints such as units, is allowed like a translation update, but update the
+    digest deliberately.
     """
-    payload = FormManifestResponse.from_domain(build_submission_manifest("en", revision=revision)).model_dump(
-        mode="json"
-    )
+    payload = FormManifestResponse.from_domain(build_submission_manifest("en")).model_dump(mode="json")
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
 
-    assert hashlib.sha256(canonical).hexdigest() == expected_digest
+    assert (CURRENT_SUBMISSION_SCHEMA_REVISION, hashlib.sha256(canonical).hexdigest()) == (
+        25,
+        "4b27d653df0b4d7d47f2cba631794fa2af7ef270ce56f68996ec12007561b857",
+    )
 
 
 async def test_submission_routes_map_forms_and_owned_draft_operations() -> None:
@@ -330,7 +305,8 @@ async def test_submission_routes_map_forms_and_owned_draft_operations() -> None:
     async with AsyncClient(transport=asgi_transport(app), base_url="http://test") as client:
         manifest_response = await client.get("/submissions/form/current", headers={"Accept-Language": "zh-TW"})
         pinned_manifest_response = await client.get(
-            "/submissions/form/schemas/build_submission.v1/revisions/2", headers={"Accept-Language": "zh-TW"}
+            f"/submissions/form/schemas/build_submission.v1/revisions/{CURRENT_SUBMISSION_SCHEMA_REVISION}",
+            headers={"Accept-Language": "zh-TW"},
         )
         missing_revision = await client.get("/submissions/form/schemas/build_submission.v1/revisions/999")
         assert missing_revision.status_code == 404
@@ -355,9 +331,6 @@ async def test_submission_routes_map_forms_and_owned_draft_operations() -> None:
         change_response = await client.post(change_path, headers=headers, json=change)
         stale = await client.post(change_path, headers=headers, json=change | {"idempotency_key": "change-key-0002"})
         assert stale.status_code == 412
-        upgrade_response = await client.post(
-            f"/submissions/drafts/{draft_id}/manifest-upgrade", json={"base_revision": 1, "target_revision": 2}
-        )
         list_response = await client.get("/submissions/drafts")
         get_response = await client.get(f"/submissions/drafts/{draft_id}")
         submit_response = await client.post(f"/submissions/drafts/{draft_id}/attempts")
@@ -389,8 +362,11 @@ async def test_submission_routes_map_forms_and_owned_draft_operations() -> None:
     assert manifest_response.json()["schema_id"] == "build_submission.v1"
     assert forms.manifest_locales == ["zh-CN"]
     assert pinned_manifest_response.status_code == 200
-    assert pinned_manifest_response.json()["revision"] == 2
-    assert forms.revision_calls == [("build_submission.v1", 2, "zh-CN"), ("build_submission.v1", 999, "en")]
+    assert pinned_manifest_response.json()["revision"] == CURRENT_SUBMISSION_SCHEMA_REVISION
+    assert forms.revision_calls == [
+        ("build_submission.v1", CURRENT_SUBMISSION_SCHEMA_REVISION, "zh-CN"),
+        ("build_submission.v1", 999, "en"),
+    ]
     assert options_response.status_code == 200
     assert options_response.json()["options"] == [{"value": "slim", "label": "Slim", "value_type": None}]
     assert forms.option_calls == [("approved_restrictions", "door", "en")]
@@ -401,13 +377,10 @@ async def test_submission_routes_map_forms_and_owned_draft_operations() -> None:
     assert change_response.json()["draft"]["revision"] == 1
     assert change_response.json()["replayed"] is False
     assert change_response.headers["ETag"] == f'"draft-{draft_id}-r1"'
-    assert get_response.headers["ETag"] == f'"draft-{draft_id}-r2"'
+    assert get_response.headers["ETag"] == f'"draft-{draft_id}-r1"'
     assert drafts.change_seen is not None
     assert drafts.change_seen.operations[0].value == "Compact door"
     assert list_response.status_code == 200
-    assert upgrade_response.headers["ETag"] == get_response.headers["ETag"]
-    assert upgrade_response.status_code == 200
-    assert upgrade_response.json()["draft"]["schema_revision"] == 2
     assert list_response.json() == {
         "limit": 10,
         "can_create": True,
@@ -417,9 +390,9 @@ async def test_submission_routes_map_forms_and_owned_draft_operations() -> None:
                 "role": "owner",
                 "inferred": False,
                 "schema_id": "build_submission.v1",
-                "schema_revision": 2,
+                "schema_revision": CURRENT_SUBMISSION_SCHEMA_REVISION,
                 "category": "door",
-                "revision": 2,
+                "revision": 1,
                 "status": "editing",
                 "origin": "web",
                 "display_name": "Compact door",

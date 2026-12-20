@@ -2120,7 +2120,6 @@ draft-issue-too-few-items = 至少添加 { $count } 项。
 draft-issue-too-many-items = 最多选择 { $count } 项。
 draft-issue-unknown-option = 请从列出的选项中选择。
 draft-issue-incompatible-edition = 此版本与作品的版本类型不符。
-draft-issue-schema-unsupported = 此此草稿使用了旧表单。请在草稿列表中选择“获取帮助”。
 draft-issue-schematic-required = 请上传原理图。
 draft-issue-schematic-processing = 原理图仍在处理中。
 draft-issue-schematic-rejected = 无法读取原理图。请上传其他文件。

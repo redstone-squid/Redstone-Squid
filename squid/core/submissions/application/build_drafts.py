@@ -21,7 +21,7 @@ from squid.core.builds.domain import BuildStatus, UnresolvedTags
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.edit_policy import BuildEditDecision
 from squid.core.builds.errors import BuildNotFoundError, BuildRevisionMismatchError
-from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.form.manifest import LOCATION_FIELDS
 from squid.core.builds.models import Build
 from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionConflictError
@@ -100,15 +100,13 @@ class BuildDraftEditor:
         self.handler = BuildFieldsEdit(builds, suggestions=True)
 
     @staticmethod
-    def public_answers(
-        build: Build, *, revision: int = CURRENT_SUBMISSION_SCHEMA_REVISION, location: bool = False
-    ) -> BuildAnswers:
+    def public_answers(build: Build, *, location: bool = False) -> BuildAnswers:
         """The answers an edit draft starts from.
 
         Credits leave out who they identify, and the server location is there only with
         `location`, for maintainers and moderators. An edit draft can change only the fields its answers hold.
         """
-        saved = BuildAnswers.of(build, revision=revision)
+        saved = BuildAnswers.of(build)
         if "credits" in saved.answers:
             saved.answers["credits"] = [credit.public().to_json() for credit in build.spec().credits]
         if not location:
@@ -222,9 +220,7 @@ class BuildDraftEditor:
         build = await self.builds.get(source.build_id)
         if build is None:
             raise BuildNotFoundError(source.build_id)
-        saved = self.public_answers(
-            build, revision=draft.snapshot.schema_revision, location=source.answers.keys() >= LOCATION_FIELDS
-        )
+        saved = self.public_answers(build, location=source.answers.keys() >= LOCATION_FIELDS)
         state = BuildState.of(build)
         await self.builds.stage(build, await self._edited(draft, state, saved.unresolved, locale))
         return build
@@ -294,9 +290,7 @@ class BuildDraftEditor:
             newer = DraftEditSource(
                 build.id,
                 build.revision,
-                self.public_answers(
-                    build, revision=current.snapshot.schema_revision, location=source.answers.keys() >= LOCATION_FIELDS
-                ).answers,
+                self.public_answers(build, location=source.answers.keys() >= LOCATION_FIELDS).answers,
             )
             rebased = await uow.submission_drafts.rebase_edit(
                 draft_id,
@@ -335,9 +329,7 @@ class BuildDraftEditor:
             if build is None or build.submission_status is not BuildStatus.APPROVED:
                 raise BuildNotFoundError(source.build_id)
             expected = Revision(build_target(build.id), source.revision)
-            saved = self.public_answers(
-                build, revision=current.snapshot.schema_revision, location=source.answers.keys() >= LOCATION_FIELDS
-            )
+            saved = self.public_answers(build, location=source.answers.keys() >= LOCATION_FIELDS)
             if build.revision != source.revision:
                 changes = [
                     {"field": key, "before": source.answers.get(key), "after": saved.answers.get(key)}

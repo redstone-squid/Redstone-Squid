@@ -6,8 +6,7 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
-from squid.core.builds.form import COMPATIBILITY_ATTESTATION_REVISION, SubmissionOrigin
-from squid.core.builds.form.manifest import RELEASE_CLAIMS_REVISION
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import InvalidStateError, JSONValue
 from squid.core.i18n import tr
 from squid.core.sponsors import PublicSponsor
@@ -104,20 +103,7 @@ class SubmissionPreparation:
         sponsor, sponsor_issues = await self._resolve_sponsor(draft, answers)
         assessment = await self._artifacts.assess(draft.snapshot.id)
         compatibility_issues = ()
-        if (
-            COMPATIBILITY_ATTESTATION_REVISION <= draft.snapshot.schema_revision < RELEASE_CLAIMS_REVISION
-            and self._forms is not None
-        ):
-            versions = await self._forms.options("build_compatibility_versions", draft.snapshot.category, locale=None)
-            if not any(answers.get("version_compatibility") == option.value for option in versions.options):
-                compatibility_issues = (
-                    SubmissionAttentionIssue("version_compatibility", SubmissionAttentionReason.UNKNOWN_OPTION),
-                )
-        if (
-            draft.snapshot.schema_revision >= RELEASE_CLAIMS_REVISION
-            and answers.get("tested_server")
-            and self._forms is not None
-        ):
+        if answers.get("tested_server") and self._forms is not None:
             servers = await self._forms.options("compatibility_servers", draft.snapshot.category, locale=None)
             if not any(answers["tested_server"] == option.value for option in servers.options):
                 compatibility_issues = (
@@ -148,7 +134,6 @@ class SubmissionPreparation:
                 origin=draft.origin,
                 ai_generated=draft.ingested,
                 source_installation_id=draft.source_installation_id,
-                door_expansion=draft.door_expansion,
             )
         )
 

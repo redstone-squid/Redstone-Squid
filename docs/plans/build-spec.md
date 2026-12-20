@@ -72,11 +72,10 @@ in builds. The engine checks credit and showcase values, so it is the build form
 than a generic one. `builds/form/binding.py` pairs form fields with spec fields:
 
 ```python
-answers = answers_from_spec(spec, revision=manifest.revision)
+answers = answers_from_spec(spec)
 spec = spec_from_answers(category, answers)
 ```
 
-It handles pinned revisions whose field IDs differ, such as `creators` before revision 5.
 Catalogue fields (restrictions, patterns, proposals and showcase tags) stay with callers, whose
 catalogues turn keys into names. Editing (`BuildAnswers` in `builds/application/edit_answers.py`),
 prefill and the draft preview use the binding.

@@ -14,7 +14,7 @@ from squid.api.security import Caller
 from squid.api.v1.submission_media import router
 from squid.api.v1.submissions import authenticated_submission_context, get_submission_edits
 from squid.core.actors import ActingContext, UserActor
-from squid.core.builds.form import SubmissionOrigin
+from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditOutcome, EditResult, Revision
 from squid.core.media.application.jobs import (
@@ -48,7 +48,7 @@ def stored_draft(draft_id: UUID = DRAFT_ID) -> StoredDraft:
             id=draft_id,
             owner_account_id=ACCOUNT_ID,
             schema_id="build_submission.v1",
-            schema_revision=2,
+            schema_revision=CURRENT_SUBMISSION_SCHEMA_REVISION,
             category="door",
         ),
         origin=SubmissionOrigin.WEB,

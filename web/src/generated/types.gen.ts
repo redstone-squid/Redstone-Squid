@@ -1763,22 +1763,6 @@ export type DraftListResponse = {
 };
 
 /**
- * DraftManifestUpgradeRequest
- */
-export type DraftManifestUpgradeRequest = {
-    base_revision: number;
-    target_revision: number;
-};
-
-/**
- * DraftManifestUpgradeResponse
- */
-export type DraftManifestUpgradeResponse = {
-    draft: StoredDraftResponse;
-    replayed: boolean;
-};
-
-/**
  * DraftMediaArtifactResponse
  */
 export type DraftMediaArtifactResponse = {
@@ -5534,7 +5518,7 @@ export type SubmissionAttentionIssueResponse = {
  *
  * Stable repair reasons shared by every submission transport.
  */
-export type SubmissionAttentionReason = 'unknown_field' | 'required' | 'wrong_type' | 'required_value' | 'below_minimum' | 'above_maximum' | 'too_short' | 'too_long' | 'too_few_items' | 'too_many_items' | 'unknown_option' | 'incompatible_edition' | 'schema_unsupported' | 'schematic_required' | 'schematic_processing' | 'schematic_rejected' | 'schematic_primary_required' | 'media_processing' | 'media_rejected' | 'sponsor_unavailable' | 'target_rejected' | 'retry_exhausted' | 'permission_revoked';
+export type SubmissionAttentionReason = 'unknown_field' | 'required' | 'wrong_type' | 'required_value' | 'below_minimum' | 'above_maximum' | 'too_short' | 'too_long' | 'too_few_items' | 'too_many_items' | 'unknown_option' | 'incompatible_edition' | 'schematic_required' | 'schematic_processing' | 'schematic_rejected' | 'schematic_primary_required' | 'media_processing' | 'media_rejected' | 'sponsor_unavailable' | 'target_rejected' | 'retry_exhausted' | 'permission_revoked';
 
 /**
  * SubmissionChange
@@ -18180,67 +18164,6 @@ export type SubmissionDraftChangeResponses = {
 };
 
 export type SubmissionDraftChangeResponse = SubmissionDraftChangeResponses[keyof SubmissionDraftChangeResponses];
-
-export type SubmissionDraftManifestUpgradeData = {
-    body: DraftManifestUpgradeRequest;
-    headers?: {
-        /**
-         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
-         */
-        'Idempotency-Key'?: string | null;
-    };
-    path: {
-        draft_id: string;
-    };
-    query?: never;
-    url: '/v1/submissions/drafts/{draft_id}/manifest-upgrade';
-};
-
-export type SubmissionDraftManifestUpgradeErrors = {
-    /**
-     * Bad Request
-     */
-    400: ProblemDetail;
-    /**
-     * Unauthorized
-     */
-    401: ProblemDetail;
-    /**
-     * Forbidden
-     */
-    403: ProblemDetail;
-    /**
-     * Not Found
-     */
-    404: ProblemDetail;
-    /**
-     * Conflict
-     */
-    409: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type SubmissionDraftManifestUpgradeError = SubmissionDraftManifestUpgradeErrors[keyof SubmissionDraftManifestUpgradeErrors];
-
-export type SubmissionDraftManifestUpgradeResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: DraftManifestUpgradeResponse;
-};
-
-export type SubmissionDraftManifestUpgradeResponse = SubmissionDraftManifestUpgradeResponses[keyof SubmissionDraftManifestUpgradeResponses];
 
 export type SubmissionDraftRebaseData = {
     body: DraftRebaseRequest;

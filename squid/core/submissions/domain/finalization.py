@@ -80,7 +80,6 @@ class SubmissionAttentionReason(StrEnum):
     TOO_MANY_ITEMS = "too_many_items"
     UNKNOWN_OPTION = "unknown_option"
     INCOMPATIBLE_EDITION = "incompatible_edition"
-    SCHEMA_UNSUPPORTED = "schema_unsupported"
     SCHEMATIC_REQUIRED = "schematic_required"
     SCHEMATIC_PROCESSING = "schematic_processing"
     SCHEMATIC_REJECTED = "schematic_rejected"
@@ -130,7 +129,6 @@ class SubmissionTags:
     restriction_proposal_fields: tuple[tuple[RestrictionField, str], ...] = ()
     pattern_keys: tuple[str, ...] = ()
     pattern_proposals: tuple[str, ...] = ()
-    showcase_proposals: tuple[str, ...] = ()
     new_community_tags: tuple[CommunityTag, ...] = ()
 
     def __post_init__(self) -> None:

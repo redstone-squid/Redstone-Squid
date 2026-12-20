@@ -9,8 +9,10 @@
    In `models.py`, use `_SEQUENCE_SPEC_FIELDS` for tuples stored as lists and
    `_SPECIAL_SPEC_FIELDS` for custom conversions in both directions. Migrate
    stored JSON specs and pending edits if a field changes name or shape.
-3. If the form asks for it, publish a new [manifest revision](../squid/core/builds/form/manifest.py)
-   and [bind the answer](../squid/core/builds/form/binding.py) to the spec.
+3. If the form asks for it, add the field to [the manifest](../squid/core/builds/form/manifest.py)
+   and [bind the answer](../squid/core/builds/form/binding.py) to the spec. A change to the
+   submit form bumps `CURRENT_SUBMISSION_SCHEMA_REVISION`, with a migration that moves stored
+   drafts and queued submissions onto it.
    Use `copy_for_edit()` for previews. Check that clearing a value and leaving
    it untouched produce different [edits](edits.md).
 4. With Docker running, check inserts and updates with

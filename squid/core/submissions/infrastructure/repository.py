@@ -28,7 +28,7 @@ from squid.core.persistence.advisory_locks import (
     lock_uuid,
 )
 from squid.core.persistence.paging import KeysetOrder
-from squid.core.submissions.application import AppliedDraftChange, AppliedDraftUpgrade, DraftRepository, StoredDraft
+from squid.core.submissions.application import AppliedDraftChange, DraftRepository, StoredDraft
 from squid.core.submissions.domain import (
     DraftChange,
     DraftRevisionConflictError,
@@ -169,7 +169,6 @@ class PostgresDraftRepository(DraftRepository):
                 existing.inferred,
                 existing.category,
                 existing.source_installation_id,
-                existing.door_parameterization,
                 existing.source_messages,
                 existing.source_files,
                 existing.inference_run_id,
@@ -180,7 +179,6 @@ class PostgresDraftRepository(DraftRepository):
                 model.inferred,
                 model.category,
                 model.source_installation_id,
-                model.door_parameterization,
                 model.source_messages,
                 model.source_files,
                 model.inference_run_id,
@@ -379,39 +377,6 @@ class PostgresDraftRepository(DraftRepository):
         return AppliedDraftChange((await _with_editors(session, (model,)))[0])
 
     @override
-    async def upgrade_manifest(
-        self,
-        draft_id: UUID,
-        account_id: int,
-        *,
-        expected_revision: int,
-        target_schema_revision: int,
-        answers: Mapping[str, JSONValue],
-        updated_at: Instant,
-        expires_at: Instant | None,
-    ) -> AppliedDraftUpgrade:
-        session = self._active_session()
-        model = await self._locked(session, draft_id)
-        self._require_owner(model, account_id)
-        if model.schema_revision == target_schema_revision:
-            return AppliedDraftUpgrade((await _with_editors(session, (model,)))[0], replayed=True)
-        if model.status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
-            raise DraftStateConflictError(model.status.value, operation="upgrade_manifest")
-        if model.revision != expected_revision:
-            raise DraftRevisionConflictError(expected=expected_revision, current=model.revision)
-        if target_schema_revision != model.schema_revision + 1:
-            msg = "draft manifests must be upgraded by one revision"
-            raise ValueError(msg)
-        model.schema_revision = target_schema_revision
-        model.revision += 1
-        model.preparation_issues = []
-        model.preparation_retry_at = None
-        model.answers = _json_object(answers)
-        model.updated_at = updated_at
-        model.expires_at = expires_at
-        return AppliedDraftUpgrade((await _with_editors(session, (model,)))[0])
-
-    @override
     async def delete_owned(self, draft_id: UUID, account_id: int) -> bool:
         """Delete an editable owned draft behind the shared lifecycle fence."""
         session = self._active_session()
@@ -550,7 +515,6 @@ def _to_model(draft: StoredDraft) -> SubmissionDraft:
         submission_actor_account_id=draft.submission_actor_account_id,
         origin=draft.origin,
         source_installation_id=draft.source_installation_id,
-        door_parameterization=draft.door_expansion,
         source_messages=_SOURCE_MESSAGES.dump_python(draft.source_messages, mode="json"),
         source_files=SOURCE_FILES.dump_python(draft.source_files, mode="json"),
         source_issues=list(draft.source_issues),
@@ -621,7 +585,6 @@ def _to_stored(model: SubmissionDraft, editor_account_ids: frozenset[int] = froz
         updated_at=model.updated_at,
         expires_at=model.expires_at,
         source_installation_id=model.source_installation_id,
-        door_expansion=model.door_parameterization,
         source_messages=_SOURCE_MESSAGES.validate_python(model.source_messages),
         source_files=SOURCE_FILES.validate_python(model.source_files),
         source_issues=tuple(model.source_issues),

@@ -1,7 +1,6 @@
 """Read revision-pinned candidate facts without saving or publishing a build."""
 
-from collections.abc import Awaitable, Callable, Collection
-from contextlib import suppress
+from collections.abc import Callable, Collection
 from datetime import UTC, datetime
 from decimal import Decimal
 from functools import partial
@@ -15,11 +14,10 @@ from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.queries import BuildQueries
 from squid.core.builds.domain import BuildCategory, UnresolvedTags
-from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE
 from squid.core.builds.errors import BuildNotFoundError
-from squid.core.builds.form import COMPATIBILITY_ATTESTATION_REVISION, ChoiceOption
+from squid.core.builds.form import ChoiceOption
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Build, Door, Entrance, Extender, Utility
 from squid.core.errors import JSONValue
@@ -61,7 +59,6 @@ class PostgresPreviewReader:
     async def capture(
         self,
         subject: StoredDraft | SubmissionDetail | BuildProposal,
-        resolve_versions: Callable[[str], Awaitable[list[str]]],
         cache: CandidateCache,
     ) -> RecordPreview | PreviewInputs:
         at = datetime.now(UTC)
@@ -95,15 +92,8 @@ class PostgresPreviewReader:
             build = preview_build(
                 subject.snapshot.category, subject.snapshot.answers, approved, ai_generated=subject.ingested
             )
-            # Current forms carry expansion in answers. Only older drafts store it separately.
-            if isinstance(build, Door) and subject.door_expansion is not None:
-                build.parameterization = subject.door_expansion
-            if subject.snapshot.schema_revision >= COMPATIBILITY_ATTESTATION_REVISION:
-                choice = CompatibilityChoice.parse(build.version_spec) if build.version_spec else None
-                build.versions = [] if choice is None or choice.server_only else [choice.version]
-            elif build.version_spec:
-                with suppress(ValueError, InvalidVersionError):
-                    build.versions = await resolve_versions(build.version_spec)
+            # A draft's export version is not a compatibility claim; its claims resolve below.
+            build.versions = []
         else:
             history = await session.scalar(
                 select(BuildHistorySnapshot.snapshot)

@@ -9,7 +9,8 @@ from whenever import Instant
 from squid.core.accounts.models import Account
 from squid.core.builds.domain import BuildCategory, BuildSpec, BuildStatus
 from squid.core.builds.domain.credits import name_credits
-from squid.core.builds.form import SubmissionOrigin
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
+from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, Door, Extender
 from squid.core.sponsors import PublicSponsor
 from squid.core.submissions.application.finalization import ClaimedFinalizationJob, FinalizationUnitOfWork
@@ -21,6 +22,7 @@ from squid.core.submissions.domain import (
     VerifiedSubmissionArtifacts,
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
+from squid.core.versions.domain import MinecraftVersion
 from squid.core.versions.models import Version
 
 
@@ -70,19 +72,23 @@ def submission_build(
 
 
 def normalized_submission(account_id: int, draft_id: UUID, source_version: str) -> NormalizedSubmission:
-    """Construct the canonical general-category payload used by target tests."""
+    """Construct the canonical general-category payload used by target tests, claiming `source_version`."""
+    release = MinecraftVersion.parse(source_version)
     return NormalizedSubmission(
         source_draft_id=draft_id,
         owner_account_id=account_id,
         origin=SubmissionOrigin.WEB,
         schema_id="build_submission.v1",
-        schema_revision=1,
+        schema_revision=CURRENT_SUBMISSION_SCHEMA_REVISION,
         spec=BuildSpec(
             category=BuildCategory.OTHER,
             display_name="Version integrity test",
             credits=tuple(name_credits(["Builder"], legacy=True)),
             dimensions=(3, 4, 5),
             versions=(source_version,),
+            compatibility=BuildCompatibility(
+                (EditionClaims(release.edition, (ReleaseClaim("exact", release.number),)),)
+            ),
         ),
         tags=SubmissionTags(),
         schematic_policy=SchematicRightsPolicy(

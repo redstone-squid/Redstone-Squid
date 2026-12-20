@@ -48,7 +48,6 @@ from squid.core.submissions.domain.finalization import (
 from squid.core.submissions.errors import (
     DraftAccessDeniedError,
     DraftNotFoundError,
-    DraftSchemaUnsupportedError,
     DraftStateConflictError,
     DraftValidationError,
 )
@@ -355,18 +354,6 @@ class SubmissionFinalizationService:
                 result = await uow.finalization_jobs.record_preparation_attention(
                     current,
                     issues,
-                    now=touched_at,
-                    expires_at=expires_at,
-                    actor_account_id=draft_actor_id(actor),
-                )
-                await uow.commit()
-                return result
-        except DraftSchemaUnsupportedError:
-            async with self._uow_factory() as uow:
-                await self._drafts.get_accessible_in(uow, draft_id, actor, access=DraftAccess.OWNER_OR_STAFF)
-                result = await uow.finalization_jobs.record_preparation_attention(
-                    current,
-                    (SubmissionAttentionIssue("submission", SubmissionAttentionReason.SCHEMA_UNSUPPORTED),),
                     now=touched_at,
                     expires_at=expires_at,
                     actor_account_id=draft_actor_id(actor),

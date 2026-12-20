@@ -1,4 +1,3 @@
-from collections.abc import Mapping
 from dataclasses import replace
 from functools import partial
 from typing import cast
@@ -16,7 +15,6 @@ from squid.core.permissions.domain import Decision, PermissionCheck, Reason
 from squid.core.permissions.errors import PermissionDeniedError, require_check
 from squid.core.submissions.application import (
     AppliedDraftChange,
-    AppliedDraftUpgrade,
     FixedAccountDraftCapacity,
     StoredDraft,
     SubmissionDraftService,
@@ -25,7 +23,6 @@ from squid.core.submissions.application.drafts import DraftAccess, DraftRole, Dr
 from squid.core.submissions.domain import (
     DraftChange,
     DraftChangeKey,
-    DraftRevisionConflictError,
     DraftSnapshot,
     DraftStatus,
     FieldOperation,
@@ -38,7 +35,6 @@ from squid.core.submissions.errors import (
     DraftEditorLimitError,
     DraftSchemaUnsupportedError,
     DraftStateConflictError,
-    DraftValidationError,
 )
 from tests.support.draft_uow import DraftScope
 
@@ -150,37 +146,6 @@ class FakeDraftRepository:
         result = AppliedDraftChange(updated)
         self.replays[(draft_id, change.idempotency_key)] = AppliedDraftChange(updated, replayed=True)
         return result
-
-    async def upgrade_manifest(
-        self,
-        draft_id: UUID,
-        account_id: int,
-        *,
-        expected_revision: int,
-        target_schema_revision: int,
-        answers: Mapping[str, JSONValue],
-        updated_at: Instant,
-        expires_at: Instant | None,
-    ) -> AppliedDraftUpgrade:
-        current = self.drafts[draft_id]
-        assert current.snapshot.owner_account_id == account_id
-        if current.snapshot.schema_revision == target_schema_revision:
-            return AppliedDraftUpgrade(current, replayed=True)
-        if current.snapshot.revision != expected_revision:
-            raise DraftRevisionConflictError(expected=expected_revision, current=current.snapshot.revision)
-        updated = replace(
-            current,
-            snapshot=replace(
-                current.snapshot,
-                schema_revision=target_schema_revision,
-                revision=current.snapshot.revision + 1,
-                answers=answers,
-            ),
-            updated_at=updated_at,
-            expires_at=expires_at,
-        )
-        self.drafts[draft_id] = updated
-        return AppliedDraftUpgrade(updated)
 
     async def add_editor(self, draft_id: UUID, account_id: int, *, limit: int) -> StoredDraft:
         current = self.drafts[draft_id]
@@ -374,92 +339,6 @@ async def test_expired_draft_is_inaccessible_even_to_replayed_mutations() -> Non
         await service(actor=UserActor(account_id=7)).delete(DRAFT_ID)
 
     assert access_error.value.public_context == {"status": "expired", "operation": "access"}
-
-
-@pytest.mark.asyncio
-async def test_manifest_upgrade_preserves_answers_and_is_idempotent_by_target_revision() -> None:
-    repository = FakeDraftRepository()
-    service = partial(
-        SubmissionDraftService,
-        CheckedInFormManifestRegistry(),
-        now=lambda: NOW,
-        uow_factory=partial(DraftScope, repository),
-    )
-    created = await service(actor=UserActor(account_id=7)).create(
-        await service(actor=UserActor(account_id=7)).compose(
-            owner_account_id=7,
-            category="other",
-            origin=SubmissionOrigin.PAPER,
-            client_capabilities=FORM_CAPABILITIES,
-            locale="en",
-            source_installation_id=INSTALLATION_ID,
-            now=NOW,
-            draft_id=DRAFT_ID,
-        )
-    )
-    repository.drafts[DRAFT_ID] = replace(
-        created,
-        snapshot=replace(
-            created.snapshot,
-            schema_revision=2,
-            answers={
-                "completion": "Built at spawn",
-                "ai_generated": False,
-                "sponsor_attribution": False,
-            },
-        ),
-    )
-
-    upgraded = await service(actor=UserActor(account_id=7)).upgrade_manifest(
-        DRAFT_ID, expected_revision=0, target_revision=3, locale="en"
-    )
-    replayed = await service(actor=UserActor(account_id=7)).upgrade_manifest(
-        DRAFT_ID, expected_revision=0, target_revision=3, locale="en"
-    )
-
-    assert upgraded.draft.snapshot.schema_revision == 3
-    assert upgraded.draft.snapshot.revision == 1
-    assert upgraded.draft.snapshot.answers == {
-        "completion": "Built at spawn",
-        "ai_generated": False,
-        "sponsor_attribution": False,
-    }
-    assert not upgraded.replayed
-    assert replayed.replayed
-    assert replayed.draft == upgraded.draft
-
-
-async def test_manifest_upgrade_failure_does_not_touch_the_draft() -> None:
-    repository = FakeDraftRepository()
-    service = partial(
-        SubmissionDraftService,
-        CheckedInFormManifestRegistry(),
-        now=lambda: NOW,
-        uow_factory=partial(DraftScope, repository),
-    )
-    created = await service(actor=UserActor(account_id=7)).create(
-        await service(actor=UserActor(account_id=7)).compose(
-            owner_account_id=7,
-            category="other",
-            origin=SubmissionOrigin.WEB,
-            client_capabilities=FORM_CAPABILITIES,
-            locale="en",
-            now=NOW,
-            draft_id=DRAFT_ID,
-        )
-    )
-    before = replace(
-        created,
-        snapshot=replace(created.snapshot, schema_revision=2, answers={"unknown_answer": True}),
-    )
-    repository.drafts[DRAFT_ID] = before
-
-    with pytest.raises(DraftValidationError):
-        await service(actor=UserActor(account_id=7)).upgrade_manifest(
-            DRAFT_ID, expected_revision=0, target_revision=3, locale="en"
-        )
-
-    assert repository.drafts[DRAFT_ID] == before
 
 
 async def test_draft_access_requires_actor_even_when_account_owns_the_draft() -> None:

@@ -70,8 +70,6 @@ from squid.api.v1.schemas.submissions import (
     DraftEditorRequest,
     DraftEditorsResponse,
     DraftListResponse,
-    DraftManifestUpgradeRequest,
-    DraftManifestUpgradeResponse,
     DraftPreparationResponse,
     DraftRebaseRequest,
     DraftSubmitRequest,
@@ -96,7 +94,6 @@ from squid.core.pagination import Page as ResultPage
 from squid.core.records.application.preview import RecordPreview
 from squid.core.records.domain.build_records import BuildRecords
 from squid.core.submissions.application import (
-    AppliedDraftUpgrade,
     DraftPreparationSnapshot,
     FinalizationJobSnapshot,
     FormOptionSet,
@@ -152,15 +149,9 @@ class SubmissionDraftCommands(Protocol):
         self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20
     ) -> ResultPage[StoredDraft]: ...
 
-    async def open_editor(self, draft_id: UUID) -> StoredDraft: ...
-
     async def get_accessible(self, draft_id: UUID) -> StoredDraft: ...
 
     async def progress(self, draft: StoredDraft) -> FormProgress | None: ...
-
-    async def upgrade_manifest(
-        self, draft_id: UUID, *, expected_revision: int, target_revision: int, locale: str | None
-    ) -> AppliedDraftUpgrade: ...
 
     async def delete(self, draft_id: UUID) -> None: ...
 
@@ -623,7 +614,7 @@ async def get_draft(
 ) -> Response[StoredDraftResponse]:
     """Return a draft to its owner or an authorized correction editor."""
     response_headers: dict[str, str] = {}
-    draft = await drafts.open_editor(draft_id)
+    draft = await drafts.get_accessible(draft_id)
     response_headers["ETag"] = revision_etag(Revision(draft_target(draft_id), draft.snapshot.revision))
     content = StoredDraftResponse.from_domain(
         draft, await drafts.progress(draft), context.effective.require_account_id()
@@ -683,48 +674,6 @@ async def change_draft(
         ),
         headers=response_headers,
         status_code=200,
-    )
-
-
-@post(
-    "/drafts/{draft_id:uuid}/manifest-upgrade",
-    responses=responses(400, 401, 403, 404, 409, 422, 503),
-    response_headers=[EDIT_ETAG],
-    operation_id="submission_draft_manifest_upgrade",
-    security=[WEB_WRITE, DEVICE, MINECRAFT],
-    opt=contract(
-        cli=cli_command("draft.upgrade", features=("submission-drafts",), interaction="direct"),
-    ),
-    status_code=200,
-    dependencies={
-        "_reservation": Provide(reserve_idempotent_request),
-        "drafts": Provide(get_submission_drafts, sync_to_thread=False),
-        "context": Provide(authenticated_submission_context),
-    },
-)
-@private_response
-async def upgrade_draft_manifest(
-    draft_id: FromPath[UUID],
-    data: JSONBody[DraftManifestUpgradeRequest],
-    request: Request,
-    drafts: Drafts,
-    context: SubmissionContext,
-    *,
-    _reservation: NamedDependency[SkipValidation[None]],
-) -> Response[DraftManifestUpgradeResponse]:
-    """Upgrade an owned draft to the next checked-in form revision."""
-    result = await drafts.upgrade_manifest(
-        draft_id,
-        expected_revision=data.base_revision,
-        target_revision=data.target_revision,
-        locale=locale_for_request(request),
-    )
-    draft = StoredDraftResponse.from_domain(
-        result.draft, await drafts.progress(result.draft), context.effective.require_account_id()
-    )
-    return Response(
-        DraftManifestUpgradeResponse(draft=draft, replayed=result.replayed),
-        headers={"ETag": revision_etag(Revision(draft_target(draft.id), draft.revision))},
     )
 
 
@@ -1238,7 +1187,6 @@ router = Router(
         draft_build_preview,
         get_draft,
         change_draft,
-        upgrade_draft_manifest,
         rebase_draft,
         submit_draft,
         get_draft_submission,

@@ -5,9 +5,8 @@ from typing import Literal
 from uuid import UUID
 
 from squid.core.builds.domain.credits import name_credits
-from squid.core.builds.form import GROUPED_CONTROLS_REVISION, match_choice
+from squid.core.builds.form import match_choice
 from squid.core.builds.form.fields import is_empty
-from squid.core.builds.form.manifest import RELEASE_CLAIMS_REVISION
 from squid.core.errors import JSONValue
 from squid.core.schematics.domain.components import ComponentEvidence
 from squid.core.schematics.domain.doors.detection import DoorDetection
@@ -176,13 +175,6 @@ class SchematicSubmissionInference:
                             "Declared schematic data version; this does not establish version compatibility.",
                         )
                     )
-                    # Since revision 16 the version it was saved in prefills the one it works in.
-                    if GROUPED_CONTROLS_REVISION <= draft.snapshot.schema_revision < RELEASE_CLAIMS_REVISION:
-                        candidates.append(
-                            SchematicFieldSuggestion(
-                                "version_compatibility", key, "The version the schematic was saved in."
-                            )
-                        )
         detections, patterns = self.detect(analysis)
         if draft.snapshot.category == "door":
             candidates.extend(

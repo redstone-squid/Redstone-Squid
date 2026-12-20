@@ -34,7 +34,6 @@ class Drafts:
             now,
             now.add(days=7, days_assumed_24h_ok=True),
             inferred=kwargs["inferred"],
-            door_expansion=kwargs.get("door_expansion"),
             source_messages=kwargs["source_messages"],
         )
 
