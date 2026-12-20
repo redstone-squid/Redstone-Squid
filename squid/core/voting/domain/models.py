@@ -124,6 +124,8 @@ class VoteRejection(StrEnum):
     NOT_FOUND = "not_found"
     CLOSED = "closed"
     NOT_ELIGIBLE = "not_eligible"
+    OWN_REVIEW = "own_review"
+    """The voter proposed what is under review, or is credited as a new build's creator."""
     INVALID_OPTION = "invalid_option"
     WRONG_GUILD = "wrong_guild"
     NOT_AUTHORIZED = "not_authorized"

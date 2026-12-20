@@ -173,6 +173,10 @@ class VoteRepository(Protocol):
         """Return the account's stored membership in a guild, or None if none is stored."""
         ...
 
+    async def list_build_maintainers(self, build_id: int) -> frozenset[int]:
+        """Return the build's submitter and the accounts linked to its creator credits."""
+        ...
+
     async def record_members(self, guild_id: int, members: Sequence[GuildMember], *, complete: bool) -> None:
         """Store memberships of existing accounts; with `complete`, forget the guild's other members."""
         ...

@@ -119,7 +119,7 @@ async def get_vote_session(
         return detail
     weight = await votes.base_weight(vote_session_id)
     match weight:
-        case VoteRejection.NOT_ELIGIBLE | VoteRejection.WRONG_GUILD:
+        case VoteRejection.NOT_ELIGIBLE | VoteRejection.WRONG_GUILD | VoteRejection.OWN_REVIEW:
             viewer = VoteViewer(eligible=False, weight=None)
         case float():
             viewer = VoteViewer(eligible=True, weight=weight)
@@ -190,6 +190,9 @@ def _raise_vote_rejection(vote_session_id: int, result: CastVoteResult) -> None:
         case VoteRejection.INVALID_OPTION:
             msg = "The option is not one of this session's options."
             raise ValidationError(msg, resource="vote")
+        case VoteRejection.OWN_REVIEW:
+            msg = "You cannot vote on your own build or edit."
+            raise AuthorizationError(msg)
         case VoteRejection.WRONG_GUILD | VoteRejection.NOT_ELIGIBLE | VoteRejection.NOT_AUTHORIZED:
             raise AuthorizationError
 

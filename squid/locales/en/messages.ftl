@@ -1319,8 +1319,6 @@ bot-version-tracking-version-added-successfully = Version added successfully: { 
 
 bot-voting-actors-that-vote-is-already-closed = That vote is already closed.
 
-bot-voting-actors-you-do-not-have-a-trusted-role = You do not have a trusted role.
-
 bot-voting-controls-close-poll = Close poll
 
 bot-voting-controls-poll-closed = Poll closed.
@@ -6491,7 +6489,11 @@ vote-mine-withdraw = Withdraw vote
 
 vote-mine-withdrawn = Your vote was withdrawn.
 
+vote-not-eligible = You cannot vote on this.
+
 vote-option-unavailable = That option is not available on this vote.
+
+vote-own-review = You cannot vote on your own build or edit.
 
 vote-poll-action-permission-denied = Only the poll creator or staff can do that.
 

@@ -117,6 +117,7 @@ _REJECTION_ERRORS: dict[VoteRejection, type[Exception]] = {
     VoteRejection.NOT_FOUND: VoteSessionNotFoundError,
     VoteRejection.CLOSED: ConflictError,
     VoteRejection.NOT_ELIGIBLE: AuthorizationError,
+    VoteRejection.OWN_REVIEW: AuthorizationError,
     VoteRejection.INVALID_OPTION: ValidationError,
     VoteRejection.WRONG_GUILD: AuthorizationError,
     VoteRejection.NOT_AUTHORIZED: AuthorizationError,

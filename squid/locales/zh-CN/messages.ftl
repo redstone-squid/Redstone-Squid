@@ -120,7 +120,6 @@ bot-ui-live-updates-paused-press-any-control-to = 实时更新已暂停——按
 bot-ui-next = 下一页
 bot-ui-previous = 上一页
 bot-version-tracking-version-added-successfully = 版本添加成功：{ $version }
-bot-voting-actors-you-do-not-have-a-trusted-role = 你没有受信任的身份组。
 bot-voting-poll-wizard-cancel = 取消
 vote-message-guild-mismatch = 该消息不是来自此服务器。
 builds-errors-alias-already-added = 别名已存在

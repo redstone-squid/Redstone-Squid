@@ -13,6 +13,7 @@ from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
     DEFAULT_VOTE_MENU,
     BallotChange,
+    BuildEditVoteTarget,
     DeleteLogVoteTarget,
     EmojiPreset,
     GuildMember,
@@ -108,6 +109,10 @@ class FakeVoteRepository:
         self.delete_create_calls: list[tuple[int, int, int, int, int, int, VoteMenu]] = []
         self.generic_create_calls: list[tuple[int, str, VoteVisibility, Instant, int | None]] = []
         self.attach_calls: list[tuple[int, int]] = []
+        self.maintainers: frozenset[int] = frozenset()
+
+    async def list_build_maintainers(self, build_id: int) -> frozenset[int]:
+        return self.maintainers
 
     async def get_or_create_build_submission_session(
         self,
@@ -372,6 +377,35 @@ async def test_cast_vote_applies_choice(emoji: str, expected_weight: float) -> N
             desired_weight=abs(expected_weight),
         )
     ]
+
+
+@pytest.mark.parametrize(
+    ("kind", "author", "maintainers", "rejected"),
+    [
+        (VoteKind.BUILD, 7, frozenset(), True),
+        (VoteKind.BUILD, 1, frozenset({7}), True),
+        (VoteKind.BUILD_EDIT, 7, frozenset(), True),
+        # A creator may still weigh in on someone else's edit to their build.
+        (VoteKind.BUILD_EDIT, 1, frozenset({7}), False),
+    ],
+)
+async def test_a_review_refuses_votes_on_your_own_proposal(
+    kind: VoteKind, author: int, maintainers: frozenset[int], rejected: bool
+) -> None:
+    target = BuildEditVoteTarget(42, 1, {}, ()) if kind is VoteKind.BUILD_EDIT else DEFAULT_BUILD_TARGET
+    initial = build_snapshot(kind=kind, author_account_id=author, target=target)
+    repository = FakeVoteRepository(initial)
+    repository.maintainers = maintainers
+    repository.mutation = StoredVoteMutation(initial, None, 1.0, just_closed=False)
+    service = VoteService(
+        build_owner_guild_id=OWNER_GUILD_ID,
+        uow_factory=lambda: VoteUnitOfWork(repository),
+        actor=UserActor(account_id=7),
+    )
+
+    result = await service.cast_vote(12, "approve")
+
+    assert result.rejection is (VoteRejection.OWN_REVIEW if rejected else None)
 
 
 async def test_cast_vote_rejects_a_guild_the_session_is_not_published_in() -> None:

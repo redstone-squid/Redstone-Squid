@@ -33,6 +33,7 @@ from squid.core.voting.domain import (
     MAX_POLL_DURATION_SECONDS,
     MIN_POLL_DURATION_SECONDS,
     BallotChange,
+    BuildVoteTarget,
     CastVoteResult,
     EmojiPreset,
     GuildMember,
@@ -117,6 +118,14 @@ class VoteService:
         """
         if not (await self._permissions.check(actor, VOTE_POLL_CAST, uow=uow)).allowed:
             return VoteRejection.NOT_ELIGIBLE
+        if actor.account_id is not None and snapshot.kind in (VoteKind.BUILD, VoteKind.BUILD_EDIT):
+            # Nobody reviews their own proposal. A new build's creators share in it, but
+            # they may still vote on someone else's edit to it.
+            owners = {snapshot.author_account_id}
+            if isinstance(snapshot.target, BuildVoteTarget):
+                owners |= await uow.votes.list_build_maintainers(snapshot.target.build_id)
+            if actor.account_id in owners:
+                return VoteRejection.OWN_REVIEW
         owner_guild_id = self._owner_guild_id(snapshot)
         if owner_guild_id is None:
             return 1.0

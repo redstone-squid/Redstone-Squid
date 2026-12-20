@@ -237,6 +237,31 @@ async def test_initial_build_vote_creation_is_idempotent(
     assert roots == 1
 
 
+async def test_build_maintainers_are_the_submitter_and_linked_creators(
+    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
+    async_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with async_session_factory.begin() as session:
+        await session.execute(
+            insert(BuildCredit).values(
+                [
+                    {"build_id": BUILD_ID, "position": position, "name": name, "role": role, "account_id": account}
+                    for position, (name, role, account) in enumerate(
+                        [
+                            ("Creator", "creator", VOTER_ACCOUNT_IDS[0]),
+                            ("Unlinked", "creator", None),
+                            ("Designer", "designer", VOTER_ACCOUNT_IDS[1]),
+                        ]
+                    )
+                ]
+            )
+        )
+
+    maintainers = await transact(repository, lambda uow: uow.votes.list_build_maintainers(BUILD_ID))
+
+    assert maintainers == {AUTHOR_ACCOUNT_IDS[0], VOTER_ACCOUNT_IDS[0]}
+
+
 async def test_target_failure_rolls_back_vote_root(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
     async_session_factory: async_sessionmaker[AsyncSession],

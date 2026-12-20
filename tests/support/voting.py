@@ -62,7 +62,7 @@ GENERIC_MENU = generic_menu()
 def build_snapshot(
     *,
     id: int = 12,
-    author_account_id: int = 7,
+    author_account_id: int = 1,
     kind: VoteKind = VoteKind.BUILD,
     status: VoteStatus = VoteStatus.OPEN,
     result: VoteSessionResult = VoteSessionResult.PENDING,
