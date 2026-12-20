@@ -11,8 +11,15 @@ SUBMISSION_ONLY = {
     "source_version",
     "tested_server",
 }
-EDIT_ONLY = {"server_ip", "coordinates", "details_verified"}
-SHARED_FIELDS = {"links", "compatibility", "restriction_proposals", "showcase_tag_proposals"}
+EDIT_ONLY = {"server_ip", "coordinates", "details_verified", "record_eligible"}
+SHARED_FIELDS = {
+    "links",
+    "compatibility",
+    "restriction_proposals",
+    "community_tags",
+    "new_community_tags",
+    "measurements",
+}
 
 
 def _field_ids(manifest: FormManifest, category: str) -> set[str]:

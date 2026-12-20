@@ -400,7 +400,11 @@ def preview_build(
         keys("restrictions"),
         keys("patterns"),
         definitions,
-        _preview_showcase(answers.get("showcase_tags"), definitions),
+        [
+            *_preview_showcase(answers.get("showcase_tags"), definitions),
+            *_preview_showcase(answers.get("community_tags"), definitions),
+            *_preview_showcase(answers.get("measurements"), definitions),
+        ],
     )
     spec = replace(
         spec_from_answers(SubmissionCategory(category).build_category, answers),

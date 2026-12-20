@@ -22,7 +22,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Self, cast
 
 from squid.core.builds.application.edit_values import BuildState
-from squid.core.builds.domain import UnresolvedTags, read_showcase_tags
+from squid.core.builds.domain import ShowcaseTag, UnresolvedTags, read_showcase_tags
 from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.credits import restore_credits
 from squid.core.builds.domain.spec import LINK_KINDS
@@ -82,8 +82,11 @@ class BuildAnswers:
     def _of(cls, build: Build, options: CatalogueOptions | None, *, revision: int) -> Self:
         state = BuildState.of(build)
         answers = answers_from_spec(state.spec, revision=revision)
-        answers["showcase_tags"] = [tag.to_json() for tag in state.showcase_tags]
-        if revision >= COMMUNITY_TAGS_REVISION:
+        if revision < COMMUNITY_TAGS_REVISION:
+            answers["showcase_tags"] = [tag.to_json() for tag in state.showcase_tags]
+        else:
+            answers["community_tags"] = [tag.key for tag in state.showcase_tags if tag.value is None]
+            answers["measurements"] = [tag.to_json() for tag in state.showcase_tags if tag.value is not None]
             answers["record_eligible"] = state.record_eligible
             answers["new_community_tags"] = [tag.document() for tag in state.new_community_tags]
         if not state.verified:
@@ -167,6 +170,11 @@ class BuildAnswers:
         showcase_tags = (
             read_showcase_tags(after.get("showcase_tags", [])) if changed(("showcase_tags",)) else state.showcase_tags
         )
+        if changed(("community_tags", "measurements")):
+            showcase_tags = (
+                *(ShowcaseTag(key) for key in _strings(after.get("community_tags"))),
+                *read_showcase_tags(after.get("measurements", [])),
+            )
         verified = state.verified or (
             self.answers.get("details_verified") is False and after.get("details_verified") is True
         )

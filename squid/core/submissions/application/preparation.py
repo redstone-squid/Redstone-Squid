@@ -188,7 +188,7 @@ def _tags_issues(
     answers: Mapping[str, JSONValue],
     category: str,
 ) -> tuple[SubmissionAttentionIssue, ...]:
-    fields = ["restrictions", "showcase_tags"]
+    fields = ["restrictions", "showcase_tags", "community_tags", "measurements"]
     if category in {SubmissionCategory.DOOR.value, SubmissionCategory.EXTENDER.value}:
         fields.append("patterns")
     issues: list[SubmissionAttentionIssue] = []

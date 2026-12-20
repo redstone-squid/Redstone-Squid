@@ -283,6 +283,7 @@ export type BuildCategoryChange = {
  */
 export type BuildChanges = {
     comment?: string | null;
+    record_eligible?: boolean;
     details_verified?: boolean;
     display_name?: string | null;
     description?: string | null;
@@ -303,6 +304,7 @@ export type BuildChanges = {
     animated_restrictions?: Array<string>;
     component_restrictions?: Array<string>;
     miscellaneous_restrictions?: Array<string>;
+    new_community_tags?: Array<CommunityTag>;
     showcase_tags?: Array<ShowcaseTag>;
     credits?: Array<Credit>;
     links?: Array<MediaLink>;
@@ -784,6 +786,8 @@ export type ChoiceOptionResponse = {
     label: string;
     edition?: 'Java' | 'Bedrock' | null;
     release?: ReleaseOption | null;
+    description?: string | null;
+    build_count?: number | null;
     value_type: 'text' | 'numeric' | 'boolean' | null;
 };
 
@@ -1030,6 +1034,14 @@ export type CollectionTag = {
 export type CollectionVisibility = 'private' | 'unlisted' | 'public';
 
 /**
+ * CommunityTag
+ */
+export type CommunityTag = {
+    name: string;
+    description: string;
+};
+
+/**
  * ComparisonOperator
  *
  * Allowlisted field comparison operators.
@@ -1086,7 +1098,7 @@ export type CompatibilityRun = {
  *
  * Control types a submission client may render.
  */
-export type ControlKind = 'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links' | 'compatibility' | 'door_expansion' | 'build';
+export type ControlKind = 'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'new_community_tags' | 'showcase_tags' | 'links' | 'compatibility' | 'door_expansion' | 'build';
 
 /**
  * ConversationPost
@@ -1308,6 +1320,15 @@ export type DecisionDetail = {
     allowed: boolean;
     reason: Reason;
     trace: Array<RuleDetail>;
+};
+
+/**
+ * DefinitionRequest
+ */
+export type DefinitionRequest = {
+    revision: number;
+    name: string;
+    description: string;
 };
 
 /**
@@ -4049,6 +4070,15 @@ export type ReasonOption = {
 export type ReasonUse = 'request_changes' | 'reject' | 'take_down';
 
 /**
+ * ReassignmentRequest
+ */
+export type ReassignmentRequest = {
+    revision: number;
+    merge_into?: number | null;
+    choices?: Array<number | Array<number>>;
+};
+
+/**
  * RecalculationMatchRequest
  */
 export type RecalculationMatchRequest = {
@@ -5788,7 +5818,7 @@ export type TagProposalDetail = {
 export type TagProposalRequest = {
     edition?: 'Java' | 'Bedrock' | null;
     name: string;
-    value_type?: TagValueType;
+    value_type: 'numeric' | 'boolean' | 'text';
     query_name?: string | null;
 };
 
@@ -5833,6 +5863,16 @@ export type TagSummary = {
     example?: PatternExample | null;
     family?: TagFamily | null;
     broader: Array<number>;
+};
+
+/**
+ * TagUse
+ */
+export type TagUse = {
+    build_id: number;
+    definition_revision: number | null;
+    inherited_from: number | null;
+    added_at: string;
 };
 
 /**
@@ -6071,7 +6111,7 @@ export type ValidationProblemDetail = {
  *
  * Canonical JSON value expected from a field.
  */
-export type ValueKind = 'string' | 'integer' | 'number' | 'boolean' | 'string_list' | 'game_ticks' | 'credit_list' | 'showcase_tag_list' | 'compatibility' | 'link_list' | 'door_expansion' | 'partial_date';
+export type ValueKind = 'string' | 'integer' | 'number' | 'boolean' | 'string_list' | 'game_ticks' | 'credit_list' | 'community_tag_list' | 'showcase_tag_list' | 'compatibility' | 'link_list' | 'door_expansion' | 'partial_date';
 
 /**
  * ValueType
@@ -19787,6 +19827,159 @@ export type TagReviewListResponses = {
 };
 
 export type TagReviewListResponse = TagReviewListResponses[keyof TagReviewListResponses];
+
+export type CommunityTagReviseData = {
+    body: DefinitionRequest;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        tag_id: number;
+    };
+    query?: never;
+    url: '/v1/tags/{tag_id}/definition';
+};
+
+export type CommunityTagReviseErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CommunityTagReviseError = CommunityTagReviseErrors[keyof CommunityTagReviseErrors];
+
+export type CommunityTagReviseResponses = {
+    /**
+     * Document created, URL follows
+     */
+    201: TagEditResponse;
+};
+
+export type CommunityTagReviseResponse = CommunityTagReviseResponses[keyof CommunityTagReviseResponses];
+
+export type CommunityTagUsesData = {
+    body?: never;
+    path: {
+        tag_id: number;
+    };
+    query?: never;
+    url: '/v1/tags/{tag_id}/uses';
+};
+
+export type CommunityTagUsesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CommunityTagUsesError = CommunityTagUsesErrors[keyof CommunityTagUsesErrors];
+
+export type CommunityTagUsesResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<TagUse>;
+};
+
+export type CommunityTagUsesResponse = CommunityTagUsesResponses[keyof CommunityTagUsesResponses];
+
+export type TagReviewReassignData = {
+    body: ReassignmentRequest;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query: {
+        tag_id: number;
+    };
+    url: '/v1/tags/review/reassign';
+};
+
+export type TagReviewReassignErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Precondition Failed
+     */
+    412: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type TagReviewReassignError = TagReviewReassignErrors[keyof TagReviewReassignErrors];
+
+export type TagReviewReassignResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: TagEditResponse;
+};
+
+export type TagReviewReassignResponse = TagReviewReassignResponses[keyof TagReviewReassignResponses];
 
 export type TagReviewApproveData = {
     body: ApproveNameRequest;

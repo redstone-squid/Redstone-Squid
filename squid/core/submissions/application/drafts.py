@@ -15,7 +15,12 @@ from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.form import IMPORT_PROVENANCE_REVISION, FormManifest, FormProgress, SubmissionOrigin
-from squid.core.builds.form.manifest import COMPLETION_DATE_REVISION, DOOR_EXPANSION_REVISION, RELEASE_CLAIMS_REVISION
+from squid.core.builds.form.manifest import (
+    COMMUNITY_TAGS_REVISION,
+    COMPLETION_DATE_REVISION,
+    DOOR_EXPANSION_REVISION,
+    RELEASE_CLAIMS_REVISION,
+)
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
 from squid.core.i18n import tr
 from squid.core.messages.domain import MessageSnapshot
@@ -339,6 +344,19 @@ class CheckedInFormRevisionMigration:
                 answers["completion_date" if known is not None else "completion_evidence"] = (
                     str(known) if known is not None else note.strip()[:200]
                 )
+        if target.revision == COMMUNITY_TAGS_REVISION:
+            # Empty legacy proposals are safe to drop. Names without a definition need the
+            # original draft editor, so the removed-field check below refuses that upgrade.
+            if not answers.get("showcase_tag_proposals"):
+                answers.pop("showcase_tag_proposals", None)
+            old_tags = answers.pop("showcase_tags", [])
+            if isinstance(old_tags, list) and old_tags:
+                answers["community_tags"] = [
+                    tag["key"] for tag in old_tags if isinstance(tag, dict) and tag.get("value") is None
+                ]
+                answers["measurements"] = [
+                    tag for tag in old_tags if isinstance(tag, dict) and tag.get("value") is not None
+                ]
         removed_answers = answers.keys() & (source_fields - target_fields)
         if removed_answers:
             errors = tuple(

@@ -89,6 +89,11 @@ def normalize_submission(
 
 
 def _showcase_tags(answers: Mapping[str, JSONValue]) -> tuple[ShowcaseTag, ...]:
+    if "community_tags" in answers or "measurements" in answers:
+        return (
+            *(ShowcaseTag(key) for key in _string_tuple(answers, "community_tags")),
+            *read_showcase_tags(answers.get("measurements", [])),
+        )
     # Drafts pinned before form revision 9 answer with bare keys.
     value = answers.get("showcase_tags", [])
     if isinstance(value, list) and all(isinstance(item, str) for item in value):

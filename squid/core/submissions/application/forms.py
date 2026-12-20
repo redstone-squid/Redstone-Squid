@@ -72,4 +72,10 @@ class SubmissionFormService:
 
     async def options(self, source: str, category: str, *, locale: str | None) -> FormOptionSet:
         """Resolve one category-aware approved option source."""
+        if source in {"community_tags", "measurements"}:
+            combined = await self._option_catalog.options("approved_showcase_tags", category, locale=locale)
+            options = tuple(
+                option for option in combined.options if (option.value_type is None) == (source == "community_tags")
+            )
+            return FormOptionSet(source, category, content_revision(options), options)
         return await self._option_catalog.options(source, category, locale=locale)

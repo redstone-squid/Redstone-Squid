@@ -158,7 +158,7 @@ class BuildEditWorkspace(ui.Reactive):
             field
             for field in self.manifest.fields_for(self.category)
             if field.is_visible(answers, self.origin)
-            and (not self.showcase_only or field.id == "showcase_tags")
+            and (not self.showcase_only or field.id in {"community_tags", "new_community_tags", "measurements"})
             and (self.is_moderator or field.id != "credits")
         )
 
