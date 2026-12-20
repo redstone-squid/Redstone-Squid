@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
+import CommunityTagReview from "@/features/catalogue/review/CommunityTagReview.svelte";
 import BuildDetailPage from "@/features/catalogue/BuildDetail.svelte";
 import BuildPreview from "@/features/catalogue/BuildPreview.svelte";
 import BuildRow from "@/features/catalogue/BuildRow.svelte";
@@ -800,4 +801,39 @@ describe("similar tags", () => {
     expect(keys("Seamles")).toEqual(["seamless", "full_seamless"]);
     expect(keys("Piston door")).toEqual([]);
   });
+});
+
+it("keeps a split resumable and separates removing a label from deferring a build", () => {
+  const source = {
+    id: 8,
+    revision: 3,
+    status: "archived" as const,
+    name: "Survival",
+    value_type: "none" as const,
+    edition: null,
+    query_name: null,
+    proposer: null,
+    created_at: "2026-01-01",
+    previous_meanings: [
+      { name: "Survival", description: "Cheap to build", revision: 1, until: "2026-02-01" },
+    ],
+  };
+  render(CommunityTagReview, {
+    canRevise: true,
+    canReassign: true,
+    management: {
+      current: source,
+      tags: [source, { ...source, name: "Cheap", id: 9, status: "approved" }],
+      uses: [{ build_id: 12, definition_revision: 1, inherited_from: 4, added_at: "2026-01-02" }],
+      total: 1,
+      previous: null,
+      next: null,
+    },
+  });
+  expect(screen.getByText(/Cheap to build/u)).toBeVisible();
+  expect(screen.queryByRole("button", { name: m.reviewMergeTags() })).toBeNull();
+  const select = screen.getByRole<HTMLSelectElement>("listbox");
+  expect(select.selectedOptions).toHaveLength(0);
+  expect(within(select).getByRole("option", { name: "Cheap" })).toHaveValue("9");
+  expect(screen.getByRole("checkbox", { name: m.reviewRemoveTag() })).not.toBeChecked();
 });

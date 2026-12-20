@@ -114,6 +114,7 @@ export async function loadReviewQueue(context: Context) {
     const inPlace = context.request.headers.get("Accept") === "application/json";
     try {
       const failed = await decide(action, form, writes);
+      const mapped = form.get("tag_key");
       if (inPlace) {
         // The name stays queued while some of its builds still hold it.
         return failed > 0
@@ -124,6 +125,7 @@ export async function loadReviewQueue(context: Context) {
       return context.redirect(
         navigation.update({
           done: action,
+          mapped: action === "tag-map" && typeof mapped === "string" ? mapped : null,
           tab: DONE[action].tab,
           failed: failed > 0 ? failed : null,
         }),
@@ -164,7 +166,13 @@ export async function loadReviewQueue(context: Context) {
     range: links.range,
   };
 
-  const { done = "", failed = 0 } = reviewRoute.read(context.url);
+  const { done = "", failed = 0, mapped } = reviewRoute.read(context.url);
+  const target =
+    done === "tag-map" && choices
+      ? Object.values(choices)
+          .flat()
+          .find((tag) => tag.key === mapped)
+      : undefined;
   return {
     tab,
     tabs: visible.map((key) => ({
@@ -186,7 +194,11 @@ export async function loadReviewQueue(context: Context) {
       approveClaims: permissions.has("account.claim.approve"),
       rejectClaims: permissions.has("account.claim.reject"),
     },
-    notice: isDecision(done) ? DONE[done].notice() : null,
+    notice: target
+      ? m.reviewTagMappedNamed({ tag: target.name })
+      : isDecision(done)
+        ? DONE[done].notice()
+        : null,
     unchanged: failed > 0 ? m.reviewTagFailed({ count: failed }) : null,
     failure,
     tagChoices: choices,
@@ -243,7 +255,12 @@ export async function loadReviewQueue(context: Context) {
           sort: "display",
           ...(kind === "showcase" ? {} : { authority: "official" as const }),
         });
-        return [kind, tags.map(({ key, name, aliases }) => ({ key, name, aliases }))] as const;
+        return [
+          kind,
+          tags
+            .filter((tag) => kind !== "showcase" || tag.value_type === "none")
+            .map(({ key, name, aliases }) => ({ key, name, aliases })),
+        ] as const;
       }),
     );
     return Object.fromEntries(entries) as Record<
