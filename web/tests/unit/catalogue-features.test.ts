@@ -1,5 +1,7 @@
 import { render, screen, within } from "@testing-library/svelte";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import TagNameList from "@/features/catalogue/review/TagNameList.svelte";
 import CommunityTagReview from "@/features/catalogue/review/CommunityTagReview.svelte";
 import BuildDetailPage from "@/features/catalogue/BuildDetail.svelte";
 import BuildPreview from "@/features/catalogue/BuildPreview.svelte";
@@ -803,7 +805,7 @@ describe("similar tags", () => {
   });
 });
 
-it("keeps a split resumable and separates removing a label from deferring a build", () => {
+it("keeps a split resumable and separates removing a label from deferring a build", async () => {
   const source = {
     id: 8,
     revision: 3,
@@ -818,7 +820,7 @@ it("keeps a split resumable and separates removing a label from deferring a buil
       { name: "Survival", description: "Cheap to build", revision: 1, until: "2026-02-01" },
     ],
   };
-  render(CommunityTagReview, {
+  const { rerender } = render(CommunityTagReview, {
     canRevise: true,
     canReassign: true,
     management: {
@@ -836,4 +838,78 @@ it("keeps a split resumable and separates removing a label from deferring a buil
   expect(select.selectedOptions).toHaveLength(0);
   expect(within(select).getByRole("option", { name: "Cheap" })).toHaveValue("9");
   expect(screen.getByRole("checkbox", { name: m.reviewRemoveTag() })).not.toBeChecked();
+  const active = { ...source, status: "approved" as const, description: "Built without commands" };
+  await rerender({
+    management: {
+      tags: [active, { ...active, id: 9, name: "Cheap" }],
+      current: active,
+      total: 0,
+      uses: [],
+      previous: null,
+      next: null,
+    },
+  });
+  expect(screen.getByRole("textbox", { name: m.draftTagDefinition() })).toHaveValue(
+    active.description,
+  );
+  expect(screen.getByRole("button", { name: m.reviewMergeTags() })).toBeVisible();
+  await rerender({ management: null });
+  expect(screen.getByRole("link", { name: m.reviewManageTags() })).toHaveAttribute(
+    "href",
+    expect.stringContaining("manage=0"),
+  );
+});
+
+it("reviews a measurement separately from a legacy label with the same name", async () => {
+  const name = "Pistons";
+  const item = { kind: "showcase" as const, name, builds: 0, examples: [], proposal: null };
+  const proposal = {
+    id: 42,
+    revision: 3,
+    name,
+    status: "pending" as const,
+    value_type: "numeric" as const,
+    created_at: "2026-01-01",
+    proposer: null,
+    edition: null,
+    query_name: null,
+  };
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(Response.json({ message: "Definition changed" }, { status: 409 }))
+    .mockResolvedValue(new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetch);
+  const user = userEvent.setup();
+  render(TagNameList, {
+    label: "Pending names",
+    canApprove: true,
+    canReject: true,
+    names: [
+      { ...item, proposal },
+      { ...item, builds: 1, examples: buildFixtures().slice(0, 1) },
+    ],
+    choices: {
+      pattern: [],
+      restriction: [],
+      showcase: [{ name: "Piston", key: "piston", aliases: ["P"] }],
+    },
+  });
+  expect(screen.getByText("Numeric measurement")).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: m.reviewTagMapNamed({ tag: "Piston" }) }),
+  ).toBeVisible();
+  const reject = screen.getByRole("button", { name: m.reviewTagReject() });
+  await user.click(reject);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Definition changed");
+  await user.click(reject);
+  expect(await screen.findByText(m.reviewTagDropped())).toBeVisible();
+  const body = fetch.mock.calls[1]?.[1]?.body;
+  if (!(body instanceof FormData)) throw new TypeError("Missing decision");
+  expect(Object.fromEntries(body)).toMatchObject({
+    action: "measurement-reject",
+    tag_id: "42",
+    revision: "3",
+  });
+  await user.click(screen.getByRole("button", { name: m.reviewTagApprove() }));
+  expect(await screen.findByText(m.reviewTagApproved())).toBeVisible();
 });

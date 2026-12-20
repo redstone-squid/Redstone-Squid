@@ -17,6 +17,7 @@ import {
   communityTagRevise,
   communityTagUses,
   tagProposalsList,
+  tagProposalReject,
   tagReviewReassign,
   tagReviewApprove,
   tagReviewDrop,
@@ -83,6 +84,7 @@ const DONE = {
   "tag-reassign": { tab: "tags", notice: m.reviewTagReassigned },
   "tag-approve": { tab: "tags", notice: m.reviewTagApproved },
   "tag-map": { tab: "tags", notice: m.reviewTagMapped },
+  "measurement-reject": { tab: "tags", notice: m.reviewTagDropped },
   "tag-drop": { tab: "tags", notice: m.reviewTagDropped },
   "claim-approve": { tab: "claims", notice: m.reviewClaimApproved },
   "claim-reject": { tab: "claims", notice: m.reviewClaimRejected },
@@ -421,6 +423,17 @@ export async function loadReviewQueue(context: Context) {
               merge_into: text("merge_into") !== "" ? id("merge_into") : null,
               choices,
             },
+          }),
+        );
+        return 0;
+      }
+      case "measurement-reject": {
+        await load(
+          tagProposalReject({
+            client,
+            headers: writes,
+            path: { tag_id: id("tag_id") },
+            body: { revision: id("revision") },
           }),
         );
         return 0;

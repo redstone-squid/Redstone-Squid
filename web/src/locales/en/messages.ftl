@@ -1511,9 +1511,14 @@ review-tag-approve = Approve tag
 review-tag-map = Map
 review-tag-drop = Remove from builds
 review-tag-reject = Reject
-review-tag-approved = Tag approved and added to its builds.
+review-measurement = { $type ->
+    [numeric] Numeric measurement
+    [boolean] Yes/no measurement
+   *[text] Text measurement
+}
+review-tag-approved = Tag approved.
 review-tag-mapped = Builds mapped to the tag.
-review-tag-dropped = Name removed.
+review-tag-dropped = Removed from review.
 review-tag-failed = { $count ->
     [one] 1 build couldn't change, such as for an edition conflict. Edit it by hand.
    *[other] { NUMBER($count) } builds couldn't change, such as for an edition conflict. Edit them by hand.

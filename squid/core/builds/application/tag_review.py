@@ -177,7 +177,11 @@ class TagReview:
         async with self._factory() as uow:
             names = await uow.build_queries.unofficial_names()
         proposals = await self._tags.list_proposals(TagModerationStatus.PENDING)
-        by_name = {normalize_tag_name(p.definition.display_name): p for p in proposals}
+        by_name = {
+            normalize_tag_name(p.definition.display_name): p
+            for p in proposals
+            if p.definition.value_type == TagValueType.NONE
+        }
         rows = [
             ReviewedName(
                 name.kind,
@@ -189,6 +193,11 @@ class TagReview:
             for name in names
         ]
         rows.extend(ReviewedName("showcase", p.definition.display_name, 0, (), p) for p in by_name.values())
+        rows.extend(
+            ReviewedName("showcase", p.definition.display_name, 0, (), p)
+            for p in proposals
+            if p.definition.value_type != TagValueType.NONE
+        )
         return offset_page(rows, offset=selector.offset, page_size=page_size)
 
     async def names(self) -> Sequence[UnofficialName]:
@@ -281,7 +290,7 @@ class TagReview:
         key = normalize_tag_name(name)
         for proposal in await self._tags.list_proposals(TagModerationStatus.PENDING):
             tag = proposal.definition
-            if normalize_tag_name(tag.display_name) == key:
+            if tag.value_type == TagValueType.NONE and normalize_tag_name(tag.display_name) == key:
                 values = ModerationValues(status=TagModerationStatus.REJECTED).edit_values()
                 await self._edits.execute(
                     EditCommand(MODERATION_EDIT, (Revision(tag_target(tag.id), tag.revision),), values)

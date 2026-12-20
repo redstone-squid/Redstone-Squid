@@ -15,10 +15,8 @@
   import { similarTags, type TagChoice } from "@/ui/lib/similar-tags";
 
   /**
-   * Tag names waiting on staff: names on builds that match no tag, proposed showcase tags, or
-   * both. Showcase names can be approved as new tags; any name can be mapped to an approved tag
-   * of its kind, from `choices`, or removed from its builds. Tags the name probably meant are
-   * offered as one-click mappings.
+   * A measurement request has no build values to map. Only legacy names have
+   * holders whose tags can be corrected in bulk.
    *
    * Hydrated, a decision applies in place and its row says what happened, so the reviewer keeps
    * their place in the queue. A row whose builds didn't all change shows why and stays open.
@@ -37,7 +35,7 @@
   let hydrated = $state(false);
   onMount(() => (hydrated = true));
 
-  const rowKey = (item: ReviewedNameView) => `${item.kind}:${item.name}`;
+  const rowKey = (item: ReviewedNameView) => `${item.kind}:${item.name}:${item.proposal?.id ?? ""}`;
 
   async function decide(event: SubmitEvent, item: ReviewedNameView): Promise<void> {
     if (!hydrated) return;
@@ -68,11 +66,15 @@
 <List {label}>
   {#each names as item (rowKey(item))}
     {@const row = rows[rowKey(item)] ?? { pending: false }}
-    {@const options = choices[item.kind]}
+    {@const measurement =
+      item.proposal && item.proposal.value_type !== "none" ? item.proposal : null}
+    {@const options = measurement ? [] : choices[item.kind]}
     {@const similar = similarTags(item.name, options)}
     <ListItem
       title={item.name}
-      description={m.reviewTagSummary({ kind: item.kind, count: item.builds })}
+      description={measurement
+        ? m.reviewMeasurement({ type: measurement.value_type })
+        : m.reviewTagSummary({ kind: item.kind, count: item.builds })}
     >
       {#snippet meta()}
         {#if item.proposal}
@@ -164,7 +166,15 @@
           {#if canReject}
             <!-- Destructive, so it sits apart from the choices that keep the name's meaning. -->
             <form class="ms-auto" method="post" onsubmit={(event) => decide(event, item)}>
-              <input type="hidden" name="action" value="tag-drop" />
+              <input
+                type="hidden"
+                name="action"
+                value={measurement ? "measurement-reject" : "tag-drop"}
+              />
+              {#if measurement}
+                <input type="hidden" name="tag_id" value={measurement.id} />
+                <input type="hidden" name="revision" value={measurement.revision} />
+              {/if}
               <input type="hidden" name="kind" value={item.kind} />
               <input type="hidden" name="name" value={item.name} />
               <Button type="submit" size="sm" variant="quiet" disabled={row.pending}>
