@@ -62,6 +62,9 @@ def upgrade() -> None:
         "UPDATE vote_sessions SET staff_review_at = created_at + interval '7 days'"
         " WHERE kind IN ('build', 'build_edit')"
     )
+    # The updates queue deferred trigger events, and Postgres refuses to ALTER a
+    # table with pending ones, so fire them now.
+    op.execute("SET CONSTRAINTS ALL IMMEDIATE")
     op.drop_constraint(_CONSTRAINT, "vote_sessions", type_="check")
     op.create_check_constraint(_CONSTRAINT, "vote_sessions", _WITH_QUORUM)
 
