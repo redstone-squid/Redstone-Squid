@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { similarTags } from "@/features/catalogue/review/similar-tags";
+  import { SvelteSet } from "svelte/reactivity";
+  import { untrack } from "svelte";
+  import { similarTags } from "@/ui/lib/similar-tags";
   import type { ChoiceOptionResponse, CommunityTag } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Text from "@/ui/content/Text.svelte";
@@ -18,20 +20,20 @@
     onerror: (message: string | null) => void;
   };
   let { label, value, options, disabled, error, onedit, onerror }: Props = $props();
-  let items = $state(readDefinitions(value));
+  let items = $state(untrack(() => readDefinitions(value)));
   const choices = $derived(
     options.map(({ label, value }) => ({ name: label, key: value, aliases: [] })),
   );
-  const fold = (name: string) => name.trim().replace(/\s+/gu, " ").toLowerCase();
+  const fold = (name: string) => name.trim().replaceAll(/\s+/gu, " ").toLowerCase();
 
   function changed(): void {
     const tags = items.map(({ name, description }) => ({
       name: name.trim(),
       description: description.trim(),
     }));
-    const names = new Set(choices.map((choice) => fold(choice.name)));
+    const names = new SvelteSet(choices.map((choice) => fold(choice.name)));
     for (const tag of tags) {
-      if (!tag.name || !tag.description) return onerror(m.draftTagMissing());
+      if (tag.name === "" || tag.description === "") return onerror(m.draftTagMissing());
       if (names.has(fold(tag.name))) return onerror(m.draftTagDuplicate());
       names.add(fold(tag.name));
     }

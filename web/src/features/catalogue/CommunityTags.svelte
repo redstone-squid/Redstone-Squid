@@ -51,7 +51,7 @@
   {@render officialSection(m.tagsPatterns(), patterns)}
   {@render officialSection(m.tagsRestrictions(), restrictions)}
   {#if community.length > 0}
-    {#each [false, true] as measured}
+    {#each [false, true] as measured (measured)}
       {@const group = community.filter((tag) => (tag.value_type !== "none") === measured)}
       {#if group.length}
         <Section title={measured ? m.tagsMeasurements() : m.tagsCommunity()}>

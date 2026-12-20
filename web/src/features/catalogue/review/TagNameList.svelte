@@ -12,7 +12,7 @@
   import List from "@/ui/data/List.svelte";
   import Combobox from "@/ui/forms/Combobox.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
-  import { similarTags, type TagChoice } from "./similar-tags";
+  import { similarTags, type TagChoice } from "@/ui/lib/similar-tags";
 
   /**
    * Tag names waiting on staff: names on builds that match no tag, proposed showcase tags, or

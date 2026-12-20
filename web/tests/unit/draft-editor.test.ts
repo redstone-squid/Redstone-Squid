@@ -709,7 +709,7 @@ describe("draft fields", () => {
     );
   });
 
-  it("asks for a tag's value once it is chosen, and sends only numbers for numeric tags", async () => {
+  it("asks for a tag's value once it is chosen, and sends valid numeric text", async () => {
     const onedit = renderField(
       {
         id: "showcase_tags",
@@ -728,11 +728,11 @@ describe("draft fields", () => {
     await user.clear(count);
     await user.type(count, "4");
     expect(onedit).toHaveBeenLastCalledWith(
-      [{ key: "seamless" }, { key: "ticks", value: 4 }],
+      [{ key: "seamless" }, { key: "ticks", value: "4" }],
       "idle",
     );
     await user.click(screen.getByRole("button", { name: "Remove Seamless" }));
-    expect(onedit).toHaveBeenLastCalledWith([{ key: "ticks", value: 4 }], "now");
+    expect(onedit).toHaveBeenLastCalledWith([{ key: "ticks", value: "4" }], "now");
   });
 });
 
@@ -926,7 +926,7 @@ describe("DraftForm edge cases", () => {
     );
     const show = (id: string, value: unknown) =>
       form.display(given(form.field(id)), value as never);
-    expect(show("tags", [{ key: "seamless" }, { key: "ticks", value: 4 }, "junk"])).toBe(
+    expect(show("tags", [{ key: "seamless" }, { key: "ticks", value: "4" }, "junk"])).toBe(
       "Seamless and Tick count: 4",
     );
     expect(show("many", ["seamless", "unknown"])).toBe("Seamless and unknown");
@@ -1019,11 +1019,11 @@ it("saves a yes-or-no tag value at once and a text value as typed", async () => 
     onedit,
   });
   await userEvent.click(screen.getByRole("checkbox", { name: "Lit" }));
-  expect(onedit).toHaveBeenLastCalledWith([{ key: "lit", value: true }, { key: "note" }], "now");
+  expect(onedit).toHaveBeenLastCalledWith([{ key: "lit", value: "true" }, { key: "note" }], "now");
   await userEvent.type(screen.getByRole("textbox", { name: "Value for Note" }), "hi");
   expect(onedit).toHaveBeenLastCalledWith(
     [
-      { key: "lit", value: true },
+      { key: "lit", value: "true" },
       { key: "note", value: "hi" },
     ],
     "idle",

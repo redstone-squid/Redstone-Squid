@@ -14,6 +14,10 @@ import {
   submissionCorrectionInbox,
   submissionFormCurrent,
   submissionRevisionList,
+  communityTagRevise,
+  communityTagUses,
+  tagProposalsList,
+  tagReviewReassign,
   tagReviewApprove,
   tagReviewDrop,
   tagReviewList,
@@ -30,6 +34,7 @@ import type {
   ReviewItem,
   ReviewedNameView,
   ReviewVoteSummary,
+  TagProposalDetail,
   TagSummary,
 } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
@@ -74,6 +79,8 @@ const DONE = {
   "report-fixed": { tab: "reports", notice: m.reportsFixedDone },
   "report-dismissed": { tab: "reports", notice: m.reportsDismissedDone },
   "report-take-down": { tab: "reports", notice: m.reportsTakenDown },
+  "tag-define": { tab: "tags", notice: m.reviewTagDefined },
+  "tag-reassign": { tab: "tags", notice: m.reviewTagReassigned },
   "tag-approve": { tab: "tags", notice: m.reviewTagApproved },
   "tag-map": { tab: "tags", notice: m.reviewTagMapped },
   "tag-drop": { tab: "tags", notice: m.reviewTagDropped },
@@ -140,10 +147,12 @@ export async function loadReviewQueue(context: Context) {
     visible.find((key) => (counts[key] ?? 0) > 0) ??
     first;
 
-  const [listing, manifest, choices] = await Promise.all([
+  const { manage } = reviewRoute.read(context.url);
+  const [listing, manifest, choices, management] = await Promise.all([
     list(tab, address, state.unvoted),
     tab === "attention" ? load(submissionFormCurrent({ client })) : null,
     tab === "tags" ? tagChoices() : null,
+    tab === "tags" && manage !== undefined ? communityManagement(manage) : null,
   ]);
   if (listing.items.length === 0 && address.offset > 0) throw new ApiError(404);
 
@@ -181,7 +190,49 @@ export async function loadReviewQueue(context: Context) {
     unchanged: failed > 0 ? m.reviewTagFailed({ count: failed }) : null,
     failure,
     tagChoices: choices,
+    management,
+    canReassign: permissions.has("tag.proposal.archive"),
   };
+
+  async function communityManagement(id: number) {
+    async function definitions(status: "approved" | "archived") {
+      const tags: TagProposalDetail[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await load(
+          tagProposalsList({ client, headers, query: { status, cursor, page_size: 50 } }),
+        );
+        tags.push(...page.items.filter((item) => item.value_type === "none"));
+        cursor = page.next?.cursor ?? undefined;
+      } while (cursor !== undefined);
+      return tags;
+    }
+    const [active, archived] = await Promise.all([
+      definitions("approved"),
+      definitions("archived"),
+    ]);
+    const tags = [...active, ...archived];
+    const current = tags.find((tag) => tag.id === id);
+    const uses = current
+      ? await load(communityTagUses({ client, headers, path: { tag_id: id } }))
+      : [];
+    const size = 25;
+    const batch = Math.max(
+      0,
+      Math.min(reviewRoute.read(context.url).batch ?? 0, Math.ceil(uses.length / size) - 1),
+    );
+    return {
+      tags,
+      current,
+      uses: uses.slice(batch * size, (batch + 1) * size),
+      total: uses.length,
+      previous: batch > 0 ? navigation.update({ batch: batch - 1, done: null }) : null,
+      next:
+        (batch + 1) * size < uses.length
+          ? navigation.update({ batch: batch + 1, done: null })
+          : null,
+    };
+  }
 
   /** Approved tags each kind of name can map to; restrictions and patterns take official ones. */
   async function tagChoices() {
@@ -316,6 +367,43 @@ export async function loadReviewQueue(context: Context) {
             headers: writes,
             path: { build_id: id("build_id"), kind },
             body,
+          }),
+        );
+        return 0;
+      }
+      case "tag-define": {
+        await load(
+          communityTagRevise({
+            client,
+            headers: writes,
+            path: { tag_id: id("tag_id") },
+            body: {
+              revision: id("revision"),
+              name: text("name"),
+              description: text("description"),
+            },
+          }),
+        );
+        return 0;
+      }
+      case "tag-reassign": {
+        const choices = form.getAll("build_id").flatMap((key) => {
+          if (typeof key !== "string") throw new ApiError(400);
+          const build_id = Number(key);
+          const tags = form.getAll(`targets-${key}`).map(Number);
+          if (form.has(`remove-${key}`) && tags.length > 0) throw new ApiError(400);
+          return tags.length > 0 || form.has(`remove-${key}`) ? [{ build_id, tags }] : [];
+        });
+        await load(
+          tagReviewReassign({
+            client,
+            headers: writes,
+            query: { tag_id: id("tag_id") },
+            body: {
+              revision: id("revision"),
+              merge_into: text("merge_into") !== "" ? id("merge_into") : null,
+              choices,
+            },
           }),
         );
         return 0;

@@ -102,10 +102,12 @@
     available.map(({ value, label, description, build_count }) => ({
       value,
       label,
-      description:
-        [description, build_count == null ? null : m.tagsBuildCount({ count: build_count })]
-          .filter(Boolean)
-          .join(" ") || undefined,
+      description: [
+        description,
+        build_count == null ? null : m.tagsBuildCount({ count: build_count }),
+      ]
+        .filter(Boolean)
+        .join(" "),
     })),
   );
   // Proposed names sit beside catalogue keys in one picker and are split apart on change.

@@ -9,7 +9,7 @@ import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import RecordList from "@/features/catalogue/RecordList.svelte";
 import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
 import { buildName, buildShareImage, recordDestination } from "@/features/catalogue/presentation";
-import { similarTags } from "@/features/catalogue/review/similar-tags";
+import { similarTags } from "@/ui/lib/similar-tags";
 import type { PublicRecordSummary } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import {

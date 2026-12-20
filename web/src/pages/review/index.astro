@@ -4,6 +4,7 @@ import ClaimList from "@/features/catalogue/review/ClaimList.svelte";
 import CorrectionList from "@/features/catalogue/review/CorrectionList.svelte";
 import ReportList from "@/features/catalogue/review/ReportList.svelte";
 import type { ReviewTab } from "@/navigation/review";
+import CommunityTagReview from "@/features/catalogue/review/CommunityTagReview.svelte";
 import TagNameList from "@/features/catalogue/review/TagNameList.svelte";
 import VersionResultList from "@/features/catalogue/review/VersionResultList.svelte";
 import CaseList from "@/features/submissions/CaseList.svelte";
@@ -77,6 +78,13 @@ const title = m.submissionReviewQueue();
         />
       )}
       {tab === "corrections" && <Notice tone="info">{m.reviewCorrectionsDiscord()}</Notice>}
+      {tab === "tags" && (
+        <CommunityTagReview
+          management={page.management}
+          canRevise={page.can.approveTags}
+          canReassign={page.canReassign}
+        />
+      )}
       {listing.items.length === 0 ? (
         <EmptyState title={page.unvoted ? m.reviewEmptyUnvoted() : m.reviewEmpty()} />
       ) : listing.tab === "builds" ? (
