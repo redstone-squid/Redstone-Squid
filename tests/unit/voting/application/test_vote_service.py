@@ -296,14 +296,14 @@ def vote_grants(*nodes: str, account_id: int = 7) -> tuple[PermissionGrant, ...]
 async def test_limited_credentials_and_a_revoked_cast_grant_cannot_change_ballots(scoped_out: bool) -> None:
     initial = snapshot()
     repository = FakeVoteRepository(initial)
-    grants = () if scoped_out else (PermissionGrant(pattern="vote.poll.cast", effect=-1, subject_account_id=7),)
+    grants = () if scoped_out else (PermissionGrant(pattern="vote.build.cast", effect=-1, subject_account_id=7),)
     service = partial(VoteService, uow_factory=lambda: VoteUnitOfWork(repository, grants=grants))
     context = ActingContext.direct(
         UserActor(
             account_id=7,
             guild_id=OWNER_GUILD_ID,
             credential_scopes=frozenset({"vote.poll.create"}) if scoped_out else None,
-            capabilities=frozenset({"vote.poll.cast"}),
+            capabilities=frozenset({"vote.build.cast"}),
         )
     )
     cast = await service(actor=context.effective).cast_vote(initial.id, "approve")
@@ -311,6 +311,44 @@ async def test_limited_credentials_and_a_revoked_cast_grant_cannot_change_ballot
     assert cast.rejection is VoteRejection.NOT_ELIGIBLE
     assert cleared.rejection is VoteRejection.NOT_ELIGIBLE
     assert repository.cast_calls == []
+
+
+@pytest.mark.parametrize(
+    ("kind", "grant", "guild_id", "accepted"),
+    [
+        # Each kind of vote has its own permission.
+        (VoteKind.BUILD, PermissionGrant(pattern="vote.poll.cast", effect=-1, subject_account_id=7), None, True),
+        (VoteKind.DELETE_LOG, None, OWNER_GUILD_ID, False),
+        (
+            VoteKind.DELETE_LOG,
+            PermissionGrant(pattern="vote.log_delete.cast", effect=1, subject_account_id=7),
+            OWNER_GUILD_ID,
+            True,
+        ),
+        # A deny in the owner guild reaches a web ballot, which comes from no guild.
+        (
+            VoteKind.BUILD,
+            PermissionGrant(pattern="vote.build.cast", effect=-1, subject_account_id=7, scope_guild_id=OWNER_GUILD_ID),
+            None,
+            False,
+        ),
+    ],
+)
+async def test_each_kind_of_vote_checks_its_own_permission_in_the_weighing_guild(
+    kind: VoteKind, grant: PermissionGrant | None, guild_id: int | None, accepted: bool
+) -> None:
+    initial = snapshot(kind=kind)
+    repository = FakeVoteRepository(initial)
+    repository.mutation = StoredVoteMutation(initial, None, 1.0, just_closed=False)
+    service = VoteService(
+        build_owner_guild_id=OWNER_GUILD_ID,
+        uow_factory=lambda: VoteUnitOfWork(repository, grants=() if grant is None else (grant,)),
+        actor=UserActor(account_id=7, discord_user_id=70 if guild_id else None, guild_id=guild_id),
+    )
+
+    result = await service.cast_vote(12, "approve")
+
+    assert result.rejection is (None if accepted else VoteRejection.NOT_ELIGIBLE)
 
 
 async def test_initial_build_vote_creation_uses_idempotent_repository_operation() -> None:

@@ -15,6 +15,7 @@ from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_VIEW_PENDING,
+    VOTE_BUILD_CAST,
     VOTE_LOG_DELETE_CAST,
     VOTE_NETWORK_CLOSE_ANY,
     VOTE_NETWORK_CREATE,
@@ -58,6 +59,14 @@ from squid.core.voting.domain.models import VoteConfiguration
 from squid.core.voting.errors import InvalidVoteConfigurationError
 
 logger = logging.getLogger(__name__)
+
+_CAST_NODES = {
+    VoteKind.BUILD: VOTE_BUILD_CAST,
+    VoteKind.BUILD_EDIT: VOTE_BUILD_CAST,
+    VoteKind.DELETE_LOG: VOTE_LOG_DELETE_CAST,
+    VoteKind.GENERIC: VOTE_POLL_CAST,
+}
+"""The permission a voter needs for each kind of vote."""
 
 _POLL_STAFF_NODES = (VOTE_POLL_CLOSE_ANY, VOTE_POLL_RECOUNT, VOTE_NETWORK_CLOSE_ANY, VOTE_NETWORK_RECOUNT)
 """Nodes that let someone other than the author close, recount, or review a poll."""
@@ -106,18 +115,45 @@ class VoteService:
             return self._build_owner_guild_id
         return snapshot.home_guild_id
 
-    async def _weigh(
+    async def _voter(
         self, uow: VoteUnitOfWork, actor: UserActor, snapshot: VoteSessionSnapshot
-    ) -> float | VoteRejection:
-        """Return the actor's base weight in a session, before the option multiplier.
+    ) -> UserActor | VoteRejection:
+        """Return the actor as a member of the guild that weighs the session, if they may vote in it.
 
-        A Discord-only session is weighed by the roles the voter reacts with in its
-        guild, so it refuses votes from anywhere else. A build review is weighed by
-        the voter's stored roles in the network's owner guild; a voter without an
-        account has none stored, so only the roles they react with there count. With
-        no owner guild, as for network polls, every eligible voter weighs 1.
+        A Discord-only session takes the roles the voter reacts with in its guild, so it
+        refuses votes from anywhere else. A build review takes the voter's stored roles
+        in the network's owner guild; a voter without an account has none stored, so
+        only the roles they react with there count. A network poll belongs to no guild
+        and takes the actor as they are.
+
+        The kind's cast permission is checked on that member, so a deny in the owner
+        guild also keeps someone out of build reviews they open on the web.
         """
-        if not (await self._permissions.check(actor, VOTE_POLL_CAST, uow=uow)).allowed:
+        owner_guild_id = self._owner_guild_id(snapshot)
+        voter = actor
+        if owner_guild_id is not None:
+            live = (
+                GuildMember(actor.discord_user_id, actor.discord_role_ids, actor.discord_guild_admin)
+                if actor.guild_id == owner_guild_id and actor.discord_user_id is not None
+                else None
+            )
+            if snapshot.home_guild_id is not None:
+                if live is None:
+                    return VoteRejection.WRONG_GUILD
+                member = live
+            elif actor.account_id is not None:
+                member = await uow.votes.get_member(owner_guild_id, actor.account_id)
+            else:
+                member = live
+            voter = UserActor(
+                account_id=actor.account_id,
+                discord_user_id=None if member is None else member.discord_user_id,
+                guild_id=owner_guild_id,
+                discord_role_ids=frozenset() if member is None else member.role_ids,
+                discord_guild_admin=member is not None and member.manage_server,
+                credential_scopes=actor.credential_scopes,
+            )
+        if not (await self._permissions.check(voter, _CAST_NODES[snapshot.kind], uow=uow)).allowed:
             return VoteRejection.NOT_ELIGIBLE
         if actor.account_id is not None and snapshot.kind in (VoteKind.BUILD, VoteKind.BUILD_EDIT):
             # Nobody reviews their own proposal. A new build's creators share in it, but
@@ -127,34 +163,21 @@ class VoteService:
                 owners |= await uow.votes.list_build_maintainers(snapshot.target.build_id)
             if actor.account_id in owners:
                 return VoteRejection.OWN_REVIEW
-        owner_guild_id = self._owner_guild_id(snapshot)
-        if owner_guild_id is None:
+        return voter
+
+    async def _weigh(
+        self, uow: VoteUnitOfWork, actor: UserActor, snapshot: VoteSessionSnapshot
+    ) -> float | VoteRejection:
+        """Return the actor's base weight in a session, before the option multiplier.
+
+        Every voter in a network poll weighs 1; other sessions use the roles `_voter` finds.
+        """
+        voter = await self._voter(uow, actor, snapshot)
+        if isinstance(voter, VoteRejection):
+            return voter
+        if self._owner_guild_id(snapshot) is None:
             return 1.0
-        live = (
-            GuildMember(actor.discord_user_id, actor.discord_role_ids, actor.discord_guild_admin)
-            if actor.guild_id == owner_guild_id and actor.discord_user_id is not None
-            else None
-        )
-        if snapshot.home_guild_id is not None:
-            if live is None:
-                return VoteRejection.WRONG_GUILD
-            member = live
-        elif actor.account_id is not None:
-            member = await uow.votes.get_member(owner_guild_id, actor.account_id)
-        else:
-            member = live
-        weight_actor = UserActor(
-            account_id=actor.account_id,
-            discord_user_id=None if member is None else member.discord_user_id,
-            guild_id=owner_guild_id,
-            discord_role_ids=frozenset() if member is None else member.role_ids,
-            discord_guild_admin=member is not None and member.manage_server,
-            credential_scopes=actor.credential_scopes,
-        )
-        privileges = await self._permissions.check(weight_actor, VOTE_LOG_DELETE_CAST, uow=uow)
-        calculated = await self._policy.calculate(
-            replace(weight_actor, capabilities=privileges.allowed_nodes), snapshot
-        )
+        calculated = await self._policy.calculate(voter, snapshot)
         if calculated is None:
             return VoteRejection.NOT_ELIGIBLE
         if not isfinite(calculated) or calculated <= 0:
@@ -448,8 +471,8 @@ class VoteService:
         if actor.guild_id is not None and actor.guild_id not in {message.guild_id for message in snapshot.messages}:
             return CastVoteResult(session=snapshot, rejection=VoteRejection.WRONG_GUILD)
         async with self._uow_factory() as uow:
-            if not (await self._permissions.check(actor, VOTE_POLL_CAST, uow=uow)).allowed:
-                return CastVoteResult(snapshot, VoteRejection.NOT_ELIGIBLE)
+            if isinstance(rejection := await self._voter(uow, actor, snapshot), VoteRejection):
+                return CastVoteResult(snapshot, rejection)
             mutation = await uow.votes.clear_vote(vote_session_id, voter)
             await uow.commit()
         if mutation is None:

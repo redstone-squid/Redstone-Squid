@@ -10,10 +10,8 @@ from squid.api.dependencies import BuildQueries, CurrentCaller, Votes, get_build
 from squid.api.errors import responses
 from squid.api.idempotency import reserve_idempotent_before_request
 from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
-from squid.api.security import requires
 from squid.api.v1.schemas.votes import ReviewVoteSummary, VoteSessionDetail, VoteViewer
 from squid.core.errors import AuthorizationError, ConflictError, ValidationError
-from squid.core.permissions.domain.catalogue import VOTE_POLL_CAST
 from squid.core.voting.domain import (
     BuildEditVoteTarget,
     BuildVoteTarget,
@@ -132,7 +130,6 @@ async def get_vote_session(
     "/{vote_session_id:int}/votes",
     responses=responses(400, 401, 403, 404, 409, 429, 503),
     before_request=reserve_idempotent_before_request,
-    guards=[requires(VOTE_POLL_CAST)],
     operation_id="vote_cast",
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),
@@ -159,7 +156,6 @@ async def cast_vote(
     "/{vote_session_id:int}/votes",
     responses=responses(400, 401, 403, 404, 409, 429, 503),
     before_request=reserve_idempotent_before_request,
-    guards=[requires(VOTE_POLL_CAST)],
     operation_id="vote_clear",
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),

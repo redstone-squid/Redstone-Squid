@@ -24,23 +24,6 @@ async def test_role_policy_uses_highest_matching_multiplier() -> None:
     assert await policy.calculate(UserActor(discord_user_id=1, guild_id=10), scope) == 1
 
 
-async def test_role_policy_applies_eligibility_before_loading_configuration() -> None:
-    called = False
-
-    async def multipliers(scope: WeightScope) -> tuple[RoleMultiplier, ...]:
-        nonlocal called
-        called = True
-        return ()
-
-    policy = RoleWeightPolicy(
-        multipliers,
-        eligibility=lambda actor, scope: isinstance(actor, UserActor) and "vote.log_delete.cast" in actor.capabilities,
-    )
-
-    assert await policy.calculate(UserActor(discord_user_id=1), WeightScope(10, "delete_log")) is None
-    assert not called
-
-
 @pytest.mark.parametrize("multiplier", [0, -1, inf, nan])
 def test_role_multiplier_must_be_positive_and_finite(multiplier: float) -> None:
     with pytest.raises(ValidationError, match="finite"):

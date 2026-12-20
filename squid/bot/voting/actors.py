@@ -8,7 +8,6 @@ import discord
 from squid.bot.ui import tr
 from squid.core.actors import UserActor
 from squid.core.permissions.domain.catalogue import (
-    VOTE_LOG_DELETE_CAST,
     VOTE_NETWORK_CLOSE_ANY,
     VOTE_NETWORK_RECOUNT,
     VOTE_POLL_CLOSE_ANY,
@@ -58,7 +57,6 @@ async def resolve_actor(
         await bot.current_application().permissions.check(
             subject,
             *(
-                VOTE_LOG_DELETE_CAST,
                 VOTE_POLL_CLOSE_ANY,
                 VOTE_POLL_RECOUNT,
                 VOTE_NETWORK_CLOSE_ANY,

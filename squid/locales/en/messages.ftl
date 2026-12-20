@@ -4407,6 +4407,8 @@ permissions-view-wide-settings = View application-wide runtime settings.
 
 permissions-vote-build-log = Vote in build log deletion votes.
 
+permissions-vote-build-reviews = Vote on build submissions and edits. Checked in the network's home server.
+
 permissions-vote-polls = Vote in polls.
 
 personal-display = Display

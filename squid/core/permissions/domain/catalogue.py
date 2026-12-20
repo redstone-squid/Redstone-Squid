@@ -498,6 +498,12 @@ REDSTONER_ROLE_RESYNC = _b.node(
     tr(t"permissions-resynchronise-redstoner-role = Resynchronise Redstoner role membership."),
 )
 
+VOTE_BUILD_CAST = _b.node(
+    "vote.build.cast",
+    NodeScope.GUILD,
+    tr(t"permissions-vote-build-reviews = Vote on build submissions and edits. Checked in the network's home server."),
+    default=Default.ALLOW,
+)
 VOTE_POLL_CAST = _b.node(
     "vote.poll.cast",
     NodeScope.GUILD,
