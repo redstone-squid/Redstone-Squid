@@ -165,8 +165,13 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
 def _draft_line(draft: StoredDraft) -> Text:
     """Describe a draft in the saved drafts list by category, a name, its state, and last edit."""
     answers = draft.snapshot.answers
-    creators = answers.get("creators")
-    name = answers.get("display_name") or (", ".join(map(str, creators)) if isinstance(creators, list) else None)
+    credits = answers.get("credits")
+    names = (
+        [c["name"] for c in credits if isinstance(c, dict) and isinstance(c.get("name"), str)]
+        if isinstance(credits, list)
+        else []
+    )
+    name = answers.get("display_name") or ", ".join(names) or None
     category = draft.snapshot.category.capitalize()
     title = md(t"**{category}** · {name}") if name else md(t"**{category}**")
     match draft.snapshot.status:

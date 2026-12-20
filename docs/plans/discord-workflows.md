@@ -16,7 +16,6 @@ scroll position, native pickers, and the distance between two separate messages 
 | Propose a tag as a new member | Tags → Propose → read the account requirement → run `/account` → set up the account → reopen Tags and return to Propose. The existing screen remembers the original account ID. | Start account setup at Propose, refresh the actor on return, and keep that tab selected. See [tag contribution](../../squid/bot/tags_view.py). |
 | Correct the kind of a new build | Omit kind in `/submit` → the editor opens a Door. Someone entering an extender has to restart the command to change that choice. | Offer a kind choice when omitted, or preserve common answers when switching kind in the draft. See [submission intake](../../squid/bot/submission/form.py). |
 | Close a live poll | An authorized moderator can press Close poll on its public card and immediately start final recount and closure. An accidental press has no recovery step. | Confirm closure privately with the poll question and scope before scheduling the recount. Keep ordinary voting a single reaction. See [poll controls](../../squid/bot/voting/controls.py). |
-| Find an unnamed draft by its creator | Open the saved-drafts list and compare rows. The title fallback reads the legacy creators field. An unnamed draft with current structured credits can appear with only its build kind and edit time. | Read creator names from the draft's pinned form revision and use them in the list. See [draft labels](../../squid/bot/submission/ui/saved_drafts.py). |
 
 ## Paths to replay after changing a screen
 
