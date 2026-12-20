@@ -1859,6 +1859,9 @@ record-frontier-improved = Faster
 record-frontier-tiebreak = Same speed, better on a later timing
 record-frontier-saved = { $fact } { $amount } faster
 record-frontier-measured = { $fact } measured
+record-frontier-steps = Builds on the frontier
+record-frontier-steps-description = Smallest first. Each build is faster than every build smaller than it.
+record-frontier-tied = Tied:
 record-frontier-holders =
     { $count ->
         [one] Record-holding build

@@ -5,7 +5,7 @@
   import ListPlus from "@lucide/svelte/icons/list-plus";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
-  import type { CatalogueName, FrontierPoint, RecordView, ReleaseRun } from "@/generated/types.gen";
+  import type { CatalogueName, RecordView, ReleaseRun } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import {
@@ -37,12 +37,11 @@
   import CreatorLinks from "./CreatorLinks.svelte";
   import HolderTimeline from "./HolderTimeline.svelte";
   import OpeningRegions from "./OpeningRegions.svelte";
-  import RecordFrontierChart from "./RecordFrontierChart.svelte";
+  import RecordFrontier from "./RecordFrontier.svelte";
   import {
     buildHref,
     buildName,
     editionLabel,
-    metricValue,
     recordHref,
     recordMeasurements,
     recordReportHref,
@@ -50,7 +49,6 @@
     releaseRangeText,
     tableLabels,
     tagListParts,
-    timingMethods,
     valueText,
     linkPreview,
   } from "./presentation";
@@ -59,14 +57,17 @@
 
   /**
    * A record's page: the number that decides it and its holder, the builds tied with it,
-   * the builds that could take it once their missing facts are known, and who held it
-   * before, and for a smallest door, who holds it at other opening sizes. A sole holder is
-   * shown as on its own page, with its own actions beside its name. Shared records show the
-   * first missing tiebreaker. Retired records show their history.
+   * the builds that could take it once their missing facts are known, and for a smallest door,
+   * who holds it at other opening sizes. A sole holder is shown as on its own page, with its
+   * own actions beside its name. Shared records show the first missing tiebreaker.
+   *
+   * Records won on a measurement also show who held them before. A "first" record leaves that
+   * out, since nobody can beat a date and it only changes when one is corrected, and so does a
+   * frontier, which is a staircase of builds instead of one holder.
    *
    * The page shows one scope, all-time or a release, picked at the end of the tabs that switch
-   * to the category's other criteria, and a table shows who holds it across each run of
-   * releases. `media` replaces the sole holder's static gallery, and `frontierChart` the static
+   * to the category's other criteria. When the holder changed between releases, a table shows
+   * who held it across each run of releases. `media` replaces the sole holder's static gallery, and `frontierChart` the static
    * frontier chart, such as with hydrated ones. The record's More menu holds Add to collection,
    * at `collectionHref` until `collections` enhances it, and Report, a form for saying another
    * build should hold it. `favourite`, `holderCollectionHref` and `holderCollections` do the
@@ -102,38 +103,7 @@
   const missing = (buildId: number): string[] =>
     (gapsByBuild[buildId] ?? []).map((gap) => recordFactLabel(gap.field));
   const measurements = $derived(recordMeasurements(record));
-  const methods = $derived(timingMethods(record.build_kind));
-  const frontierColumns: DataTableColumn<FrontierPoint>[] = $derived([
-    {
-      id: "volume",
-      header: m.catalogueVolume(),
-      value: (point) =>
-        point.volume === null ? m.buildTimingUnknown() : metricValue(point.volume, "blocks"),
-      numeric: true,
-    },
-    // Most builds lack most timings, so a timing no point has gets no column.
-    ...methods
-      .flatMap((method, i) =>
-        record.frontier?.points?.some((point) => point.timings[i] != null) === true
-          ? [{ method, i }]
-          : [],
-      )
-      .map(({ method, i }) => ({
-        id: method,
-        header: recordFactLabel(method),
-        numeric: true,
-        value: (point: FrontierPoint) => {
-          const ticks = point.timings[i];
-          return ticks == null ? m.buildTimingUnknown() : metricValue(ticks, "game_ticks");
-        },
-      })),
-    {
-      id: "holders",
-      header: m.storyRecordHolders(),
-      value: (point) => point.holder_ids.join(", "),
-    },
-    { id: "ties", header: m.recordTied(), value: (point) => point.tied_ids.join(", ") },
-  ]);
+  const frontier = $derived(record.frontier != null);
   const shared = $derived(record.holder_builds.length > 1);
   const firstHolderGap = $derived(
     record.gaps?.find((gap) => record.holder_builds.some((holder) => holder.id === gap.build_id)),
@@ -146,7 +116,7 @@
       ? m.recordNoHoldersIn({ release: releaseNumber(record.release) })
       : m.recordNoHolders(),
   );
-  const history = $derived(record.history ?? []);
+  const history = $derived(record.criterion === "first" || frontier ? [] : (record.history ?? []));
   const pastHolders = $derived(
     new Set(history.filter((period) => period.held_until != null).flatMap((p) => p.build_ids)).size,
   );
@@ -216,7 +186,7 @@
         ]
       : [],
   );
-  const lastPeriod = $derived(history.at(-1));
+  const lastPeriod = $derived(record.history?.at(-1));
   const lastNames = $derived(
     lastPeriod?.build_ids.map((id) => {
       const holder = lastPeriod.holders?.find((build) => build.build_id === id);
@@ -247,6 +217,8 @@
       })),
   );
   const runs = $derived(record.releases ?? []);
+  // One run only says which releases the record covers, which the scope picker lists anyway.
+  const runsDiffer = $derived(runs.length > 1 && !frontier);
   // All-time leads, then every release the record is ranked at, newest first.
   const versions = $derived([
     {
@@ -341,27 +313,8 @@
     <Tabs label={m.recordCriteria()} items={criterionTabs} end={scopePicker} />
   {/if}
   {#if retiredAt === null}
-    {#if record.frontier}
-      {#if frontierChart}{@render frontierChart()}{:else}<RecordFrontierChart {record} />{/if}
-      <DataTable
-        caption={recordCriterionLabel("frontier")}
-        columns={frontierColumns}
-        rows={record.frontier.points ?? []}
-        getRowId={(point) => String(point.volume)}
-        labels={tableLabels()}
-      >
-        {#snippet cell(point, column)}
-          {#if column.id === "holders" || column.id === "ties"}
-            {#each column.id === "holders" ? point.holder_ids : point.tied_ids as id (id)}
-              <Link href={buildHref(id)} hoverCard={linkPreview.build(id)}
-                >{m.recordHistoryBuild({ id })}</Link
-              >
-            {/each}
-          {:else}
-            {column.value(point)}
-          {/if}
-        {/snippet}
-      </DataTable>
+    {#if frontier}
+      <RecordFrontier {record} chart={frontierChart} />
     {:else if shared}
       <Section
         title={m.recordCoHolders()}
@@ -400,7 +353,8 @@
               </Layout>
             </Layout>
             {#if holder.creators.length > 0}<CreatorLinks creators={holder.creators} />{/if}
-            {#if record.holder_since != null}
+            <!-- A "first" record's date is its measurement, already shown. -->
+            {#if record.holder_since != null && record.criterion !== "first"}
               <Text size="sm" tone="muted">{m.recordSince({ date: record.holder_since })}</Text>
             {/if}
             {#if holder.original_message_url}
@@ -418,7 +372,7 @@
       <EmptyState title={noHolders} />
     {/if}
   {/if}
-  {#if !record.frontier && tied.length > 0}
+  {#if !frontier && tied.length > 0}
     <Section title={m.recordTied()} description={m.recordTiedDescription()}>
       <List>
         {#each tied as build (build.id)}
@@ -447,7 +401,7 @@
   {#if record.opening_regions}
     <OpeningRegions regions={record.opening_regions} current={record.contenders?.opening} />
   {/if}
-  {#if runs.length > 0}
+  {#if runsDiffer}
     <Section title={m.recordByRelease()}>
       <DataTable
         caption={m.recordByRelease()}

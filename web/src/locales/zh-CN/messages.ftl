@@ -1770,6 +1770,9 @@ record-frontier-improved = 更快
 record-frontier-tiebreak = 速度相同，后续计时更快
 record-frontier-saved = { $fact }快 { $amount }
 record-frontier-measured = { $fact }已测得
+record-frontier-steps = 前沿上的作品
+record-frontier-steps-description = 从最小的开始。每个作品都比所有更小的作品更快。
+record-frontier-tied = 并列：
 record-frontier-holders =
     { $count ->
        *[other] 保持纪录的作品

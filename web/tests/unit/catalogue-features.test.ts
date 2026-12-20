@@ -282,9 +282,9 @@ describe("catalogue", () => {
         },
       }),
     });
-    const table = screen.getByRole("table", { name: "Speed-Size Frontier" });
-    const row = within(table).getByRole("row", { name: /90/ });
-    expect(within(row).getByRole("rowheader")).toHaveTextContent("90");
+    const steps = screen.getByRole("region", { name: m.recordFrontierSteps() });
+    const row = within(steps).getByText("90 blocks").closest("li");
+    if (!row) throw new Error("Each frontier step is a list item.");
     expect(
       within(row)
         .getAllByRole("link")
@@ -302,9 +302,6 @@ describe("catalogue", () => {
     ).toHaveAttribute("href", "/builds/103");
     // The smallest point has no opening time and the fastest no volume.
     expect(within(chart).getAllByText(m.buildTimingUnknown())).toHaveLength(2);
-    // No point has a reset time, so the table leaves those columns out.
-    const table = screen.getByRole("table");
-    expect(within(table).queryByRole("columnheader", { name: /reset/i })).toBeNull();
   });
 
   it("explains a shared record using the highest-priority missing holder fact", () => {

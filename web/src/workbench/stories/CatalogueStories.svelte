@@ -419,6 +419,12 @@
   <Variant label={m.storyNoHolders()}>
     <div class={pageFrame}><RecordDetail record={details.noHolders} /></div>
   </Variant>
+  <Variant label={recordCriterionLabel("first")}>
+    <div class={pageFrame}><RecordDetail record={details.first} /></div>
+  </Variant>
+  <Variant label={recordCriterionLabel("smallest")}>
+    <div class={pageFrame}><RecordDetail record={details.smallest} /></div>
+  </Variant>
   <Variant label={recordCriterionLabel("frontier")}>
     <div class={pageFrame}><RecordDetail record={details.frontier} /></div>
   </Variant>

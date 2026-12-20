@@ -381,6 +381,20 @@ function history(): RecordHolderPeriod[] {
 export const unnamedHistory = (): RecordHolderPeriod[] =>
   history().map((period) => omit(period, ["holders", "metrics"]));
 
+/** Named holders of the frontier scenario's points, all but build 101. */
+const frontierHolders = () => {
+  const [copper, iris, slim] = buildFixtures() as [
+    PublicBuildSummary,
+    PublicBuildSummary,
+    PublicBuildSummary,
+  ];
+  return [102, 103, 104, 105, 106, 107, 108, 109, 111].map((id, index) => ({
+    ...([copper, iris, slim][index % 3] ?? copper),
+    id,
+    given_name: `Mk ${index + 1}`,
+  }));
+};
+
 /** Whole record pages, one per layout the page can take. */
 export function recordDetailScenarios() {
   const { standard, noPreview, unknownMeasurements, crowded } = buildScenarios();
@@ -451,8 +465,23 @@ export function recordDetailScenarios() {
     }),
     retired: recordDetail(base(34), [], { retired_at: "2026-02-03T00:00:00Z", history: history() }),
     noHolders: recordDetail(base(35), []),
-    // Both boundary points, and steps that only improve a later timing.
-    frontier: recordDetail(base(36, { criterion: "frontier" }), [], {
+    // A history and one run of releases, both of which the page leaves out for "first".
+    first: recordDetail(
+      base(37, {
+        criterion: "first",
+        metrics: { completion_at: { value: "2025-03-01", unit: "date", display: "Mar 1, 2025" } },
+      }),
+      [standard],
+      { holder, history: history() },
+    ),
+    smallest: recordDetail(
+      base(38, { criterion: "smallest", metrics: { volume: blocksMetric(252) } }),
+      [standard],
+      { holder },
+    ),
+    // Both boundary points, steps that only improve a later timing, and a hidden holder.
+    frontier: recordDetail(base(36, { criterion: "frontier" }), frontierHolders(), {
+      tied_builds: [{ ...buildScenarios().noPreview, id: 110 }],
       frontier: {
         points: [
           { volume: 96, timings: [null, null, null, null], holder_ids: [101], tied_ids: [] },
