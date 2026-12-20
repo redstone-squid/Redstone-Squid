@@ -58,6 +58,7 @@ from squid.core.messages.models import Message
 from squid.core.settings.infrastructure.repository import ensure_server_settings
 from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.submissions.infrastructure.edit_files import BuildFileEditor
+from squid.core.tags.infrastructure.community import publish_community_tags
 from squid.core.tags.infrastructure.loading import assignment_display_options, definition_display_options
 from squid.core.tags.models import (
     TagAssignment,
@@ -204,6 +205,11 @@ class PostgresBuildRepository:
         await session.execute(
             select(func.pg_advisory_xact_lock_shared(func.hashtextextended("build compatibility", 0)))
         )
+        if build.submission_status == BuildStatus.APPROVED and build.extra_info.get("new_community_tags"):
+            author = session.info.get("build_editor") or build.submitter_account_id
+            build.tags.extend(await publish_community_tags(session, build, author))
+            build.extra_info = build.extra_info.copy()
+            build.extra_info.pop("new_community_tags")
         # ORM identity columns may still be None before flush.
         if build.id is None:  # pyright: ignore[reportUnnecessaryComparison]
             await self._insert(session, build)
@@ -541,23 +547,34 @@ class PostgresBuildRepository:
             if definition.value_type != assignment.definition.value_type:
                 msg = f"Tag {definition.stable_key} value type changed while the build was being edited."
                 raise InvalidBuildError(msg, context={"tag_id": definition.id})
-            sql_build.tags.append(
-                TagAssignment(
-                    definition=definition,
-                    value=assignment.value,
-                    display_unit=(
-                        assignment.display_unit
-                        if assignment.display_unit is not None
-                        and definition.canonical_unit_definition is not None
-                        and dimensions.get(assignment.display_unit) == definition.canonical_unit_definition.dimension
-                        else None
-                    ),
-                    display_order=assignment.display_order,
-                    evidence=assignment.evidence,
-                    origin=assignment.origin,
-                    created_by_account_id=build.submitter_account_id,
-                )
+            existing = assignment.build_id is not None
+            if not existing and (definition.withdrawn or definition.moderation_status != "approved"):
+                msg = "This tag is no longer available."
+                raise InvalidBuildError(msg)
+            stored = TagAssignment(
+                definition=definition,
+                value=assignment.value,
+                display_unit=(
+                    assignment.display_unit
+                    if assignment.display_unit is not None
+                    and definition.canonical_unit_definition is not None
+                    and dimensions.get(assignment.display_unit) == definition.canonical_unit_definition.dimension
+                    else None
+                ),
+                display_order=assignment.display_order,
+                evidence=assignment.evidence,
+                origin=assignment.origin,
+                created_by_account_id=assignment.created_by_account_id
+                if existing
+                else (
+                    assignment.created_by_account_id or session.info.get("build_editor") or build.submitter_account_id
+                ),
             )
+            if existing:
+                stored.created_at = assignment.created_at
+                stored.definition_revision = assignment.definition_revision
+                stored.inherited_from = assignment.inherited_from
+            sql_build.tags.append(stored)
 
     @staticmethod
     async def _get_or_create_aliases(session: AsyncSession, credits: Sequence[Credit]) -> dict[str, int]:
@@ -665,6 +682,9 @@ class PostgresBuildRepository:
         assert build.id is not None
         edited_time = Instant.now()
         session = self._active_session()
+        additions = []
+        if status == BuildStatus.APPROVED and build.extra_info.get("new_community_tags"):
+            additions = await publish_community_tags(session, build, build.submitter_account_id)
         statement = (
             update(Build)
             .where(Build.id == build.id, Build.revision == build.revision)
@@ -674,6 +694,10 @@ class PostgresBuildRepository:
                 edited_time=edited_time,
             )
         )
+        if status == BuildStatus.APPROVED and build.extra_info.get("new_community_tags"):
+            info = build.extra_info.copy()
+            info.pop("new_community_tags")
+            statement = statement.values(extra_info=info)
         updated = (
             await session.execute(statement.returning(Build.submission_status, Build.revision, Build.edited_time))
         ).one_or_none()
@@ -684,6 +708,9 @@ class PostgresBuildRepository:
             msg = f"Failed to {operation} submission in the database."
             raise PersistenceError(msg, context={"build_id": build.id, "operation": operation})
         if status is BuildStatus.APPROVED:
+            for assignment in additions:
+                assignment.build_id = build.id
+                session.add(assignment)
             await session.execute(
                 update(BuildCredit)
                 .where(BuildCredit.build_id == build.id, BuildCredit.proposed_account_id.is_not(None))

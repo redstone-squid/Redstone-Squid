@@ -43,6 +43,7 @@ async def build_edit_scope(session: AsyncSession, context: BuildEditContext) -> 
             text("SELECT public.begin_build_edit(CAST(:context AS jsonb))"),
             {"context": _BuildEditContextJson.model_validate(asdict(context)).model_dump_json()},
         )
+    session.info["build_editor"] = context.actor_account_id
     transaction = session.get_transaction()
     try:
         yield
@@ -53,3 +54,5 @@ async def build_edit_scope(session: AsyncSession, context: BuildEditContext) -> 
         with CancelScope(shield=True):
             await session.rollback()
         raise
+    finally:
+        session.info.pop("build_editor", None)

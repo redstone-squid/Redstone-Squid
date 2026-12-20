@@ -631,6 +631,11 @@ class Build(Base, kw_only=True):
         ]
         for original, copied in zip(self.tags, values["tags"], strict=True):
             copied.display_unit_definition = original.display_unit_definition
+            copied.created_at = original.created_at
+            copied.created_by_account_id = original.created_by_account_id
+            copied.definition_revision = original.definition_revision
+            copied.inherited_from = original.inherited_from
+            copied.build_id = original.build_id
         if source_messages is not None:
             values["source_messages"] = source_messages
         else:

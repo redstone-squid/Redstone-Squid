@@ -36,6 +36,7 @@ from sqlalchemy import (
     select,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, query_expression, relationship
 from whenever import Instant
 
@@ -166,6 +167,9 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
     display_name: Mapped[str] = mapped_column(Text, nullable=False)
     normalized_name: Mapped[str] = mapped_column(Text, nullable=False, default="")
     description: Mapped[str | None] = mapped_column(Text, default=None)
+    previous_meanings: Mapped[list[dict[str, str | int | None]]] = mapped_column(
+        JSONB, default_factory=list, server_default=text("'[]'")
+    )
     opposite_names: Mapped[list[str]] = mapped_column(ARRAY(Text), default_factory=list, server_default=text("'{}'"))
     """Names for the absence of this tag, with the preferred title wording first."""
     rules_anchor: Mapped[str | None] = mapped_column(Text, default=None)
@@ -242,6 +246,14 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
         init=False,
         repr=False,
     )
+
+    @property
+    def is_community(self) -> bool:
+        return (
+            self.semantic_kind == TagSemanticKind.SHOWCASE
+            and self.authority == TagAuthority.USER
+            and self.value_type == TagValueType.NONE
+        )
 
     @property
     def page_link(self) -> TagLink | None:
@@ -386,6 +398,8 @@ class TagAssignment(AuditTimestampsMixin, Base, kw_only=True, init=False):
         init=False,
     )
     tag_id: Mapped[int] = mapped_column(BigInteger, init=False)
+    definition_revision: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    inherited_from: Mapped[int | None] = mapped_column(BigInteger, default=None)
     value_type: Mapped[TagValueType] = mapped_column(StrEnumText(TagValueType), nullable=False)
     numeric_value: Mapped[Decimal | None] = mapped_column(Numeric, default=None)
     text_value: Mapped[str | None] = mapped_column(Text, default=None)
@@ -424,6 +438,8 @@ class TagAssignment(AuditTimestampsMixin, Base, kw_only=True, init=False):
         created_by_account_id: int | None = None,
     ) -> None:
         self.definition = definition
+        self.definition_revision = definition.revision
+        self.inherited_from = None
         self.value_type = definition.value_type
         self.value = value
         self.display_unit = display_unit
