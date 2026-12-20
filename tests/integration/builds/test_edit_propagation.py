@@ -79,6 +79,7 @@ async def test_two_timing_corrections_promote_an_unedited_door(
             author_account_id=account_id,
             pass_threshold=3,
             fail_threshold=-3,
+            quorum=1,
         )
         session.add(review)
         await session.flush()

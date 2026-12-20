@@ -30,6 +30,7 @@ from squid.core.voting.domain import (
     ReviewFilters,
     ReviewSort,
     StoredVoteMutation,
+    Thresholds,
     VoteMenu,
     Voter,
     VoteSessionResult,
@@ -211,8 +212,8 @@ async def test_initial_build_vote_creation_is_idempotent(
         repository,
         lambda uow: uow.votes.get_or_create_build_submission_session(
             author_account_id=99,
-            pass_threshold=3,
-            fail_threshold=-3,
+            thresholds=Thresholds(3, -3),
+            staff_review_at=Instant.now(),
             build_id=BUILD_ID,
             changes=[("submission_status", "pending", "confirmed")],
         ),
@@ -222,8 +223,8 @@ async def test_initial_build_vote_creation_is_idempotent(
         repository,
         lambda uow: uow.votes.get_or_create_build_submission_session(
             author_account_id=100,
-            pass_threshold=4,
-            fail_threshold=-2,
+            thresholds=Thresholds(4, -2),
+            staff_review_at=Instant.now(),
             build_id=BUILD_ID,
             changes=[("submission_status", "pending", "confirmed")],
         ),
@@ -276,8 +277,8 @@ async def test_target_failure_rolls_back_vote_root(
             repository,
             lambda uow: uow.votes.create_build_session(
                 author_account_id=99,
-                pass_threshold=3,
-                fail_threshold=-3,
+                thresholds=Thresholds(3, -3),
+                staff_review_at=Instant.now(),
                 build_id=BUILD_ID,
                 changes=[("invalid", object(), object())],
             ),
@@ -571,8 +572,7 @@ async def test_concurrent_deletion_requests_share_one_session(
                 repository,
                 lambda uow: uow.votes.create_delete_log_session(
                     author_account_id=AUTHOR_ACCOUNT_IDS[0],
-                    pass_threshold=10,
-                    fail_threshold=-10,
+                    thresholds=Thresholds(10, -10),
                     message_id=123456,
                     channel_id=123,
                     server_id=GUILD_ID,
@@ -598,7 +598,11 @@ async def test_review_listing_hides_sessions_the_account_voted_in(
         return await transact(
             repository,
             lambda uow: uow.votes.create_build_session(
-                author_account_id=99, pass_threshold=3, fail_threshold=-3, build_id=BUILD_ID, changes=[]
+                author_account_id=99,
+                thresholds=Thresholds(3, -3),
+                staff_review_at=Instant.now(),
+                build_id=BUILD_ID,
+                changes=[],
             ),
             commit=True,
         )

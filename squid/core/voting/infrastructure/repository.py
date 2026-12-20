@@ -45,6 +45,7 @@ from squid.core.voting.domain import (
     ReviewSort,
     RoleWeight,
     StoredVoteMutation,
+    Thresholds,
     VoteAlias,
     VoteChange,
     VoteChoice,
@@ -87,9 +88,9 @@ class PostgresVoteRepository:
     """Store voting sessions, their ballots, and the messages that display them in PostgreSQL.
 
     VoteService supplies eligibility decisions and ballot weights. This
-    repository records ballots and closes build or deletion votes when their
-    stored net score reaches a threshold. Generic polls close through an explicit
-    request or the service's deadline scheduler instead.
+    repository records ballots and closes build or deletion votes once their
+    quorum has voted and their net score reaches a threshold. Generic polls close
+    through an explicit request or the service's deadline scheduler instead.
 
     Before changing ballots or closing a vote, lock its
     VoteSession row. Concurrent updates to the same voting session then take
@@ -105,8 +106,8 @@ class PostgresVoteRepository:
         self,
         *,
         author_account_id: int,
-        pass_threshold: int,
-        fail_threshold: int,
+        thresholds: Thresholds,
+        staff_review_at: Instant,
         target: BuildEditVoteTarget,
         submitter_account_id: int,
         revising: bool = False,
@@ -127,7 +128,7 @@ class PostgresVoteRepository:
             VoteKind.BUILD_EDIT
         )
         session_id = await self._create_session(
-            session, author_account_id, VoteKind.BUILD_EDIT, pass_threshold, fail_threshold, menu
+            session, author_account_id, VoteKind.BUILD_EDIT, thresholds, menu, staff_review_at=staff_review_at
         )
         assert target.submission_id is not None
         content: dict[str, object] = {
@@ -179,8 +180,8 @@ class PostgresVoteRepository:
         self,
         *,
         author_account_id: int,
-        pass_threshold: int,
-        fail_threshold: int,
+        thresholds: Thresholds,
+        staff_review_at: Instant,
         build_id: int,
         changes: Sequence[VoteChange],
         menu: VoteMenu = DEFAULT_VOTE_MENU,
@@ -209,7 +210,7 @@ class PostgresVoteRepository:
         if existing is not None:
             return existing
         session_id = await self._create_session(
-            session, author_account_id, VoteKind.BUILD, pass_threshold, fail_threshold, menu
+            session, author_account_id, VoteKind.BUILD, thresholds, menu, staff_review_at=staff_review_at
         )
         await session.execute(
             insert(BuildVoteSession).values(
@@ -229,8 +230,8 @@ class PostgresVoteRepository:
         self,
         *,
         author_account_id: int,
-        pass_threshold: int,
-        fail_threshold: int,
+        thresholds: Thresholds,
+        staff_review_at: Instant,
         build_id: int,
         changes: Sequence[VoteChange],
         menu: VoteMenu = DEFAULT_VOTE_MENU,
@@ -238,7 +239,7 @@ class PostgresVoteRepository:
         menu = menu.validated(VoteKind.BUILD)
         session = self._active_session()
         session_id = await self._create_session(
-            session, author_account_id, VoteKind.BUILD, pass_threshold, fail_threshold, menu
+            session, author_account_id, VoteKind.BUILD, thresholds, menu, staff_review_at=staff_review_at
         )
         await session.execute(
             insert(BuildVoteSession).values(
@@ -258,8 +259,7 @@ class PostgresVoteRepository:
         self,
         *,
         author_account_id: int,
-        pass_threshold: int,
-        fail_threshold: int,
+        thresholds: Thresholds,
         message_id: int,
         channel_id: int,
         server_id: int,
@@ -278,9 +278,7 @@ class PostgresVoteRepository:
         )
         if existing is not None:
             return existing
-        session_id = await self._create_session(
-            session, author_account_id, VoteKind.DELETE_LOG, pass_threshold, fail_threshold, menu
-        )
+        session_id = await self._create_session(session, author_account_id, VoteKind.DELETE_LOG, thresholds, menu)
         await session.execute(
             insert(DeleteLogVoteSession).values(
                 vote_session_id=session_id,
@@ -306,7 +304,7 @@ class PostgresVoteRepository:
     ) -> int:
         menu = menu.validated(VoteKind.GENERIC)
         session = self._active_session()
-        session_id = await self._create_session(session, author_account_id, VoteKind.GENERIC, None, None, menu)
+        session_id = await self._create_session(session, author_account_id, VoteKind.GENERIC, None, menu)
         await ensure_server_settings(session, (guild_id,))
         await session.execute(
             insert(GenericVoteSession).values(
@@ -396,9 +394,10 @@ class PostgresVoteRepository:
         session: AsyncSession,
         author_account_id: int,
         kind: VoteKind,
-        pass_threshold: int | None,
-        fail_threshold: int | None,
+        thresholds: Thresholds | None,
         menu: VoteMenu,
+        *,
+        staff_review_at: Instant | None = None,
     ) -> int:
         session_id = (
             await session.execute(
@@ -408,8 +407,10 @@ class PostgresVoteRepository:
                     result=VoteSessionResult.PENDING,
                     author_account_id=author_account_id,
                     kind=kind,
-                    pass_threshold=pass_threshold,
-                    fail_threshold=fail_threshold,
+                    pass_threshold=None if thresholds is None else thresholds.pass_threshold,
+                    fail_threshold=None if thresholds is None else thresholds.fail_threshold,
+                    quorum=None if thresholds is None else thresholds.quorum,
+                    staff_review_at=staff_review_at,
                 )
                 .returning(VoteSession.id)
             )
@@ -765,7 +766,8 @@ class PostgresVoteRepository:
     @staticmethod
     async def _close_at_threshold(session: AsyncSession, row: VoteSession) -> bool:
         """Finalize a locked open session once its current tally reaches a threshold."""
-        if row.status is not VoteStatus.OPEN or row.pass_threshold is None or row.fail_threshold is None:
+        thresholds = row.thresholds
+        if row.status is not VoteStatus.OPEN or thresholds is None:
             return False
         selections = await session.execute(
             select(Vote.weight, VoteSessionOption.choice)
@@ -776,12 +778,10 @@ class PostgresVoteRepository:
             )
             .where(Vote.vote_session_id == row.id)
         )
-        net = round_score(sum(weight if choice is VoteChoice.APPROVE else -weight for weight, choice in selections))
-        if net >= row.pass_threshold:
-            result = VoteSessionResult.APPROVED
-        elif net <= row.fail_threshold:
-            result = VoteSessionResult.DENIED
-        else:
+        ballots = selections.all()
+        net = round_score(sum(weight if choice is VoteChoice.APPROVE else -weight for weight, choice in ballots))
+        result = thresholds.decide(net, len(ballots))
+        if result is None:
             return False
         row.status = VoteStatus.CLOSED
         row.result = result
@@ -1042,8 +1042,7 @@ class PostgresVoteRepository:
                     kind=row.kind,
                     status=row.status,
                     result=row.result,
-                    pass_threshold=row.pass_threshold,
-                    fail_threshold=row.fail_threshold,
+                    thresholds=row.thresholds,
                     votes=signed_votes[row.id],
                     messages=tuple(messages[row.id]),
                     created_at=row.created_at,
@@ -1063,6 +1062,7 @@ class PostgresVoteRepository:
                     selections=tuple(selections[row.id]),
                     poll=polls.get(row.id),
                     decided_by_staff=row.decided_by_staff,
+                    staff_review_at=row.staff_review_at,
                 )
                 for row in batch
             )

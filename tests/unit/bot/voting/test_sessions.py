@@ -13,7 +13,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import OtherBuild
 from squid.core.settings.domain import Setting
 from squid.core.settings.domain.runtime import RuntimeSettings
-from squid.core.voting.domain import DEFAULT_VOTE_MENU, VoteKind
+from squid.core.voting.domain import DEFAULT_VOTE_MENU, Thresholds, VoteKind
 from tests.support.settings import RuntimeSettingsStub
 
 pytestmark = [
@@ -53,7 +53,9 @@ async def test_a_guild_without_a_vote_channel_does_not_fail_the_submission(
 
 
 async def test_build_reviews_read_current_default_thresholds() -> None:
-    settings = Settings({1: 10}, RuntimeSettings(build_vote_pass_threshold=5, build_vote_fail_threshold=-4))
+    settings = Settings(
+        {1: 10}, RuntimeSettings(build_vote_pass_threshold=5, build_vote_fail_threshold=-4, build_vote_quorum=2)
+    )
     votes = SimpleNamespace(
         emoji_presets=AsyncMock(
             return_value={1: SimpleNamespace(menu=DEFAULT_VOTE_MENU), 2: SimpleNamespace(menu=DEFAULT_VOTE_MENU)}
@@ -65,11 +67,10 @@ async def test_build_reviews_read_current_default_thresholds() -> None:
     build = OtherBuild(id=42, submission_status=BuildStatus.PENDING, submitter_account_id=7)
     bot.guilds = [SimpleNamespace(id=1)]
     await ensure_build_review(cast(Any, bot), build)
-    assert votes.ensure_build_submission_vote.call_args.kwargs["pass_threshold"] == 5
-    assert votes.ensure_build_submission_vote.call_args.kwargs["fail_threshold"] == -4
+    assert votes.ensure_build_submission_vote.call_args.kwargs["thresholds"] == Thresholds(5, -4, 2)
     settings.value = RuntimeSettings(build_vote_pass_threshold=7)
     await ensure_build_review(cast(Any, bot), build)
-    assert votes.ensure_build_submission_vote.call_args.kwargs["pass_threshold"] == 7
+    assert votes.ensure_build_submission_vote.call_args.kwargs["thresholds"] == Thresholds(7, -3, 5)
 
 
 async def test_review_batches_presets_for_unique_destination_guilds() -> None:

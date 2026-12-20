@@ -50,6 +50,10 @@ class RuntimeSetting(Revisioned, Base):
         CheckConstraint("notification_retention_days BETWEEN 1 AND 3650", name="runtime_settings_retention"),
         CheckConstraint("changes_response_days BETWEEN 1 AND 365", name="runtime_settings_changes_response"),
         CheckConstraint(
+            "build_vote_quorum > 0 AND delete_vote_quorum > 0 AND build_vote_staff_days BETWEEN 1 AND 365",
+            name="runtime_settings_vote_closure",
+        ),
+        CheckConstraint(
             "build_vote_pass_threshold > 0 AND build_vote_fail_threshold < 0 "
             "AND delete_vote_pass_threshold > 0 AND delete_vote_fail_threshold < 0",
             name="runtime_settings_thresholds",
@@ -67,6 +71,9 @@ class RuntimeSetting(Revisioned, Base):
     build_vote_fail_threshold: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     delete_vote_pass_threshold: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     delete_vote_fail_threshold: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    build_vote_quorum: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text("5"))
+    delete_vote_quorum: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text("3"))
+    build_vote_staff_days: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text("7"))
     notification_retention_days: Mapped[int] = mapped_column(Integer, nullable=False)
     redstoner_starboard_author_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     redstoner_starboard_channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)

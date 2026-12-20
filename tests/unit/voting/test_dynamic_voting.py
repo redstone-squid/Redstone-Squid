@@ -7,6 +7,7 @@ import pytest
 from squid.bot.voting.poll_wizard import parse_option_lines, parse_poll_choices, parse_poll_duration
 from squid.bot.voting.rendering import render_generic_poll
 from squid.core.voting.domain import (
+    Thresholds,
     Voter,
     VoteSelection,
     VoteSessionResult,
@@ -23,6 +24,21 @@ def poll_text(snapshot: VoteSessionSnapshot, voter_discord_ids: Mapping[Voter, i
     return "\n".join(
         child.content for child in payload.layout.walk_children() if isinstance(child, discord.ui.TextDisplay)
     )
+
+
+@pytest.mark.parametrize(
+    ("net", "voters", "expected"),
+    [
+        (3, 4, None),
+        (3, 5, VoteSessionResult.APPROVED),
+        (-3, 5, VoteSessionResult.DENIED),
+        (1, 11, None),
+    ],
+)
+def test_thresholds_decide_only_once_the_quorum_has_voted(
+    net: float, voters: int, expected: VoteSessionResult | None
+) -> None:
+    assert Thresholds(3, -3, quorum=5).decide(net, voters) is expected
 
 
 def test_generic_tallies_keep_raw_counts_separate_from_weights() -> None:

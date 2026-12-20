@@ -22,6 +22,7 @@ from squid.core.voting.domain import (
     ReviewSort,
     RoleWeight,
     StoredVoteMutation,
+    Thresholds,
     VoteChange,
     VoteKind,
     VoteMenu,
@@ -105,8 +106,8 @@ class FakeVoteRepository:
         self.role_weight_lookups: list[tuple[int, VoteKind]] = []
         self.due: list[VoteSessionSnapshot] = []
         self.generic_scopes: list[PollScope] = []
-        self.build_create_calls: list[tuple[int, int, int, int, list[VoteChange], VoteMenu]] = []
-        self.delete_create_calls: list[tuple[int, int, int, int, int, int, VoteMenu]] = []
+        self.build_create_calls: list[tuple[int, Thresholds, int, list[VoteChange], VoteMenu]] = []
+        self.delete_create_calls: list[tuple[int, Thresholds, int, int, int, VoteMenu]] = []
         self.generic_create_calls: list[tuple[int, str, VoteVisibility, Instant, int | None]] = []
         self.attach_calls: list[tuple[int, int]] = []
         self.maintainers: frozenset[int] = frozenset()
@@ -118,15 +119,13 @@ class FakeVoteRepository:
         self,
         *,
         author_account_id: int,
-        pass_threshold: int,
-        fail_threshold: int,
+        thresholds: Thresholds,
+        staff_review_at: Instant,
         build_id: int,
         changes: Sequence[VoteChange],
         menu: VoteMenu,
     ) -> int:
-        self.build_create_calls.append(
-            (author_account_id, pass_threshold, fail_threshold, build_id, list(changes), menu)
-        )
+        self.build_create_calls.append((author_account_id, thresholds, build_id, list(changes), menu))
         return 23
 
     async def create_generic_session(
@@ -150,35 +149,17 @@ class FakeVoteRepository:
         # Replace the list so the fake UOW only publishes the attachment on commit.
         self.attach_calls = [*self.attach_calls, (vote_session_id, message_id)]
 
-    async def create_build_session(
-        self,
-        *,
-        author_account_id: int,
-        pass_threshold: int,
-        fail_threshold: int,
-        build_id: int,
-        changes: Sequence[VoteChange],
-        menu: VoteMenu,
-    ) -> int:
-        self.build_create_calls.append(
-            (author_account_id, pass_threshold, fail_threshold, build_id, list(changes), menu)
-        )
-        return 24
-
     async def create_delete_log_session(
         self,
         *,
         author_account_id: int,
-        pass_threshold: int,
-        fail_threshold: int,
+        thresholds: Thresholds,
         message_id: int,
         channel_id: int,
         server_id: int,
         menu: VoteMenu,
     ) -> int:
-        self.delete_create_calls.append(
-            (author_account_id, pass_threshold, fail_threshold, message_id, channel_id, server_id, menu)
-        )
+        self.delete_create_calls.append((author_account_id, thresholds, message_id, channel_id, server_id, menu))
         return 25
 
     async def open_session_id_for_message(self, message_id: int) -> int | None:
@@ -340,11 +321,11 @@ async def test_initial_build_vote_creation_uses_idempotent_repository_operation(
     changes: list[VoteChange] = [("submission_status", 0, 1)]
 
     session_id = await service.ensure_build_submission_vote(
-        author_account_id=7, pass_threshold=3, fail_threshold=-3, build_id=42, changes=changes
+        author_account_id=7, thresholds=Thresholds(3, -3), staff_review_at=Instant.now(), build_id=42, changes=changes
     )
 
     assert session_id == 23
-    assert repository.build_create_calls == [(7, 3, -3, 42, changes, DEFAULT_VOTE_MENU)]
+    assert repository.build_create_calls == [(7, Thresholds(3, -3), 42, changes, DEFAULT_VOTE_MENU)]
 
 
 @pytest.mark.parametrize(("emoji", "expected_weight"), [("👍", 1.0), ("👎", -1.0)])

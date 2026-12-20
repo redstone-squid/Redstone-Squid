@@ -6432,12 +6432,16 @@ CREATE TABLE public.runtime_settings (
     case_forum_channel_ids bigint[] DEFAULT '{}'::bigint[] NOT NULL,
     case_staff_role_ids bigint[] DEFAULT '{}'::bigint[] NOT NULL,
     changes_response_days integer DEFAULT 30 NOT NULL,
+    build_vote_quorum smallint DEFAULT 5 NOT NULL,
+    delete_vote_quorum smallint DEFAULT 3 NOT NULL,
+    build_vote_staff_days smallint DEFAULT 7 NOT NULL,
     CONSTRAINT runtime_settings_chance CHECK (((welcome_forward_chance >= (0)::double precision) AND (welcome_forward_chance <= (1)::double precision))),
     CONSTRAINT runtime_settings_changes_response CHECK (((changes_response_days >= 1) AND (changes_response_days <= 365))),
     CONSTRAINT runtime_settings_retention CHECK (((notification_retention_days >= 1) AND (notification_retention_days <= 3650))),
     CONSTRAINT runtime_settings_revision_positive CHECK ((revision > 0)),
     CONSTRAINT runtime_settings_singleton CHECK ((id = 1)),
-    CONSTRAINT runtime_settings_thresholds CHECK (((build_vote_pass_threshold > 0) AND (build_vote_fail_threshold < 0) AND (delete_vote_pass_threshold > 0) AND (delete_vote_fail_threshold < 0)))
+    CONSTRAINT runtime_settings_thresholds CHECK (((build_vote_pass_threshold > 0) AND (build_vote_fail_threshold < 0) AND (delete_vote_pass_threshold > 0) AND (delete_vote_fail_threshold < 0))),
+    CONSTRAINT runtime_settings_vote_closure CHECK (((build_vote_quorum > 0) AND (delete_vote_quorum > 0) AND ((build_vote_staff_days >= 1) AND (build_vote_staff_days <= 365))))
 );
 
 
@@ -8063,13 +8067,15 @@ CREATE TABLE public.vote_sessions (
     result text DEFAULT 'pending'::text NOT NULL,
     author_account_id integer NOT NULL,
     decided_by_staff boolean DEFAULT false NOT NULL,
+    quorum smallint,
+    staff_review_at timestamp with time zone,
     CONSTRAINT vote_sessions_kind_check CHECK ((kind = ANY (ARRAY['build'::text, 'build_edit'::text, 'delete_log'::text, 'generic'::text]))),
     CONSTRAINT vote_sessions_result_check CHECK ((result = ANY (ARRAY['approved'::text, 'denied'::text, 'cancelled'::text, 'pending'::text]))),
     CONSTRAINT vote_sessions_status_check CHECK ((status = ANY (ARRAY['open'::text, 'closed'::text, 'counting'::text, 'review'::text, 'void'::text]))),
     CONSTRAINT vote_sessions_threshold_kind_check CHECK (
 CASE
-    WHEN (kind = 'generic'::text) THEN ((pass_threshold IS NULL) AND (fail_threshold IS NULL))
-    ELSE ((pass_threshold IS NOT NULL) AND (fail_threshold IS NOT NULL) AND (pass_threshold > 0) AND (fail_threshold < 0))
+    WHEN (kind = 'generic'::text) THEN ((pass_threshold IS NULL) AND (fail_threshold IS NULL) AND (quorum IS NULL))
+    ELSE ((pass_threshold IS NOT NULL) AND (fail_threshold IS NOT NULL) AND (quorum IS NOT NULL) AND (pass_threshold > 0) AND (fail_threshold < 0) AND (quorum > 0))
 END)
 );
 
@@ -8107,6 +8113,20 @@ COMMENT ON COLUMN public.vote_sessions.result IS 'Pending until closure; thresho
 --
 
 COMMENT ON COLUMN public.vote_sessions.decided_by_staff IS 'Whether staff closed the session with their own result rather than its tally deciding.';
+
+
+--
+-- Name: COLUMN vote_sessions.quorum; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.vote_sessions.quorum IS 'Ballots required before either threshold decides, or None for a generic poll.';
+
+
+--
+-- Name: COLUMN vote_sessions.staff_review_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.vote_sessions.staff_review_at IS 'When a build review still open goes to staff to decide; None for other kinds.';
 
 
 --

@@ -38,6 +38,7 @@ from squid.core.persistence.types import InstantUTC, StrEnumText
 from squid.core.voting.domain import (
     BallotChange,
     PollScope,
+    Thresholds,
     VoteChoice,
     VoteKind,
     VoteSessionResult,
@@ -56,12 +57,12 @@ _SCOPE_VALUES = ", ".join(f"'{scope.value}'" for scope in PollScope)
 
 THRESHOLD_CONSTRAINT = (
     "CASE WHEN kind = 'generic'"
-    " THEN pass_threshold IS NULL AND fail_threshold IS NULL"
-    " ELSE pass_threshold IS NOT NULL AND fail_threshold IS NOT NULL"
-    " AND pass_threshold > 0 AND fail_threshold < 0"
+    " THEN pass_threshold IS NULL AND fail_threshold IS NULL AND quorum IS NULL"
+    " ELSE pass_threshold IS NOT NULL AND fail_threshold IS NOT NULL AND quorum IS NOT NULL"
+    " AND pass_threshold > 0 AND fail_threshold < 0 AND quorum > 0"
     " END"
 )
-"""Require score thresholds for build and deletion votes, and neither for generic polls.
+"""Require score thresholds and a quorum for build and deletion votes, and none for generic polls.
 
 Explicit null checks matter: PostgreSQL CHECK constraints accept NULL results,
 so sign comparisons alone would allow a threshold vote with missing thresholds.
@@ -95,6 +96,10 @@ class VoteSession(Base, kw_only=True):
     """Positive net score required for approval, or None for a generic poll."""
     fail_threshold: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     """Negative net score required for denial, or None for a generic poll."""
+    quorum: Mapped[int | None] = mapped_column(SmallInteger, nullable=True, default=None)
+    """Ballots required before either threshold decides, or None for a generic poll."""
+    staff_review_at: Mapped[Instant | None] = mapped_column(InstantUTC(), nullable=True, default=None)
+    """When a build review still open goes to staff to decide; None for other kinds."""
     created_at: Mapped[Instant] = mapped_column(
         InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now
     )
@@ -121,6 +126,12 @@ class VoteSession(Base, kw_only=True):
         init=False,
         repr=False,
     )
+
+    @property
+    def thresholds(self) -> Thresholds | None:
+        if self.pass_threshold is None or self.fail_threshold is None or self.quorum is None:
+            return None
+        return Thresholds(self.pass_threshold, self.fail_threshold, self.quorum)
 
 
 class VoteSessionOption(Base, kw_only=True):

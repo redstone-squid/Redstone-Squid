@@ -15,7 +15,7 @@ from squid.core.events import DomainEvent, DomainEventDelivery, DomainEventServi
 from squid.core.events.dispatcher import DomainEventRunner
 from squid.core.notifications import NotificationService
 from squid.core.voting.application import VoteService
-from squid.core.voting.domain import BuildVoteTarget, VoteSessionResult, VoteSessionSnapshot, VoteStatus
+from squid.core.voting.domain import BuildVoteTarget, Thresholds, VoteSessionResult, VoteSessionSnapshot, VoteStatus
 from squid.worker.events import (
     ApplyBuildVoteOutcomeHandler,
     Subscription,
@@ -132,8 +132,7 @@ def _snapshot(result: VoteSessionResult) -> VoteSessionSnapshot:
         author_account_id=1,
         status=VoteStatus.CLOSED,
         result=result,
-        pass_threshold=1,
-        fail_threshold=-1,
+        thresholds=Thresholds(1, -1),
         messages=(),
         target=BuildVoteTarget(42, 1),
     )

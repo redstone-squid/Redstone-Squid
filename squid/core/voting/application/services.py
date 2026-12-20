@@ -41,6 +41,7 @@ from squid.core.voting.domain import (
     ReviewFilters,
     ReviewSort,
     RoleWeight,
+    Thresholds,
     VoteAlias,
     VoteChange,
     VoteChoice,
@@ -187,36 +188,12 @@ class VoteService:
             await uow.votes.forget_member(guild_id, discord_user_id)
             await uow.commit()
 
-    async def start_build_vote(
-        self,
-        *,
-        author_account_id: int,
-        pass_threshold: int,
-        fail_threshold: int,
-        build_id: int,
-        changes: Sequence[VoteChange],
-        menu: VoteMenu = DEFAULT_VOTE_MENU,
-    ) -> int:
-        """Create a build vote and its target atomically."""
-        self._actor.require_worker()
-        async with self._uow_factory() as uow:
-            result = await uow.votes.create_build_session(
-                author_account_id=author_account_id,
-                pass_threshold=pass_threshold,
-                fail_threshold=fail_threshold,
-                build_id=build_id,
-                changes=changes,
-                menu=menu.validated(VoteKind.BUILD),
-            )
-            await uow.commit()
-            return result
-
     async def ensure_build_submission_vote(
         self,
         *,
         author_account_id: int,
-        pass_threshold: int,
-        fail_threshold: int,
+        thresholds: Thresholds,
+        staff_review_at: Instant,
         build_id: int,
         changes: Sequence[VoteChange],
         menu: VoteMenu = DEFAULT_VOTE_MENU,
@@ -230,8 +207,8 @@ class VoteService:
         async with self._uow_factory() as uow:
             result = await uow.votes.get_or_create_build_submission_session(
                 author_account_id=author_account_id,
-                pass_threshold=pass_threshold,
-                fail_threshold=fail_threshold,
+                thresholds=thresholds,
+                staff_review_at=staff_review_at,
                 build_id=build_id,
                 changes=changes,
                 menu=menu.validated(VoteKind.BUILD),
@@ -242,8 +219,7 @@ class VoteService:
     async def start_delete_log_vote(
         self,
         *,
-        pass_threshold: int,
-        fail_threshold: int,
+        thresholds: Thresholds,
         message_id: int,
         channel_id: int,
         server_id: int,
@@ -257,8 +233,7 @@ class VoteService:
             await self._permissions.require(self._actor, VOTE_POLL_CREATE, uow=uow)
             result = await uow.votes.create_delete_log_session(
                 author_account_id=author_account_id,
-                pass_threshold=pass_threshold,
-                fail_threshold=fail_threshold,
+                thresholds=thresholds,
                 message_id=message_id,
                 channel_id=channel_id,
                 server_id=server_id,

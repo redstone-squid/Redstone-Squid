@@ -4734,6 +4734,9 @@ export type ReviewVoteSummary = {
     result: VoteSessionResult;
     pass_threshold: number | null;
     fail_threshold: number | null;
+    quorum: number | null;
+    staff_review_at: string | null;
+    awaits_staff: boolean;
     submission_id?: string | null;
     build_id: number | null;
     options: Array<VoteOptionSummary>;
@@ -4874,6 +4877,9 @@ export type RuntimeSettingsDetail = {
     build_vote_fail_threshold: number;
     delete_vote_pass_threshold: number;
     delete_vote_fail_threshold: number;
+    build_vote_quorum: number;
+    delete_vote_quorum: number;
+    build_vote_staff_days: number;
     notification_retention_days: number;
     redstoner_starboard_author_id: DiscordReference;
     redstoner_starboard_channel_id: DiscordReference;
@@ -4901,6 +4907,9 @@ export type RuntimeSettingsPatch = {
     build_vote_fail_threshold?: number | null;
     delete_vote_pass_threshold?: number | null;
     delete_vote_fail_threshold?: number | null;
+    build_vote_quorum?: number | null;
+    delete_vote_quorum?: number | null;
+    build_vote_staff_days?: number | null;
     notification_retention_days?: number | null;
     redstoner_starboard_author_id?: string | null;
     redstoner_starboard_channel_id?: string | null;
@@ -6339,6 +6348,9 @@ export type VoteSessionDetail = {
     result: VoteSessionResult;
     pass_threshold: number | null;
     fail_threshold: number | null;
+    quorum: number | null;
+    staff_review_at: string | null;
+    awaits_staff: boolean;
     submission_id?: string | null;
     build_id: number | null;
     options: Array<VoteOptionSummary>;
@@ -6376,6 +6388,7 @@ export type VoteTallies = {
     upvotes: number;
     downvotes: number;
     net: number;
+    ballots: number;
 };
 
 /**

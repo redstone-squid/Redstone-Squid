@@ -24,7 +24,7 @@ from squid.core.voting.domain import (
     VoteSessionSnapshot,
     VoteStatus,
 )
-from squid_i18n import Text, current_localization, discord_markup, md_tr
+from squid_i18n import NUMBER, Text, current_localization, discord_markup, md_tr
 from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -186,11 +186,12 @@ def _threshold_progress(snapshot: VoteSessionSnapshot, guild_id: int | None = No
     """Describe an open threshold vote: its net score and where it closes, then how to vote.
 
     The session closes on the net score, so the card leads with that rather than with
-    each side's total, which would suggest either side races to its own threshold.
+    each side's total, which would suggest either side races to its own threshold. The
+    quorum is mentioned only while it is unmet.
     """
-    # Threshold kinds always carry both thresholds; only generic polls leave them unset.
-    assert snapshot.pass_threshold is not None
-    assert snapshot.fail_threshold is not None
+    # Threshold kinds always carry thresholds; only generic polls leave them unset.
+    thresholds = snapshot.thresholds
+    assert thresholds is not None
     approve_verb, deny_verb = (
         CHOICE_VERBS[snapshot.kind][VoteChoice.APPROVE],
         CHOICE_VERBS[snapshot.kind][VoteChoice.DENY],
@@ -198,13 +199,21 @@ def _threshold_progress(snapshot: VoteSessionSnapshot, guild_id: int | None = No
     approve = ui.emoji_text(primary_emoji(snapshot, VoteChoice.APPROVE, guild_id))
     deny = ui.emoji_text(primary_emoji(snapshot, VoteChoice.DENY, guild_id))
     net = format(snapshot.net_votes, "+g")
-    pass_score = format(snapshot.pass_threshold, "+d")
-    fail_score = format(snapshot.fail_threshold, "+d")
+    pass_score = format(thresholds.pass_threshold, "+d")
+    fail_score = format(thresholds.fail_threshold, "+d")
     upvotes = format(snapshot.upvotes, "g")
     downvotes = format(snapshot.downvotes, "g")
     score = md_tr(
         t"vote-card-threshold-score = **Score {net}** · passes at {pass_score}, fails at {fail_score} · {upvotes} {approve_verb}, {downvotes} {deny_verb}"
     )
+    if (missing := thresholds.quorum - len(snapshot.selections)) > 0:
+        quorum = md_tr(
+            t"""vote-card-quorum = {{ {NUMBER(missing)} ->
+                [one] Needs {NUMBER(missing)} more voter before the score can decide it.
+               *[other] Needs {NUMBER(missing)} more voters before the score can decide it.
+            }}"""
+        )
+        score = Text.join("\n", (score, quorum))
     anonymous = ANONYMOUS_REACTIONS
     instructions = ui.note(
         md_tr(

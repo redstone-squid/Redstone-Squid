@@ -80045,6 +80045,30 @@
               }
             ]
           },
+          "quorum": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "staff_review_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "awaits_staff": {
+            "type": "boolean"
+          },
           "submission_id": {
             "oneOf": [
               {
@@ -80152,6 +80176,7 @@
         },
         "type": "object",
         "required": [
+          "awaits_staff",
           "build",
           "build_id",
           "created_at",
@@ -80162,7 +80187,9 @@
           "own_selection",
           "pass_threshold",
           "poll",
+          "quorum",
           "result",
+          "staff_review_at",
           "status",
           "submitted_by",
           "tallies",
@@ -80597,6 +80624,18 @@
             "type": "integer",
             "x-squid-group": "voting"
           },
+          "build_vote_quorum": {
+            "type": "integer",
+            "x-squid-group": "voting"
+          },
+          "delete_vote_quorum": {
+            "type": "integer",
+            "x-squid-group": "voting"
+          },
+          "build_vote_staff_days": {
+            "type": "integer",
+            "x-squid-group": "voting"
+          },
           "notification_retention_days": {
             "type": "integer",
             "x-squid-group": "notifications"
@@ -80675,11 +80714,14 @@
           "build_log_channel_ids",
           "build_vote_fail_threshold",
           "build_vote_pass_threshold",
+          "build_vote_quorum",
+          "build_vote_staff_days",
           "case_forum_channel_ids",
           "case_staff_role_ids",
           "changes_response_days",
           "delete_vote_fail_threshold",
           "delete_vote_pass_threshold",
+          "delete_vote_quorum",
           "names_resolved",
           "notification_retention_days",
           "redstoner_announcement_channel_id",
@@ -80781,6 +80823,39 @@
             "x-squid-group": "voting"
           },
           "delete_vote_fail_threshold": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-squid-group": "voting"
+          },
+          "build_vote_quorum": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-squid-group": "voting"
+          },
+          "delete_vote_quorum": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-squid-group": "voting"
+          },
+          "build_vote_staff_days": {
             "oneOf": [
               {
                 "type": "integer"
@@ -85712,6 +85787,30 @@
               }
             ]
           },
+          "quorum": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "staff_review_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "awaits_staff": {
+            "type": "boolean"
+          },
           "submission_id": {
             "oneOf": [
               {
@@ -85795,6 +85894,7 @@
         },
         "type": "object",
         "required": [
+          "awaits_staff",
           "build_id",
           "fail_threshold",
           "id",
@@ -85803,7 +85903,9 @@
           "own_selection",
           "pass_threshold",
           "poll",
+          "quorum",
           "result",
+          "staff_review_at",
           "status",
           "tallies",
           "voters"
@@ -85855,10 +85957,14 @@
           },
           "net": {
             "type": "number"
+          },
+          "ballots": {
+            "type": "integer"
           }
         },
         "type": "object",
         "required": [
+          "ballots",
           "downvotes",
           "net",
           "raw",

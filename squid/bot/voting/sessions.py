@@ -7,6 +7,7 @@ import logging
 from typing import TYPE_CHECKING
 
 import discord
+from whenever import Instant
 
 from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
@@ -60,8 +61,8 @@ async def ensure_build_review(
     settings = await application.settings.get_runtime()
     session_id = await application.votes.ensure_build_submission_vote(
         author_account_id=build.submitter_account_id,
-        pass_threshold=settings.build_vote_pass_threshold,
-        fail_threshold=settings.build_vote_fail_threshold,
+        thresholds=settings.build_vote_thresholds,
+        staff_review_at=settings.build_vote_staff_review_at(Instant.now()),
         build_id=build.id,
         changes=[("submission_status", BuildStatus.PENDING, BuildStatus.APPROVED)],
         menu=menu,
@@ -85,8 +86,7 @@ async def start_delete_log_vote(
     preset = await application.votes.emoji_preset(target_message.guild.id, VoteKind.DELETE_LOG)
     settings = await application.settings.get_runtime()
     session_id = await application.votes.start_delete_log_vote(
-        pass_threshold=settings.delete_vote_pass_threshold,
-        fail_threshold=settings.delete_vote_fail_threshold,
+        thresholds=settings.delete_vote_thresholds,
         message_id=target_message.id,
         channel_id=target_message.channel.id,
         server_id=target_message.guild.id,

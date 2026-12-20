@@ -425,23 +425,38 @@ class GenericPoll:
     publication_guild_id: int | None = None
 
 
-def validate_thresholds(kind: VoteKind, pass_threshold: int | None, fail_threshold: int | None) -> None:
-    """Require positive pass and negative fail thresholds for build and deletion votes.
+@dataclass(frozen=True, slots=True)
+class Thresholds:
+    """When a build or deletion vote decides itself.
 
-    Generic polls use deadlines and must have neither threshold.
+    Once at least `quorum` people have ballots, a net score at or above
+    `pass_threshold` approves and one at or below `fail_threshold` denies. The
+    quorum keeps a handful of early votes from settling a review on their own.
     """
-    if kind.is_threshold_vote:
-        if pass_threshold is None or fail_threshold is None:
-            msg = f"{kind.value} vote sessions require both thresholds."
-            raise InvalidVoteConfigurationError(msg, context={"kind": kind.value})
-        if pass_threshold <= 0 or fail_threshold >= 0:
+
+    pass_threshold: int
+    fail_threshold: int
+    quorum: int = 1
+
+    def __post_init__(self) -> None:
+        if self.pass_threshold <= 0 or self.fail_threshold >= 0:
             msg = "Pass thresholds must be positive and fail thresholds negative."
             raise InvalidVoteConfigurationError(
-                msg, context={"pass_threshold": pass_threshold, "fail_threshold": fail_threshold}
+                msg, context={"pass_threshold": self.pass_threshold, "fail_threshold": self.fail_threshold}
             )
-    elif pass_threshold is not None or fail_threshold is not None:
-        msg = "Generic polls must not carry vote thresholds."
-        raise InvalidVoteConfigurationError(msg, context={"kind": kind.value})
+        if self.quorum < 1:
+            msg = "A vote quorum must be at least one voter."
+            raise InvalidVoteConfigurationError(msg, context={"quorum": self.quorum})
+
+    def decide(self, net: float, voters: int) -> VoteSessionResult | None:
+        """Return the result this tally reaches, or None while it reaches neither."""
+        if voters < self.quorum:
+            return None
+        if net >= self.pass_threshold:
+            return VoteSessionResult.APPROVED
+        if net <= self.fail_threshold:
+            return VoteSessionResult.DENIED
+        return None
 
 
 def validate_session_payload(
@@ -500,8 +515,8 @@ class VoteSessionSnapshot:
     kind: VoteKind
     status: VoteStatus
     result: VoteSessionResult
-    pass_threshold: int | None
-    fail_threshold: int | None
+    thresholds: Thresholds | None
+    """How a build or deletion vote decides itself; None for a generic poll."""
     votes: Mapping[Voter, float]
     messages: tuple[VoteMessage, ...]
     created_at: Instant
@@ -511,9 +526,13 @@ class VoteSessionSnapshot:
     poll: GenericPoll | None = None
     decided_by_staff: bool = False
     """Whether staff closed the session with `result` rather than its tally reaching a threshold."""
+    staff_review_at: Instant | None = None
+    """When a build review still open goes to staff to decide, or None for other kinds."""
 
     def __post_init__(self) -> None:
-        validate_thresholds(self.kind, self.pass_threshold, self.fail_threshold)
+        if (self.thresholds is not None) is not self.kind.is_threshold_vote:
+            msg = f"{self.kind.value} vote session has the wrong thresholds."
+            raise InvalidVoteConfigurationError(msg, context={"kind": self.kind.value})
         validate_session_payload(self.kind, self.target, self.poll, self.menu.options)
 
     @property
@@ -531,6 +550,10 @@ class VoteSessionSnapshot:
     @property
     def net_votes(self) -> float:
         return round_score(sum(self.votes.values()))
+
+    def awaits_staff(self, now: Instant) -> bool:
+        """Whether this open review has passed its deadline without its tally deciding it."""
+        return self.is_open and self.staff_review_at is not None and self.staff_review_at <= now
 
     @property
     def visibility(self) -> VoteVisibility | None:

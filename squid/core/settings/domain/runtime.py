@@ -1,7 +1,7 @@
 """Validated global defaults and owner-guild automation settings.
 
 Each operation reads one immutable snapshot. Changes affect subsequent operations;
-existing voting sessions retain their own thresholds.
+existing voting sessions retain their own thresholds, quorum and staff deadline.
 """
 
 from collections.abc import Mapping
@@ -10,6 +10,9 @@ from enum import StrEnum
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from whenever import Instant
+
+from squid.core.voting.domain import Thresholds
 
 
 class SettingGroup(StrEnum):
@@ -55,6 +58,11 @@ class RuntimeSettings(BaseModel):
     build_vote_fail_threshold: Annotated[int, Field(ge=-32768, le=-1), SettingGroup.VOTING] = -3
     delete_vote_pass_threshold: Annotated[int, Field(ge=1, le=32767), SettingGroup.VOTING] = 3
     delete_vote_fail_threshold: Annotated[int, Field(ge=-32768, le=-1), SettingGroup.VOTING] = -3
+    build_vote_quorum: Annotated[int, Field(ge=1, le=32767), SettingGroup.VOTING] = 5
+    """People who must vote on a build review before its score can decide it."""
+    delete_vote_quorum: Annotated[int, Field(ge=1, le=32767), SettingGroup.VOTING] = 3
+    build_vote_staff_days: Annotated[int, Field(ge=1, le=365), SettingGroup.VOTING] = 7
+    """Days a build review may stay undecided before staff are asked to decide it."""
     notification_retention_days: Annotated[int, Field(ge=1, le=3650), SettingGroup.NOTIFICATIONS] = 90
     redstoner_starboard_author_id: Annotated[UserId, SettingGroup.REDSTONER] = 700796664276844612
     redstoner_starboard_channel_id: Annotated[ChannelId, SettingGroup.REDSTONER] = 1332630008270684241
@@ -87,6 +95,18 @@ class RuntimeSettings(BaseModel):
     @classmethod
     def _deduplicate_channels(cls, value: tuple[int, ...]) -> tuple[int, ...]:
         return tuple(dict.fromkeys(value))
+
+    @property
+    def build_vote_thresholds(self) -> Thresholds:
+        return Thresholds(self.build_vote_pass_threshold, self.build_vote_fail_threshold, self.build_vote_quorum)
+
+    @property
+    def delete_vote_thresholds(self) -> Thresholds:
+        return Thresholds(self.delete_vote_pass_threshold, self.delete_vote_fail_threshold, self.delete_vote_quorum)
+
+    def build_vote_staff_review_at(self, opened_at: Instant) -> Instant:
+        """When a build review opened at `opened_at` goes to staff if its vote has not decided it."""
+        return opened_at.add(hours=24 * self.build_vote_staff_days)
 
     def discord_ids(self, name: str) -> tuple[int, ...]:
         """The Discord IDs one field holds, whether it stores one or many."""

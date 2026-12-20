@@ -19,6 +19,7 @@ from squid.core.voting.domain import (
     DeleteLogVoteTarget,
     GenericPoll,
     PollScope,
+    Thresholds,
     VoteAlias,
     VoteChoice,
     VoteKind,
@@ -59,6 +60,9 @@ def generic_menu(guild_id: int | None = 10, ids: tuple[str, str] = ("one", "two"
 GENERIC_MENU = generic_menu()
 
 
+DEFAULT_THRESHOLDS = Thresholds(3, -3)
+
+
 def build_snapshot(
     *,
     id: int = 12,
@@ -66,8 +70,7 @@ def build_snapshot(
     kind: VoteKind = VoteKind.BUILD,
     status: VoteStatus = VoteStatus.OPEN,
     result: VoteSessionResult = VoteSessionResult.PENDING,
-    pass_threshold: int | None = 3,
-    fail_threshold: int | None = -3,
+    thresholds: Thresholds = DEFAULT_THRESHOLDS,
     votes: Mapping[int, float] | None = None,
     messages: tuple[VoteMessage, ...] = (VoteMessage(100, 200, 10),),
     menu: VoteMenu = DEFAULT_VOTE_MENU,
@@ -89,8 +92,7 @@ def build_snapshot(
         kind=kind,
         status=status,
         result=result,
-        pass_threshold=pass_threshold,
-        fail_threshold=fail_threshold,
+        thresholds=thresholds,
         votes={Voter.account(account_id): weight for account_id, weight in (votes or {}).items()},
         messages=messages,
         menu=menu,
@@ -123,8 +125,7 @@ def poll_snapshot(
         kind=VoteKind.GENERIC,
         status=status,
         result=result,
-        pass_threshold=None,
-        fail_threshold=None,
+        thresholds=None,
         votes={},
         messages=messages,
         menu=menu,
@@ -212,6 +213,7 @@ async def seed_delete_log_vote(
                     kind=VoteKind.DELETE_LOG,
                     pass_threshold=pass_threshold,
                     fail_threshold=fail_threshold,
+                    quorum=1,
                 )
                 .returning(VoteSession.id)
             )

@@ -8,13 +8,15 @@ CREATE TABLE public.vote_sessions (
     result text DEFAULT 'pending'::text NOT NULL,
     author_account_id integer NOT NULL,
     decided_by_staff boolean DEFAULT false NOT NULL,
+    quorum smallint,
+    staff_review_at timestamp with time zone,
     CONSTRAINT vote_sessions_kind_check CHECK ((kind = ANY (ARRAY['build'::text, 'build_edit'::text, 'delete_log'::text, 'generic'::text]))),
     CONSTRAINT vote_sessions_result_check CHECK ((result = ANY (ARRAY['approved'::text, 'denied'::text, 'cancelled'::text, 'pending'::text]))),
     CONSTRAINT vote_sessions_status_check CHECK ((status = ANY (ARRAY['open'::text, 'closed'::text, 'counting'::text, 'review'::text, 'void'::text]))),
     CONSTRAINT vote_sessions_threshold_kind_check CHECK (
 CASE
-    WHEN (kind = 'generic'::text) THEN ((pass_threshold IS NULL) AND (fail_threshold IS NULL))
-    ELSE ((pass_threshold IS NOT NULL) AND (fail_threshold IS NOT NULL) AND (pass_threshold > 0) AND (fail_threshold < 0))
+    WHEN (kind = 'generic'::text) THEN ((pass_threshold IS NULL) AND (fail_threshold IS NULL) AND (quorum IS NULL))
+    ELSE ((pass_threshold IS NOT NULL) AND (fail_threshold IS NOT NULL) AND (quorum IS NOT NULL) AND (pass_threshold > 0) AND (fail_threshold < 0) AND (quorum > 0))
 END)
 );
 
@@ -27,6 +29,10 @@ COMMENT ON COLUMN public.vote_sessions.pass_threshold IS 'Positive net score req
 COMMENT ON COLUMN public.vote_sessions.result IS 'Pending until closure; threshold outcomes are approved or denied, and other closures are cancelled.';
 
 COMMENT ON COLUMN public.vote_sessions.decided_by_staff IS 'Whether staff closed the session with their own result rather than its tally deciding.';
+
+COMMENT ON COLUMN public.vote_sessions.quorum IS 'Ballots required before either threshold decides, or None for a generic poll.';
+
+COMMENT ON COLUMN public.vote_sessions.staff_review_at IS 'When a build review still open goes to staff to decide; None for other kinds.';
 
 ALTER TABLE ONLY public.vote_sessions
     ADD CONSTRAINT vote_sessions_pkey PRIMARY KEY (id);

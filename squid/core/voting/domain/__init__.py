@@ -19,6 +19,7 @@ from squid.core.voting.domain.models import (
     ReviewSort,
     RoleWeight,
     StoredVoteMutation,
+    Thresholds,
     VoteAlias,
     VoteChange,
     VoteChoice,
@@ -35,7 +36,6 @@ from squid.core.voting.domain.models import (
     VoteTarget,
     VoteVisibility,
     validate_session_payload,
-    validate_thresholds,
 )
 
 __all__ = [
@@ -57,6 +57,7 @@ __all__ = [
     "ReviewSort",
     "RoleWeight",
     "StoredVoteMutation",
+    "Thresholds",
     "VoteAlias",
     "VoteChange",
     "VoteChoice",
@@ -73,5 +74,4 @@ __all__ = [
     "VoteVisibility",
     "Voter",
     "validate_session_payload",
-    "validate_thresholds",
 ]

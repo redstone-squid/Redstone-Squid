@@ -12,6 +12,7 @@ from typing import Protocol
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError as PydanticValidationError
+from whenever import Instant
 
 from squid.core.builds.application.edit_values import DRAFT_FILE_EDIT, BuildState
 from squid.core.builds.application.ports import BuildUnitOfWork
@@ -46,7 +47,7 @@ from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_APPROVE, BU
 from squid.core.settings.application.ports import SettingsUnitOfWork
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.submissions.domain.build_edit import DraftFileEdit
-from squid.core.voting.domain import BuildEditVoteTarget, VoteSessionResult
+from squid.core.voting.domain import BuildEditVoteTarget, Thresholds, VoteSessionResult
 
 BUILD_STATUS_EDIT = "build.status"
 
@@ -66,8 +67,8 @@ class BuildEditVoteWriter(Protocol):
         self,
         *,
         author_account_id: int,
-        pass_threshold: int,
-        fail_threshold: int,
+        thresholds: Thresholds,
+        staff_review_at: Instant,
         target: BuildEditVoteTarget,
         submitter_account_id: int,
         revising: bool = False,
@@ -152,7 +153,7 @@ class BuildFieldsEdit:
         if decision is BuildEditDecision.DENY or (decision is BuildEditDecision.REVIEW and command.purpose != "edit"):
             raise AuthorizationError(public_context={"fields": sorted(changed)})
         if decision is BuildEditDecision.REVIEW:
-            settings = await uow.settings.runtime(RuntimeSettings())
+            settings = RuntimeSettings.model_validate(await uow.settings.runtime(RuntimeSettings()))
             submitter = draft_owner_id or actor.linked_account_id
             # An edit staff sent back for changes is revised in place, keeping its conversation.
             sent_back = await uow.conversations.sent_back_edit(build_id, submitter)
@@ -161,8 +162,8 @@ class BuildFieldsEdit:
             vote_id = await uow.votes.create_build_edit_session(
                 author_account_id=actor.linked_account_id,
                 submitter_account_id=submitter,
-                pass_threshold=settings.build_vote_pass_threshold,
-                fail_threshold=settings.build_vote_fail_threshold,
+                thresholds=settings.build_vote_thresholds,
+                staff_review_at=settings.build_vote_staff_review_at(Instant.now()),
                 target=BuildEditVoteTarget(
                     build_id,
                     expected.value,

@@ -73,6 +73,8 @@ from squid.core.schematics.application.services import SchematicService
 from squid.core.schematics.application.storage import SchematicStorageService
 from squid.core.schematics.domain.models import SchematicFormat
 from squid.core.schematics.errors import SchematicNotFoundError
+from squid.core.settings.domain.runtime import RuntimeSettings
+from squid.core.settings.models import RuntimeSetting
 from squid.core.submissions.application.build_drafts import BuildDraftEditor
 from squid.core.submissions.application.decisions import SubmissionReviews
 from squid.core.submissions.application.drafts import SubmissionDraftService
@@ -89,7 +91,7 @@ from squid.core.submissions.errors import SubmissionNotPendingError
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.versions.application import VersionService
 from squid.core.voting.application.services import VoteService
-from squid.core.voting.domain import BuildEditVoteTarget, VoteChoice, VoteKind, Voter, VoteSessionResult
+from squid.core.voting.domain import BuildEditVoteTarget, Thresholds, VoteChoice, VoteKind, Voter, VoteSessionResult
 from squid.worker.events import ApplyBuildVoteOutcomeHandler
 from tests.integration.media.test_jobs_repository import completed_artifacts, enqueue_upload, upload
 from tests.support.build_edits import build_edit_session
@@ -213,6 +215,8 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
         identity = AccountIdentity.discord(123)
         identity.account_id = creator.id
         session.add(identity)
+        # The single ballot below decides the edit, which the default quorum would not allow.
+        session.add(RuntimeSetting(id=1, **RuntimeSettings(build_vote_quorum=1).model_dump()))
     async with factory() as uow, uow.builds.editing(actor=owner.require_account_id(), source="test"):
         credited = await uow.builds.get_for_update(build.id)
         assert credited is not None
@@ -516,8 +520,8 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     async with factory() as uow:
         vote_id = await uow.votes.create_build_session(
             author_account_id=owner.require_account_id(),
-            pass_threshold=3,
-            fail_threshold=-3,
+            thresholds=Thresholds(3, -3),
+            staff_review_at=Instant.now(),
             build_id=build.id,
             changes=[],
         )
@@ -714,8 +718,8 @@ async def test_submitter_withdraws_a_pending_build_without_a_rejection_notice(
     async with factory() as uow:
         vote_id = await uow.votes.create_build_session(
             author_account_id=owner.account_id or 0,
-            pass_threshold=3,
-            fail_threshold=-3,
+            thresholds=Thresholds(3, -3),
+            staff_review_at=Instant.now(),
             build_id=build.id,
             changes=[],
         )

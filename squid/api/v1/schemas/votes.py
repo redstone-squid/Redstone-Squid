@@ -4,6 +4,7 @@ from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
+from whenever import Instant
 
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.history import HistoryActor
@@ -54,6 +55,8 @@ class VoteTallies(BaseModel):
     upvotes: float
     downvotes: float
     net: float
+    ballots: int
+    """How many people have voted, which the quorum counts."""
 
 
 class VotePollSummary(BaseModel):
@@ -116,6 +119,12 @@ class VoteSessionDetail(BaseModel):
     result: VoteSessionResult
     pass_threshold: int | None
     fail_threshold: int | None
+    quorum: int | None
+    """Ballots needed before either threshold decides; null for a generic poll."""
+    staff_review_at: datetime | None
+    """When an undecided build review goes to staff; null for other kinds."""
+    awaits_staff: bool
+    """Whether this open review is past `staff_review_at`, so staff should decide it."""
     submission_id: UUID | None = None
     build_id: int | None
     options: list[VoteOptionSummary]
@@ -136,8 +145,10 @@ class VoteSessionDetail(BaseModel):
                 upvotes=session.upvotes,
                 downvotes=session.downvotes,
                 net=session.net_votes,
+                ballots=len(session.selections),
             )
         poll = session.poll
+        thresholds = session.thresholds
         own_selection = next(
             (selection for selection in session.selections if selection.voter.account_id == caller_account_id), None
         )
@@ -146,8 +157,11 @@ class VoteSessionDetail(BaseModel):
             kind=session.kind,
             status=session.status,
             result=session.result,
-            pass_threshold=session.pass_threshold,
-            fail_threshold=session.fail_threshold,
+            pass_threshold=None if thresholds is None else thresholds.pass_threshold,
+            fail_threshold=None if thresholds is None else thresholds.fail_threshold,
+            quorum=None if thresholds is None else thresholds.quorum,
+            staff_review_at=None if session.staff_review_at is None else session.staff_review_at.to_stdlib(),
+            awaits_staff=session.awaits_staff(Instant.now()),
             submission_id=session.target.submission_id
             if isinstance(session.target, BuildVoteTarget | BuildEditVoteTarget)
             else None,

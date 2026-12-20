@@ -6455,6 +6455,12 @@ vote-card-poll-weighted = **{ $weighted_score } weighted** · { $votes } · { $p
 
 vote-card-poll-winner = Winner: { $winner }
 
+vote-card-quorum =
+    { NUMBER($missing) ->
+        [one] Needs { NUMBER($missing) } more voter before the score can decide it.
+       *[other] Needs { NUMBER($missing) } more voters before the score can decide it.
+    }
+
 vote-card-result = ### { $result_label } · final score { $final_score }
 
 vote-card-review-heading =
