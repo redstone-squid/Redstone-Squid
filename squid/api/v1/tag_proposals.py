@@ -66,7 +66,16 @@ class TagEditResponse(BaseModel):
     revision: int
 
 
+class PreviousMeaning(BaseModel):
+    revision: int
+    name: str
+    description: str | None
+    until: str
+
+
 class TagProposalDetail(TagEditResponse):
+    description: str | None = None
+    previous_meanings: list[PreviousMeaning] = Field(default_factory=list)
     edition: Edition | None
     name: str
     query_name: str | None
@@ -89,6 +98,8 @@ class TagProposalDetail(TagEditResponse):
             status=tag.moderation_status,
             created_at=tag.created_at.to_stdlib(),
             proposer=proposal.proposer,
+            description=tag.description,
+            previous_meanings=[PreviousMeaning.model_validate(item) for item in tag.previous_meanings],
         )
 
 
@@ -377,9 +388,14 @@ class DefinitionRequest(TagRevisionRequest):
     description: str
 
 
+class Replacement(BaseModel):
+    build_id: int = Field(gt=0)
+    tags: list[int] = Field(max_length=5)
+
+
 class ReassignmentRequest(TagRevisionRequest):
     merge_into: int | None = None
-    choices: dict[int, list[int]] = Field(default_factory=dict, max_length=100)
+    choices: list[Replacement] = Field(default_factory=list, max_length=100)
 
 
 @post(
@@ -435,6 +451,6 @@ async def reassign_community(
     return TagEditResponse(
         id=tag_id,
         revision=await application.tag_review.reassign_community(
-            tag_id, data.revision, merge_into=data.merge_into, choices=data.choices
+            tag_id, data.revision, merge_into=data.merge_into, choices={row.build_id: row.tags for row in data.choices}
         ),
     )

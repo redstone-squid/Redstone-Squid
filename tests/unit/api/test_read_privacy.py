@@ -118,7 +118,7 @@ def test_anonymous_polls_do_not_name_their_voters(visibility: VoteVisibility) ->
 
 def test_tag_moderation_requires_authentication(client: TestClient) -> None:
     assert client.get("/v1/tags/proposals").status_code == 401
-    assert client.post("/v1/tags/proposals", json={"name": "Compact"}).status_code == 401
+    assert client.post("/v1/tags/proposals", json={"name": "Piston count", "value_type": "numeric"}).status_code == 401
     for action in ("approve", "reject", "archive"):
         assert client.post(f"/v1/tags/proposals/1/{action}", json={"revision": 1}).status_code == 401
     assert client.post("/v1/tags/1/aliases", json={"alias": "Hip", "revision": 1}).status_code == 401

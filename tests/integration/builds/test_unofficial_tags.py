@@ -16,6 +16,7 @@ from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.application.tag_review import TagReview, UnofficialName
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.models import Info
 from squid.core.builds.domain.tags import UnresolvedTags
 from squid.core.builds.models import OtherBuild
@@ -118,3 +119,54 @@ async def test_review_approves_and_drops_names_through_build_edits(
     assert UnresolvedTags.read(saved.extra_info).showcase == ()
     assert [showcase.key for showcase in BuildState.of(saved).showcase_tags] == [tag.stable_key]
     assert (await review.page(PageSelector(), 20)).total == 0
+
+
+async def test_publish_and_split_community_tags(migrated_session_factory: async_sessionmaker[AsyncSession]) -> None:
+    sessions = migrated_session_factory
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    account_id = await seed_account_and_version(sessions)
+    actor = UserActor(account_id=account_id, is_bot_owner=True)
+    service = TagService(uow_factory=factory)
+    review = TagReview(
+        factory,
+        service,
+        EditExecutor(acting_as(factory, ActingContext.direct(actor)), {}),
+        PermissionService(uow_factory=factory),
+        actor=actor,
+    )
+    builds = [
+        OtherBuild(
+            submitter_account_id=account_id,
+            submission_status=BuildStatus.PENDING,
+            extra_info={"new_community_tags": [{"name": name, "description": name} for name in names]},
+        )
+        for names in (["Survival"], ["Survival"], ["Cheap", "Easy"], ["Budget"])
+    ]
+    async with factory() as uow, uow.builds.editing(actor=account_id, source="test"):
+        for build in builds:
+            await uow.builds.save(build)
+        await uow.commit()
+    assert not await service.public_definitions(kind=TagSemanticKind.SHOWCASE, q="Survival")
+    async with factory() as uow, uow.builds.editing(actor=account_id, source="test"):
+        for build in builds:
+            loaded = await uow.builds.get_for_update(build.id)
+            assert loaded
+            await uow.builds.approve(loaded)
+        await uow.commit()
+    tags = {tag.display_name: tag for tag in await service.public_definitions(kind=TagSemanticKind.SHOWCASE)}
+    source = tags["Survival"]
+    revision = await review.revise_community(
+        source.id, source.revision, CommunityTag("Survival friendly", "Practical in survival")
+    )
+    revision = await review.reassign_community(
+        source.id, revision, merge_into=None, choices={builds[0].id: [tags["Cheap"].id, tags["Easy"].id]}
+    )
+    [remaining] = await review.community_uses(source.id)
+    assert remaining.build_id == builds[1].id
+    assert remaining.definition_revision == source.revision
+    await review.reassign_community(source.id, revision, merge_into=None, choices={builds[1].id: []})
+    budget = tags["Budget"]
+    await review.reassign_community(budget.id, budget.revision, merge_into=tags["Cheap"].id, choices={})
+    [cheap] = await service.public_definitions(kind=TagSemanticKind.SHOWCASE, q="Budget")
+    assert cheap.build_count == 3
+    assert {use.inherited_from for use in await review.community_uses(cheap.id)} == {None, source.id, budget.id}

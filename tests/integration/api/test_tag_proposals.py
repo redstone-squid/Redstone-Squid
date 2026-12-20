@@ -12,6 +12,7 @@ from squid.api.v1.tags import router
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.actors import ActingContext, UserActor
+from squid.core.builds.application.tag_review import TagReview
 from squid.core.permissions.application.services import PermissionService
 from squid.core.tags.application import TagService
 from squid.core.tags.application.edits import (
@@ -66,6 +67,13 @@ async def test_tag_review_and_restriction_alias(
         open=lambda context: replace(
             application,
             tags=TagService(uow_factory=factory),
+            tag_review=TagReview(
+                factory,
+                TagService(uow_factory=factory),
+                edits(actor=context.effective),
+                permissions,
+                actor=context.effective,
+            ),
             edits=edits(actor=context.effective),
             permissions=permissions,
         )

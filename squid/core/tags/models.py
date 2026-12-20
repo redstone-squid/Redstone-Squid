@@ -438,7 +438,7 @@ class TagAssignment(AuditTimestampsMixin, Base, kw_only=True, init=False):
         created_by_account_id: int | None = None,
     ) -> None:
         self.definition = definition
-        self.definition_revision = definition.revision
+        self.definition_revision = vars(definition).get("revision")
         self.inherited_from = None
         self.value_type = definition.value_type
         self.value = value

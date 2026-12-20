@@ -3632,6 +3632,16 @@ export type PreviewRecord = {
 };
 
 /**
+ * PreviousMeaning
+ */
+export type PreviousMeaning = {
+    revision: number;
+    name: string;
+    description: string | null;
+    until: string;
+};
+
+/**
  * PrivacyNoticeDetail
  */
 export type PrivacyNoticeDetail = {
@@ -4075,7 +4085,7 @@ export type ReasonUse = 'request_changes' | 'reject' | 'take_down';
 export type ReassignmentRequest = {
     revision: number;
     merge_into?: number | null;
-    choices?: Array<number | Array<number>>;
+    choices?: Array<Replacement>;
 };
 
 /**
@@ -4603,6 +4613,14 @@ export type ReleaseRun = {
 export type RendererCapabilities = {
     controls: Array<'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links' | 'compatibility' | 'door_expansion' | 'build'>;
     capability_identifiers: Array<string>;
+};
+
+/**
+ * Replacement
+ */
+export type Replacement = {
+    build_id: number;
+    tags: Array<number>;
 };
 
 /**
@@ -5803,6 +5821,8 @@ export type TagPredicateInput = {
 export type TagProposalDetail = {
     id: number;
     revision: number;
+    description?: string | null;
+    previous_meanings?: Array<PreviousMeaning>;
     edition: 'Java' | 'Bedrock' | null;
     name: string;
     query_name: string | null;

@@ -368,6 +368,7 @@ function field(
     credits: "credit_list",
     compatibility: "compatibility",
     showcase_tags: "showcase_tag_list",
+    new_community_tags: "community_tag_list",
     links: "link_list",
     door_expansion: "door_expansion",
     build: "integer",

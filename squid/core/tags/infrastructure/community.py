@@ -10,7 +10,7 @@ from squid.core.builds.domain.tags import normalize_tag_name
 from squid.core.builds.models import Build
 from squid.core.errors import ConflictError
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
-from squid.core.tags.models import TagAlias, TagAssignment, TagDefinition
+from squid.core.tags.models import TagAlias, TagDefinition
 
 
 async def lock_community_names(session: AsyncSession) -> None:
@@ -37,7 +37,7 @@ async def matching_tag(session: AsyncSession, name: str) -> TagDefinition | None
     return next(iter(active), None)
 
 
-async def publish_community_tags(session: AsyncSession, build: Build, author: int | None) -> list[TagAssignment]:
+async def publish_community_tags(session: AsyncSession, build: Build, author: int | None) -> list[TagDefinition]:
     tags = CommunityTag.read(build.extra_info.get("new_community_tags", []))
     if not tags:
         return []
@@ -64,6 +64,6 @@ async def publish_community_tags(session: AsyncSession, build: Build, author: in
             msg = "This name is taken. Select the existing tag or choose a more specific name."
             raise ConflictError(msg)
         if definition.id not in assigned:
-            additions.append(TagAssignment(definition, created_by_account_id=author))
+            additions.append(definition)
             assigned.add(definition.id)
     return additions

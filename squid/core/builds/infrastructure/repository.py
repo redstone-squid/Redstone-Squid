@@ -205,11 +205,6 @@ class PostgresBuildRepository:
         await session.execute(
             select(func.pg_advisory_xact_lock_shared(func.hashtextextended("build compatibility", 0)))
         )
-        if build.submission_status == BuildStatus.APPROVED and build.extra_info.get("new_community_tags"):
-            author = session.info.get("build_editor") or build.submitter_account_id
-            build.tags.extend(await publish_community_tags(session, build, author))
-            build.extra_info = build.extra_info.copy()
-            build.extra_info.pop("new_community_tags")
         # ORM identity columns may still be None before flush.
         if build.id is None:  # pyright: ignore[reportUnnecessaryComparison]
             await self._insert(session, build)
@@ -515,7 +510,13 @@ class PostgresBuildRepository:
         missing definitions and definitions whose value type changed during editing.
         """
         assignments = list(build.tags)
-        sql_build.tags = []
+        added: list[TagDefinition] = []
+        author = session.info.get("build_editor") or build.submitter_account_id
+        if build.submission_status == BuildStatus.APPROVED and build.extra_info.get("new_community_tags"):
+            added = await publish_community_tags(session, build, author)
+            build.extra_info = build.extra_info.copy()
+            build.extra_info.pop("new_community_tags")
+        sql_build.tags = [TagAssignment(definition, created_by_account_id=author) for definition in added]
         if not assignments:
             return
 
@@ -708,9 +709,8 @@ class PostgresBuildRepository:
             msg = f"Failed to {operation} submission in the database."
             raise PersistenceError(msg, context={"build_id": build.id, "operation": operation})
         if status is BuildStatus.APPROVED:
-            for assignment in additions:
-                assignment.build_id = build.id
-                session.add(assignment)
+            for definition in additions:
+                build.tags.append(TagAssignment(definition, created_by_account_id=build.submitter_account_id))
             await session.execute(
                 update(BuildCredit)
                 .where(BuildCredit.build_id == build.id, BuildCredit.proposed_account_id.is_not(None))
