@@ -11,8 +11,8 @@
 
   /**
    * Open build reviews, one row each: the build, whether it is new or an edit, who submitted
-   * it, the votes so far, and whether the viewer has voted. Rows open the submission, where
-   * reviewers read the build in full and vote.
+   * it, the votes so far, whether staff must now decide it, and whether the viewer has voted.
+   * Rows open the submission, where reviewers read the build in full and vote.
    */
   let { votes, label }: { votes: ReviewVoteSummary[]; label: string } = $props();
 
@@ -40,6 +40,9 @@
             >{vote.kind === "build_edit" ? m.submissionEdit() : m.submissionNew()}</Badge
           >
           {#if vote.build}<Badge>{categoryLabel(vote.build.category)}</Badge>{/if}
+          {#if vote.awaits_staff}
+            <Badge tone="warning">{m.reviewAwaitsStaff()}</Badge>
+          {/if}
           {#if vote.own_selection}
             <Badge tone="success">{m.reviewVoted()}</Badge>
           {:else}

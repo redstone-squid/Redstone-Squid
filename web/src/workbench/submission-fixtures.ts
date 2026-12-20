@@ -55,6 +55,9 @@ function vote(overrides: Partial<VoteSessionDetail> = {}): VoteSessionDetail {
     result: "pending",
     pass_threshold: 3,
     fail_threshold: -3,
+    quorum: 5,
+    staff_review_at: null,
+    awaits_staff: false,
     build_id: 1,
     options: [
       { id: "up", label: null, choice: "up", multiplier: 1, position: 0 },
@@ -66,6 +69,7 @@ function vote(overrides: Partial<VoteSessionDetail> = {}): VoteSessionDetail {
       upvotes: 2,
       downvotes: 1,
       net: 1,
+      ballots: 3,
     },
     poll: null,
     own_selection: null,

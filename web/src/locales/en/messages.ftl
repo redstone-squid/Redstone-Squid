@@ -1483,6 +1483,7 @@ review-submitted-by = Submitted by { $name }
 review-tally = Score { NUMBER($score, signDisplay: "exceptZero") } · { NUMBER($up) } approve · { NUMBER($down) } reject
 review-voted = Voted
 review-not-voted = Not voted
+review-awaits-staff = Staff to decide
 review-unmatched = Unmatched post
 review-changed-fields = { $count ->
     [one] 1 changed field
@@ -1880,6 +1881,11 @@ submission-review-title = Review
 submission-score = Score
 submission-score-range = { NUMBER($score, signDisplay: "exceptZero") } · approved at { NUMBER($pass, signDisplay: "exceptZero") }, rejected at { NUMBER($fail) }
 submission-tally = { NUMBER($up) } approve · { NUMBER($down) } reject
+submission-quorum = { $missing ->
+    [one] Needs 1 more voter before the score can decide it.
+   *[other] Needs { NUMBER($missing) } more voters before the score can decide it.
+}
+submission-awaits-staff = The vote has not reached a decision in time, so staff will decide.
 submission-decide-approve = Approve submission
 submission-decide-reject = Reject submission
 submission-decide-edit-hint = Your decision closes the vote, whatever its score.

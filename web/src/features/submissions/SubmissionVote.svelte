@@ -84,6 +84,7 @@
         {@const pass = vote.pass_threshold ?? 1}
         {@const fail = vote.fail_threshold ?? -1}
         {@const net = vote.tallies.net}
+        {@const missing = (vote.quorum ?? 0) - vote.tallies.ballots}
         <Layout pattern="stack" gap="sm">
           <Progress
             kind="meter"
@@ -97,7 +98,13 @@
           <Text size="sm" tone="muted">
             {m.submissionTally({ up: vote.tallies.upvotes, down: vote.tallies.downvotes })}
           </Text>
+          {#if vote.status === "open" && missing > 0}
+            <Text size="sm" tone="muted">{m.submissionQuorum({ missing })}</Text>
+          {/if}
         </Layout>
+      {/if}
+      {#if vote?.awaits_staff}
+        <Notice tone="warning">{m.submissionAwaitsStaff()}</Notice>
       {/if}
       {#if vote?.viewer?.eligible === true}
         <form method="post">
