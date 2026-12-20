@@ -27,6 +27,7 @@ CREATE TABLE public.tag_definitions (
     opposite_names text[] DEFAULT '{}'::text[] NOT NULL,
     edition text,
     pattern_group text,
+    previous_meanings jsonb DEFAULT '[]'::jsonb NOT NULL,
     CONSTRAINT tag_definitions_authority_check CHECK ((authority = ANY (ARRAY['official'::text, 'user'::text]))),
     CONSTRAINT tag_definitions_edition_check CHECK ((edition = ANY (ARRAY['Java'::text, 'Bedrock'::text]))),
     CONSTRAINT tag_definitions_moderation_status_check CHECK ((moderation_status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'archived'::text]))),
