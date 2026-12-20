@@ -41,10 +41,8 @@ from squid.core.submissions.application.build_target import preview_build
 from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.application.reviews import SubmissionDetail
 from squid.core.tags.domain import TagModerationStatus
-from squid.core.tags.domain.official import Trait
 from squid.core.tags.infrastructure.loading import definition_display_options
 from squid.core.tags.models import TagAssignment, TagDefinition
-from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.errors import InvalidVersionError
 from squid.core.versions.models import Version
 
@@ -129,7 +127,9 @@ class PostgresPreviewReader:
                 elif subject.submission.kind == "edit":
                     changes = {k: v for k, v in subject.facts.items() if k not in {"credits", "showcase_tags"}}
                 if changes:
-                    build.apply_spec(state.edited(changes).spec)
+                    edited = state.edited(changes)
+                    build.apply_spec(edited.spec)
+                    build.record_eligible = edited.record_eligible
         if not isinstance(build, Entrance | Extender | Utility):
             return RecordPreview(revision, at, (), (), build.catalogue_name if build is not None else None)
         build.id = build_id
@@ -161,7 +161,7 @@ class PostgresPreviewReader:
         for assignment in build.tags:
             assignment.tag_id = assignment.definition.id
         name = build.catalogue_name
-        if any(OFFICIAL_TAGS.has(tag.definition.stable_key, Trait.EXCLUDED_FROM_RECORDS) for tag in build.tags):
+        if not build.record_eligible:
             return RecordPreview(revision, at, (), (), name)
         bedrock = frozenset(id for name, id in versions.items() if name.startswith("Bedrock "))
         missing = []
@@ -307,6 +307,7 @@ def _historical_build(history: dict[str, Any], definitions: dict[int, TagDefinit
         build = Utility()
     else:
         return None
+    build.record_eligible = common.get("record_eligible", True)
     build.width, build.height, build.depth = (common.get(key) for key in ("width", "height", "depth"))
     build.dimensions_approximate = common.get("dimensions_approximate", False)
     build.reported_volume = common.get("reported_volume")
@@ -334,6 +335,8 @@ def _historical_build(history: dict[str, Any], definitions: dict[int, TagDefinit
         )
         if tag.get("numeric_value") is not None:
             value = Decimal(tag["numeric_value"])
+        if "record_eligible" not in common and definition.stable_key == "shitpost":
+            build.record_eligible = False
         assignment = TagAssignment(definition, value)
         build.tags.append(assignment)
         if definition.semantic_kind == "pattern":

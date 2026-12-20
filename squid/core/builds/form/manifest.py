@@ -66,7 +66,8 @@ COMPLETION_DATE_REVISION = 22
 ITERATION_LINK_REVISION = 23
 """Edits name the build's earlier version and what changed since, from this revision."""
 ENTRANCE_OPENING_REVISION = 24
-CURRENT_SUBMISSION_SCHEMA_REVISION = ENTRANCE_OPENING_REVISION
+COMMUNITY_TAGS_REVISION = 25
+CURRENT_SUBMISSION_SCHEMA_REVISION = COMMUNITY_TAGS_REVISION
 _CHECKED_IN_REVISIONS = frozenset(range(2, CURRENT_SUBMISSION_SCHEMA_REVISION + 1))
 
 
@@ -521,6 +522,24 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
         ),
     )
     verification = (
+        *(
+            (
+                FormField(
+                    id="record_eligible",
+                    label=localize(tr(t"build-edit-record-eligible = Eligible for records")),
+                    help_text=localize(
+                        tr(
+                            t"build-edit-record-eligible-help = Clear this for joke builds. Staff review changes to eligibility."
+                        )
+                    ),
+                    control=ControlKind.BOOLEAN,
+                    value_kind=ValueKind.BOOLEAN,
+                    purposes=_EDIT_ONLY,
+                ),
+            )
+            if revision >= COMMUNITY_TAGS_REVISION
+            else ()
+        ),
         FormField(
             id="details_verified",
             label=localize(tr(t"build-edit-verify-details = I've verified all the build details")),

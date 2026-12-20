@@ -13,7 +13,7 @@ class BuildEditDecision(StrEnum):
 
 
 _MAINTAINER_DIRECT = frozenset({"display_name", "description", "showcase_tags", "details_verified"})
-_MODERATOR_ONLY = frozenset({"credits", "extra_info"})
+_MODERATOR_ONLY = frozenset({"credits", "extra_info", "record_eligible"})
 
 
 def decide_build_edit(

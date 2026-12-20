@@ -278,19 +278,11 @@ def _with_build_volume(candidate: Candidate, build: Build) -> Candidate:
 
 
 def _competes(model: type[Build]) -> ColumnElement[bool]:
-    """Match approved builds whose patterns all resolved, without a tag that excludes them from records."""
-    excluded = (
-        select(TagAssignment.build_id)
-        .join(TagDefinition, TagDefinition.id == TagAssignment.tag_id)
-        .where(
-            TagAssignment.build_id == model.id,
-            TagDefinition.stable_key.in_(OFFICIAL_TAGS.with_trait(Trait.EXCLUDED_FROM_RECORDS)),
-        )
-    )
+    """Only approved, eligible builds with resolved patterns compete."""
     return and_(
         model.submission_status == BuildStatus.APPROVED,
         model.extra_info["unknown_patterns"][0].is_(None),
-        ~excluded.exists(),
+        model.record_eligible,
     )
 
 

@@ -12,8 +12,7 @@ official tags as declarations. Title and record rules ask the declarations for t
 expansion kinds instead of hard-coded keys. Staff can add aliases but cannot archive official
 tags.
 
-The "Shitpost" showcase tag has the `excluded_from_records` trait: its builds are approved and
-listed but never become record candidates.
+Record eligibility belongs to the build. Descriptive tags never exclude it from records.
 
 ## Remaining: production's tags
 

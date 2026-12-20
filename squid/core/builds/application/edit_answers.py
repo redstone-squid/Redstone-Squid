@@ -28,7 +28,7 @@ from squid.core.builds.domain.spec import LINK_KINDS
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS, RestrictionField, normalize_tag_name
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, ChoiceOption, match_choice
 from squid.core.builds.form.binding import DETAIL_FIELDS, SPEC_FIELDS, answers_from_spec, spec_from_answers
-from squid.core.builds.form.manifest import UNOFFICIAL_TAG_EDIT_REVISION
+from squid.core.builds.form.manifest import COMMUNITY_TAGS_REVISION, UNOFFICIAL_TAG_EDIT_REVISION
 from squid.core.builds.models import Build
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.tags.domain import TagSemanticKind
@@ -78,6 +78,8 @@ class BuildAnswers:
         state = BuildState.of(build)
         answers = answers_from_spec(state.spec, revision=revision)
         answers["showcase_tags"] = [tag.to_json() for tag in state.showcase_tags]
+        if revision >= COMMUNITY_TAGS_REVISION:
+            answers["record_eligible"] = state.record_eligible
         if not state.verified:
             answers["details_verified"] = False
         unresolved = state.spec.unresolved
@@ -162,7 +164,14 @@ class BuildAnswers:
         verified = state.verified or (
             self.answers.get("details_verified") is False and after.get("details_verified") is True
         )
-        return BuildState(replace(spec, **fields), showcase_tags, verified)
+        eligible = (
+            after.get("record_eligible", state.record_eligible)
+            if changed(("record_eligible",))
+            else state.record_eligible
+        )
+        if not isinstance(eligible, bool):
+            raise ValidationError
+        return BuildState(replace(spec, **fields), showcase_tags, verified, eligible)
 
     def _unresolved(self, after: Mapping[str, JSONValue]) -> UnresolvedTags:
         """The unofficial names `after` keeps. A kept restriction stays in its restriction list."""

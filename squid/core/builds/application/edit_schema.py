@@ -70,6 +70,7 @@ class BuildChanges(_Changes):
 
     comment: str | None = Field(default=None, max_length=1000)
     """An optional public comment explaining this change."""
+    record_eligible: bool = Field(default=True, strict=True)
     details_verified: bool = Field(default=False, strict=True)
     """True marks automatically imported details as checked. False leaves the marker as it is."""
     display_name: str | None = None

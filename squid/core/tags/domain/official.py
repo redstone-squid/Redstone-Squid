@@ -35,7 +35,6 @@ class Trait(StrEnum):
     """Makes a door a trapdoor; an explicit trapdoor placement replaces the tag in titles."""
     TILEABLE = "tileable"
     """Rules out inferring that a parameterized door is expandable."""
-    EXCLUDED_FROM_RECORDS = "excluded_from_records"
     """The build can be approved and listed, but never competes for a record."""
 
 

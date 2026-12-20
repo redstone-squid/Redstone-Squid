@@ -38,6 +38,7 @@ class BuildState:
     spec: BuildSpec
     showcase_tags: tuple[ShowcaseTag, ...] = ()
     verified: bool = True
+    record_eligible: bool = True
 
     @classmethod
     def of(cls, build: Build) -> Self:
@@ -49,12 +50,14 @@ class BuildState:
                 if assignment.definition.semantic_kind is TagSemanticKind.SHOWCASE
             ),
             not build.ai_generated,
+            build.record_eligible,
         )
 
     def document(self) -> dict[str, JSONValue]:
         return self.spec.to_json() | {
             "showcase_tags": [tag.to_json() for tag in self.showcase_tags],
             "details_verified": self.verified,
+            "record_eligible": self.record_eligible,
         }
 
     def values(self) -> EditValues:
@@ -75,6 +78,10 @@ class BuildState:
         unknown = sorted(changes.keys() - document.keys())
         if unknown or changes.get("category", document["category"]) != document["category"]:
             message = "Unknown or uneditable build fields: {fields}".format(fields=", ".join(unknown or ["category"]))
+            raise ValidationError(message)
+        eligible = changes.get("record_eligible", self.record_eligible)
+        if not isinstance(eligible, bool):
+            message = "record_eligible must be true or false."
             raise ValidationError(message)
         verified = changes.get("details_verified", self.verified)
         if not isinstance(verified, bool):
@@ -123,7 +130,7 @@ class BuildState:
                 ),
             )
         showcase_tags = read_showcase_tags(merged["showcase_tags"])
-        return type(self)(spec, showcase_tags, self.verified or verified)
+        return type(self)(spec, showcase_tags, self.verified or verified, eligible)
 
     def diff(self, other: BuildState) -> dict[str, JSONValue]:
         """The edit document that turns this state into `other`.

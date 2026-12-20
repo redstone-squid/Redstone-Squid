@@ -436,6 +436,7 @@ class BuildService:
         """
         showcase_tags = BuildState.of(build).showcase_tags
         build.apply_spec(state.spec)
+        build.record_eligible = state.record_eligible
         if state.verified:
             build.ai_generated = False
         if state.showcase_tags != showcase_tags:
