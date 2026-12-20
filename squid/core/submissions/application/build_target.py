@@ -19,7 +19,7 @@ from squid.core.builds.domain.tags import IMPLICIT_RESTRICTION_KEYS, RESTRICTION
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.form import COMPATIBILITY_ATTESTATION_REVISION
 from squid.core.builds.form.binding import spec_from_answers
-from squid.core.builds.form.manifest import RELEASE_CLAIMS_REVISION
+from squid.core.builds.form.manifest import COMMUNITY_TAGS_REVISION, RELEASE_CLAIMS_REVISION
 from squid.core.builds.models import Build
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
 from squid.core.submissions.domain.finalization import (
@@ -178,6 +178,13 @@ class SubmissionBuildPreparation:
             "restrictions": (submission.tags.restriction_keys, TagSemanticKind.RESTRICTION),
             "showcase_tags": (tuple(tag.key for tag in submission.tags.showcase_tags), TagSemanticKind.SHOWCASE),
         }
+        if submission.schema_revision >= COMMUNITY_TAGS_REVISION:
+            requested.pop("showcase_tags")
+            for field, measured in (("community_tags", False), ("measurements", True)):
+                requested[field] = (
+                    tuple(tag.key for tag in submission.tags.showcase_tags if (tag.value is not None) == measured),
+                    TagSemanticKind.SHOWCASE,
+                )
         requested["patterns"] = (submission.tags.pattern_keys, TagSemanticKind.PATTERN)
 
         issues: list[SubmissionAttentionIssue] = []
@@ -217,7 +224,8 @@ class SubmissionBuildPreparation:
                     )
                 )
             except ValidationError:
-                issues.append(SubmissionAttentionIssue("showcase_tags", SubmissionAttentionReason.WRONG_TYPE))
+                field = "measurements" if submission.schema_revision >= COMMUNITY_TAGS_REVISION else "showcase_tags"
+                issues.append(SubmissionAttentionIssue(field, SubmissionAttentionReason.WRONG_TYPE))
         if submission.spec.display_name is not None and len(submission.spec.display_name) > 120:
             issues.append(SubmissionAttentionIssue("display_name", SubmissionAttentionReason.TOO_LONG))
         if issues:

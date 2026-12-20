@@ -200,6 +200,11 @@ def _tags_issues(
             values = [key for key in keys if isinstance(key, str)]
             if len(values) != len(set(values)) or any(_STABLE_KEY.fullmatch(item) is None for item in values):
                 issues.append(SubmissionAttentionIssue(field_id, SubmissionAttentionReason.UNKNOWN_OPTION))
+    measurements = answers.get("measurements")
+    if isinstance(measurements, list) and any(
+        isinstance(item, dict) and item.get("value") is None for item in measurements
+    ):
+        issues.append(SubmissionAttentionIssue("measurements", SubmissionAttentionReason.REQUIRED))
     return tuple(issues)
 
 

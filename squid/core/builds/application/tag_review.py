@@ -231,6 +231,8 @@ class TagReview:
         await self._edits.execute(command)
         tag = await self._tags.public_definition(tag_id)
         assert tag is not None
+        if tag.value_type != TagValueType.NONE:
+            return MappingResult((), ())
         return await self._edit_holders(
             "showcase",
             tag.display_name,
@@ -253,6 +255,7 @@ class TagReview:
         if (
             tag is None
             or tag.semantic_kind is not _KINDS[kind]
+            or (kind == "showcase" and tag.value_type != TagValueType.NONE)
             or (kind != "showcase" and tag.authority is not TagAuthority.OFFICIAL)
         ):
             raise ValidationError(tr(t"builds-unofficial-tag-invalid = Choose an approved tag of the same kind."))
