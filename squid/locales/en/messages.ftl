@@ -1053,7 +1053,7 @@ bot-submission-search-view-retry = Retry
 
 bot-submission-search-view-search-results = Search results
 
-bot-submission-search-view-showcase-tag = Showcase tag
+bot-submission-search-view-showcase-tag = Community tag
 
 bot-submission-search-view-status =
     { "*" }*Status**
@@ -1158,9 +1158,9 @@ bot-tags-view-proposal-row = **{ $name }** · { $proposed }
 
 bot-tags-view-proposals = Proposals
 
-bot-tags-view-propose-showcase-tag = Propose showcase tag
+bot-tags-view-propose-showcase-tag = Request measurement
 
-bot-tags-view-propose-tag = Propose tag
+bot-tags-view-propose-tag = Request measurement
 
 bot-tags-view-proposed = Proposed { $when }
 
@@ -1190,9 +1190,9 @@ bot-tags-view-search = Search
 
 bot-tags-view-show-builds = Show builds
 
-bot-tags-view-showcase = Showcase
+bot-tags-view-showcase = Community tags
 
-bot-tags-view-tag-is-awaiting-staff-approval = Tag #{ $tag_id } is awaiting staff approval.
+bot-tags-view-tag-is-awaiting-staff-approval = Measurement #{ $tag_id } is awaiting staff approval.
 
 bot-tags-view-unofficial = Unmatched names
 
@@ -1203,7 +1203,7 @@ bot-tags-view-unofficial-help = Map this name to an official tag to give its { $
 bot-tags-view-unofficial-row = **{ $name }** · { $kind ->
         [restriction] Restriction
         [pattern] Pattern
-       *[showcase] Showcase tag
+       *[showcase] Community tag
     } · { $count ->
         [one] 1 build
        *[other] { $count } builds
@@ -1547,6 +1547,8 @@ build-category-visible-closing-ticks = Visible closing time (game ticks)
 
 build-category-visible-opening-ticks = Visible opening time (game ticks)
 
+build-community-tags = Community tags
+
 build-compatibility-fails = Does not work
 
 build-compatibility-works = Works
@@ -1665,6 +1667,10 @@ build-edit-include-exclude = Include or exclude
 
 build-edit-last-release = Ending release (for a closed range)
 
+build-edit-record-eligible = Eligible for records
+
+build-edit-record-eligible-help = Clear this for joke builds. Staff review changes to eligibility.
+
 build-edit-release-between = Between releases
 
 build-edit-release-exact = Exact release
@@ -1734,6 +1740,10 @@ build-input-time-unit = Add a unit: gt for game ticks, rt for redstone ticks, or
 build-lineage-action = Iterations
 
 build-list-empty = No builds are available.
+
+build-measurements = Measurements
+
+build-new-community-tags = Create community tags
 
 build-post-creators = Creators
 
@@ -2504,6 +2514,16 @@ command-tags-help = Browse, propose, and moderate build tags
 command-tags-name = tags
 
 command-vote-to-delete-name = Vote to Delete
+
+community-clarify = Edit definition
+
+community-create = Create tag
+
+community-name = Tag name
+
+community-remove = Remove tag
+
+community-usage = When should this tag be used?
 
 compare-no-target = Open a build's records first, then compare it with another build.
 
@@ -5874,9 +5894,9 @@ tags-expects-true-false = { $display_name } expects true or false.
 
 tags-history-alias = Add restriction alias
 
-tags-history-proposal = Propose showcase tag
+tags-history-proposal = Request measurement
 
-tags-link-account-instructions = Link and consent an account in { $account } before proposing tags.
+tags-link-account-instructions = Link and consent an account in { $account } before requesting measurements.
 
 tags-names-start-letter = query names must start with a letter and contain only lowercase letters, digits, or underscores
 
@@ -5892,7 +5912,7 @@ tags-tag-not-found-title = Tag not found
 
 tags-workspace-heading = Tags
 
-tags-workspace-help = Restrictions and patterns are official. Members propose showcase tags. To tag your build, open it and choose **Edit**.
+tags-workspace-help = Restrictions and patterns are official. Community tags describe a build. To add or create tags, open a build and choose **Edit**.
 
 ui-chrome-approve = Approve
 
@@ -6262,7 +6282,7 @@ vocabulary-search-field-description-status = The build's review status.
 
 vocabulary-search-field-description-subtitle = Words in the line shown under the title.
 
-vocabulary-search-field-description-tag = A showcase tag on the build.
+vocabulary-search-field-description-tag = A community tag on the build.
 
 vocabulary-search-field-description-tied = The ID of a build that shares the record.
 

@@ -178,7 +178,7 @@ SEARCH_FIELD_DESCRIPTIONS: Mapping[str, Text] = {
     "name": tr(t"vocabulary-search-field-description-name = Words in the build's own name."),
     "subtitle": tr(t"vocabulary-search-field-description-subtitle = Words in the line shown under the title."),
     "description": tr(t"vocabulary-search-field-description-description = Words in the build's description."),
-    "tag": tr(t"vocabulary-search-field-description-tag = A showcase tag on the build."),
+    "tag": tr(t"vocabulary-search-field-description-tag = A community tag on the build."),
     "restriction": tr(
         t"vocabulary-search-field-description-restriction = A component or design restriction the build follows."
     ),

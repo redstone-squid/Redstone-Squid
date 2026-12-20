@@ -19,6 +19,7 @@ from squid.bot.ui import tr
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.actors import Actor
 from squid.core.builds.application.tag_review import UnofficialKind, UnofficialName
+from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.errors import AliasAlreadyAddedError
 from squid.core.permissions.domain.catalogue import (
     RESTRICTION_ALIAS_CREATE,
@@ -188,8 +189,8 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         return ScreenFrame(
             title=tr(t"tags-workspace-heading = Tags"),
             intro=md_tr(
-                t"tags-workspace-help = Restrictions and patterns are official. Members propose showcase tags. "
-                t"To tag your build, open it and choose **Edit**."
+                t"tags-workspace-help = Restrictions and patterns are official. Community tags describe a build. "
+                t"To add or create tags, open a build and choose **Edit**."
             ),
             body=self._tabs.get("tags"),
             interrupt=self.confirmation.pending,
@@ -198,7 +199,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         )
 
     def _propose_control(self) -> ui.semantic.Action[_Context] | ui.semantic.FormTrigger[_Context]:
-        label = tr(t"bot-tags-view-propose-tag = Propose tag")
+        label = tr(t"bot-tags-view-propose-tag = Request measurement")
         if self._actor_account_id is None:
             return ui.action(label, self._explain_account, key="propose")
         return ui.form_trigger(label, _ProposalForm().spec(), key="propose", on_submit=self._propose)
@@ -206,7 +207,9 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
     async def _explain_account(self, event: PressEvent[RedstoneSquid]) -> None:
         account = self.mention("account")
         await event.notice(
-            tr(t"tags-link-account-instructions = Link and consent an account in {account} before proposing tags.")
+            tr(
+                t"tags-link-account-instructions = Link and consent an account in {account} before requesting measurements."
+            )
         )
 
     def _tag_detail(self, tag: TagDefinition) -> tuple[_Node, ...]:
@@ -252,6 +255,37 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
                     ),
                     key="tag-alias",
                     on_submit=partial(self._add_alias, tag),
+                ),
+                tag.is_community
+                and self._actor_account_id is not None
+                and (tag.created_by_account_id == self._actor_account_id or TAG_PROPOSAL_APPROVE in self.grants)
+                and ui.form_trigger(
+                    tr(t"community-clarify = Edit definition"),
+                    ui.forms.FormSpec[_Context](
+                        tag.display_name[:45],
+                        (
+                            *(
+                                (
+                                    ui.forms.TextField(
+                                        key="name",
+                                        label=tr(t"community-name = Tag name"),
+                                        default=tag.display_name,
+                                        maximum=80,
+                                    ),
+                                )
+                                if TAG_PROPOSAL_APPROVE in self.grants
+                                else ()
+                            ),
+                            ui.forms.TextField(
+                                key="description",
+                                label=tr(t"community-usage = When should this tag be used?"),
+                                default=tag.description or "",
+                                maximum=300,
+                            ),
+                        ),
+                    ),
+                    key="tag-meaning",
+                    on_submit=partial(self._revise, tag),
                 ),
                 can_archive and self._moderation_action(tag, "archive"),
                 key="tag-actions",
@@ -373,6 +407,14 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             return
         await event.notice(tr(t"bot-tags-view-restriction-alias-added = Restriction alias added."))
 
+    async def _revise[ContextT](self, tag: TagDefinition, event: ui.SubmitEvent[ContextT]) -> None:
+        change = CommunityTag(
+            " ".join(str(event.values.get("name") or tag.display_name).split()),
+            str(event.values["description"]).strip(),
+        )
+        await (await self.edits.application()).tag_review.revise_community(tag.id, tag.revision, change)
+        await self._refresh()
+
     async def _propose[ContextT](self, event: ui.SubmitEvent[ContextT]) -> None:
         account_id = self._actor_account_id
         if account_id is None:
@@ -391,11 +433,11 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             ProposalValues(
                 display_name=name, value_type=value_type, edition=form.edition, query_name=query_name
             ).edit_values(),
-            tr(t"tags-history-proposal = Propose showcase tag"),
+            tr(t"tags-history-proposal = Request measurement"),
         )
         await event.notice(
             md_tr(
-                t"bot-tags-view-tag-is-awaiting-staff-approval = Tag #{tag_id!s} is awaiting staff approval.",
+                t"bot-tags-view-tag-is-awaiting-staff-approval = Measurement #{tag_id!s} is awaiting staff approval.",
             )
         )
 
@@ -462,7 +504,7 @@ _UNOFFICIAL_SOURCES: dict[UnofficialKind, str] = {
 _KINDS = {
     TagSemanticKind.RESTRICTION: tr(t"bot-tags-view-restrictions = Restrictions"),
     TagSemanticKind.PATTERN: tr(t"bot-tags-view-patterns = Patterns"),
-    TagSemanticKind.SHOWCASE: tr(t"bot-tags-view-showcase = Showcase"),
+    TagSemanticKind.SHOWCASE: tr(t"bot-tags-view-showcase = Community tags"),
 }
 _GROUPS: dict[str, Text] = {**RESTRICTION_TYPES, **{str(group): label for group, label in PATTERN_GROUPS.items()}}
 _OTHER = "other"
@@ -475,11 +517,17 @@ _VALUE_TYPES = {
 
 def _group_key(tag: TagDefinition) -> str:
     """The rules group a tag is listed under, or `_OTHER` for showcase tags and ungrouped ones."""
+    if tag.semantic_kind == TagSemanticKind.SHOWCASE:
+        return "measurements" if tag.value_type != TagValueType.NONE else "labels"
     group = tag.pattern_group or tag.restriction_type
     return str(group) if group is not None and group in _GROUPS else _OTHER
 
 
 def _group_label(group: str) -> Text:
+    if group == "measurements":
+        return tr(t"build-measurements = Measurements")
+    if group == "labels":
+        return tr(t"build-community-tags = Community tags")
     return _GROUPS.get(group) or tr(t"bot-tags-view-group-other = Other")
 
 
@@ -516,7 +564,7 @@ def _unofficial_summary(item: UnofficialName) -> Text:
         bot-tags-view-unofficial-row = **{name}** · {{ {kind} ->
             [restriction] Restriction
             [pattern] Pattern
-           *[showcase] Showcase tag
+           *[showcase] Community tag
         }} · {{ {count} ->
             [one] 1 build
            *[other] {count} builds
@@ -534,13 +582,17 @@ def _action_label(action: _Moderation) -> ui.TextLike:
 
 
 class _ProposalForm(ui.forms.Form[Request[Any, Any]]):
-    title = tr(t"bot-tags-view-propose-showcase-tag = Propose showcase tag")
+    title = tr(t"bot-tags-view-propose-showcase-tag = Request measurement")
 
     name = ui.forms.TextField(label=tr(t"bot-tags-view-display-name = Display name"), maximum=80)
     value_type = ui.forms.ChoiceField(
         label=tr(t"bot-tags-view-value-type = Value type"),
-        default=TagValueType.NONE,
-        options=tuple(ui.forms.ChoiceOption(kind.value, kind.value.title(), kind) for kind in TagValueType),
+        default=TagValueType.NUMERIC,
+        options=tuple(
+            ui.forms.ChoiceOption(kind.value, kind.value.title(), kind)
+            for kind in TagValueType
+            if kind != TagValueType.NONE
+        ),
     )
     edition = ui.forms.ChoiceField[Edition | None, Literal[False]](
         required=False,

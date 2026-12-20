@@ -29,6 +29,7 @@ from squid.bot.submission.ui.showcase_tags import ShowcaseTagEditor, read_answer
 from squid.bot.submission.ui.volume import VolumeScreen
 from squid.core.builds.application.input import parse_build_ticks
 from squid.core.builds.domain import MediaLink, ShowcaseTag
+from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.credits import read_credits
 from squid.core.builds.domain.release_claims import BuildCompatibility
@@ -251,6 +252,44 @@ class SectionEditorScreen(Screen[None]):
                 ):
                     continue
                 children.extend(self._picker(section_answers, field, self.showcase_tags.get(field.id)))
+            elif field.value_kind is ValueKind.COMMUNITY_TAG_LIST:
+                tags = CommunityTag.read(answers.get(field.id, []))
+                for index, tag in enumerate(tags):
+                    children.append(
+                        ui.cluster(
+                            ui.paragraph(md(t"**{tag.name}** · {tag.description}")),
+                            ui.action_row(
+                                ui.action(
+                                    tr(t"community-remove = Remove tag"),
+                                    partial(self._remove_tag, tags, index, ws.revision),
+                                    key=f"remove-tag-{index}",
+                                )
+                            ),
+                        ).unbreakable()
+                    )
+                if len(tags) < 5:
+                    children.append(
+                        ui.action_row(
+                            ui.form_trigger(
+                                tr(t"community-create = Create tag"),
+                                ui.forms.FormSpec[Request](
+                                    field.label,
+                                    (
+                                        ui.forms.TextField(
+                                            key="name", label=tr(t"community-name = Tag name"), maximum=80
+                                        ),
+                                        ui.forms.TextField(
+                                            key="description",
+                                            label=tr(t"community-usage = When should this tag be used?"),
+                                            maximum=300,
+                                        ),
+                                    ),
+                                ),
+                                key="create-tag",
+                                on_submit=partial(self._create_tag, tags, ws.revision),
+                            )
+                        )
+                    )
             elif field.value_kind is ValueKind.CREDIT_LIST:
                 credited = not is_empty(answers.get(field.id))
                 children.append(ui.paragraph(md(t"**{field.label}**") if credited else section_answers.line(field)))
@@ -349,7 +388,18 @@ class SectionEditorScreen(Screen[None]):
             *header,
             *([controls] if searchable else []),
             ui.choices(
-                *(ui.choice(option.label[:100], key=option.value, description=option.edition) for option in options),
+                *(
+                    ui.choice(
+                        option.label[:100],
+                        key=option.value,
+                        description=(
+                            f"{option.build_count} · {option.description or option.label}"[:100]
+                            if option.build_count is not None
+                            else option.edition
+                        ),
+                    )
+                    for option in options
+                ),
                 on_change=partial(self._select_value, field.id),
                 selection=tuple(selected),
                 key=f"pick_{field.id}",
@@ -370,6 +420,20 @@ class SectionEditorScreen(Screen[None]):
             for option in self.workspace.option_sets.get(field.option_source or "", ())
             if editions.allows(option.edition) or option.value in selected
             if not query or query in option.label.casefold() or query in option.value.casefold()
+        )
+
+    async def _create_tag(self, tags: tuple[CommunityTag, ...], revision: int, event: SubmitEvent) -> None:
+        values: list[JSONValue] = [tag.document() for tag in tags]
+        values.append(
+            {"name": str(event.values["name"]).strip(), "description": str(event.values["description"]).strip()}
+        )
+        await self.workspace.save_values(event.transaction, {"new_community_tags": values}, base_revision=revision)
+
+    async def _remove_tag(self, tags: tuple[CommunityTag, ...], index: int, revision: int, event: PressEvent) -> None:
+        await self.workspace.save_values(
+            event.transaction,
+            {"new_community_tags": [tag.document() for i, tag in enumerate(tags) if i != index]},
+            base_revision=revision,
         )
 
     async def _remove_server(self, event: PressEvent) -> None:
@@ -550,6 +614,8 @@ def _value_text(ws: AnswerWorkspace, field: FormField, value: JSONValue) -> Text
     if field.value_kind is ValueKind.SHOWCASE_TAG_LIST:
         options = {option.value: option for option in ws.option_sets.get(field.option_source or "", ())}
         return tags_text(read_answer(value), options)
+    if field.value_kind is ValueKind.COMMUNITY_TAG_LIST:
+        return md(t"{', '.join(tag.name for tag in CommunityTag.read(value))}")
     if field.value_kind is ValueKind.LINK_LIST:
         return md(t"{', '.join(link.url for link in _links(value))}")
     if isinstance(value, list):
@@ -754,7 +820,8 @@ def modal_chunks(section: FormSection) -> tuple[FormSection, ...]:
     typed = tuple(
         field
         for field in section.fields
-        if field.option_source is None and field.value_kind not in {ValueKind.CREDIT_LIST, ValueKind.DOOR_EXPANSION}
+        if field.option_source is None
+        and field.value_kind not in {ValueKind.CREDIT_LIST, ValueKind.COMMUNITY_TAG_LIST, ValueKind.DOOR_EXPANSION}
     )
     # Even groups keep related fields together, such as three opening and three closing timings.
     if not typed:

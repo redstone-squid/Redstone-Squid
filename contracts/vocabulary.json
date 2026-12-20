@@ -136,7 +136,7 @@
       "name": "Words in the build's own name.",
       "subtitle": "Words in the line shown under the title.",
       "description": "Words in the build's description.",
-      "tag": "A showcase tag on the build.",
+      "tag": "A community tag on the build.",
       "restriction": "A component or design restriction the build follows.",
       "type": "The build's type, such as flush or seamless.",
       "pattern": "The door's opening pattern.",

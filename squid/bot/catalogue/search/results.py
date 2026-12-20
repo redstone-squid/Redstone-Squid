@@ -514,7 +514,7 @@ def _metadata_label(kind: str) -> ui.TextLike:
         case "pattern":
             return tr(t"bot-submission-search-view-pattern = Pattern")
         case "showcase":
-            return tr(t"bot-submission-search-view-showcase-tag = Showcase tag")
+            return tr(t"bot-submission-search-view-showcase-tag = Community tag")
         case "creator":
             return tr(t"bot-submission-search-view-creator = Creator")
         case "version":
