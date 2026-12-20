@@ -24,6 +24,7 @@ from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.edits import BUILD_EDIT, build_target
 from squid.core.builds.application.queries import BuildReader
 from squid.core.builds.domain import ShowcaseTag
+from squid.core.builds.domain.community import CommunityTag, TagUse
 from squid.core.builds.domain.tags import normalize_tag_name
 from squid.core.builds.errors import AliasAlreadyAddedError
 from squid.core.edits.application import EditRunner
@@ -32,7 +33,12 @@ from squid.core.errors import ConflictError, ValidationError
 from squid.core.i18n import tr
 from squid.core.pagination import Page, PageSelector, offset_page
 from squid.core.permissions.application import PermissionService
-from squid.core.permissions.domain.catalogue import TAG_PROPOSAL_APPROVE, TAG_PROPOSAL_LIST, TAG_PROPOSAL_REJECT
+from squid.core.permissions.domain.catalogue import (
+    TAG_PROPOSAL_APPROVE,
+    TAG_PROPOSAL_ARCHIVE,
+    TAG_PROPOSAL_LIST,
+    TAG_PROPOSAL_REJECT,
+)
 from squid.core.tags.application.edits import (
     ALIAS_EDIT,
     MODERATION_EDIT,
@@ -45,7 +51,7 @@ from squid.core.tags.application.edits import (
 from squid.core.tags.application.services import TagProposal, TagService
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
-from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
+from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 type UnofficialKind = Literal["restriction", "pattern", "showcase"]
 
@@ -98,7 +104,19 @@ class UnofficialTagQueries(Protocol):
     async def approved_tag(self, stable_key: str) -> TagDefinition | None: ...
 
 
-class TagReviewUnitOfWork(ReadUnitOfWork, Protocol):
+class CommunityRepository(Protocol):
+    async def community_for_update(self, tag_id: int, revision: int) -> TagDefinition: ...
+    async def revise_community(self, tag: TagDefinition, change: CommunityTag) -> None: ...
+    async def community_uses(self, tag_id: int) -> list[TagUse]: ...
+    async def reassign_community(
+        self, source: TagDefinition, actor: int, *, merge_into: int | None, choices: dict[int, list[int]]
+    ) -> int: ...
+
+
+class TagReviewUnitOfWork(UnitOfWork, Protocol):
+    @property
+    def tags(self) -> CommunityRepository: ...
+
     @property
     def build_queries(self) -> UnofficialTagQueries: ...
 
@@ -123,6 +141,35 @@ class TagReview:
         self._edits = edits
         self._permissions = permissions
         self._actor = actor
+
+    async def revise_community(self, tag_id: int, revision: int, change: CommunityTag) -> int:
+        actor = self._actor.require_account_id()
+        async with self._factory() as uow:
+            tag = await uow.tags.community_for_update(tag_id, revision)
+            if tag.created_by_account_id != actor or tag.display_name != change.name:
+                await self._permissions.require(self._actor, TAG_PROPOSAL_APPROVE)
+            await uow.tags.revise_community(tag, change)
+            result = tag.revision
+            await uow.commit()
+            return result
+
+    async def community_uses(self, tag_id: int) -> list[TagUse]:
+        await self._permissions.require(self._actor, TAG_PROPOSAL_LIST)
+        async with self._factory() as uow:
+            return await uow.tags.community_uses(tag_id)
+
+    async def reassign_community(
+        self, tag_id: int, revision: int, *, merge_into: int | None, choices: dict[int, list[int]]
+    ) -> int:
+        await self._permissions.require(self._actor, TAG_PROPOSAL_ARCHIVE)
+        async with self._factory() as uow:
+            source = await uow.tags.community_for_update(tag_id, revision)
+            await uow.tags.reassign_community(
+                source, self._actor.require_account_id(), merge_into=merge_into, choices=choices
+            )
+            revision = source.revision
+            await uow.commit()
+            return revision
 
     async def page(self, selector: PageSelector, page_size: int) -> Page[ReviewedName]:
         """Page the names waiting on staff, most builds first, then proposals no build names yet."""

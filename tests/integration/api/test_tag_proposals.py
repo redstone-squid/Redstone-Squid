@@ -71,8 +71,10 @@ async def test_tag_review_and_restriction_alias(
         )
     )
     async with httpx.AsyncClient(transport=asgi_transport(app), base_url="http://test") as client:
-        first = await client.post("/tags/proposals", json={"name": "First", "edition": "Bedrock"})
-        second = await client.post("/tags/proposals", json={"name": "Second"})
+        first = await client.post(
+            "/tags/proposals", json={"name": "First", "edition": "Bedrock", "value_type": "numeric"}
+        )
+        second = await client.post("/tags/proposals", json={"name": "Second", "value_type": "text"})
         assert first.status_code == second.status_code == 201
         item, other = first.json(), second.json()
         queue = await client.get("/tags/proposals", params={"page_size": 1})

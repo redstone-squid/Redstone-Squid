@@ -1,7 +1,7 @@
 """Showcase tag proposals, the review of tag names builds hold, and restriction alias edits."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from litestar import get, post
@@ -19,6 +19,7 @@ from squid.api.private_responses import private_response
 from squid.api.security import requires
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.application.tag_review import MappingResult, ReviewedName, UnofficialKind
+from squid.core.builds.domain.community import CommunityTag, TagUse
 from squid.core.builds.history import HistoryActor
 from squid.core.edits.domain import EditCommand, Revision
 from squid.core.pagination import ChronologicalSort
@@ -48,7 +49,7 @@ from squid.core.versions.domain import Edition
 class TagProposalRequest(BaseModel):
     edition: Edition | None = None
     name: str
-    value_type: TagValueType = TagValueType.NONE
+    value_type: Literal["numeric", "boolean", "text"]
     query_name: str | None = None
 
 
@@ -262,10 +263,12 @@ async def create_proposal(
     caller: CurrentCaller,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> TagEditResponse:
-    """Propose a showcase tag for staff review."""
+    """Request a structured measurement for staff review."""
     caller.require_account_id()
     name, query = normalize_proposal(data.name, data.query_name)
-    values = ProposalValues(display_name=name, value_type=data.value_type, edition=data.edition, query_name=query)
+    values = ProposalValues(
+        display_name=name, value_type=TagValueType(data.value_type), edition=data.edition, query_name=query
+    )
     identity = await application.tags.reserve_identity()
     result = await application.edits.execute(
         EditCommand(PROPOSAL_EDIT, (Revision(tag_target(identity), 0),), values.edit_values())
@@ -367,3 +370,71 @@ async def add_alias(
         )
     )
     return TagEditResponse(id=tag_id, revision=result.outcome.revisions[0].value)
+
+
+class DefinitionRequest(TagRevisionRequest):
+    name: str
+    description: str
+
+
+class ReassignmentRequest(TagRevisionRequest):
+    merge_into: int | None = None
+    choices: dict[int, list[int]] = Field(default_factory=dict, max_length=100)
+
+
+@post(
+    "/{tag_id:int}/definition",
+    operation_id="community_tag_revise",
+    security=[WEB_WRITE, DEVICE],
+    opt=contract(cli=transport_only()),
+    responses=responses(400, 401, 403, 404, 409, 422),
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+)
+async def revise_community(
+    tag_id: FromPath[int],
+    data: JSONBody[DefinitionRequest],
+    application: Application,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+) -> TagEditResponse:
+    """Creators can clarify their definitions. Staff can also rename tags."""
+    caller.require_account_id()
+    change = CommunityTag(" ".join(data.name.split()), data.description.strip())
+    revision = await application.tag_review.revise_community(tag_id, data.revision, change)
+    return TagEditResponse(id=tag_id, revision=revision)
+
+
+@get(
+    "/{tag_id:int}/uses",
+    operation_id="community_tag_uses",
+    security=[WEB, DEVICE],
+    opt=contract(cli=transport_only(), scopes=(TAG_PROPOSAL_LIST.name,)),
+    guards=[requires(TAG_PROPOSAL_LIST)],
+    responses=responses(401, 403, 422),
+    response_headers={"Cache-Control": "private, no-store"},
+)
+async def community_uses(tag_id: FromPath[int], application: Application, caller: CurrentCaller) -> list[TagUse]:
+    """List assignments remaining to classify, including their provenance."""
+    caller.require_account_id()
+    return await application.tag_review.community_uses(tag_id)
+
+
+@_review_route("reassign", TAG_PROPOSAL_ARCHIVE)
+async def reassign_community(
+    tag_id: FromQuery[int],
+    data: JSONBody[ReassignmentRequest],
+    application: Application,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+) -> TagEditResponse:
+    """Merge into one tag or freeze and replace selected builds' assignments.
+
+    Each choice maps a build ID to zero or more replacement tag IDs. Omit a build to defer it.
+    """
+    caller.require_account_id()
+    return TagEditResponse(
+        id=tag_id,
+        revision=await application.tag_review.reassign_community(
+            tag_id, data.revision, merge_into=data.merge_into, choices=data.choices
+        ),
+    )

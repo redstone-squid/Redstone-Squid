@@ -36,3 +36,11 @@ class CommunityTag:
             msg = "Each new community tag needs a distinct name."
             raise ValidationError(msg)
         return tuple(tags)
+
+
+@dataclass(frozen=True, slots=True)
+class TagUse:
+    build_id: int
+    definition_revision: int | None
+    inherited_from: int | None
+    added_at: str

@@ -4,17 +4,24 @@ from collections.abc import Callable, Sequence
 from typing import override
 
 from sqlalchemy import Select, exists, func, or_, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload, with_expression
 from whenever import Instant
 
 from squid.core.accounts.infrastructure.names import history_actors
+from squid.core.builds.domain.community import CommunityTag, TagUse
 from squid.core.builds.domain.models import BuildStatus
+from squid.core.builds.domain.tags import normalize_tag_name
+from squid.core.builds.history import BuildEditContext
+from squid.core.builds.infrastructure.edit_scope import build_edit_scope
 from squid.core.builds.models import Build
 from squid.core.edits.domain import Revision
 from squid.core.edits.revisions import flush_revision
+from squid.core.errors import ConflictError, NotFoundError
 from squid.core.tags.application import TagDefinitionRepository, TagProposal
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
+from squid.core.tags.infrastructure.community import lock_community_names, matching_tag
 from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, TagDefinition, TagRelation, TagSlug
 
 
@@ -224,3 +231,123 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
             },
         )
         return row
+
+    async def community_uses(self, tag_id: int) -> list[TagUse]:
+        rows = await self._active_session().scalars(
+            select(TagAssignment).where(TagAssignment.tag_id == tag_id).order_by(TagAssignment.build_id)
+        )
+        return [TagUse(row.build_id, row.definition_revision, row.inherited_from, str(row.created_at)) for row in rows]
+
+    async def community_for_update(self, tag_id: int, revision: int) -> TagDefinition:
+        session = self._active_session()
+        await lock_community_names(session)
+        tag = await session.scalar(
+            select(TagDefinition)
+            .where(TagDefinition.id == tag_id)
+            .options(selectinload(TagDefinition.aliases))
+            .with_for_update()
+        )
+        if tag is None or tag.withdrawn or not tag.is_community:
+            raise NotFoundError
+        if tag.revision != revision or tag.moderation_status not in {
+            TagModerationStatus.APPROVED,
+            TagModerationStatus.ARCHIVED,
+        }:
+            raise ConflictError
+        return tag
+
+    async def revise_community(self, tag: TagDefinition, change: CommunityTag) -> None:
+        session = self._active_session()
+        if tag.moderation_status != TagModerationStatus.APPROVED:
+            raise ConflictError
+        key = normalize_tag_name(change.name)
+        if key != tag.normalized_name:
+            match = await matching_tag(session, change.name)
+            if match is not None and match.id != tag.id:
+                raise ConflictError
+            if tag.normalized_name not in {a.normalized_alias for a in tag.aliases}:
+                tag.aliases.append(TagAlias(alias=tag.display_name, normalized_alias=tag.normalized_name))
+        tag.previous_meanings = [
+            *tag.previous_meanings,
+            {
+                "revision": tag.revision,
+                "name": tag.display_name,
+                "description": tag.description,
+                "until": str(Instant.now()),
+            },
+        ]
+        tag.normalized_name = key
+        tag.display_name = change.name
+        tag.description = change.description
+        tag.updated_at = Instant.now()
+        await session.flush()
+
+    async def reassign_community(
+        self, source: TagDefinition, actor: int, *, merge_into: int | None, choices: dict[int, list[int]]
+    ) -> int:
+        """Freeze the source. A split consumes only the rows the reviewer decided."""
+        session = self._active_session()
+        targets = {merge_into} if merge_into is not None else {key for keys in choices.values() for key in keys}
+        destinations = {
+            t.id: t
+            for t in await session.scalars(
+                select(TagDefinition)
+                .where(TagDefinition.id.in_(targets))
+                .options(selectinload(TagDefinition.aliases))
+                .with_for_update()
+            )
+        }
+        if (
+            source.id in targets
+            or targets != destinations.keys()
+            or any(
+                not t.is_community
+                or t.withdrawn
+                or t.moderation_status != TagModerationStatus.APPROVED
+                or t.edition is not None
+                for t in destinations.values()
+            )
+        ):
+            raise ConflictError
+        if merge_into is not None:
+            if source.moderation_status != TagModerationStatus.APPROVED or choices:
+                raise ConflictError
+            destination = destinations[merge_into]
+            known = {destination.normalized_name, *(a.normalized_alias for a in destination.aliases)}
+            for name in [source.display_name, *source.alias_names]:
+                key = normalize_tag_name(name)
+                if key not in known:
+                    destination.aliases.append(TagAlias(alias=name, normalized_alias=key))
+                    known.add(key)
+            destination.updated_at = Instant.now()
+        if source.moderation_status == TagModerationStatus.APPROVED:
+            source.moderation_status = TagModerationStatus.ARCHIVED
+            source.archived_at = source.updated_at = Instant.now()
+        await session.flush()
+        statement = select(TagAssignment).where(TagAssignment.tag_id == source.id)
+        if merge_into is None:
+            statement = statement.where(TagAssignment.build_id.in_(choices))
+        async with build_edit_scope(
+            session, BuildEditContext.from_actor(actor, source="community_tags", operation="moderation")
+        ):
+            rows = (await session.scalars(statement.order_by(TagAssignment.build_id).with_for_update())).all()
+            if merge_into is None and len(rows) != len(choices):
+                raise ConflictError
+            for old in rows:
+                for target in [merge_into] if merge_into is not None else set(choices[old.build_id]):
+                    await session.execute(
+                        pg_insert(TagAssignment)
+                        .values(
+                            build_id=old.build_id,
+                            tag_id=target,
+                            value_type="none",
+                            origin="moderated",
+                            definition_revision=destinations[target].revision,
+                            inherited_from=source.id,
+                            created_by_account_id=old.created_by_account_id,
+                            created_at=old.created_at,
+                        )
+                        .on_conflict_do_nothing(index_elements=["build_id", "tag_id"])
+                    )
+                await session.delete(old)
+        return len(rows)
