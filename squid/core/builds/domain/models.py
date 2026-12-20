@@ -105,6 +105,7 @@ class Info(TypedDict, total=False):
     Facts the bot understands belong in columns, not here.
     """
 
+    new_community_tags: list[Any]
     unknown_showcase_tags: list[str]
     unknown_patterns: list[str]
     unknown_restrictions: UnknownRestrictions

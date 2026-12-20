@@ -291,12 +291,15 @@ def _to_build(
             showcase=submission.tags.showcase_proposals,
         ),
     )
-    return Build.from_spec(
+    build = Build.from_spec(
         tags.apply(spec),
         sponsor=submission.sponsor,
         tags=tags.assignments,
         extra_info={"source_submission": _source_submission(submission)},
     )
+    if submission.tags.new_community_tags:
+        build.extra_info["new_community_tags"] = [tag.document() for tag in submission.tags.new_community_tags]
+    return build
 
 
 def _target_rejected() -> BuildSubmissionRejected:

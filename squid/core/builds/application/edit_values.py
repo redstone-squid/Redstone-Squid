@@ -9,6 +9,7 @@ from pydantic import ValidationError as PydanticValidationError
 
 from squid.core.builds.application.input import normalize_extender_orientation
 from squid.core.builds.domain import BuildSpec, ShowcaseTag, UnresolvedTags, read_showcase_tags
+from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS
 from squid.core.builds.models import Build
@@ -39,6 +40,7 @@ class BuildState:
     showcase_tags: tuple[ShowcaseTag, ...] = ()
     verified: bool = True
     record_eligible: bool = True
+    new_community_tags: tuple[CommunityTag, ...] = ()
 
     @classmethod
     def of(cls, build: Build) -> Self:
@@ -51,6 +53,7 @@ class BuildState:
             ),
             not build.ai_generated,
             build.record_eligible,
+            CommunityTag.read(build.extra_info.get("new_community_tags", [])),
         )
 
     def document(self) -> dict[str, JSONValue]:
@@ -58,6 +61,7 @@ class BuildState:
             "showcase_tags": [tag.to_json() for tag in self.showcase_tags],
             "details_verified": self.verified,
             "record_eligible": self.record_eligible,
+            "new_community_tags": [tag.document() for tag in self.new_community_tags],
         }
 
     def values(self) -> EditValues:
@@ -130,7 +134,9 @@ class BuildState:
                 ),
             )
         showcase_tags = read_showcase_tags(merged["showcase_tags"])
-        return type(self)(spec, showcase_tags, self.verified or verified, eligible)
+        return type(self)(
+            spec, showcase_tags, self.verified or verified, eligible, CommunityTag.read(merged["new_community_tags"])
+        )
 
     def diff(self, other: BuildState) -> dict[str, JSONValue]:
         """The edit document that turns this state into `other`.

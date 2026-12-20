@@ -88,7 +88,14 @@ class SuggestionFormOptionCatalog(FormOptionCatalog):
         choices = tuple(
             ChoiceOption.for_release(MinecraftVersion.parse(item.value), rank)
             if source == "approved_source_versions"
-            else ChoiceOption(item.value, item.label, item.value_type, item.edition)
+            else ChoiceOption(
+                item.value,
+                item.label,
+                item.value_type,
+                item.edition,
+                description=item.description if item.kind == "showcase" else None,
+                build_count=item.build_count,
+            )
             for rank, item in enumerate(result.items)
         )
         # Reuse the suggestion source's revision so both clients can cache the same choices.

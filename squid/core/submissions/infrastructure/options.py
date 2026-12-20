@@ -72,6 +72,8 @@ class ApprovedSubmissionOptionCatalog(FormOptionCatalog):
                 definition.display_name,
                 None if definition.value_type is TagValueType.NONE else definition.value_type.value,
                 definition.edition,
+                description=definition.description if semantic_kind == TagSemanticKind.SHOWCASE else None,
+                build_count=definition.build_count if semantic_kind == TagSemanticKind.SHOWCASE else None,
             )
             for definition in sorted(definitions, key=lambda item: (item.display_name.casefold(), item.stable_key))
         )

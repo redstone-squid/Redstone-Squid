@@ -437,6 +437,10 @@ class BuildService:
         showcase_tags = BuildState.of(build).showcase_tags
         build.apply_spec(state.spec)
         build.record_eligible = state.record_eligible
+        if state.new_community_tags:
+            build.extra_info["new_community_tags"] = [tag.document() for tag in state.new_community_tags]
+        else:
+            build.extra_info.pop("new_community_tags", None)
         if state.verified:
             build.ai_generated = False
         if state.showcase_tags != showcase_tags:

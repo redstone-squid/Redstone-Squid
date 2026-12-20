@@ -356,7 +356,7 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
             ),
             FormField(
                 id="showcase_tags",
-                label=localize(tr(t"submissions-application-forms-showcase-tags = Tags")),
+                label=localize(tr(t"submissions-application-forms-showcase-tags = Community tags")),
                 control=ControlKind.SHOWCASE_TAGS if revision >= 9 else ControlKind.MULTI_CHOICE,
                 value_kind=ValueKind.SHOWCASE_TAG_LIST if revision >= 9 else ValueKind.STRING_LIST,
                 option_source="approved_showcase_tags",
@@ -364,7 +364,7 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
                 if revision >= 9
                 else FieldConstraints(max_length=64, max_items=40),
                 required_capability="showcase_tag_values" if revision >= 9 else None,
-                proposals_field="showcase_tag_proposals" if grouped else None,
+                proposals_field="showcase_tag_proposals" if grouped and revision < COMMUNITY_TAGS_REVISION else None,
             ),
             *(
                 (
@@ -377,7 +377,20 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
                         edits=revision >= UNOFFICIAL_TAG_EDIT_REVISION,
                     ),
                 )
-                if grouped
+                if grouped and revision < COMMUNITY_TAGS_REVISION
+                else ()
+            ),
+            *(
+                (
+                    FormField(
+                        id="new_community_tags",
+                        label=localize(tr(t"build-new-community-tags = Create community tags")),
+                        control=ControlKind.NEW_COMMUNITY_TAGS,
+                        value_kind=ValueKind.COMMUNITY_TAG_LIST,
+                        constraints=FieldConstraints(max_items=5),
+                    ),
+                )
+                if revision >= COMMUNITY_TAGS_REVISION
                 else ()
             ),
         ),

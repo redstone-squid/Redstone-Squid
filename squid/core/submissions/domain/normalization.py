@@ -6,6 +6,7 @@ from typing import cast
 from uuid import UUID
 
 from squid.core.builds.domain import ShowcaseTag, read_showcase_tags
+from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.form.binding import spec_from_answers
@@ -65,6 +66,7 @@ def normalize_submission(
             restriction_keys=_string_tuple(answers, "restrictions"),
             restriction_proposals=_string_tuple(answers, "restriction_proposals"),
             showcase_tags=_showcase_tags(answers),
+            new_community_tags=CommunityTag.read(answers.get("new_community_tags", [])),
             restriction_proposal_fields=tuple(
                 (field, name)
                 for field_id, field in RESTRICTION_PROPOSAL_FIELDS.items()

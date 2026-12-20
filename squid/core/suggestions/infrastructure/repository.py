@@ -25,7 +25,7 @@ from squid.core.search.infrastructure.vocabulary import title_matches
 from squid.core.search.models import SearchDocument, SearchValue
 from squid.core.suggestions.application.queries import DocumentEntry, TagEntry
 from squid.core.tags.domain import TagValueType
-from squid.core.tags.models import TagAlias, TagApplicability, TagDefinition
+from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, TagDefinition
 from squid.core.versions.models import Version
 
 
@@ -56,13 +56,21 @@ class PostgresSuggestionRepository:
                 TagDefinition.authority,
                 TagDefinition.edition,
                 TagDefinition.value_type,
+                TagDefinition.description,
+                select(func.count())
+                .select_from(TagAssignment)
+                .join(Build, Build.id == TagAssignment.build_id)
+                .where(TagAssignment.tag_id == TagDefinition.id, Build.submission_status == BuildStatus.APPROVED)
+                .correlate(TagDefinition)
+                .scalar_subquery()
+                .label("build_count"),
                 func.array_agg(TagAlias.alias)
                 .aggregate_order_by(TagAlias.normalized_alias)
                 .filter(TagAlias.alias.is_not(None))
                 .label("aliases"),
             )
             .outerjoin(TagAlias, TagAlias.tag_id == TagDefinition.id)
-            .where(TagDefinition.moderation_status == "approved")
+            .where(TagDefinition.moderation_status == "approved", ~TagDefinition.withdrawn)
             .group_by(TagDefinition.id)
             .order_by(TagDefinition.display_name)
         )
@@ -85,6 +93,8 @@ class PostgresSuggestionRepository:
                 authority=row.authority,
                 edition=row.edition,
                 aliases=tuple(row.aliases or ()),
+                description=row.description if row.semantic_kind == "showcase" else None,
+                build_count=row.build_count if row.semantic_kind == "showcase" else None,
                 value_type=None if row.value_type is TagValueType.NONE else row.value_type.value,
             )
             for row in definitions

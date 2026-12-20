@@ -20,7 +20,8 @@ class TagEntry:
     semantic_kind: str
     aliases: tuple[str, ...] = ()
     value_type: str | None = None
-    """The value a showcase tag takes, such as "numeric"; None when it takes none."""
+    description: str | None = None
+    build_count: int | None = None
     authority: str = "official"
     edition: Edition | None = None
 

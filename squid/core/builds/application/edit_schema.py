@@ -9,6 +9,7 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from squid.core.builds.domain import Dimensions, DoorOrientationLiteral, MediaLink, ShowcaseTag
+from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.release_claims import BuildCompatibility
@@ -89,6 +90,7 @@ class BuildChanges(_Changes):
     animated_restrictions: list[str] = Field(default_factory=list, max_length=100)
     component_restrictions: list[str] = Field(default_factory=list, max_length=100)
     miscellaneous_restrictions: list[str] = Field(default_factory=list, max_length=100)
+    new_community_tags: list[CommunityTag] = Field(default_factory=list, max_length=5)
     showcase_tags: list[ShowcaseTag] = Field(default_factory=list)
     """Approved showcase tags with their values, if they take one.
 

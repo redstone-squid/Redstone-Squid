@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict
 from pydantic import ValidationError as PydanticValidationError
 
 from squid.core.builds.domain import BuildSpec, RestrictionField, ShowcaseTag
+from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import DataIntegrityError, JSONValue
 from squid.core.errors import ValidationError as DomainValidationError
@@ -44,6 +45,7 @@ class _TagsPayload(_StrictPayloadModel):
     pattern_proposals: list[str]
     # Payloads queued before form revision 16 have no showcase proposals.
     showcase_proposals: list[str] = []
+    new_community_tags: list[JSONValue] = []
 
     def to_domain(self) -> SubmissionTags:
         return SubmissionTags(
@@ -54,6 +56,7 @@ class _TagsPayload(_StrictPayloadModel):
             pattern_keys=tuple(self.pattern_keys),
             pattern_proposals=tuple(self.pattern_proposals),
             showcase_proposals=tuple(self.showcase_proposals),
+            new_community_tags=CommunityTag.read(self.new_community_tags),
         )
 
 
@@ -180,6 +183,7 @@ def _submission_document(submission: NormalizedSubmission) -> dict[str, object]:
             "pattern_keys": list(submission.tags.pattern_keys),
             "pattern_proposals": list(submission.tags.pattern_proposals),
             "showcase_proposals": list(submission.tags.showcase_proposals),
+            "new_community_tags": [tag.document() for tag in submission.tags.new_community_tags],
         },
         "schematic_policy": {
             "visibility": submission.schematic_policy.visibility.value,

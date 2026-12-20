@@ -7,6 +7,7 @@ from typing import cast
 from uuid import UUID
 
 from squid.core.builds.domain import RESTRICTION_FIELDS, BuildCategory, BuildSpec, RestrictionField, ShowcaseTag
+from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.credits import creator_names
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import ValidationError
@@ -130,6 +131,7 @@ class SubmissionTags:
     pattern_keys: tuple[str, ...] = ()
     pattern_proposals: tuple[str, ...] = ()
     showcase_proposals: tuple[str, ...] = ()
+    new_community_tags: tuple[CommunityTag, ...] = ()
 
     def __post_init__(self) -> None:
         _require_stable_keys(self.restriction_keys, "restriction")

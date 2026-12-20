@@ -12,8 +12,10 @@ class BuildEditDecision(StrEnum):
     DENY = "deny"
 
 
-_MAINTAINER_DIRECT = frozenset({"display_name", "description", "showcase_tags", "details_verified"})
-_MODERATOR_ONLY = frozenset({"credits", "extra_info", "record_eligible"})
+_MAINTAINER_DIRECT = frozenset(
+    {"display_name", "description", "showcase_tags", "new_community_tags", "details_verified"}
+)
+_MODERATOR_ONLY = frozenset({"credits", "extra_info"})
 
 
 def decide_build_edit(
@@ -24,6 +26,8 @@ def decide_build_edit(
         return BuildEditDecision.DIRECT
     if not is_maintainer or fields & _MODERATOR_ONLY:
         return BuildEditDecision.DENY
+    if "record_eligible" in fields:
+        return BuildEditDecision.REVIEW
     if status is BuildStatus.PENDING or fields <= _MAINTAINER_DIRECT:
         return BuildEditDecision.DIRECT
     return BuildEditDecision.REVIEW

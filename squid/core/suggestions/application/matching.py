@@ -50,6 +50,7 @@ class Candidate:
         terms: tuple[str, ...] = (),
         priority: int = 0,
         value_type: str | None = None,
+        build_count: int | None = None,
         edition: Edition | None = None,
     ) -> Candidate:
         """Build a candidate, matched on `terms` when given and on its label and value otherwise."""
@@ -59,6 +60,7 @@ class Candidate:
             description=description,
             kind=kind,
             value_type=value_type,
+            build_count=build_count,
             edition=edition,
         )
         return cls(suggestion, terms, priority)

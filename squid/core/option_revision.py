@@ -24,7 +24,9 @@ def content_revision(items: Sequence[RevisionedOption]) -> int:
     rows: list[tuple[str | None, ...]] = []
     for item in items:
         row = (item.value, item.label)
-        if item.edition is not None:
+        if (count := getattr(item, "build_count", None)) is not None:
+            rows.append((*row, item.value_type, item.edition, getattr(item, "description", None), str(count)))
+        elif item.edition is not None:
             rows.append((*row, item.value_type, item.edition))
         elif item.value_type is not None:
             rows.append((*row, item.value_type))

@@ -23,6 +23,7 @@ from typing import Any, Self, cast
 
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import UnresolvedTags, read_showcase_tags
+from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.credits import restore_credits
 from squid.core.builds.domain.spec import LINK_KINDS
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS, RestrictionField, normalize_tag_name
@@ -68,7 +69,11 @@ class BuildAnswers:
                 {
                     "restriction_proposals": list(dict.fromkeys(unresolved.restriction_names())),
                     "pattern_proposals": list(unresolved.patterns),
-                    "showcase_tag_proposals": list(unresolved.showcase),
+                    **(
+                        {"showcase_tag_proposals": list(unresolved.showcase)}
+                        if revision < COMMUNITY_TAGS_REVISION
+                        else {}
+                    ),
                 }
             )
         return saved
@@ -80,6 +85,7 @@ class BuildAnswers:
         answers["showcase_tags"] = [tag.to_json() for tag in state.showcase_tags]
         if revision >= COMMUNITY_TAGS_REVISION:
             answers["record_eligible"] = state.record_eligible
+            answers["new_community_tags"] = [tag.document() for tag in state.new_community_tags]
         if not state.verified:
             answers["details_verified"] = False
         unresolved = state.spec.unresolved
@@ -171,7 +177,12 @@ class BuildAnswers:
         )
         if not isinstance(eligible, bool):
             raise ValidationError
-        return BuildState(replace(spec, **fields), showcase_tags, verified, eligible)
+        new_tags = (
+            CommunityTag.read(after.get("new_community_tags", []))
+            if changed(("new_community_tags",))
+            else state.new_community_tags
+        )
+        return BuildState(replace(spec, **fields), showcase_tags, verified, eligible, new_tags)
 
     def _unresolved(self, after: Mapping[str, JSONValue]) -> UnresolvedTags:
         """The unofficial names `after` keeps. A kept restriction stays in its restriction list."""
@@ -187,7 +198,9 @@ class BuildAnswers:
                 for name in _strings(after.get("restriction_proposals"))
             ),
             patterns=_strings(after.get("pattern_proposals")),
-            showcase=_strings(after.get("showcase_tag_proposals")),
+            showcase=_strings(after.get("showcase_tag_proposals"))
+            if "showcase_tag_proposals" in self.answers
+            else self.unresolved.showcase,
         )
 
 

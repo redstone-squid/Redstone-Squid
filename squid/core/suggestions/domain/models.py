@@ -77,7 +77,7 @@ class Suggestion:
     """The entity type behind the candidate, so mixed result lists stay readable."""
 
     value_type: str | None = None
-    """What the candidate takes with it when chosen, such as a valued showcase tag's "numeric"."""
+    build_count: int | None = None
     edition: Edition | None = None
 
 

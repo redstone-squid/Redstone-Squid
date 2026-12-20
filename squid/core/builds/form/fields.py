@@ -14,6 +14,7 @@ from typing import Self
 
 from pydantic import ValidationError as PydanticValidationError
 
+from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.completion import CompletionDate
 from squid.core.builds.domain.credits import read_credits
 from squid.core.builds.domain.expansion import DoorParameterization
@@ -88,6 +89,7 @@ class ControlKind(StrEnum):
     DURATION = "duration"
     BOOLEAN = "boolean"
     CREDITS = "credits"
+    NEW_COMMUNITY_TAGS = "new_community_tags"
     SHOWCASE_TAGS = "showcase_tags"
     LINKS = "links"
     COMPATIBILITY = "compatibility"
@@ -106,6 +108,7 @@ class ValueKind(StrEnum):
     STRING_LIST = "string_list"
     GAME_TICKS = "game_ticks"
     CREDIT_LIST = "credit_list"
+    COMMUNITY_TAG_LIST = "community_tag_list"
     SHOWCASE_TAG_LIST = "showcase_tag_list"
     """Showcase tags as `{"key": ..., "value": ...}` objects; see `read_showcase_tags`."""
     COMPATIBILITY = "compatibility"
@@ -152,6 +155,8 @@ class ChoiceOption:
     """What a showcase tag option takes with it: "text", "numeric", "boolean", or None for nothing."""
     edition: Edition | None = None
     release: ReleaseOption | None = None
+    description: str | None = None
+    build_count: int | None = None
 
     @classmethod
     def for_release(cls, version: MinecraftVersion, rank: int) -> Self:
@@ -414,6 +419,7 @@ class FormField:
         if self.value_kind in {
             ValueKind.STRING_LIST,
             ValueKind.CREDIT_LIST,
+            ValueKind.COMMUNITY_TAG_LIST,
             ValueKind.SHOWCASE_TAG_LIST,
             ValueKind.LINK_LIST,
         }:
@@ -864,6 +870,12 @@ def _matches_kind(value: JSONValue, kind: ValueKind) -> bool:
         case ValueKind.CREDIT_LIST:
             try:
                 read_credits(value)
+            except ValidationError:
+                return False
+            return True
+        case ValueKind.COMMUNITY_TAG_LIST:
+            try:
+                CommunityTag.read(value)
             except ValidationError:
                 return False
             return True

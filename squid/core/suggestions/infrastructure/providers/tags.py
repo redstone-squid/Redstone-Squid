@@ -73,7 +73,8 @@ class TagProvider:
             Candidate.create(
                 value=str(entry.id) if self._by_id else entry.stable_key,
                 label=entry.display_name,
-                description=_alias_hint(entry),
+                description=entry.description or _alias_hint(entry),
+                build_count=entry.build_count,
                 kind=entry.semantic_kind,
                 terms=(entry.display_name, entry.stable_key, *entry.aliases)
                 + ((str(entry.id),) if self._by_id else ()),

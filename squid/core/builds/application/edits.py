@@ -193,7 +193,7 @@ class BuildFieldsEdit:
             EditValues.of(after.document() | {"draft_files": requested["draft_files"]}) if files else after.values(),
             files=files,
             comment=comment,
-            final=files is not None or changed == {"details_verified"},
+            final=files is not None or changed == {"details_verified"} or "new_community_tags" in changed,
             build=build,
             revisions=(expected,),
         )
