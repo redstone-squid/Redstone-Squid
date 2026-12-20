@@ -1,29 +1,17 @@
 <script lang="ts">
-  import {
-    buildRoute,
-    buildIterationRoute,
-    buildEditRoute,
-    buildReportRoute,
-    buildCategoryRoute,
-  } from "@/navigation/builds";
+  import { buildRoute } from "@/navigation/builds";
+  import BuildActions from "./BuildActions.svelte";
   import BuildLabel from "./BuildLabel.svelte";
-  import ListPlus from "@lucide/svelte/icons/list-plus";
-  import Flag from "@lucide/svelte/icons/flag";
-  import Shapes from "@lucide/svelte/icons/shapes";
-  import GitBranchPlus from "@lucide/svelte/icons/git-branch-plus";
-  import Pencil from "@lucide/svelte/icons/pencil";
   import Trophy from "@lucide/svelte/icons/trophy";
   import type { Snippet } from "svelte";
   import type { BuildDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
-  import Button from "@/ui/actions/Button.svelte";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
   import { buildsRoute } from "./builds-route";
   import { categoryName, categoryRecordsHref, contendersHref } from "./category-links";
   import Layout from "@/ui/layout/Layout.svelte";
-  import Menu from "@/ui/overlays/Menu.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import BuildOverview from "./BuildOverview.svelte";
@@ -139,48 +127,7 @@
       {/if}
     {/snippet}
     {#snippet actions()}
-      {#if build.status === "approved"}{@render favourite?.()}{/if}
-      {#if build.viewer && build.viewer.edit_mode !== "unavailable"}
-        <Button href={buildEditRoute({ id: build.id }).href()} icon={Pencil}>
-          {build.viewer.edit_mode === "propose" ? m.submissionEdit() : m.submissionEditBuild()}
-        </Button>
-      {/if}
-      {#if build.status === "approved"}
-        <Menu
-          nojs
-          label={m.catalogueMore()}
-          trigger={{ label: m.catalogueMore() }}
-          items={[
-            ...(collectionHref !== undefined
-              ? [{ label: m.collectionsAddAction(), href: collectionHref, icon: ListPlus }]
-              : []),
-            ...(build.viewer && build.viewer.edit_mode !== "unavailable"
-              ? [
-                  {
-                    label: m.buildIterationSubmit(),
-                    href: buildIterationRoute({ id: build.id }).href(),
-                    icon: GitBranchPlus,
-                  },
-                ]
-              : []),
-            ...(build.viewer?.can_change_category === true
-              ? [
-                  {
-                    label: m.buildCategoryChange(),
-                    href: buildCategoryRoute({ id: build.id }).href(),
-                    icon: Shapes,
-                  },
-                ]
-              : []),
-            {
-              label: m.buildReport(),
-              href: buildReportRoute({ id: build.id }).href(),
-              icon: Flag,
-            },
-          ]}
-        />
-        {@render collections?.()}
-      {/if}
+      <BuildActions {build} {favourite} {collectionHref} {collections} />
     {/snippet}
   </PageHeader>
   {#if build.predecessor_id}

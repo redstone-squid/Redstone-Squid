@@ -316,7 +316,6 @@ build-sample-volume = Sample volume
 build-reported-volume = Reported volume
 build-configuration = Configuration { $number }
 build-opening = Opening time
-build-view = View build
 build-dimension-unknown = ?
 build-approximate-measurement = ≈{ $value }
 build-opening-reset = Opening reset time

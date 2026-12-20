@@ -1,8 +1,8 @@
 <script lang="ts">
+  import Ellipsis from "@lucide/svelte/icons/ellipsis";
   import Flag from "@lucide/svelte/icons/flag";
   import History from "@lucide/svelte/icons/history";
   import ListPlus from "@lucide/svelte/icons/list-plus";
-  import Boxes from "@lucide/svelte/icons/boxes";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
   import type { CatalogueName, FrontierPoint, RecordView, ReleaseRun } from "@/generated/types.gen";
@@ -15,7 +15,6 @@
   } from "@/locales/vocabulary.gen";
   import DataTable from "@/ui/table/DataTable.svelte";
   import type { DataTableColumn } from "@/ui/table/types";
-  import Button from "@/ui/actions/Button.svelte";
   import Heading from "@/ui/content/Heading.svelte";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
@@ -29,6 +28,7 @@
   import Picker from "@/ui/overlays/Picker.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
+  import BuildActions from "./BuildActions.svelte";
   import BuildCard from "./BuildCard.svelte";
   import BuildLabel from "./BuildLabel.svelte";
   import BuildOverview from "./BuildOverview.svelte";
@@ -61,15 +61,16 @@
    * A record's page: the number that decides it and its holder, the builds tied with it,
    * the builds that could take it once their missing facts are known, and who held it
    * before, and for a smallest door, who holds it at other opening sizes. A sole holder is
-   * shown as fully as on its own page, less the actions that change it. Shared records show
-   * the first missing tiebreaker. Retired records show their history.
+   * shown as on its own page, with its own actions beside its name. Shared records show the
+   * first missing tiebreaker. Retired records show their history.
    *
-   * The page shows one scope, all-time or a release, picked under the title. Other criteria in
-   * the same scope appear as tabs, and a table shows who holds it across each run of releases.
-   * `media` replaces the sole holder's static gallery, and `frontierChart` the static frontier
-   * chart, such as with hydrated ones. The More menu holds Add to collection, at
-   * `collectionHref` until `collections` enhances it, and Report, a form for saying another
-   * build should hold it.
+   * The page shows one scope, all-time or a release, picked at the end of the tabs that switch
+   * to the category's other criteria, and a table shows who holds it across each run of
+   * releases. `media` replaces the sole holder's static gallery, and `frontierChart` the static
+   * frontier chart, such as with hydrated ones. The record's More menu holds Add to collection,
+   * at `collectionHref` until `collections` enhances it, and Report, a form for saying another
+   * build should hold it. `favourite`, `holderCollectionHref` and `holderCollections` do the
+   * same for the sole holder's actions.
    */
   type Props = {
     record: RecordView;
@@ -79,12 +80,24 @@
     collectionHref?: string;
     /** The Add to collection picker, enhancing the More menu's link to `collectionHref`. */
     collections?: Snippet;
+    favourite?: Snippet;
+    holderCollectionHref?: string;
+    holderCollections?: Snippet;
     /** Never rendered. Astro's type check passes two or more named slots as `children`. */
     children?: Snippet;
   };
   // eslint-disable-next-line svelte/no-unused-props -- `children` exists only for Astro's type check.
-  let { record, requestedScope, media, frontierChart, collectionHref, collections }: Props =
-    $props();
+  let {
+    record,
+    requestedScope,
+    media,
+    frontierChart,
+    collectionHref,
+    collections,
+    favourite,
+    holderCollectionHref,
+    holderCollections,
+  }: Props = $props();
   const gapsByBuild = $derived(groupBy(record.gaps ?? [], (gap) => gap.build_id));
   const missing = (buildId: number): string[] =>
     (gapsByBuild[buildId] ?? []).map((gap) => recordFactLabel(gap.field));
@@ -156,8 +169,17 @@
     ],
   });
   // The category's tags and when Squid last republished the record; both are reference, so
-  // they close the page.
+  // they close the page. The category's builds are linked from the contenders when there are
+  // any, and from here otherwise.
   const facts = $derived([
+    ...(record.contenders && contenders.length === 0
+      ? [
+          {
+            term: m.catalogueCategoryLinks(),
+            value: [{ text: m.catalogueCategoryBuilds(), href: contendersHref(record.contenders) }],
+          },
+        ]
+      : []),
     ...((record.tag_links ?? []).length > 0
       ? [
           {
@@ -181,18 +203,9 @@
           },
         ]),
   ]);
-  // Only links that lead somewhere: most records have no past holders.
-  const related = $derived([
-    ...(record.contenders
-      ? [
-          {
-            label: m.catalogueCategoryBuilds(),
-            href: contendersHref(record.contenders),
-            icon: Boxes,
-          },
-        ]
-      : []),
-    ...(pastHolders > 0
+  // Most records have no past holders, and a strip saying so is noise.
+  const related = $derived(
+    pastHolders > 0
       ? [
           {
             label: m.recordRelatedPastHolders({ count: pastHolders }),
@@ -201,8 +214,8 @@
             icon: History,
           },
         ]
-      : []),
-  ]);
+      : [],
+  );
   const lastPeriod = $derived(history.at(-1));
   const lastNames = $derived(
     lastPeriod?.build_ids.map((id) => {
@@ -274,12 +287,26 @@
   ]);
 </script>
 
+{#snippet scopePicker()}
+  {#if versions.length > 1}
+    <Picker
+      label={m.recordVersionScope()}
+      trigger={{ label: versions.find(({ current }) => current)?.label ?? "", size: "sm" }}
+      labels={{ search: m.recordsScopeSearch(), empty: m.recordsScopeEmpty() }}
+      items={versions}
+    />
+  {:else if record.release}
+    <Text as="span" tone="muted">{releaseNumber(record.release)}</Text>
+  {/if}
+{/snippet}
+
 <Layout pattern="stack" gap="xl">
   <PageHeader
     title={record.catalogue_name.formal.first_line}
     description={record.catalogue_name.formal.second_line ?? undefined}
     {breadcrumbs}
     related={related.length > 0 ? { label: m.recordRelated(), items: related } : undefined}
+    pinActions
   >
     {#snippet meta()}
       {#if retiredAt !== null}
@@ -292,26 +319,14 @@
             : m.recordRetired()}</Text
         >
       {/if}
-      <!-- The scope is part of what the page is about, so it sits with the title. -->
-      {#if versions.length > 1}
-        <Picker
-          label={m.recordVersionScope()}
-          trigger={{
-            label: versions.find(({ current }) => current)?.label ?? "",
-            size: "sm",
-          }}
-          labels={{ search: m.recordsScopeSearch(), empty: m.recordsScopeEmpty() }}
-          items={versions}
-        />
-      {:else if record.release}
-        <Text as="span" tone="muted">{releaseNumber(record.release)}</Text>
-      {/if}
+      <!-- With criterion tabs, the scope sits at their end instead: both pick the view. -->
+      {#if criterionTabs.length <= 1}{@render scopePicker()}{/if}
     {/snippet}
     {#snippet actions()}
       <Menu
         nojs
         label={m.catalogueMore()}
-        trigger={{ label: m.catalogueMore() }}
+        trigger={{ label: m.catalogueMore(), icon: Ellipsis, iconOnly: true, variant: "quiet" }}
         items={[
           ...(collectionHref !== undefined
             ? [{ label: m.collectionsAddAction(), href: collectionHref, icon: ListPlus }]
@@ -323,7 +338,7 @@
     {/snippet}
   </PageHeader>
   {#if criterionTabs.length > 1}
-    <Tabs label={m.recordCriteria()} items={criterionTabs} />
+    <Tabs label={m.recordCriteria()} items={criterionTabs} end={scopePicker} />
   {/if}
   {#if retiredAt === null}
     {#if record.frontier}
@@ -368,18 +383,34 @@
       <BuildOverview build={holder} {media} {measurements}>
         {#snippet intro()}
           <Layout pattern="stack" gap="xs">
-            <Heading level={2}>
-              <Link href={buildHref(holder.id)} variant="standalone"
-                ><BuildLabel build={holder} /></Link
-              >
-            </Heading>
+            <!-- The actions wrap under the name when they would squeeze it. -->
+            <Layout pattern="split" justify="between" align="start" gap="md" wrap>
+              <Heading level={2} class="min-w-0 grow basis-48">
+                <Link href={buildHref(holder.id)} variant="standalone"
+                  ><BuildLabel build={holder} /></Link
+                >
+              </Heading>
+              <Layout pattern="cluster" align="center" gap="sm" class="shrink-0">
+                <BuildActions
+                  build={holder}
+                  {favourite}
+                  collectionHref={holderCollectionHref}
+                  collections={holderCollections}
+                />
+              </Layout>
+            </Layout>
             {#if holder.creators.length > 0}<CreatorLinks creators={holder.creators} />{/if}
             {#if record.holder_since != null}
               <Text size="sm" tone="muted">{m.recordSince({ date: record.holder_since })}</Text>
             {/if}
+            {#if holder.original_message_url}
+              <Text size="sm"
+                ><Link href={holder.original_message_url} externalLabel={m.catalogueExternal()}
+                  >{m.buildOriginalMessage()}</Link
+                ></Text
+              >
+            {/if}
           </Layout>
-          <!-- Favourites, edits and compatibility reports stay on the build's own page. -->
-          <div><Button href={buildHref(holder.id)}>{m.buildView()}</Button></div>
         {/snippet}
       </BuildOverview>
       <BuildReference build={holder} />
@@ -398,6 +429,14 @@
   {/if}
   {#if contenders.length > 0}
     <Section title={m.recordContenders()} description={m.recordContendersDescription()}>
+      {#snippet actions()}
+        {#if record.contenders}
+          <Text as="span" size="sm"
+            ><Link href={contendersHref(record.contenders)}>{m.catalogueCategoryBuilds()}</Link
+            ></Text
+          >
+        {/if}
+      {/snippet}
       <List>
         {#each contenders as build (build.id)}
           <BuildRow {build} missingFacts={missing(build.id)} />

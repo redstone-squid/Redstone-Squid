@@ -1,8 +1,11 @@
 ---
 import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
+import FavouriteToggle from "@/features/catalogue/FavouriteToggle.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import CollectionAction from "@/layouts/CollectionAction.astro";
 import { addToCollectionRoute } from "@/navigation/accounts";
+import { isFavourite, writeFavourite } from "@/server/favourites";
+import { signInHref } from "@/server/session";
 import RecordFrontierChart from "@/features/catalogue/RecordFrontierChart.svelte";
 import { buildShareImage, recordDestination } from "@/features/catalogue/presentation";
 import { recordsGet } from "@/generated/sdk.gen";
@@ -14,7 +17,7 @@ import { load } from "@/server/api";
 import { uniq } from "es-toolkit";
 import { ApiError } from "@/api-client/api-error";
 
-// The parameter is the record ID, optionally followed by a slug of its name.
+// The sole holder's favourite toggle posts here. The parameter is the record ID, optionally followed by a slug of its name.
 const id = Number(/^(\d+)(?:-|$)/.exec(Astro.params.id ?? "")?.[1]);
 if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
 // The scope is all-time unless `version` names a release or an alias such as up_to_date.
@@ -23,9 +26,17 @@ const record = await load(
   recordsGet({ client: Astro.locals.api, path: { record_id: id }, query: { version } }),
 );
 const destination = recordDestination(record);
+if (Astro.request.method === "POST") {
+  await writeFavourite(Astro, await Astro.request.formData());
+  return Astro.redirect(destination.from(Astro.url), 303);
+}
 const collectionHref = addToCollectionRoute.href({
   query: { record: record.record_id, return: destination.href() },
 });
+const holder = record.holder;
+const holderCollectionHref =
+  holder && addToCollectionRoute.href({ query: { build: holder.id, return: destination.href() } });
+const favourite = holder ? await isFavourite(Astro, holder.id) : null;
 const { path } = destination;
 // Names change with rules revisions, so a slug may go stale, and a link may name the wrong
 // edition; send readers to the current path.
@@ -41,7 +52,7 @@ const creators = formatList(
 );
 const attribution = creators ? m.recordShareAttribution({ creators }) : undefined;
 const api = Astro.locals.config.apiBaseUrl;
-const primary = record.holder?.schematics?.primary;
+const primary = holder?.schematics?.primary;
 const schematic = primary
   ? {
       url: new URL(primary.download_url, api).href,
@@ -58,7 +69,7 @@ const schematic = primary
   })}
   image={record.holder_builds.map(buildShareImage).find(Boolean)}
 >
-  <RecordDetail {record} requestedScope={version} {collectionHref}>
+  <RecordDetail {record} requestedScope={version} {collectionHref} {holderCollectionHref}>
     {record.frontier && <RecordFrontierChart {record} client:visible slot="frontierChart" />}
     <CollectionAction
       slot="collections"
@@ -66,16 +77,41 @@ const schematic = primary
       fallbackHref={collectionHref}
       menuLink
     />
-    {record.holder && (
+    {holder && holderCollectionHref && (
+      <CollectionAction
+        slot="holderCollections"
+        target={{ kind: "build", id: holder.id }}
+        fallbackHref={holderCollectionHref}
+        menuLink
+      />
+    )}
+    {holder &&
+      (favourite === null ? (
+        <FavouriteToggle
+          slot="favourite"
+          buildId={holder.id}
+          favourite={{ signInHref: signInHref(Astro.locals.requestedPath) }}
+          apiBaseUrl={api}
+        />
+      ) : (
+        <FavouriteToggle
+          slot="favourite"
+          client:idle
+          buildId={holder.id}
+          {favourite}
+          apiBaseUrl={api}
+        />
+      ))}
+    {holder && (
       <BuildMedia
         slot="media"
         client:visible
         {schematic}
         build={{
-          media: record.holder.media,
-          catalogue_name: record.holder.catalogue_name,
-          given_name: record.holder.given_name,
-          preview: record.holder.preview,
+          media: holder.media,
+          catalogue_name: holder.catalogue_name,
+          given_name: holder.given_name,
+          preview: holder.preview,
         }}
       />
     )}
