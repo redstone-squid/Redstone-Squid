@@ -13,7 +13,6 @@ from squid.core.permissions.domain.catalogue import (
     VOTE_NETWORK_RECOUNT,
     VOTE_POLL_CLOSE_ANY,
     VOTE_POLL_RECOUNT,
-    VOTE_WEIGHT_STAFF,
 )
 from squid.core.voting.domain import VoteRejection
 from squid_ui.content.text import Text
@@ -61,7 +60,6 @@ async def resolve_actor(
             subject,
             *(
                 VOTE_LOG_DELETE_CAST,
-                VOTE_WEIGHT_STAFF,
                 VOTE_POLL_CLOSE_ANY,
                 VOTE_POLL_RECOUNT,
                 VOTE_NETWORK_CLOSE_ANY,

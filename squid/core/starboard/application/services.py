@@ -60,7 +60,7 @@ class StarboardService:
                 weights[scope] = tuple(RoleMultiplier(scope, role_id, value) for role_id, value in configured.items())
             return weights[scope]
 
-        return RoleWeightPolicy(multipliers, staff_multiplier=1.0)
+        return RoleWeightPolicy(multipliers)
 
     async def is_relevant_emoji(self, guild_id: int, emoji: str) -> bool:
         # Every process observes committed alias changes, including edits whose UI refresh failed.

@@ -6,12 +6,7 @@ import pytest
 
 from squid.bot.voting.poll_wizard import parse_option_lines, parse_poll_choices, parse_poll_duration
 from squid.bot.voting.rendering import render_generic_poll
-from squid.core.actors import UserActor
-from squid.core.permissions.domain.catalogue import VOTE_WEIGHT_STAFF
-from squid.core.voting.application import RoleVoteWeightPolicy
 from squid.core.voting.domain import (
-    RoleWeight,
-    VoteKind,
     Voter,
     VoteSelection,
     VoteSessionResult,
@@ -22,38 +17,12 @@ from squid.core.voting.domain import (
 from squid.core.voting.errors import InvalidVoteConfigurationError
 from tests.support.voting import poll_snapshot
 
-STAFF = frozenset({VOTE_WEIGHT_STAFF.name})
-
 
 def poll_text(snapshot: VoteSessionSnapshot, voter_discord_ids: Mapping[Voter, int] = {}) -> str:
     payload = render_generic_poll(snapshot, voter_discord_ids)
     return "\n".join(
         child.content for child in payload.layout.walk_children() if isinstance(child, discord.ui.TextDisplay)
     )
-
-
-async def test_role_policy_uses_highest_matching_multiplier_and_staff_fallback() -> None:
-    async def weights(guild_id: int, kind: str) -> tuple[RoleWeight, ...]:
-        assert (guild_id, kind) == (10, VoteKind.GENERIC)
-        return (
-            RoleWeight(10, VoteKind.GENERIC, 20, 1.5),
-            RoleWeight(10, VoteKind.GENERIC, 30, 2.5),
-        )
-
-    policy = RoleVoteWeightPolicy(weights)
-    snapshot = poll_snapshot()
-
-    assert (
-        await policy.calculate(
-            UserActor(account_id=1, discord_user_id=100, guild_id=10, discord_role_ids=frozenset({20, 30})), snapshot
-        )
-        == 2.5
-    )
-    assert (
-        await policy.calculate(UserActor(account_id=1, discord_user_id=100, guild_id=10, capabilities=STAFF), snapshot)
-        == 3
-    )
-    assert await policy.calculate(UserActor(account_id=1, discord_user_id=100, guild_id=10), snapshot) == 1
 
 
 def test_generic_tallies_keep_raw_counts_separate_from_weights() -> None:

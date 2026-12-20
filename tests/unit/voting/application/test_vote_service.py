@@ -7,7 +7,7 @@ from whenever import Instant
 
 from squid.core.actors import ActingContext, UserActor, WorkerActor
 from squid.core.pagination import Page, PageSelector, offset_page
-from squid.core.permissions.domain.catalogue import VOTE_LOG_DELETE_CAST, VOTE_WEIGHT_STAFF
+from squid.core.permissions.domain.catalogue import VOTE_LOG_DELETE_CAST
 from squid.core.permissions.models import PermissionGrant
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
@@ -43,7 +43,6 @@ from tests.support.voting import (
     poll_snapshot,
 )
 
-STAFF = frozenset({VOTE_WEIGHT_STAFF.name})
 DELETE_LOG = frozenset({VOTE_LOG_DELETE_CAST.name})
 OWNER_GUILD_ID = 10
 """The guild that owns the default snapshot, matching its message location."""
@@ -343,20 +342,8 @@ async def test_initial_build_vote_creation_uses_idempotent_repository_operation(
     assert repository.build_create_calls == [(7, 3, -3, 42, changes, DEFAULT_VOTE_MENU)]
 
 
-@pytest.mark.parametrize(
-    ("emoji", "has_staff_weight", "expected_weight"),
-    [
-        ("👍", False, 1.0),
-        ("👎", False, -1.0),
-        ("👍", True, 3.0),
-        ("👎", True, -3.0),
-    ],
-)
-async def test_cast_vote_applies_choice_and_staff_weight(
-    emoji: str,
-    has_staff_weight: bool,
-    expected_weight: float,
-) -> None:
+@pytest.mark.parametrize(("emoji", "expected_weight"), [("👍", 1.0), ("👎", -1.0)])
+async def test_cast_vote_applies_choice(emoji: str, expected_weight: float) -> None:
     initial = snapshot()
     repository = FakeVoteRepository(initial)
     repository.mutation = StoredVoteMutation(
@@ -367,15 +354,8 @@ async def test_cast_vote_applies_choice_and_staff_weight(
     )
     service = VoteService(
         build_owner_guild_id=OWNER_GUILD_ID,
-        uow_factory=lambda: VoteUnitOfWork(
-            repository, grants=vote_grants("vote.weight.staff") if has_staff_weight else ()
-        ),
-        actor=UserActor(
-            account_id=7,
-            discord_user_id=70,
-            guild_id=OWNER_GUILD_ID,
-            capabilities=STAFF if has_staff_weight else frozenset(),
-        ),
+        uow_factory=lambda: VoteUnitOfWork(repository),
+        actor=UserActor(account_id=7, discord_user_id=70, guild_id=OWNER_GUILD_ID),
     )
     option_id = "approve" if emoji == "👍" else "deny"
 
@@ -489,17 +469,17 @@ async def test_a_web_ballot_selects_the_option_without_a_card() -> None:
     initial = snapshot()
     repository = FakeVoteRepository(initial)
     repository.members = {(OWNER_GUILD_ID, 7): GuildMember(70)}
-    repository.mutation = StoredVoteMutation(initial, None, 3.0, just_closed=False)
+    repository.mutation = StoredVoteMutation(initial, None, 1.0, just_closed=False)
     service = VoteService(
         build_owner_guild_id=OWNER_GUILD_ID,
-        uow_factory=lambda: VoteUnitOfWork(repository, grants=vote_grants("vote.weight.staff")),
+        uow_factory=lambda: VoteUnitOfWork(repository),
         actor=UserActor(account_id=7),
     )
 
     result = await service.cast_vote(12, "deny")
 
     assert result.accepted
-    assert repository.cast_calls == [CastVoteCall(12, 7, None, "deny", None, 3.0)]
+    assert repository.cast_calls == [CastVoteCall(12, 7, None, "deny", None, 1.0)]
 
 
 @pytest.mark.parametrize(("guild_id", "voided"), [(OWNER_GUILD_ID, True), (VOTING_GUILD_ID, False)])

@@ -23,7 +23,6 @@ from squid.core.permissions.domain.catalogue import (
     VOTE_POLL_CLOSE_ANY,
     VOTE_POLL_CREATE,
     VOTE_POLL_RECOUNT,
-    VOTE_WEIGHT_STAFF,
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.voting.application.policies import RoleVoteWeightPolicy
@@ -142,7 +141,7 @@ class VoteService:
             discord_guild_admin=member is not None and member.manage_server,
             credential_scopes=actor.credential_scopes,
         )
-        privileges = await self._permissions.check(weight_actor, VOTE_LOG_DELETE_CAST, VOTE_WEIGHT_STAFF, uow=uow)
+        privileges = await self._permissions.check(weight_actor, VOTE_LOG_DELETE_CAST, uow=uow)
         calculated = await self._policy.calculate(
             replace(weight_actor, capabilities=privileges.allowed_nodes), snapshot
         )

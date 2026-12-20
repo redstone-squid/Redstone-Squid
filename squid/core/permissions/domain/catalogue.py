@@ -539,11 +539,6 @@ VOTE_LOG_DELETE_CAST = _b.node(
     NodeScope.GUILD,
     tr(t"permissions-vote-build-log = Vote in build log deletion votes."),
 )
-VOTE_WEIGHT_STAFF = _b.node(
-    "vote.weight.staff",
-    NodeScope.GUILD,
-    tr(t"permissions-votes-counted-staff = Have your votes counted at the staff weight."),
-)
 
 PERM_NODE_VIEW = _b.node(
     "perm.node.view",
@@ -676,12 +671,11 @@ GUILD_ADMIN = RoleDefinition(
 TRUSTED = RoleDefinition(
     key="trusted",
     name="Trusted",
-    description="The legacy Trusted tier: schematic diagnostics and weighted votes.",
+    description="The legacy Trusted tier: schematic diagnostics and log deletion votes.",
     rank=200,
     includes=(
         "build.schematic.measure_timing",
         "vote.log_delete.cast",
-        "vote.weight.staff",
     ),
 )
 

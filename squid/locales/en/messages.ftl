@@ -4411,8 +4411,6 @@ permissions-vote-build-log = Vote in build log deletion votes.
 
 permissions-vote-polls = Vote in polls.
 
-permissions-votes-counted-staff = Have your votes counted at the staff weight.
-
 personal-display = Display
 
 personal-indexing = Indexing
@@ -4610,8 +4608,6 @@ posts-tracked-message-not-found = Tracked message not found.
 random-empty = No approved builds match that search.
 
 reactions-role-multiplier-finite = Role multiplier must be finite and greater than zero.
-
-reactions-staff-multiplier-finite = Staff multiplier must be finite and greater than zero.
 
 reason-build = Only a duplicate names another build.
 

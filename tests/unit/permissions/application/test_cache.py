@@ -60,7 +60,7 @@ class TestServiceCaching:
         subject = UserActor(account_id=7, guild_id=GUILD)
 
         assert (await permissions.check(subject, "vote.log_delete.cast")).allowed
-        assert (await permissions.check(subject, "vote.weight.staff")).allowed
+        assert (await permissions.check(subject, "build.schematic.measure_timing")).allowed
         assert store.loads == 1
 
     async def test_a_write_elsewhere_forces_a_reload(self) -> None:

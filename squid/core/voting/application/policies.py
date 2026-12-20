@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from typing import override
 
 from squid.core.actors import UserActor
-from squid.core.permissions.domain.catalogue import VOTE_LOG_DELETE_CAST, VOTE_WEIGHT_STAFF
+from squid.core.permissions.domain.catalogue import VOTE_LOG_DELETE_CAST
 from squid.core.reactions.application import RoleWeightPolicy
 from squid.core.reactions.domain import RoleMultiplier, WeightScope
 from squid.core.voting.application.ports import VoteWeightPolicy
@@ -14,12 +14,10 @@ type RoleWeightProvider = Callable[[int, VoteKind], Awaitable[Sequence[RoleWeigh
 
 
 class RoleVoteWeightPolicy(VoteWeightPolicy):
-    """Use the highest configured role multiplier, with a 3x staff fallback.
+    """Use the highest configured role multiplier, or 1 for a voter with none.
 
-    A matching role setting takes precedence even when its multiplier is below 3.
-    With no matching role, the staff capability gives weight 3 and other eligible
-    voters receive weight 1. Deletion votes also require the log-deletion voting
-    capability; other voting kinds have no additional eligibility check here.
+    Staff vote at the same weight as everyone else; they settle a review with a
+    decision instead. Deletion votes also require the log-deletion voting capability.
     """
 
     def __init__(self, provider: RoleWeightProvider):
@@ -32,7 +30,6 @@ class RoleVoteWeightPolicy(VoteWeightPolicy):
             eligibility=lambda actor, scope: (
                 scope.kind != "delete_log" or VOTE_LOG_DELETE_CAST.name in actor.capabilities
             ),
-            staff_capability=VOTE_WEIGHT_STAFF.name,
         )
 
     @override
