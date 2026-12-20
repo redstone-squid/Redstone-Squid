@@ -474,6 +474,15 @@ export function doorManifest(locale: Locale): FormManifestResponse {
             option_source: "approved_restrictions",
             proposals_field: "restriction_proposals",
           }),
+          field("community_tags", m.tagsCommunity(locale), "multi_choice", {
+            option_source: "community_tags",
+          }),
+          field("new_community_tags", m.draftTagCreate(locale), "new_community_tags", {
+            constraints: constraints({ max_items: 5 }),
+          }),
+          field("measurements", m.tagsMeasurements(locale), "showcase_tags", {
+            option_source: "measurements",
+          }),
           field("restriction_proposals", m.storyDraftOtherRestrictions(locale), "text", {
             value_kind: "string_list",
             repeatable: true,
@@ -650,6 +659,12 @@ export function draftEditorScenarios() {
       label: `${edition} ${number}`,
       value_type: null,
     })),
+    community_tags: [
+      { value: "compact", label: m.storyCompactTag(), value_type: null, build_count: 12 },
+    ],
+    measurements: [
+      { value: "piston_count", label: m.storyDraftPistons(), value_type: "numeric" as const },
+    ],
     approved_restrictions: [
       { value: "slimeless", label: m.storyDraftSlimeless(), value_type: null },
       { value: "observerless", label: m.storyDraftObserverless(), value_type: null },

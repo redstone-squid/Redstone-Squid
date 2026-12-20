@@ -1057,3 +1057,32 @@ it("names the linked earlier version, links another found by search, and unlinks
   await rerender({ value: null });
   expect(input).toHaveValue("");
 });
+
+it("requires a meaning before saving a new tag and offers similar existing names", async () => {
+  const { manifest, draft, options } = scenarios.submission;
+  const form = new DraftForm(manifest, draft, options);
+  const onedit = vi.fn();
+  render(DraftField, {
+    form,
+    field: given(form.field("new_community_tags")),
+    value: [],
+    onedit,
+    onerror: vi.fn(),
+  });
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Create tag" }));
+  const name = screen.getByRole("textbox", { name: "Tag name" });
+  await user.type(name, "Compact");
+  await user.type(
+    screen.getByRole("textbox", { name: "When should this tag be used?" }),
+    "Fits in one chunk",
+  );
+  expect(screen.getByText(/Similar tag: compact/u)).toBeVisible();
+  expect(onedit).not.toHaveBeenCalled();
+  await user.clear(name);
+  await user.type(name, "Single chunk");
+  expect(onedit).toHaveBeenLastCalledWith(
+    [{ name: "Single chunk", description: "Fits in one chunk" }],
+    "idle",
+  );
+});

@@ -944,6 +944,7 @@ story-heading-size = level 3, size { $size }
 story-button-variants = variants, size { $size }
 story-tileable = tileable
 story-compact-tag = compact
+story-draft-pistons = Piston count
 story-extender = Extender
 story-copper = Copper
 story-iris = Iris
