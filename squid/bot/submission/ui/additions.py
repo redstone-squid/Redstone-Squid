@@ -11,7 +11,7 @@ import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.submission.ui.sections import AnswerWorkspace
 from squid.bot.utils.autocomplete import AUTOCOMPLETE_CHOICE_LIMIT, RESPONSE_BUDGET_SECONDS, BotInteraction, suggest
-from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole, read_credits
+from squid.core.builds.domain.credits import Credit, CreditedName, CreditRole, read_credits
 from squid.core.builds.form import FormField, ValueKind
 from squid.core.i18n import tr
 from squid.core.suggestions.application import Candidate, rank
@@ -85,9 +85,7 @@ class EditorAdditions:
                 if match.label.casefold() in credited:
                     continue
                 profile = UUID(match.value) if source == "creator_profiles" else None
-                credit = Credit(
-                    kind=CreditKind.NAME, name=match.label, role=CreditRole.CREATOR, proposed_account_id=profile
-                )
+                credit = Credit(who=CreditedName(match.label), role=CreditRole.CREATOR, proposed_account_id=profile)
                 results.append((f"{match.label} ({field.label})", Addition(field.id, match.label, credit)))
         name = query.strip()
         if (
@@ -98,7 +96,7 @@ class EditorAdditions:
             localization = (await sd.request(interaction)).localization
             field_label = field.label
             label = resolve_text(tr(t"editor-add-new-name = {name} (new name in {field_label})"), localization).plain()
-            credit = Credit(kind=CreditKind.NAME, name=name, role=CreditRole.CREATOR)
+            credit = Credit(who=CreditedName(name), role=CreditRole.CREATOR)
             results.append((label, Addition(field.id, name, credit)))
         return results
 

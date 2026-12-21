@@ -18,7 +18,7 @@ from squid.core.builds.application import (
     InlineImage,
 )
 from squid.core.builds.domain import DoorSpec, RestrictionTypeLiteral
-from squid.core.builds.domain.credits import CreditKind, CreditRole
+from squid.core.builds.domain.credits import CreditKind, CreditRole, ProviderIdentity, read_creditee
 from squid.core.builds.form import SubmissionOrigin, build_submission_manifest
 from squid.core.submissions.application.prefill import project_submission
 from squid.core.versions.errors import InvalidVersionError
@@ -239,7 +239,6 @@ def test_explicit_names_and_contributions_do_not_become_minecraft_usernames() ->
         ("Alice", CreditKind.NAME, CreditRole.CREATOR),
         ("Bob", CreditKind.NAME, CreditRole.LAYOUT),
     ]
-    assert all(credit.subject is None and credit.username is None for credit in credits)
 
 
 def test_only_observed_discord_ids_can_resolve_to_an_account() -> None:
@@ -259,8 +258,8 @@ def test_only_observed_discord_ids_can_resolve_to_an_account() -> None:
         ]
     )
     credits = BuildInferenceService._credits(value, [message])
-    assert (credits[0].name, credits[0].username, credits[0].subject) == ("Alice", "alice_d", "30")
-    assert credits[1].subject is None
+    assert credits[0].who == ProviderIdentity(kind=CreditKind.DISCORD, name="Alice", username="alice_d", subject="30")
+    assert credits[1].who == ProviderIdentity(kind=CreditKind.DISCORD, name="Else")
 
 
 async def test_expandable_source_facts_survive_inference_without_sample_dimensions() -> None:
@@ -345,8 +344,8 @@ async def test_malformed_provider_fields_do_not_discard_a_build_or_its_other_cre
 
     assert len(builds) == 2
     assert [credit.name for credit in builds[0].spec.credits] == ["Builder", "Alice"]
-    assert builds[0].spec.credits[0].subject is None
-    assert builds[0].spec.credits[0].username == (None if kind == "name" else username)
+    expected = read_creditee(CreditKind(kind), "Builder", username=None if kind == "name" else username)
+    assert builds[0].spec.credits[0].who == expected
 
 
 async def test_inference_keeps_valid_links_when_the_model_invents_an_empty_or_malformed_url() -> None:

@@ -22,7 +22,7 @@ from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus
 from squid.core.builds.domain.compatibility import CompatibilityChoice, PendingVersionResults
-from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole
+from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole, ProviderIdentity
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
@@ -595,8 +595,11 @@ async def test_review_outcome_notifies_every_maintainer(
     build = submission_build(BuildCategory.OTHER, submitter_id)
     build.submission_status = BuildStatus.REJECTED
     build.credits = [
-        Credit(name="Creator", kind=CreditKind.DISCORD, subject="700000000000000011"),
-        Credit(name="Designer", kind=CreditKind.DISCORD, subject="700000000000000012", role=CreditRole.DESIGNER),
+        Credit(who=ProviderIdentity(kind=CreditKind.DISCORD, name="Creator", subject="700000000000000011")),
+        Credit(
+            who=ProviderIdentity(kind=CreditKind.DISCORD, name="Designer", subject="700000000000000012"),
+            role=CreditRole.DESIGNER,
+        ),
     ]
     await transact(
         partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),

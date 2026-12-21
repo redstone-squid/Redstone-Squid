@@ -15,7 +15,7 @@ from squid.core.accounts.infrastructure.attribution import attributed_credits
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.builds.domain import BuildCategory, BuildStatus, Credit
 from squid.core.builds.domain.compatibility import VersionCompatibility, VersionResultStatus
-from squid.core.builds.domain.credits import CreditRole
+from squid.core.builds.domain.credits import CreditRole, read_creditee
 from squid.core.builds.domain.models import PublicBuildPreview
 from squid.core.builds.models import (
     BUILD_CLASS_BY_CATEGORY,
@@ -147,10 +147,7 @@ class BuildLoader:
                     name_id=row.alias_id,
                     account_id=row.public_id,
                     proposed_account_id=row.proposal_id,
-                    name=row.name,
-                    kind=row.kind,
-                    username=row.username,
-                    subject=row.subject,
+                    who=read_creditee(row.kind, row.name, username=row.username, subject=row.subject),
                     role=row.role,
                     display_role=row.display_role,
                     attribution=row.attribution,

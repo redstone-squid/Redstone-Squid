@@ -36,19 +36,93 @@ class CreditAttribution(StrEnum):
     LEGACY = "legacy"
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Credit:
-    """A credited name or provider identity and the evidence for its build contribution.
+def _checked_name(name: str) -> str:
+    name = name.strip()
+    if not name or len(name) > 255:
+        msg = "A credit needs a name of 1-255 characters."
+        raise ValidationError(msg)
+    return name
 
-    Names and usernames are snapshots, never proof that two references identify the
-    same person. A provider subject is a Discord ID, Java UUID, or Bedrock XUID when
-    known. Account ownership is resolved separately from these attribution claims.
-    """
+
+@dataclass(frozen=True, slots=True)
+class CreditedName:
+    """A name as the source spelled it. It never proves two credits are the same person."""
 
     name: str
-    kind: CreditKind = CreditKind.NAME
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "name", _checked_name(self.name))
+
+    @property
+    def kind(self) -> CreditKind:
+        return CreditKind.NAME
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ProviderIdentity:
+    """A Discord, Minecraft Java, or Minecraft Bedrock reference.
+
+    `subject` is the provider's stable ID when known: a Discord ID, Java UUID, or Bedrock
+    XUID. `name` and `username` are snapshots of what the source showed.
+    """
+
+    kind: CreditKind
+    name: str
     username: str | None = None
     subject: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.kind is CreditKind.NAME:
+            msg = "A generic name cannot carry a provider identity."
+            raise ValidationError(msg)
+        object.__setattr__(self, "name", _checked_name(self.name))
+        if self.username is not None:
+            username = self.username.strip()
+            if not username or len(username) > 255:
+                msg = "A credited username needs 1-255 characters."
+                raise ValidationError(msg)
+            object.__setattr__(self, "username", username)
+        if self.subject is not None:
+            object.__setattr__(self, "subject", self._checked_subject(self.subject))
+
+    def _checked_subject(self, subject: str) -> str:
+        java = self.kind is CreditKind.MINECRAFT_JAVA
+        if not java and (not subject.isascii() or not subject.isdecimal()):
+            msg = "The credit's provider subject is invalid."
+            raise ValidationError(msg)
+        try:
+            checked = str(UUID(subject)) if java else str(int(subject))
+        except ValueError as error:
+            msg = "The credit's provider subject is invalid."
+            raise ValidationError(msg) from error
+        if not java and int(checked) <= 0:
+            msg = "The credit's provider subject is invalid."
+            raise ValidationError(msg)
+        return checked
+
+
+type Creditee = CreditedName | ProviderIdentity
+"""Who a credit names."""
+
+
+def read_creditee(kind: CreditKind, name: str, *, username: str | None = None, subject: str | None = None) -> Creditee:
+    """Build a creditee from the flat fields stored and sent for every credit."""
+    if kind is CreditKind.NAME:
+        if username is not None or subject is not None:
+            msg = "A generic name cannot carry a provider identity."
+            raise ValidationError(msg)
+        return CreditedName(name)
+    return ProviderIdentity(kind=kind, name=name, username=username, subject=subject)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Credit:
+    """A contribution to a build, who it names, and the evidence for it.
+
+    Account ownership is resolved separately from these attribution claims.
+    """
+
+    who: Creditee
     role: CreditRole = CreditRole.CREATOR
     display_role: str | None = None
     attribution: CreditAttribution = CreditAttribution.EXPLICIT
@@ -60,51 +134,33 @@ class Credit:
     """The public ID of the account the credit resolves to, filled on load."""
 
     def __post_init__(self) -> None:
-        name = self.name.strip()
-        if not name or len(name) > 255:
-            msg = "A credit needs a name of 1-255 characters."
-            raise ValidationError(msg)
-        object.__setattr__(self, "name", name)
         if self.display_role is not None:
             display_role = self.display_role.strip()
             if not display_role or len(display_role) > 100 or len(display_role.splitlines()) != 1:
                 msg = "A display role needs one line of 1-100 characters."
                 raise ValidationError(msg)
             object.__setattr__(self, "display_role", display_role)
-        if self.username is not None:
-            username = self.username.strip()
-            if not username or len(username) > 255 or self.kind is CreditKind.NAME:
-                msg = "A username requires a provider-specific credit."
-                raise ValidationError(msg)
-            object.__setattr__(self, "username", username)
-        if self.subject is not None:
-            if self.kind is CreditKind.NAME:
-                msg = "A generic name cannot carry a provider subject."
-                raise ValidationError(msg)
-            if self.kind is not CreditKind.MINECRAFT_JAVA and (
-                not self.subject.isascii() or not self.subject.isdecimal()
-            ):
-                msg = "The credit's provider subject is invalid."
-                raise ValidationError(msg)
-            try:
-                subject = str(UUID(self.subject)) if self.kind is CreditKind.MINECRAFT_JAVA else str(int(self.subject))
-                if self.kind is not CreditKind.MINECRAFT_JAVA and int(subject) <= 0:
-                    msg = "The credit's provider subject is invalid."
-                    raise ValidationError(msg)
-            except ValueError as error:
-                msg = "The credit's provider subject is invalid."
-                raise ValidationError(msg) from error
-            object.__setattr__(self, "subject", subject)
         if self.source_message_id is not None and (
             isinstance(self.source_message_id, bool) or self.source_message_id <= 0
         ):
             msg = "A credit source message ID must be positive."
             raise ValidationError(msg)
         if self.attribution is CreditAttribution.ASSUMED_SENDER and (
-            self.kind is not CreditKind.DISCORD or self.subject is None or self.source_message_id is None
+            not isinstance(self.who, ProviderIdentity)
+            or self.who.kind is not CreditKind.DISCORD
+            or self.who.subject is None
+            or self.source_message_id is None
         ):
             msg = "Sender attribution requires a Discord ID and source message."
             raise ValidationError(msg)
+
+    @property
+    def name(self) -> str:
+        return self.who.name
+
+    @property
+    def kind(self) -> CreditKind:
+        return self.who.kind
 
     def to_json(self, *, include_id: bool = True) -> dict[str, JSONValue]:
         return {
@@ -112,8 +168,8 @@ class Credit:
             **({"proposed_account_id": str(self.proposed_account_id)} if self.proposed_account_id else {}),
             "kind": self.kind.value,
             "name": self.name,
-            "username": self.username,
-            "subject": self.subject,
+            "username": self.who.username if isinstance(self.who, ProviderIdentity) else None,
+            "subject": self.who.subject if isinstance(self.who, ProviderIdentity) else None,
             "role": self.role.value,
             **({"display_role": self.display_role} if self.display_role is not None else {}),
             "attribution": self.attribution.value,
@@ -128,8 +184,7 @@ class Credit:
         """
         return replace(
             self,
-            username=None,
-            subject=None,
+            who=replace(self.who, username=None, subject=None) if isinstance(self.who, ProviderIdentity) else self.who,
             proposed_account_id=None,
             attribution=CreditAttribution.EXPLICIT
             if self.attribution is CreditAttribution.ASSUMED_SENDER
@@ -157,12 +212,9 @@ class Credit:
             raise ValidationError(msg)
         try:
             return cls(
-                name=name,
+                who=read_creditee(CreditKind(value.get("kind", "name")), name, username=username, subject=subject),
                 credit_id=UUID(credit_id) if credit_id is not None else None,
                 proposed_account_id=UUID(proposed) if proposed is not None else None,
-                kind=CreditKind(value.get("kind", "name")),
-                username=username,
-                subject=subject,
                 role=CreditRole(value.get("role", "creator")),
                 display_role=display_role,
                 attribution=CreditAttribution(value.get("attribution", "explicit")),
@@ -176,7 +228,7 @@ class Credit:
 def name_credits(names: Iterable[str], *, legacy: bool = False) -> list[Credit]:
     """Preserve untyped names without guessing a provider or merging identities."""
     attribution = CreditAttribution.LEGACY if legacy else CreditAttribution.EXPLICIT
-    return [Credit(name=name, attribution=attribution) for name in dict.fromkeys(names) if name.strip()]
+    return [Credit(who=CreditedName(name), attribution=attribution) for name in dict.fromkeys(names) if name.strip()]
 
 
 def creator_names(credits: Iterable[Credit]) -> list[str]:

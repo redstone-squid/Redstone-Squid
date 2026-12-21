@@ -2,20 +2,20 @@
 
 from collections.abc import Sequence
 
-from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole
+from squid.core.builds.domain.credits import Credit, CreditedName, CreditKind, CreditRole, ProviderIdentity
 from squid.core.errors import ValidationError
 
 _PREFIXES = {"discord": CreditKind.DISCORD, "java": CreditKind.MINECRAFT_JAVA, "bedrock": CreditKind.MINECRAFT_BEDROCK}
 
 
 def format_credit(credit: Credit) -> str:
-    prefix = next((key for key, kind in _PREFIXES.items() if kind is credit.kind), None)
     reference = credit.name
-    if prefix is not None:
-        identifier = credit.subject or credit.username or credit.name
+    if isinstance(who := credit.who, ProviderIdentity):
+        prefix = next(key for key, kind in _PREFIXES.items() if kind is who.kind)
+        identifier = who.subject or who.username or who.name
         reference = f"{prefix}:{identifier}"
-        if identifier != credit.name:
-            reference += f" ({credit.name})"
+        if identifier != who.name:
+            reference += f" ({who.name})"
     if credit.display_role is not None:
         return f"{reference} | {credit.role.value} | {credit.display_role}"
     return reference if credit.role is CreditRole.CREATOR else f"{reference} | {credit.role.value}"
@@ -42,7 +42,7 @@ def parse_credit_lines(text: str, previous: Sequence[Credit] = ()) -> list[Credi
         prefix, colon, identifier = reference.partition(":")
         kind = _PREFIXES.get(prefix) if colon else None
         if kind is None:
-            credits.append(Credit(name=reference, role=role, display_role=display_role or None))
+            credits.append(Credit(who=CreditedName(reference), role=role, display_role=display_role or None))
             continue
         identifier, label_separator, label = identifier.partition(" (")
         name = label.removesuffix(")") if label_separator else identifier
@@ -53,12 +53,14 @@ def parse_credit_lines(text: str, previous: Sequence[Credit] = ()) -> list[Credi
         )
         credits.append(
             Credit(
-                name=name,
-                kind=kind,
+                who=ProviderIdentity(
+                    kind=kind,
+                    name=name,
+                    subject=identifier if is_subject else None,
+                    username=None if is_subject else identifier.removeprefix("@"),
+                ),
                 role=role,
                 display_role=display_role or None,
-                subject=identifier if is_subject else None,
-                username=None if is_subject else identifier.removeprefix("@"),
             )
         )
     return credits

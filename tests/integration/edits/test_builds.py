@@ -35,7 +35,7 @@ from squid.core.builds.application.locks import BuildLockService, BuildLockTrack
 from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
-from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole
+from squid.core.builds.domain.credits import Credit, CreditedName, CreditKind, CreditRole, ProviderIdentity
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.form import CheckedInFormManifestRegistry
 from squid.core.builds.history_models import BuildHistoryEntry
@@ -159,7 +159,7 @@ async def test_moderator_changes_category_in_place_and_archives_old_timings(
         door_width=3,
         door_height=4,
         normal_opening_time=12,
-        credits=[Credit(name="Builder")],
+        credits=[Credit(who=CreditedName("Builder"))],
         versions=["Java 1.21.0"],
         display_name="Example",
     )
@@ -220,7 +220,7 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
     async with factory() as uow, uow.builds.editing(actor=owner.require_account_id(), source="test"):
         credited = await uow.builds.get_for_update(build.id)
         assert credited is not None
-        credited.credits = [Credit(name="Creator", kind=CreditKind.DISCORD, subject="123")]
+        credited.credits = [Credit(who=ProviderIdentity(kind=CreditKind.DISCORD, name="Creator", subject="123"))]
         await uow.builds.save(credited)
         await uow.commit()
     await service(actor=WorkerActor(worker_name="events.core.vote_session.closed")).approve(build.id, source="test")
@@ -424,7 +424,7 @@ async def test_staff_decide_a_proposed_edit_without_waiting_for_its_vote(
     async with factory() as uow, uow.builds.editing(actor=owner.require_account_id(), source="test"):
         credited = await uow.builds.get_for_update(build.id)
         assert credited is not None
-        credited.credits = [Credit(name="Creator", kind=CreditKind.DISCORD, subject="123")]
+        credited.credits = [Credit(who=ProviderIdentity(kind=CreditKind.DISCORD, name="Creator", subject="123"))]
         await uow.builds.save(credited)
         await uow.commit()
     await service(actor=WorkerActor(worker_name="events.core.vote_session.closed")).approve(build.id, source="test")
@@ -754,8 +754,8 @@ async def test_typed_credit_edit_undo_and_redo_preserve_identity_and_role(
     async with migrated_session_factory.begin() as session:
         session.add(PermissionGrant(pattern=BUILD_SUBMISSION_EDIT.name, effect=1, subject_account_id=actor.account_id))
     credits = [
-        Credit(name="Alex", kind=CreditKind.DISCORD, subject="123", username="alex_d"),
-        Credit(name="Alex", role=CreditRole.LAYOUT),
+        Credit(who=ProviderIdentity(kind=CreditKind.DISCORD, name="Alex", username="alex_d", subject="123")),
+        Credit(who=CreditedName("Alex"), role=CreditRole.LAYOUT),
     ]
     result = await executor(context=ActingContext.direct(actor)).execute(
         EditCommand(

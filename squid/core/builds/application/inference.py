@@ -23,7 +23,14 @@ from squid.core.builds.domain import (
     UnresolvedTags,
     parse_time_string,
 )
-from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole
+from squid.core.builds.domain.credits import (
+    Credit,
+    CreditAttribution,
+    CreditKind,
+    CreditRole,
+    ProviderIdentity,
+    read_creditee,
+)
 from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.concurrency import run_all_awaitables
@@ -519,11 +526,9 @@ class BuildInferenceService:
                 if len(display_role) > 100 or len(display_role.splitlines()) > 1 or display_role not in message.content:
                     display_role = ""
                 credit = Credit(
-                    name=name,
-                    kind=value.kind,
+                    who=read_creditee(value.kind, name, username=username),
                     role=value.role,
                     display_role=display_role or None,
-                    username=username,
                     source_message_id=message.message_id,
                 )
             except ValidationError:
@@ -531,7 +536,8 @@ class BuildInferenceService:
                 continue
             if subject is not None:
                 try:
-                    credit = replace(credit, subject=subject)
+                    who = read_creditee(credit.kind, credit.name, username=username, subject=subject)
+                    credit = replace(credit, who=who)
                 except ValidationError:
                     logger.warning("Discarded invalid credit subject for message %s", message.message_id)
             if credit not in credits:
@@ -541,10 +547,12 @@ class BuildInferenceService:
             credits.insert(
                 0,
                 Credit(
-                    name=sender.author_name,
-                    username=sender.author_username,
-                    kind=CreditKind.DISCORD,
-                    subject=str(sender.author_id),
+                    who=ProviderIdentity(
+                        kind=CreditKind.DISCORD,
+                        name=sender.author_name,
+                        username=sender.author_username,
+                        subject=str(sender.author_id),
+                    ),
                     attribution=CreditAttribution.ASSUMED_SENDER,
                     source_message_id=sender.message_id,
                 ),

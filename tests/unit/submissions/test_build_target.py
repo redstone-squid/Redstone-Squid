@@ -8,7 +8,15 @@ from uuid import UUID
 import pytest
 
 from squid.core.builds.domain import BuildCategory, BuildSpec, ShowcaseTag
-from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole, name_credits
+from squid.core.builds.domain.credits import (
+    Credit,
+    CreditAttribution,
+    CreditedName,
+    CreditKind,
+    CreditRole,
+    ProviderIdentity,
+    name_credits,
+)
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.builds.models import Build, Door
@@ -314,15 +322,14 @@ async def test_retry_returns_existing_build_after_a_tags_option_is_retired() -> 
 async def test_typed_credits_survive_durable_payload_and_build_preparation() -> None:
     credits = (
         Credit(
-            name="Alex",
-            kind=CreditKind.DISCORD,
-            subject="123",
-            username="alex_d",
+            who=ProviderIdentity(kind=CreditKind.DISCORD, name="Alex", username="alex_d", subject="123"),
             attribution=CreditAttribution.ASSUMED_SENDER,
             source_message_id=456,
         ),
-        Credit(name="Alex", kind=CreditKind.MINECRAFT_JAVA, username="Alex", role=CreditRole.LAYOUT),
-        Credit(name="Alex", role=CreditRole.CONTRIBUTOR),
+        Credit(
+            who=ProviderIdentity(kind=CreditKind.MINECRAFT_JAVA, name="Alex", username="Alex"), role=CreditRole.LAYOUT
+        ),
+        Credit(who=CreditedName("Alex"), role=CreditRole.CONTRIBUTOR),
     )
     submission = _with(_submission(SubmissionCategory.OTHER), credits=credits)
     decoded = decode_submission(encode_submission(submission))

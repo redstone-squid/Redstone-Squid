@@ -18,7 +18,7 @@ from squid.core.builds.application.edits import (
 )
 from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
-from squid.core.builds.domain.credits import Credit
+from squid.core.builds.domain.credits import Credit, CreditedName
 from squid.core.builds.domain.edit_policy import BuildEditDecision
 from squid.core.builds.errors import BuildNotFoundError, BuildRevisionMismatchError
 from squid.core.builds.form import SubmissionOrigin
@@ -173,7 +173,9 @@ class BuildDraftEditor:
             raise ValidationError(message)
         source = replace(
             build.spec(),
-            credits=tuple(Credit(name=c.name, role=c.role, display_role=c.display_role) for c in build.credits),
+            credits=tuple(
+                Credit(who=CreditedName(c.name), role=c.role, display_role=c.display_role) for c in build.credits
+            ),
             completion_time=None,
             completion_evidence=None,
             predecessor_id=None,

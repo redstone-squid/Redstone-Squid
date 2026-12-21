@@ -10,7 +10,7 @@ from uuid import UUID
 
 from squid.core.actors import Actor, WorkerActor
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildCategory, BuildListFilters, BuildStatus, OpeningChoice
-from squid.core.builds.domain.credits import CreditAttribution, CreditKind, CreditRole
+from squid.core.builds.domain.credits import CreditAttribution, CreditKind, CreditRole, ProviderIdentity
 from squid.core.builds.domain.models import (
     DoorOrientationLiteral,
     EditAccess,
@@ -286,7 +286,7 @@ class PublicBuildSummary:
                     name_id=credit.name_id,
                     account_id=credit.account_id,
                     kind=credit.kind,
-                    username=credit.username,
+                    username=credit.who.username if isinstance(credit.who, ProviderIdentity) else None,
                     role=credit.role,
                     attribution=credit.attribution,
                     display_role=credit.display_role,

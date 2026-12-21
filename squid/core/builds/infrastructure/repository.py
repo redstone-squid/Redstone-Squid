@@ -33,6 +33,7 @@ from squid.core.builds.domain import (
     Credit,
     Info,
 )
+from squid.core.builds.domain.credits import CreditedName, ProviderIdentity
 from squid.core.builds.domain.events import BuildEdited
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.errors import BuildRevisionMismatchError, InvalidBuildError
@@ -442,8 +443,11 @@ class PostgresBuildRepository:
             row.position = position
             row.name = credit.name
             row.kind = credit.kind
-            row.username = credit.username
-            row.subject = credit.subject
+            match credit.who:
+                case ProviderIdentity(username=username, subject=subject):
+                    row.username, row.subject = username, subject
+                case CreditedName():
+                    row.username = row.subject = None
             row.role = credit.role
             row.display_role = credit.display_role
             row.attribution = credit.attribution

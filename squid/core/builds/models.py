@@ -55,6 +55,7 @@ from squid.core.builds.domain.credits import (
     CreditRole,
     creator_names,
     name_credits,
+    read_creditee,
 )
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import PublicBuildPreview, freeze_fields, frozen_field
@@ -1018,10 +1019,7 @@ class BuildCredit(Base):
         return Credit(
             credit_id=self.id,
             name_id=self.alias_id,
-            name=self.name,
-            kind=self.kind,
-            username=self.username,
-            subject=self.subject,
+            who=read_creditee(self.kind, self.name, username=self.username, subject=self.subject),
             role=self.role,
             display_role=self.display_role,
             attribution=self.attribution,

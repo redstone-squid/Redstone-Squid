@@ -10,7 +10,14 @@ import discord
 import squid_ui as ui
 from squid.bot.routes import AppRequest
 from squid.bot.ui import tr
-from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole, read_credits
+from squid.core.builds.domain.credits import (
+    Credit,
+    CreditKind,
+    CreditRole,
+    ProviderIdentity,
+    read_creditee,
+    read_credits,
+)
 from squid.core.suggestions.domain import SuggestionRequest
 from squid_reactivity.transactions import Transaction
 from squid_ui.ext.discord import PressEvent, Request, ScreenNode, SubmitEvent
@@ -31,7 +38,7 @@ def role_field(default: CreditRole = CreditRole.CREATOR) -> ui.forms.ChoiceField
 
 
 def edit_credit(credit: Credit, name: str, role: CreditRole) -> Credit:
-    return replace(credit, name=name, role=role)
+    return replace(credit, who=replace(credit.who, name=name), role=role)
 
 
 class CreditEditor(ui.Component[ComponentsV2Target, Request]):
@@ -217,9 +224,7 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
         kind = cast(CreditKind, event.values["kind"])
         name = str(event.values["name"])
         credit = Credit(
-            kind=kind,
-            name=name,
-            username=name if kind is not CreditKind.NAME else None,
+            who=read_creditee(kind, name, username=name if kind is not CreditKind.NAME else None),
             role=cast(CreditRole, event.values["role"]),
         )
         profile_query = str(event.values.get("profile_query") or "").strip()
@@ -233,7 +238,7 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                     choice = (
                         replace(credit, proposed_account_id=UUID(match.value))
                         if source == "creator_profiles"
-                        else replace(credit, name=match.label)
+                        else replace(credit, who=replace(credit.who, name=match.label))
                     )
                     if (choice, match.label) not in choices:
                         choices.append((choice, match.label))
@@ -250,10 +255,9 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
     async def _add_discord(self, credits: tuple[Credit, ...], revision: int, event: SubmitEvent) -> None:
         user = cast(discord.User | discord.Member, event.values["user"])
         credit = Credit(
-            kind=CreditKind.DISCORD,
-            name=user.display_name,
-            username=user.name,
-            subject=str(user.id),
+            who=ProviderIdentity(
+                kind=CreditKind.DISCORD, name=user.display_name, username=user.name, subject=str(user.id)
+            ),
             role=cast(CreditRole, event.values["role"]),
         )
         await self._save(event.transaction, (*credits, credit), revision)
@@ -262,10 +266,12 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
         form = _IdentityReferenceForm.from_submission(event)
         username = form.kind == "discord_username"
         credit = Credit(
-            kind=CreditKind.DISCORD if username else CreditKind(form.kind),
-            name=form.name,
-            username=form.reference.removeprefix("@") if username else None,
-            subject=None if username else form.reference.strip(),
+            who=ProviderIdentity(
+                kind=CreditKind.DISCORD if username else CreditKind(form.kind),
+                name=form.name,
+                username=form.reference.removeprefix("@") if username else None,
+                subject=None if username else form.reference.strip(),
+            ),
             role=form.role,
         )
         await self._save(event.transaction, (*credits, credit), revision)

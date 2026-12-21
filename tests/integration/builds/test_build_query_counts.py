@@ -10,7 +10,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity, CreatorAlias
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.domain.credits import Credit, CreditKind, name_credits
+from squid.core.builds.domain.credits import Credit, CreditKind, ProviderIdentity, name_credits
 from squid.core.builds.models import OtherBuild
 from squid.core.versions.infrastructure.catalogue import ReleaseSnapshot
 from squid.core.versions.models import Version
@@ -111,7 +111,9 @@ async def test_private_provider_identity_does_not_reveal_credit_ownership_on_a_p
     build = OtherBuild(
         submission_status=BuildStatus.APPROVED,
         submitter_account_id=account_id,
-        credits=[Credit(name="Private Discord name", kind=CreditKind.DISCORD, subject="123456789")],
+        credits=[
+            Credit(who=ProviderIdentity(kind=CreditKind.DISCORD, name="Private Discord name", subject="123456789"))
+        ],
     )
     await transact(repository, lambda uow: uow.builds.save(build), commit=True)
     async with migrated_session_factory() as session:

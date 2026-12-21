@@ -9,7 +9,14 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole
+from squid.core.builds.domain.credits import (
+    Credit,
+    CreditAttribution,
+    CreditedName,
+    CreditKind,
+    CreditRole,
+    ProviderIdentity,
+)
 from squid.core.builds.models import BuildCredit, OtherBuild
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
@@ -32,18 +39,18 @@ async def test_creators_count_each_person_on_approved_builds_once(
     credits = {
         BuildStatus.APPROVED: [
             [
-                Credit(name="Alice"),
-                Credit(name="Bob", role=CreditRole.DESIGNER),
-                Credit(name="Carol", role=CreditRole.CONTRIBUTOR),
+                Credit(who=CreditedName("Alice")),
+                Credit(who=CreditedName("Bob"), role=CreditRole.DESIGNER),
+                Credit(who=CreditedName("Carol"), role=CreditRole.CONTRIBUTOR),
             ],
             [
-                Credit(name="alice"),
-                Credit(name="Eve", attribution=LEGACY),
-                Credit(name="Eve Alt", attribution=LEGACY),
-                Credit(name="eve#0", kind=CreditKind.DISCORD, subject="42"),
+                Credit(who=CreditedName("alice")),
+                Credit(who=CreditedName("Eve"), attribution=LEGACY),
+                Credit(who=CreditedName("Eve Alt"), attribution=LEGACY),
+                Credit(who=ProviderIdentity(kind=CreditKind.DISCORD, name="eve#0", subject="42")),
             ],
         ],
-        BuildStatus.PENDING: [[Credit(name="Dave")]],
+        BuildStatus.PENDING: [[Credit(who=CreditedName("Dave"))]],
     }
     for status, builds in credits.items():
         for build_credits in builds:
