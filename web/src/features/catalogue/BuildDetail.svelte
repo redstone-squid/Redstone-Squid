@@ -41,6 +41,8 @@
     notice?: Snippet;
     records?: Snippet;
     children?: Snippet;
+    /** The page of a build being written: no breadcrumbs, actions or link to its source post. */
+    preview?: boolean;
   };
   let {
     build,
@@ -52,6 +54,7 @@
     notice,
     records: recordsSection,
     children,
+    preview = false,
   }: Props = $props();
   // The categories the build competes in, one per edition. Editions are named only when the
   // build has more than one; the breadcrumbs lead to the first category's builds.
@@ -59,7 +62,7 @@
   const named = $derived(categories.length > 1);
   const breadcrumbs = $derived.by(() => {
     const [first] = categories;
-    if (first === undefined) return undefined;
+    if (first === undefined || preview) return undefined;
     const name = categoryName(first);
     return {
       label: m.catalogueCategoryLinks(),
@@ -118,7 +121,7 @@
   >
     {#snippet title()}<BuildLabel {build} formal subtitle={false} />{/snippet}
     {#snippet meta()}
-      {#if build.original_message_url}
+      {#if build.original_message_url != null && !preview}
         <Text as="span" size="sm"
           ><Link href={build.original_message_url} externalLabel={m.catalogueExternal()}
             >{m.buildOriginalMessage()}</Link
@@ -127,7 +130,7 @@
       {/if}
     {/snippet}
     {#snippet actions()}
-      <BuildActions {build} {favourite} {collectionHref} {collections} />
+      {#if !preview}<BuildActions {build} {favourite} {collectionHref} {collections} />{/if}
     {/snippet}
   </PageHeader>
   {#if build.predecessor_id}

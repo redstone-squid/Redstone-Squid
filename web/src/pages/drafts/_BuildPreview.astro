@@ -32,7 +32,7 @@ const gallery = {
 ---
 
 <div data-swap="preview">
-  <BuildDetail build={{ ...build, media }}>
+  <BuildDetail preview build={{ ...build, media }}>
     {
       // Swapped in, an island can't register a directive, so it uses the editor's own `load`.
       eager ? (
