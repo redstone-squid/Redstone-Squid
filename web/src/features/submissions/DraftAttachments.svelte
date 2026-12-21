@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import { isEqual } from "es-toolkit";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import { ApiError, unwrap } from "@/api-client/api-error";
   import { BrowserApi, errorMessage } from "@/api-client/mutation";
@@ -38,8 +38,8 @@
    * A draft's schematic and its images and videos, dropped in one place and told apart by
    * type. Files upload as soon as they are chosen, and the list refreshes while the server
    * processes them; until the server has a thumbnail, an image shows the chosen file. Removing waits a few seconds so it
-   * can be undone. Once the main schematic is read, its measurements are offered for the
-   * form's fields through `describe` and `onapply`. Each upload first calls `save`, which an
+   * can be undone. Once a schematic added here is read, its measurements go to `onmeasured`.
+   * Those that `describe` still finds missing or different are offered, to use with `onapply`. Each upload first calls `save`, which an
    * unsaved draft needs to exist before it can hold files. `onfiles` is called when the
    * draft gains or loses a schematic, or an image or video is ready.
    */
@@ -52,6 +52,7 @@
     media: DraftMediaListResponse;
     describe: (suggestion: SchematicFieldSuggestion, review?: boolean) => Suggestion | null;
     onapply: (suggestions: SchematicFieldSuggestion[]) => void;
+    onmeasured?: (suggestions: SchematicFieldSuggestion[]) => void;
     onfiles?: () => void;
   };
   let {
@@ -63,6 +64,7 @@
     media: initialMedia,
     describe,
     onapply,
+    onmeasured,
     onfiles,
   }: Props = $props();
 
@@ -231,6 +233,8 @@
     return () => clearInterval(timer);
   });
 
+  // A schematic read before this visit may have had its measurements undone or cleared.
+  const openedWith = untrack(() => primary?.id);
   // Ask for the main schematic's measurements whenever a different one becomes ready.
   $effect(() => {
     const id = primary?.id;
@@ -244,7 +248,9 @@
     })
       .then(unwrap)
       .then((result) => {
-        if (!controller.signal.aborted) analysis = result;
+        if (controller.signal.aborted) return;
+        analysis = result;
+        if (id !== openedWith) onmeasured?.(result.suggestions ?? []);
       })
       .catch(() => undefined);
     return () => controller.abort();

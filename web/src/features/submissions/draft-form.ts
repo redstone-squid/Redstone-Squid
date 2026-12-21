@@ -41,6 +41,19 @@ export const WEB_CAPABILITIES = [
 /** Lists this long or shorter show every option at once; longer ones become a combobox. */
 const INLINE_OPTIONS = 7;
 
+/** Answers the community tag picker also fills in. */
+const TAG_ANSWERS = ["new_community_tags", "measurements"];
+
+/** The texts of a picker's list. */
+export const pickerLabels = () => ({
+  toggle: m.draftShowOptions(),
+  noResults: m.draftNoOptions(),
+  loading: m.draftLoadingOptions(),
+  error: m.draftOptionsFailed(),
+  remove: (label: string) => m.draftRemoveOption({ label }),
+  create: (name: string) => m.draftPropose({ name }),
+});
+
 /** One credit as the draft stores it; identity keys from other clients pass through untouched. */
 export type Credit = { name: string; role: string } & Record<string, unknown>;
 /** One showcase tag, with a value when its definition takes one. */
@@ -56,6 +69,21 @@ export function readCredits(value: FieldValue): Credit[] {
     record(item) && typeof item.name === "string"
       ? [{ ...item, name: item.name, role: typeof item.role === "string" ? item.role : "creator" }]
       : [],
+  );
+}
+
+/** Credits as one line, such as "Sam (Designer: Layout) and Alex (Creator)". */
+export function creditsText(credits: Credit[]): string {
+  return formatList(
+    credits.map((credit) =>
+      typeof credit.display_role === "string"
+        ? m.draftCreditWithPart({
+            name: credit.name,
+            role: roleLabel(credit.role),
+            part: credit.display_role,
+          })
+        : m.draftCredit({ name: credit.name, role: roleLabel(credit.role) }),
+    ),
   );
 }
 
@@ -169,7 +197,7 @@ export class DraftForm {
       }))
       .filter((section) => section.fields.length > 0);
     this.#fields = new Map(this.sections.flatMap((s) => s.fields.map((f) => [f.id, f] as const)));
-    this.#owners = new Map(
+    const owners = new Map(
       this.#fields
         .values()
         .flatMap((owner) =>
@@ -178,12 +206,23 @@ export class DraftForm {
           ),
         ),
     );
+    const tags = this.#fields.get("community_tags");
+    if (tags) for (const id of TAG_ANSWERS) if (this.#fields.has(id)) owners.set(id, tags);
+    this.#owners = owners;
     this.#options = options;
   }
 
   /** Whether `field` is shown inside another field's control rather than on its own. */
   companion(field: DraftField): boolean {
     return this.#owners.has(field.id);
+  }
+
+  /** The fields shown inside `field`'s control. */
+  companions(field: DraftField): DraftField[] {
+    return this.#fields
+      .values()
+      .filter((item) => this.#owners.get(item.id) === field)
+      .toArray();
   }
 
   /** The companion field `id` names, when the form has it. */
@@ -221,6 +260,25 @@ export class DraftForm {
     return field.option_source !== null
       ? (this.#options[field.option_source] ?? [])
       : field.options;
+  }
+
+  /** The choices for the editions the build works in, and any already picked. */
+  available(
+    field: DraftField,
+    value: FieldValue,
+    editions: ("Java" | "Bedrock")[],
+  ): ChoiceOptionResponse[] {
+    const picked =
+      field.control === "showcase_tags"
+        ? readTags(value).map((tag) => tag.key)
+        : readStrings(value);
+    return this.options(field).filter(
+      (option) =>
+        option.edition == null ||
+        editions.length === 0 ||
+        editions.includes(option.edition) ||
+        picked.includes(option.value),
+    );
   }
 
   /** Whether a choice field lists its options inline rather than in a combobox. */
@@ -294,18 +352,7 @@ export class DraftForm {
       const expansion = readExpansion(value);
       return expansion && expansionSummary(expansion);
     }
-    if (field.control === "credits")
-      return formatList(
-        readCredits(value).map((credit) =>
-          typeof credit.display_role === "string"
-            ? m.draftCreditWithPart({
-                name: credit.name,
-                role: roleLabel(credit.role),
-                part: credit.display_role,
-              })
-            : m.draftCredit({ name: credit.name, role: roleLabel(credit.role) }),
-        ),
-      );
+    if (field.control === "credits") return creditsText(readCredits(value));
     if (field.control === "links") {
       const urls = readLinks(value).map((link) => link.url);
       return urls.length > 0 ? urls.join("\n") : null;
@@ -349,7 +396,6 @@ const roleLabel = (role: string) =>
     ? creditRoleLabel(role as (typeof CREDIT_ROLES)[number])
     : role;
 
-/** The element id of a field's control, which error summaries and the section nav link to. */
 /** A row of the timings table: one kind of timing, such as reset, for each movement. */
 export type TimingRow = {
   kind: (typeof TIMING_KINDS)[number];
@@ -390,8 +436,9 @@ export function timingTable(fields: DraftField[]): { rows: TimingRow[]; rest: Dr
   };
 }
 
+/** The element id of a field's control, which error summaries link to. */
 export const fieldAnchor = (fieldId: string) => `field-${fieldId}`;
-export const sectionAnchor = (sectionId: string) => `section-${sectionId}`;
+export const cardAnchor = (cardId: string) => `card-${cardId}`;
 export const FILES_ANCHOR = "draft-files";
 export const SUBMIT_ANCHOR = "draft-submit";
 

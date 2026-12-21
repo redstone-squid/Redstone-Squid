@@ -4,7 +4,7 @@
   import Pencil from "@lucide/svelte/icons/pencil";
   import Minus from "@lucide/svelte/icons/minus";
   import Plus from "@lucide/svelte/icons/plus";
-  import { isEqual, partition } from "es-toolkit";
+  import { isEqual } from "es-toolkit";
   import { onMount, tick, untrack, type Snippet } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import { ApiError } from "@/api-client/api-error";
@@ -20,6 +20,7 @@
     submissionFinalizationStart,
   } from "@/generated/sdk.gen";
   import type {
+    CommunityTag,
     DoorParameterization,
     DraftSubmitRequest,
     PublicBuildSummary,
@@ -32,6 +33,7 @@
     StoredDraftResponse,
     SubmissionAttentionIssueResponse,
   } from "@/generated/types.gen";
+  import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import { submissionOriginLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -61,18 +63,20 @@
   import DraftEditChanges from "./DraftEditChanges.svelte";
   import { KEEP, editFileSelection, type SharingPlan } from "./schematic-sharing";
   import DraftField from "./DraftField.svelte";
+  import TagsField from "./TagsField.svelte";
+  import { formCards } from "./draft-layout";
   import {
     DraftForm,
     FILES_ANCHOR,
     WEB_CAPABILITIES,
     fieldAnchor,
     readStrings,
-    sectionAnchor,
+    cardAnchor,
     MOVEMENTS,
-    timingTable,
     type DraftField as Field,
     type TimingRow,
     type FieldValue,
+    type ShowcaseTag,
     type OptionSets,
   } from "./draft-form";
   import DraftChecklist from "./DraftChecklist.svelte";
@@ -193,49 +197,26 @@
   );
   const visible = (field: Field) =>
     form.visible(field, values) && (sharesSchematic || !SCHEMATIC_RIGHTS.has(field.id));
-  // Companions render inside their owner's control.
-  const shownFields = $derived(
-    form.sections.flatMap((section) =>
-      section.fields.filter((field) => visible(field) && !form.companion(field)),
-    ),
+  const visibleFields = $derived(
+    form.sections.flatMap((section) => section.fields.filter(visible)),
   );
+  // Companions render inside their owner's control.
+  const shownFields = $derived(visibleFields.filter((field) => !form.companion(field)));
   /** The detail fields that are open; the others show as their toggle button alone. */
   const openDetails = new SvelteSet<string>();
-  // Durations go in a table. A detail field most submitters skip opens and closes with a
-  // button; one with a problem stays open.
-  const sections = $derived(
-    form.sections
-      .map((section) => {
-        const { rows, rest } = timingTable(
-          section.fields.filter((field) => shownFields.includes(field)),
-        );
-        const [more, fields] = partition(rest, (field) => field.detail);
-        return { ...section, timings: rows, fields, more };
-      })
-      .filter(
-        (section) => section.timings.length + section.fields.length + section.more.length > 0,
-      ),
-  );
-  // Sharing the schematic is decided beside it, and patterns share the tags' card.
+  // Sharing the schematic is decided beside it.
   const publishing = $derived(
-    files ? sections.find((section) => section.id === "publishing") : undefined,
+    files ? shownFields.filter((field) => SCHEMATIC_RIGHTS.has(field.id)) : [],
   );
-  const cards = $derived.by(() => {
-    const patterns = sections.find((section) => section.id === "patterns");
-    const tags = sections.find((section) => section.id === "tags");
-    return sections.flatMap((section) => {
-      if (section === publishing || (section === patterns && tags)) return [];
-      if (section !== tags || !patterns) return [section];
-      return [
-        {
-          ...tags,
-          title: m.draftTagsTitle(),
-          fields: [...patterns.fields, ...tags.fields],
-          more: [...patterns.more, ...tags.more],
-        },
-      ];
-    });
-  });
+  // A detail field most submitters skip opens and closes with a button; one with a problem
+  // stays open.
+  const cards = $derived(
+    formCards(
+      form,
+      draft.category,
+      shownFields.filter((field) => !publishing.includes(field)),
+    ),
+  );
   const movementLabels = {
     opening: m.draftTimingOpening,
     closing: m.draftTimingClosing,
@@ -260,7 +241,7 @@
   }
   const unresolved = draft.unresolved_fields ?? [];
   const { selectedEditions, compatibilityIssues, reportConflicts, corrections } = $derived(
-    compatibilityConflicts(form, values, shownFields, edit?.testedReleases),
+    compatibilityConflicts(form, values, visibleFields, edit?.testedReleases),
   );
   const { blockers, fieldError } = $derived(
     validateDraft({
@@ -365,6 +346,17 @@
     );
   }
 
+  /** One of the tag picker's answers: its choices, its value and how to save it. */
+  function tagAnswer(field: Field) {
+    const value = form.value(field, values);
+    return {
+      options: form.available(field, value, selectedEditions),
+      value,
+      onedit: (next: string[] | ShowcaseTag[] | CommunityTag[], when: "idle" | "now") =>
+        editField(field, next.length > 0 ? next : null, when),
+    };
+  }
+
   function proposals(field: Field) {
     const names = form.companionOf(field.proposals_field);
     return (
@@ -419,6 +411,29 @@
       const field = form.field(suggestion.field_id);
       if (field) editField(field, suggestion.value, "now");
     }
+  }
+
+  /** Answers filled in from the schematic during this visit, until they change or are undone. */
+  const measurements = new SvelteMap<string, FieldValue>();
+  const isMeasured = (field: Field) =>
+    measurements.has(field.id) && isEqual(measurements.get(field.id), form.value(field, values));
+  const measuredFields = $derived(shownFields.filter(isMeasured));
+
+  /** Fill in the empty answers the schematic measures. */
+  function fillMeasured(suggestions: SchematicFieldSuggestion[]): void {
+    if (!draft.viewer.can_edit) return;
+    for (const { field_id, value } of suggestions) {
+      const field = form.field(field_id);
+      const current = values[field_id];
+      if (!field || !visible(field) || form.display(field, current) !== null) continue;
+      measurements.set(field_id, value);
+      editField(field, value, "now");
+    }
+  }
+
+  function undoMeasured(): void {
+    for (const field of visibleFields) if (isMeasured(field)) editField(field, null, "now");
+    measurements.clear();
   }
 
   const saveStates = {
@@ -965,20 +980,31 @@
               media={files.media}
               {describe}
               onapply={applySuggestions}
+              onmeasured={fillMeasured}
               onfiles={filesChanged}
             />
-            {#if publishing}
-              {@render fieldRows(publishing.fields)}
-              {@render details(publishing.more)}
+            {#if measuredFields.length > 0}
+              <Notice role="status" title={m.draftMeasuredTitle()}>
+                <Text>{formatList(measuredFields.map((field) => field.label))}</Text>
+                {#if measuredFields.some((field) => field.id === "restrictions")}
+                  <Text>{m.draftRestrictionInventory()}</Text>
+                {/if}
+                {#snippet actions()}
+                  <Button size="sm" disabled={readonly} onclick={undoMeasured}
+                    >{m.draftMeasuredUndo()}</Button
+                  >
+                {/snippet}
+              </Notice>
             {/if}
+            {@render fieldRows(publishing)}
           </Section>
         {/if}
-        {#each cards as section (section.id)}
-          <Section id={sectionAnchor(section.id)} title={section.title} surface>
+        {#each cards as card (card.id)}
+          <Section id={cardAnchor(card.id)} title={card.title} surface>
             <Layout pattern="stack">
-              {@render timingRows(section.timings)}
-              {@render fieldRows(section.fields)}
-              {@render details(section.more)}
+              {@render fieldRows(card.fields)}
+              {@render timingRows(card.timings)}
+              {@render details(card.more)}
             </Layout>
           </Section>
         {/each}
@@ -1069,27 +1095,46 @@
 {/snippet}
 
 {#snippet fieldCell(field: Field, tabled = false)}
-  {@const conflict = snapshot.conflicts.get(field.id)}
   <div id={fieldAnchor(field.id)} tabindex="-1" onfocusout={() => void sync.flush()}>
     <Layout pattern="stack" gap="xs">
-      <DraftField
-        {form}
-        {field}
-        {tabled}
-        value={form.value(field, values)}
-        {selectedEditions}
-        error={fieldError(field)}
-        disabled={readonly}
-        onedit={(value, when) => editField(field, value, when)}
-        onerror={(message) => setLocalError(field, message)}
-        approximate={approximate(field)}
-        proposals={proposals(field)}
-        {expansion}
-        {builds}
-      />
-      {#if edit?.requested?.fields[field.id]}
-        <Notice tone="warning">{edit.requested.fields[field.id]}</Notice>
+      {#if field.id === "community_tags"}
+        {@const created = form.field("new_community_tags")}
+        {@const measures = form.field("measurements")}
+        <TagsField
+          error={[field, ...form.companions(field)]
+            .map((item) => local.get(item.id) ?? fieldError(item))
+            .find((message) => message !== undefined)}
+          disabled={readonly}
+          community={tagAnswer(field)}
+          measurements={measures && tagAnswer(measures)}
+          created={created && {
+            ...tagAnswer(created),
+            onerror: (message) => setLocalError(created, message),
+          }}
+        />
+      {:else}
+        <DraftField
+          {form}
+          {field}
+          {tabled}
+          measured={isMeasured(field)}
+          value={form.value(field, values)}
+          {selectedEditions}
+          error={fieldError(field)}
+          disabled={readonly}
+          onedit={(value, when) => editField(field, value, when)}
+          onerror={(message) => setLocalError(field, message)}
+          approximate={approximate(field)}
+          proposals={proposals(field)}
+          {expansion}
+          {builds}
+        />
       {/if}
+      {#each [field, ...form.companions(field)] as item (item.id)}
+        {#if edit?.requested?.fields[item.id]}
+          <Notice tone="warning">{edit.requested.fields[item.id]}</Notice>
+        {/if}
+      {/each}
       {#if field.control === "compatibility" && compatibilityIssues.length > 0}
         <Notice tone="warning">
           <Layout pattern="stack" gap="xs">
@@ -1109,23 +1154,31 @@
           </Layout>
         </Notice>
       {/if}
-      {#if conflict}
-        <Notice tone="warning" title={m.draftConflictTitle()}>
-          <Text>
-            {m.draftConflictTheirs({
-              value: form.display(field, conflict.theirs) ?? m.draftEmpty(),
-            })}
-          </Text>
-          {#snippet actions()}
-            <Button size="sm" onclick={() => sync.resolve(field.id, "mine")}>
-              {m.draftConflictMine()}
-            </Button>
-            <Button size="sm" variant="quiet" onclick={() => sync.resolve(field.id, "theirs")}>
-              {m.draftConflictUseTheirs()}
-            </Button>
-          {/snippet}
-        </Notice>
-      {/if}
+      {#each [field, ...form.companions(field)] as item (item.id)}
+        {@const conflict = snapshot.conflicts.get(item.id)}
+        {#if conflict}
+          <Notice
+            tone="warning"
+            title={item === field
+              ? m.draftConflictTitle()
+              : m.draftConflictField({ field: item.label })}
+          >
+            <Text>
+              {m.draftConflictTheirs({
+                value: form.display(item, conflict.theirs) ?? m.draftEmpty(),
+              })}
+            </Text>
+            {#snippet actions()}
+              <Button size="sm" onclick={() => sync.resolve(item.id, "mine")}>
+                {m.draftConflictMine()}
+              </Button>
+              <Button size="sm" variant="quiet" onclick={() => sync.resolve(item.id, "theirs")}>
+                {m.draftConflictUseTheirs()}
+              </Button>
+            {/snippet}
+          </Notice>
+        {/if}
+      {/each}
     </Layout>
   </div>
 {/snippet}

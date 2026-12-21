@@ -9,7 +9,7 @@ import BuildPickerField from "@/features/submissions/BuildPickerField.svelte";
 import CreditsField from "@/features/submissions/CreditsField.svelte";
 import DraftEditor from "@/features/submissions/DraftEditor.svelte";
 import DraftField from "@/features/submissions/DraftField.svelte";
-import ShowcaseTagsField from "@/features/submissions/ShowcaseTagsField.svelte";
+import TagsField from "@/features/submissions/TagsField.svelte";
 import { DraftForm } from "@/features/submissions/draft-form";
 import { finalizedPath } from "@/features/submissions/finalization";
 import type {
@@ -94,9 +94,7 @@ describe("DraftForm", () => {
 
   it("holds back a completion date until it is a real year, month or day", () => {
     const date = given(form().field("completion_date"));
-    expect(form().check(date, "2019-0")).toBe(
-      "Enter a year, month or day, such as 2019, 2019-03 or 2019-03-14.",
-    );
+    expect(form().check(date, "2019-0")).toBe("Enter a year, a year and month, or a full date.");
     expect(form().check(date, "2019-02-30")).not.toBeNull();
     expect(form().check(date, "2019-03")).toBeNull();
     expect(form().display(date, "2019-03")).toBe("March 2019");
@@ -135,6 +133,7 @@ it("keeps a credit's identity while its part changes, and drops the part once cl
   const onedit = vi.fn();
   const linked = { name: "Sam", role: "creator", subject: "42", credit_id: "c1" };
   render(CreditsField, { label: "Credits", value: [linked], onedit });
+  await userEvent.click(screen.getByRole("button", { name: "Change credits" }));
   const part = screen.getByRole("textbox", { name: /Their part/ });
 
   await userEvent.type(part, "ROM");
@@ -697,6 +696,7 @@ describe("draft fields", () => {
       [linked],
     );
     const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Change credits" }));
     await user.selectOptions(screen.getByRole("combobox", { name: "Role" }), "designer");
     expect(onedit).toHaveBeenLastCalledWith([{ ...linked, role: "designer" }], "idle");
     await user.type(screen.getByRole("textbox", { name: "Name" }), "my");
@@ -711,39 +711,18 @@ describe("draft fields", () => {
       "idle",
     );
   });
-
-  it("asks for a tag's value once it is chosen, and sends valid numeric text", async () => {
-    const onedit = renderField(
-      {
-        id: "showcase_tags",
-        label: "Tags",
-        control: "showcase_tags",
-        value_kind: "showcase_tag_list",
-        option_source: "tags",
-      },
-      [{ key: "seamless" }, { key: "ticks" }],
-    );
-    const user = userEvent.setup();
-    const count = screen.getByRole("textbox", { name: "Value for Tick count" });
-    await user.type(count, "x");
-    expect(screen.getByText("Enter a number.")).toBeVisible();
-    expect(onedit).not.toHaveBeenCalled();
-    await user.clear(count);
-    await user.type(count, "4");
-    expect(onedit).toHaveBeenLastCalledWith(
-      [{ key: "seamless" }, { key: "ticks", value: "4" }],
-      "idle",
-    );
-    await user.click(screen.getByRole("button", { name: "Remove Seamless" }));
-    expect(onedit).toHaveBeenLastCalledWith([{ key: "ticks", value: "4" }], "now");
-  });
 });
 
 describe("DraftEditor states", () => {
-  it("fills fields from the schematic's measurements", async () => {
+  it("fills empty answers from an added schematic, and undoes it", async () => {
     const sent = acceptChanges(scenarios.submission.draft);
     const files = scenarios.submission.files;
     server.use(
+      http.put(`${drafts}/schematics/:upload`, () => HttpResponse.json({})),
+      http.get(`${drafts}/schematics`, () =>
+        HttpResponse.json([{ ...given(files.schematics[0]), primary: true }]),
+      ),
+      http.get(`${drafts}/media`, () => HttpResponse.json(files.media)),
       http.get(`${drafts}/schematics/door/suggestions`, () =>
         HttpResponse.json({
           upload_id: "door",
@@ -751,8 +730,8 @@ describe("DraftEditor states", () => {
           draft_revision: 3,
           suggestions: [
             { field_id: "capture_width", value: 9, evidence: "bounds" },
-            // Already the draft's answer, so not offered.
-            { field_id: "opening_width", value: 2, evidence: "opening" },
+            // The draft already says 2, so its answer stays.
+            { field_id: "opening_width", value: 5, evidence: "opening" },
           ],
         }),
       ),
@@ -761,15 +740,28 @@ describe("DraftEditor states", () => {
       baseUrl,
       categoryLabel: "Door",
       ...scenarios.submission,
-      files: { ...files, schematics: [{ ...given(files.schematics[0]), primary: true }] },
+      files: { ...files, schematics: [] },
     });
-    await userEvent.click(await screen.findByRole("button", { name: "Use these values" }));
-    await vi.waitFor(() =>
-      expect(sent.at(-1)?.operations).toEqual([
-        expect.objectContaining({ field_id: "capture_width", value: 9 }),
-      ]),
+    await userEvent.upload(
+      screen.getByLabelText("Schematic, images and videos"),
+      new File(["s"], "door.schem"),
     );
-    expect(screen.getByRole("textbox", { name: "Build width" })).toHaveValue("9");
+    const width = within(
+      given(document.getElementById("field-capture_width") ?? undefined),
+    ).getByRole("textbox");
+    await vi.waitFor(() => expect(width).toHaveValue("9"));
+    expect(screen.getByText("(measured)")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(width).toHaveValue("");
+    await vi.waitFor(() =>
+      expect(sent.flatMap((change) => change.operations).at(-1)).toMatchObject({
+        field_id: "capture_width",
+        kind: "unset",
+      }),
+    );
+    expect(sent.flatMap((c) => c.operations).some((op) => op.field_id === "opening_width")).toBe(
+      false,
+    );
   });
 
   it("explains a draft the bot filled in from Discord", () => {
@@ -1009,28 +1001,56 @@ describe("DraftAttachments states", () => {
   });
 });
 
-it("saves a yes-or-no tag value at once and a text value as typed", async () => {
-  const onedit = vi.fn();
-  render(ShowcaseTagsField, {
-    label: "Tags",
-    options: [
-      { value: "lit", label: "Lit", value_type: "boolean" },
-      { value: "note", label: "Note", value_type: "text" },
-    ],
-    labels: { toggle: "t", noResults: "n", loading: "l", error: "e", remove: (x: string) => x },
-    value: [{ key: "lit" }, { key: "note" }],
-    onedit,
+it("saves each kind of tag from the one picker to its own answer", async () => {
+  const community = vi.fn();
+  const measurements = vi.fn();
+  const created = vi.fn();
+  const onerror = vi.fn();
+  render(TagsField, {
+    community: {
+      options: [{ value: "seamless", label: "Seamless", value_type: null }],
+      value: ["seamless"],
+      onedit: community,
+    },
+    measurements: {
+      options: [
+        { value: "lit", label: "Lit", value_type: "boolean" },
+        { value: "ticks", label: "Tick count", value_type: "numeric" },
+      ],
+      value: [{ key: "lit" }, { key: "ticks" }],
+      onedit: measurements,
+    },
+    created: { value: null, onedit: created, onerror },
   });
-  await userEvent.click(screen.getByRole("checkbox", { name: "Lit" }));
-  expect(onedit).toHaveBeenLastCalledWith([{ key: "lit", value: "true" }, { key: "note" }], "now");
-  await userEvent.type(screen.getByRole("textbox", { name: "Value for Note" }), "hi");
-  expect(onedit).toHaveBeenLastCalledWith(
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("checkbox", { name: "Lit" }));
+  expect(measurements).toHaveBeenLastCalledWith(
+    [{ key: "lit", value: "true" }, { key: "ticks" }],
+    "now",
+  );
+  const ticks = screen.getByRole("textbox", { name: "Value for Tick count" });
+  await user.type(ticks, "x");
+  expect(screen.getByText("Enter a number.")).toBeVisible();
+  await user.clear(ticks);
+  await user.type(ticks, "4");
+  expect(measurements).toHaveBeenLastCalledWith(
     [
       { key: "lit", value: "true" },
-      { key: "note", value: "hi" },
+      { key: "ticks", value: "4" },
     ],
     "idle",
   );
+
+  await user.type(screen.getByRole("combobox", { name: "Other tags" }), "Tiny");
+  await user.click(await screen.findByText("Create tag “Tiny”"));
+  expect(created).not.toHaveBeenCalled();
+  expect(onerror).toHaveBeenLastCalledWith(expect.stringContaining("Tiny"));
+  await user.type(screen.getByRole("textbox", { name: "When should “Tiny” be used?" }), "Small");
+  expect(created).toHaveBeenLastCalledWith([{ name: "Tiny", description: "Small" }], "idle");
+  expect(community).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("button", { name: "Remove Seamless" }));
+  expect(community).toHaveBeenLastCalledWith([], "now");
 });
 
 it("names the linked earlier version, links another found by search, and unlinks it", async () => {
@@ -1059,33 +1079,4 @@ it("names the linked earlier version, links another found by search, and unlinks
   expect(onedit).toHaveBeenLastCalledWith(null);
   await rerender({ value: null });
   expect(input).toHaveValue("");
-});
-
-it("requires a meaning before saving a new tag and offers similar existing names", async () => {
-  const { manifest, draft, options } = scenarios.submission;
-  const form = new DraftForm(manifest, draft, options);
-  const onedit = vi.fn();
-  render(DraftField, {
-    form,
-    field: given(form.field("new_community_tags")),
-    value: [],
-    onedit,
-    onerror: vi.fn(),
-  });
-  const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Create tag" }));
-  const name = screen.getByRole("textbox", { name: "Tag name" });
-  await user.type(name, "Compact");
-  await user.type(
-    screen.getByRole("textbox", { name: "When should this tag be used?" }),
-    "Fits in one chunk",
-  );
-  expect(screen.getByText(/Similar tag: compact/u)).toBeVisible();
-  expect(onedit).not.toHaveBeenCalled();
-  await user.clear(name);
-  await user.type(name, "Single chunk");
-  expect(onedit).toHaveBeenLastCalledWith(
-    [{ name: "Single chunk", description: "Fits in one chunk" }],
-    "idle",
-  );
 });

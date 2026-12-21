@@ -120,11 +120,15 @@ const budgets: EntryBudget[] = [
       "src/features/submissions/DraftEditor.svelte",
       "src/pages/drafts/[id]/index.astro?astro&type=script&index=0&lang.ts",
     ],
-    // The build page's gallery, when Preview opens, with its lightbox and 3D viewer.
-    deferredEntries: ["src/features/catalogue/BuildMedia.svelte"],
+    // The build page's gallery, when Preview opens, with its lightbox and 3D viewer, and the
+    // form for a door that can be built at other sizes.
+    deferredEntries: [
+      "src/features/catalogue/BuildMedia.svelte",
+      "src/features/submissions/ExpansionField.svelte",
+    ],
     label: "Draft editor",
     initialKiB: 232,
-    completeKiB: 264,
+    completeKiB: 268,
   },
   {
     // Deleting a draft from My builds asks in a dialog that submits a form. The list hydrates

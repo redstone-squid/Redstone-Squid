@@ -5,18 +5,18 @@
   import ApproximateToggle from "@/ui/forms/ApproximateToggle.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";
   import Switch from "@/ui/forms/Switch.svelte";
+  import Spinner from "@/ui/feedback/Spinner.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
   import Combobox from "@/ui/forms/Combobox.svelte";
   import TextareaField from "@/ui/forms/TextareaField.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
   import UnitField from "@/ui/forms/UnitField.svelte";
   import CompatibilityField from "./CompatibilityField.svelte";
-  import CommunityTagDefinitions from "./CommunityTagDefinitions.svelte";
   import CreditsField from "./CreditsField.svelte";
-  import ExpansionField from "./ExpansionField.svelte";
   import LinksField from "./LinksField.svelte";
+  import PartialDateField from "./PartialDateField.svelte";
   import {
-    readTags,
+    pickerLabels,
     readStrings,
     type DraftField,
     type DraftForm,
@@ -25,7 +25,6 @@
   import type { Opening } from "./expansion";
   import type { ComboboxOption } from "@/ui/forms/field";
   import BuildPickerField from "./BuildPickerField.svelte";
-  import ShowcaseTagsField from "./ShowcaseTagsField.svelte";
   import type { DoorExpansionReview, DoorParameterization } from "@/generated/types.gen";
 
   /**
@@ -37,12 +36,13 @@
    * start of a measurement's box, and `proposals` as new names typed into a picker. `expansion` gives
    * the door expansion control the measured opening and a way to review its facts; it stays
    * behind a switch until the design scales. `builds` lets a build field search the catalogue.
-   * `tabled` is for a cell of a FieldTable, whose headers stand in for the label.
+   * `measured` marks an answer filled in from the schematic. `tabled` is for a cell of a FieldTable, whose headers stand in for the label.
    */
   type Props = {
     form: DraftForm;
     field: DraftField;
     tabled?: boolean;
+    measured?: boolean;
     value: FieldValue;
     selectedEditions?: ("Java" | "Bedrock")[];
     /** The server's or the submit check's error; a local parse or bound error takes precedence. */
@@ -65,6 +65,7 @@
     form,
     field,
     tabled = false,
+    measured = false,
     value,
     selectedEditions = [],
     error,
@@ -89,22 +90,10 @@
       : (field.help_text ?? undefined),
   );
   // Most fields are optional, so the few required ones carry the mark.
-  const detail = $derived(field.required ? m.draftRequired() : undefined);
-  const available = $derived.by(() => {
-    const selected =
-      field.control === "showcase_tags"
-        ? readTags(value).map((tag) => tag.key)
-        : readStrings(value);
-    return form
-      .options(field)
-      .filter(
-        (option) =>
-          option.edition == null ||
-          selectedEditions.length === 0 ||
-          selectedEditions.includes(option.edition) ||
-          selected.includes(option.value),
-      );
-  });
+  const detail = $derived(
+    measured ? m.draftMeasured() : field.required ? m.draftRequired() : undefined,
+  );
+  const available = $derived(form.available(field, value, selectedEditions));
   const catalogue = $derived(
     available.map(({ value, label, description, build_count }) => ({
       value,
@@ -131,14 +120,7 @@
     );
     proposals.onchange(next.filter((item) => !known.has(item)));
   }
-  const comboboxLabels = {
-    toggle: m.draftShowOptions(),
-    noResults: m.draftNoOptions(),
-    loading: m.draftLoadingOptions(),
-    error: m.draftOptionsFailed(),
-    remove: (label: string) => m.draftRemoveOption({ label }),
-    create: (name: string) => m.draftPropose({ name }),
-  };
+  const comboboxLabels = pickerLabels();
 
   /** Send `next` unless it breaks the field's bounds, and report the outcome either way. */
   function commit(next: FieldValue | null, when: "idle" | "now"): void {
@@ -247,16 +229,20 @@
     }
   />
   {#if scales}
-    <ExpansionField
-      label={field.label}
-      error={shown}
-      {disabled}
-      {value}
-      measured={expansion.measured}
-      review={expansion.review}
-      onedit={(next) => commit(next, "now")}
-      {onerror}
-    />
+    {#await import("./ExpansionField.svelte")}
+      <Spinner />
+    {:then { default: ExpansionField }}
+      <ExpansionField
+        label={field.label}
+        error={shown}
+        {disabled}
+        {value}
+        measured={expansion.measured}
+        review={expansion.review}
+        onedit={(next) => commit(next, "now")}
+        {onerror}
+      />
+    {/await}
   {/if}
 {:else if field.control === "boolean"}
   <CheckField
@@ -351,31 +337,14 @@
     max={field.constraints.max_items ?? undefined}
     onedit={(next) => commit(next, "idle")}
   />
-{:else if field.control === "new_community_tags"}
-  <CommunityTagDefinitions
-    label={field.label}
-    {value}
-    error={shown}
-    {disabled}
-    options={form.options(form.field("community_tags") ?? field)}
-    onedit={(next) => commit(next, "idle")}
-    onerror={(message) => {
-      local = message;
-      onerror(message);
-    }}
-  />
-{:else if field.control === "showcase_tags"}
-  <ShowcaseTagsField
+{:else if field.value_kind === "partial_date"}
+  <PartialDateField
     label={field.label}
     {detail}
-    {hint}
     error={shown}
     {disabled}
-    options={available}
-    labels={comboboxLabels}
     {value}
     onedit={(next, when) => commit(next, when)}
-    {proposals}
   />
 {:else if field.value_kind === "string_list" || (field.constraints.max_length ?? 0) > 200}
   <TextareaField

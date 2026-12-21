@@ -110,10 +110,13 @@ export async function routeDrafts(
       source,
       category: url.searchParams.get("category") ?? "door",
       revision: 1,
-      options: [
-        { value: "java-1.21.4", label: "Java 1.21.4", value_type: null },
-        { value: "java-1.20.6", label: "Java 1.20.6", value_type: null },
-      ],
+      options:
+        source === "measurements"
+          ? [{ value: "ticks", label: "Tick count", value_type: "numeric" }]
+          : [
+              { value: "java-1.21.4", label: "Java 1.21.4", value_type: null },
+              { value: "java-1.20.6", label: "Java 1.20.6", value_type: null },
+            ],
     } satisfies FormOptionSetResponse);
   if (!path.startsWith("/v1/submissions/drafts")) return undefined;
   if (session === null) return json({ status: 401, code: "UNAUTHORIZED", title: "Sign in" }, 401);
