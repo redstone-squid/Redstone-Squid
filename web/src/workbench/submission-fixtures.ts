@@ -457,6 +457,7 @@ export function doorManifest(locale: Locale): FormManifestResponse {
           blocks("capture_width", m.storyDraftBuildWidth(locale), false),
           blocks("capture_height", m.storyDraftBuildHeight(locale), false),
           blocks("capture_depth", m.storyDraftBuildDepth(locale), false),
+          { ...blocks("reported_volume", m.buildReportedVolume(locale), false), detail: true },
         ],
       },
       {

@@ -2,8 +2,9 @@
   import { draftPreviewRoute, draftRoute, myBuildsRoute } from "@/navigation/builds";
   import Eye from "@lucide/svelte/icons/eye";
   import Pencil from "@lucide/svelte/icons/pencil";
+  import Minus from "@lucide/svelte/icons/minus";
   import Plus from "@lucide/svelte/icons/plus";
-  import { isEqual } from "es-toolkit";
+  import { isEqual, partition } from "es-toolkit";
   import { onMount, tick, untrack, type Snippet } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import { ApiError } from "@/api-client/api-error";
@@ -182,23 +183,18 @@
       section.fields.filter((field) => visible(field) && !form.companion(field)),
     ),
   );
-  /** Detail fields opened with their "Add" button, which stay open once answered or not. */
-  const revealed = new SvelteSet<string>();
-  // Durations go in a table. A detail field most submitters skip is an "Add" button until it
-  // has an answer or a problem, or the reader opens it.
+  /** The detail fields that are open; the others show as their toggle button alone. */
+  const openDetails = new SvelteSet<string>();
+  // Durations go in a table. A detail field most submitters skip opens and closes with a
+  // button; one with a problem stays open.
   const sections = $derived(
     form.sections
       .map((section) => {
         const { rows, rest } = timingTable(
           section.fields.filter((field) => shownFields.includes(field)),
         );
-        const open = (field: Field) => !field.detail || revealed.has(field.id) || noticed(field);
-        return {
-          ...section,
-          timings: rows,
-          fields: rest.filter(open),
-          more: rest.filter((field) => !open(field)),
-        };
+        const [more, fields] = partition(rest, (field) => field.detail);
+        return { ...section, timings: rows, fields, more };
       })
       .filter(
         (section) => section.timings.length + section.fields.length + section.more.length > 0,
@@ -235,9 +231,11 @@
     visible: m.draftTimingVisible,
     reset: m.draftTimingReset,
   } satisfies Record<TimingRow["kind"], () => string>;
-  /** Show a detail field its "Add" button stood for, and move focus into it. */
-  async function reveal(field: Field): Promise<void> {
-    revealed.add(field.id);
+  const isOpen = (field: Field) => openDetails.has(field.id) || fieldError(field) !== undefined;
+  /** Open a detail field and move focus into it, or close it, which keeps its answer. */
+  async function toggleDetail(field: Field): Promise<void> {
+    if (openDetails.delete(field.id)) return;
+    openDetails.add(field.id);
     await tick();
     document
       .getElementById(fieldAnchor(field.id))
@@ -360,11 +358,21 @@
     );
   }
 
-  /** Whether a detail field holds an answer or a problem, so its disclosure starts open. */
-  const noticed = (field: Field) =>
-    form.display(field, form.value(field, values)) !== null ||
-    fieldError(field) !== undefined ||
-    edit?.requested?.fields[field.id] !== undefined;
+  // Answers the draft came with and fields staff asked about start open.
+  untrack(() => {
+    for (const field of shownFields)
+      if (
+        field.detail &&
+        (form.display(field, form.value(field, values)) !== null ||
+          edit?.requested?.fields[field.id] !== undefined)
+      )
+        openDetails.add(field.id);
+  });
+  // A field opened by its problem stays open while the reader fixes it.
+  $effect(() => {
+    for (const field of shownFields)
+      if (field.detail && fieldError(field) !== undefined) openDetails.add(field.id);
+  });
 
   function setLocalError(field: Field, message: string | null): void {
     if (message === null) local.delete(field.id);
@@ -433,19 +441,29 @@
   const wide = $derived(width >= WIDE_EDITOR);
   const previewShown = $derived(saved && (wide || view === "preview"));
   let previewState = $state<"empty" | "loading" | "ready" | "failed">("empty");
-  let previewRevision = -1;
+  /** The last refresh failed, so the region still shows earlier answers. */
+  let previewStale = $state(false);
+  // Counts what changes the preview besides a saved revision: a finished file, or a retry.
+  let previewRefreshes = $state(0);
+  let previewKey = "";
   let previewRequest: AbortController | undefined;
   // The build page follows each saved revision while it is in view, like the records.
   $effect(() => {
-    if (!previewShown || snapshot.status !== "saved" || sync.revision === previewRevision) return;
-    previewRevision = sync.revision;
+    const refreshes = previewRefreshes;
+    if (!previewShown || snapshot.status !== "saved") return;
+    const key = `${sync.revision}:${refreshes}`;
+    if (key === previewKey) return;
+    previewKey = key;
     previewRequest?.abort();
     const request = new AbortController();
     previewRequest = request;
-    if (previewState !== "ready") previewState = "loading";
+    untrack(() => {
+      if (previewState !== "ready") previewState = "loading";
+    });
     void swapRegion(draftPreviewRoute({ id: draftId }).href(), "preview", request.signal).then(
       (region) => {
         if (request.signal.aborted) return;
+        previewStale = region === null && previewState === "ready";
         if (region !== null) previewState = "ready";
         else if (previewState !== "ready") previewState = "failed";
       },
@@ -773,8 +791,15 @@
               <Spinner />
               <Text tone="muted">{m.draftPreviewLoading()}</Text>
             </Layout>
-          {:else if previewState === "failed"}
-            <Notice tone="danger" role="alert">{m.draftPreviewFailed()}</Notice>
+          {:else if previewState === "failed" || previewStale}
+            <Notice tone="warning" role="status">
+              {previewStale ? m.draftPreviewStale() : m.draftPreviewFailed()}
+              {#snippet actions()}
+                <Button size="sm" onclick={() => (previewRefreshes += 1)}
+                  >{m.draftSaveRetry()}</Button
+                >
+              {/snippet}
+            </Notice>
           {/if}
           <Card as="div" padding="lg">{@render preview?.()}</Card>
         </Layout>
@@ -835,10 +860,11 @@
               media={files.media}
               {describe}
               onapply={applySuggestions}
+              onmedia={() => (previewRefreshes += 1)}
             />
             {#if publishing}
               {@render fieldRows(publishing.fields)}
-              {@render addButtons(publishing.more)}
+              {@render details(publishing.more)}
             {/if}
           </Section>
         {/if}
@@ -847,7 +873,7 @@
             <Layout pattern="stack">
               {@render timingRows(section.timings)}
               {@render fieldRows(section.fields)}
-              {@render addButtons(section.more)}
+              {@render details(section.more)}
             </Layout>
           </Section>
         {/each}
@@ -913,20 +939,27 @@
   {/if}
 {/snippet}
 
-<!-- Fields most submitters skip, each one button until the reader wants it. -->
-{#snippet addButtons(fields: Field[])}
+<!-- Fields most submitters skip, opened and closed by a button that stays in place. -->
+{#snippet details(fields: Field[])}
   {#if fields.length > 0}
     <Layout pattern="cluster" gap="sm">
       {#each fields as field (field.id)}
+        {@const open = isOpen(field)}
+        {@const answer = open ? null : form.display(field, form.value(field, values))}
         <Button
           size="sm"
           variant="quiet"
-          icon={Plus}
-          disabled={readonly}
-          onclick={() => void reveal(field)}>{field.label}</Button
+          icon={open ? Minus : Plus}
+          aria-expanded={open}
+          disabled={fieldError(field) !== undefined}
+          onclick={() => void toggleDetail(field)}
+          >{answer === null
+            ? field.label
+            : m.draftDetailAnswered({ label: field.label, value: answer })}</Button
         >
       {/each}
     </Layout>
+    {@render fieldRows(fields.filter(isOpen))}
   {/if}
 {/snippet}
 

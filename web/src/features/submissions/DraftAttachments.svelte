@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { isEqual } from "es-toolkit";
   import { onMount } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import { ApiError, unwrap } from "@/api-client/api-error";
@@ -39,7 +40,8 @@
    * processes them; until the server has a thumbnail, an image shows the chosen file. Removing waits a few seconds so it
    * can be undone. Once the main schematic is read, its measurements are offered for the
    * form's fields through `describe` and `onapply`. Each upload first calls `save`, which an
-   * unsaved draft needs to exist before it can hold files.
+   * unsaved draft needs to exist before it can hold files. `onmedia` is called when the
+   * images and videos that are ready change.
    */
   type Props = {
     baseUrl: string;
@@ -50,6 +52,7 @@
     media: DraftMediaListResponse;
     describe: (suggestion: SchematicFieldSuggestion, review?: boolean) => Suggestion | null;
     onapply: (suggestions: SchematicFieldSuggestion[]) => void;
+    onmedia?: () => void;
   };
   let {
     baseUrl,
@@ -60,6 +63,7 @@
     media: initialMedia,
     describe,
     onapply,
+    onmedia,
   }: Props = $props();
 
   const api = new BrowserApi(baseUrl);
@@ -204,13 +208,18 @@
     });
   });
 
+  const readyMedia = () =>
+    media.media.filter((item) => item.status === "completed").map((item) => item.id);
+
   async function refresh(): Promise<void> {
     const [nextSchematics, nextMedia] = await Promise.all([
       submissionSchematicList({ client: api.client, path }).then(unwrap),
       submissionMediaList({ client: api.client, path }).then(unwrap),
     ]);
+    const before = readyMedia();
     schematics = nextSchematics;
     media = nextMedia;
+    if (!isEqual(before, readyMedia())) onmedia?.();
   }
 
   // Poll while anything is uploading or processing; the server has no push for this.
