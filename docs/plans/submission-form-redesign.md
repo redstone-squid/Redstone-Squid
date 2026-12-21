@@ -1,6 +1,10 @@
 # Submission form redesign
 
+All of this is built; the rest of the page records why the form looks the way it does.
+
 ## Problem
+
+Before the redesign:
 
 Both editors render the form manifest section by section: the web as one card per section in
 manifest order, Discord as one Edit row per section. A door has 47 fields in 9 sections. The
@@ -43,14 +47,15 @@ have nothing else. Layout belongs to each client.
   share one visual design in one section. Community tags and measurements merge into a single
   picker.
 - **Credits** default to the submitter as creator, shown as one line until changed. Completion
-  date is a date picker.
+  date is a year, month and day, since a build is often dated only to the month.
 - **Copy:** no help text that restates the label or the layout.
 
 ### Discord
 
-The panel shows the build card and its records, then four buttons: Size and timing, Tags, Name
-and credits, Files and sharing. What is still missing is one line under the card. `/submit` with
-an attachment creates the draft and runs inference at once.
+The panel shows the build card and its records, then four buttons: Size, timing and
+version, Tags, Name and credits, Files and sharing. What is still missing is one line under the
+card. A schematic given to `/submit` or added to the panel fills in empty answers once a worker
+has analysed it. The saved-build editor has the same card and buttons.
 
 ### Category change
 
@@ -58,15 +63,6 @@ A draft can change category. Answers to fields the new category shares are kept;
 deleted, and the editor lists them first. This is a draft operation in core, checked against
 the draft's revision like field edits, but it can't be undone. Drafts based on a published build
 keep that build's category.
-
-## Order
-
-1. Web: preview beside the form.
-2. Web: door layout, timing table, hidden optional depth, copy.
-3. Web: file previews and direct schematic fill.
-4. Category change, core first.
-5. Discord panel.
-6. Layouts for the other categories, then the build edit screens.
 
 ## Decisions
 
