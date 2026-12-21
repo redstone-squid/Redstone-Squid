@@ -1,6 +1,6 @@
 """Submission finalization tests: the same path serves the bot and the API."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from functools import partial
 from uuid import UUID
@@ -63,6 +63,19 @@ class FakeDraftRepository:
 
     async def list_attention(self, *, selector: PageSelector, page_size: int, now: Instant) -> Page[StoredDraft]:
         return offset_page((), offset=selector.offset, page_size=page_size)
+
+    async def change_category(
+        self,
+        draft_id: UUID,
+        category: str,
+        answers: Mapping[str, JSONValue],
+        *,
+        source_issues: tuple[str, ...],
+        base_revision: int,
+        updated_at: Instant,
+        expires_at: Instant | None,
+    ) -> StoredDraft:
+        raise NotImplementedError
 
     async def capacity_used(self, account_id: int, *, now: Instant) -> int:
         return int(self.draft.snapshot.owner_account_id == account_id and not self.draft.inferred)

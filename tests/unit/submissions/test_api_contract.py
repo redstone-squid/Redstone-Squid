@@ -180,6 +180,10 @@ class FakeDrafts(ActorBound, SubmissionDraftCommands):
         return AppliedDraftChange(self.current)
 
     @override
+    async def change_category(self, draft_id: UUID, category: str, *, base_revision: int) -> StoredDraft:
+        raise NotImplementedError
+
+    @override
     async def delete(self, draft_id: UUID) -> None:
         actor = self.acting_actor()
         account_id = actor.require_account_id()

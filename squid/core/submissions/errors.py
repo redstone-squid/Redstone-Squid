@@ -77,6 +77,14 @@ class DraftNotShareableError(ConflictError):
     default_resource = "submission_draft"
 
 
+class DraftCategoryFixedError(ConflictError):
+    """The draft edits or builds on a published build, whose category it keeps."""
+
+    default_message = "A draft based on a published build keeps that build's category."
+    default_title = "Category cannot change"
+    default_resource = "submission_draft"
+
+
 class DraftStateConflictError(ConflictError):
     """A draft mutation lost a race with a lifecycle transition."""
 

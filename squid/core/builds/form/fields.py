@@ -811,6 +811,15 @@ class FormManifest:
                 normalized[item.id] = item.default_factory()
         return normalized
 
+    def carried_answers(
+        self, category: str, answers: Mapping[str, JSONValue], *, origin: SubmissionOrigin
+    ) -> dict[str, JSONValue]:
+        """Keep the answers that `category` also asks for and accepts, as when a draft changes category."""
+        known = {item.id for item in self.fields_for(category)}
+        kept = {field_id: value for field_id, value in answers.items() if field_id in known}
+        refused = {issue.field for issue in self.answer_issues(category, kept, origin=origin, require_complete=False)}
+        return {field_id: value for field_id, value in kept.items() if field_id not in refused}
+
     def visible_answers(
         self,
         category: str,

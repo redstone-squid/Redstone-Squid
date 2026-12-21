@@ -572,6 +572,13 @@ class DraftSubmitRequest(StrictSchema):
     comment: str | None = Field(default=None, max_length=1000)
 
 
+class DraftCategoryRequest(StrictSchema):
+    """Move a draft to another build category."""
+
+    base_revision: int = Field(ge=0)
+    category: StableIdentifier
+
+
 class DraftRebaseRequest(StrictSchema):
     """Move an edit draft onto its build's latest revision."""
 

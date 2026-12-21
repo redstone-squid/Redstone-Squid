@@ -1,6 +1,6 @@
 """Application orchestration for account-owned revisioned drafts."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Protocol
@@ -27,6 +27,7 @@ from squid.core.submissions.domain.finalization import SubmissionAttentionIssue
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
 from squid.core.submissions.errors import (
     DraftAccessDeniedError,
+    DraftCategoryFixedError,
     DraftNotFoundError,
     DraftNotShareableError,
     DraftSchemaUnsupportedError,
@@ -232,6 +233,20 @@ class DraftRepository(Protocol):
         expires_at: Instant | None,
         actor_account_id: int | None = None,
     ) -> AppliedDraftChange: ...
+
+    async def change_category(
+        self,
+        draft_id: UUID,
+        category: str,
+        answers: Mapping[str, JSONValue],
+        *,
+        source_issues: tuple[str, ...],
+        base_revision: int,
+        updated_at: Instant,
+        expires_at: Instant | None,
+    ) -> StoredDraft:
+        """Move a draft still at `base_revision` to `category`, replacing its answers and unresolved source fields."""
+        ...
 
     async def delete_owned(self, draft_id: UUID, account_id: int) -> bool: ...
 
@@ -594,6 +609,35 @@ class SubmissionDraftService:
             expires_at=current.expiry_after(touched_at, self._retention_days),
             actor_account_id=draft_actor_id(actor),
         )
+
+    async def change_category(
+        self, draft_id: UUID, category: str, *, base_revision: int, now: Instant | None = None
+    ) -> StoredDraft:
+        """Move a draft to another category, keeping the answers both categories ask for.
+
+        The rest are deleted; `FormManifest.carried_answers` tells which beforehand. Moving a draft
+        to the category it already has changes nothing, so a retry is safe.
+        """
+        async with self._uow_factory() as uow:
+            current = await self.get_accessible_in(uow, draft_id, self._actor)
+            if current.edit_source is not None or current.predecessor_id is not None:
+                raise DraftCategoryFixedError
+            if current.snapshot.category == category:
+                return current
+            manifest = await self._pinned_manifest(current, None)
+            asked = {field.id for field in manifest.fields_for(category)}
+            touched_at = now or self._now()
+            result = await uow.submission_drafts.change_category(
+                draft_id,
+                category,
+                manifest.carried_answers(category, current.snapshot.answers, origin=current.origin),
+                source_issues=tuple(field for field in current.source_issues if field in asked),
+                base_revision=base_revision,
+                updated_at=touched_at,
+                expires_at=current.expiry_after(touched_at, self._retention_days),
+            )
+            await uow.commit()
+            return result
 
     async def validate_for_finalization(self, draft_id: UUID, *, locale: str | None) -> ValidatedDraft:
         """Validate a pinned manifest without trusting client artifact assertions.

@@ -168,7 +168,6 @@ class PostgresDraftRepository(DraftRepository):
                 existing.schema_revision,
                 existing.origin,
                 existing.inferred,
-                existing.category,
                 existing.source_installation_id,
                 existing.source_messages,
                 existing.source_files,
@@ -178,7 +177,6 @@ class PostgresDraftRepository(DraftRepository):
                 model.schema_revision,
                 model.origin,
                 model.inferred,
-                model.category,
                 model.source_installation_id,
                 model.source_messages,
                 model.source_files,
@@ -376,6 +374,32 @@ class PostgresDraftRepository(DraftRepository):
             )
         )
         return AppliedDraftChange((await _with_related(session, (model,)))[0])
+
+    @override
+    async def change_category(
+        self,
+        draft_id: UUID,
+        category: str,
+        answers: Mapping[str, JSONValue],
+        *,
+        source_issues: tuple[str, ...],
+        base_revision: int,
+        updated_at: Instant,
+        expires_at: Instant | None,
+    ) -> StoredDraft:
+        session = self._active_session()
+        model = await self._locked(session, draft_id)
+        moved = _to_stored(model).snapshot.recategorize(category, answers, base_revision=base_revision)
+        model.category = moved.category
+        model.answers = _json_object(moved.answers)
+        model.source_issues = list(source_issues)
+        model.revision = moved.revision
+        model.status = moved.status
+        model.preparation_issues = []
+        model.preparation_retry_at = None
+        model.updated_at = updated_at
+        model.expires_at = expires_at
+        return (await _with_related(session, (model,)))[0]
 
     @override
     async def delete_owned(self, draft_id: UUID, account_id: int) -> bool:

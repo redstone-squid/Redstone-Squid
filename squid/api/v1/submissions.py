@@ -64,6 +64,7 @@ from squid.api.v1.browser_views import BrowserViews, SubmissionView
 from squid.api.v1.schemas.builds import BuildDetail, BuildMedia
 from squid.api.v1.schemas.submission_media import DraftMediaLimitsResponse, DraftMediaResponse
 from squid.api.v1.schemas.submissions import (
+    DraftCategoryRequest,
     DraftChangeRequest,
     DraftChangeResponse,
     DraftCreateRequest,
@@ -152,6 +153,8 @@ class SubmissionDraftCommands(Protocol):
     async def get_accessible(self, draft_id: UUID) -> StoredDraft: ...
 
     async def progress(self, draft: StoredDraft) -> FormProgress | None: ...
+
+    async def change_category(self, draft_id: UUID, category: str, *, base_revision: int) -> StoredDraft: ...
 
     async def delete(self, draft_id: UUID) -> None: ...
 
@@ -678,6 +681,40 @@ async def change_draft(
 
 
 @post(
+    "/drafts/{draft_id:uuid}/category",
+    responses=responses(400, 401, 403, 404, 409, 412, 422, 503),
+    response_headers=[EDIT_ETAG],
+    operation_id="submission_draft_change_category",
+    security=[WEB_WRITE],
+    opt=contract(cli=transport_only()),
+    status_code=200,
+    dependencies={
+        "_reservation": Provide(reserve_idempotent_request),
+        "drafts": Provide(get_submission_drafts, sync_to_thread=False),
+        "context": Provide(authenticated_submission_context),
+    },
+)
+@private_response
+async def change_draft_category(
+    draft_id: FromPath[UUID],
+    data: JSONBody[DraftCategoryRequest],
+    drafts: Drafts,
+    context: SubmissionContext,
+    *,
+    _reservation: NamedDependency[SkipValidation[None]],
+) -> Response[StoredDraftResponse]:
+    """Move a draft to another category, deleting the answers that category does not ask for.
+
+    A draft that edits or builds on a published build keeps its category.
+    """
+    draft = await drafts.change_category(draft_id, data.category, base_revision=data.base_revision)
+    content = StoredDraftResponse.from_domain(
+        draft, await drafts.progress(draft), context.effective.require_account_id()
+    )
+    return Response(content, headers={"ETag": revision_etag(Revision(draft_target(content.id), content.revision))})
+
+
+@post(
     "/drafts/{draft_id:uuid}/rebase",
     responses=responses(400, 401, 403, 404, 409, 422, 503),
     response_headers=[EDIT_ETAG],
@@ -1188,6 +1225,7 @@ router = Router(
         get_draft,
         change_draft,
         rebase_draft,
+        change_draft_category,
         submit_draft,
         get_draft_submission,
         list_draft_attempts,

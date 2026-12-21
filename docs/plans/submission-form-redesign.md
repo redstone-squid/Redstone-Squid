@@ -55,8 +55,9 @@ an attachment creates the draft and runs inference at once.
 ### Category change
 
 A draft can change category. Answers to fields the new category shares are kept; the rest are
-dropped, and the editor says which. This is a draft operation in core, with the same revision and
-replay rules as field edits.
+deleted, and the editor lists them first. This is a draft operation in core, checked against
+the draft's revision like field edits, but it can't be undone. Drafts based on a published build
+keep that build's category.
 
 ## Order
 

@@ -1697,6 +1697,14 @@ export type DoorWinningRegion = {
 };
 
 /**
+ * DraftCategoryRequest
+ */
+export type DraftCategoryRequest = {
+    base_revision: number;
+    category: string;
+};
+
+/**
  * DraftChangeRequest
  */
 export type DraftChangeRequest = {
@@ -18224,6 +18232,71 @@ export type SubmissionDraftRebaseResponses = {
 };
 
 export type SubmissionDraftRebaseResponse = SubmissionDraftRebaseResponses[keyof SubmissionDraftRebaseResponses];
+
+export type SubmissionDraftChangeCategoryData = {
+    body: DraftCategoryRequest;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        draft_id: string;
+    };
+    query?: never;
+    url: '/v1/submissions/drafts/{draft_id}/category';
+};
+
+export type SubmissionDraftChangeCategoryErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Precondition Failed
+     */
+    412: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type SubmissionDraftChangeCategoryError = SubmissionDraftChangeCategoryErrors[keyof SubmissionDraftChangeCategoryErrors];
+
+export type SubmissionDraftChangeCategoryResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: StoredDraftResponse;
+};
+
+export type SubmissionDraftChangeCategoryResponse = SubmissionDraftChangeCategoryResponses[keyof SubmissionDraftChangeCategoryResponses];
 
 export type SubmissionAttemptsListData = {
     body?: never;

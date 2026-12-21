@@ -22,7 +22,14 @@ from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import OperationReuseError, RevisionConflictError
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.edits import DRAFT_ANSWERS, DraftAnswersEdit, change_command
-from squid.core.submissions.domain import DraftChange, DraftChangeKey, DraftSnapshot, FieldOperation, FieldOperationKind
+from squid.core.submissions.domain import (
+    DraftChange,
+    DraftChangeKey,
+    DraftRevisionConflictError,
+    DraftSnapshot,
+    FieldOperation,
+    FieldOperationKind,
+)
 from squid.core.submissions.models.entities import SubmissionDraftChange
 from tests.support.database import TEST_WORKER, acting_as
 
@@ -100,3 +107,18 @@ async def test_answers_undo_replay_and_external_change_conflict(
         assert {op["operation_id"] for op in first.operations} == {
             str(op.operation_id) for op in client_change.operations
         }
+
+    before = (await service.get_accessible(draft.snapshot.id)).snapshot
+    with pytest.raises(DraftRevisionConflictError):
+        await service.change_category(draft.snapshot.id, "door", base_revision=before.revision - 1)
+    door = await service.change_category(draft.snapshot.id, "door", base_revision=before.revision)
+    assert (door.snapshot.category, door.snapshot.revision) == ("door", before.revision + 1)
+    width = FieldOperation(uuid4(), "opening_width", FieldOperationKind.SET, 3)
+    await service.apply_change(
+        draft.snapshot.id,
+        DraftChange(door.snapshot.revision, "other-client", DraftChangeKey(str(uuid4())), (width,)),
+        locale=None,
+    )
+    await service.change_category(draft.snapshot.id, "utility", base_revision=door.snapshot.revision + 1)
+    stored = (await service.get_accessible(draft.snapshot.id)).snapshot
+    assert (stored.category, dict(stored.answers)) == ("utility", dict(before.answers))

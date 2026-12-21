@@ -206,15 +206,7 @@ class DraftSnapshot:
         revision raises DraftRevisionConflictError. This checks JSON budgets but
         does not validate field names or values against a form manifest.
         """
-        if self.status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
-            current_status = self.status.value
-            raise ValidationError(
-                md_tr(t"submissions-state-edited = drafts in {current_status} state cannot be edited"),
-                resource="submission_draft",
-                public_context={"status": self.status.value},
-            )
-        if change.base_revision != self.revision:
-            raise DraftRevisionConflictError(expected=change.base_revision, current=self.revision)
+        self._require_editable(change.base_revision)
         answers = deepcopy(dict(self.answers))
         for operation in change.operations:
             value = operation.value
@@ -247,6 +239,22 @@ class DraftSnapshot:
                 public_context={"reason": "answers_too_large"},
             ) from None
         return replace(self, revision=self.revision + 1, status=DraftStatus.EDITING, answers=answers)
+
+    def recategorize(self, category: str, answers: Mapping[str, JSONValue], *, base_revision: int) -> DraftSnapshot:
+        """Return a new editing snapshot in another category, with the answers that carry over."""
+        self._require_editable(base_revision)
+        return replace(self, category=category, answers=answers, revision=self.revision + 1, status=DraftStatus.EDITING)
+
+    def _require_editable(self, base_revision: int) -> None:
+        if self.status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
+            current_status = self.status.value
+            raise ValidationError(
+                md_tr(t"submissions-state-edited = drafts in {current_status} state cannot be edited"),
+                resource="submission_draft",
+                public_context={"status": self.status.value},
+            )
+        if base_revision != self.revision:
+            raise DraftRevisionConflictError(expected=base_revision, current=self.revision)
 
     def transition(self, status: DraftStatus) -> DraftSnapshot:
         """Return a snapshot with a new lifecycle status, leaving its revision unchanged."""
