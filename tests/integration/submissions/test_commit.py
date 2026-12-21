@@ -13,7 +13,7 @@ from whenever import Instant
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import Actor, UserActor, WorkerActor
 from squid.core.builds.domain import BuildCategory, BuildStatus
-from squid.core.builds.form import SubmissionOrigin
+from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.builds.models import Build
 from squid.core.errors import AuthorizationError
 from squid.core.events.models import DomainEvent
@@ -58,7 +58,7 @@ async def claimed_submission(
     now = Instant.now()
     draft_id = UUID(int=991)
     draft = StoredDraft(
-        snapshot=DraftSnapshot(draft_id, owner, "build_submission.v1", 1, "other"),
+        snapshot=DraftSnapshot(draft_id, owner, "build_submission.v1", CURRENT_SUBMISSION_SCHEMA_REVISION, "other"),
         origin=SubmissionOrigin.WEB,
         predecessor_id=parent.id if parent else None,
         iteration_note="Moved the reset circuit." if parent else None,

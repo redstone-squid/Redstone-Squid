@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.builds.form import SubmissionOrigin
+from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.errors import ConflictError
 from squid.core.schematics.application import IngestedSchematic
 from squid.core.submissions.application import StoredDraft
@@ -27,7 +27,7 @@ from tests.unit.schematics.fakes import make_analysis
 async def create_draft(sessions: async_sessionmaker[AsyncSession], owner: int) -> StoredDraft:
     now = Instant.now()
     draft = StoredDraft(
-        snapshot=DraftSnapshot(uuid4(), owner, "build_submission.v1", 1, "other"),
+        snapshot=DraftSnapshot(uuid4(), owner, "build_submission.v1", CURRENT_SUBMISSION_SCHEMA_REVISION, "other"),
         origin=SubmissionOrigin.WEB,
         created_at=now,
         updated_at=now,
