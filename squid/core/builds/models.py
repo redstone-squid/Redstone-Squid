@@ -969,7 +969,8 @@ class BuildCredit(Base):
         CheckConstraint("position >= 0", name="build_credits_position_nonnegative"),
         CheckConstraint("name = btrim(name) AND char_length(name) BETWEEN 1 AND 255", name="build_credits_name_valid"),
         CheckConstraint(
-            "kind IN ('name','discord','minecraft_java','minecraft_bedrock')", name="build_credits_kind_valid"
+            "kind IN ('name','discord','minecraft_java','minecraft_bedrock','unknown','common')",
+            name="build_credits_kind_valid",
         ),
         CheckConstraint("role IN ('creator','designer','layout','contributor')", name="build_credits_role_valid"),
         CheckConstraint(
@@ -977,6 +978,11 @@ class BuildCredit(Base):
         ),
         CheckConstraint(
             "kind <> 'name' OR (subject IS NULL AND username IS NULL)", name="build_credits_generic_reference"
+        ),
+        CheckConstraint(
+            "kind NOT IN ('unknown','common') OR (subject IS NULL AND username IS NULL AND alias_id IS NULL"
+            " AND account_id IS NULL AND proposed_account_id IS NULL)",
+            name="build_credits_no_one_reference",
         ),
     )
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid(), init=False)

@@ -2,15 +2,19 @@
 
 from collections.abc import Sequence
 
-from squid.core.builds.domain.credits import Credit, CreditedName, CreditKind, CreditRole, ProviderIdentity
+from squid.core.builds.domain.credits import Credit, CreditedName, CreditKind, CreditRole, NoOne, ProviderIdentity
 from squid.core.errors import ValidationError
 
 _PREFIXES = {"discord": CreditKind.DISCORD, "java": CreditKind.MINECRAFT_JAVA, "bedrock": CreditKind.MINECRAFT_BEDROCK}
+# The colon keeps a plain name such as "Unknown" a name.
+_NO_ONE = {"unknown:": CreditKind.UNKNOWN, "common:": CreditKind.COMMON}
 
 
 def format_credit(credit: Credit) -> str:
     reference = credit.name
-    if isinstance(who := credit.who, ProviderIdentity):
+    if isinstance(credit.who, NoOne):
+        reference = next(token for token, kind in _NO_ONE.items() if kind is credit.kind)
+    elif isinstance(who := credit.who, ProviderIdentity):
         prefix = next(key for key, kind in _PREFIXES.items() if kind is who.kind)
         identifier = who.subject or who.username or who.name
         reference = f"{prefix}:{identifier}"
@@ -22,7 +26,7 @@ def format_credit(credit: Credit) -> str:
 
 
 def parse_credit_lines(text: str, previous: Sequence[Credit] = ()) -> list[Credit]:
-    """Accept a name or provider reference, optionally followed by category and display role."""
+    """Accept a name, provider reference, `unknown:` or `common:`, optionally followed by category and display role."""
     retained = {format_credit(credit): credit for credit in previous}
     credits: list[Credit] = []
     for line in text.splitlines():
@@ -39,6 +43,9 @@ def parse_credit_lines(text: str, previous: Sequence[Credit] = ()) -> list[Credi
         except ValueError as error:
             message = "Choose creator, designer, layout, or contributor after ' | '."
             raise ValidationError(message) from error
+        if (no_one := _NO_ONE.get(reference)) is not None:
+            credits.append(Credit(who=NoOne(no_one), role=role, display_role=display_role or None))
+            continue
         prefix, colon, identifier = reference.partition(":")
         kind = _PREFIXES.get(prefix) if colon else None
         if kind is None:

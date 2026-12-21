@@ -3,10 +3,14 @@
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
+from typing import Required, TypedDict
 from uuid import UUID
 
+from pydantic import GetCoreSchemaHandler
+from pydantic_core import CoreSchema, core_schema
+
 from squid.core.errors import JSONValue, ValidationError
-from squid.core.snowflake import OPTIONAL_SNOWFLAKE, Snowflake
+from squid.core.snowflake import DELETED_DISCORD_USER_ID, OPTIONAL_SNOWFLAKE, Snowflake
 
 
 class CreditKind(StrEnum):
@@ -16,6 +20,8 @@ class CreditKind(StrEnum):
     DISCORD = "discord"
     MINECRAFT_JAVA = "minecraft_java"
     MINECRAFT_BEDROCK = "minecraft_bedrock"
+    UNKNOWN = "unknown"
+    COMMON = "common"
 
 
 class CreditRole(StrEnum):
@@ -72,8 +78,8 @@ class ProviderIdentity:
     subject: str | None = None
 
     def __post_init__(self) -> None:
-        if self.kind is CreditKind.NAME:
-            msg = "A generic name cannot carry a provider identity."
+        if self.kind not in _PROVIDERS:
+            msg = "A provider identity needs a provider kind."
             raise ValidationError(msg)
         object.__setattr__(self, "name", _checked_name(self.name))
         if self.username is not None:
@@ -84,6 +90,9 @@ class ProviderIdentity:
             object.__setattr__(self, "username", username)
         if self.subject is not None:
             object.__setattr__(self, "subject", self._checked_subject(self.subject))
+            if self.kind is CreditKind.DISCORD and self.subject == str(DELETED_DISCORD_USER_ID):
+                msg = "Discord's shared ID for deleted accounts identifies no one."
+                raise ValidationError(msg)
 
     def _checked_subject(self, subject: str) -> str:
         java = self.kind is CreditKind.MINECRAFT_JAVA
@@ -101,18 +110,64 @@ class ProviderIdentity:
         return checked
 
 
-type Creditee = CreditedName | ProviderIdentity
+@dataclass(frozen=True, slots=True)
+class NoOne:
+    """A credit to no one in particular: the creator is `UNKNOWN`, or the design is `COMMON`.
+
+    It shows on builds and as a record holder under a fixed name, but it is not a creator:
+    it has no page, is never counted or grouped as a person, and no account can own it.
+    """
+
+    kind: CreditKind
+
+    def __post_init__(self) -> None:
+        if self.kind not in NO_ONE_KINDS:
+            msg = "Only unknown and common credits name no one."
+            raise ValidationError(msg)
+
+    @property
+    def name(self) -> str:
+        return _NAMES[self.kind]
+
+
+_PROVIDERS = frozenset({CreditKind.DISCORD, CreditKind.MINECRAFT_JAVA, CreditKind.MINECRAFT_BEDROCK})
+_NAMES = {CreditKind.UNKNOWN: "Unknown", CreditKind.COMMON: "Common design"}
+NO_ONE_KINDS = frozenset(_NAMES)
+"""Kinds of credit that name no one, for queries over stored rows."""
+
+type Creditee = CreditedName | ProviderIdentity | NoOne
 """Who a credit names."""
 
 
 def read_creditee(kind: CreditKind, name: str, *, username: str | None = None, subject: str | None = None) -> Creditee:
-    """Build a creditee from the flat fields stored and sent for every credit."""
-    if kind is CreditKind.NAME:
+    """Build a creditee from the flat fields stored and sent for every credit.
+
+    `name` is ignored for a credit to no one. A Discord reference to the ID Discord shares
+    among deleted accounts becomes an unknown creator.
+    """
+    if kind not in _PROVIDERS:
         if username is not None or subject is not None:
-            msg = "A generic name cannot carry a provider identity."
+            msg = "Only a provider identity can carry a username or ID."
             raise ValidationError(msg)
-        return CreditedName(name)
+        return CreditedName(name) if kind is CreditKind.NAME else NoOne(kind)
+    if kind is CreditKind.DISCORD and subject is not None and subject.strip() == str(DELETED_DISCORD_USER_ID):
+        return NoOne(CreditKind.UNKNOWN)
     return ProviderIdentity(kind=kind, name=name, username=username, subject=subject)
+
+
+class CreditFields(TypedDict, total=False):
+    """A credit's JSON, with who it names flattened beside the contribution."""
+
+    credit_id: UUID
+    proposed_account_id: UUID
+    kind: CreditKind
+    name: Required[str]
+    username: str | None
+    subject: str | None
+    role: CreditRole
+    display_role: str
+    attribution: CreditAttribution
+    source_message_id: Snowflake | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -145,14 +200,27 @@ class Credit:
         ):
             msg = "A credit source message ID must be positive."
             raise ValidationError(msg)
-        if self.attribution is CreditAttribution.ASSUMED_SENDER and (
-            not isinstance(self.who, ProviderIdentity)
-            or self.who.kind is not CreditKind.DISCORD
-            or self.who.subject is None
-            or self.source_message_id is None
-        ):
-            msg = "Sender attribution requires a Discord ID and source message."
+        if isinstance(self.who, NoOne) and self.proposed_account_id is not None:
+            msg = "No account can own a credit to no one."
             raise ValidationError(msg)
+        # A deleted account's post is still assumed to be its sender's, who is unknown.
+        sender = self.who == NoOne(CreditKind.UNKNOWN) or (
+            isinstance(self.who, ProviderIdentity)
+            and self.who.kind is CreditKind.DISCORD
+            and self.who.subject is not None
+        )
+        if self.attribution is CreditAttribution.ASSUMED_SENDER and (not sender or self.source_message_id is None):
+            msg = "Sender attribution requires a Discord ID, or an unknown sender, and a source message."
+            raise ValidationError(msg)
+
+    @classmethod
+    def __get_pydantic_core_schema__(cls, source: object, handler: GetCoreSchemaHandler) -> CoreSchema:
+        # Models carry credits in the flat JSON of `to_json`, not as nested dataclasses.
+        return core_schema.no_info_plain_validator_function(
+            lambda value: value if isinstance(value, Credit) else Credit.from_json(value),
+            json_schema_input_schema=handler.generate_schema(CreditFields),
+            serialization=core_schema.plain_serializer_function_ser_schema(lambda credit: credit.to_json()),
+        )
 
     @property
     def name(self) -> str:
@@ -192,8 +260,11 @@ class Credit:
         )
 
     @classmethod
-    def from_json(cls, value: Mapping[str, JSONValue]) -> Credit:
+    def from_json(cls, value: object) -> Credit:
         """Decode a credit without accepting coercions of names or numeric identifiers."""
+        if not isinstance(value, Mapping):
+            msg = "A credit must be an object."
+            raise ValidationError(msg)
         name = value.get("name")
         username = value.get("username")
         subject = value.get("subject")

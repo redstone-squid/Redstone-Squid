@@ -28,7 +28,6 @@ from squid.core.builds.domain.credits import (
     CreditAttribution,
     CreditKind,
     CreditRole,
-    ProviderIdentity,
     read_creditee,
 )
 from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME
@@ -147,7 +146,10 @@ class InferredCredit(BaseModel):
     name: str = Field(
         description="Source-stated name or alias next to the mention, rather than today's Discord display name."
     )
-    kind: CreditKind
+    kind: CreditKind = Field(
+        description="`unknown` only when the source says the maker is unknown. `common` only when it says the "
+        "design is common knowledge that no one in particular made. Never infer either from a missing credit."
+    )
     role: CreditRole
     display_role: str | None = Field(default=None, description="Specific contribution in the author's own words.")
     source_message_id: int
@@ -484,7 +486,7 @@ class BuildInferenceService:
                 continue
             subject = value.subject
             name, username = value.name, value.username
-            if value.kind is CreditKind.NAME:
+            if value.kind in {CreditKind.NAME, CreditKind.UNKNOWN, CreditKind.COMMON}:
                 # A model can mix a generic name with provider fields. Keep the
                 # name without turning that inconsistency into an identity claim.
                 subject = username = None
@@ -547,9 +549,9 @@ class BuildInferenceService:
             credits.insert(
                 0,
                 Credit(
-                    who=ProviderIdentity(
-                        kind=CreditKind.DISCORD,
-                        name=sender.author_name,
+                    who=read_creditee(
+                        CreditKind.DISCORD,
+                        sender.author_name,
                         username=sender.author_username,
                         subject=str(sender.author_id),
                     ),

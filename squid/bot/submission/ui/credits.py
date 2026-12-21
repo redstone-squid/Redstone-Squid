@@ -12,8 +12,10 @@ from squid.bot.routes import AppRequest
 from squid.bot.ui import tr
 from squid.core.builds.domain.credits import (
     Credit,
+    CreditedName,
     CreditKind,
     CreditRole,
+    NoOne,
     ProviderIdentity,
     read_creditee,
     read_credits,
@@ -37,7 +39,10 @@ def role_field(default: CreditRole = CreditRole.CREATOR) -> ui.forms.ChoiceField
     )
 
 
-def edit_credit(credit: Credit, name: str, role: CreditRole) -> Credit:
+def edit_credit(credit: Credit, name: str | None, role: CreditRole) -> Credit:
+    """`credit` with a new role and, unless it credits no one, a new name."""
+    if isinstance(credit.who, NoOne) or name is None:
+        return replace(credit, role=role)
     return replace(credit, who=replace(credit.who, name=name), role=role)
 
 
@@ -71,11 +76,17 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                             ui.forms.FormSpec[Request](
                                 credit.name[:45],
                                 (
-                                    ui.forms.TextField(
-                                        key="name",
-                                        label=tr(t"credits-name = Display name"),
-                                        default=credit.name,
-                                        maximum=120,
+                                    *(
+                                        ()
+                                        if isinstance(credit.who, NoOne)
+                                        else (
+                                            ui.forms.TextField(
+                                                key="name",
+                                                label=tr(t"credits-name = Display name"),
+                                                default=credit.name,
+                                                maximum=120,
+                                            ),
+                                        )
                                     ),
                                     role_field(credit.role),
                                     *(
@@ -174,6 +185,16 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                     key="identity-reference",
                     on_submit=partial(self._add_reference, credits, revision),
                 ),
+                ui.action(
+                    tr(t"credits-add-unknown = Creator unknown"),
+                    partial(self._add_no_one, credits, revision, CreditKind.UNKNOWN),
+                    key="add-unknown",
+                ),
+                ui.action(
+                    tr(t"credits-add-common = Common design"),
+                    partial(self._add_no_one, credits, revision, CreditKind.COMMON),
+                    key="add-common",
+                ),
                 key="add-credit",
                 overflow="menu",
             )
@@ -212,10 +233,18 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
         )
 
     async def _edit(self, credits: tuple[Credit, ...], index: int, revision: int, event: SubmitEvent) -> None:
-        changed = edit_credit(credits[index], str(event.values["name"]), cast(CreditRole, event.values["role"]))
+        name = event.values.get("name")
+        changed = edit_credit(
+            credits[index], None if name is None else str(name), cast(CreditRole, event.values["role"])
+        )
         if event.values.get("profile") == "clear":
             changed = replace(changed, proposed_account_id=None)
         await self._save(event.transaction, (*credits[:index], changed, *credits[index + 1 :]), revision)
+
+    async def _add_no_one(
+        self, credits: tuple[Credit, ...], revision: int, kind: CreditKind, event: PressEvent
+    ) -> None:
+        await self._save(event.transaction, (*credits, Credit(who=NoOne(kind))), revision)
 
     async def _remove(self, credits: tuple[Credit, ...], index: int, revision: int, event: PressEvent) -> None:
         await self._save(event.transaction, (*credits[:index], *credits[index + 1 :]), revision)
@@ -238,7 +267,7 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                     choice = (
                         replace(credit, proposed_account_id=UUID(match.value))
                         if source == "creator_profiles"
-                        else replace(credit, who=replace(credit.who, name=match.label))
+                        else replace(credit, who=CreditedName(match.label))
                     )
                     if (choice, match.label) not in choices:
                         choices.append((choice, match.label))

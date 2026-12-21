@@ -33,7 +33,7 @@ from squid.core.builds.domain import (
     Credit,
     Info,
 )
-from squid.core.builds.domain.credits import CreditedName, ProviderIdentity
+from squid.core.builds.domain.credits import CreditedName, NoOne, ProviderIdentity
 from squid.core.builds.domain.events import BuildEdited
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.errors import BuildRevisionMismatchError, InvalidBuildError
@@ -446,13 +446,13 @@ class PostgresBuildRepository:
             match credit.who:
                 case ProviderIdentity(username=username, subject=subject):
                     row.username, row.subject = username, subject
-                case CreditedName():
+                case CreditedName() | NoOne():
                     row.username = row.subject = None
             row.role = credit.role
             row.display_role = credit.display_role
             row.attribution = credit.attribution
             row.source_message_id = credit.source_message_id
-            row.alias_id = aliases[fold_creator_name(credit.name)]
+            row.alias_id = None if isinstance(credit.who, NoOne) else aliases[fold_creator_name(credit.name)]
             row.proposed_account_id = accounts[credit.proposed_account_id] if credit.proposed_account_id else None
             rows.append(row)
         sql_build.build_credits = rows
@@ -583,8 +583,11 @@ class PostgresBuildRepository:
 
     @staticmethod
     async def _get_or_create_aliases(session: AsyncSession, credits: Sequence[Credit]) -> dict[str, int]:
-        """Resolve distinct spellings together, inserting new names in a consistent lock order."""
-        names = {fold_creator_name(credit.name): credit.name for credit in credits}
+        """Resolve distinct spellings together, inserting new names in a consistent lock order.
+
+        A credit to no one has no spelling to share, so it gets no alias.
+        """
+        names = {fold_creator_name(credit.name): credit.name for credit in credits if not isinstance(credit.who, NoOne)}
         if not names:
             return {}
         lookup = select(CreatorAlias.normalized_name, CreatorAlias.id)

@@ -18,7 +18,7 @@ from squid.core.builds.application.edits import (
 )
 from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
-from squid.core.builds.domain.credits import Credit, CreditedName
+from squid.core.builds.domain.credits import Credit, CreditedName, NoOne
 from squid.core.builds.domain.edit_policy import BuildEditDecision
 from squid.core.builds.errors import BuildNotFoundError, BuildRevisionMismatchError
 from squid.core.builds.form import SubmissionOrigin
@@ -174,7 +174,12 @@ class BuildDraftEditor:
         source = replace(
             build.spec(),
             credits=tuple(
-                Credit(who=CreditedName(c.name), role=c.role, display_role=c.display_role) for c in build.credits
+                Credit(
+                    who=c.who if isinstance(c.who, NoOne) else CreditedName(c.name),
+                    role=c.role,
+                    display_role=c.display_role,
+                )
+                for c in build.credits
             ),
             completion_time=None,
             completion_evidence=None,

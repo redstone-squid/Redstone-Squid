@@ -10,7 +10,7 @@ from uuid import UUID
 
 from squid.core.actors import Actor, WorkerActor
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildCategory, BuildListFilters, BuildStatus, OpeningChoice
-from squid.core.builds.domain.credits import CreditAttribution, CreditKind, CreditRole, ProviderIdentity
+from squid.core.builds.domain.credits import CreditAttribution, CreditKind, CreditRole, NoOne, ProviderIdentity
 from squid.core.builds.domain.models import (
     DoorOrientationLiteral,
     EditAccess,
@@ -158,6 +158,8 @@ class PublicBuildCreator:
     name: str
     account_id: UUID | None
     """The public ID of the account credited under this name, if any."""
+    no_one: bool = False
+    """Whether this credits no one, such as an unknown creator. It has no page to link to."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -274,7 +276,7 @@ class PublicBuildSummary:
             timing_convention=build.timing_convention,
             creators=tuple(
                 dict.fromkeys(
-                    PublicBuildCreator(credit.name, credit.account_id)
+                    PublicBuildCreator(credit.name, credit.account_id, no_one=isinstance(credit.who, NoOne))
                     for credit in build.credits
                     if credit.role in {CreditRole.CREATOR, CreditRole.DESIGNER}
                 )

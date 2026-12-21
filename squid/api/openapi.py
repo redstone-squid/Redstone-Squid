@@ -26,6 +26,7 @@ from squid.api.pagination import ListResponse
 from squid.api.v1.schemas.settings import RuntimeSettingsDetail, RuntimeSettingsPatch
 from squid.api.v1.schemas.submissions import StoredDraftResponse
 from squid.api.validation import ValidationContext
+from squid.core.builds.domain.credits import Credit, CreditFields
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.errors import JSONValue
 from squid.core.snowflake import SNOWFLAKE_PATTERN, Snowflake
@@ -234,7 +235,7 @@ def _install_validation_errors(document: dict[str, Any]) -> None:
 
 
 class ApplicationValueSchemaPlugin(OpenAPISchemaPlugin):
-    """Describe recursive JSON and validated domain strings without expanding aliases."""
+    """Describe recursive JSON, credits, and validated domain strings without expanding aliases."""
 
     @override
     def is_plugin_supported_field(self, field_definition: FieldDefinition) -> bool:
@@ -242,11 +243,15 @@ class ApplicationValueSchemaPlugin(OpenAPISchemaPlugin):
         return (
             field_definition.annotation == JSONValue.__value__
             or field_definition.raw == Snowflake.__value__
-            or field_definition.annotation in (DraftChangeKey, Instant)
+            or field_definition.annotation in (DraftChangeKey, Instant, Credit)
         )
 
     @override
     def to_openapi_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema:
+        if field_definition.annotation is Credit:
+            # Credits travel as `Credit.to_json`, not as the nested dataclass.
+            credit = schema_creator.for_field_definition(FieldDefinition.from_annotation(CreditFields))
+            return credit if isinstance(credit, Schema) else Schema(all_of=[credit])
         if field_definition.annotation is Instant:
             return Schema(type=OpenAPIType.STRING, format=OpenAPIFormat.DATE_TIME)
         if field_definition.raw == Snowflake.__value__:

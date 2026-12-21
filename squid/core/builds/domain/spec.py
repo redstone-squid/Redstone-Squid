@@ -12,7 +12,7 @@ from types import NoneType
 from typing import Annotated, Self
 from urllib.parse import urlsplit
 
-from pydantic import BeforeValidator, Discriminator, PlainSerializer, Tag, TypeAdapter
+from pydantic import Discriminator, Tag, TypeAdapter
 
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import DoorParameterization
@@ -150,13 +150,6 @@ def _category_tag(value: object) -> str:
     return "door" if "orientation" in keys else "entrance"
 
 
-def _decode_credit(value: object) -> object:
-    return Credit.from_json(value) if isinstance(value, Mapping) else value
-
-
-# Credits use their own JSON, which leaves out the database identities of stored credits.
-type CreditJSON = Annotated[Credit, BeforeValidator(_decode_credit), PlainSerializer(Credit.to_json)]
-
 type CategorySpec = Annotated[
     Annotated[DoorSpec, Tag("door")]
     | Annotated[EntranceSpec, Tag("entrance")]
@@ -195,7 +188,7 @@ class BuildSpec:
     component_restrictions: tuple[str, ...] = ()
     miscellaneous_restrictions: tuple[str, ...] = ()
     unresolved: UnresolvedTags = field(default_factory=UnresolvedTags)
-    credits: tuple[CreditJSON, ...] = ()
+    credits: tuple[Credit, ...] = ()
     links: tuple[MediaLink, ...] = ()
     completion_time: str | None = None
     """A `CompletionDate`, or an older free-text note on when the build was finished."""

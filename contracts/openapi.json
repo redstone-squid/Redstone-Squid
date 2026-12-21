@@ -63137,7 +63137,11 @@
           },
           "credits": {
             "items": {
-              "$ref": "#/components/schemas/Credit"
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/CreditFields"
+                }
+              ]
             },
             "type": "array"
           },
@@ -64635,7 +64639,11 @@
           },
           "credits": {
             "items": {
-              "$ref": "#/components/schemas/Credit"
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/CreditFields"
+                }
+              ]
             },
             "type": "array",
             "default": []
@@ -66737,111 +66745,6 @@
         ],
         "title": "CreatorYear"
       },
-      "Credit": {
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/CreditKind"
-          },
-          "username": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "subject": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "role": {
-            "$ref": "#/components/schemas/CreditRole"
-          },
-          "display_role": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "attribution": {
-            "$ref": "#/components/schemas/CreditAttribution"
-          },
-          "source_message_id": {
-            "oneOf": [
-              {
-                "type": "string",
-                "pattern": "^[1-9][0-9]{0,19}$"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "proposed_account_id": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "name_id": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "credit_id": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "account_id": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "name"
-        ],
-        "title": "Credit"
-      },
       "CreditAttribution": {
         "type": "string",
         "enum": [
@@ -66851,8 +66754,7 @@
           "legacy"
         ],
         "title": "CreditAttribution",
-        "description": "How the attribution was obtained.",
-        "default": "explicit"
+        "description": "How the attribution was obtained."
       },
       "CreditClaimApproval": {
         "properties": {
@@ -66960,17 +66862,81 @@
         ],
         "title": "CreditClaimReview"
       },
+      "CreditFields": {
+        "properties": {
+          "credit_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "proposed_account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CreditKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "username": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/CreditRole"
+          },
+          "display_role": {
+            "type": "string"
+          },
+          "attribution": {
+            "$ref": "#/components/schemas/CreditAttribution"
+          },
+          "source_message_id": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "CreditFields"
+      },
       "CreditKind": {
         "type": "string",
         "enum": [
           "name",
           "discord",
           "minecraft_java",
-          "minecraft_bedrock"
+          "minecraft_bedrock",
+          "unknown",
+          "common"
         ],
         "title": "CreditKind",
-        "description": "The namespace of an observed creator reference.",
-        "default": "name"
+        "description": "The namespace of an observed creator reference."
       },
       "CreditRetention": {
         "type": "string",
@@ -66990,8 +66956,7 @@
           "contributor"
         ],
         "title": "CreditRole",
-        "description": "How the credited party contributed to the build.",
-        "default": "creator"
+        "description": "How the credited party contributed to the build."
       },
       "CreditedAlias": {
         "properties": {
@@ -76157,6 +76122,10 @@
                 "type": "null"
               }
             ]
+          },
+          "no_one": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",

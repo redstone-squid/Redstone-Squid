@@ -57,6 +57,7 @@ from squid.core.builds.domain import (
     RestrictionTypeLiteral,
     UnresolvedTags,
 )
+from squid.core.builds.domain.credits import NO_ONE_KINDS
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.tags import normalize_tag_name
 from squid.core.builds.errors import InvalidBuildError
@@ -725,10 +726,10 @@ class PostgresBuildQueries:
     ) -> tuple[CreatorCollaborator, ...]:
         """Rank the other people credited on `build_ids` by how many of those builds they share.
 
-        A person is their public account, else their alias, else their lowercased name, so
-        one person credited under several names counts once. Credits matching the listing's
-        own account or name filter are the subject, not collaborators. Each person shows
-        the name printed on their newest shared build.
+        A person is their public account, else their provider ID, else their alias, so one
+        person credited under several names counts once. Credits to no one are not people.
+        Credits matching the listing's own account or name filter are the subject, not
+        collaborators. Each person shows the name printed on their newest shared build.
         """
         if not build_ids:
             return ()
@@ -751,9 +752,9 @@ class PostgresBuildQueries:
         )
         for credit in rows:
             public_id = credit.public_id
-            if public_id in subjects or credit.alias_id in filters.creator_name_ids:
+            if public_id in subjects or credit.alias_id in filters.creator_name_ids or credit.kind in NO_ONE_KINDS:
                 continue
-            person = public_id or credit.alias_id or credit.name.casefold()
+            person = public_id or ((credit.kind, credit.subject) if credit.subject else credit.alias_id)
             shared[person].add(credit.build_id)
             names.setdefault(person, (credit.name, public_id))
         ranked = sorted(shared, key=lambda person: (-len(shared[person]), names[person][0].casefold()))
@@ -766,8 +767,8 @@ class PostgresBuildQueries:
         """Count the distinct people credited as creators or designers on approved builds, as cards list them.
 
         A credit counts as its public account when it has one, so one person credited
-        under several names or identities counts once. Other credits count by alias,
-        then provider subject, then lowercased name.
+        under several names or identities counts once. Other credits count by provider
+        subject, then alias. Credits to no one are not counted.
         """
         public = attributed_credits()
         account = (
@@ -778,9 +779,8 @@ class PostgresBuildQueries:
         )
         person = func.coalesce(
             literal("account:") + account.cast(String),
-            "alias:" + BuildCredit.alias_id.cast(String),
             BuildCredit.kind.cast(String) + ":" + BuildCredit.subject,
-            "name:" + func.lower(BuildCredit.name),
+            "alias:" + BuildCredit.alias_id.cast(String),
         )
         statement = (
             select(func.count(func.distinct(person)))
@@ -789,6 +789,7 @@ class PostgresBuildQueries:
             .where(
                 Build.submission_status == BuildStatus.APPROVED,
                 BuildCredit.role.in_((CreditRole.CREATOR, CreditRole.DESIGNER)),
+                BuildCredit.kind.not_in(NO_ONE_KINDS),
             )
         )
         return await self._active_session().scalar(statement) or 0

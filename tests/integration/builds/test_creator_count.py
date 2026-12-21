@@ -15,6 +15,7 @@ from squid.core.builds.domain.credits import (
     CreditedName,
     CreditKind,
     CreditRole,
+    NoOne,
     ProviderIdentity,
 )
 from squid.core.builds.models import BuildCredit, OtherBuild
@@ -48,6 +49,10 @@ async def test_creators_count_each_person_on_approved_builds_once(
                 Credit(who=CreditedName("Eve"), attribution=LEGACY),
                 Credit(who=CreditedName("Eve Alt"), attribution=LEGACY),
                 Credit(who=ProviderIdentity(kind=CreditKind.DISCORD, name="eve#0", subject="42")),
+                Credit(who=ProviderIdentity(kind=CreditKind.DISCORD, name="Sam", subject="7")),
+                Credit(who=ProviderIdentity(kind=CreditKind.DISCORD, name="Sam", subject="8")),
+                Credit(who=NoOne(CreditKind.UNKNOWN)),
+                Credit(who=NoOne(CreditKind.COMMON), role=CreditRole.DESIGNER),
             ],
         ],
         BuildStatus.PENDING: [[Credit(who=CreditedName("Dave"))]],
@@ -65,5 +70,6 @@ async def test_creators_count_each_person_on_approved_builds_once(
             .values(account_id=eve_id, account_source="reviewed")
         )
 
-    # Alice under two spellings, Bob, and Eve under two claimed names and a Discord identity.
-    assert await transact(repository, lambda uow: uow.build_queries.count_creators()) == 3
+    # Alice under two spellings, Bob, Eve under two claimed names and a Discord identity, and
+    # two Discord users who share a name. Credits to no one are nobody.
+    assert await transact(repository, lambda uow: uow.build_queries.count_creators()) == 5

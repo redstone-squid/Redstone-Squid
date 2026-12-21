@@ -306,7 +306,7 @@ export type BuildChanges = {
     miscellaneous_restrictions?: Array<string>;
     new_community_tags?: Array<CommunityTag>;
     showcase_tags?: Array<ShowcaseTag>;
-    credits?: Array<Credit>;
+    credits?: Array<CreditFields>;
     links?: Array<MediaLink>;
     completion_time?: string | null;
     completion_evidence?: string | null;
@@ -574,7 +574,7 @@ export type BuildSpec = {
     component_restrictions?: Array<string>;
     miscellaneous_restrictions?: Array<string>;
     unresolved?: UnresolvedTags;
-    credits?: Array<Credit>;
+    credits?: Array<CreditFields>;
     links?: Array<MediaLink>;
     completion_time?: string | null;
     completion_evidence?: string | null;
@@ -1182,24 +1182,6 @@ export type CreatorYear = {
 };
 
 /**
- * Credit
- */
-export type Credit = {
-    name: string;
-    kind?: CreditKind;
-    username?: string | null;
-    subject?: string | null;
-    role?: CreditRole;
-    display_role?: string | null;
-    attribution?: CreditAttribution;
-    source_message_id?: string | null;
-    proposed_account_id?: string | null;
-    name_id?: number | null;
-    credit_id?: string | null;
-    account_id?: string | null;
-};
-
-/**
  * CreditAttribution
  *
  * How the attribution was obtained.
@@ -1239,11 +1221,27 @@ export type CreditClaimReview = {
 };
 
 /**
+ * CreditFields
+ */
+export type CreditFields = {
+    credit_id?: string;
+    proposed_account_id?: string;
+    kind?: CreditKind;
+    name: string;
+    username?: string | null;
+    subject?: string | null;
+    role?: CreditRole;
+    display_role?: string;
+    attribution?: CreditAttribution;
+    source_message_id?: string | null;
+};
+
+/**
  * CreditKind
  *
  * The namespace of an observed creator reference.
  */
-export type CreditKind = 'name' | 'discord' | 'minecraft_java' | 'minecraft_bedrock';
+export type CreditKind = 'name' | 'discord' | 'minecraft_java' | 'minecraft_bedrock' | 'unknown' | 'common';
 
 /**
  * CreditRetention
@@ -3744,6 +3742,7 @@ export type PublicAccountDetail = {
 export type PublicBuildCreator = {
     name: string;
     account_id: string | null;
+    no_one?: boolean;
 };
 
 /**
