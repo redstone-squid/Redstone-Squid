@@ -14,9 +14,7 @@ import pytest
 from whenever import Instant
 
 import squid_ui as ui
-from squid.bot.submission.ui.drafts import (
-    DraftEditorScreen,
-)
+from squid.bot.submission.ui.drafts import DraftCategoryScreen, DraftEditorScreen
 from squid.core.actors import Actor, UserActor
 from squid.core.builds.form import (
     CURRENT_SUBMISSION_SCHEMA,
@@ -87,6 +85,17 @@ class Drafts(ActorBound, SubmissionDraftService):
         self.changes.append(change)
         self.current = replace(self.current, snapshot=self.current.snapshot.apply(change))
         return AppliedDraftChange(self.current)
+
+    @override
+    async def change_category(
+        self, draft_id: UUID, category: str, *, base_revision: int, now: Instant | None = None
+    ) -> StoredDraft:
+        kept = build_submission_manifest().carried_answers(
+            category, self.current.snapshot.answers, origin=self.current.origin
+        )
+        moved = self.current.snapshot.recategorize(category, kept, base_revision=base_revision)
+        self.current = replace(self.current, snapshot=moved)
+        return self.current
 
     @override
     async def add_editor(self, draft_id: UUID, account_id: int) -> StoredDraft:
@@ -303,6 +312,21 @@ async def test_answer_history_reverses_saved_values_without_reverting_other_fiel
     assert drafts.current.snapshot.answers.get("display_name") is None
     assert await editor.workspace.edits.redo() is not None
     assert drafts.current.snapshot.answers["display_name"] == "Saved name"
+
+
+async def test_changing_the_category_names_the_answers_it_deletes() -> None:
+    application, drafts = setup("door")
+    ws = (await open_editor(application, drafts)).workspace
+    with transaction() as tx:
+        await ws.save_values(tx, {"display_name": "Kept", "opening_width": 3})
+    screen = DraftCategoryScreen(ws)
+    screen.chosen = "other"
+    shown = "\n".join(texts(render_tree(screen)))
+    assert "will be deleted: Opening" in shown
+    assert "Build name" not in shown
+    await ws.change_category("other")
+    assert ws.category == "other"
+    assert dict(ws.draft.snapshot.answers) == {"display_name": "Kept"}
 
 
 async def test_editors_change_answers_but_cannot_submit() -> None:

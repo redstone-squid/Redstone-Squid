@@ -379,6 +379,21 @@ class DraftWorkspace(ui.Reactive):
         else:
             self.notice = ""
 
+    async def change_category(self, category: str) -> None:
+        """Move the draft to another category; edits made before it can no longer be undone."""
+        try:
+            await (await self.application()).submission_drafts.change_category(
+                self.draft_id, category, base_revision=self.draft.snapshot.revision
+            )
+        except SquidError as error:
+            self.notice = error.public_text()
+            return
+        self.notice = ""
+        self.hallway_report = None
+        self.edits.forget({draft_target(self.draft_id).identity})
+        await self.reload()
+        await self.load_options(self.fields)
+
     async def may_edit(self) -> bool:
         try:
             current = await (await self.application()).submission_drafts.get_accessible(self.draft_id)
@@ -926,6 +941,13 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                     ),
                     preview,
                     ws.draft.edit_source is None
+                    and ws.draft.predecessor_id is None
+                    and ui.action(
+                        tr(t"draft-editor-category = Change build kind"),
+                        sd.on_press(self._open_category),
+                        key="category",
+                    ),
+                    ws.draft.edit_source is None
                     and ui.action(
                         tr(t"draft-editor-editors = Editors"), sd.on_press(self._open_editors), key="editors"
                     ),
@@ -990,6 +1012,9 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         screen = DraftEditorsScreen(self.workspace)
         await screen.load_names()
         await self.open_tool(event, screen)
+
+    async def _open_category(self, event: PressEvent) -> None:
+        await self.open_tool(event, DraftCategoryScreen(self.workspace))
 
     async def _refresh(self, event: PressEvent) -> None:
         await self.workspace.reload()
@@ -1133,6 +1158,76 @@ class FilesEditorScreen(Screen[None]):
             key="replace-file",
             on_submit=supplied,
         )
+
+    async def _done(self, event: PressEvent) -> None:
+        self.complete(event, None)
+
+
+class DraftCategoryScreen(Screen[None]):
+    """A private message for moving the draft to another category, which names the answers that would go."""
+
+    policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, session=DETAIL_SESSION)
+    chosen: str | None = ui.state(None)
+
+    def __init__(self, workspace: DraftWorkspace) -> None:
+        self.session_id: UUID | None = None
+        self.workspace = workspace
+
+    @override
+    def render(self) -> tuple[ScreenNode, ...]:
+        ws = self.workspace
+        if (closed := closed_detail(self, ws)) is not None:
+            return closed
+        target = self.chosen if self.chosen != ws.category else None
+        children: list[Any] = [ui.heading(tr(t"draft-category-heading = Build kind"))]
+        if ws.notice:
+            children.append(ui.status(ws.notice, tone=ui.Tone.WARNING))
+        children.append(
+            ui.choices(
+                *(ui.choice(category.label, key=category.code) for category in ws.manifest.categories),
+                on_change=self._choose,
+                selection=(target or ws.category,),
+                key="category",
+            )
+        )
+        if target is not None:
+            stored = ws.stored_answers
+            kept = ws.manifest.carried_answers(target, stored, origin=ws.origin)
+            # A measurement's "approximate" mark goes with the measurement, so it isn't named.
+            marks = {field.approximate_field for field in ws.manifest.fields_for(ws.category)}
+            dropped = [key for key in stored if key not in kept and key not in marks and not is_empty(stored[key])]
+            if dropped:
+                lost = field_names(ws.manifest, ws.category, dropped)
+                children.append(ui.paragraph(tr(t"draft-category-lost = These answers will be deleted: {lost}.")))
+        children.extend(
+            (
+                ui.divider().keep_with_next(),
+                done_row(self._done)
+                if target is None
+                else ui.actions(
+                    ui.action(
+                        tr(t"draft-category-confirm = Change build kind"),
+                        self._change,
+                        key="change",
+                        emphasis=ui.semantic.Emphasis.STRONG,
+                    ),
+                    ui.action(tr(t"draft-category-cancel = Cancel"), self._done, key="cancel"),
+                    key="change-row",
+                    overflow="menu",
+                ),
+            )
+        )
+        return (ui.section(*children, accent=ui.AccentRole.BRAND),)
+
+    async def _choose(self, event: ui.ChoiceEvent) -> None:
+        self.chosen = event.selected[0]
+
+    async def _change(self, event: PressEvent) -> None:
+        if self.chosen is None:
+            return
+        await self.workspace.change_category(self.chosen)
+        if not self.workspace.notice:
+            self.complete(event, None)
 
     async def _done(self, event: PressEvent) -> None:
         self.complete(event, None)

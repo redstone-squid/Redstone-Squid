@@ -2783,6 +2783,14 @@ draft-add-target = Draft { $name }
 
 draft-add-target-untitled = Your build draft
 
+draft-category-cancel = Cancel
+
+draft-category-confirm = Change build kind
+
+draft-category-heading = Build kind
+
+draft-category-lost = These answers will be deleted: { $lost }.
+
 draft-check-bounds = Schematic X x Y x Z · { $dimensions } · { $count } non-air blocks
 
 draft-check-conflict = Check restrictions · { $claim } conflicts with { $other }.
@@ -2802,6 +2810,8 @@ draft-editor-add-files = Add files
 draft-editor-add-hint = Use { $add } for { $names }.
 
 draft-editor-build-size = Build dimensions
+
+draft-editor-category = Change build kind
 
 draft-editor-choose-field = Choose { $label }…
 
