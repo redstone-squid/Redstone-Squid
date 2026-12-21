@@ -30,8 +30,8 @@ test("starts a door draft and saves answers as they are typed", async ({ page })
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Copper Bolt");
 
   await hydrated(page);
-  const views = page.getByRole("group", { name: m.draftView("en") });
-  await views.getByText(m.draftViewPreview("en")).click();
+  // Wide enough, the build page sits beside the form.
+  await page.setViewportSize({ width: 1440, height: 900 });
   const preview = page.locator('[data-swap="preview"]');
   await expect(preview.getByRole("heading", { level: 1 })).toHaveText("Copper Bolt");
 });

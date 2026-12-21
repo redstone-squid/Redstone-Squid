@@ -50,8 +50,9 @@
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import StickyBar from "@/ui/patterns/StickyBar.svelte";
-  import Section from "@/ui/patterns/Section.svelte";
   import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
+  import Card from "@/ui/data/Card.svelte";
+  import Section from "@/ui/patterns/Section.svelte";
   import DraftAttachments, { type AttachmentSelection } from "./DraftAttachments.svelte";
   import SchematicSharingField from "./SchematicSharingField.svelte";
   import DraftEditChanges from "./DraftEditChanges.svelte";
@@ -77,16 +78,15 @@
 
   /**
    * The draft editor: the schematic and media, then the form's sections in the manifest's
-   * order, with autosave. A bar that stays in view switches between editing and a preview of
-   * the build page, and shows the save state, the count of required answers and the submit
-   * button. A panel beside the form (after it on narrow screens) links to what still blocks
-   * submitting and shows the record preview; an edit draft (`edit` set) shows its file and
-   * answer changes instead.
+   * order, with autosave, and beside them the build page and records the saved answers make.
+   * On a narrow screen the preview takes the form's place behind an Edit/Preview toggle. A bar
+   * that stays in view shows the save state, the count of required answers and the submit
+   * button; what still blocks submitting is listed after the form. An edit draft (`edit` set)
+   * shows its file and answer changes instead of records.
    *
-   * `records` is the server-rendered record preview, a `data-swap="records"` region fetched
-   * again from `recordsUrl` after each save, along with the title generated from the saved
-   * answers. `preview` is the `data-swap="preview"` region of the build page, fetched again
-   * each time the preview opens.
+   * `records` and `preview` are server-rendered `data-swap` regions, fetched again from
+   * `recordsUrl` and the draft's preview route after each save while they are in view. The
+   * records region also carries the title generated from the saved answers.
    *
    * An `unsaved` edit draft exists only in this page until the first change, upload or submit
    * saves it; the address then becomes the draft's.
@@ -124,6 +124,9 @@
     preview,
     generatedTitle,
   }: Props = $props();
+
+  /** Width in pixels from which the preview sits beside the form; Tailwind's `@5xl`. */
+  const WIDE_EDITOR = 1024;
 
   const form = new DraftForm(manifest, draft, options);
   const api = new BrowserApi(baseUrl);
@@ -366,23 +369,29 @@
   );
 
   let view = $state<"edit" | "preview">("edit");
-  let previewState = $state<"ready" | "loading" | "failed">("ready");
+  /** The editor's width; wide enough, the preview sits beside the form instead of behind a toggle. */
+  let width = $state(0);
+  const wide = $derived(width >= WIDE_EDITOR);
+  const previewShown = $derived(saved && (wide || view === "preview"));
+  let previewState = $state<"empty" | "loading" | "ready" | "failed">("empty");
+  let previewRevision = -1;
   let previewRequest: AbortController | undefined;
-  /** Show the build page as the saved draft makes it. An unsaved edit shows the build as it is. */
-  async function showPreview(): Promise<void> {
-    if (!saved) return;
+  // The build page follows each saved revision while it is in view, like the records.
+  $effect(() => {
+    if (!previewShown || snapshot.status !== "saved" || sync.revision === previewRevision) return;
+    previewRevision = sync.revision;
     previewRequest?.abort();
     const request = new AbortController();
     previewRequest = request;
-    previewState = "loading";
-    await sync.flush();
-    const region = await swapRegion(
-      draftPreviewRoute({ id: draftId }).href(),
-      "preview",
-      request.signal,
+    if (previewState !== "ready") previewState = "loading";
+    void swapRegion(draftPreviewRoute({ id: draftId }).href(), "preview", request.signal).then(
+      (region) => {
+        if (request.signal.aborted) return;
+        if (region !== null) previewState = "ready";
+        else if (previewState !== "ready") previewState = "failed";
+      },
     );
-    if (!request.signal.aborted) previewState = region === null ? "failed" : "ready";
-  }
+  });
 
   let comment = $state("");
   let removedMedia = $state<string[]>([]);
@@ -558,157 +567,157 @@
       ? m.draftEditingTitle({ build: edit.name })
       : (name ?? generated ?? m.draftUntitled({ category: categoryLabel })),
   );
-  // A chosen name is shown next to the generated title, which then takes the eyebrow.
-  const eyebrow = $derived(
-    !edit && name !== undefined && generated !== undefined ? generated : categoryLabel,
-  );
+  // A chosen name is shown next to the generated title, which then takes the eyebrow. A new
+  // draft's generated title is just the category, which isn't worth saying twice.
+  const eyebrow = $derived.by(() => {
+    const above =
+      !edit && name !== undefined && generated !== undefined ? generated : categoryLabel;
+    return above === title ? undefined : above;
+  });
   const expiresAt = $derived(draft.expires_at);
   const expiresSoon = $derived(
     expiresAt !== null && Date.parse(expiresAt) - Date.now() < 24 * 60 * 60 * 1000,
   );
 </script>
 
-<Layout pattern="stack" gap="xl">
-  <PageHeader {title} {eyebrow}>
-    {#snippet meta()}
-      <Layout pattern="cluster">
-        {#if draft.origin !== "web"}<Badge>{submissionOriginLabel(draft.origin)}</Badge>{/if}
-        {#if draft.viewer.role === "editor"}<Badge tone="info">{m.draftSharedWithYou()}</Badge>{/if}
-      </Layout>
-    {/snippet}
-    {#snippet actions()}
-      {#if edit}<Button href={edit.href} variant="quiet">{m.draftViewBuild()}</Button>{/if}
-      {#if saved && draft.viewer.can_discard}
-        <ConfirmDialog
-          title={m.draftDeleteNamed({ name: edit?.name ?? title })}
-          consequences={edit ? [m.draftPublishedSafe()] : []}
-          fallbackHref={myBuildsRoute.href({
-            query: { confirm: draftId },
-            fragment: `draft-${draftId}`,
-          })}
-          description={m.draftDiscardDescription()}
-          confirmLabel={m.draftDelete()}
-          cancelLabel={m.draftKeep()}
-          closeLabel={m.draftClose()}
-          pendingLabel={m.draftDiscarding()}
-          error={discardError}
-          trigger={{ label: m.draftDelete(), variant: "quiet" }}
-          onConfirm={discard}
-        />
-      {/if}
-    {/snippet}
-  </PageHeader>
-
-  {#if snapshot.restored}
-    <Notice role="status">{m.draftRestored()}</Notice>
-  {/if}
-  {#if !draft.viewer.can_edit}
-    <Notice>{m.draftReadOnly()}</Notice>
-  {/if}
-  {#if edit?.requested}
-    <Notice tone="warning" title={m.draftChangesRequested()}>
-      <Layout pattern="stack" gap="sm">
-        <Text>{m.draftChangesRequestedHint()}</Text>
-        <BulletList items={edit.requested.reasons} />
-        {#if edit.requested.message}
-          <Text class="whitespace-pre-line">{edit.requested.message}</Text>
-        {/if}
-      </Layout>
-    </Notice>
-  {/if}
-  {#if expiresSoon && expiresAt !== null}
-    <Notice tone="warning">{m.draftExpiresSoon({ date: new Date(expiresAt) })}</Notice>
-  {/if}
-  {#if draft.inferred}
-    <Notice title={m.draftInferredTitle()}>
-      <Layout pattern="stack" gap="sm">
-        <Text>{m.draftInferredBody()}</Text>
-        {#each draft.source_messages ?? [] as message, index (index)}
-          {#if message.content}<Text tone="muted">{message.content}</Text>{/if}
-          {#if message.url}<Link href={message.url}>{m.draftInferredSource()}</Link>{/if}
-        {/each}
-      </Layout>
-    </Notice>
-  {/if}
-
-  <!-- Stays in view, so saving, progress and submitting are never a scroll away. -->
-  <StickyBar>
-    {#snippet start()}
-      <SegmentedControl
-        mode="radio"
-        name="draft-view"
-        label={m.draftView()}
-        items={[
-          { label: m.draftViewEdit(), value: "edit", icon: Pencil },
-          { label: m.draftViewPreview(), value: "preview", icon: Eye },
-        ]}
-        bind:value={view}
-        onchange={(next) => {
-          if (next === "preview") void showPreview();
-        }}
-      />
-    {/snippet}
-    {#snippet end()}
-      {#if draft.viewer.can_edit}
-        <SaveStatus
-          state={saveState}
-          labels={{
-            idle: saved ? m.draftSaveIdle() : m.draftSaveUnchanged(),
-            dirty: m.draftSaveDirty(),
-            saving: m.draftSaveSaving(),
-            saved: m.draftSaveSaved(),
-            offline: m.draftSaveOffline(),
-            error: m.draftSaveError(),
-            conflict: m.draftSaveConflict(),
-            retry: m.draftSaveRetry(),
-          }}
-          onRetry={() => void sync.flush()}
-        />
-      {/if}
-      {#if required.required > 0}
-        <Text size="sm" tone="muted">
-          {m.draftRequiredProgress({ filled: required.filled, required: required.required })}
-        </Text>
-      {/if}
-      {#if owner && draft.viewer.can_edit}
-        <Button variant="primary" size="sm" pending={submitting} onclick={() => void submit()}>
-          {submitLabel}
-        </Button>
-      {/if}
-    {/snippet}
-  </StickyBar>
-
-  <div hidden={view !== "preview"}>
-    <Layout pattern="stack" gap="md">
-      {#if previewState === "loading"}
-        <Layout pattern="cluster" gap="xs">
-          <Spinner />
-          <Text tone="muted">{m.draftPreviewLoading()}</Text>
+<!-- The page measures itself, so the preview's place follows the space the editor has. -->
+<div class="@container" bind:clientWidth={width}>
+  <Layout pattern="stack" gap="xl">
+    <PageHeader {title} {eyebrow}>
+      {#snippet meta()}
+        <Layout pattern="cluster">
+          {#if draft.origin !== "web"}<Badge>{submissionOriginLabel(draft.origin)}</Badge>{/if}
+          {#if draft.viewer.role === "editor"}<Badge tone="info">{m.draftSharedWithYou()}</Badge
+            >{/if}
         </Layout>
-      {:else if previewState === "failed"}
-        <Notice tone="danger" role="alert">{m.draftPreviewFailed()}</Notice>
-      {/if}
-      {@render preview?.()}
-    </Layout>
-  </div>
-
-  <div hidden={view !== "edit"}>
-    <SplitLayout sidebarLabel={m.draftSubmitTitle()} side="end" collapse="stack-below">
-      {#snippet sidebar()}
-        <Layout pattern="stack" gap="xl">
-          <DraftChecklist
-            viewer={draft.viewer}
-            mode={edit?.mode}
-            {required}
-            {blockers}
-            {attempted}
-            {summaryKey}
-            {failure}
-            {stale}
-            {rebase}
+      {/snippet}
+      {#snippet actions()}
+        {#if edit}<Button href={edit.href} variant="quiet">{m.draftViewBuild()}</Button>{/if}
+        {#if saved && draft.viewer.can_discard}
+          <ConfirmDialog
+            title={m.draftDeleteNamed({ name: edit?.name ?? title })}
+            consequences={edit ? [m.draftPublishedSafe()] : []}
+            fallbackHref={myBuildsRoute.href({
+              query: { confirm: draftId },
+              fragment: `draft-${draftId}`,
+            })}
+            description={m.draftDiscardDescription()}
+            confirmLabel={m.draftDelete()}
+            cancelLabel={m.draftKeep()}
+            closeLabel={m.draftClose()}
+            pendingLabel={m.draftDiscarding()}
+            error={discardError}
+            trigger={{ label: m.draftDelete(), variant: "quiet" }}
+            onConfirm={discard}
           />
-          <!-- Records sit beside the form so each answer's effect is visible while editing. -->
+        {/if}
+      {/snippet}
+    </PageHeader>
+
+    {#if snapshot.restored}
+      <Notice role="status">{m.draftRestored()}</Notice>
+    {/if}
+    {#if !draft.viewer.can_edit}
+      <Notice>{m.draftReadOnly()}</Notice>
+    {/if}
+    {#if edit?.requested}
+      <Notice tone="warning" title={m.draftChangesRequested()}>
+        <Layout pattern="stack" gap="sm">
+          <Text>{m.draftChangesRequestedHint()}</Text>
+          <BulletList items={edit.requested.reasons} />
+          {#if edit.requested.message}
+            <Text class="whitespace-pre-line">{edit.requested.message}</Text>
+          {/if}
+        </Layout>
+      </Notice>
+    {/if}
+    {#if expiresSoon && expiresAt !== null}
+      <Notice tone="warning">{m.draftExpiresSoon({ date: new Date(expiresAt) })}</Notice>
+    {/if}
+    {#if draft.inferred}
+      <Notice title={m.draftInferredTitle()}>
+        <Layout pattern="stack" gap="sm">
+          <Text>{m.draftInferredBody()}</Text>
+          {#each draft.source_messages ?? [] as message, index (index)}
+            {#if message.content}<Text tone="muted">{message.content}</Text>{/if}
+            {#if message.url}<Link href={message.url}>{m.draftInferredSource()}</Link>{/if}
+          {/each}
+        </Layout>
+      </Notice>
+    {/if}
+
+    <!-- Stays in view, so saving, progress and submitting are never a scroll away. -->
+    <StickyBar>
+      {#snippet start()}
+        <div class="@5xl:hidden">
+          <SegmentedControl
+            mode="radio"
+            name="draft-view"
+            label={m.draftView()}
+            items={[
+              { label: m.draftViewEdit(), value: "edit", icon: Pencil },
+              { label: m.draftViewPreview(), value: "preview", icon: Eye },
+            ]}
+            bind:value={view}
+            onchange={(next) => {
+              if (next === "preview") void sync.flush();
+            }}
+          />
+        </div>
+      {/snippet}
+      {#snippet end()}
+        {#if draft.viewer.can_edit}
+          <SaveStatus
+            state={saveState}
+            labels={{
+              idle: saved ? m.draftSaveIdle() : m.draftSaveUnchanged(),
+              dirty: m.draftSaveDirty(),
+              saving: m.draftSaveSaving(),
+              saved: m.draftSaveSaved(),
+              offline: m.draftSaveOffline(),
+              error: m.draftSaveError(),
+              conflict: m.draftSaveConflict(),
+              retry: m.draftSaveRetry(),
+            }}
+            onRetry={() => void sync.flush()}
+          />
+        {/if}
+        {#if required.required > 0}
+          <Text size="sm" tone="muted">
+            {m.draftRequiredProgress({ filled: required.filled, required: required.required })}
+          </Text>
+        {/if}
+        {#if owner && draft.viewer.can_edit}
+          <Button variant="primary" size="sm" pending={submitting} onclick={() => void submit()}>
+            {submitLabel}
+          </Button>
+        {/if}
+      {/snippet}
+    </StickyBar>
+
+    <SplitLayout
+      sidebarLabel={m.draftViewPreview()}
+      side="end"
+      even
+      sticky="under-bar"
+      collapse="swap"
+      shown={view === "edit" ? "content" : "sidebar"}
+    >
+      {#snippet sidebar()}
+        <!-- Beside the form, each answer's effect on the build page and its records stays in view. -->
+        <Layout pattern="stack" gap="lg">
           {#if !edit}{@render records?.()}{/if}
+          {#if !saved}
+            <Text tone="muted">{m.draftPreviewUnsaved()}</Text>
+          {:else if previewState === "loading"}
+            <Layout pattern="cluster" gap="xs">
+              <Spinner />
+              <Text tone="muted">{m.draftPreviewLoading()}</Text>
+            </Layout>
+          {:else if previewState === "failed"}
+            <Notice tone="danger" role="alert">{m.draftPreviewFailed()}</Notice>
+          {/if}
+          <Card as="div" padding="lg">{@render preview?.()}</Card>
         </Layout>
       {/snippet}
       <Layout pattern="stack" gap="xl">
@@ -796,10 +805,21 @@
             {readonly}
           />
         {/if}
+        <DraftChecklist
+          viewer={draft.viewer}
+          mode={edit?.mode}
+          {required}
+          {blockers}
+          {attempted}
+          {summaryKey}
+          {failure}
+          {stale}
+          {rebase}
+        />
       </Layout>
     </SplitLayout>
-  </div>
-</Layout>
+  </Layout>
+</div>
 
 {#snippet fieldRows(fields: Field[])}
   {#each rows(fields) as row (row[0]?.id)}

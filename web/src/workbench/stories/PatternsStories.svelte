@@ -855,12 +855,13 @@
       </SplitLayout>
     </div>
   </Variant>
-  <Variant label={m.storyStackBelowEnd()}>
+  <Variant label={m.storySwapEven()}>
     <div class={resizableFrame}>
       <SplitLayout
         sidebarLabel={m.storySubmitForReview()}
         side="end"
-        collapse="stack-below"
+        even
+        collapse="swap"
         sidebar={submitPanel}
       >
         <Section title={m.storyMedia()} level={3}>

@@ -9,13 +9,15 @@
   /**
    * A sidebar beside the main content, such as filters or section navigation. It sits on
    * `side` once the layout is wide enough, measured on the layout itself, not the window.
+   * `even` makes the two columns equal, for a sidebar as important as the content, such as a
+   * live preview beside a form; the columns then wait for more room.
    *
-   * When narrow, `collapse="stack"` puts the sidebar above the content, `"stack-below"` puts it
-   * after the content (in reading order too), such as a form's submit panel, and `"sheet"` hides it
-   * behind a `trigger` button, named `sidebarLabel` by default, that opens it as a panel from the screen edge. The
-   * panel is a native popover, so it works without JavaScript, closes on Escape or an outside
-   * click, and is the same markup as the wide sidebar: its fields keep their ids and values.
-   * Give the sheet a `closeLabel`.
+   * When narrow, `collapse="stack"` puts the sidebar above the content, `"swap"` shows only the
+   * content or only the sidebar, as `shown` says, such as a form and its preview behind a
+   * toggle, and `"sheet"` hides it behind a `trigger` button, named `sidebarLabel` by default,
+   * that opens it as a panel from the screen edge. The panel is a native popover, so it works
+   * without JavaScript, closes on Escape or an outside click, and is the same markup as the
+   * wide sidebar: its fields keep their ids and values. Give the sheet a `closeLabel`.
    */
   type Props = {
     sidebar: Snippet;
@@ -23,9 +25,12 @@
     /** Names the sidebar landmark and titles the sheet. */
     sidebarLabel: string;
     side?: "start" | "end";
-    /** Keeps the wide sidebar in view while the content scrolls. */
-    sticky?: boolean;
-    collapse?: "stack" | "stack-below" | "sheet";
+    even?: boolean;
+    /** Keeps the wide sidebar in view while the content scrolls; `"under-bar"` clears a StickyBar. */
+    sticky?: boolean | "under-bar";
+    collapse?: "stack" | "swap" | "sheet";
+    /** Which part a narrow `"swap"` layout shows. */
+    shown?: "content" | "sidebar";
     trigger?: OverlayTrigger;
     closeLabel?: string;
     class?: string;
@@ -35,27 +40,32 @@
     children,
     sidebarLabel,
     side = "start",
+    even = false,
     sticky = false,
     collapse = "stack",
+    shown = "content",
     trigger,
     closeLabel = "",
     class: className,
   }: Props = $props();
   const id = $props.id();
+  // Tailwind needs whole class names, so each breakpoint's set is spelled out.
+  const columns = $derived(
+    even
+      ? "@5xl:grid-cols-2 @5xl:gap-8"
+      : side === "start"
+        ? "@3xl:grid-cols-[var(--container-sidebar)_minmax(0,1fr)] @3xl:gap-8"
+        : "@3xl:grid-cols-[minmax(0,1fr)_var(--container-sidebar)] @3xl:gap-8",
+  );
+  const swapped = (part: "content" | "sidebar") =>
+    collapse === "swap" && shown !== part && (even ? "@max-5xl:hidden" : "@max-3xl:hidden");
 </script>
 
 <div class={cn("@container min-w-0", className)}>
-  <div
-    class={cn(
-      "grid min-w-0 grid-cols-1 gap-6 @3xl:gap-8",
-      side === "start"
-        ? "@3xl:grid-cols-[var(--container-sidebar)_minmax(0,1fr)]"
-        : "@3xl:grid-cols-[minmax(0,1fr)_var(--container-sidebar)]",
-    )}
-  >
-    {#if collapse !== "stack-below"}{@render panel()}{/if}
-    <div class="min-w-0">{@render children()}</div>
-    {#if collapse === "stack-below"}{@render panel()}{/if}
+  <div class={cn("grid min-w-0 grid-cols-1 gap-6", columns)}>
+    {#if collapse !== "swap"}{@render panel()}{/if}
+    <div class={cn("min-w-0", swapped("content"))}>{@render children()}</div>
+    {#if collapse === "swap"}{@render panel()}{/if}
   </div>
 </div>
 
@@ -64,10 +74,22 @@
     aria-label={sidebarLabel}
     class={cn(
       "min-w-0",
-      "@3xl:row-start-1",
-      side === "end" ? "@3xl:col-start-2" : "@3xl:col-start-1",
-      sticky &&
-        "@3xl:sticky @3xl:top-4 @3xl:max-h-[calc(100dvh-2rem)] @3xl:self-start @3xl:overflow-y-auto @3xl:overscroll-contain",
+      even ? "@5xl:row-start-1" : "@3xl:row-start-1",
+      side === "end"
+        ? even
+          ? "@5xl:col-start-2"
+          : "@3xl:col-start-2"
+        : even
+          ? "@5xl:col-start-1"
+          : "@3xl:col-start-1",
+      sticky !== false &&
+        (even
+          ? "@5xl:sticky @5xl:self-start @5xl:overflow-y-auto @5xl:overscroll-contain"
+          : "@3xl:sticky @3xl:self-start @3xl:overflow-y-auto @3xl:overscroll-contain"),
+      sticky === "under-bar"
+        ? "@3xl:top-16 @3xl:max-h-[calc(100dvh-5rem)]"
+        : sticky && "@3xl:top-4 @3xl:max-h-[calc(100dvh-2rem)]",
+      swapped("sidebar"),
     )}
   >
     {#if collapse === "sheet"}
