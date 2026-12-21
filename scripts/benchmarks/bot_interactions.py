@@ -42,11 +42,10 @@ async def run() -> None:
         door = Door(id=1, submission_status=BuildStatus.APPROVED, submitter_account_id=1, version_spec="1.20")
         screen = BuildEditor(door).screen
         await screen.projection.reload()
+        assert screen.workspace.prefill({"server_ip": "example.org"}) is None
         async with opened(screen, samples, "open editor") as ui:
-            with timed(samples, "open location form"):
-                form = await ui.press("links_location.edit", expect="form")
-            with timed(samples, "submit location"):
-                await form.submit({"server_ip": "example.org"})
+            with timed(samples, "open name and credits"):
+                await ui.press("edit-about")
             assert screen.workspace.changes()
             with timed(samples, "review edits"):
                 await ui.press("review")

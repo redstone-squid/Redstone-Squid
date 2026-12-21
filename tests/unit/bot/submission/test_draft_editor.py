@@ -6,7 +6,7 @@ editor, and the preview are separate messages that share the panel's DraftWorksp
 """
 
 from dataclasses import replace
-from typing import Any, override
+from typing import override
 from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
@@ -14,6 +14,7 @@ import pytest
 from whenever import Instant
 
 import squid_ui as ui
+from squid.bot.submission.build_card import build_card
 from squid.bot.submission.ui.drafts import DraftCategoryScreen, DraftEditorScreen
 from squid.core.actors import Actor, UserActor
 from squid.core.builds.form import (
@@ -201,15 +202,13 @@ def setup(
     return application, drafts
 
 
-async def open_editor(
-    application: BotApplication, drafts: Drafts, actor: int = 7, *, render_card: Any = None
-) -> DraftEditorScreen:
+async def open_editor(application: BotApplication, drafts: Drafts, actor: int = 7) -> DraftEditorScreen:
     editor = await DraftEditorScreen.load(
         FakeClient.serving(application),
         drafts.current.snapshot.id,
         resolve_actor=AsyncMock(return_value=UserActor(account_id=actor)),
         changes=LocalTopicBus().topic("submission_draft", str(drafts.current.snapshot.id)),
-        render_card=render_card,
+        render_card=build_card,
     )
     await editor.workspace.projection.reload()
     return editor
@@ -240,6 +239,7 @@ async def test_staff_authority_survives_open_refresh_save_and_submit(
         draft_id,
         changes=LocalTopicBus().topic("submission_draft", str(draft_id)),
         resolve_actor=resolve_actor,
+        render_card=build_card,
     )
     ws = editor.workspace
     await ws.projection.reload()
@@ -285,15 +285,15 @@ async def test_stale_modal_does_not_overwrite_a_newer_edit() -> None:
 
 async def test_public_visibility_reveals_required_license_and_permission() -> None:
     application, drafts = setup()
-    assert (await open_editor(application, drafts)).workspace.section("publishing") is None
+    assert (await open_editor(application, drafts)).workspace.section("files") is None
     drafts.current = replace(drafts.current, has_schematic=True)
     ws = (await open_editor(application, drafts)).workspace
-    rights = ws.section("publishing")
+    rights = ws.section("files")
     assert rights is not None
     assert [field.id for field in rights.fields] == ["schematic_visibility"]
     with transaction() as tx:
         await ws.save_values(tx, {"schematic_visibility": "public_download"})
-    rights = ws.section("publishing")
+    rights = ws.section("files")
     assert rights is not None
     assert [field.id for field in rights.fields] == [
         "schematic_visibility",

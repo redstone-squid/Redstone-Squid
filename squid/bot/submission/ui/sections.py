@@ -1,9 +1,9 @@
 """Editing a build form's sections in Discord, shared by draft and saved-build editors.
 
 A build form groups its fields into sections such as "Name and creators" or "Door size and door type"
-(see `squid.core.builds.form`). An editor shows one row per section with an Edit
-button. Editing a section opens either a modal, when its fields fit one (at most five typed
-fields), or a separate private message (SectionEditorScreen). That message holds what a modal
+(see `squid.core.builds.form`). An editor gathers them into the few parts its buttons open, such as
+"Size, timing and version" (see EditorSection). A part opens either as a modal, when its fields fit
+one (at most five typed fields), or as a separate private message (SectionEditorScreen). That message holds what a modal
 cannot: paged select menus for catalogues of any size, and buttons such as Measure volume.
 
 The code here does not know whether it edits a draft or a saved build. It reads and writes
@@ -105,6 +105,46 @@ DETAIL_SESSION = SessionSpec("draft-detail")
 """Section and file editors share one session, so opening one closes the editor message already open."""
 
 
+FILES_SECTION = "files"
+"""The part holding how a schematic is shared, which a draft shows beside its files."""
+
+
+@dataclass(frozen=True, slots=True)
+class EditorSection:
+    """One part of an editor: the form sections behind one of its buttons."""
+
+    id: str
+    title: TextLike
+    parts: tuple[FormSection, ...]
+
+    @property
+    def fields(self) -> tuple[FormField, ...]:
+        return tuple(field for part in self.parts for field in part.fields)
+
+
+_SECTIONS: tuple[tuple[str, Text, frozenset[str]], ...] = (
+    (
+        "spec",
+        tr(t"editor-section-spec = Size, timing and version"),
+        frozenset(
+            {
+                "door_geometry",
+                "door_timing",
+                "entrance_opening",
+                "extender_geometry",
+                "extender_timing",
+                "build_size",
+                "versions",
+            }
+        ),
+    ),
+    ("tags", tr(t"editor-section-tags = Tags"), frozenset({"patterns", "tags"})),
+    ("about", tr(t"editor-section-about = Name and credits"), frozenset({"identity", "links_location"})),
+    (FILES_SECTION, tr(t"editor-section-files = Files and sharing"), frozenset({"publishing"})),
+)
+"""Each part's ID, button label and form sections."""
+
+
 class AnswerWorkspace(Protocol):
     """The answers one editor changes, shared by every message that editor opens.
 
@@ -149,8 +189,8 @@ class AnswerWorkspace(Protocol):
         ...
 
     @property
-    def sections(self) -> tuple[FormSection, ...]:
-        """Sections reduced to their visible fields; sections with none are left out."""
+    def sections(self) -> tuple[EditorSection, ...]:
+        """The editor's parts reduced to their visible fields; parts with none are left out."""
         ...
 
     @property
@@ -168,7 +208,7 @@ class AnswerWorkspace(Protocol):
         """Catalogue choices by option source, loaded by `load_options`."""
         ...
 
-    def section(self, section_id: str) -> FormSection | None: ...
+    def section(self, section_id: str) -> EditorSection | None: ...
 
     def history_actions(self) -> tuple[ui.semantic.Action[Request], ...]:
         """Undo and Redo for the changes made in this editor, for its messages' last row."""
@@ -481,7 +521,7 @@ class SectionEditorScreen(Screen[None]):
         self.complete(event, None)
 
 
-def measures_volume(ws: AnswerWorkspace, section: FormSection) -> bool:
+def measures_volume(ws: AnswerWorkspace, section: EditorSection) -> bool:
     """Whether the section holds a single-size door's reported volume, which Door Rules measure.
 
     Such a section opens its own editor message, so Measure volume can sit beside its fields.
@@ -514,14 +554,20 @@ def done_row(
     )
 
 
-def form_sections(manifest: FormManifest, category: str, fields: Iterable[FormField]) -> tuple[FormSection, ...]:
-    """The form's sections in order, reduced to `fields`; sections left with no field are dropped."""
+def editor_sections(manifest: FormManifest, category: str, fields: Iterable[FormField]) -> tuple[EditorSection, ...]:
+    """The parts of an editor, reduced to `fields`; a form section no part names gets one of its own."""
     visible = {field.id for field in fields}
-    sections = (
-        FormSection(section.id, section.title, tuple(field for field in section.fields if field.id in visible))
+    parts = [
+        FormSection(section.id, section.title, shown)
         for section in manifest.sections(category)
+        if (shown := tuple(field for field in section.fields if field.id in visible))
+    ]
+    named = frozenset().union(*(ids for _, _, ids in _SECTIONS))
+    sections = (
+        *(EditorSection(key, title, tuple(part for part in parts if part.id in ids)) for key, title, ids in _SECTIONS),
+        *(EditorSection(part.id, part.title, (part,)) for part in parts if part.id not in named),
     )
-    return tuple(section for section in sections if section.fields)
+    return tuple(section for section in sections if section.parts)
 
 
 class SectionAnswers:
@@ -536,8 +582,9 @@ class SectionAnswers:
         ws = self.workspace
         return ws.manifest.validate_answers(ws.category, self.answers, origin=ws.origin)
 
-    def text(self, section: FormSection, *, show_empty: bool = False) -> Text:
-        lines = self.lines(section.fields, show_empty=show_empty)
+    def text(self, section: EditorSection, fields: Sequence[FormField] | None = None) -> Text:
+        """A part's answers under its title; with `fields`, only those, including empty ones."""
+        lines = self.lines(section.fields if fields is None else fields, show_empty=fields is not None)
         if not lines:
             lines = [md_tr(t"draft-editor-section-empty = *Empty*")]
         return Text.join("\n", (md(t"**{section.title}**"), *lines))
@@ -815,8 +862,13 @@ def _dimensions_entry(
     )
 
 
-def modal_chunks(section: FormSection) -> tuple[FormSection, ...]:
-    """Split a section's typed fields into the fewest even modal-sized groups; catalogue fields are left out."""
+def modal_chunks(section: EditorSection) -> tuple[FormSection, ...]:
+    """The modals for a part's typed fields, never mixing form sections; catalogue fields are left out."""
+    return tuple(chunk for part in section.parts for chunk in _split_section(part))
+
+
+def _split_section(section: FormSection) -> tuple[FormSection, ...]:
+    """Split a form section's typed fields into the fewest even modal-sized groups."""
     typed = tuple(
         field
         for field in section.fields

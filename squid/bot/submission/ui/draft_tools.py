@@ -1,16 +1,64 @@
 """Schematic checks and file tools for the draft editor."""
 
 from collections.abc import Iterator
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
+
+import anyio
+from anyio.abc import TaskStatus
 
 import squid_ui as ui
 from squid.bot.submission import draft
 from squid.core.i18n import tr
+from squid.core.submissions.domain.schematics import DraftSchematicState
+from squid_reactivity import transaction
 from squid_ui.content.text import TextLike
 from squid_ui.ext.discord import PressEvent, ScreenNode
 
 if TYPE_CHECKING:
     from squid.bot.submission.ui.drafts import DraftWorkspace
+
+
+_POLL_SECONDS = 2
+_READING_LIMIT_SECONDS = 180
+
+
+class SchematicFill(ui.ManagedService):
+    """Fill in empty answers from a schematic added to the panel, once a worker has analysed it.
+
+    If the panel closes first, or the analysis takes too long, "Infer from schematic" beside the
+    files does the same.
+    """
+
+    reading: bool = ui.state(False)
+
+    def __init__(self, workspace: DraftWorkspace) -> None:
+        self.workspace = workspace
+
+    @override
+    async def run(self, *, task_status: TaskStatus[None]) -> None:
+        task_status.started()
+        while True:
+            await self.workspace.schematic_added.wait()
+            self.workspace.schematic_added.clear()
+            self.reading = True
+            try:
+                with anyio.move_on_after(_READING_LIMIT_SECONDS):
+                    if await self._analysed():
+                        with transaction() as tx:
+                            await self.workspace.infer_schematic(tx)
+            finally:
+                self.reading = False
+
+    async def _analysed(self) -> bool:
+        """Wait for the main schematic's analysis; False when it has none to wait for."""
+        ws = self.workspace
+        while True:
+            schematics = (await ws.application()).submission_schematics
+            files = [file for file in await schematics.list(ws.draft_id) if not file.discarded]
+            main = next((file for file in files if file.primary or len(files) == 1), None)
+            if main is None or main.state not in {DraftSchematicState.UPLOADING, DraftSchematicState.PENDING}:
+                return main is not None and main.state is DraftSchematicState.READY
+            await anyio.sleep(_POLL_SECONDS)
 
 
 class DraftSchematics:

@@ -79,7 +79,6 @@ async def prepare_build_editor(
         build,
         client,
         workspace,
-        node=render_build(build),
         authorize=authorize,
         actor=actor,
         render_build=render_build,

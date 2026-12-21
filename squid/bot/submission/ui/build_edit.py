@@ -29,9 +29,10 @@ from squid.bot.edit_history import history_actions, history_controls
 from squid.bot.submission.build_card import CardRenderer
 from squid.bot.submission.ui.additions import Addition
 from squid.bot.submission.ui.category_change import BuildCategoryEditor
-from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
-from squid.bot.submission.ui.impact import ImpactScreen, RecordImpact
-from squid.bot.submission.ui.sections import SectionAnswers, form_sections, problem_text
+from squid.bot.submission.ui.editor import BuildEditorScreen
+from squid.bot.submission.ui.impact import RecordImpact
+from squid.bot.submission.ui.live_card import LiveCard
+from squid.bot.submission.ui.sections import EditorSection, SectionAnswers, editor_sections, problem_text
 from squid.bot.ui import tr
 from squid.core.actors import Actor
 from squid.core.builds.application.edit_answers import BuildAnswers
@@ -41,12 +42,13 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.edit_policy import BuildEditDecision, decide_build_edit
 from squid.core.builds.errors import BuildEditValidationError, InvalidBuildError
-from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin
+from squid.core.builds.form import ChoiceOption, FormField, FormManifest, SubmissionOrigin
 from squid.core.builds.models import Build
 from squid.core.edits.domain import EditValues, RevisionConflictError
 from squid.core.errors import JSONValue
 from squid.core.records.application.preview import BuildProposal, RecordPreview
 from squid.core.records.domain.models import BuildKind
+from squid.core.submissions.application.build_target import ResolvedTags
 from squid_i18n import Text
 from squid_reactivity.topics import Topic
 from squid_reactivity.transactions import Transaction
@@ -55,9 +57,7 @@ from squid_ui.ext.discord import (
     PressEvent,
     Request,
     ResponseSpec,
-    Screen,
     ScreenNode,
-    ScreenResultEvent,
     SessionSpec,
     SubmitEvent,
 )
@@ -163,10 +163,10 @@ class BuildEditWorkspace(ui.Reactive):
         )
 
     @ui.computed
-    def sections(self) -> tuple[FormSection, ...]:
-        return form_sections(self.manifest, self.category, self.fields)
+    def sections(self) -> tuple[EditorSection, ...]:
+        return editor_sections(self.manifest, self.category, self.fields)
 
-    def section(self, section_id: str) -> FormSection | None:
+    def section(self, section_id: str) -> EditorSection | None:
         return next((section for section in self.sections if section.id == section_id), None)
 
     @property
@@ -248,7 +248,9 @@ class BuildEditWorkspace(ui.Reactive):
 
 
 class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
-    """Edit a saved build's sections, review the changes, and save them as one edit.
+    """Edit a saved build beside its card, review the changes, and save them as one edit.
+
+    The card shows the staged answers, with their record impact under it once there are any.
 
     The loaded build follows its topic so the card preview stays current, while staged answers
     keep the revision they were loaded at. Saving checks current authority and that revision; on
@@ -257,7 +259,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
     """
 
     policy = ResponseSpec(
-        timeout=900, live_updates=True, retain_routed_on_timeout=True, session=SessionSpec("build-edit")
+        timeout=900, live_updates=True, retain_routed_on_timeout=True, session=SessionSpec("build-edit"), max_messages=2
     )
 
     _base_revision: int = ui.state(0)
@@ -274,7 +276,6 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         client: RedstoneSquid,
         workspace: BuildEditWorkspace,
         *,
-        node: ScreenNode | None = None,
         authorize: Callable[[], Awaitable[bool]],
         actor: Callable[[], Awaitable[Actor]],
         render_build: CardRenderer,
@@ -288,7 +289,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         if build.id is None:  # pyright: ignore[reportUnnecessaryComparison]
             message = "only saved builds can be edited"
             raise ValueError(message)
-        self._seed: tuple[Build, ScreenNode | None] | None = (build, node)
+        self._seed: Build | None = build
         self._changes = changes
         self._build_id: int = build.id
         self._base_revision = build.revision
@@ -300,10 +301,12 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         self._recovered = recovered
         self.session_id = session_id
         self._can_reclassify = can_reclassify
+        self.card = LiveCard(self._draw_card)
+        self.impact = RecordImpact(self._record_preview, self.open_tool, authorize=self._may_event)
 
     @ui.resource(pending=ui.resources.PendingMode.ATOMIC)
-    async def projection(self) -> tuple[Build, ScreenNode | None]:
-        """Load the edited build and keep its preview current with the build topic."""
+    async def projection(self) -> Build:
+        """Load the edited build and keep its card current with the build topic."""
         if self._changes is not None:
             self._changes.watch()
         seed, self._seed = self._seed, None
@@ -313,14 +316,14 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         if latest is None:
             message = f"build {self._build_id} no longer exists"
             raise LookupError(message)
-        return latest, self._render_build(latest)
+        return latest
 
     @property
     def build(self) -> Build:
         if self._seed is not None:
-            return self._seed[0]
+            return self._seed
         if (projection := self.projection.latest_ready) is not None:
-            return projection.value[0]
+            return projection.value
         message = "this editor has not loaded a build yet"
         raise ui.resources.ResourceNotReadyError(message)
 
@@ -337,7 +340,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         ws = self.workspace
         if self.build.category.value.lower() != ws.category:
             return self._restart(_CATEGORY_CHANGED)
-        nodes: list[ScreenNode] = []
+        nodes: list[Any] = []
         if self._recovered:
             nodes.append(
                 ui.status(
@@ -364,9 +367,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         elif self.saved and not has_changes:
             description = tr(t"build-editor-saved = Changes saved.")
         else:
-            description = tr(
-                t"build-editor-staging-hint = Edit each section, then review and save. Changes are not saved yet."
-            )
+            description = tr(t"build-editor-staging-hint = Changes appear on the card above. Review them to save.")
         children: list[Any] = [
             ui.heading(
                 tr(t"build-editor-edit-tags = Edit tags")
@@ -375,11 +376,10 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             ),
             ui.status(description, tone=self._tone(has_changes)),
             (hint := self.add_hint()) is not None and ui.note(hint),
-            ui.divider().keep_with_next(),
-            ui.paginated(
-                *self.section_overview(self._review_sections() if self.confirming else self._sections()),
-                key="edit-sections",
-                title="",
+            ui.paginated(*self._review_rows(), key="edit-sections", title="")
+            if self.confirming
+            else ui.action_row(
+                *(self.edit_action(section.id, section.title) for section in ws.sections), key="edit-parts"
             ),
         ]
         if self.confirming:
@@ -407,6 +407,10 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
                 ui.action_row(*self._actions(has_changes), key="build-edit-actions"),
             )
         )
+        if not self.confirming:
+            nodes.append(self.card)
+            if has_changes and not self.conflict and ws.category in BuildKind:
+                nodes.append(self.impact)
         nodes.append(
             ui.section(*children, accent=ui.Tone.WARNING if self.conflict or ws.notice else ui.AccentRole.BRAND)
         )
@@ -438,23 +442,23 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             ),
         )
 
-    def _sections(self) -> list[EditorSection]:
-        answers = SectionAnswers(self.workspace)
-        return [EditorSection(section.id, answers.text(section)) for section in self.workspace.sections]
-
-    def _review_sections(self) -> list[EditorSection]:
-        """Only the changed fields, including cleared ones."""
+    def _review_rows(self) -> list[ScreenNode]:
+        """Only the changed fields, including cleared ones, each part with its button."""
         ws = self.workspace
         changed = ws.changed_fields()
         answers = SectionAnswers(ws)
         return [
-            EditorSection(section.id, answers.text(FormSection(section.id, section.title, fields), show_empty=True))
+            ui.cluster(
+                ui.paragraph(answers.text(section, fields)),
+                ui.action_row(self.edit_action(section.id, tr(t"draft-editor-edit = Edit"))),
+                scope=section.id,
+            ).unbreakable()
             for section in ws.sections
-            if (fields := tuple(field for field in section.fields if field.id in changed))
+            if (fields := [field for field in section.fields if field.id in changed])
         ]
 
     def _actions(self, has_changes: bool) -> list[ui.semantic.Action | ui.semantic.RoutedAction]:
-        """The last row: the main step first, then Preview, then the ways out."""
+        """The last row: the main step first, then the ways out."""
         actions: list[ui.semantic.Action | ui.semantic.RoutedAction] = []
         if self.confirming:
             fields = {name for name, _, _ in self.workspace.saved_state.changes_to(self.workspace.edited())}
@@ -487,7 +491,6 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
                     available=has_changes and not self.conflict,
                 )
             )
-        actions.append(ui.action(tr(t"draft-editor-preview = Preview"), sd.on_press(self._preview), key="preview"))
         if self._can_reclassify and not self.confirming:
             # A kind change saves a new revision, which would strand staged answers.
             actions.append(
@@ -541,15 +544,15 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         proposal = BuildProposal(self._build_id, self._base_revision, self.workspace.changes())
         return await (await self.controller.application()).record_previews.proposal(proposal)
 
-    async def _preview(self, event: PressEvent) -> None:
-        records = self._record_preview if self.workspace.category in BuildKind else None
-        await self.open_tool(event, BuildEditPreview(self._staged_card, records, authorize=self._may_event))
-
-    def _staged_card(self) -> ScreenNode:
+    async def _draw_card(self) -> ScreenNode:
         """The build's card with the staged answers applied."""
         preview = self.build.copy_for_edit()
         staged = self.workspace.edited().spec
         preview.apply_spec(staged)
+        if self.workspace.changed_fields() & {"restrictions", "patterns", "community_tags", "measurements"}:
+            tags = (await self.controller.application()).tags
+            definitions = {definition.stable_key: definition for definition in await tags.public_definitions()}
+            preview.tags = list(ResolvedTags.of_answers(self.workspace.staged, definitions).assignments)
         if staged.compatibility != self.build.compatibility:
             preview.effective_version_names = list(self.build.reported_versions)
         return self._render_build(preview)
@@ -612,11 +615,10 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         self.confirming = False
         self.conflict = False
         self._base_revision = current.revision
-        node = self._render_build(current)
         if self._seed is not None:
-            self._seed = (current, node)
+            self._seed = current
         else:
-            self.projection.replace((current, node))
+            self.projection.replace(current)
         await self._refresh_posts(self._build_id)
 
     async def _reload(self, event: ui.ActionEventView) -> None:
@@ -640,50 +642,3 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             )
             return False
         return True
-
-
-class BuildEditPreview(Screen[None]):
-    """Show the build card with the staged changes, without saving them, then their record impact.
-
-    Both follow the staged answers while the message is open.
-    """
-
-    policy = ResponseSpec(
-        audience="personal", timeout=600, live_updates=True, session=SessionSpec("build-preview"), max_messages=2
-    )
-
-    def __init__(
-        self,
-        staged_card: Callable[[], ScreenNode],
-        records: Callable[[], Awaitable[RecordPreview]] | None,
-        *,
-        authorize: Callable[[PressEvent], Awaitable[bool]],
-    ) -> None:
-        """`records` previews the edit's records; None for a build kind without records."""
-        self.staged_card = staged_card
-        self.impact = None if records is None else RecordImpact(records, self._open_details, authorize=authorize)
-
-    @ui.computed
-    def card(self) -> ScreenNode:
-        return self.staged_card()
-
-    @override
-    def render(self) -> ui.DocumentLike[ComponentsV2Target, Any]:
-        return (
-            self.card,
-            self.impact,
-            ui.actions(
-                ui.action(tr(t"draft-editor-done = Done"), self._done, key="done"),
-                key="preview-actions",
-                overflow="menu",
-            ),
-        )
-
-    async def _open_details(self, event: PressEvent, details: ImpactScreen) -> None:
-        await self.open_child(event, details, on_result=self._details_closed)
-
-    async def _details_closed(self, event: ScreenResultEvent[None]) -> None:
-        """The comparison is read-only."""
-
-    async def _done(self, event: PressEvent) -> None:
-        self.complete(event, None)

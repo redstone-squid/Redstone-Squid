@@ -1,19 +1,16 @@
 """The private Discord panel for filling in and submitting a build draft.
 
 A submission draft stores answers keyed by the field IDs of a pinned FormManifest. The
-manifest groups fields into sections such as "Name and creators" or "Door size and door type".
-The draft panel (DraftEditorScreen) is one message: a row per section listing every answer
-in it with an Edit button beside the row, a Files row, and the Submit button.
+draft panel (DraftEditorScreen) shows the build card those answers make and the records it
+would take. Under the card are the files, what is still missing, a button for each part of
+the form, and Submit.
 
-Editing never replaces that overview:
-
-- A section whose fields all fit a Discord modal (at most five typed fields) opens the
-  modal directly.
-- Other sections open a separate private message (SectionEditorScreen), with paged
-  selects for catalogue fields such as patterns, or a button such as Measure volume.
-- Files open in their own message too (FilesEditorScreen), and Preview opens a message
-  showing the build card other people will see and the records it would take
-  (BuildPreviewScreen).
+- A part whose fields all fit a Discord modal (at most five typed fields) opens the modal
+  directly. Others open a separate private message (SectionEditorScreen), with paged selects
+  for catalogue fields such as patterns, or a button such as Measure volume.
+- Files open in their own message too (FilesEditorScreen), with how the schematic is shared.
+- A schematic added here fills in the empty answers it measures once it has been analysed
+  (SchematicFill).
 
 All of these messages read one DraftWorkspace, so a change made in any of them redraws the
 others. The manifest stores a size as three fields, such as capture_width, capture_height,
@@ -26,6 +23,7 @@ build. That request can queue the build, wait for files to finish processing, or
 issues for the submitter to fix; the panel shows which of these happened.
 """
 
+import asyncio
 import json
 import logging
 from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping, Sequence
@@ -45,24 +43,28 @@ from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission import draft, draft_intake
 from squid.bot.submission.build_card import BuildCard, CardRenderer
 from squid.bot.submission.ui import controls as build_controls
-from squid.bot.submission.ui.draft_tools import DraftSchematics
-from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
-from squid.bot.submission.ui.impact import ImpactScreen, RecordImpact
+from squid.bot.submission.ui.draft_tools import DraftSchematics, SchematicFill
+from squid.bot.submission.ui.editor import BuildEditorScreen
+from squid.bot.submission.ui.impact import RecordImpact
+from squid.bot.submission.ui.live_card import LiveCard
 from squid.bot.submission.ui.sections import (
     DETAIL_SESSION,
     DIMENSION_GROUPS,
+    FILES_SECTION,
+    EditorSection,
     SectionAnswers,
     closed_detail,
-    dimension_groups,
     done_row,
-    form_sections,
+    editor_sections,
+    modal_chunks,
+    present_chunk_form,
     problem_text,
 )
 from squid.bot.utils.accounts import get_or_create_discord_account_id
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import Actor
 from squid.core.builds.domain.compatibility import BuildEditions
-from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin
+from squid.core.builds.form import ChoiceOption, FormField, FormManifest, SubmissionOrigin
 from squid.core.builds.form.fields import is_empty
 from squid.core.builds.form.manifest import SCHEMATIC_RIGHTS_FIELDS
 from squid.core.errors import AuthorizationError, JSONValue, SquidError
@@ -74,7 +76,7 @@ from squid.core.submissions.application.attachment_edits import DRAFT_ATTACHMENT
 from squid.core.submissions.application.build_target import preview_build
 from squid.core.submissions.application.drafts import MAX_DRAFT_EDITORS, DraftRole, draft_actor_id
 from squid.core.submissions.application.edits import DRAFT_ANSWERS, answer_values, draft_target
-from squid.core.submissions.application.intake import SuppliedAttachment
+from squid.core.submissions.application.intake import SuppliedAttachment, classify_supplied_file
 from squid.core.submissions.application.schematics import DraftEvidence
 from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.domain.finalization import (
@@ -87,7 +89,7 @@ from squid.core.submissions.domain.schematics import DraftSchematicState
 from squid.core.submissions.errors import DraftAccessDeniedError, DraftNotFoundError
 from squid.core.tags.official import OFFICIAL_TAGS
 from squid.runtime import BotApplication
-from squid_i18n import NUMBER, Text, md_tr
+from squid_i18n import Text, md_tr
 from squid_reactivity.topics import Topic
 from squid_reactivity.transactions import Transaction
 from squid_ui.content.text import TextLike, md
@@ -97,7 +99,6 @@ from squid_ui.ext.discord import (
     ResponseSpec,
     Screen,
     ScreenNode,
-    ScreenResultEvent,
     SessionKey,
     SessionSpec,
 )
@@ -170,7 +171,7 @@ class DraftWorkspace(ui.Reactive):
         manifest: FormManifest,
         *,
         changes: Topic,
-        render_card: CardRenderer | None = None,
+        render_card: CardRenderer,
         resolve_actor: Callable[[], Awaitable[Actor]],
         viewer_account_id: int,
     ) -> None:
@@ -181,6 +182,8 @@ class DraftWorkspace(ui.Reactive):
         self.render_card = render_card
         self.draft_id = draft.snapshot.id
         self.uploads = draft_intake.DraftUploads(self.draft_id, self.edits)
+        self.schematic_added = asyncio.Event()
+        """Set when this panel receives a schematic, for SchematicFill to read it."""
         self._changes = changes
         self._seed: DraftProjection | None = DraftProjection(draft, viewer_account_id)
 
@@ -251,11 +254,11 @@ class DraftWorkspace(ui.Reactive):
         )
 
     @property
-    def sections(self) -> tuple[FormSection, ...]:
-        """Manifest sections reduced to their visible fields; sections with none are dropped."""
-        return form_sections(self.manifest, self.category, self.fields)
+    def sections(self) -> tuple[EditorSection, ...]:
+        """The panel's parts reduced to their visible fields; parts with none are dropped."""
+        return editor_sections(self.manifest, self.category, self.fields)
 
-    def section(self, section_id: str) -> FormSection | None:
+    def section(self, section_id: str) -> EditorSection | None:
         return next((section for section in self.sections if section.id == section_id), None)
 
     editing_saved_build = False
@@ -307,19 +310,10 @@ class DraftWorkspace(ui.Reactive):
             issues.extend(result.issues)
         return tuple(dict.fromkeys(issues))
 
-    def missing_required(self) -> dict[str, int]:
-        """Count empty required answers by section, counting each size as one answer."""
+    def missing_required(self) -> tuple[str, ...]:
+        """IDs of the required fields without an answer."""
         answers = self.answers
-        counts = {}
-        for section in self.sections:
-            missing = {field.id for field in section.fields if field.required and is_empty(answers.get(field.id))}
-            for group in dimension_groups(section.fields):
-                if missing.intersection(group.field_ids):
-                    missing.difference_update(group.field_ids)
-                    missing.add(group.key)
-            if missing:
-                counts[section.id] = len(missing)
-        return counts
+        return tuple(field.id for field in self.fields if field.required and is_empty(answers.get(field.id)))
 
     async def application(self) -> BotApplication:
         """Open the application acting for the draft's viewer as they are now."""
@@ -445,6 +439,8 @@ class DraftWorkspace(ui.Reactive):
             if failed
             else ""
         )
+        if any(classify_supplied_file(file.name, file.media_type) == "schematic" for file in files):
+            self.schematic_added.set()
 
     async def remove_file(self, file_id: UUID) -> None:
         self.hallway_report = None
@@ -490,8 +486,8 @@ class DraftWorkspace(ui.Reactive):
                     return
             self.notice = (
                 tr(
-                    t"draft-inference-review = Schematic suggestions filled empty answers. "
-                    t"Review the filled answers below. Check that the schematic includes the whole build."
+                    t"draft-inference-review = Filled empty answers from your schematic. "
+                    t"Review them, and check that the schematic includes the whole build."
                 )
                 if values
                 else tr(t"draft-inference-no-values = No new answers could be inferred from this schematic.")
@@ -679,10 +675,10 @@ class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
 
 
 class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
-    """The draft panel: an overview of every section, then Submit.
+    """The draft panel: the build card and its records, then what is missing and Submit.
 
-    Before submission it lists answers with Edit buttons. Afterwards it shows progress and a
-    read-only summary, ending with a link to edit the created build.
+    After submission it shows progress and a read-only summary, ending with a link to edit the
+    created build.
     """
 
     # live_updates redraws the panel for changes made elsewhere: editor messages, or finalization
@@ -693,6 +689,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         live_updates=True,
         retain_routed_on_timeout=True,
         session=SessionSpec("draft"),
+        max_messages=2,
     )
 
     def __init__(self, workspace: DraftWorkspace) -> None:
@@ -701,6 +698,9 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         self.contribute(draft.checks, self._date_checks)
         self.contribute(draft.checks, self._door_checks)
         self.install(partial(DraftSchematics, workspace))
+        self.fill = self.own(SchematicFill(workspace))
+        self.card = LiveCard(self._draw_card)
+        self.impact = RecordImpact(self._record_preview, self.open_tool)
 
     @property
     @override
@@ -717,7 +717,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         draft_id: UUID,
         *,
         changes: Topic,
-        render_card: CardRenderer | None = None,
+        render_card: CardRenderer,
         resolve_actor: Callable[[], Awaitable[Actor]],
         notice: ui.TextLike = "",
     ) -> Self:
@@ -726,7 +726,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         Catalogue options are loaded up front so the summary can show their labels.
 
         Args:
-            render_card: Draws the build card for Preview; without it the panel has no Preview button.
+            render_card: Draws the build card at the top of the panel.
             notice: Text shown at the top of the panel until the submitter's next action, such as
                 command options that could not be used.
 
@@ -787,7 +787,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         return screen
 
     @override
-    def render(self) -> tuple[ScreenNode, ...]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Any]:
         ws = self.workspace
         if self.expired or not ws.loaded:
             message = (
@@ -808,21 +808,28 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 ),
             )
         phase = ws.phase
-        children: list[Any] = [_header(ws, phase, self.mention)]
+        header = _header(ws, phase, self.mention)
         if phase in EDITABLE_PHASES:
-            children.append(ui.note(self._tips()))
-        children.append(ui.divider().keep_with_next())
-        children.extend(self._overview(phase) if phase in EDITABLE_PHASES else self._summary(phase))
+            return (
+                header,
+                ui.note(self._tips()),
+                self.card,
+                self.impact if ws.category in BuildKind else None,
+                ui.section(
+                    *self._controls(phase),
+                    accent=ui.Tone.WARNING if phase is Phase.NEEDS_CHANGES else ui.AccentRole.BRAND,
+                ),
+                *ws.edits.controls(),
+            )
         accent = {
-            Phase.EDITING: ui.AccentRole.BRAND,
-            Phase.WAITING_FOR_FILES: ui.AccentRole.BRAND,
-            Phase.NEEDS_CHANGES: ui.Tone.WARNING,
             Phase.CREATING: ui.AccentRole.BRAND,
             Phase.DONE: ui.Tone.SUCCESS,
             Phase.EXPIRED: ui.Tone.DANGER,
         }[phase]
-        history = ws.edits.controls() if phase in EDITABLE_PHASES else ws.edits.refresh_controls()
-        return (ui.section(*children, accent=accent), *history)
+        return (
+            ui.section(header, ui.divider().keep_with_next(), *self._summary(phase), accent=accent),
+            *ws.edits.refresh_controls(),
+        )
 
     def _tips(self) -> Text:
         """How the draft is kept, and the /add shortcut."""
@@ -856,33 +863,23 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         ):
             yield tr(t"draft-check-volume = Smallest records need an exact size or volume.")
 
-    def _overview(self, phase: Phase) -> list[Any]:
-        """Page through draft sections while keeping submission actions visible."""
+    def _controls(self, phase: Phase) -> list[Any]:
+        """The files, what is still missing, a button for each part of the form, and Submit."""
         ws = self.workspace
-        answers = SectionAnswers(ws)
-        sections = self.section_overview([EditorSection(section.id, answers.text(section)) for section in ws.sections])
-        attachments = ws.attachments
-        file_summary = _files_text(ws, files=attachments[:5])
-        if (count := len(attachments) - 5) > 0:
-            file_summary = Text.join("\n", (file_summary, CHROME.and_n_more(count)))
-        files: list[Any] = [
-            ui.cluster(
-                ui.paragraph(file_summary).truncate(),
-                ui.action_row(
-                    ui.action(tr(t"draft-editor-edit = Edit"), self._open_files, key="edit_files")
-                    if ws.attachments
-                    else ui.action(tr(t"draft-editor-add-files = Add files"), self._add_files, key="add_files")
-                ),
-                key="draft-files",
-            ).unbreakable()
-        ]
-        for tools in ui.use(draft.file_tools):
-            files.extend(tools())
-        children: list[Any] = [
-            ui.paginated(*sections, ui.stack(*files).unbreakable(), key="draft-sections", title=""),
-        ]
-        preview = ws.render_card is not None and ui.action(
-            tr(t"draft-editor-preview = Preview"), sd.on_press(self._preview), key="preview"
+        children: list[Any] = []
+        if attachments := ws.attachments:
+            files = _files_text(ws, files=attachments[:5])
+            if (count := len(attachments) - 5) > 0:
+                files = Text.join("\n", (files, CHROME.and_n_more(count)))
+            children.append(ui.paragraph(files).truncate())
+        if self.fill.reading:
+            children.append(
+                ui.status(tr(t"draft-reading-schematic = Reading your schematic to fill in empty answers…"))
+            )
+        edit = ui.action_row(
+            *(self.edit_action(section.id, section.title) for section in ws.sections if section.id != FILES_SECTION),
+            self.edit_action(FILES_SECTION, tr(t"editor-section-files = Files and sharing")),
+            key="draft-edit-actions",
         )
         site_url = ws.client.notification_site_url
         web_link = site_url is not None and ui.link(
@@ -893,9 +890,9 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         if phase is Phase.WAITING_FOR_FILES:
             children.extend(
                 (
+                    edit,
                     ui.paragraph(tr(t"draft-editor-waiting-hint = This message updates when your files are ready.")),
                     ui.actions(
-                        preview,
                         ui.action(tr(t"draft-editor-refresh = Refresh"), sd.on_press(self._refresh), key="refresh"),
                         web_link,
                         key="draft-waiting-actions",
@@ -907,15 +904,8 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         missing = ws.missing_required()
         owner_submits = ws.role is DraftRole.EDITOR
         if missing:
-            count = sum(missing.values())
-            footer = tr(
-                t"""
-                draft-editor-required-empty = {{ {NUMBER(count)} ->
-                    [one] One required field is empty.
-                   *[other] {NUMBER(count)} required fields are empty.
-                }}
-                """,
-            )
+            fields = field_names(ws.manifest, ws.category, missing)
+            footer = md_tr(t"draft-editor-still-needed = **Still needed:** {fields}")
         elif phase is Phase.NEEDS_CHANGES:
             footer = (
                 tr(t"draft-editor-retry-owner = Ask the owner to resubmit after the problems above are resolved.")
@@ -930,6 +920,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         children.extend(
             (
                 ui.paragraph(Text.join("\n", (*checks, footer))),
+                edit,
                 ui.actions(
                     not owner_submits
                     and ui.action(
@@ -939,7 +930,6 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                         tone=ui.Tone.SUCCESS,
                         available=not missing,
                     ),
-                    preview,
                     ws.draft.edit_source is None
                     and ws.draft.predecessor_id is None
                     and ui.action(
@@ -995,18 +985,30 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             )
         return children
 
-    async def _open_files(self, event: PressEvent) -> None:
-        await self.open_tool(event, FilesEditorScreen(self.workspace))
+    @override
+    async def _edit_section(self, section_id: str, event: PressEvent) -> None:
+        if section_id != FILES_SECTION:
+            await super()._edit_section(section_id, event)
+        elif self.workspace.attachments:
+            await self.open_tool(event, FilesEditorScreen(self.workspace))
+        else:
+            await present_add_files(self.workspace, event)
 
-    async def _add_files(self, event: PressEvent) -> None:
-        await present_add_files(self.workspace, event)
+    async def _draw_card(self) -> ScreenNode:
+        """The card other people will see, without files: they attach only once the build is created."""
+        ws = self.workspace
+        answers = ws.manifest.visible_answers(ws.category, ws.draft.snapshot.answers, origin=ws.draft.origin)
+        definitions = {
+            definition.stable_key: definition for definition in await (await ws.application()).tags.public_definitions()
+        }
+        build = preview_build(ws.category, answers, definitions, ai_generated=ws.draft.ingested)
+        build.predecessor_id = ws.draft.predecessor_id
+        build.iteration_note = ws.draft.iteration_note
+        return ws.render_card(build.copy_for_edit(source_messages=ws.draft.source_messages))
 
     async def _record_preview(self) -> RecordPreview:
         ws = self.workspace
         return await (await ws.application()).record_previews.draft(ws.draft.snapshot.id)
-
-    async def _preview(self, event: PressEvent) -> None:
-        await self.open_tool(event, BuildPreviewScreen(self.workspace, self._record_preview))
 
     async def _open_editors(self, event: PressEvent) -> None:
         screen = DraftEditorsScreen(self.workspace)
@@ -1025,7 +1027,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
 
 
 class FilesEditorScreen(Screen[None]):
-    """A private message for adding, replacing, and removing the draft's files."""
+    """A private message for the draft's files and who may download the schematic."""
 
     policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, session=DETAIL_SESSION)
     selected_file: str | None = ui.state(None)
@@ -1033,6 +1035,7 @@ class FilesEditorScreen(Screen[None]):
     def __init__(self, workspace: DraftWorkspace) -> None:
         self.session_id: UUID | None = None
         self.workspace = workspace
+        self.install(partial(DraftSchematics, workspace))
 
     @override
     def render(self) -> tuple[ScreenNode, ...]:
@@ -1074,6 +1077,23 @@ class FilesEditorScreen(Screen[None]):
             children.append(ui.paginated(*pages, key="files", page_size=1))
         else:
             children.append(ui.paragraph(_files_text(ws, heading=False)))
+        for tools in ui.use(draft.file_tools):
+            children.extend(tools())
+        if (sharing := ws.section(FILES_SECTION)) is not None:
+            lines = SectionAnswers(ws).lines(sharing.fields, show_empty=True)
+            children.append(
+                ui.cluster(
+                    ui.paragraph(Text.join("\n", lines)),
+                    ui.action_row(
+                        ui.action(
+                            tr(t"draft-editor-edit-sharing = Edit sharing"),
+                            partial(self._edit_sharing, sharing),
+                            key="edit_sharing",
+                        )
+                    ),
+                    key="sharing",
+                ).unbreakable()
+            )
         children.extend(
             (
                 ui.divider().keep_with_next(),
@@ -1109,6 +1129,9 @@ class FilesEditorScreen(Screen[None]):
             key="file-actions",
             overflow="menu",
         )
+
+    async def _edit_sharing(self, sharing: EditorSection, event: PressEvent) -> None:
+        await present_chunk_form(self.workspace, modal_chunks(sharing)[0], event)
 
     def _selected_id(self) -> UUID | None:
         """The selected file, if it is still on the draft."""
@@ -1336,72 +1359,6 @@ class DraftEditorsScreen(Screen[None]):
         self.complete(event, None)
 
 
-class BuildPreviewScreen(Screen[None]):
-    """A private message showing the card other people will see once the draft is submitted.
-
-    The card is drawn by the same renderer as posted builds, from preview_build, and redraws
-    whenever the draft changes. Images and schematics are not shown: they attach to the build
-    only when it is created. Build kinds with records end with the draft's record impact.
-    """
-
-    policy = ResponseSpec(
-        audience="personal", timeout=600, live_updates=True, session=SessionSpec("draft-preview"), max_messages=2
-    )
-
-    def __init__(self, workspace: DraftWorkspace, records: Callable[[], Awaitable[RecordPreview]]) -> None:
-        self.session_id: UUID | None = None
-        self.workspace = workspace
-        self.impact = RecordImpact(records, self._open_details) if workspace.category in BuildKind else None
-
-    @ui.resource
-    async def card(self) -> ScreenNode | None:
-        """Render a draft card when the host provides a renderer."""
-        ws = self.workspace
-        if ws.render_card is None:
-            return None
-        answers = ws.manifest.visible_answers(ws.category, ws.draft.snapshot.answers, origin=ws.draft.origin)
-        definitions = {
-            definition.stable_key: definition for definition in await (await ws.application()).tags.public_definitions()
-        }
-        build = preview_build(ws.category, answers, definitions, ai_generated=ws.draft.ingested)
-        build.predecessor_id = ws.draft.predecessor_id
-        build.iteration_note = ws.draft.iteration_note
-        return ws.render_card(build.copy_for_edit(source_messages=ws.draft.source_messages))
-
-    @override
-    def render(self) -> ui.DocumentLike[ComponentsV2Target, Any]:
-        intro = ui.paragraph(
-            md_tr(
-                t"draft-editor-preview-intro = **Preview** · This is the card others will see once you submit. "
-                t"It updates as you edit; images and schematics appear after submission.",
-            )
-        )
-        return (intro, *self._card(), self.impact)
-
-    def _card(self) -> tuple[ScreenNode, ...]:
-        latest = self.card.latest_ready
-        if isinstance(self.card.status, ui.resources.Failed):
-            if latest is not None and latest.value is not None:
-                return (
-                    ui.note(
-                        tr(t"draft-editor-preview-stale = Could not refresh the preview. Showing the previous card.")
-                    ),
-                    latest.value,
-                )
-            return (ui.paragraph(tr(t"draft-editor-preview-failed = The preview could not be drawn.")),)
-        if latest is None:
-            return (ui.status(tr(t"draft-editor-preview-loading = Drawing the preview…")),)
-        if latest.value is None:
-            return (ui.note(tr(t"draft-editor-preview-empty = No preview is available yet.")),)
-        return (latest.value,)
-
-    async def _open_details(self, event: PressEvent, details: ImpactScreen) -> None:
-        await self.open_child(event, details, on_result=self._details_closed)
-
-    async def _details_closed(self, event: ScreenResultEvent[None]) -> None:
-        """The comparison is read-only."""
-
-
 # Text shared by the panel and its editor messages
 
 
@@ -1510,7 +1467,9 @@ def _files_text(ws: DraftWorkspace, *, files: Sequence[SuppliedAttachment] | Non
             case IntakeStatus.FAILED:
                 status = tr(t"draft-editor-file-failed-final = Upload failed")
             case _ if item.source is not None and editable:
-                status = tr(t"draft-editor-file-not-added = Not added yet. Choose it under Edit to use it.")
+                status = tr(
+                    t"draft-editor-file-not-added = Not added yet. Choose it under Files and sharing to use it."
+                )
             case _ if item.source is not None:
                 status = tr(t"draft-editor-file-not-used = Not used")
             case _:

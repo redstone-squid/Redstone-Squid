@@ -1709,7 +1709,7 @@ build-editor-review-hint = Review the changed values below.
 
 build-editor-saved = Changes saved.
 
-build-editor-staging-hint = Edit each section, then review and save. Changes are not saved yet.
+build-editor-staging-hint = Changes appear on the card above. Review them to save.
 
 build-editor-stale-form = These answers changed while the form was open. Open it again.
 
@@ -2825,6 +2825,8 @@ draft-editor-edit = Edit
 
 draft-editor-edit-build = Edit build
 
+draft-editor-edit-sharing = Edit sharing
+
 draft-editor-editors = Editors
 
 draft-editor-expired = This panel has closed. Your answers are saved.
@@ -2843,7 +2845,7 @@ draft-editor-file-kind-unknown = Unsupported file type
 
 draft-editor-file-kind-video = Video
 
-draft-editor-file-not-added = Not added yet. Choose it under Edit to use it.
+draft-editor-file-not-added = Not added yet. Choose it under Files and sharing to use it.
 
 draft-editor-file-not-used = Not used
 
@@ -2903,13 +2905,7 @@ draft-editor-owner-submits = Ready. Only the draft's owner can submit it.
 
 draft-editor-picker-other-pages = Choices on other pages are kept.
 
-draft-editor-preview = Preview
-
-draft-editor-preview-empty = No preview is available yet.
-
 draft-editor-preview-failed = The preview could not be drawn.
-
-draft-editor-preview-intro = **Preview** · This is the card others will see once you submit. It updates as you edit; images and schematics appear after submission.
 
 draft-editor-preview-loading = Drawing the preview…
 
@@ -2955,12 +2951,6 @@ draft-editor-replacement-label = New file
 
 draft-editor-required = *Required*
 
-draft-editor-required-empty =
-    { NUMBER($count) ->
-        [one] One required field is empty.
-       *[other] { NUMBER($count) } required fields are empty.
-    }
-
 draft-editor-retry = Submit again after resolving the problems above.
 
 draft-editor-retry-owner = Ask the owner to resubmit after the problems above are resolved.
@@ -2984,6 +2974,8 @@ draft-editor-status-expired = This draft expired before it was submitted. Start 
 draft-editor-status-needs-changes = **Your draft needs changes.** Review the problems below before resubmitting.
 
 draft-editor-status-waiting = **Submitted. Waiting for your files to finish processing.** The submission continues on its own once they are ready. Editing answers or files will require resubmission.
+
+draft-editor-still-needed = **Still needed:** { $fields }
 
 draft-editor-submit = Submit draft
 
@@ -3051,7 +3043,7 @@ draft-inference-no-values = No new answers could be inferred from this schematic
 
 draft-inference-not-ready = The schematic is not ready for inference. Check its status under Files, then try again after processing finishes.
 
-draft-inference-review = Schematic suggestions filled empty answers. Review the filled answers below. Check that the schematic includes the whole build.
+draft-inference-review = Filled empty answers from your schematic. Review them, and check that the schematic includes the whole build.
 
 draft-options-clear = Clear search
 
@@ -3066,6 +3058,8 @@ draft-options-search = Search choices
 draft-options-unavailable = No choices are available.
 
 draft-preview-records = Record details
+
+draft-reading-schematic = Reading your schematic to fill in empty answers…
 
 draft-recovery-community = Open community Discord
 
@@ -3116,6 +3110,14 @@ editor-added = Added { $label } to { $target }.
 editor-detail-closed = Done. You can dismiss this message.
 
 editor-detail-locked = These answers can no longer be edited here.
+
+editor-section-about = Name and credits
+
+editor-section-files = Files and sharing
+
+editor-section-spec = Size, timing and version
+
+editor-section-tags = Tags
 
 edits-commit-uncertain = The change may not have been saved. Check the values and try again.
 

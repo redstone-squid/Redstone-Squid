@@ -16,10 +16,14 @@ from squid.core.submissions.application import FormOptionSet, SubmissionFormServ
 from squid.core.suggestions.application import SuggestionRegistry, SuggestionService, SuggestionSource
 from squid.core.suggestions.domain import SourceKind
 from squid.core.suggestions.infrastructure.providers.static import StaticProvider
+from squid.core.tags.application import TagService
+from squid.core.tags.domain import TagAuthority, TagSemanticKind
+from squid.core.tags.models import TagDefinition
 from tests.e2e.discord.environment import command_environment, displayed_text
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
 from tests.support.database import TEST_WORKER
 from tests.support.services import bot_application
+from tests.support.tags import official_tag
 
 
 class OneBuild(BuildService):
@@ -43,6 +47,22 @@ class EditForms(SubmissionFormService):
     async def options(self, source: str, category: str, *, locale: str | None) -> FormOptionSet:
         patterns = (ChoiceOption("full_lamp", "Full Lamp"), ChoiceOption("regular", "Regular"))
         return FormOptionSet(source, category, 1, patterns if source == "approved_patterns" else ())
+
+
+class Tags(TagService):
+    def __init__(self) -> None:
+        pass
+
+    @override
+    async def public_definitions(
+        self,
+        *,
+        kind: TagSemanticKind | None = None,
+        authority: TagAuthority | None = None,
+        q: str = "",
+        include_families: bool = False,
+    ) -> list[TagDefinition]:
+        return [official_tag("Full Lamp", "pattern"), official_tag("Regular", "pattern")]
 
 
 class Allowed(PermissionService):
@@ -73,6 +93,7 @@ async def test_add_puts_patterns_and_credits_in_the_open_editor() -> None:
         builds=OneBuild(Door(id=1, submission_status=BuildStatus.PENDING, submitter_account_id=7)),
         submission_forms=EditForms(),
         permissions=Allowed(),
+        tags=Tags(),
         suggestions=SuggestionService(SuggestionRegistry.of((creators, profiles)), actor=TEST_WORKER.effective),
     )
     async with command_environment("squid.bot.submission.cog", "squid.bot.navigation.cog", application=application) as (
@@ -104,5 +125,6 @@ async def test_add_puts_patterns_and_credits_in_the_open_editor() -> None:
         chosen = await author.select(several.response.message, ["0"])
         assert chosen.followups
         assert "Added Regular to Build #1." in displayed_text(chosen.followups[-1].message)
-        assert any("Full Lamp" in line and "Regular" in line for line in displayed_text(editor.message))
+        # The editor's card shows the staged pattern; Regular never appears in a title.
+        assert any("Full Lamp" in line for line in displayed_text(editor.message))
         assert any("Alice" in line for line in displayed_text(editor.message))

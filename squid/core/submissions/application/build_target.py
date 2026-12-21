@@ -209,7 +209,7 @@ class SubmissionBuildPreparation:
 
 
 @dataclass(frozen=True, slots=True)
-class _ResolvedTags:
+class ResolvedTags:
     """Restriction and pattern names behind approved option keys, and their assignments.
 
     Keys without an approved definition of the right kind are skipped. Saving resolves the names
@@ -243,6 +243,19 @@ class _ResolvedTags:
                 assignments.append(TagAssignment(definition))
         return cls({name: tuple(values) for name, values in restrictions.items()}, tuple(patterns), tuple(assignments))
 
+    @classmethod
+    def of_answers(cls, answers: Mapping[str, JSONValue], definitions: Mapping[str, TagDefinition]) -> Self:
+        """The tags behind form answers, for a preview; answers may be incomplete."""
+        return cls.resolve(
+            _strings(answers.get("restrictions")),
+            _strings(answers.get("patterns")),
+            definitions,
+            [
+                *_preview_showcase(answers.get("community_tags"), definitions),
+                *_preview_showcase(answers.get("measurements"), definitions),
+            ],
+        )
+
     def apply(self, spec: BuildSpec) -> BuildSpec:
         """`spec` with these restriction and pattern names; an extender's type is its first pattern."""
         if spec.extender is not None:
@@ -262,7 +275,7 @@ class _ResolvedTags:
 def _to_build(
     submission: NormalizedSubmission, definitions: Mapping[str, TagDefinition], showcase: list[TagAssignment]
 ) -> Build:
-    tags = _ResolvedTags.resolve(submission.tags.restriction_keys, submission.tags.pattern_keys, definitions, showcase)
+    tags = ResolvedTags.resolve(submission.tags.restriction_keys, submission.tags.pattern_keys, definitions, showcase)
     spec = replace(
         submission.spec,
         unresolved=UnresolvedTags().add(
@@ -329,6 +342,10 @@ def _sponsor_attribution(submission: NormalizedSubmission) -> dict[str, JSONValu
     }
 
 
+def _strings(answer: JSONValue) -> list[str]:
+    return [item for item in answer if isinstance(item, str)] if isinstance(answer, list) else []
+
+
 def _preview_showcase(answer: JSONValue, definitions: Mapping[str, TagDefinition]) -> list[TagAssignment]:
     """Showcase tag assignments for a draft's answer, leaving out unknown keys and unusable values."""
     try:
@@ -370,24 +387,14 @@ def preview_build(
         definitions: Approved tag definitions keyed by stable key, as public_definitions returns.
     """
 
-    def keys(field_id: str) -> list[str]:
-        value = answers.get(field_id)
-        return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
-
-    tags = _ResolvedTags.resolve(
-        keys("restrictions"),
-        keys("patterns"),
-        definitions,
-        [
-            *_preview_showcase(answers.get("community_tags"), definitions),
-            *_preview_showcase(answers.get("measurements"), definitions),
-        ],
-    )
+    tags = ResolvedTags.of_answers(answers, definitions)
     spec = replace(
         spec_from_answers(SubmissionCategory(category).build_category, answers),
         unresolved=UnresolvedTags().add(
-            restrictions=[("miscellaneous_restrictions", name) for name in keys("restriction_proposals")],
-            patterns=keys("pattern_proposals"),
+            restrictions=[
+                ("miscellaneous_restrictions", name) for name in _strings(answers.get("restriction_proposals"))
+            ],
+            patterns=_strings(answers.get("pattern_proposals")),
         ),
     )
     spec = tags.apply(spec)

@@ -244,7 +244,7 @@ async def open_submission_form(
         draft_id,
         tuple(attachment for attachment in (file, file_2, file_3, file_4) if attachment is not None),
     )
-    return await DraftEditorScreen.load(
+    screen = await DraftEditorScreen.load(
         request.client,
         draft_id,
         changes=request.client.topic_bus.topic("submission_draft", str(draft_id)),
@@ -252,6 +252,9 @@ async def open_submission_form(
         render_card=partial(BuildCard.for_invocation, request.client),
         notice=_unused_values_notice(unresolved, manifest, category_code),
     )
+    if any(item.kind == "schematic" for item in screen.workspace.attachments):
+        screen.workspace.schematic_added.set()
+    return screen
 
 
 def _unused_values_notice(field_ids: Sequence[str], manifest: FormManifest, category: str) -> ui.TextLike:

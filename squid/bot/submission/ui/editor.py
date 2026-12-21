@@ -1,12 +1,10 @@
-"""Section overview shared by the draft editor and the saved-build editor.
+"""The main message shared by the draft editor and the saved-build editor.
 
-Sections stay on the main message while their Edit buttons open a modal or a child screen
-(see `squid.bot.submission.ui.sections`). Subclasses supply the workspace and own the final
+It shows the build card the answers make, with one button for each part of the form. A button
+opens a modal or a child screen (see `squid.bot.submission.ui.sections`). Subclasses supply the workspace and own the final
 action: submitting a draft, or reviewing and saving changes to a saved build.
 """
 
-from collections.abc import Sequence
-from dataclasses import dataclass
 from functools import partial
 
 import squid_ui as ui
@@ -22,19 +20,11 @@ from squid.bot.submission.ui.sections import (
 )
 from squid.core.i18n import tr
 from squid_i18n import Text, md_tr
-from squid_ui.ext.discord import PressEvent, Request, Screen, ScreenNode, ScreenResultEvent
-
-
-@dataclass(frozen=True)
-class EditorSection:
-    """A stable section key and its formatted heading and current values."""
-
-    key: str
-    text: ui.TextLike
+from squid_ui.ext.discord import PressEvent, Request, Screen, ScreenResultEvent
 
 
 class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](Screen[ResultT]):
-    """Keep all sections visible while editing one section at a time.
+    """Keep the build card in view while editing one part of the form at a time.
 
     /add puts catalogue choices and credits into the editor while `takes_additions` holds.
     """
@@ -74,24 +64,12 @@ class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](Screen[ResultT]):
             return
         await self.additions.add(event, addition, self.addition_target)
 
-    def section_overview(self, sections: Sequence[EditorSection]) -> list[ScreenNode]:
-        return [
-            ui.cluster(
-                ui.paragraph(section.text),
-                ui.action_row(
-                    ui.action(
-                        tr(t"draft-editor-edit = Edit"),
-                        partial(self._edit_section, section.key),
-                        key="edit",
-                    )
-                ),
-                scope=section.key,
-            ).unbreakable()
-            for section in sections
-        ]
+    def edit_action(self, section_id: str, label: ui.TextLike) -> ui.semantic.Action[Request]:
+        """The button that opens one part of the form."""
+        return ui.action(label, partial(self._edit_section, section_id), key=f"edit-{section_id}")
 
     async def _edit_section(self, section_id: str, event: PressEvent) -> None:
-        """Open the section's modal, or its own editor message if a modal cannot hold it."""
+        """Open the part's modal, or its own editor message if a modal cannot hold it."""
         section = self.workspace.section(section_id)
         if section is None:
             return

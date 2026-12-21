@@ -4,7 +4,6 @@ from dataclasses import replace
 
 import discord
 
-import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.submission.build_card import build_card, render_build_card
 from squid.bot.ui import render_payload
@@ -36,7 +35,7 @@ async def test_build_editor_commits_against_the_revision_it_presented() -> None:
 
     async with sd.testing.stage(component) as staged:
         # A topic refresh must not advance the revision of the values being edited.
-        component.projection.replace((replace(display_build, revision=99), ui.status("Latest card")))
+        component.projection.replace(replace(display_build, revision=99))
         await staged.press("discard")
         assert not staged.is_enabled("review")
         await staged.press("local-undo")
