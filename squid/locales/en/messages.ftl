@@ -542,6 +542,8 @@ accounts-deletion-blocked = Your account has submissions under review or votes s
 
 accounts-deletion-wait-for-review = Wait until those reviews and votes close, then delete your account.
 
+accounts-discord-deleted-user = Deleted Discord accounts cannot have an identity.
+
 accounts-discord-identity-subjects = Discord identity subjects must be positive signed 64-bit integers, got { $subject }.
 
 accounts-domain-consent-privacy-notice = Privacy notice
@@ -2653,11 +2655,15 @@ credit-profiles = Creators credited under this name
 
 credits-add = Add credit
 
+credits-add-common = Common design
+
 credits-add-discord = Choose Discord user
 
 credits-add-name = Add name or Minecraft player
 
 credits-add-reference = Add identity reference
+
+credits-add-unknown = Creator unknown
 
 credits-discord-user = Discord user
 
