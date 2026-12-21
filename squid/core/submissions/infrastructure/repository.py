@@ -54,6 +54,7 @@ from squid.core.submissions.models.entities import (
     SubmissionDraftEditor,
 )
 from squid.core.submissions.models.finalization import SubmissionFinalizationJob
+from squid.core.submissions.models.schematics import DraftSchematicLink
 
 _EDIT_RESULT = TypeAdapter(DraftEditResult)
 _SOURCE_MESSAGES = TypeAdapter(tuple[MessageSnapshot, ...])
@@ -99,7 +100,7 @@ class PostgresDraftRepository(DraftRepository):
         page = await order.page(
             session, _needing_attention(select(SubmissionDraft), now), selector, page_size=page_size, total=total or 0
         )
-        return replace(page, items=await _with_editors(session, page.items))
+        return replace(page, items=await _with_related(session, page.items))
 
     @override
     async def capacity_used(self, account_id: int, *, now: Instant) -> int:
@@ -143,7 +144,7 @@ class PostgresDraftRepository(DraftRepository):
         page = await order.page(
             session, select(SubmissionDraft).where(*filters), selector, page_size=page_size, total=total or 0
         )
-        return replace(page, items=await _with_editors(session, page.items))
+        return replace(page, items=await _with_related(session, page.items))
 
     @override
     async def create(self, draft: StoredDraft, *, capacity: int = 10) -> StoredDraft:
@@ -184,7 +185,7 @@ class PostgresDraftRepository(DraftRepository):
                 model.inference_run_id,
             ):
                 raise DraftStateConflictError(existing.status.value, operation="create")
-            return (await _with_editors(session, (existing,)))[0]
+            return (await _with_related(session, (existing,)))[0]
         if draft.edit_source is not None:
             resumed = await self.active_edit(model.owner_account_id, draft.edit_source.build_id)
             if resumed is not None:
@@ -218,7 +219,7 @@ class PostgresDraftRepository(DraftRepository):
             .order_by(SubmissionDraft.updated_at.desc(), SubmissionDraft.id)
             .limit(1)
         )
-        return None if model is None else (await _with_editors(session, (model,)))[0]
+        return None if model is None else (await _with_related(session, (model,)))[0]
 
     async def lineage_confirmed(self, build_id: int, revision: int) -> bool:
         confirmation = BuildLineageConfirmation
@@ -290,13 +291,13 @@ class PostgresDraftRepository(DraftRepository):
         model.revision += 1
         model.preparation_issues = []
         model.updated_at = now
-        return (await _with_editors(session, (model,)))[0]
+        return (await _with_related(session, (model,)))[0]
 
     @override
     async def get(self, draft_id: UUID) -> StoredDraft | None:
         session = self._active_session()
         model = await session.get(SubmissionDraft, draft_id)
-        return (await _with_editors(session, (model,)))[0] if model is not None else None
+        return (await _with_related(session, (model,)))[0] if model is not None else None
 
     @override
     async def replayed_change(
@@ -323,7 +324,7 @@ class PostgresDraftRepository(DraftRepository):
             return None
         _require_same_change(row[1], change, account_id if actor_account_id is None else actor_account_id)
         # Replay returns today's snapshot, not the snapshot when the edit was accepted.
-        return AppliedDraftChange((await _with_editors(session, (row[0],)))[0], replayed=True)
+        return AppliedDraftChange((await _with_related(session, (row[0],)))[0], replayed=True)
 
     @override
     async def apply_change(
@@ -347,7 +348,7 @@ class PostgresDraftRepository(DraftRepository):
         )
         if replay is not None:
             _require_same_change(replay, change, account_id if actor_account_id is None else actor_account_id)
-            return AppliedDraftChange((await _with_editors(session, (model,)))[0], replayed=True)
+            return AppliedDraftChange((await _with_related(session, (model,)))[0], replayed=True)
 
         candidate = _to_stored(model).snapshot.apply(change)
         model.revision = candidate.revision
@@ -374,7 +375,7 @@ class PostgresDraftRepository(DraftRepository):
                 applied_at=updated_at,
             )
         )
-        return AppliedDraftChange((await _with_editors(session, (model,)))[0])
+        return AppliedDraftChange((await _with_related(session, (model,)))[0])
 
     @override
     async def delete_owned(self, draft_id: UUID, account_id: int) -> bool:
@@ -395,7 +396,7 @@ class PostgresDraftRepository(DraftRepository):
     async def add_editor(self, draft_id: UUID, account_id: int, *, limit: int) -> StoredDraft:
         session = self._active_session()
         model = await self._locked(session, draft_id)
-        current = (await _with_editors(session, (model,)))[0]
+        current = (await _with_related(session, (model,)))[0]
         if account_id in current.editor_account_ids:
             return current
         if len(current.editor_account_ids) >= limit:
@@ -414,7 +415,7 @@ class PostgresDraftRepository(DraftRepository):
                 SubmissionDraftEditor.draft_id == draft_id, SubmissionDraftEditor.account_id == account_id
             )
         )
-        return (await _with_editors(session, (model,)))[0]
+        return (await _with_related(session, (model,)))[0]
 
     @override
     async def expire_due(self, *, now: Instant, limit: int = 100) -> int:
@@ -550,10 +551,19 @@ async def discard_draft(session: AsyncSession, model: SubmissionDraft) -> None:
     await session.delete(model)
 
 
-async def _with_editors(session: AsyncSession, models: Sequence[SubmissionDraft]) -> tuple[StoredDraft, ...]:
-    """Convert drafts, loading their editors in one query."""
+async def _with_related(session: AsyncSession, models: Sequence[SubmissionDraft]) -> tuple[StoredDraft, ...]:
+    """Convert drafts, loading their editors and whether each has a schematic."""
     editors: defaultdict[UUID, set[int]] = defaultdict(set)
+    with_schematic: set[UUID] = set()
     if models:
+        with_schematic.update(
+            await session.scalars(
+                select(DraftSchematicLink.draft_id).where(
+                    DraftSchematicLink.draft_id.in_([model.id for model in models]),
+                    DraftSchematicLink.discarded.is_(False),
+                )
+            )
+        )
         rows = await session.execute(
             select(SubmissionDraftEditor.draft_id, SubmissionDraftEditor.account_id).where(
                 SubmissionDraftEditor.draft_id.in_([model.id for model in models])
@@ -561,11 +571,18 @@ async def _with_editors(session: AsyncSession, models: Sequence[SubmissionDraft]
         )
         for draft_id, account_id in rows:
             editors[draft_id].add(account_id)
-    return tuple(_to_stored(model, frozenset(editors[model.id])) for model in models)
+    return tuple(
+        replace(
+            _to_stored(model),
+            editor_account_ids=frozenset(editors[model.id]),
+            has_schematic=model.id in with_schematic,
+        )
+        for model in models
+    )
 
 
-def _to_stored(model: SubmissionDraft, editor_account_ids: frozenset[int] = frozenset()) -> StoredDraft:
-    """Convert a draft row; callers that need editors use `_with_editors`."""
+def _to_stored(model: SubmissionDraft) -> StoredDraft:
+    """Convert a draft row alone; callers that need its editors or schematic use `_with_related`."""
     return StoredDraft(
         snapshot=DraftSnapshot(
             id=model.id,
@@ -594,7 +611,6 @@ def _to_stored(model: SubmissionDraft, editor_account_ids: frozenset[int] = froz
         preparation_attempt=model.preparation_attempt,
         inferred=model.inferred,
         submission_actor_account_id=model.submission_actor_account_id,
-        editor_account_ids=editor_account_ids,
     )
 
 

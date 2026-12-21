@@ -112,6 +112,7 @@ class SubmissionPreparation:
         issues = _unique_issues(
             (
                 *_artifact_issues(draft.origin, assessment),
+                *_sharing_issues(answers, assessment),
                 *_tags_issues(answers, draft.snapshot.category),
                 *sponsor_issues,
                 *compatibility_issues,
@@ -167,6 +168,15 @@ def _artifact_issues(
         case SchematicArtifactState.READY:
             pass
     return _unique_issues(issues)
+
+
+def _sharing_issues(
+    answers: Mapping[str, JSONValue], readiness: SubmissionArtifactReadiness
+) -> tuple[SubmissionAttentionIssue, ...]:
+    """Catch a schematic attached after the answers were validated without one."""
+    if readiness.schematic_state is SchematicArtifactState.READY and answers.get("schematic_visibility") is None:
+        return (SubmissionAttentionIssue("schematic_visibility", SubmissionAttentionReason.REQUIRED),)
+    return ()
 
 
 def _tags_issues(

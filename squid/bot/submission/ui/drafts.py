@@ -64,6 +64,7 @@ from squid.core.actors import Actor
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin
 from squid.core.builds.form.fields import is_empty
+from squid.core.builds.form.manifest import SCHEMATIC_RIGHTS_FIELDS
 from squid.core.errors import AuthorizationError, JSONValue, SquidError
 from squid.core.i18n import tr
 from squid.core.records.application.preview import RecordPreview
@@ -238,12 +239,15 @@ class DraftWorkspace(ui.Reactive):
 
     @property
     def fields(self) -> tuple[FormField, ...]:
-        """Fields visible for the current answers and draft origin, in manifest order."""
+        """Fields visible for the current answers, files and draft origin, in manifest order."""
         answers = self.answers
+        shares = self.draft.has_schematic or any(item.kind == "schematic" for item in self.attachments)
         return tuple(
             field
             for field in self.manifest.fields_for(self.category)
-            if field.id != "ai_generated" and field.is_visible(answers, self.draft.origin)
+            if field.id != "ai_generated"
+            and field.is_visible(answers, self.draft.origin)
+            and (shares or field.id not in SCHEMATIC_RIGHTS_FIELDS)
         )
 
     @property

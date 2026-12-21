@@ -40,7 +40,10 @@ def normalize_submission(
     attachment readiness, and sponsor details. The build is read through the form
     binding; this step performs no database or service lookups.
     """
-    visibility = SubmissionSchematicVisibility(_required_str(answers, "schematic_visibility"))
+    # Absent when there is no schematic to share.
+    visibility = SubmissionSchematicVisibility(
+        _optional_str(answers, "schematic_visibility") or SubmissionSchematicVisibility.REVIEWER_ONLY
+    )
     public = visibility is SubmissionSchematicVisibility.PUBLIC_DOWNLOAD
     license_value = _optional_str(answers, "schematic_license") if public else None
     policy = SchematicRightsPolicy(
@@ -86,17 +89,6 @@ def _showcase_tags(answers: Mapping[str, JSONValue]) -> tuple[ShowcaseTag, ...]:
         *(ShowcaseTag(key) for key in _string_tuple(answers, "community_tags")),
         *read_showcase_tags(answers.get("measurements", [])),
     )
-
-
-def _required_str(answers: Mapping[str, JSONValue], field_id: str) -> str:
-    value = answers.get(field_id)
-    if not isinstance(value, str):
-        raise InvalidStateError(
-            md_tr(
-                t"submissions-field-not-string = validated field {field_id!s} is not a string",
-            )
-        )
-    return value
 
 
 def _optional_str(answers: Mapping[str, JSONValue], field_id: str) -> str | None:

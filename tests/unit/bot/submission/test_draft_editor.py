@@ -276,6 +276,8 @@ async def test_stale_modal_does_not_overwrite_a_newer_edit() -> None:
 
 async def test_public_visibility_reveals_required_license_and_permission() -> None:
     application, drafts = setup()
+    assert (await open_editor(application, drafts)).workspace.section("publishing") is None
+    drafts.current = replace(drafts.current, has_schematic=True)
     ws = (await open_editor(application, drafts)).workspace
     rights = ws.section("publishing")
     assert rights is not None

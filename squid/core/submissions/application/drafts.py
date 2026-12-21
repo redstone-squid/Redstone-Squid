@@ -9,7 +9,8 @@ from uuid import UUID, uuid7
 from whenever import Instant
 
 from squid.core.actors import Actor
-from squid.core.builds.form import FormManifest, FormProgress, SubmissionOrigin
+from squid.core.builds.form import FormManifest, FormProgress, FormPurpose, SubmissionOrigin
+from squid.core.builds.form.manifest import SCHEMATIC_RIGHTS_FIELDS
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
 from squid.core.i18n import tr
 from squid.core.messages.domain import MessageSnapshot
@@ -121,6 +122,8 @@ class StoredDraft:
     predecessor_id: int | None = None
     iteration_note: str | None = None
     editor_account_ids: frozenset[int] = frozenset()
+    has_schematic: bool = False
+    """Whether a schematic is attached, even one still processing or unreadable."""
 
     def __post_init__(self) -> None:
         if self.origin is not SubmissionOrigin.PAPER and self.source_installation_id is not None:
@@ -603,9 +606,12 @@ class SubmissionDraftService:
 
     async def validate_snapshot(self, current: StoredDraft, *, locale: str | None) -> ValidatedDraft:
         """Validate answers against the manifest pinned by an accessible draft."""
-        manifest = await self._pinned_manifest(current, locale)
+        manifest = self._applicable_form(await self._pinned_manifest(current, locale), current)
         ingested = current.ingested
         answers = dict(current.snapshot.answers)
+        if not current.has_schematic:
+            # Choices made for a schematic that was since removed.
+            answers = {key: value for key, value in answers.items() if key not in SCHEMATIC_RIGHTS_FIELDS}
         if ingested:
             answers = {
                 key: value
@@ -637,7 +643,7 @@ class SubmissionDraftService:
         manifest = await self._manifests.get(draft.snapshot.schema_id, draft.snapshot.schema_revision, locale=None)
         if manifest is None:
             return None
-        return manifest.progress(
+        return self._applicable_form(manifest, draft).progress(
             draft.snapshot.category,
             draft.snapshot.answers,
             origin=draft.origin,
@@ -653,6 +659,13 @@ class SubmissionDraftService:
         if manifest is None:
             raise DraftSchemaUnsupportedError((draft.snapshot.schema_id,))
         return manifest
+
+    @staticmethod
+    def _applicable_form(manifest: FormManifest, draft: StoredDraft) -> FormManifest:
+        """The draft's form, asking how to share a schematic only when there is one."""
+        if draft.has_schematic or draft.edit_source is not None:
+            return manifest
+        return manifest.for_purpose(FormPurpose.SUBMIT, exclude=SCHEMATIC_RIGHTS_FIELDS)
 
     @staticmethod
     def _require_owner(draft: StoredDraft, account_id: int) -> None:

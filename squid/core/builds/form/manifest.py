@@ -42,6 +42,9 @@ from squid_i18n import Localization, Text, localization_scope
 
 DOOR_GEOMETRY_SECTION_ID: Final = "door_geometry"
 
+SCHEMATIC_RIGHTS_FIELDS = frozenset({"schematic_visibility", "schematic_license", "rights_attestation"})
+"""How a submission's schematic may be shared, asked only once the draft has one."""
+
 LOCATION_FIELDS = frozenset({"server_ip", "coordinates", "command_to_get_to_build"})
 """How to reach a build on a server, which only people who may edit it directly see."""
 

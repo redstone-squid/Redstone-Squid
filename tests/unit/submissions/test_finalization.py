@@ -278,6 +278,7 @@ def _stored(
     *,
     category: str = "other",
     answers: dict[str, JSONValue] | None = None,
+    has_schematic: bool = False,
 ) -> StoredDraft:
     """Build a draft at NOW; omitted or empty answers use the complete common answer set."""
     return StoredDraft(
@@ -294,6 +295,7 @@ def _stored(
         updated_at=NOW,
         expires_at=NOW.add(days=7, days_assumed_24h_ok=True),
         source_installation_id=INSTALLATION_ID if origin is SubmissionOrigin.PAPER else None,
+        has_schematic=has_schematic,
     )
 
 
@@ -327,7 +329,12 @@ async def _submit(
     sponsor: PublicSponsor | None = None,
     ingested: bool = False,
 ) -> tuple[SubmissionRequestResult, FakeFinalizationJobs]:
-    draft = _stored(origin, category=category, answers=answers)
+    draft = _stored(
+        origin,
+        category=category,
+        answers=answers,
+        has_schematic=readiness.schematic_state is not SchematicArtifactState.ABSENT,
+    )
     if ingested:
         draft = replace(draft, inferred=True, inference_run_id=UUID(int=999))
     repository = FakeDraftRepository(draft)
@@ -395,9 +402,12 @@ async def test_public_license_and_rights_are_retained() -> None:
 async def test_manifest_failures_are_retained_as_stable_attention_codes() -> None:
     answers = _answers()
     del answers["schematic_visibility"]
-    result, jobs = await _submit(SubmissionOrigin.WEB, SubmissionArtifactReadiness(), answers=answers)
+    ready = SubmissionArtifactReadiness(schematic_state=SchematicArtifactState.READY, schematic_id=SCHEMATIC_ID)
+    result, jobs = await _submit(SubmissionOrigin.WEB, ready, answers=answers)
 
     assert result.status == DraftStatus.NEEDS_ATTENTION
+    # Without a schematic there is nothing to share, so nobody is asked how.
+    assert (await _submit(SubmissionOrigin.WEB, SubmissionArtifactReadiness(), answers=answers))[1].enqueued is not None
     assert SubmissionAttentionIssue("schematic_visibility", SubmissionAttentionReason.REQUIRED) in jobs.attention
 
 
