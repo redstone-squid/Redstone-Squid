@@ -71,7 +71,7 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
                 partial(self._list, "runs", self.runs, self._candidate),
             ),
         )
-        self.tabs = widgets.Tabs(tabs, key="listing") if tabs else None
+        self.tabs = widgets.Tabs(tabs, key="listing") if any(tabs) else None
 
     @router.route("/drafts")
     @classmethod
