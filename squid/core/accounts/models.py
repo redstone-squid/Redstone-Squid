@@ -50,6 +50,7 @@ from squid.core.errors import ValidationError
 from squid.core.persistence.base import Base
 from squid.core.persistence.mixins import AuditTimestampsMixin, CreatedAtMixin
 from squid.core.persistence.types import InstantUTC, StrEnumText
+from squid.core.snowflake import DELETED_DISCORD_USER_ID
 from squid_i18n import md_tr
 
 _PROVIDER_VALUES = ", ".join(f"'{provider.value}'" for provider in IdentityProvider)
@@ -208,8 +209,9 @@ class AccountIdentity(CreatedAtMixin, Base, kw_only=True):
     ) -> AccountIdentity:
         """Build an identity with a validated provider subject.
 
-        Discord subjects are positive signed 64-bit decimal IDs; Bedrock subjects are
-        positive unsigned 64-bit XUIDs. Neither accepts leading zeroes. Java subjects
+        Discord subjects are positive signed 64-bit decimal IDs, except the one Discord
+        shares among deleted accounts; Bedrock subjects are positive unsigned 64-bit XUIDs.
+        Neither accepts leading zeroes. Java subjects
         are parsed as UUIDs and stored in lowercase, hyphenated form. The database
         checks provider membership and basic whitespace, not these full formats.
         """
@@ -221,6 +223,10 @@ class AccountIdentity(CreatedAtMixin, Base, kw_only=True):
                             t"accounts-discord-identity-subjects = Discord "
                             t"identity subjects must be positive signed 64-bit integers, got {subject!r}.",
                         )
+                    )
+                if int(subject) == DELETED_DISCORD_USER_ID:
+                    raise ValidationError(
+                        md_tr(t"accounts-discord-deleted-user = Deleted Discord accounts cannot have an identity.")
                     )
                 return cls(provider=provider, subject=subject, display_name=display_name, verified_at=verified_at)
             case IdentityProvider.BEDROCK:

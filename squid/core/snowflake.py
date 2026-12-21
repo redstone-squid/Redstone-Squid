@@ -23,3 +23,9 @@ type Snowflake = Annotated[
 
 OPTIONAL_SNOWFLAKE: TypeAdapter[int | None] = TypeAdapter(Snowflake | None)
 """Converts an ID for types that write their own JSON."""
+
+DELETED_DISCORD_USER_ID = 456226577798135808
+"""The ID Discord gives the author of every message from a deleted account.
+
+It stands for many people, so it never identifies anyone.
+"""
