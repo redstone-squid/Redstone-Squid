@@ -9,7 +9,7 @@ import pytest
 from whenever import Instant
 
 from squid.core.actors import ActingContext, Actor, UserActor, WorkerActor
-from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.domain.credits import Credit, name_credits
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, CheckedInFormManifestRegistry, SubmissionOrigin
 from squid.core.errors import JSONValue
@@ -76,6 +76,9 @@ class FakeDraftRepository:
         expires_at: Instant | None,
     ) -> StoredDraft:
         raise NotImplementedError
+
+    async def submitter_credit(self, account_id: int) -> Credit | None:
+        return None
 
     async def capacity_used(self, account_id: int, *, now: Instant) -> int:
         return int(self.draft.snapshot.owner_account_id == account_id and not self.draft.inferred)

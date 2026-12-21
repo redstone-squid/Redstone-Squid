@@ -7,6 +7,7 @@ import pytest
 from whenever import Instant
 
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor
+from squid.core.builds.domain.credits import Credit
 from squid.core.builds.form import CheckedInFormManifestRegistry, SubmissionOrigin
 from squid.core.errors import InvalidStateError, JSONValue
 from squid.core.pagination import ChronologicalSort, Page, PageSelector, offset_page
@@ -64,6 +65,9 @@ class FakeDraftRepository:
 
     async def list_attention(self, *, selector: PageSelector, page_size: int, now: Instant) -> Page[StoredDraft]:
         return offset_page((), offset=selector.offset, page_size=page_size)
+
+    async def submitter_credit(self, account_id: int) -> Credit | None:
+        return None
 
     async def capacity_used(self, account_id: int, *, now: Instant) -> int:
         return sum(

@@ -13,7 +13,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
+from squid.core.accounts.domain import IdentityDetails, IdentityProvider
+from squid.core.accounts.domain.profiles import CreditedAlias, account_name
+from squid.core.accounts.infrastructure.attribution import attributed_credits
+from squid.core.accounts.models import AccountIdentity, AccountProfile
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.credits import Credit, CreditKind, ProviderIdentity
 from squid.core.builds.models import Build, BuildLineageConfirmation
 from squid.core.edits.domain import OperationReuseError
 from squid.core.errors import JSONValue
@@ -60,6 +65,14 @@ _EDIT_RESULT = TypeAdapter(DraftEditResult)
 _SOURCE_MESSAGES = TypeAdapter(tuple[MessageSnapshot, ...])
 _EDIT_SOURCE = TypeAdapter(DraftEditSource)
 _ACTIVE_STATUSES = (DraftStatus.EDITING, DraftStatus.PROCESSING, DraftStatus.NEEDS_ATTENTION)
+
+
+_CREDIT_KINDS = {
+    IdentityProvider.JAVA: CreditKind.MINECRAFT_JAVA,
+    IdentityProvider.BEDROCK: CreditKind.MINECRAFT_BEDROCK,
+    IdentityProvider.DISCORD: CreditKind.DISCORD,
+}
+"""How a credit names each account identity, the preferred one first."""
 
 
 class _FieldOperationJson(BaseModel):
@@ -400,6 +413,39 @@ class PostgresDraftRepository(DraftRepository):
         model.updated_at = updated_at
         model.expires_at = expires_at
         return (await _with_related(session, (model,)))[0]
+
+    @override
+    async def submitter_credit(self, account_id: int) -> Credit | None:
+        session = self._active_session()
+        profile = await session.get(AccountProfile, account_id)
+        if profile is not None and profile.hidden:
+            return None
+        # The credit links to the account through an identity, preferably a Minecraft one.
+        identities = sorted(
+            await session.scalars(
+                select(AccountIdentity).where(
+                    AccountIdentity.account_id == account_id, AccountIdentity.is_public.is_(True)
+                )
+            ),
+            key=lambda identity: (list(_CREDIT_KINDS).index(identity.provider), identity.id),
+        )
+        if not identities:
+            return None
+        attributed = attributed_credits()
+        aliases = await session.execute(
+            select(attributed.c.name, func.count(func.distinct(attributed.c.build_id)))
+            .where(attributed.c.account_id == account_id)
+            .group_by(attributed.c.name)
+        )
+        name = account_name(
+            None if profile is None else profile.display_name,
+            (CreditedAlias(name, count) for name, count in aliases),
+            (IdentityDetails(item.provider, item.subject, item.display_name) for item in identities),
+        )
+        if name is None:
+            return None
+        linked = identities[0]
+        return Credit(who=ProviderIdentity(kind=_CREDIT_KINDS[linked.provider], name=name, subject=linked.subject))
 
     @override
     async def delete_owned(self, draft_id: UUID, account_id: int) -> bool:

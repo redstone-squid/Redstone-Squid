@@ -9,6 +9,7 @@ from uuid import UUID, uuid7
 from whenever import Instant
 
 from squid.core.actors import Actor
+from squid.core.builds.domain.credits import Credit
 from squid.core.builds.form import FormManifest, FormProgress, FormPurpose, SubmissionOrigin
 from squid.core.builds.form.manifest import SCHEMATIC_RIGHTS_FIELDS
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
@@ -248,6 +249,10 @@ class DraftRepository(Protocol):
         """Move a draft still at `base_revision` to `category`, replacing its answers and unresolved source fields."""
         ...
 
+    async def submitter_credit(self, account_id: int) -> Credit | None:
+        """Credit an account as creator under its public name; None if it has none."""
+        ...
+
     async def delete_owned(self, draft_id: UUID, account_id: int) -> bool: ...
 
     async def add_editor(self, draft_id: UUID, account_id: int, *, limit: int) -> StoredDraft:
@@ -344,7 +349,10 @@ class SubmissionDraftService:
         source_issues: tuple[str, ...] = (),
         inference_run_id: UUID | None = None,
     ) -> StoredDraft:
-        """Return a new, unsaved draft pinned to the current schema revision; `create` saves it."""
+        """Return a new, unsaved draft pinned to the current schema revision; `create` saves it.
+
+        Without `initial_answers`, a new submission starts out crediting its owner.
+        """
         requester = draft_actor_id(self._actor)
         if requester != owner_account_id and not inferred:
             raise DraftAccessDeniedError(reason="owner_required")
@@ -364,6 +372,11 @@ class SubmissionDraftService:
         missing = manifest.unsupported_required_capabilities(category, client_capabilities, origin)
         if missing:
             raise DraftSchemaUnsupportedError(missing)
+        if initial_answers is None and edit_source is None and not inferred:
+            # Most people submit their own builds.
+            async with self._uow_factory() as uow:
+                credit = await uow.submission_drafts.submitter_credit(owner_account_id)
+            initial_answers = {} if credit is None else {"credits": [credit.to_json()]}
         created_at = now or self._now()
         stored = StoredDraft(
             snapshot=DraftSnapshot(
