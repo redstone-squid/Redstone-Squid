@@ -171,6 +171,20 @@ export class DraftSync {
     return this.#saving;
   }
 
+  /**
+   * Reload the draft after something other than an answer changed it, such as a new schematic,
+   * which decides what is required.
+   */
+  async refresh(): Promise<void> {
+    if (this.#saving === null) return;
+    await this.flush();
+    const remote = await this.#options.transport.load(this.#id);
+    // Edits made while loading bring newer progress with their own response.
+    if (this.unsent || remote.revision < this.#revision) return;
+    this.#accept(remote);
+    this.#changed();
+  }
+
   /** The last revision the server acknowledged. */
   get revision(): number {
     return this.#revision;

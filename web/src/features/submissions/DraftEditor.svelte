@@ -14,6 +14,7 @@
     buildsReviewDoorExpansion,
     buildsList,
     buildsGet,
+    submissionDraftChangeCategory,
     submissionDraftDelete,
     submissionDraftRebase,
     submissionFinalizationStart,
@@ -130,6 +131,12 @@
     generatedTitle,
   }: Props = $props();
 
+  const SCHEMATIC_RIGHTS = new Set([
+    "schematic_visibility",
+    "schematic_license",
+    "rights_attestation",
+  ]);
+
   /** Width in pixels from which the preview sits beside the form; Tailwind's `@5xl`. */
   const WIDE_EDITOR = 1024;
 
@@ -176,7 +183,16 @@
   const owner = draft.viewer.role !== "editor";
   const readonly = $derived(!draft.viewer.can_edit || submitting);
   const values = $derived(snapshot.values);
-  const visible = (field: Field) => form.visible(field, values);
+  let attachments = $state<{ selection(): AttachmentSelection }>();
+  const additions = $derived(attachments?.selection());
+  // Only a draft with a schematic is asked how to share it.
+  const sharesSchematic = $derived(
+    additions !== undefined
+      ? additions.schematics.length > 0
+      : (files?.schematics ?? []).some((item) => !item.discarded),
+  );
+  const visible = (field: Field) =>
+    form.visible(field, values) && (sharesSchematic || !SCHEMATIC_RIGHTS.has(field.id));
   // Companions render inside their owner's control.
   const shownFields = $derived(
     form.sections.flatMap((section) =>
@@ -249,6 +265,7 @@
   const { blockers, fieldError } = $derived(
     validateDraft({
       form,
+      fields: shownFields,
       snapshot,
       local,
       attempted,
@@ -476,8 +493,12 @@
   let sharing = $state<SubmissionSchematicVisibility>("reviewer_only");
   let license = $state<SubmissionSchematicLicense | null>(null);
   let attested = $state(false);
-  let attachments = $state<{ selection(): AttachmentSelection }>();
-  const additions = $derived(attachments?.selection());
+  /** Uploads change what the preview shows and which answers are required. */
+  function filesChanged(): void {
+    previewRefreshes += 1;
+    // A failed reload is made up for by the next save.
+    void sync.refresh().catch(() => undefined);
+  }
   const newSchematics = $derived((additions?.schematics.length ?? 0) > 0);
   const visibilityField = $derived(
     edit?.sharing?.find((field) => field.id === "schematic_visibility"),
@@ -601,6 +622,59 @@
     } catch (caught) {
       failure = errorMessage(ApiError.from(caught));
     }
+  }
+
+  // A draft based on a published build keeps that build's category.
+  const categories =
+    edit === undefined && draft.predecessor_id == null
+      ? manifest.categories.map(({ code, label }) => ({ value: code, label }))
+      : [];
+  let category = $state(draft.category);
+  let confirmingCategory = $state(false);
+  let categoryError = $state<string>();
+  /** Answers the chosen category has no field for, which moving to it deletes. */
+  const lostAnswers = $derived.by(() => {
+    if (category === draft.category) return [];
+    const next = new DraftForm(manifest, { category, origin: draft.origin }, options);
+    return form.sections
+      .flatMap((section) => section.fields)
+      .filter(
+        (field) =>
+          !form.companion(field) &&
+          next.field(field.id) === undefined &&
+          form.display(field, values[field.id]) !== null,
+      )
+      .map((field) => field.label);
+  });
+  async function changeCategory(): Promise<void> {
+    categoryError = undefined;
+    await sync.flush();
+    if (snapshot.status !== "saved") {
+      categoryError = m.draftCategoryUnsaved();
+      throw new Error("The draft has unsaved answers.");
+    }
+    try {
+      await api.mutate(
+        (headers) =>
+          submissionDraftChangeCategory({
+            client: api.client,
+            headers,
+            path: { draft_id: draftId },
+            body: { base_revision: sync.revision, category },
+          }),
+        { idempotencyKey: crypto.randomUUID() },
+      );
+    } catch (caught) {
+      categoryError = errorMessage(ApiError.from(caught));
+      throw caught;
+    }
+    // The form, its options and the inferred measurements all follow the category.
+    location.reload();
+  }
+  function chooseCategory(): void {
+    if (category === draft.category) return;
+    if (lostAnswers.length > 0) confirmingCategory = true;
+    else void changeCategory().catch(() => (category = draft.category));
   }
 
   let discardError = $state<string>();
@@ -805,6 +879,37 @@
         </Layout>
       {/snippet}
       <Layout pattern="stack" gap="xl">
+        {#if categories.length > 1}
+          <SelectField
+            label={m.draftCategory()}
+            width="sm"
+            options={categories}
+            disabled={readonly}
+            error={confirmingCategory ? undefined : categoryError}
+            bind:value={category}
+            onchange={chooseCategory}
+          />
+          <ConfirmDialog
+            bind:open={
+              () => confirmingCategory,
+              (open) => {
+                confirmingCategory = open;
+                // Reloading replaces the page, so a dialog that closes was cancelled.
+                if (!open) category = draft.category;
+              }
+            }
+            title={m.draftCategoryChange({
+              category: categories.find((item) => item.value === category)?.label ?? category,
+            })}
+            description={m.draftCategoryLost()}
+            consequences={lostAnswers}
+            confirmLabel={m.draftCategoryConfirm()}
+            cancelLabel={m.draftCategoryKeep()}
+            closeLabel={m.draftClose()}
+            error={categoryError}
+            onConfirm={changeCategory}
+          />
+        {/if}
         {#if files}
           <Section id={FILES_ANCHOR} title={m.draftFilesTitle()} surface>
             {#each publishedMedia as item (item.id)}
@@ -860,7 +965,7 @@
               media={files.media}
               {describe}
               onapply={applySuggestions}
-              onmedia={() => (previewRefreshes += 1)}
+              onfiles={filesChanged}
             />
             {#if publishing}
               {@render fieldRows(publishing.fields)}

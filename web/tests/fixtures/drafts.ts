@@ -1,5 +1,6 @@
 import type {
   BuildDetail,
+  DraftCategoryRequest,
   DraftChangeRequest,
   DraftCreateRequest,
   DraftListResponse,
@@ -26,8 +27,9 @@ const fields = (door?.section_order ?? [])
 function progress(answers: StoredDraftResponse["answers"]): StoredDraftResponse["progress"] {
   const visible = fields.filter(
     (field) =>
-      field.visible_when === null ||
-      (answers[field.visible_when.field_id] ?? null) === field.visible_when.value,
+      field.id !== "schematic_visibility" && // Fixture drafts never have a schematic.
+      (field.visible_when === null ||
+        (answers[field.visible_when.field_id] ?? null) === field.visible_when.value),
   );
   const required = visible.filter((field) => field.required);
   const answered = (id: string) =>
@@ -185,6 +187,21 @@ export async function routeDrafts(
     };
     owned.set(draft.id, next);
     return json({ draft: next, replayed: false });
+  }
+  if (rest === "/category") {
+    const { category } = (await request.json()) as DraftCategoryRequest;
+    const form = manifest.categories.find((item) => item.code === category);
+    const known = new Set(
+      [...manifest.common_sections, ...(form?.sections ?? [])].flatMap((section) =>
+        section.fields.map((field) => field.id),
+      ),
+    );
+    const answers = Object.fromEntries(
+      Object.entries(draft.answers).filter(([field]) => known.has(field)),
+    );
+    const next = { ...draft, category, answers, revision: draft.revision + 1 };
+    owned.set(draft.id, next);
+    return json(next);
   }
   if (rest === "/schematics") return json([]);
   if (rest === "/media")

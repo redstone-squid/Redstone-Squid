@@ -541,6 +541,19 @@ export function doorManifest(locale: Locale): FormManifestResponse {
     ],
     categories: [
       {
+        code: "other",
+        label: m.buildCategoryOther(locale),
+        section_order: [
+          "build_size",
+          "versions",
+          "tags",
+          "identity",
+          "links_location",
+          "publishing",
+        ],
+        sections: [],
+      },
+      {
         code: "door",
         label: m.storyDoorCategory(locale),
         section_order: [

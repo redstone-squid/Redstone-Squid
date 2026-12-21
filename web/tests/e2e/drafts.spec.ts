@@ -47,3 +47,23 @@ test("lists what is missing instead of submitting an unfinished draft", async ({
   await missing.click();
   await expect(page.locator("#field-opening_width")).toBeInViewport();
 });
+
+test("changes the build kind, naming the answers it deletes", async ({ page }) => {
+  await page.goto("/me/builds");
+  await page.getByRole("button", { name: "Door", exact: true }).click();
+  await hydrated(page);
+  await page.getByRole("textbox", { name: /Build name/ }).fill("Copper Bolt");
+  await page.getByRole("textbox", { name: /opening width/i }).fill("3");
+  const kind = page.getByRole("combobox", { name: m.draftCategory("en") });
+  await kind.selectOption("other");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("listitem")).toHaveText([/opening width/i]);
+  await dialog.getByRole("button", { name: m.draftCategoryKeep("en") }).click();
+  await expect(kind).toHaveValue("door");
+
+  await kind.selectOption("other");
+  await dialog.getByRole("button", { name: m.draftCategoryConfirm("en") }).click();
+  await expect(page.getByRole("textbox", { name: /opening width/i })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: /Build name/ })).toHaveValue("Copper Bolt");
+  await expect(kind).toHaveValue("other");
+});

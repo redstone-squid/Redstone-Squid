@@ -62,6 +62,8 @@ export function compatibilityConflicts(
 
 type ValidationInput = {
   form: DraftForm;
+  /** The fields on screen; a missing answer to any other is not asked for. */
+  fields: Field[];
   snapshot: DraftSnapshot;
   local: ReadonlyMap<string, string>;
   attempted: boolean;
@@ -73,6 +75,7 @@ type ValidationInput = {
 /** Build inline messages and the submission checklist from the same draft revision. */
 export function validateDraft({
   form,
+  fields,
   snapshot,
   local,
   attempted,
@@ -88,7 +91,7 @@ export function validateDraft({
   );
   const missing = (snapshot.progress?.missing ?? []).flatMap((id) => {
     const field = form.field(id);
-    return field && form.visible(field, values) ? [field] : [];
+    return field && fields.includes(field) ? [field] : [];
   });
   function fieldError(field: Field): string | undefined {
     const issue = issues.find((item) => item.field_id === field.id);
