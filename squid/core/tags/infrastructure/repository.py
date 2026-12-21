@@ -22,6 +22,7 @@ from squid.core.errors import ConflictError, NotFoundError
 from squid.core.tags.application import TagDefinitionRepository, TagProposal
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.infrastructure.community import lock_community_names, matching_tag
+from squid.core.tags.infrastructure.loading import definition_display_options
 from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, TagDefinition, TagRelation, TagSlug
 
 
@@ -117,6 +118,7 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
                 selectinload(TagDefinition.applicabilities),
                 selectinload(TagDefinition.broader_tags.and_(public)),
                 with_expression(TagDefinition.build_count, func.coalesce(builds.c.total, 0)),
+                *definition_display_options(),
             )
         )
 
