@@ -7,8 +7,10 @@ export type MediaItem = {
   status: MediaStatus;
   /** Upload progress from 0 to 100, while `uploading`. */
   progress?: number;
-  thumb?: { src: string; width: number; height: number };
+  /** Size it when known, such as a server thumbnail; a file still uploading has none. */
+  thumb?: { src: string; width?: number; height?: number };
   error?: string;
+  /** True for the main file and false for files that could become it; leave it out otherwise. */
   primary?: boolean;
   /** False until the server has registered an in-flight upload. */
   removable?: boolean;

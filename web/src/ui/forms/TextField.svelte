@@ -15,12 +15,14 @@
    *
    * `prefix` and `suffix` are text beside the value, such as a unit; the suffix also
    * describes the input. `counter` shows the length against `maxlength`. `clearable` adds a
-   * button named `clearLabel` that empties the field and fires `input`. `size="sm"` matches a
+   * button named `clearLabel` that empties the field and fires `input`. `leading` and
+   * `trailing` start and end the box with a control, such as an ApproximateToggle. `size="sm"` matches a
    * small `Button`, for fields in a toolbar or the header.
    */
   type Props = Omit<HTMLInputAttributes, "prefix" | "width" | "size"> &
     FieldMessages & {
       icon?: LucideIcon;
+      leading?: Snippet;
       trailing?: Snippet;
       prefix?: string;
       suffix?: string;
@@ -43,6 +45,7 @@
     "aria-invalid": invalid,
     class: className,
     icon: Glyph,
+    leading,
     trailing,
     prefix,
     suffix,
@@ -98,6 +101,7 @@
       data-disabled={disabled === true ? "" : undefined}
       data-readonly={readonly === true ? "" : undefined}
     >
+      {@render leading?.()}
       {#if Glyph}<span class={cn(adornmentClass, "ps-3")}
           ><Glyph class="size-4" aria-hidden="true" /></span
         >{/if}

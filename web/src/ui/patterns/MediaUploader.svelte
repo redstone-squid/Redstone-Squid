@@ -160,7 +160,7 @@
                   onclick={() => onRetry(item.id)}>{labels.retry}</Button
                 >
               {/if}
-              {#if onSetPrimary && item.status === "ready" && item.primary !== true}
+              {#if onSetPrimary && item.status === "ready" && item.primary === false}
                 <Button
                   size="sm"
                   variant="quiet"

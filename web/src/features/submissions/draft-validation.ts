@@ -11,7 +11,7 @@ export type TestedRelease = { edition: "Java" | "Bedrock"; label: string };
 export function compatibilityConflicts(
   form: DraftForm,
   values: DraftSnapshot["values"],
-  sections: { fields: Field[]; details: Field[] }[],
+  fields: Field[],
   testedReleases: TestedRelease[] = [],
 ) {
   const compatibility = form.field("compatibility");
@@ -23,7 +23,7 @@ export function compatibilityConflicts(
   );
   const tags: string[] = [];
   const corrections: { field: Field; value: DraftSnapshot["values"][string] | null }[] = [];
-  for (const field of sections.flatMap((section) => [...section.fields, ...section.details])) {
+  for (const field of fields) {
     if (selectedEditions.length === 0) break;
     const value = form.value(field, values);
     const selected =

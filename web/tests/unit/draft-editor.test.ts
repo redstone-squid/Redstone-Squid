@@ -499,9 +499,12 @@ describe("DraftAttachments", () => {
     );
     render(DraftAttachments, props());
     const user = userEvent.setup();
-    await user.upload(screen.getByLabelText("Schematic"), new File(["s"], "door.schem"));
     await user.upload(
-      screen.getByLabelText("Images and videos"),
+      screen.getByLabelText("Schematic, images and videos"),
+      new File(["s"], "door.schem"),
+    );
+    await user.upload(
+      screen.getByLabelText("Schematic, images and videos"),
       new File(["v"], "door.mp4", { type: "video/mp4" }),
     );
     await user.click(await screen.findByRole("button", { name: /Try again/ }));
@@ -669,7 +672,7 @@ describe("draft fields", () => {
       proposals: { names: [], onchange: proposed },
     });
     await userEvent.type(screen.getByRole("combobox", { name: /Restrictions/ }), "Hand-wired");
-    await userEvent.click(await screen.findByText("Propose “Hand-wired”"));
+    await userEvent.click(await screen.findByText("Propose “Hand-wired” for staff review"));
     expect(onedit).toHaveBeenLastCalledWith(["seamless"], "now");
     expect(proposed).toHaveBeenLastCalledWith(["Hand-wired"]);
   });
@@ -999,7 +1002,7 @@ describe("DraftAttachments states", () => {
     await vi.waitFor(() => expect(primary).toBe("b"));
     const user = userEvent.setup({ applyAccept: false });
     await user.upload(
-      screen.getByLabelText("Images and videos"),
+      screen.getByLabelText("Schematic, images and videos"),
       new File(["more than ten bytes"], "big.png", { type: "image/png" }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent("within the size limit");

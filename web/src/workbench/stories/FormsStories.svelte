@@ -24,6 +24,8 @@
   import TextField from "@/ui/forms/TextField.svelte";
   import TimeField from "@/ui/forms/TimeField.svelte";
   import UnitField from "@/ui/forms/UnitField.svelte";
+  import ApproximateToggle from "@/ui/forms/ApproximateToggle.svelte";
+  import FieldTable from "@/ui/forms/FieldTable.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import { versionOptions } from "@/workbench/draft-fixture";
   import Story from "./Story.svelte";
@@ -106,6 +108,7 @@
     syncing = true;
     window.setTimeout(() => (syncing = false), 1200);
   }
+  let estimate = $state(true);
 </script>
 
 <Story name="TextField" source="forms/TextField" description={m.storyTextFieldDescription()}>
@@ -531,7 +534,54 @@
         error={m.storyEnterATime()}
       />
     </Variant>
+    <Variant label={m.storyApproximateToggle()}>
+      <UnitField
+        label={m.storyClosingTime()}
+        name="story-estimate"
+        unitName="story-estimate-unit"
+        units={delayUnits}
+        labels={{ unit: m.storyUnit() }}
+        value={12}
+      >
+        {#snippet leading()}
+          <ApproximateToggle
+            label={m.storyApproximate()}
+            pressed={estimate}
+            onchange={(next) => (estimate = next)}
+          />
+        {/snippet}
+      </UnitField>
+    </Variant>
   </Layout>
+</Story>
+
+<Story name="FieldTable" source="forms/FieldTable" description={m.storyFieldTableDescription()}>
+  <Variant label={m.storyTimings()}>
+    <FieldTable
+      label={m.storyTimings()}
+      columns={[
+        { id: "opening", label: m.storyOpening() },
+        { id: "closing", label: m.storyClosing() },
+      ]}
+      rows={[
+        { id: "time", label: m.storyTime(), cells: ["opening", "closing"] },
+        { id: "reset", label: m.storyReset(), cells: ["opening"] },
+      ]}
+    >
+      {#snippet cell(row, column)}
+        <UnitField
+          label={`${column} ${row}`}
+          labelVisibility="hidden"
+          width="full"
+          name={`story-${row}-${column}`}
+          unitName={`story-${row}-${column}-unit`}
+          units={delayUnits}
+          labels={{ unit: m.storyUnit() }}
+          value={null}
+        />
+      {/snippet}
+    </FieldTable>
+  </Variant>
 </Story>
 
 <Story name="CodeEntry" source="forms/CodeEntry" description={m.storyCodeEntryDescription()}>

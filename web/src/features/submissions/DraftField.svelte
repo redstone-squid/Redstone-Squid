@@ -2,7 +2,9 @@
   import { isEqual } from "es-toolkit";
   import { untrack } from "svelte";
   import * as m from "@/locales/messages.gen";
+  import ApproximateToggle from "@/ui/forms/ApproximateToggle.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";
+  import Switch from "@/ui/forms/Switch.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
   import Combobox from "@/ui/forms/Combobox.svelte";
   import TextareaField from "@/ui/forms/TextareaField.svelte";
@@ -31,14 +33,16 @@
    * through `onedit` (null clears the answer) once they parse and fit the field's bounds;
    * until then the typed text stays here and `onerror` reports why it is not saved.
    *
-   * Companion fields render inside this control: `approximate` as a checkbox under a
-   * measurement, and `proposals` as new names typed into a picker. `expansion` gives the
-   * door expansion control the measured opening and a way to review its facts, and `builds`
-   * lets a build field search the catalogue.
+   * Companion fields render inside this control: `approximate` as an "=" / "≈" toggle at the
+   * start of a measurement's box, and `proposals` as new names typed into a picker. `expansion` gives
+   * the door expansion control the measured opening and a way to review its facts; it stays
+   * behind a switch until the design scales. `builds` lets a build field search the catalogue.
+   * `tabled` is for a cell of a FieldTable, whose headers stand in for the label.
    */
   type Props = {
     form: DraftForm;
     field: DraftField;
+    tabled?: boolean;
     value: FieldValue;
     selectedEditions?: ("Java" | "Bedrock")[];
     /** The server's or the submit check's error; a local parse or bound error takes precedence. */
@@ -60,6 +64,7 @@
   let {
     form,
     field,
+    tabled = false,
     value,
     selectedEditions = [],
     error,
@@ -73,13 +78,15 @@
   }: Props = $props();
 
   let local = $state<string | null>(null);
+  // Expansion is rare, so its control waits behind a switch until it has an answer.
+  let scales = $state(untrack(() => value != null));
   const shown = $derived(local ?? error ?? undefined);
+  // A picker offers "Propose name" as the reader types, and a duration's units say what to
+  // type, so neither repeats it in a hint. Expansion's switch says what its hint would.
   const hint = $derived(
-    proposals
-      ? m.draftProposalsHint()
-      : field.control === "duration"
-        ? undefined
-        : (field.help_text ?? undefined),
+    proposals || ["duration", "door_expansion"].includes(field.control)
+      ? undefined
+      : (field.help_text ?? undefined),
   );
   // Most fields are optional, so the few required ones carry the mark.
   const detail = $derived(field.required ? m.draftRequired() : undefined);
@@ -228,17 +235,29 @@
     onedit={(next) => commit(next, "now")}
   />
 {:else if field.control === "door_expansion" && expansion}
-  <ExpansionField
-    label={field.label}
-    {hint}
-    error={shown}
+  <Switch
+    label={m.draftExpansionSwitch()}
     {disabled}
-    {value}
-    measured={expansion.measured}
-    review={expansion.review}
-    onedit={(next) => commit(next, "now")}
-    {onerror}
+    bind:checked={
+      () => scales,
+      (next) => {
+        scales = next;
+        if (!next) commit(null, "now");
+      }
+    }
   />
+  {#if scales}
+    <ExpansionField
+      label={field.label}
+      error={shown}
+      {disabled}
+      {value}
+      measured={expansion.measured}
+      review={expansion.review}
+      onedit={(next) => commit(next, "now")}
+      {onerror}
+    />
+  {/if}
 {:else if field.control === "boolean"}
   <CheckField
     label={field.label}
@@ -314,9 +333,12 @@
     name={field.id}
     unitName={`${field.id}-unit`}
     {units}
+    labelVisibility={tabled ? "hidden" : undefined}
+    width={tabled ? "full" : undefined}
     labels={{ unit: m.draftTimeUnit() }}
     {disabled}
     bind:value={() => ticks, (next) => ((ticks = next), timed(next))}
+    leading={approximate ? approximateToggle : undefined}
   />
 {:else if field.control === "credits"}
   <CreditsField
@@ -383,13 +405,17 @@
     {disabled}
     value={text}
     oninput={(event) => typed(event.currentTarget.value)}
+    leading={approximate ? approximateToggle : undefined}
   />
 {/if}
-{#if approximate}
-  <CheckField
-    label={m.draftApproximate()}
-    {disabled}
-    checked={approximate.checked}
-    onchange={(event) => approximate.onchange(event.currentTarget.checked)}
-  />
-{/if}
+
+{#snippet approximateToggle()}
+  {#if approximate}
+    <ApproximateToggle
+      label={m.draftApproximate()}
+      pressed={approximate.checked}
+      {disabled}
+      onchange={approximate.onchange}
+    />
+  {/if}
+{/snippet}

@@ -2,9 +2,10 @@
   import { draftPreviewRoute, draftRoute, myBuildsRoute } from "@/navigation/builds";
   import Eye from "@lucide/svelte/icons/eye";
   import Pencil from "@lucide/svelte/icons/pencil";
+  import Plus from "@lucide/svelte/icons/plus";
   import { isEqual } from "es-toolkit";
-  import { onMount, untrack, type Snippet } from "svelte";
-  import { SvelteMap } from "svelte/reactivity";
+  import { onMount, tick, untrack, type Snippet } from "svelte";
+  import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import { ApiError } from "@/api-client/api-error";
   import { BrowserApi, errorMessage } from "@/api-client/mutation";
   import { unwrap } from "@/api-client/api-error";
@@ -35,7 +36,6 @@
   import Link from "@/ui/content/Link.svelte";
   import BulletList from "@/ui/content/BulletList.svelte";
   import Text from "@/ui/content/Text.svelte";
-  import Disclosure from "@/ui/data/Disclosure.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import SaveStatus from "@/ui/feedback/SaveStatus.svelte";
@@ -43,6 +43,7 @@
   import type { SaveState } from "@/ui/feedback/save-state";
   import type { ComboboxOption } from "@/ui/forms/field";
   import CheckField from "@/ui/forms/CheckField.svelte";
+  import FieldTable from "@/ui/forms/FieldTable.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import { swapRegion } from "@/ui/lib/page-swap";
@@ -65,7 +66,10 @@
     fieldAnchor,
     readStrings,
     sectionAnchor,
+    MOVEMENTS,
+    timingTable,
     type DraftField as Field,
+    type TimingRow,
     type FieldValue,
     type OptionSets,
   } from "./draft-form";
@@ -172,22 +176,77 @@
   const readonly = $derived(!draft.viewer.can_edit || submitting);
   const values = $derived(snapshot.values);
   const visible = (field: Field) => form.visible(field, values);
-  // Companions render inside their owner's control, and details go under "More details".
+  // Companions render inside their owner's control.
+  const shownFields = $derived(
+    form.sections.flatMap((section) =>
+      section.fields.filter((field) => visible(field) && !form.companion(field)),
+    ),
+  );
+  /** Detail fields opened with their "Add" button, which stay open once answered or not. */
+  const revealed = new SvelteSet<string>();
+  // Durations go in a table. A detail field most submitters skip is an "Add" button until it
+  // has an answer or a problem, or the reader opens it.
   const sections = $derived(
     form.sections
       .map((section) => {
-        const fields = section.fields.filter((field) => visible(field) && !form.companion(field));
+        const { rows, rest } = timingTable(
+          section.fields.filter((field) => shownFields.includes(field)),
+        );
+        const open = (field: Field) => !field.detail || revealed.has(field.id) || noticed(field);
         return {
           ...section,
-          fields: fields.filter((field) => !field.detail),
-          details: fields.filter((field) => field.detail),
+          timings: rows,
+          fields: rest.filter(open),
+          more: rest.filter((field) => !open(field)),
         };
       })
-      .filter((section) => section.fields.length + section.details.length > 0),
+      .filter(
+        (section) => section.timings.length + section.fields.length + section.more.length > 0,
+      ),
   );
+  // Sharing the schematic is decided beside it, and patterns share the tags' card.
+  const publishing = $derived(
+    files ? sections.find((section) => section.id === "publishing") : undefined,
+  );
+  const cards = $derived.by(() => {
+    const patterns = sections.find((section) => section.id === "patterns");
+    const tags = sections.find((section) => section.id === "tags");
+    return sections.flatMap((section) => {
+      if (section === publishing || (section === patterns && tags)) return [];
+      if (section !== tags || !patterns) return [section];
+      return [
+        {
+          ...tags,
+          title: m.draftTagsTitle(),
+          fields: [...patterns.fields, ...tags.fields],
+          more: [...patterns.more, ...tags.more],
+        },
+      ];
+    });
+  });
+  const movementLabels = {
+    opening: m.draftTimingOpening,
+    closing: m.draftTimingClosing,
+    extension: m.draftTimingExtension,
+    retraction: m.draftTimingRetraction,
+  } satisfies Record<TimingRow["cells"][number]["movement"], () => string>;
+  const kindLabels = {
+    total: m.draftTimingTotal,
+    visible: m.draftTimingVisible,
+    reset: m.draftTimingReset,
+  } satisfies Record<TimingRow["kind"], () => string>;
+  /** Show a detail field its "Add" button stood for, and move focus into it. */
+  async function reveal(field: Field): Promise<void> {
+    revealed.add(field.id);
+    await tick();
+    document
+      .getElementById(fieldAnchor(field.id))
+      ?.querySelector<HTMLElement>("input, select, textarea, button")
+      ?.focus();
+  }
   const unresolved = draft.unresolved_fields ?? [];
   const { selectedEditions, compatibilityIssues, reportConflicts, corrections } = $derived(
-    compatibilityConflicts(form, values, sections, edit?.testedReleases),
+    compatibilityConflicts(form, values, shownFields, edit?.testedReleases),
   );
   const { blockers, fieldError } = $derived(
     validateDraft({
@@ -777,17 +836,18 @@
               {describe}
               onapply={applySuggestions}
             />
+            {#if publishing}
+              {@render fieldRows(publishing.fields)}
+              {@render addButtons(publishing.more)}
+            {/if}
           </Section>
         {/if}
-        {#each sections as section (section.id)}
+        {#each cards as section (section.id)}
           <Section id={sectionAnchor(section.id)} title={section.title} surface>
             <Layout pattern="stack">
+              {@render timingRows(section.timings)}
               {@render fieldRows(section.fields)}
-              {#if section.details.length > 0}
-                <Disclosure summary={m.draftMoreDetails()} open={section.details.some(noticed)}>
-                  <Layout pattern="stack">{@render fieldRows(section.details)}</Layout>
-                </Disclosure>
-              {/if}
+              {@render addButtons(section.more)}
             </Layout>
           </Section>
         {/each}
@@ -824,70 +884,110 @@
 {#snippet fieldRows(fields: Field[])}
   {#each rows(fields) as row (row[0]?.id)}
     <Layout pattern={row.length > 1 ? "cluster" : "stack"} align="start" gap="md">
-      {#each row as field (field.id)}
-        {@const conflict = snapshot.conflicts.get(field.id)}
-        <div id={fieldAnchor(field.id)} tabindex="-1" onfocusout={() => void sync.flush()}>
-          <Layout pattern="stack" gap="xs">
-            <DraftField
-              {form}
-              {field}
-              value={form.value(field, values)}
-              {selectedEditions}
-              error={fieldError(field)}
-              disabled={readonly}
-              onedit={(value, when) => editField(field, value, when)}
-              onerror={(message) => setLocalError(field, message)}
-              approximate={approximate(field)}
-              proposals={proposals(field)}
-              {expansion}
-              {builds}
-            />
-            {#if edit?.requested?.fields[field.id]}
-              <Notice tone="warning">{edit.requested.fields[field.id]}</Notice>
-            {/if}
-            {#if field.control === "compatibility" && compatibilityIssues.length > 0}
-              <Notice tone="warning">
-                <Layout pattern="stack" gap="xs">
-                  {#each compatibilityIssues as issue (issue)}<Text>{issue}</Text>{/each}
-                  {#if reportConflicts.length > 0 && edit}
-                    <Link href={`${edit.href.replace(/#.*$/, "")}#versions`} variant="standalone"
-                      >{m.draftCompatibilityReviewReports()}</Link
-                    >
-                  {/if}
-                  {#if corrections.length > 0}
-                    <div>
-                      <Button size="sm" disabled={readonly} onclick={removeConflictingTags}
-                        >{m.draftCompatibilityRemoveTags()}</Button
-                      >
-                    </div>
-                  {/if}
-                </Layout>
-              </Notice>
-            {/if}
-            {#if conflict}
-              <Notice tone="warning" title={m.draftConflictTitle()}>
-                <Text>
-                  {m.draftConflictTheirs({
-                    value: form.display(field, conflict.theirs) ?? m.draftEmpty(),
-                  })}
-                </Text>
-                {#snippet actions()}
-                  <Button size="sm" onclick={() => sync.resolve(field.id, "mine")}>
-                    {m.draftConflictMine()}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="quiet"
-                    onclick={() => sync.resolve(field.id, "theirs")}
-                  >
-                    {m.draftConflictUseTheirs()}
-                  </Button>
-                {/snippet}
-              </Notice>
-            {/if}
-          </Layout>
-        </div>
-      {/each}
+      {#each row as field (field.id)}{@render fieldCell(field)}{/each}
     </Layout>
   {/each}
+{/snippet}
+
+{#snippet timingRows(timings: TimingRow[])}
+  {#if timings.length > 0}
+    {@const movements = MOVEMENTS.filter((movement) =>
+      timings.some((row) => row.cells.some((cell) => cell.movement === movement)),
+    )}
+    <FieldTable
+      label={m.draftTimingsLabel()}
+      columns={movements.map((movement) => ({ id: movement, label: movementLabels[movement]() }))}
+      rows={timings.map((row) => ({
+        id: row.kind,
+        label: kindLabels[row.kind](),
+        cells: row.cells.map((cell) => cell.movement),
+      }))}
+    >
+      {#snippet cell(kind, movement)}
+        {@const found = timings
+          .find((row) => row.kind === kind)
+          ?.cells.find((item) => item.movement === movement)}
+        {#if found}{@render fieldCell(found.field, true)}{/if}
+      {/snippet}
+    </FieldTable>
+  {/if}
+{/snippet}
+
+<!-- Fields most submitters skip, each one button until the reader wants it. -->
+{#snippet addButtons(fields: Field[])}
+  {#if fields.length > 0}
+    <Layout pattern="cluster" gap="sm">
+      {#each fields as field (field.id)}
+        <Button
+          size="sm"
+          variant="quiet"
+          icon={Plus}
+          disabled={readonly}
+          onclick={() => void reveal(field)}>{field.label}</Button
+        >
+      {/each}
+    </Layout>
+  {/if}
+{/snippet}
+
+{#snippet fieldCell(field: Field, tabled = false)}
+  {@const conflict = snapshot.conflicts.get(field.id)}
+  <div id={fieldAnchor(field.id)} tabindex="-1" onfocusout={() => void sync.flush()}>
+    <Layout pattern="stack" gap="xs">
+      <DraftField
+        {form}
+        {field}
+        {tabled}
+        value={form.value(field, values)}
+        {selectedEditions}
+        error={fieldError(field)}
+        disabled={readonly}
+        onedit={(value, when) => editField(field, value, when)}
+        onerror={(message) => setLocalError(field, message)}
+        approximate={approximate(field)}
+        proposals={proposals(field)}
+        {expansion}
+        {builds}
+      />
+      {#if edit?.requested?.fields[field.id]}
+        <Notice tone="warning">{edit.requested.fields[field.id]}</Notice>
+      {/if}
+      {#if field.control === "compatibility" && compatibilityIssues.length > 0}
+        <Notice tone="warning">
+          <Layout pattern="stack" gap="xs">
+            {#each compatibilityIssues as issue (issue)}<Text>{issue}</Text>{/each}
+            {#if reportConflicts.length > 0 && edit}
+              <Link href={`${edit.href.replace(/#.*$/, "")}#versions`} variant="standalone"
+                >{m.draftCompatibilityReviewReports()}</Link
+              >
+            {/if}
+            {#if corrections.length > 0}
+              <div>
+                <Button size="sm" disabled={readonly} onclick={removeConflictingTags}
+                  >{m.draftCompatibilityRemoveTags()}</Button
+                >
+              </div>
+            {/if}
+          </Layout>
+        </Notice>
+      {/if}
+      {#if conflict}
+        <Notice tone="warning" title={m.draftConflictTitle()}>
+          <Text>
+            {m.draftConflictTheirs({
+              value: form.display(field, conflict.theirs) ?? m.draftEmpty(),
+            })}
+          </Text>
+          {#snippet actions()}
+            <Button size="sm" onclick={() => sync.resolve(field.id, "mine")}>
+              {m.draftConflictMine()}
+            </Button>
+            <Button size="sm" variant="quiet" onclick={() => sync.resolve(field.id, "theirs")}>
+              {m.draftConflictUseTheirs()}
+            </Button>
+          {/snippet}
+        </Notice>
+      {/if}
+    </Layout>
+  </div>
 {/snippet}

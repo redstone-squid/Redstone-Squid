@@ -34,8 +34,9 @@
   import MediaUploader from "@/ui/patterns/MediaUploader.svelte";
 
   /**
-   * A draft's schematic and its images and videos. Files upload as soon as they are chosen,
-   * and the lists refresh while the server processes them. Removing waits a few seconds so it
+   * A draft's schematic and its images and videos, dropped in one place and told apart by
+   * type. Files upload as soon as they are chosen, and the list refreshes while the server
+   * processes them; until the server has a thumbnail, an image shows the chosen file. Removing waits a few seconds so it
    * can be undone. Once the main schematic is read, its measurements are offered for the
    * form's fields through `describe` and `onapply`. Each upload first calls `save`, which an
    * unsaved draft needs to exist before it can hold files.
@@ -74,6 +75,8 @@
   >();
   /** Removals waiting out their undo window. */
   const removing = new SvelteMap<string, ReturnType<typeof setTimeout>>();
+  /** Object URLs of images chosen here, shown until the server's thumbnail exists. */
+  const previews = new SvelteMap<string, string>();
   const UNDO_MS = 6000;
   const POLL_MS = 3000;
 
@@ -104,10 +107,15 @@
               status: item.status,
               error: item.error,
               removable: item.status === "failed",
+              thumb: localThumb(id),
             },
           ]
         : [],
     );
+  const localThumb = (id: string) => {
+    const src = previews.get(id);
+    return src === undefined ? undefined : { src };
+  };
   const listed = (id: string) =>
     schematics.some((item) => item.id === id) || media.media.some((item) => item.id === id);
 
@@ -141,11 +149,13 @@
               ? m.draftVideoName({ n: index + 1 })
               : m.draftImageName({ n: index + 1 })),
           status: live(MEDIA_STATUS[item.status], item.id),
-          thumb: preview && {
-            src: baseUrl === "" ? preview.url : new URL(preview.url, baseUrl).href,
-            width: preview.width,
-            height: preview.height,
-          },
+          thumb: preview
+            ? {
+                src: baseUrl === "" ? preview.url : new URL(preview.url, baseUrl).href,
+                width: preview.width,
+                height: preview.height,
+              }
+            : localThumb(item.id),
           error: item.status === "dead" ? m.draftMediaUnreadable() : undefined,
         };
       }),
@@ -229,7 +239,10 @@
     return () => controller.abort();
   });
 
-  onMount(() => () => removing.forEach((timer) => clearTimeout(timer)));
+  onMount(() => () => {
+    removing.forEach((timer) => clearTimeout(timer));
+    previews.forEach((url) => URL.revokeObjectURL(url));
+  });
 
   async function upload(id: string): Promise<void> {
     const item = local.get(id);
@@ -268,11 +281,25 @@
     }
   }
 
-  function choose(schematic: boolean, files: File[], rejected: File[]): void {
+  const SCHEMATIC_TYPES = ".litematic,.schem,.schematic,.nbt,.mcstructure";
+  const isSchematic = (file: File) =>
+    SCHEMATIC_TYPES.split(",").some((extension) => file.name.toLowerCase().endsWith(extension));
+
+  function choose(files: File[], rejected: File[]): void {
+    const tooLarge = files.filter(
+      (file) => !isSchematic(file) && file.size > media.limits.max_upload_bytes,
+    );
     error =
-      rejected.length > 0 ? (schematic ? m.draftSchematicRejected() : m.draftMediaRejected()) : "";
+      rejected.length + tooLarge.length > 0
+        ? [...rejected, ...tooLarge].some(isSchematic)
+          ? m.draftSchematicRejected()
+          : m.draftMediaRejected()
+        : "";
     for (const file of files) {
+      if (tooLarge.includes(file)) continue;
       const id = crypto.randomUUID();
+      const schematic = isSchematic(file);
+      if (file.type.startsWith("image/")) previews.set(id, URL.createObjectURL(file));
       local.set(id, { file, schematic, status: "queued" });
       void upload(id);
     }
@@ -361,19 +388,24 @@
 <Layout pattern="stack" gap="lg">
   {#if error}<Notice tone="danger" role="alert">{error}</Notice>{/if}
   <MediaUploader
-    label={m.draftSchematic()}
-    hint={m.draftSchematicHint()}
-    accept=".litematic,.schem,.schematic,.nbt,.mcstructure"
-    multiple={false}
+    label={m.draftFiles()}
+    limitsLabel={m.draftMediaLimits({
+      images: media.limits.max_images,
+      videos: media.limits.max_videos,
+      megabytes: megabytes(media.limits.max_upload_bytes),
+    })}
+    accept={`${SCHEMATIC_TYPES},image/*,video/*`}
     disabled={!editable}
-    items={schematicItems}
+    items={[...schematicItems, ...mediaItems]}
     {labels}
-    onFiles={(files, rejected) => choose(true, files, rejected)}
+    onFiles={choose}
     onRetry={(id) => void upload(id)}
     onRemove={remove}
     onUndoRemove={undo}
     onSetPrimary={schematicItems.filter((item) => item.status === "ready").length > 1
-      ? (id) => void makePrimary(id)
+      ? (id) => {
+          if (schematicItems.some((item) => item.id === id)) void makePrimary(id);
+        }
       : undefined}
   />
   {#if offered.length > 0}
@@ -395,23 +427,6 @@
       </ul>
     </Notice>
   {/if}
-  <MediaUploader
-    label={m.draftMedia()}
-    limitsLabel={m.draftMediaLimits({
-      images: media.limits.max_images,
-      videos: media.limits.max_videos,
-      megabytes: megabytes(media.limits.max_upload_bytes),
-    })}
-    accept="image/*,video/*"
-    maxBytes={media.limits.max_upload_bytes}
-    disabled={!editable}
-    items={mediaItems}
-    {labels}
-    onFiles={(files, rejected) => choose(false, files, rejected)}
-    onRetry={(id) => void upload(id)}
-    onRemove={remove}
-    onUndoRemove={undo}
-  />
 </Layout>
 
 {#snippet applyAll()}

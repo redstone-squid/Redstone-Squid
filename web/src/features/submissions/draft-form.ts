@@ -350,6 +350,46 @@ const roleLabel = (role: string) =>
     : role;
 
 /** The element id of a field's control, which error summaries and the section nav link to. */
+/** A row of the timings table: one kind of timing, such as reset, for each movement. */
+export type TimingRow = {
+  kind: (typeof TIMING_KINDS)[number];
+  cells: { movement: (typeof MOVEMENTS)[number]; field: DraftField }[];
+};
+const TIMING_KINDS = ["total", "visible", "reset"] as const;
+export const MOVEMENTS = ["opening", "closing", "extension", "retraction"] as const;
+// Timing field IDs name the kind and the movement: visible_opening_time, opening_reset_time.
+const TIMING_ID = /^(visible_)?(opening|closing|extension|retraction)(_reset)?_time$/;
+
+/**
+ * Lay a section's durations out as a table, a row per kind of timing with the movements, such
+ * as opening and closing, side by side. Returns the fields that don't fit it too.
+ */
+export function timingTable(fields: DraftField[]): { rows: TimingRow[]; rest: DraftField[] } {
+  const rows = new Map<TimingRow["kind"], TimingRow>();
+  const rest: DraftField[] = [];
+  for (const field of fields) {
+    const match = field.control === "duration" ? TIMING_ID.exec(field.id) : null;
+    const movement = MOVEMENTS.find((item) => item === match?.[2]);
+    if (match === null || movement === undefined) {
+      rest.push(field);
+      continue;
+    }
+    const kind = match[1] !== undefined ? "visible" : match[3] !== undefined ? "reset" : "total";
+    const row = rows.get(kind) ?? { kind, cells: [] };
+    row.cells.push({ movement, field });
+    rows.set(kind, row);
+  }
+  for (const row of rows.values())
+    row.cells.sort((a, b) => MOVEMENTS.indexOf(a.movement) - MOVEMENTS.indexOf(b.movement));
+  return {
+    rows: rows
+      .values()
+      .toArray()
+      .toSorted((a, b) => TIMING_KINDS.indexOf(a.kind) - TIMING_KINDS.indexOf(b.kind)),
+    rest,
+  };
+}
+
 export const fieldAnchor = (fieldId: string) => `field-${fieldId}`;
 export const sectionAnchor = (sectionId: string) => `section-${sectionId}`;
 export const FILES_ANCHOR = "draft-files";

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { cn } from "@/ui/cn";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import type { Snippet } from "svelte";
   import type { FieldMessages } from "@/ui/forms/field";
   import FieldFrame from "./FieldFrame.svelte";
   import { boxClass, boxInputClass } from "./styles";
@@ -15,15 +16,16 @@
    * game ticks. The other units' equivalents show under the hint, such as "= 1.25 s".
    *
    * The form submits the typed number as `name` and the unit id as `unitName`, so a form
-   * without JavaScript reads both.
+   * without JavaScript reads both. `leading` starts the box, such as an ApproximateToggle.
    */
-  type Props = Omit<FieldMessages, "labelVisibility"> & {
+  type Props = FieldMessages & {
     name: string;
     unitName: string;
     units: Unit[];
     value?: number | null;
     unit?: string;
     labels: { unit: string };
+    leading?: Snippet;
     required?: boolean;
     disabled?: boolean;
     class?: string;
@@ -35,6 +37,7 @@
     value = $bindable(null),
     unit = $bindable(units[0]?.id),
     labels,
+    leading,
     required,
     disabled,
     width = "md",
@@ -88,6 +91,7 @@
 >
   {#snippet children(attributes)}
     <div class={boxClass} data-disabled={disabled === true ? "" : undefined}>
+      {@render leading?.()}
       <input
         {...attributes}
         {name}
