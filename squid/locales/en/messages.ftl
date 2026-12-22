@@ -6508,3 +6508,5 @@ widgets-multi-choice-too-many =
     }
 
 widgets-multi-choice-unavailable = One or more selected options are no longer available.
+moderation-notes = Inference notes
+moderation-web = Review on web

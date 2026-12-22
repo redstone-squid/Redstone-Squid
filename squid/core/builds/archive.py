@@ -14,7 +14,7 @@ def preview_type(filename: str) -> str | None:
     return kind if kind in IMAGE_CONTENT_TYPES | VIDEO_CONTENT_TYPES else None
 
 
-def retained_bytes(identity: str, filename: str) -> bytes:
+def retained_bytes(identity: str, filename: str, *, limit: int = 100_000_000) -> bytes:
     """Read the verified archived original, addressed only by source UUID."""
     root = attachment_review_archive_root()
     key = str(UUID(identity))
@@ -24,8 +24,8 @@ def retained_bytes(identity: str, filename: str) -> bytes:
             if entry["source_id"] != key or not entry.get("retained") or entry["filename"] != filename:
                 continue
             path = root / "retained-files" / key
-            if entry["byte_size"] > 100_000_000:
-                msg = "Archived original exceeds the 100 MB review limit"
+            if entry["byte_size"] > min(limit, 100_000_000):
+                msg = "Archived original exceeds the preview limit"
                 raise ValueError(msg)
             if path.stat().st_size != entry["byte_size"]:
                 msg = "Archived original size does not match the manifest"

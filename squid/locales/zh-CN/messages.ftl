@@ -3180,3 +3180,5 @@ notifications-records-updated = 纪录有更新
 notifications-records-retired = 已无符合条件的作品
 notifications-record-held-by = 由 { $holder } 保持
 notifications-view-on-site = 在网站上查看
+moderation-notes = 推断备注
+moderation-web = 在网站审核

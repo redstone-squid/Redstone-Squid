@@ -14,7 +14,7 @@ from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.catalogue.report_inbox import ReportInboxScreen
 from squid.bot.frame import ScreenFrame
 from squid.bot.routes import AppContent, AppRequest, AppRoutes
-from squid.bot.submission.ui.attachment_review import review_attachments
+from squid.bot.submission.ui.attachment_review import original_preview, review_attachments
 from squid.bot.submission.ui.controls import edit_build
 from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
 from squid.bot.ui import tr, truncate_display_text
@@ -37,6 +37,7 @@ type Node = ui.LayoutNode[ComponentsV2Target, AppRequest]
 QUEUES = {
     Queue.PENDING: tr(t"moderation-pending = Pending builds"),
     Queue.INCOMPLETE: tr(t"moderation-incomplete = Incomplete builds"),
+    Queue.NOTES: tr(t"moderation-notes = Inference notes"),
     Queue.MEDIA: tr(t"moderation-media = Media issues"),
     Queue.CONFLICT: tr(t"moderation-conflict = Conflicting measurements"),
     Queue.DUPLICATE: tr(t"moderation-duplicate = Possible duplicates"),
@@ -59,7 +60,9 @@ def issues(item: ReviewItem) -> Text:
         notes.append(tr(t"moderation-mirror = Image mirror failed"))
     if build.extra_info.get("attachment_failures"):
         notes.append(tr(t"moderation-attachments = Failed attachments"))
-    if build.ai_generated:
+    if review_notes := build.extra_info.get("inference_review_notes"):
+        notes.append(Text(t"{truncate_display_text(review_notes[0], 150)}"))
+    elif build.ai_generated:
         notes.append(tr(t"moderation-verify = Verify inferred details"))
     if item.matches:
         ids = ", ".join(f"#{key}" for key in item.matches[:4])
@@ -75,10 +78,18 @@ class _QueueSource(ui.sources.OffsetSource[ReviewItem]):
     def __init__(self, moderation: BuildModeration, category: Queue) -> None:
         self._moderation = moderation
         self._category = category
+        self.previews: dict[int, ui.assets.Asset] = {}
 
     @override
     async def read(self, offset: int, limit: int) -> ui.sources.Slice[ReviewItem]:
         inbox = await self._moderation.inbox(self._category, offset)
+        if self._category == Queue.MEDIA:
+            previews = {}
+            for item in inbox.items:
+                failures = item.build.extra_info.get("attachment_failures", [])
+                if failures and (asset := await original_preview(failures[0], limit=2 * 1024 * 1024)):
+                    previews[item.build.id] = asset
+            self.previews = previews
         return ui.sources.Slice(inbox.items, inbox.total)
 
 
@@ -87,11 +98,13 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
 
     policy = ResponseSpec(audience="personal", timeout=900)
 
-    def __init__(self, moderation: BuildModeration, first: Inbox, grants: Grants):
+    def __init__(self, moderation: BuildModeration, first: Inbox, grants: Grants, site: str | None = None):
+        self.site = site
         self.grants = grants
+        self.media = _QueueSource(moderation, Queue.MEDIA)
         self.queues = {
             queue: widgets.BrowseSession[ReviewItem](
-                _QueueSource(moderation, queue),
+                self.media if queue == Queue.MEDIA else _QueueSource(moderation, queue),
                 identity=lambda item: str(item.build.id),
                 pagination=ui.pages.auto(size=PAGE_SIZE),
                 initial=ui.sources.Batch(
@@ -121,7 +134,7 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
         category = Queue.PENDING if BUILD_SUBMISSION_VIEW_PENDING in grants else Queue.INCOMPLETE
         actor = await request.client.actors.resolve(request)
         moderation = request.client.application_for(actor).build_moderation
-        return cls(moderation, await moderation.inbox(category), grants)
+        return cls(moderation, await moderation.inbox(category), grants, request.client.notification_site_url)
 
     async def _refresh(self, _event: PressEvent[RedstoneSquid]) -> None:
         self.queues[Queue(self.tabs.machine_state.selected)].refresh()
@@ -147,9 +160,11 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
         if subtitle:
             label += "\n" + truncate_display_text(subtitle.resolve(), 165)
         can_edit = BUILD_SUBMISSION_EDIT in self.grants and queue != Queue.DUPLICATE
+        preview = self.media.previews.get(key) if queue == Queue.MEDIA else None
         return (
             ui.paragraph(f"#{key} · {label}"),
             ui.note(issues(item)),
+            *((ui.media(preview, key=f"preview-{key}"),) if preview else ()),
             ui.action_row(
                 ui.routed_action(
                     tr(t"moderation-open = Review") if queue == Queue.PENDING else tr(t"moderation-view = Open build"),
@@ -159,6 +174,14 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
                 can_edit
                 and ui.routed_action(
                     tr(t"moderation-edit = Edit"), edit_build.custom_id(build_id=key), key=f"edit-{key}"
+                ),
+                can_edit
+                and self.site is not None
+                and (queue in {Queue.NOTES, Queue.CONFLICT} or bool(build.extra_info.get("attachment_failures")))
+                and ui.link(
+                    tr(t"moderation-web = Review on web"),
+                    f"{self.site}/review?tab=issues&build={key}",
+                    key=f"web-{key}",
                 ),
                 can_edit
                 and bool(build.extra_info.get("attachment_failures"))

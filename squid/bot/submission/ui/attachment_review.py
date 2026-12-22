@@ -19,6 +19,7 @@ from squid.bot.utils.permissions import allows
 from squid.config import attachment_review_archive_root
 from squid.core.builds.archive import preview_type, retained_bytes
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.models import AttachmentFailureInfo
 from squid.core.builds.models import Build
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT
 from squid_ui.ext.discord import PressEvent, Request, ResponseSpec, Screen, ScreenNode
@@ -45,6 +46,17 @@ def warn_if_attachment_archive_unavailable() -> None:
             root,
             error,
         )
+
+
+async def original_preview(item: AttachmentFailureInfo, *, limit: int) -> ui.assets.Asset | None:
+    filename = item["filename"]
+    if not (kind := preview_type(filename)):
+        return None
+    try:
+        data = await asyncio.to_thread(retained_bytes, item["attachment_id"], filename, limit=limit)
+    except OSError, ValueError, KeyError, TypeError:
+        return None
+    return ui.file(data, filename=f"{item['attachment_id']}.{filename.rsplit('.', 1)[-1]}", media_type=kind)
 
 
 class AttachmentReview(Screen[None]):
@@ -75,15 +87,7 @@ class AttachmentReview(Screen[None]):
         if not failures:
             return
         item = failures[self.index]
-        filename = item["filename"]
-        if not (kind := preview_type(filename)):
-            return
-        try:
-            data = await asyncio.to_thread(retained_bytes, item["attachment_id"], filename)
-        except OSError, ValueError, KeyError, TypeError:
-            return
-        if len(data) <= 10 * 1024 * 1024:
-            self.preview = ui.file(data, filename=filename, media_type=kind)
+        self.preview = await original_preview(item, limit=10 * 1024 * 1024)
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
