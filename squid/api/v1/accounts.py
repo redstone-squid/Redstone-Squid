@@ -86,6 +86,7 @@ from squid.core.accounts.errors import AccountIdentityNotFoundError, AccountNotF
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import BuildListFilters
 from squid.core.catalogue.application import CreatorStats
+from squid.core.collections.saved_filters import SavedFilterCreate, SavedFilterDetail, SavedFilterUpdate
 from squid.core.collections.service import CollectionSummary
 from squid.core.edits.domain import EditCommand, EditValues, Revision
 from squid.core.errors import AuthenticationError
@@ -922,6 +923,81 @@ async def matching_favourites(
     return await application.favourites.matching(build_ids)
 
 
+@get(
+    "/me/saved-filters",
+    operation_id="account_list_saved_filters",
+    status_code=200,
+    security=[WEB],
+    opt=contract(cli=browser_only()),
+    responses=responses(401, 403, 503),
+    guards=[requires(ACCOUNT_SELF_READ)],
+)
+async def list_saved_filters(application: Application, caller: CurrentCaller) -> tuple[SavedFilterDetail, ...]:
+    """List the caller's saved filters for the builds and records listings, by name."""
+    return await application.saved_filters.list()
+
+
+@post(
+    "/me/saved-filters",
+    operation_id="account_save_filter",
+    status_code=201,
+    security=[WEB_WRITE],
+    opt=contract(cli=browser_only()),
+    responses=responses(401, 403, 409, 422, 503),
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+)
+async def save_filter(
+    application: Application,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+    data: JSONBody[SavedFilterCreate],
+) -> SavedFilterDetail:
+    """Save a filter, replacing the listing's filter of the same name. A new default replaces the old one."""
+    return await application.saved_filters.save(data)
+
+
+@put(
+    "/me/saved-filters/{filter_id:uuid}",
+    operation_id="account_update_saved_filter",
+    status_code=200,
+    security=[WEB_WRITE],
+    opt=contract(cli=browser_only()),
+    responses=responses(401, 403, 404, 409, 422, 503),
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+)
+async def update_saved_filter(
+    application: Application,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+    filter_id: FromPath[UUID],
+    data: JSONBody[SavedFilterUpdate],
+) -> SavedFilterDetail:
+    """Rename a saved filter and choose whether it opens its listing."""
+    return await application.saved_filters.update(filter_id, data)
+
+
+@delete(
+    "/me/saved-filters/{filter_id:uuid}",
+    operation_id="account_remove_saved_filter",
+    status_code=204,
+    security=[WEB_WRITE],
+    opt=contract(cli=browser_only()),
+    responses=responses(401, 403, 422, 503),
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+)
+async def remove_saved_filter(
+    application: Application,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+    filter_id: FromPath[UUID],
+) -> None:
+    """Delete a saved filter."""
+    await application.saved_filters.remove(filter_id)
+
+
 router = Router(
     opt={"x-squid-private-response": True},
     dependencies={
@@ -935,6 +1011,10 @@ router = Router(
         remove_favourite,
         list_favourites,
         matching_favourites,
+        list_saved_filters,
+        save_filter,
+        update_saved_filter,
+        remove_saved_filter,
         credited_builds,
         public_collections,
         get_me,

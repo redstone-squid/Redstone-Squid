@@ -6472,6 +6472,45 @@ COMMENT ON TABLE public.runtime_settings IS 'Singleton containing global default
 
 
 --
+-- Name: saved_filters; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.saved_filters (
+    id uuid NOT NULL,
+    account_id integer NOT NULL,
+    listing character varying(7) NOT NULL,
+    name text NOT NULL,
+    query text NOT NULL,
+    is_default boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT saved_filters_listing_check CHECK (((listing)::text = ANY ((ARRAY['builds'::character varying, 'records'::character varying])::text[]))),
+    CONSTRAINT saved_filters_name_length CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 80))),
+    CONSTRAINT saved_filters_query_length CHECK ((length(query) <= 4000))
+);
+
+
+--
+-- Name: TABLE saved_filters; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.saved_filters IS 'A named filter an account keeps for one of the website''s listings.';
+
+
+--
+-- Name: COLUMN saved_filters.query; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.saved_filters.query IS 'The listing page''s URL query. The website drops fields it no longer knows when opening it.';
+
+
+--
+-- Name: COLUMN saved_filters.is_default; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.saved_filters.is_default IS 'Whether the website''s link to the listing opens this filter.';
+
+
+--
 -- Name: schematic_files; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -9634,6 +9673,22 @@ ALTER TABLE ONLY public.runtime_settings
 
 
 --
+-- Name: saved_filters saved_filters_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saved_filters
+    ADD CONSTRAINT saved_filters_name_key UNIQUE (account_id, listing, name);
+
+
+--
+-- Name: saved_filters saved_filters_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saved_filters
+    ADD CONSTRAINT saved_filters_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: schematic_files schematic_files_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -11257,6 +11312,13 @@ CREATE INDEX record_timeline_publications_title_time_idx ON public.record_timeli
 --
 
 CREATE INDEX record_timeline_published_outcomes_outcome_idx ON public.record_timeline_published_outcomes USING btree (outcome_id);
+
+
+--
+-- Name: saved_filters_default_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX saved_filters_default_key ON public.saved_filters USING btree (account_id, listing) WHERE is_default;
 
 
 --
@@ -13826,6 +13888,14 @@ ALTER TABLE ONLY public.retained_media_previews
 
 ALTER TABLE ONLY public.runtime_setting_changes
     ADD CONSTRAINT runtime_setting_changes_actor_account_id_fkey FOREIGN KEY (actor_account_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
+
+
+--
+-- Name: saved_filters saved_filters_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saved_filters
+    ADD CONSTRAINT saved_filters_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
 
 
 --

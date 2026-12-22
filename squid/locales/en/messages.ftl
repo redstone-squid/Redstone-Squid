@@ -5006,6 +5006,10 @@ runtime-settings-schema =
 
 runtime-settings-unknown = Unknown runtime setting. Run runtime-settings to list available names.
 
+saved-filter-limit = You can have up to 50 saved filters.
+
+saved-filter-name-taken = You already have a saved filter with this name.
+
 schematic-block-count-disclaimer = Read by { $analyzer }. Block count is not the Door Rules cumulative volume.
 
 schematic-build-measured-size =

@@ -134,6 +134,25 @@ async def merge_accounts(session: AsyncSession, context: AccountMergeContext) ->
         """),
         context.parameters,
     )
+    # The survivor's filter wins a shared name, and its default stays the default.
+    await session.execute(
+        text("""
+            DELETE FROM saved_filters AS absorbed USING saved_filters AS kept
+            WHERE absorbed.account_id = :absorbed AND kept.account_id = :survivor
+                AND kept.listing = absorbed.listing AND kept.name = absorbed.name
+        """),
+        context.parameters,
+    )
+    await session.execute(
+        text("""
+            UPDATE saved_filters AS moved SET account_id = :survivor, is_default = is_default AND NOT EXISTS (
+                SELECT FROM saved_filters AS kept
+                WHERE kept.account_id = :survivor AND kept.listing = moved.listing AND kept.is_default
+            )
+            WHERE account_id = :absorbed
+        """),
+        context.parameters,
+    )
     await merge_submissions(session, context)
     await move_account_references(session, IDENTITY_PROFILE_REFERENCES, context)
     await _merge_creator_credit(session, context)

@@ -3190,3 +3190,6 @@ draft-editor-choose-field = 选择{ $label }…
 draft-editor-kept = 已自动保存。
 draft-editor-section-empty = *空*
 draft-preview-records = 纪录详情
+
+saved-filter-limit = 最多可以保存 50 个筛选条件。
+saved-filter-name-taken = 你已经有一个同名的筛选条件。

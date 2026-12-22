@@ -21,6 +21,7 @@ from squid.core.builds.domain import BuildCategory
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.baseline import BaselineRestriction, baseline_search_option
+from squid.core.collections.saved_filters import SavedFilterDetail
 from squid.core.conversations.domain import ConversationTimeline
 from squid.core.conversations.reasons import REASONS, ReasonUse
 from squid.core.errors import NotFoundError
@@ -54,6 +55,8 @@ class SessionSnapshot:
     """When this browser signed in; irreversible changes need it within ten minutes. Null without a browser session."""
 
     title_baseline: BaselineRestriction | None = None
+    default_filters: tuple[SavedFilterDetail, ...] = ()
+    """The saved filter that opens each listing, for the listings that have one."""
 
 
 class ReasonOption(BaseModel):
@@ -185,7 +188,10 @@ class BrowserViews:
         user, counts, permissions = await self.application.viewer_queries.session()
         queues = await pending_counts(self.application, self.caller.context().effective)
         counts = replace(counts, review_queue=sum(queues.values()) if queues else None, review_queues=queues or None)
-        return SessionSnapshot(user, permissions, counts, self.caller.browser_signed_in_at, baseline_search_option())
+        defaults = tuple(saved for saved in await self.application.saved_filters.list() if saved.is_default)
+        return SessionSnapshot(
+            user, permissions, counts, self.caller.browser_signed_in_at, baseline_search_option(), defaults
+        )
 
     async def build(self, build: Build, request: Request) -> BuildDetail:
         """Assemble a build page; the caller must already have checked that the viewer can see `build`."""

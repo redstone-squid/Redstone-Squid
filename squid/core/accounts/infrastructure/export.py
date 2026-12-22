@@ -51,6 +51,19 @@ SECTIONS = (
         "SELECT build_id, created_at FROM build_favourites WHERE account_id = :account ORDER BY created_at DESC, build_id DESC",
     ),
     Section(
+        "saved_filters",
+        {
+            "id": "string",
+            "listing": "string",
+            "name": "string",
+            "query": "string",
+            "is_default": "boolean",
+            "created_at": "timestamp",
+        },
+        "SELECT id::text AS id, listing, name, query, is_default, created_at FROM saved_filters "
+        "WHERE account_id = :account ORDER BY listing, name",
+    ),
+    Section(
         "collections",
         {
             "id": "id",

@@ -74,6 +74,7 @@ from squid.core.catalogue.domain.baseline import BaselinePreferences
 from squid.core.catalogue_exports import CatalogueExports
 from squid.core.cli_auth import CliAuthorizationService, CliSecretCodec
 from squid.core.collections.favourites import FavouriteService
+from squid.core.collections.saved_filters import SavedFilterService
 from squid.core.collections.service import CollectionService
 from squid.core.community.application import WelcomeRelayService
 from squid.core.community.domain import WelcomeRelayPolicy
@@ -869,6 +870,7 @@ def create_api_applications(
         submissions = services.submissions
         return ApiApplication(
             favourites=FavouriteService(services.uow_factory, services.build_queries, actor=context.effective),
+            saved_filters=SavedFilterService(services.uow_factory, actor=context.effective),
             collections=CollectionService(services.uow_factory, actor=context.effective),
             catalogue_reports=services.catalogue_reports,
             catalogue_exports=CatalogueExports(

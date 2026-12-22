@@ -1,7 +1,7 @@
 from enum import StrEnum
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, Text, UniqueConstraint, desc
+from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, Text, UniqueConstraint, desc, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from squid.core.persistence.base import Base
@@ -75,3 +75,37 @@ class BuildFavourite(CreatedAtMixin, Base, kw_only=True):
 
     account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True)
     build_id: Mapped[int] = mapped_column(ForeignKey("builds.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
+class CatalogueListing(StrEnum):
+    BUILDS = "builds"
+    RECORDS = "records"
+
+
+class SavedFilter(CreatedAtMixin, Base, kw_only=True):
+    """A named filter an account keeps for one of the website's listings."""
+
+    __tablename__ = "saved_filters"
+    __table_args__ = (
+        CheckConstraint("length(btrim(name)) BETWEEN 1 AND 80", name="saved_filters_name_length"),
+        CheckConstraint("length(query) <= 4000", name="saved_filters_query_length"),
+        UniqueConstraint("account_id", "listing", "name", name="saved_filters_name_key"),
+        Index("saved_filters_default_key", "account_id", "listing", unique=True, postgresql_where=text("is_default")),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default_factory=uuid4)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
+    listing: Mapped[CatalogueListing] = mapped_column(
+        Enum(
+            CatalogueListing,
+            values_callable=lambda members: [member.value for member in members],
+            native_enum=False,
+            create_constraint=True,
+            name="saved_filters_listing_check",
+        )
+    )
+    name: Mapped[str] = mapped_column(Text)
+    query: Mapped[str] = mapped_column(Text)
+    """The listing page's URL query. The website drops fields it no longer knows when opening it."""
+    is_default: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    """Whether the website's link to the listing opens this filter."""

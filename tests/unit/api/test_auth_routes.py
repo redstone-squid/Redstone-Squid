@@ -198,6 +198,7 @@ def test_expired_session_returns_anonymous_snapshot(login: BrowserLogin) -> None
         },
         "signed_in_at": None,
         "title_baseline": None,
+        "default_filters": [],
     }
 
 
