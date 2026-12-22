@@ -25,6 +25,7 @@ from squid_ui.planning.errors import (
     CompositionSearchExhaustedError,
     CompositionUnsupportedError,
 )
+from squid_ui.planning.explain import Explanation, explain
 from squid_ui.planning.planner import plan
 from squid_ui.planning.request import (
     DEFAULT_SEARCH_BUDGET,
@@ -58,6 +59,7 @@ __all__ = [
     "CompositionSearchExhaustedError",
     "CompositionUnsupportedError",
     "ExactPlanCache",
+    "Explanation",
     "FixedComposition",
     "MessageSpread",
     "OccurrenceId",
@@ -81,6 +83,7 @@ __all__ = [
     "SearchDiagnostics",
     "Target",
     "TargetDialect",
+    "explain",
     "plan",
     "plan_spread",
     "resolve_page_position",

@@ -54,13 +54,17 @@ and assembles the requested view from those checked pages. A current-view
 result certifies only the selected pages and can replan on navigation. A
 valid result can still report `optimal=False` if the search ran out of work.
 
-To trace a result, read `MessageSpread.anchors` for the start of each continuation.
-Each message's `PlanReport` gives the chosen offer keys, region page ends, and
-violations encountered across the search. Pass region identities from the report
-to `PlanResult.for_page()` to select another view. Check `PlanResult.certificate` for the
-scope of the fit checks. For example, Search Help's `reference` chooses between
-`fields` and `compact`. A component-budget violation records a failed candidate
-in that search. The report does not associate every violation with one offer.
+To ask why a screen looks the way it does, print `explain(document, request)`, or
+`staged.explain()` inside a `testing.stage` block. If the document doesn't fit one
+message, it names parts that can't be shown together, dropping any the conflict doesn't
+need, and the limit they exceed. Otherwise it lists each part that missed its preferred form, and what that
+form would break or cost. It plans many variations, so keep it out of handlers. Run
+`just ui-gallery tests/unit/bot --ui-gallery-explain` to explain every bot screen.
+
+For the raw result, read `MessageSpread.anchors` for the start of each continuation.
+Each message's `PlanReport` gives the chosen offer keys and region page ends. Pass region
+identities from the report to `PlanResult.for_page()` to select another view, and check
+`PlanResult.certificate` for the scope of the fit checks.
 
 ## Which controls are live?
 

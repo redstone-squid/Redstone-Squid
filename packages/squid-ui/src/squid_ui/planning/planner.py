@@ -150,7 +150,7 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
         if exact is not None:
             return exact
     authored_kind = PreparationKind.of(rendered) if cache is not None or snapshot is not None else None
-    document, rules, options = _prepare(rendered, request)
+    document, rules, options = prepare_request(rendered, request)
     # A dialect can introduce or remove live nodes while preparing the document.
     kind = authored_kind if authored_kind is not None and document is rendered else PreparationKind.of(document)
     if kind is not PreparationKind.STATIC or (
@@ -179,7 +179,7 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
 _logger = logging.getLogger(__name__)
 
 
-def _prepare[RenderTargetT, AdapterT, BodyT: scene.Body](
+def prepare_request[RenderTargetT, AdapterT, BodyT: scene.Body](
     rendered: DocumentLike[RenderTargetT], request: PlanRequest[BodyT, RenderTargetT, AdapterT]
 ) -> tuple[Document[RenderTargetT], TargetRules[RenderTargetT, Any, Any, BodyT, Any], CompositionOptions]:
     """Resolve the rules and options for a request.
@@ -223,7 +223,7 @@ def _prepare[RenderTargetT, AdapterT, BodyT: scene.Body](
     return document, effective.dialect.rules(document, effective.limits), options
 
 
-def _context[BodyT: scene.Body, RenderTargetT, AdapterT](
+def planning_context[BodyT: scene.Body, RenderTargetT, AdapterT](
     request: PlanRequest[BodyT, RenderTargetT, AdapterT],
     options: CompositionOptions,
     work: WorkBudget,
@@ -339,7 +339,7 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
 ) -> PlanResult[BodyT]:
     automatic = options.automatic
     selections = options.selections
-    context = _context(request, options, work, document.assets)
+    context = planning_context(request, options, work, document.assets)
     if not automatic and (document.assets or request.positions or request.nav is not None):
         violation = UnsupportedCapability(
             OccurrenceId(("root",)),
