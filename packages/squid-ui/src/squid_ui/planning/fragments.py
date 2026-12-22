@@ -6,6 +6,7 @@ offers suppress all internal breaks. The selected presentation never changes
 when a fragment is materialized.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
 from squid_ui.authoring.presentations import SemanticRef
@@ -31,6 +32,11 @@ class FragmentTree[RenderTargetT, PayloadT]:
     @property
     def extent(self) -> int:
         return 1 if self.candidate.offer.region is not None else len(self.units)
+
+
+def combined_sources(units: Iterable[frozenset[SemanticRef]]) -> frozenset[SemanticRef]:
+    """Union the sources of units, which are mostly the same set repeated for each character."""
+    return frozenset().union(*set(units))
 
 
 def fragment_tree[RenderTargetT, PayloadT](
@@ -157,7 +163,7 @@ def slice_fragment[RenderTargetT, PayloadT](
             offset = child_end
     else:
         selected.extend(node.candidate.children)
-    sources = frozenset(source for unit in node.units[start:end] for source in unit)
+    sources = combined_sources(node.units[start:end])
     placed = replace(
         occurrence,
         identity=OccurrenceId((*occurrence.identity.path, *suffix)),
