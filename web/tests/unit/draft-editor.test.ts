@@ -193,10 +193,7 @@ describe("DraftEditor", () => {
     const sent = acceptChanges(scenarios.edit.draft);
     render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.edit });
     await userEvent.click(screen.getByRole("button", { name: "Enter ranges" }));
-    const end = screen.getByRole("combobox", { name: "To" });
-    await userEvent.clear(end);
-    await userEvent.type(end, "1.20.6");
-    await userEvent.click(await screen.findByText("1.20.6", { selector: "span" }));
+    expect(screen.getByRole("combobox", { name: "To" })).toHaveValue("1.20.6");
     await userEvent.click(screen.getByRole("button", { name: "Add another range" }));
     await userEvent.type(given(screen.getAllByRole("combobox", { name: "From" })[1]), "1.21.4");
     await userEvent.click(await screen.findByText("1.21.4", { selector: "span" }));
@@ -208,8 +205,8 @@ describe("DraftEditor", () => {
               {
                 edition: "Java",
                 claims: [
-                  { kind: "between", first: "1.20.6", last: "1.20.6" },
-                  { kind: "from", first: "1.21.4" },
+                  { kind: "exact", first: "1.20.6" },
+                  { kind: "exact", first: "1.21.4" },
                 ],
               },
             ],

@@ -406,11 +406,8 @@ class Build(Base, kw_only=True):
 
     @property
     def version_ranges(self) -> tuple[ReleaseRange, ...]:
-        """The releases the build works in, as its author stated them and results since changed them."""
+        """The releases the build works in."""
         working = self.versions if self.effective_version_names is None else self.effective_version_names
-        if (declaration := self.compatibility) is not None:
-            with suppress(InvalidVersionError):
-                return declaration.stated_ranges(self.release_catalogue, working, works=self.reported_versions)
         return self.release_catalogue.ranges(working)
 
     def project_releases(self) -> None:
@@ -422,11 +419,9 @@ class Build(Base, kw_only=True):
         if (declaration := self.compatibility) is None:
             return
         with suppress(InvalidVersionError):
-            self.effective_version_names = declaration.working_releases(
-                self.release_catalogue,
-                works=self.reported_versions,
-                fails=(item.version for item in self.compatibility_evidence if item.origin == "incompatible"),
-            )
+            self.effective_version_names = declaration.with_onward(
+                map(str, self.release_catalogue.newest_releases)
+            ).working_releases(self.release_catalogue, self.compatibility_evidence)
 
     @property
     def original_link(self) -> str | None:

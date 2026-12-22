@@ -66,6 +66,7 @@ from squid.core.tags.models import (
     TagDefinition,
     UnitDefinition,
 )
+from squid.core.versions.domain import ReleaseCatalogue
 from squid.core.versions.models import Version
 
 logger = logging.getLogger(__name__)
@@ -473,7 +474,15 @@ class PostgresBuildRepository:
                 reported_versions=build.reported_versions,
                 preserve_declared=True,
             )
-            build.compatibility = sql_build.compatibility = declaration
+        # A new build may come from an old post, so judge its claims by the releases out back then.
+        declared_at = build.submission_time if sql_build in session.new else None
+        known = ReleaseCatalogue(
+            row.release
+            for row in releases.values()
+            if declared_at is None or row.released_at is None or row.released_at <= declared_at
+        )
+        declaration = declaration.with_onward(map(str, known.newest_releases))
+        build.compatibility = sql_build.compatibility = declaration
         selected = {entry.edition for entry in declaration.editions}
         conflicts = (
             (

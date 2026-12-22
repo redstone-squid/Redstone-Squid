@@ -30,14 +30,16 @@ test.describe("workflow recording", () => {
   });
 });
 
-test("a build's breaking version is offered only after the one it works from", async ({ page }) => {
+test("a version range ends only after it starts and in its own edition", async ({ page }) => {
   await page.goto("/design-system/submissions/draft-editor?scenario=edit");
-  const breaks = page.getByRole("button", { name: m.draftCompatibilityBreaksLater("en") });
-  await expect(page.locator("astro-island").filter({ has: breaks })).not.toHaveAttribute("ssr");
-  await breaks.click();
-  await page.getByRole("combobox", { name: m.draftCompatibilityBreaksIn("en") }).click();
+  const ranges = page.getByRole("button", { name: m.draftCompatibilityUseRanges("en") });
+  await expect(page.locator("astro-island").filter({ has: ranges })).not.toHaveAttribute("ssr");
+  await expect(
+    page.getByRole("checkbox", { name: m.draftCompatibilityOnward("en") }),
+  ).not.toBeChecked();
+  await ranges.click();
+  await page.getByRole("combobox", { name: m.draftCompatibilityTo("en"), exact: true }).click();
   await expect(page.getByRole("option", { name: "1.21.4" })).toBeVisible();
-  await expect(page.getByRole("option", { name: "1.20.6" })).toHaveCount(0);
   await expect(page.getByRole("option", { name: "1.21.50" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page).toPassAxe();

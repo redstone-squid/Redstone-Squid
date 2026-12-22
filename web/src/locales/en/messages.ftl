@@ -2514,9 +2514,6 @@ tags-community-empty = No community tags yet.
 
 draft-compatibility-works-from = { $edition } version
 draft-compatibility-unstated = Newest when submitted
-draft-compatibility-breaks-in = Stops working in
-draft-compatibility-breaks-later = It breaks in a later version
-draft-compatibility-still-works = It still works
 draft-compatibility-from = From
 draft-compatibility-to = To
 draft-compatibility-onward = Later versions too

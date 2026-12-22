@@ -121,6 +121,11 @@ class ReleaseCatalogue:
         """Yield every release in order, Java first."""
         return (release for _, release in self._releases.values())
 
+    @property
+    def newest_releases(self) -> tuple[MinecraftVersion, ...]:
+        """The last release of each edition and series."""
+        return tuple(self._newest.values())
+
     def newest(self, edition: Edition) -> MinecraftVersion | None:
         """Return the edition's newest full release, or None when it has none."""
         return self._newest.get((edition, "release"))

@@ -84,8 +84,10 @@ revision counters leave no entry.
 Claims and confirmed reports feed
 [`build_compatible_versions`](../schema/structure/public/FUNCTIONS/refresh_build_compatibility.sql)
 for search, filters and [record computation](record-computation.md).
+A claim or report carries on to later releases only if it reached the newest
+release when it was made, which saving a build marks on its claims as `onward`.
 An assumed release points to the release it inherits from. An incompatibility,
-exclusion or breaking release stops inheritance until new positive evidence.
+exclusion or breaking release stops inheritance.
 
 After verifying release dates in `versions.released_at`, use
 `SELECT public.backfill_build_compatibility('Bedrock');` for the relevant

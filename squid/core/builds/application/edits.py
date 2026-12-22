@@ -8,9 +8,10 @@ writer, including callers which also use the longer application lease.
 """
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, cast
 from uuid import UUID, uuid4
 
+from pydantic import JsonValue
 from pydantic import ValidationError as PydanticValidationError
 from whenever import Instant
 
@@ -136,6 +137,8 @@ class BuildFieldsEdit:
             raise BuildNotFoundError(build_id)
         require_revision(expected, current.revision)
         after = BuildState.of(build)
+        if requested.get("compatibility") is not None and after.spec.compatibility is not None:
+            requested["compatibility"] = cast(JsonValue, after.spec.compatibility.to_json())
         changes = before.changes_to(after)
         if files is not None:
             requested["draft_files"] = DRAFT_FILE_EDIT.dump_python(files, mode="json")

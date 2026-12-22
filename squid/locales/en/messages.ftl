@@ -1595,8 +1595,6 @@ build-duration-seconds = { NUMBER($seconds, maximumFractionDigits: 2) } s
 
 build-edit-add-target = Build #{ $build_id }
 
-build-edit-breaks-in = Stops working in
-
 build-edit-change-version = Change { $edition } version
 
 build-edit-comment = Public edit comment (optional)
@@ -1647,12 +1645,6 @@ build-edit-history-fields = Edit build fields
 
 build-edit-history-save = Save build changes
 
-build-edit-ranges = Edit { $edition } ranges
-
-build-edit-ranges-help = For example 1.16-1.20.4, 1.21+
-
-build-edit-ranges-label = Versions it works in
-
 build-edit-record-eligible = Eligible for records
 
 build-edit-record-eligible-help = Clear this for joke builds. Staff review changes to eligibility.
@@ -1665,13 +1657,13 @@ build-edit-verify-details = I've verified all the build details
 
 build-edit-verify-details-help = Once this edit is applied, 🤖 will disappear from the title.
 
+build-edit-versions-help = Such as 1.21+ or 1.16-1.20.4. Blank means the newest at submission.
+
+build-edit-versions-label = Versions it works in
+
 build-edit-volume = { $value } blocks
 
 build-edit-vote-title = Proposed edit
-
-build-edit-works-from = Works from
-
-build-edit-works-from-help = Leave blank for the newest version at submission.
 
 build-editor-build-deleted = That build no longer exists.
 

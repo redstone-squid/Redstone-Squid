@@ -4566,6 +4566,7 @@ export type ReleaseClaim = {
     first: string;
     last?: string | null;
     exclude?: boolean;
+    onward?: boolean;
 };
 
 /**

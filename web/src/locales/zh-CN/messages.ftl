@@ -2345,9 +2345,6 @@ tags-community-empty = 还没有社区标签。
 
 draft-compatibility-works-from = { $edition } 版本
 draft-compatibility-unstated = 提交时的最新版本
-draft-compatibility-breaks-in = 从此版本起失效
-draft-compatibility-breaks-later = 在之后的版本中失效
-draft-compatibility-still-works = 仍可运行
 draft-compatibility-from = 从
 draft-compatibility-to = 到
 draft-compatibility-onward = 及之后的版本

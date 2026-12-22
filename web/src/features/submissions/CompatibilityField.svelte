@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ChoiceOptionResponse } from "@/generated/types.gen";
   import type { ComponentProps } from "svelte";
-  import { claimLabel, claimSpan, compatibilityEdition } from "@/locales/releases";
+  import { carriesOn, claimLabel, compatibilityEdition } from "@/locales/releases";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Text from "@/ui/content/Text.svelte";
@@ -19,10 +19,10 @@
   import type { FieldValue } from "./draft-form";
 
   /**
-   * The editions a build works in, and for each the release it works from and, if it breaks
-   * later, the one it stops working in. A new submission starts at the newest release
-   * (`submitting`), which the server also assumes when none is chosen. "Enter ranges" switches an
-   * edition to rows with both ends, which claims such as two separate ranges open in.
+   * The editions a build works in, each with one version or, after "Enter ranges", rows with
+   * both ends. A new submission starts at the newest release (`submitting`), which the server
+   * also assumes when none is chosen. The newest release carries on to later ones by itself; an
+   * older one does when "Later versions too" is checked.
    */
   type Props = {
     label: string;
@@ -52,7 +52,6 @@
   /** The choice for a range without an end; the picker treats "" as nothing chosen. */
   const ONWARD = "onward";
   let removed = $state<EditionClaims[]>([]);
-  let breaking = $state<Edition[]>([]);
   let ranged = $state<Edition[]>([]);
   let adding = $state<Edition[]>([]);
 
@@ -81,26 +80,21 @@
       editions: entries.map((item) => (item.edition === edition ? { edition, claims } : item)),
     });
 
-  const setSpan = (edition: Edition, works: string, breaks?: string) =>
-    replace(edition, [
-      { kind: "exact", first: works },
-      ...(breaks === undefined ? [] : [{ kind: "exact" as const, first: breaks, exclude: true }]),
-    ]);
-
   const saved = (rows: ReleaseClaim[]) => rows.filter((claim) => claim.first !== "");
 
-  /**
-   * Where a range ends, or `ONWARD` when it continues. A single release continues when no later one is
-   * claimed, and otherwise stands for itself.
-   */
-  function rangeEnd(claim: ReleaseClaim, rows: ReleaseClaim[], known: ReturnType<typeof releases>) {
-    if (claim.kind === "between") return claim.last ?? ONWARD;
-    if (claim.kind === "from") return ONWARD;
-    const rank = (first: string) => known.find((item) => item.value === first)?.rank ?? Infinity;
-    return rows.some((item) => !item.exclude && rank(item.first) < rank(claim.first))
-      ? claim.first
-      : ONWARD;
+  /** Where a range ends, or `ONWARD` when it covers later releases, as one reaching the newest does. */
+  function rangeEnd(claim: ReleaseClaim, known: ReturnType<typeof releases>) {
+    const end = claim.last ?? claim.first;
+    return carriesOn(claim) || isNewest(end, known) ? ONWARD : end;
   }
+
+  const isNewest = (number: string, known: ReturnType<typeof releases>) => {
+    const chosen = known.find((item) => item.value === number);
+    return (
+      chosen !== undefined &&
+      !known.some((item) => item.kind === chosen.kind && item.rank < chosen.rank)
+    );
+  };
 
   function setRow(
     edition: Edition,
@@ -111,7 +105,11 @@
   ) {
     if (rows[index]?.first === "") adding = adding.filter((item) => item !== edition);
     const claim: ReleaseClaim =
-      last === ONWARD ? { kind: "from", first } : { kind: "between", first, last };
+      last === ONWARD
+        ? { kind: "from", first }
+        : last === first
+          ? { kind: "exact", first }
+          : { kind: "between", first, last };
     replace(edition, saved(rows.map((item, n) => (n === index ? claim : item))));
   }
 </script>
@@ -138,17 +136,16 @@
   {/each}
   {#each entries as { edition, claims } (edition)}
     {@const name = compatibilityEdition(edition)}
-    {@const span = claimSpan(claims)}
+    {@const [only] = claims}
     {@const known = releases(edition)}
     {@const works =
-      span?.works ??
+      only?.first ??
       (submitting ? known.find((item) => item.kind === "release")?.value : undefined)}
     {@const rows = [
       ...(claims.length > 0 ? claims : [{ kind: "exact" as const, first: works ?? "" }]),
       ...(adding.includes(edition) ? [{ kind: "exact" as const, first: "" }] : []),
     ]}
-    {#if span && !ranged.includes(edition)}
-      {@const start = known.find((item) => item.value === works)}
+    {#if claims.length <= 1 && only?.kind !== "between" && !ranged.includes(edition)}
       <Layout pattern="cluster" align="end">
         <Combobox
           {labels}
@@ -159,45 +156,24 @@
           options={known}
           value={works ?? ""}
           onchange={(next) => {
-            if (typeof next !== "string" || next === "") return;
-            const from = known.find((item) => item.value === next);
-            const end = known.find((item) => item.value === span.breaks);
-            // Keep the end only while it still comes after the start.
-            setSpan(edition, next, from && end && end.rank < from.rank ? end.value : undefined);
+            if (typeof next === "string" && next !== "")
+              replace(edition, [{ kind: "exact", first: next }]);
           }}
         />
-        {#if start && works !== undefined}
-          {#if span.breaks !== undefined || breaking.includes(edition)}
-            <Combobox
-              {labels}
-              {disabled}
-              name="breaks"
-              label={m.draftCompatibilityBreaksIn()}
-              placeholder={m.draftCompatibilityChoose()}
-              options={known.filter((item) => item.kind === start.kind && item.rank < start.rank)}
-              value={span.breaks ?? ""}
-              onchange={(next) => {
-                if (typeof next === "string" && next !== "") setSpan(edition, works, next);
-              }}
-            />
-            <Button
-              size="sm"
-              variant="quiet"
-              {disabled}
-              onclick={() => {
-                breaking = breaking.filter((item) => item !== edition);
-                if (span.breaks !== undefined) setSpan(edition, works);
-              }}>{m.draftCompatibilityStillWorks()}</Button
-            >
-          {:else if known.some((item) => item.kind === start.kind && item.rank < start.rank)}
-            <Button
-              size="sm"
-              variant="quiet"
-              {disabled}
-              onclick={() => (breaking = [...breaking, edition])}
-              >{m.draftCompatibilityBreaksLater()}</Button
-            >
-          {/if}
+        {#if only && !isNewest(only.first, known)}
+          <CheckField
+            label={m.draftCompatibilityOnward()}
+            name="onward"
+            checked={carriesOn(only)}
+            {disabled}
+            onchange={(event) =>
+              replace(edition, [
+                {
+                  kind: event.currentTarget.checked === true ? "from" : "exact",
+                  first: only.first,
+                },
+              ])}
+          />
         {/if}
         <Button size="sm" variant="quiet" {disabled} onclick={() => (ranged = [...ranged, edition])}
           >{m.draftCompatibilityUseRanges()}</Button
@@ -225,14 +201,11 @@
                 onchange={(next) => {
                   if (typeof next !== "string" || next === "") return;
                   const start = known.find((item) => item.value === next);
-                  const end = known.find((item) => item.value === rangeEnd(claim, rows, known));
-                  setRow(
-                    edition,
-                    rows,
-                    index,
-                    next,
-                    start && end && end.rank <= start.rank ? end.value : ONWARD,
-                  );
+                  const last = rangeEnd(claim, known);
+                  const end = known.find((item) => item.value === last);
+                  // Keep the end unless it now comes before the start.
+                  const kept = last === ONWARD || (start && end && end.rank <= start.rank);
+                  setRow(edition, rows, index, next, claim.first !== "" && kept ? last : next);
                 }}
               />
               <Combobox
@@ -244,7 +217,7 @@
                   { value: ONWARD, label: m.draftCompatibilityOnward() },
                   ...known.filter((item) => item.kind === from?.kind && item.rank <= from.rank),
                 ]}
-                value={from ? rangeEnd(claim, rows, known) : ""}
+                value={from ? rangeEnd(claim, known) : ""}
                 onchange={(next) => {
                   if (typeof next === "string" && next !== "")
                     setRow(edition, rows, index, claim.first, next);

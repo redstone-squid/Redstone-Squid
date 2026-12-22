@@ -1,15 +1,16 @@
 """Account-facing views of submitted builds and proposed edits."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal, Protocol
+from typing import Literal, Protocol, cast
 from uuid import UUID
 
 from pydantic import JsonValue
 from whenever import Instant
 
 from squid.core.builds.domain.models import PublicBuildStatus
+from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.catalogue.domain.titles import CatalogueName
 
 
@@ -42,6 +43,19 @@ class SubmissionChange:
     field: str
     before: JsonValue
     after: JsonValue
+
+
+def _unmarked(declaration: JsonValue) -> JsonValue:
+    if not isinstance(declaration, dict):
+        return declaration
+    read = BuildCompatibility.from_json(declaration)
+    unmarked = BuildCompatibility(
+        tuple(
+            replace(entry, claims=tuple(replace(claim, onward=False) for claim in entry.claims))
+            for entry in read.editions
+        )
+    )
+    return cast(JsonValue, unmarked.to_json())
 
 
 def reviewed_submission(
@@ -97,6 +111,9 @@ def reviewed_submission(
     changes = []
     for key, value in reviewed.items():
         before = facts.get(key)
+        if key == "compatibility":
+            # Saving a build marks the claims that carry on, which is not a change to them.
+            before, value = _unmarked(before), _unmarked(value)
         if key.endswith("_approximate"):
             before, value = bool(before), bool(value)
         if before != value:

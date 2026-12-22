@@ -68,32 +68,20 @@ def test_evidence_groups_by_what_it_says() -> None:
     ]
 
 
-def test_a_build_works_from_its_release_until_an_exclusion_or_failure() -> None:
-    declaration = BuildCompatibility((EditionClaims("Java"),)).with_default_release(CATALOGUE, "Java 1.21.1")
+def test_versions_carry_on_only_when_they_reached_the_newest_at_the_time() -> None:
+    def spans(text: str, *evidence: VersionCompatibility, newest: int = 3) -> list[str]:
+        """What a declaration made while 1.21.`newest` was the newest covers now, at 1.21.5."""
+        then = ReleaseCatalogue(release for release in CATALOGUE if release.patch <= newest)
+        declaration = BuildCompatibility((EditionClaims.parse("Java", text, then),)).with_default_release(then)
+        return [str(span) for span in CATALOGUE.ranges(declaration.working_releases(CATALOGUE, evidence))]
 
-    assert declaration.working_releases(CATALOGUE, fails=["Java 1.21.3"]) == ["Java 1.21.1", "Java 1.21.2"]
-    excluded = BuildCompatibility((EditionClaims.of_span("Java", "1.21.1", "1.21.2"),))
-    assert excluded.working_releases(CATALOGUE, works=["Java 1.21.4"]) == [
-        "Java 1.21.1",
-        *(str(release) for release in CATALOGUE if release.patch >= 4),
-    ]
-    newest = BuildCompatibility((EditionClaims("Java"),)).with_default_release(CATALOGUE)
-    assert [str(span) for span in CATALOGUE.ranges(newest.working_releases(CATALOGUE))] == [
-        f"{CATALOGUE.newest('Java')}+"
-    ]
-
-
-def test_ranges_read_as_written_until_a_result_extends_them() -> None:
-    def stated(text: str, **reported: list[str]) -> list[str]:
-        declaration = BuildCompatibility((EditionClaims.parse("Java", text, CATALOGUE),))
-        working = declaration.working_releases(CATALOGUE, **reported)
-        spans = declaration.stated_ranges(CATALOGUE, working, works=reported.get("works", ()))
-        return [str(span) for span in spans]
-
-    assert stated("1.21.1") == ["Java 1.21.1+"]
-    assert stated("1.21.0-1.21.2") == ["Java 1.21.0 \u2013 1.21.2"]
-    assert stated("1.21.0 - 1.21.5") == ["Java 1.21.0 \u2013 1.21.5"]
-    assert stated("1.21.0-1.21.1, 1.21.3+") == ["Java 1.21.0 \u2013 1.21.1", "Java 1.21.3+"]
-    assert stated("1.21.0, 1.21.3") == ["Java 1.21.0", "Java 1.21.3+"]
-    assert stated("1.21.0-1.21.2", fails=["Java 1.21.1"]) == ["Java 1.21.0", "Java 1.21.2"]
-    assert stated("1.21.0-1.21.1", works=["Java 1.21.4"]) == ["Java 1.21.0 \u2013 1.21.1", "Java 1.21.4+"]
+    assert spans("") == ["Java 1.21.3+"]
+    assert spans("1.21.0-1.21.3") == ["Java 1.21.0+"]
+    assert spans("1.21.0-1.21.2") == ["Java 1.21.0 \u2013 1.21.2"]
+    assert spans("1.21.2") == ["Java 1.21.2"]
+    assert spans("1.21.0-1.21.1, 1.21.3") == ["Java 1.21.0 \u2013 1.21.1", "Java 1.21.3+"]
+    assert spans("1.21.1+, !1.21.3+") == ["Java 1.21.1 \u2013 1.21.2"]
+    failure = VersionCompatibility("Java 1.21.4", "incompatible")
+    assert spans("1.21.0-1.21.3", failure) == ["Java 1.21.0 \u2013 1.21.3"]
+    assert spans("1.21.0", VersionCompatibility("Java 1.21.3", "attested")) == ["Java 1.21.0", "Java 1.21.3"]
+    assert spans("1.21.0", VersionCompatibility("Java 1.21.5", "attested")) == ["Java 1.21.0", "Java 1.21.5+"]

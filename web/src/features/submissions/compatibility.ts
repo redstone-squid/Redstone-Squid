@@ -8,6 +8,7 @@ const claim = z.object({
   first: z.string(),
   last: z.string().nullable().optional(),
   exclude: z.boolean().optional(),
+  onward: z.boolean().optional(),
 });
 const declaration = z.object({
   editions: z.array(z.object({ edition: z.enum(editions), claims: z.array(claim) })),

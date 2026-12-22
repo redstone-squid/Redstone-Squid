@@ -8,9 +8,9 @@ from typing import ClassVar, Literal, override
 from pydantic import ConfigDict, StrictBool, TypeAdapter
 from pydantic import ValidationError as SchemaError
 
-from squid.core.builds.domain.compatibility import BuildEditions, CompatibilityChoice
+from squid.core.builds.domain.compatibility import BuildEditions, CompatibilityChoice, VersionCompatibility
 from squid.core.errors import JSONValue
-from squid.core.versions.domain import Edition, MinecraftVersion, ReleaseCatalogue, ReleaseRange
+from squid.core.versions.domain import Edition, MinecraftVersion, ReleaseCatalogue
 from squid.core.versions.errors import InvalidVersionError
 
 
@@ -23,6 +23,11 @@ class ReleaseClaim:
     first: str
     last: str | None = None
     exclude: StrictBool = False
+    onward: StrictBool = False
+    """Whether an exact release or range reached the newest one when it was declared.
+
+    Later releases are then assumed to work too, as they are for "from".
+    """
 
     def __post_init__(self) -> None:
         if self.kind not in {"exact", "from", "between"} or (self.kind == "between") != (self.last is not None):
@@ -32,6 +37,8 @@ class ReleaseClaim:
     @override
     def __str__(self) -> str:
         end = f" \N{EN DASH} {self.last}" if self.kind == "between" else "+" if self.kind == "from" else ""
+        if self.onward and not self.exclude:
+            end = "+"
         return f"{'!' if self.exclude else ''}{self.first}{end}"
 
     def select(self, edition: Edition, catalogue: dict[str, MinecraftVersion]) -> tuple[str, ...]:
@@ -62,20 +69,6 @@ class EditionClaims:
     claims: tuple[ReleaseClaim, ...] = ()
 
     @classmethod
-    def of_span(cls, edition: Edition, works: str | None, breaks: str | None) -> EditionClaims:
-        """Return the claims of a build that works from one release until another."""
-        if works is None and breaks is not None:
-            msg = "Say which version it works from as well."
-            raise InvalidVersionError(msg)
-        return cls(
-            edition,
-            (
-                *(() if works is None else (ReleaseClaim("exact", works),)),
-                *(() if breaks is None else (ReleaseClaim("exact", breaks, exclude=True),)),
-            ),
-        )
-
-    @classmethod
     def parse(cls, edition: Edition, text: str, catalogue: ReleaseCatalogue) -> EditionClaims:
         """Read comma-separated releases and ranges, such as "1.16-1.20.4, 1.21+"."""
         releases = {str(release): release for release in catalogue}
@@ -88,27 +81,9 @@ class EditionClaims:
             claims.append(claim)
         return cls(edition, tuple(claims))
 
-    @property
-    def span(self) -> tuple[str | None, str | None] | None:
-        """The release the build works from and the one it stops working in, each None when unstated.
-
-        None when the claims say something else, such as a range with an end or two separate ranges.
-        """
-        works = [claim.first for claim in self.claims if not claim.exclude]
-        breaks = [claim.first for claim in self.claims if claim.exclude]
-        closed = any(claim.kind == "between" and not claim.exclude for claim in self.claims)
-        if closed or len(works) > 1 or len(breaks) > len(works):
-            return None
-        return next(iter(works), None), next(iter(breaks), None)
-
     @override
     def __str__(self) -> str:
-        if self.span is None:
-            return f"{self.edition} {', '.join(map(str, self.claims))}"
-        works, breaks = self.span
-        if works is None:
-            return self.edition
-        return f"{self.edition} {works}+" + (f", <{breaks}" if breaks is not None else "")
+        return " ".join(filter(None, (self.edition, ", ".join(map(str, self.claims)))))
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,84 +136,74 @@ class BuildCompatibility:
                 if number is not None:
                     entry = EditionClaims(entry.edition, (ReleaseClaim("exact", number),))
             entries.append(entry)
-        return BuildCompatibility(tuple(entries))
+        return BuildCompatibility(tuple(entries)).with_onward(map(str, catalogue.newest_releases))
 
-    def working_releases(
-        self, catalogue: ReleaseCatalogue, *, works: Iterable[str] = (), fails: Iterable[str] = ()
-    ) -> list[str]:
-        """Return the releases an unsaved build would count as working in.
+    def with_onward(self, newest: Iterable[str]) -> BuildCompatibility:
+        """Mark the claims that reach one of the `newest` releases, as of the declaration.
 
-        A build keeps working in later releases until an excluded release or one in `fails`.
-        `refresh_build_compatibility` decides this for saved builds, and also stops at releases
-        known to break builds.
+        Marks already set stay, so saving a build again keeps what its author declared.
         """
-        editions = {entry.edition for entry in self.editions}
-        releases = list(catalogue)
-        declared = set(self.resolve(releases)) - set(fails)
-        starts = declared | {name for name in works if name.split(" ", 1)[0] in editions}
-        excluded = {
-            name
-            for entry in self.editions
-            for claim in entry.claims
-            if claim.exclude
-            for name in claim.select(entry.edition, {str(release): release for release in releases})
-        }
-        stops = (excluded | set(fails)) - starts
-        working: dict[tuple[str, str], bool] = {}
-        names: list[str] = []
-        for release in releases:
-            series, name = (release.edition, release.release_kind), str(release)
-            working[series] = name in starts or (working.get(series, False) and name not in stops)
-            if working[series]:
-                names.append(name)
-        return names
-
-    def stated_ranges(
-        self, catalogue: ReleaseCatalogue, working: Iterable[str], *, works: Iterable[str] = ()
-    ) -> tuple[ReleaseRange, ...]:
-        """Return the `working` releases as their author wrote them, so "1.16 - 1.20.4" keeps its end.
-
-        Releases after a closed range count as working, but only by assumption, so they are left out
-        until another claim or a result in `works` covers them. A single release is open-ended when
-        nothing later is claimed, and otherwise stands for itself.
-        """
-        working, reported = set(working), set(works)
-        declared = self.resolve(catalogue)
-        open_ended = {
-            f"{entry.edition} {claim.first}"
-            for entry in self.editions
-            for claim in entry.claims
-            if claim.kind == "exact" and not claim.exclude
-        }
-        releases = {str(release): release for release in catalogue}
-        onward = {
-            name
-            for entry in self.editions
-            for claim in entry.claims
-            if claim.kind == "from" and not claim.exclude
-            for name in claim.select(entry.edition, releases)
-        }
-        last = {
-            (release.edition, release.release_kind): str(release) for release in catalogue if str(release) in declared
-        }
-        closed: dict[tuple[str, str], bool] = {}
-        stated: list[str] = []
-        for release in catalogue:
-            series, name = (release.edition, release.release_kind), str(release)
-            if name in declared:
-                closed[series] = name not in onward and not (name == last[series] and name in open_ended)
-            elif name in reported:
-                closed[series] = False
-            elif closed.get(series, False):
-                continue
-            if name in working:
-                stated.append(name)
-        return tuple(
-            replace(span, through_newest=False)
-            if closed.get((span.last.edition, span.last.release_kind), False)
-            else span
-            for span in catalogue.ranges(stated)
+        newest = set(newest)
+        return BuildCompatibility(
+            tuple(
+                replace(
+                    entry,
+                    claims=tuple(
+                        replace(claim, onward=True)
+                        if claim.kind != "from"
+                        and not claim.exclude
+                        and f"{entry.edition} {claim.last or claim.first}" in newest
+                        else claim
+                        for claim in entry.claims
+                    ),
+                )
+                for entry in self.editions
+            )
         )
+
+    def working_releases(self, catalogue: ReleaseCatalogue, evidence: Iterable[VersionCompatibility] = ()) -> list[str]:
+        """Return the releases an unsaved build would count as working in, given its saved results.
+
+        A claim or result that reached the newest release at its time carries on to later releases,
+        until an excluded release or a failure. `refresh_build_compatibility` decides this for saved
+        builds, and also stops at releases known to break builds.
+        """
+        releases = {str(release): release for release in catalogue}
+        declared: set[str] = set()
+        onward: set[str] = set()
+        stops: set[str] = set()
+        for entry in self.editions:
+            for claim in entry.claims:
+                selected = claim.select(entry.edition, releases)
+                (stops if claim.exclude else declared).update(selected)
+                if not claim.exclude and (claim.onward or claim.kind == "from"):
+                    onward.update(selected)
+        declared -= stops
+        editions = {entry.edition for entry in self.editions}
+        newest = {str(release) for release in catalogue.newest_releases}
+        for item in evidence:
+            if item.server_only or item.version.split(" ", 1)[0] not in editions:
+                continue
+            if item.origin == "incompatible":
+                declared.discard(item.version)
+                stops.add(item.version)
+            elif item.origin in {"attested", "submission_date"}:
+                declared.add(item.version)
+                if item.version in newest:
+                    onward.add(item.version)
+            elif item.origin == "assumed" and item.basis_version is not None:
+                # A release counts by assumption only when what it rests on carried on.
+                onward.add(item.basis_version)
+        carries: dict[tuple[str, str], bool] = {}
+        working: list[str] = []
+        for name, release in releases.items():
+            series = release.edition, release.release_kind
+            carries[series] = (carries.get(series, False) and name not in stops) or (
+                name in declared and name in onward
+            )
+            if name in declared or carries[series]:
+                working.append(name)
+        return working
 
     @classmethod
     def from_legacy(

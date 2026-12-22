@@ -435,7 +435,12 @@ class BuildService:
         Previews stage an edit on a build they never save.
         """
         showcase_tags = BuildState.of(build).showcase_tags
+        declared = build.compatibility
         build.apply_spec(state.spec)
+        if (compatibility := build.compatibility) is not None and compatibility != declared:
+            # Decide now what the claims reached, since a proposal may be approved after a new release.
+            newest = [await self._versions.newest(entry.edition) for entry in compatibility.editions if entry.claims]
+            build.compatibility = compatibility.with_onward(newest)
         build.record_eligible = state.record_eligible
         if state.new_community_tags:
             build.extra_info["new_community_tags"] = [tag.document() for tag in state.new_community_tags]
