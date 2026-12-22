@@ -75,12 +75,26 @@ def test_youtube_links_become_privacy_enhanced_players(url: str, player: str) ->
 
 
 @pytest.mark.parametrize(
+    ("url", "query"),
+    [
+        ("https://www.bilibili.com/video/BV1xx411c7mD/?spm_id_from=333", "bvid=BV1xx411c7mD&autoplay=0"),
+        ("https://b23.tv/BV1xx411c7mD", "bvid=BV1xx411c7mD&autoplay=0"),
+        ("https://m.bilibili.com/video/av170001?p=2&t=75", "aid=170001&autoplay=0&p=2&t=75"),
+    ],
+)
+def test_bilibili_links_become_paused_players(url: str, query: str) -> None:
+    assert VideoEmbed.from_url(url) == VideoEmbed(f"https://player.bilibili.com/player.html?{query}")
+
+
+@pytest.mark.parametrize(
     "url",
     [
         "https://youtube.com.evil.example/watch?v=8j1c4iGM3yI",
         "https://www.youtube.com/watch?v=short",
         "https://www.youtube.com/@channel",
         "javascript://youtu.be/8j1c4iGM3yI",
+        "https://www.bilibili.com/video/BVshort",
+        "https://b23.tv/a1B2c3D",
         "https://example.com/build.mp4",
     ],
 )

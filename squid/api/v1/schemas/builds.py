@@ -91,7 +91,7 @@ class BuildMedia(BaseModel):
     content_type: str | None = None
     """The file's media type for uploads served by the API; null for linked media."""
     embed_url: str | None = None
-    """A player URL for a linked video from a host pages may frame, currently YouTube."""
+    """A player URL for a linked video from a host pages may frame, currently YouTube or Bilibili."""
 
     @classmethod
     def from_item(cls, item: PublishedMediaItem) -> Self:
