@@ -8,6 +8,7 @@ could not then update in place.
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from squid_ui.authoring.adaptations import Paged
 from squid_ui.authoring.presentations import (
     Alternative,
     Alternatives,
@@ -17,16 +18,28 @@ from squid_ui.authoring.presentations import (
     TextPresentation,
     equivalent,
 )
-from squid_ui.authoring.semantic import AnyLayoutNode, Contextual, Document
+from squid_ui.authoring.semantic import (
+    AnyLayoutNode,
+    Contextual,
+    Document,
+    Items,
+    List,
+    Navigation,
+    Paginated,
+)
 from squid_ui.authoring.traversal import map_layout_children
 from squid_ui.content.text import Localization
 from squid_ui.errors import LayoutInvariantError
+from squid_ui.planning.interaction_semantics import interaction_changes
 from squid_ui.planning.semantic_correspondence import check_alternative, interaction, natural_matches
 from squid_ui.planning.semantic_index import _key, semantic_graph
-from squid_ui.rules import ORIGINAL, Offered, OfferRule, RuleUse, Styled
+from squid_ui.rules import ORIGINAL, Offered, OfferRule, RuleUse, ShowRule, Styled
 from squid_ui.selectors import index_tree, query
 from squid_ui.selectors.core import Selector
 from squid_ui.target_types import Structure
+
+# Nodes that remember a reader's position under their key.
+_STATEFUL = (Paged, Paginated, List, Items, Navigation)
 
 type Nodes = tuple[AnyLayoutNode, ...]
 
@@ -122,7 +135,37 @@ class _Lowering:
     names: dict[str, list[tuple[str, int]]] = field(default_factory=dict)
 
     def lower(self, node: AnyLayoutNode, path: str) -> list[AnyLayoutNode]:
-        return self._offers(node, path, ())
+        return [result for shown in self._shown(node, path) for result in self._offers(shown, path, ())]
+
+    def _shown(self, node: AnyLayoutNode, path: str) -> list[AnyLayoutNode]:
+        """Apply the rules that always replace content, innermost scope first."""
+        node = map_layout_children(node, path, self._shown)
+        if not isinstance(node, Styled):
+            return [node]
+        children = node.children
+        for rule in node.rules:
+            if isinstance(rule, ShowRule):
+                children = self._replaced(rule, children, path)
+        offers = tuple(rule for rule in node.rules if isinstance(rule, OfferRule))
+        return [replace(node, children=children, rules=offers)] if offers else list(children)
+
+    def _replaced(self, rule: ShowRule, nodes: Nodes, path: str) -> Nodes:
+        matches = _Matches(nodes, self.localization)
+        matched = matches.find(rule.selector)
+
+        def visit(node: AnyLayoutNode, node_path: str, parent: int | None) -> list[AnyLayoutNode]:
+            if isinstance(node, Contextual):
+                return [node]
+            index = matches.enter(node, parent)
+            below = parent if index is None else index
+            node = map_layout_children(node, node_path, lambda child, child_path: visit(child, child_path, below))
+            if index not in matched or (shown := rule.build(node)) is None:
+                return [node]
+            _check_behavior(rule, node, shown)
+            self.uses.append(RuleUse(rule.name, _key(node) or node_path))
+            return [shown]
+
+        return tuple(result for i, node in enumerate(nodes) for result in visit(node, f"{path}.{i}", None))
 
     def _choice_key(self, scope: _OfferScope, index: int) -> str:
         """Name a form after its rule, numbering rules that share a name across the document."""
@@ -137,7 +180,9 @@ class _Lowering:
         if isinstance(node, Styled):
             matches = _Matches(node.children, self.localization)
             scope = _OfferScope(
-                f"{self.scope}{path}", matches, tuple((rule, matches.find(rule.selector)) for rule in node.rules)
+                f"{self.scope}{path}",
+                matches,
+                tuple((rule, matches.find(rule.selector)) for rule in node.rules if isinstance(rule, OfferRule)),
             )
             return [
                 result
@@ -191,6 +236,34 @@ class _Lowering:
             message = f"rule {rule.name!r}: {error}"
             raise LayoutInvariantError(message) from error
         return choice
+
+
+def _behavior(node: AnyLayoutNode) -> dict[tuple[type, str], Any]:
+    """The controls and pagers inside a node, by the key that identifies each one."""
+    return {
+        (type(unit.value), unit.reference.keys[-1]): unit.value
+        for unit in semantic_graph(node).units.values()
+        if interaction(unit.value) is not None or isinstance(unit.value, _STATEFUL)
+    }
+
+
+def _check_behavior(rule: ShowRule, before: AnyLayoutNode, after: AnyLayoutNode) -> None:
+    try:
+        old, new = _behavior(before), _behavior(after)
+    except LayoutInvariantError as error:
+        message = f"rule {rule.name!r}: {error}"
+        raise LayoutInvariantError(message) from error
+    changed = sorted(key for _, key in old.keys() ^ new.keys())
+    changed.extend(key for (kind, key), value in old.items() if (kind, key) in new and _differs(value, new[kind, key]))
+    if changed:
+        message = f"rule {rule.name!r} changed the behavior of {', '.join(map(repr, changed))}"
+        raise LayoutInvariantError(message)
+
+
+def _differs(before: Any, after: Any) -> bool:
+    if interaction(before) is not None:
+        return bool(interaction_changes(before, after))
+    return any(getattr(before, name, None) != getattr(after, name, None) for name in ("page", "opened", "current"))
 
 
 def _correspondence(

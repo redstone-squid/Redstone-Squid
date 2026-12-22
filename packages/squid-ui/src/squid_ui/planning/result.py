@@ -115,7 +115,7 @@ class PlanReport:
     @property
     def selected_rules(self) -> tuple[tuple[OccurrenceId, str], ...]:
         """The rule behind each selected form that a rule offered."""
-        offered = {(use.key, use.choice): use.rule for use in self.rules}
+        offered = {(use.key, use.choice): use.rule for use in self.rules if use.choice is not None}
         return tuple(
             (identity, rule)
             for identity, key in self.selected_offers

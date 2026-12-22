@@ -179,7 +179,7 @@ from squid_ui.pages import PageEvent, RoutedPage
 from squid_ui.palette import INHERIT, Accent, AccentRole, Palette, PaletteRegistry, Role
 from squid_ui.planning.pagination.navigation import NAVIGATION_MODE
 from squid_ui.presentation_state import Focusable
-from squid_ui.rules import Offered, offer, offered, styled
+from squid_ui.rules import Offered, Rule, offer, offered, show, styled
 from squid_ui.runtime.definition import Component, StatelessComponent
 from squid_ui.runtime.error_boundary import ErrorBoundary
 from squid_ui.runtime.histories import History, history
@@ -249,6 +249,7 @@ __all__ = [
     "Renderable",
     "Role",
     "RoutedPage",
+    "Rule",
     "ScaleEvent",
     "SelectionEvent",
     "SquidUiError",
@@ -346,6 +347,7 @@ __all__ = [
     "scene",
     "section",
     "semantic",
+    "show",
     "sources",
     "spoiler",
     "stack",

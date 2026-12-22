@@ -45,7 +45,14 @@ class OfferRule:
     build: Callable[[Any], Offered | None]
 
 
-type Rule = OfferRule
+@dataclass(frozen=True, slots=True)
+class ShowRule:
+    name: str
+    selector: Selector[Any]
+    build: Callable[[Any], Renderable[Any, Any] | None]
+
+
+type Rule = OfferRule | ShowRule
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,8 +71,8 @@ class RuleUse:
 
     rule: str
     key: str
-    choice: str
-    """The offer key that `PlanReport.selected_offers` shows when the planner uses this form."""
+    choice: str | None = None
+    """An offered form's key in `PlanReport.selected_offers`, or None when the rule always applies."""
 
 
 def offer[T](selector: Selector[T]) -> Callable[[Callable[[T], Offered | None]], OfferRule]:
@@ -86,14 +93,30 @@ def offer[T](selector: Selector[T]) -> Callable[[Callable[[T], Offered | None]],
     return rule
 
 
+def show[T](selector: Selector[T]) -> Callable[[Callable[[T], Renderable[Any, Any] | None]], ShowRule]:
+    """Always replace every node that ``selector`` matches with what the function returns.
+
+    Return None to leave a node alone. The replacement must keep the node's controls and
+    pagers, with the same keys and handlers; labels and layout may change. The function
+    receives a node whose descendants the rule has already replaced, and is not applied to
+    its own output. Later rules and every `offer` rule see the replacement.
+    """
+
+    def rule(build: Callable[[T], Renderable[Any, Any] | None]) -> ShowRule:
+        return ShowRule(getattr(build, "__name__", "show"), selector, build)
+
+    return rule
+
+
 def styled[RenderTargetT = RenderTarget, ContextT = object](
     *parts: Rule | ChildLike[RenderTargetT, ContextT],
 ) -> Styled[RenderTargetT, ContextT]:
     """Apply rules to the children passed with them.
 
-    When scopes nest, the inner rules apply first and their forms are preferred. Rules
+    `show` rules run in order, then `offer` rules add forms of the result. When scopes
+    nest, the inner rules apply first and their forms are preferred. Rules
     do not reach content that `ui.context` generates while planning.
     """
-    rules = tuple(part for part in parts if isinstance(part, OfferRule))
-    children = tuple(part for part in parts if not isinstance(part, OfferRule))
+    rules = tuple(part for part in parts if isinstance(part, OfferRule | ShowRule))
+    children = tuple(part for part in parts if not isinstance(part, OfferRule | ShowRule))
     return Styled(_children(cast(tuple[ChildLike[RenderTargetT, ContextT], ...], children)), rules)
