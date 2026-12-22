@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
-from typing import TYPE_CHECKING, Literal, Self, cast, override
+from typing import TYPE_CHECKING, Literal, Self, override
 
 import discord
 from discord import app_commands
@@ -16,15 +16,15 @@ from squid.bot.events.spec import DomainEventSubscriptions
 from squid.bot.events.spec import extension as domain_events_extension
 from squid.bot.ui import error_node, text_node
 from squid.bot.voting.actors import resolve_actor
-from squid.bot.voting.controls import close_poll, my_vote, withdraw_vote
+from squid.bot.voting.controls import close_poll, confirm_close_poll, my_vote, withdraw_vote
 from squid.bot.voting.event_handlers import DeleteVotedMessageHandler, PostSubmittedBuildHandler
 from squid.bot.voting.members import VoterMemberSync
-from squid.bot.voting.poll_wizard import (
+from squid.bot.voting.poll_composer import (
     DEFAULT_POLL_CHOICES,
     SCOPE_CHOICES,
     VISIBILITY_CHOICES,
+    PollComposer,
     PollDraft,
-    PollScreen,
     parse_poll_duration,
 )
 from squid.bot.voting.publisher import DiscordPollPublisher
@@ -37,11 +37,12 @@ from squid.core.permissions.domain.catalogue import (
     VOTE_NETWORK_CREATE,
     VOTE_NETWORK_RECOUNT,
     VOTE_POLL_CLOSE_ANY,
+    VOTE_POLL_CREATE,
     VOTE_POLL_RECOUNT,
 )
 from squid.core.voting.domain import PollScope, VoteMenu, Voter, VoteStatus, VoteVisibility
 from squid.core.voting.errors import InvalidVoteConfigurationError
-from squid_i18n import md_tr
+from squid_i18n import Text
 from squid_ui.ext.discord import Choice, Cog, CommandResult, Option, Request, Response
 from squid_ui.ext.discord.commands import to_locale_str
 
@@ -106,35 +107,43 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 
     @sd.command(
         name=to_locale_str(tr(t"command-poll-name = poll")),
-        description=to_locale_str(tr(t"command-poll-help = Create a poll from options or open the poll editor.")),
+        description=to_locale_str(tr(t"command-poll-help = Ask a question that people answer by reacting.")),
         defer="private",
         options={
             "question": Option(
                 name=tr(t"poll-command-question-name = question"),
-                description=tr(t"poll-command-question = Poll question; omit to open the editor."),
+                description=tr(t"poll-command-question = What to ask. Leave empty to write the poll in a form."),
             ),
             "choices": Option(
                 name=tr(t"poll-command-choices-name = choices"),
-                description=tr(t"poll-command-choices = 2-10 choices, separated by commas or \\n; default: Yes, No."),
+                description=tr(
+                    t"poll-command-choices = 2 to 10 choices separated by commas, like: 🔴 Red, 🔵 Blue. Default: Yes, No."
+                ),
             ),
             "duration": Option(
                 name=tr(t"poll-command-duration-name = duration"),
-                description=tr(t"poll-command-duration = How long to vote: 2h15m, 2 days, etc. Default: 24h."),
+                description=tr(
+                    t"poll-command-duration = How long voting lasts, like 30m, 2h15m or 2 days. Default: 24h."
+                ),
             ),
             "visibility": Option(
-                name=tr(t"poll-command-visibility-name = visibility"),
-                description=tr(t"poll-command-visibility = Who can see votes and when results are shown."),
+                name=tr(t"poll-command-results-name = results"),
+                description=tr(
+                    t"poll-command-results = When totals show and whether voters are named. Default: live, anonymous."
+                ),
                 choices=[Choice(value.value, label) for value, label, _ in VISIBILITY_CHOICES],
             ),
             "scope": Option(
-                name=tr(t"poll-command-scope-name = scope"),
-                description=tr(t"poll-command-scope = This server, or every server if you have permission."),
+                name=tr(t"poll-command-where-name = where"),
+                description=tr(
+                    t"poll-command-where = This channel, or also every server if you're allowed. Default: this channel."
+                ),
                 choices=[Choice(value.value, label) for value, label, _ in SCOPE_CHOICES],
             ),
             "preview": Option(
                 name=tr(t"poll-command-preview-name = preview"),
                 description=tr(
-                    t"poll-command-preview = Review and edit before publishing. Default: publish immediately."
+                    t"poll-command-preview = See and edit the poll before posting it. Default: post right away."
                 ),
             ),
         },
@@ -143,79 +152,87 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     async def poll(
         self,
         request: Request[Self, BotT],
-        question: str | None = None,
-        choices: str | None = None,
+        question: app_commands.Range[str, 1, 300] | None = None,
+        choices: app_commands.Range[str, 1, 1000] = DEFAULT_POLL_CHOICES,
         duration: str = "24h",
         visibility: str = VoteVisibility.ANONYMOUS_LIVE,
         scope: str = PollScope.GUILD,
         preview: bool = False,
     ) -> CommandResult:
-        """Publish supplied poll content, or open an editor with the supplied defaults."""
-        actor = request.user
-        account_id = await ensure_account(request)
-        allow_network = isinstance(actor, discord.Member) and await self.publisher.may_create_network(actor)
+        """Post a complete poll, or open the composer to finish, fix or preview it."""
         guild = request.guild
         channel = request.channel
-
-        if guild is None or channel is None:
+        if guild is None or not isinstance(channel, GuildMessageable):
             return None
+        account_id = await ensure_account(request)
+        permissions = self.bot.current_application().permissions
+        allowed = (
+            await permissions.check(await self.bot.actors.resolve(request), VOTE_POLL_CREATE, VOTE_NETWORK_CREATE)
+        ).allowed_nodes
+        if VOTE_POLL_CREATE.name not in allowed:
+            return Response(
+                text_node(tr(t"poll-command-denied = You don't have permission to create polls in this server.")),
+                audience="personal",
+            )
+        if scope == PollScope.NETWORK and VOTE_NETWORK_CREATE.name not in allowed:
+            return Response(
+                text_node(
+                    tr(t"poll-command-network-denied = You don't have permission to post polls to every server.")
+                ),
+                audience="personal",
+            )
 
         async def resolve_options(lines: tuple[str, ...]) -> VoteMenu:
             return await self.publisher.resolve_options(guild.id, lines)
 
-        async def publish(draft: PollDraft, menu: VoteMenu) -> str:
+        async def publish(draft: PollDraft, menu: VoteMenu) -> None:
             subject = await self.bot.actors.resolve(request, refresh=True)
             if subject.account_id != account_id:
+                command = request.mention("poll")
                 raise InvalidVoteConfigurationError(
-                    tr(t"poll-account-changed = Your account changed. Open the poll again.")
+                    tr(t"poll-account-switched = Your linked account changed. Run {command} again.")
                 )
             if draft.scope is PollScope.NETWORK:
-                if not (await self.bot.current_application().permissions.check(subject, VOTE_NETWORK_CREATE)).allowed:
+                if not (await permissions.check(subject, VOTE_NETWORK_CREATE)).allowed:
                     raise InvalidVoteConfigurationError(
                         tr(
-                            t"bot-voting-vote-you-may-no-longer-publish-a-poll = You may no longer publish a poll "
-                            t"to every server."
+                            t"bot-voting-vote-you-may-no-longer-publish-a-poll = You no longer have permission to "
+                            t"post polls to every server."
                         )
                     )
                 subject = replace(subject, capabilities=subject.capabilities | {VOTE_NETWORK_CREATE.name})
             await self.publisher.create_and_publish(
                 actor=subject,
-                channel=cast(GuildMessageable, channel),
+                channel=channel,
                 question=draft.question,
                 visibility=draft.visibility,
                 duration_seconds=draft.duration_seconds,
                 menu=menu,
                 scope=draft.scope,
             )
-            return f"https://discord.com/channels/{guild.id}/{cast(GuildMessageable, channel).id}"
 
+        composer = PollComposer(
+            resolve_options, publish, channel_id=channel.id, allow_network=VOTE_NETWORK_CREATE.name in allowed
+        )
+        draft = PollDraft(
+            question=question or "",
+            choices=choices,
+            visibility=VoteVisibility(visibility),
+            scope=PollScope(scope),
+        )
+        problem = None
         try:
-            draft = PollDraft(
-                question=question or "",
-                options_text=DEFAULT_POLL_CHOICES if choices is None else choices,
-                visibility=VoteVisibility(visibility),
-                duration_seconds=parse_poll_duration(duration),
-                scope=PollScope(scope),
-            )
-            if draft.scope is PollScope.NETWORK and not allow_network:
-                return Response(
-                    text_node(
-                        tr(t"poll-command-network-denied = You do not have permission to publish to every server.")
-                    ),
-                    audience="personal",
-                )
-            if question is not None:
-                draft.validate()
-                menu = await resolve_options(draft.option_lines)
-                if not preview:
-                    published_url = await publish(draft, menu)
-                    return Response(
-                        text_node(md_tr(t"poll-created-in-channel = Poll created in {published_url}")),
-                        audience="personal",
-                    )
+            draft = replace(draft, duration_seconds=parse_poll_duration(duration))
         except InvalidVoteConfigurationError as error:
-            return Response(text_node(error.message), audience="personal")
-        return PollScreen(resolve_options, publish, allow_network=allow_network, draft=draft)
+            problem = Text(error.message)
+        await composer.revise(draft)
+        if problem is not None:
+            composer.problem = problem
+        elif composer.ready and not preview:
+            await composer.post()
+            if composer.posted:
+                return Response(composer.posted_notice(), audience="personal")
+        return composer
 
     @sd.command(
         name=tr(t"command-poll-review-name = poll-review"),
@@ -369,7 +386,7 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
     cog = VoteCog(bot, ctx.require(domain_events_extension))
     await bot.add_cog(cog)
     ctx.publish(VotingExports(recount=cog.reactions))
-    bot.ui_router.mount(__name__, close_poll, my_vote, withdraw_vote)
+    bot.ui_router.mount(__name__, close_poll, confirm_close_poll, my_vote, withdraw_vote)
 
 
 async def teardown(bot: squid.bot.app.RedstoneSquid) -> None:

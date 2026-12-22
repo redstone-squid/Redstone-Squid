@@ -11,7 +11,13 @@ from squid.bot.catalogue.build_label import build_label
 from squid.bot.submission.parse import format_dimensions
 from squid.bot.ui import render_payload, truncate_display_text, user_inline_text
 from squid.bot.voting.controls import CHOICE_VERBS, vote_controls
-from squid.bot.voting.poll_display import poll_choices, poll_question
+from squid.bot.voting.poll_display import (
+    ANONYMOUS_REACTIONS,
+    poll_card,
+    poll_choices,
+    poll_deadline,
+    voting_instructions,
+)
 from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.models import Build
 from squid.core.i18n import tr
@@ -51,12 +57,6 @@ def _rows(snapshot: VoteSessionSnapshot, guild_id: int | None) -> list[tuple[Vot
         for alias in menu.aliases_for_guild(guild_id or 0)
         if (option := menu.option(alias.option_id)) is not None
     ]
-
-
-ANONYMOUS_REACTIONS = tr(
-    t"vote-card-anonymous-reactions = Your reaction is removed once counted. Use My vote to check or withdraw it."
-)
-"""Explains why an anonymous vote's reaction vanishes, so voters do not assume it failed."""
 
 
 def render_build_review(
@@ -263,108 +263,133 @@ def render_generic_poll(
     """
     poll = snapshot.poll
     assert poll is not None
-    card = ui.section(*_poll_body(snapshot, voter_discord_ids), title=poll_question(poll.question))
+    card = poll_card(poll.question, *_poll_body(snapshot, voter_discord_ids))
     return render_payload([card, *vote_controls(snapshot)], localization=current_localization())
 
 
 def _poll_body(
     snapshot: VoteSessionSnapshot, voter_discord_ids: Mapping[Voter, int]
 ) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
-    """The poll's choices and state, from the tally down to how to vote or what won."""
+    """The poll's outcome or status, then its choices, then when it closes and how to vote."""
     poll = snapshot.poll
     assert poll is not None
+    choices = [(option.id, option.label or option.id, emoji) for option, emoji in _rows(snapshot, poll.guild_id)]
     poll_id = snapshot.id
     match snapshot.status:
         case VoteStatus.VOID:
-            return [ui.status(tr(t"vote-card-poll-void = Poll voided."))]
+            return [
+                ui.status(tr(t"vote-card-poll-void = Staff cancelled this poll. It has no result.")),
+                poll_choices(choices),
+            ]
         case VoteStatus.REVIEW:
             return [
                 ui.status(
                     tr(
-                        t"vote-card-poll-paused = Voting paused · Awaiting review. Staff can use /poll-review with poll ID {poll_id!s}."
+                        t"vote-card-poll-paused = Voting has ended, but some votes could not be counted. Staff can settle the result with /poll-review and poll ID {poll_id!s}."
                     )
-                )
+                ),
+                poll_choices(choices),
             ]
         case VoteStatus.COUNTING:
-            return [ui.status(tr(t"vote-card-poll-counting = Voting paused · Counting votes"))]
-        case _:
-            pass
+            return [
+                ui.status(tr(t"vote-card-poll-counting = Voting has ended. Counting the last votes…")),
+                poll_choices(choices),
+            ]
+        case VoteStatus.OPEN:
+            closing: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
+                poll_deadline(poll.deadline),
+                voting_instructions(poll.visibility),
+            ]
+            if not snapshot.shows_tallies:
+                return [poll_choices(choices), *closing]
+            return [*_poll_tally(snapshot, choices, voter_discord_ids), *closing]
+        case VoteStatus.CLOSED:
+            nodes: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
+                ui.paragraph(_poll_outcome(snapshot)),
+                *_poll_tally(snapshot, choices, voter_discord_ids),
+            ]
+            if poll.voting_ended_at is not None:
+                ended = ui.timestamp(poll.voting_ended_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
+                closed = tr(t"vote-card-poll-ended = Closed {ended}.")
+                # A poll that closed well after its deadline, such as after a review, says when it was due.
+                if (poll.voting_ended_at - poll.deadline).total("minutes") >= 15:
+                    due = ui.timestamp(poll.deadline.to_stdlib())
+                    closed = tr(t"vote-card-poll-due = {closed} Scheduled for {due}.")
+                nodes.append(ui.note(closed))
+            return nodes
 
-    rows = _rows(snapshot, poll.guild_id)
-    choices = [(option.id, option.label or option.id, emoji) for option, emoji in rows]
-    closes = ui.timestamp(poll.deadline.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
-    if not snapshot.shows_tallies:
-        anonymous = ANONYMOUS_REACTIONS
-        how = tr(t"vote-card-poll-reveal = Results are revealed when the poll closes. {anonymous}")
-        return [
-            poll_choices(choices),
-            ui.note(md_tr(t"vote-card-poll-vote = React with an option's emoji to vote. {how}\n    Closes {closes}.")),
-        ]
 
+def _poll_outcome(snapshot: VoteSessionSnapshot) -> Text:
+    weighted = snapshot.weighted_tallies()
+    if not weighted:
+        return tr(t"vote-card-poll-nobody = Poll closed. Nobody voted.")
+    best = max(weighted.values())
+    winners = [
+        ui.md(t"**{option.label or option.id}**")
+        for option in snapshot.menu.options
+        if weighted.get(option.id, 0) == best
+    ]
+    if len(winners) > 1:
+        nominees = Text.join(", ", winners)
+        return tr(t"vote-card-poll-tied = Poll closed. Tie between {nominees}")
+    winner = winners[0]
+    return tr(t"vote-card-poll-won = Poll closed. Winner: {winner}")
+
+
+VOTER_LIMIT = 50
+"""How many voters a card names, shared between its choices so a popular poll still fits in one message."""
+
+
+def _poll_tally(
+    snapshot: VoteSessionSnapshot, choices: list[tuple[str, str, str]], voter_discord_ids: Mapping[Voter, int]
+) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
+    """The choices with each one's share, votes and visible voters, then the turnout."""
     raw = snapshot.raw_tallies()
+    turnout = sum(raw.values())
+    limit = VOTER_LIMIT // len(choices)
+    if not turnout:
+        # Rows of zeroes say nothing a closed card's outcome or this line does not.
+        empty = ui.note(tr(t"vote-card-poll-no-votes = No votes yet."))
+        return [poll_choices(choices), *((empty,) if snapshot.is_open else ())]
     weighted = snapshot.weighted_tallies()
     total = sum(weighted.values())
     # Role weights only need explaining when they changed some option's total.
     show_weight = any(weighted.get(key, 0) != count for key, count in raw.items())
-    mentions: defaultdict[str, list[Text]] = defaultdict(list)
-    if voter_discord_ids and not snapshot.is_anonymous:
+    voters: defaultdict[str, list[Text]] = defaultdict(list)
+    if not snapshot.is_anonymous:
         for vote in snapshot.selections:
             if (discord_id := voter_discord_ids.get(vote.voter)) is not None:
-                mentions[vote.option_id].append(ui.mention(discord_id))
+                voters[vote.option_id].append(ui.mention(discord_id))
     details: dict[str, ui.TextLike] = {}
-    for option, _ in rows:
-        count = raw.get(option.id, 0)
-        score = weighted.get(option.id, 0)
+    for key, _, _ in choices:
+        score = weighted.get(key, 0)
         share = score / total if total else 0
-        votes = tr(t"""
-            vote-card-poll-vote-count = {{ {count} ->
-                [one] 1 vote
-               *[other] {count} votes
-            }}
-            """)
+        filled = round(share * 10)
+        bar = "█" * filled + "░" * (10 - filled)
         percent = format(share, ".0%")
-        weighted_score = format(score, "g")
-        detail = (
-            md_tr(t"vote-card-poll-weighted = **{weighted_score} weighted** · {votes} · {percent}")
-            if show_weight
-            else ui.md(t"**{votes}** · {percent}")
-        )
-        if voters := mentions.get(option.id):
-            detail = ui.md(t"{detail} · {Text.join(', ', voters)}")
-        details[option.id] = detail
-    nodes: list[ui.LayoutNode[ComponentsV2Target, Request]] = [poll_choices(choices, details)]
+        votes = _vote_count(raw.get(key, 0))
+        worth = format(score, "g")
+        detail = ui.md(t"{bar} {percent} · {votes}")
+        if show_weight and score:
+            detail = tr(t"vote-card-poll-worth = {detail}, worth {worth}")
+        if named := voters.get(key):
+            shown = Text.join(", ", named[:limit])
+            if (more := len(named) - limit) > 0:
+                shown = tr(t"vote-card-poll-more-voters = {shown} and {more} more")
+            detail = ui.md(t"{detail}\n{shown}")
+        details[key] = detail
+    summary = _vote_count(turnout)
+    if show_weight:
+        summary = tr(t"vote-card-poll-weights = {summary} in total. Some roles' votes are worth more.")
+    else:
+        summary = tr(t"vote-card-poll-turnout = {summary} in total.")
+    return [poll_choices(choices, details), ui.note(summary)]
 
-    if snapshot.status is not VoteStatus.CLOSED:
-        how = (
-            tr(t"vote-card-poll-voters-visible = Voters are shown by name.")
-            if not snapshot.is_anonymous
-            else ANONYMOUS_REACTIONS
-        )
-        nodes.append(
-            ui.note(md_tr(t"vote-card-poll-vote = React with an option's emoji to vote. {how}\n    Closes {closes}."))
-        )
-        return nodes
 
-    best = max(weighted.values(), default=0)
-    winners = [option.label or option.id for option in snapshot.menu.options if weighted.get(option.id, 0) == best]
-    nominees = ", ".join(winners)
-    winner = winners[0] if winners else ""
-    outcome = (
-        tr(t"vote-card-poll-empty = No votes")
-        if not weighted
-        else tr(t"vote-card-poll-tie = Tie: {nominees}")
-        if len(winners) > 1
-        else tr(t"vote-card-poll-winner = Winner: {winner}")
-    )
-    nodes.append(
-        ui.status(tr(t"vote-card-poll-closed = Poll closed — {outcome}"), emphasis=ui.semantic.Emphasis.STRONG)
-    )
-    if poll.voting_ended_at is not None:
-        ended = ui.timestamp(poll.voting_ended_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
-        closed = tr(t"vote-card-poll-ended = Closed {ended}.")
-        # A poll that closed well after its deadline, such as after a review, says when it was due.
-        if (poll.voting_ended_at - poll.deadline).total("minutes") >= 15:
-            due = ui.timestamp(poll.deadline.to_stdlib())
-            closed = tr(t"vote-card-poll-due = {closed} Scheduled for {due}.")
-        nodes.append(ui.note(closed))
-    return nodes
+def _vote_count(count: int) -> Text:
+    return tr(t"""
+        vote-card-poll-vote-count = {{ {count} ->
+            [one] 1 vote
+           *[other] {count} votes
+        }}
+        """)

@@ -13,6 +13,18 @@ from squid_i18n import Text, tr
 from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
+_SEND_MESSAGES = tr(t"permission-send-messages = Send Messages (or Send Messages in Threads)")
+PERMISSION_LABELS = {
+    "view_channel": tr(t"permission-view-channel = View Channel"),
+    "read_message_history": tr(t"permission-read-history = Read Message History"),
+    "embed_links": tr(t"permission-embed-links = Embed Links"),
+    "send_messages": _SEND_MESSAGES,
+    "send_messages_in_threads": _SEND_MESSAGES,
+    "add_reactions": tr(t"permission-add-reactions = Add Reactions"),
+    "manage_messages": tr(t"permission-manage-messages = Manage Messages"),
+}
+"""Discord's names for the channel permissions the bot checks, by `discord.Permissions` attribute."""
+
 
 @dataclass(frozen=True, slots=True)
 class PermissionFinding:
@@ -59,17 +71,15 @@ class GuildPermissionDiagnostics(ui.Component[ComponentsV2Target, Request]):
                 ),
             )
         permissions = channel.permissions_for(member)
-        required = {
-            "view_channel": tr(t"permission-view-channel = View Channel"),
-            "read_message_history": tr(t"permission-read-history = Read Message History"),
-            "embed_links": tr(t"permission-embed-links = Embed Links"),
-            "send_messages_in_threads" if isinstance(channel, discord.Thread) else "send_messages": tr(
-                t"permission-send-messages = Send Messages (or Send Messages in Threads)"
-            ),
-        }
+        required = [
+            "view_channel",
+            "read_message_history",
+            "embed_links",
+            "send_messages_in_threads" if isinstance(channel, discord.Thread) else "send_messages",
+        ]
         if voting:
-            required["add_reactions"] = tr(t"permission-add-reactions = Add Reactions")
-        missing = Text.join(", ", (label for name, label in required.items() if not getattr(permissions, name)))
+            required.append("add_reactions")
+        missing = Text.join(", ", (PERMISSION_LABELS[name] for name in required if not getattr(permissions, name)))
         if missing:
             detail = tr(t"permission-channel-missing = Channel {channel_id}: missing {missing}.")
         elif isinstance(channel, discord.Thread) and (channel.archived or channel.locked):

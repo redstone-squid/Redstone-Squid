@@ -1,4 +1,4 @@
-"""Slash arguments and the editor share publication settings and authorization."""
+"""Slash arguments and the composer share publication settings and authorization."""
 
 import inspect
 from types import SimpleNamespace
@@ -8,17 +8,15 @@ from unittest.mock import AsyncMock, MagicMock
 import discord
 import pytest
 
-import squid_ui as ui
 import squid_ui.ext.discord as sd
-import squid_ui_widgets as widgets
 from squid.bot.voting.cog import VoteCog
-from squid.bot.voting.poll_wizard import PollDraft, PollScreen, parse_option_lines
+from squid.bot.voting.poll_composer import PollComposer, PollDraft, parse_option_lines, parse_poll_choices
 from squid.bot.voting.publisher import DiscordPollPublisher
 from squid.core.actors import UserActor
+from squid.core.permissions.domain.catalogue import VOTE_NETWORK_CREATE, VOTE_POLL_CREATE
 from squid.core.voting.domain import PollScope, VoteVisibility
 from squid_ui.ext.discord import CommandResult, Completed
 from tests.support.discord import FakeClient
-from tests.support.voting import GENERIC_MENU
 
 
 @pytest.fixture
@@ -29,18 +27,25 @@ def poll_context() -> tuple[Any, Any]:
         actors=SimpleNamespace(resolve=AsyncMock(return_value=UserActor(account_id=7, guild_id=10))),
         application=SimpleNamespace(
             accounts=SimpleNamespace(get_or_create_identity=AsyncMock(return_value=account)),
-            permissions=SimpleNamespace(check=AsyncMock(return_value=SimpleNamespace(allowed=True))),
+            permissions=SimpleNamespace(
+                check=AsyncMock(
+                    return_value=SimpleNamespace(
+                        allowed=True, allowed_nodes={VOTE_POLL_CREATE.name, VOTE_NETWORK_CREATE.name}
+                    )
+                )
+            ),
         ),
     )
     cast(Any, cog).publisher = SimpleNamespace(
-        may_create_network=AsyncMock(return_value=True),
-        resolve_options=AsyncMock(return_value=GENERIC_MENU),
+        resolve_options=AsyncMock(
+            side_effect=lambda guild_id, lines: parse_option_lines(lines, guild_id=guild_id, palette=("1️⃣", "2️⃣"))
+        ),
         create_and_publish=AsyncMock(return_value=42),
     )
     request = SimpleNamespace(
         user=MagicMock(spec=discord.Member),
         guild=SimpleNamespace(id=10),
-        channel=SimpleNamespace(id=20),
+        channel=MagicMock(spec=discord.TextChannel, id=20),
         client=cog.bot,
     )
     request.user.id = 11
@@ -56,30 +61,21 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
     cog, request = poll_context
     arguments = {
         "question": r"Best door?\nChoose one",
-        "choices": "Red, Blue",
+        "choices": "Red, 🔵 Blue",
         "duration": "2h15m",
         "visibility": "anonymous_hidden",
         "scope": "network",
     }
     screen = await invoke(cog, request, **arguments, preview=True)
-    assert isinstance(screen, PollScreen)
-    assert screen.driver.machine_state.current == widgets.REVIEW_STEP
+    assert isinstance(screen, PollComposer)
+    # Opening the form and submitting it unchanged must not lose anything either.
+    prefill = screen.draft.form(allow_network=True).prefill
+    assert (prefill["choices"], prefill["duration"]) == ("Red\n🔵 Blue", "2h15m")
     cog.publisher.create_and_publish.assert_not_awaited()
 
     async with sd.testing.stage(screen) as staged:
-        original = screen.driver.machine_state
-        await staged.press("option-rows")
-        await staged.select("collection.select", ["1"])
-        move = screen.option_driver.machine_state.entry_action("down")
-        await staged.press(f"collection.{move}")
-        await staged.press("save-options")
-        assert len(screen.history.entries) == 1
-        await staged.press("local-undo")
-        assert screen.driver.machine_state == original
-        assert not screen.editing_options
-        await staged.press("poll.finish")
+        await staged.press("post")
         assert isinstance(screen.outcome, Completed)
-        assert screen.published_url == "https://discord.com/channels/10/20"
     from_preview = cog.publisher.create_and_publish.call_args
     assert from_preview.kwargs["question"] == "Best door?\nChoose one"
     assert from_preview.kwargs["duration_seconds"] == 8100
@@ -91,35 +87,61 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
     assert cog.publisher.create_and_publish.call_args == from_preview
 
 
-async def test_no_question_opens_editor_and_preserves_other_arguments(poll_context: tuple[Any, Any]) -> None:
+@pytest.mark.parametrize(
+    ("arguments", "ready"),
+    [
+        ({"choices": "Red, Blue"}, False),
+        ({"question": "Ready?", "choices": "Red"}, False),
+        ({"question": "Ready?", "duration": "soon"}, True),
+    ],
+)
+async def test_an_unfinished_or_invalid_poll_opens_the_composer_with_what_was_typed(
+    poll_context: tuple[Any, Any], arguments: dict[str, str], ready: bool
+) -> None:
     cog, request = poll_context
-    screen = await invoke(cog, request, choices="Red, Blue", duration="3 days", visibility="visible_live")
-    assert isinstance(screen, PollScreen)
-    assert screen.driver.machine_state.current == "content"
-    answers = screen.wizard.live_answers(screen.driver.machine_state)
-    assert answers["settings"]["duration"] == 259200
-    assert answers["settings"]["visibility"] is VoteVisibility.VISIBLE_LIVE
-    content = screen.wizard.live_steps(screen.driver.machine_state)[0].form
-    assert content is not None
-    assert (
-        next(
-            field for field in content.items if isinstance(field, ui.forms.FormField) and field.key == "options"
-        ).default
-        == "Red, Blue"
-    )
+    screen = await invoke(cog, request, visibility="visible_live", **arguments)
+    assert isinstance(screen, PollComposer)
+    assert screen.draft.question == arguments.get("question", "")
+    assert screen.draft.visibility is VoteVisibility.VISIBLE_LIVE
+    assert screen.ready is ready
+    assert (screen.problem is None) == ("question" not in arguments)
     cog.publisher.create_and_publish.assert_not_awaited()
+
+
+async def test_fixing_the_choices_in_the_form_lets_the_poll_be_posted(poll_context: tuple[Any, Any]) -> None:
+    cog, request = poll_context
+    screen = await invoke(cog, request, question="Ready?", choices="Red")
+    assert isinstance(screen, PollComposer)
+    async with sd.testing.stage(screen) as staged:
+        form = await staged.press("edit", expect="form")
+        await form.submit(
+            {
+                "question": "Ready?",
+                "choices": "Red\nBlue",
+                "duration": "30m",
+                "visibility": "visible_live",
+                "scope": "guild",
+            }
+        )
+        assert screen.problem is None
+        await staged.press("post")
+        assert isinstance(screen.outcome, Completed)
+    published = cog.publisher.create_and_publish.call_args.kwargs
+    assert [option.label for option in published["menu"].options] == ["Red", "Blue"]
+    assert published["duration_seconds"] == 1800
+    assert published["visibility"] is VoteVisibility.VISIBLE_LIVE
 
 
 async def test_network_permission_is_rechecked_at_publish(poll_context: tuple[Any, Any]) -> None:
     cog, request = poll_context
     screen = await invoke(cog, request, question="Ready?", scope="network", preview=True)
-    assert isinstance(screen, PollScreen)
+    assert isinstance(screen, PollComposer)
     cog.bot.application.permissions.check.return_value = SimpleNamespace(allowed=False)
 
     async with sd.testing.stage(screen) as staged:
-        await staged.press("poll.finish")
+        await staged.press("post")
         assert screen.outcome is None
-        assert not screen.driver.machine_state.complete
+        assert screen.problem is not None
     cog.publisher.create_and_publish.assert_not_awaited()
 
 
@@ -132,7 +154,7 @@ def test_slash_options_cover_every_draft_setting() -> None:
 
 
 def test_default_choices_do_not_need_a_configured_palette() -> None:
-    menu = parse_option_lines(PollDraft("Ready?").option_lines, guild_id=10, palette=())
+    menu = parse_option_lines(parse_poll_choices(PollDraft().choices), guild_id=10, palette=())
     assert [(alias.emoji, option.label) for option, alias in menu.rows()] == [("👍", "Yes"), ("👎", "No")]
 
 

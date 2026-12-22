@@ -3,6 +3,7 @@
 from dataclasses import replace
 from functools import partial
 
+import discord
 import pytest
 
 from squid.bot.events.spec import extension as events_extension
@@ -11,9 +12,18 @@ from squid.bot.starboard.spec import extension as starboard_extension
 from squid.bot.voting.spec import extension as vote_extension
 from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.actors import Actor
+from squid.core.permissions.domain.catalogue import VOTE_POLL_CREATE
 from squid.core.posts.domain import StarboardEntryKey
 from squid.core.starboard.application.services import StarboardVoteResult
-from squid.core.voting.domain import CastVoteResult, VoteMessage, Voter, VoteSelection, VoteVisibility
+from squid.core.voting.domain import (
+    CastVoteResult,
+    VoteMessage,
+    Voter,
+    VoteSelection,
+    VoteSessionSnapshot,
+    VoteStatus,
+    VoteVisibility,
+)
 from squid.core.worker_context import worker_execution
 from squid_ui.ext.discord.testing import AsyncCallRecorder
 from tests.e2e.discord.community_services import Boards, CommunityVotes, EmptyDomainEvents, ObservedMessages
@@ -50,11 +60,13 @@ async def test_message_edit_and_delete_reach_tracking_and_starboard(monkeypatch:
         delete_origin.assert_awaited_once_with(message.id)
 
 
-async def test_public_poll_reaction_casts_and_withdraws_a_ballot(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_public_poll_takes_reactions_until_its_author_confirms_closing_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     accounts, votes, posts = FakeAccountRepository(), CommunityVotes(), FakePosts()
     application = bot_application(
         accounts=InMemoryAccountService(accounts),
-        permissions=staff_permissions(),
+        permissions=staff_permissions(VOTE_POLL_CREATE),
         votes=votes,
         posts=posts,
         messages=ObservedMessages(),
@@ -63,12 +75,13 @@ async def test_public_poll_reaction_casts_and_withdraws_a_ballot(monkeypatch: py
     async with command_environment(events_extension, vote_extension, application=application) as (bot, env):
         allow_idle_reaction_workers(bot, env, monkeypatch)
         channel = env.guild.create_text_channel("voting")
-        author = env.guild.add_member(env.create_user("author"))
+        staff = env.guild.create_role("staff", permissions=discord.Permissions(manage_guild=True))
+        author = env.guild.add_member(env.create_user("author"), roles=[staff])
         voter = env.guild.add_member(env.create_user("voter"))
         accounts.seed_account(author.id, account_id=17, consent=PrivacyNoticeReceipt.grant_current())
         accounts.seed_account(voter.id, account_id=18, consent=PrivacyNoticeReceipt.grant_current())
 
-        await author.slash(channel, "poll", question="Ready?", visibility=VoteVisibility.VISIBLE_LIVE.value)
+        await author.slash(channel, "poll", question="Ready?", results=VoteVisibility.VISIBLE_LIVE.value)
         (creation,) = votes.poll_creations.records
         assert creation.kwargs["visibility"] is VoteVisibility.VISIBLE_LIVE
         session = poll_snapshot(
@@ -120,6 +133,24 @@ async def test_public_poll_reaction_casts_and_withdraws_a_ballot(monkeypatch: py
 
         await voter.unreact(card, "👍")
         assert session.selection_for(Voter.account(18)) is None
+
+        async def close(session_id: int, **_: object) -> CastVoteResult:
+            nonlocal session
+            assert (session_id, votes.acting_actor().require_account_id()) == (session.id, 17)
+            session = replace(session, status=VoteStatus.CLOSED)
+            return CastVoteResult(session, just_closed=True)
+
+        async def session_for_message(message_id: int) -> VoteSessionSnapshot | None:
+            return session if message_id == card.id else None
+
+        monkeypatch.setattr(votes, "close", close)
+        monkeypatch.setattr(votes, "get_session_for_message", session_for_message)
+        await voter.click(card, label="Close poll")
+        prompt = await author.click(card, label="Close poll")
+        assert session.is_open
+        assert prompt.response is not None
+        await author.click(prompt.response.message, label="Close poll")
+        assert not session.is_open
 
 
 async def test_starboard_reaction_records_and_withdraws_a_vote(monkeypatch: pytest.MonkeyPatch) -> None:

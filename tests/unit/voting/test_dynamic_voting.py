@@ -4,7 +4,7 @@ from dataclasses import replace
 import discord
 import pytest
 
-from squid.bot.voting.poll_wizard import parse_option_lines, parse_poll_choices, parse_poll_duration
+from squid.bot.voting.poll_composer import parse_option_lines, parse_poll_choices, parse_poll_duration
 from squid.bot.voting.rendering import render_generic_poll
 from squid.core.voting.domain import (
     Thresholds,
@@ -67,7 +67,7 @@ def test_hidden_poll_suppresses_live_totals_and_reports_tie_at_close() -> None:
     assert not hidden.shows_tallies
     assert closed.shows_tallies
     assert "%" not in poll_text(hidden)
-    assert "Tie: One, Two" in poll_text(closed)
+    assert "Tie between **One**, **Two**" in poll_text(closed)
 
 
 @pytest.mark.parametrize(
@@ -121,8 +121,19 @@ def test_poll_duration_parser_rejects_out_of_range_values(value: str) -> None:
         parse_poll_duration(value)
 
 
+def test_only_emoji_shown_as_pictures_select_a_choice() -> None:
+    lines = ["2x2 door", "👩‍💻 Developer", "<:door:123> Door", "1️⃣ First"]
+    menu = parse_option_lines(lines, guild_id=10, palette=("🅰️",))
+    assert [(alias.emoji, option.label) for option, alias in menu.rows()] == [
+        ("🅰️", "2x2 door"),
+        ("👩‍💻", "Developer"),
+        ("<:door:123>", "Door"),
+        ("1️⃣", "First"),
+    ]
+
+
 def test_option_lines_fall_back_to_the_guild_palette_for_missing_emojis() -> None:
-    menu = parse_option_lines(["Red", "🔵 | Blue"], guild_id=10, palette=("1️⃣", "2️⃣"))
+    menu = parse_option_lines(["Red", "🔵 Blue"], guild_id=10, palette=("1️⃣", "2️⃣"))
 
     assert [(alias.emoji, option.label, option.id) for option, alias in menu.rows()] == [
         ("1️⃣", "Red", "1"),

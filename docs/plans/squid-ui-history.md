@@ -1,7 +1,6 @@
 # Composable undo and redo
 
-A [poll wizard](../../squid/bot/voting/poll_wizard.py) and a separate
-choice editor change the same answers. A single toolbar can undo both
+A wizard and a separate editor for one of its answers change the same state. A single toolbar can undo both
 kinds of edits and leave the user on the current step. The parent chooses
 what an edit means and gives each child a recorder or a set of controls.
 
@@ -58,14 +57,14 @@ It records transitions and returns a recorder for direct edits from a child.
 ```python
 self.answers = wizard.track(
     self.history,
-    label="Edit poll",
+    label="Edit answers",
     select=lambda state: state.answers,
     restore=wizard.machine.restore_answers,
-    enabled=lambda: self.published_url is None and not self.cancelled,
+    enabled=lambda: not self.finished,
 )
 
-# In the choice editor's layout
-ui.action("Use choices", self.save_options, key="save-options", record=self.answers)
+# In the separate editor's layout
+ui.action("Use choices", self.save_choices, key="save-choices", record=self.answers)
 ```
 
 Restoration assigns state directly and skips transition callbacks.

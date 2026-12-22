@@ -7,17 +7,19 @@ from typing import TYPE_CHECKING
 import discord
 
 from squid.bot._types import GuildMessageable
-from squid.bot.voting.poll_wizard import parse_option_lines
+from squid.bot.diagnostics.permissions import PERMISSION_LABELS
+from squid.bot.voting.poll_composer import parse_option_lines
 from squid.core.actors import Actor
-from squid.core.permissions.domain.catalogue import VOTE_NETWORK_CREATE
 from squid.core.voting.domain import PollScope, VoteKind, VoteMenu, VoteVisibility
+from squid.core.voting.errors import InvalidVoteConfigurationError
+from squid_i18n import Text, tr
 
 if TYPE_CHECKING:
     import squid.bot.app
 
 
 class DiscordPollPublisher:
-    """Publish polls into Discord channels on behalf of the wizard."""
+    """Publish polls into Discord channels on behalf of the composer."""
 
     def __init__(self, bot: squid.bot.app.RedstoneSquid) -> None:
         self._bot = bot
@@ -28,7 +30,7 @@ class DiscordPollPublisher:
         return tuple(alias.emoji for alias in preset.menu.aliases)
 
     async def resolve_options(self, guild_id: int, lines: Sequence[str]) -> VoteMenu:
-        """Turn wizard option lines into stable options, filling aliases from the palette."""
+        """Turn written choices into stable options, filling missing emojis from the palette."""
         return parse_option_lines(
             lines,
             guild_id=guild_id,
@@ -52,6 +54,7 @@ class DiscordPollPublisher:
             # Aliases resolved against the author's guild would leave every other
             # server's card with nothing to react to.
             menu = replace(menu, aliases=tuple(replace(alias, guild_id=None) for alias in menu.aliases))
+        self._require_access(channel, visibility)
         application = self._bot.application_for(actor)
         session_id = await application.votes.create_generic_poll(
             question=question,
@@ -65,10 +68,24 @@ class DiscordPollPublisher:
         await self._bot.refresh_posts("vote_session", str(session_id))
         return session_id
 
-    async def may_create_network(self, member: discord.Member) -> bool:
-        """Whether `member` may publish a poll into every server's vote channel."""
-        subject = await self._bot.actors.resolve(member)
-        return (await self._bot.current_application().permissions.check(subject, VOTE_NETWORK_CREATE)).allowed
+    @staticmethod
+    def _require_access(channel: GuildMessageable, visibility: VoteVisibility) -> None:
+        """Refuse a channel where the card could not be posted or its votes kept as promised."""
+        required = [
+            "view_channel",
+            "send_messages_in_threads" if isinstance(channel, discord.Thread) else "send_messages",
+            "read_message_history",
+            "add_reactions",
+        ]
+        if visibility is not VoteVisibility.VISIBLE_LIVE:
+            # An anonymous vote stays public unless its reaction can be removed.
+            required.append("manage_messages")
+        permissions = channel.permissions_for(channel.guild.me)
+        missing = Text.join(", ", (PERMISSION_LABELS[name] for name in required if not getattr(permissions, name)))
+        if missing:
+            raise InvalidVoteConfigurationError(
+                tr(t"poll-channel-permissions = I can't run this poll here until I have these permissions: {missing}.")
+            )
 
     def _emoji_is_usable(self, emoji: str) -> bool:
         """Whether the bot has access to the emoji, including from another server."""

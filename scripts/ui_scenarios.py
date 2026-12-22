@@ -11,9 +11,11 @@ from squid.bot.showcase.catalogue import CataloguePreview
 from squid.bot.showcase.review import Reviewer, ReviewerPanel, ReviewRoom
 from squid.bot.submission.ui.build_edit import BuildEditScreen
 from squid.bot.submission.ui.impact import ImpactScreen
+from squid.bot.voting.poll_composer import PollComposer, parse_option_lines
 from squid.core.builds.domain import BuildStatus
 from squid.core.records.application.preview import BuildProposal, PreviewRecord, RecordPreview, RecordPreviews
 from squid.core.records.domain import RecordCriterion
+from squid.core.voting.domain import DEFAULT_GENERIC_EMOJIS, VoteMenu
 from squid_ui.ext.discord import Screen
 from tests.support.build_editor import BuildEditor, example_door
 from tests.support.catalogue import catalogue_name
@@ -79,6 +81,16 @@ def reviewer_panel() -> ReviewerPanel:
     return ReviewerPanel(room, alice, simulated=True)
 
 
+def poll_composer(*, allow_network: bool = False) -> PollComposer:
+    async def resolve(lines: tuple[str, ...]) -> VoteMenu:
+        return parse_option_lines(lines, guild_id=1, palette=DEFAULT_GENERIC_EMOJIS)
+
+    async def publish(*_: object) -> None:
+        pass
+
+    return PollComposer(resolve, publish, channel_id=1, allow_network=allow_network)
+
+
 type PreviewScreen = Screen[Any, Any, Any]
 
 SCREENS: dict[str, dict[str, Callable[[], PreviewScreen]]] = {
@@ -94,6 +106,7 @@ SCREENS: dict[str, dict[str, Callable[[], PreviewScreen]]] = {
         "Loading · 3 seconds": lambda: ImpactScreen(SampleRecords("delayed").proposal),
         "Comparison failed": lambda: ImpactScreen(SampleRecords("failed").proposal),
     },
+    "PollComposer": {"Member": poll_composer, "Network staff": lambda: poll_composer(allow_network=True)},
     "TagsScreen": {"Staff": tag_library, "Member": lambda: tag_library(staff=False)},
     "catalogue": {"Sample catalogue": CataloguePreview},
     "review": {"Alice": reviewer_panel},

@@ -52,9 +52,9 @@ Cancel button above in mounted layouts.
 - An editor offers Save for a dirty draft in explicit commit mode. Issues
   disable it. An open nested section offers Back. Absent controls return
   `None` and an action row omits them.
-- On Review, `current` is `None`. The [poll wizard](../../squid/bot/voting/poll_wizard.py)
-  uses `primary()` for both forms and Finish. Finish requires answers to all
-  live forms. Hidden branches keep their answers.
+- On a wizard's Review, `current` is `None`. `primary()` covers both forms and
+  Finish. Finish requires answers to all live forms. Hidden branches keep their
+  answers.
 
 ## Share a selection
 

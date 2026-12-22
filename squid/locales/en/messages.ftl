@@ -1327,79 +1327,13 @@ bot-voting-controls-poll-closed = Poll closed.
 
 bot-voting-poll-wizard-cancel = Cancel
 
-bot-voting-poll-wizard-closes-after = Closes after
-
-bot-voting-poll-wizard-create-a-poll = Create a poll
-
-bot-voting-poll-wizard-day =
-    { $count ->
-        [one] { $count } day
-       *[other] { $count } days
-    }
-
-bot-voting-poll-wizard-days = 3 days
-
-bot-voting-poll-wizard-days-2 = 7 days
-
-bot-voting-poll-wizard-duration = Duration
-
-bot-voting-poll-wizard-every-server = Every server
-
-bot-voting-poll-wizard-hidden-until-close = Hidden until Close
-
-bot-voting-poll-wizard-hour = 1 hour
-
-bot-voting-poll-wizard-hour-2 =
-    { $count ->
-        [one] { $count } hour
-       *[other] { $count } hours
-    }
-
-bot-voting-poll-wizard-hours = 6 hours
-
-bot-voting-poll-wizard-hours-2 = 12 hours
-
-bot-voting-poll-wizard-hours-3 = 24 hours
-
-bot-voting-poll-wizard-live-anonymous = Live Anonymous
-
-bot-voting-poll-wizard-live-public = Live Public
-
-bot-voting-poll-wizard-m-h-d = 30m, 2h15m, 2 days
-
-bot-voting-poll-wizard-minute =
-    { $count ->
-        [one] { $count } minute
-       *[other] { $count } minutes
-    }
-
-bot-voting-poll-wizard-options-one-per-line = Choices (commas or one per line)
-
-bot-voting-poll-wizard-poll-cancelled = Poll cancelled.
-
-bot-voting-poll-wizard-poll-settings = Poll settings
-
 bot-voting-poll-wizard-question = Question
-
-bot-voting-poll-wizard-question-and-options = Question and options
-
-bot-voting-poll-wizard-reach = Reach
-
-bot-voting-poll-wizard-reaches = Reaches
-
-bot-voting-poll-wizard-review-poll = Review poll
-
-bot-voting-poll-wizard-this-server = This server
-
-bot-voting-poll-wizard-visibility = Visibility
-
-bot-voting-poll-wizard-visibility-and-duration = Visibility and duration
 
 bot-voting-vote-cannot-vote-on-this-message = Cannot vote on this message
 
 bot-voting-vote-deletion-vote-opened = Deletion vote opened.
 
-bot-voting-vote-you-may-no-longer-publish-a-poll = You may no longer publish a poll to every server.
+bot-voting-vote-you-may-no-longer-publish-a-poll = You no longer have permission to post polls to every server.
 
 browse-query-all-builds = All builds
 
@@ -2373,7 +2307,7 @@ command-paste-help = Move your selected archive message into this channel
 
 command-paste-name = paste
 
-command-poll-help = Create a poll from options or open the poll editor.
+command-poll-help = Ask a question that people answer by reacting.
 
 command-poll-name = poll
 
@@ -4207,6 +4141,8 @@ permission-diagnostics-snapshot = Open Diagnostics again after changing roles or
 
 permission-embed-links = Embed Links
 
+permission-manage-messages = Manage Messages
+
 permission-posting-channel = { $key } posting
 
 permission-read-history = Read Message History
@@ -4427,63 +4363,103 @@ personal-title-ordinary = The catalogue currently shows all restrictions. This c
 
 personal-titles = Catalogue titles
 
-poll-account-changed = Your account changed. Open the poll again.
+poll-account-switched = Your linked account changed. Run { $command } again.
 
-poll-choice-row-emoji = Emoji (optional)
+poll-channel-permissions = I can't run this poll here until I have these permissions: { $missing }.
 
-poll-choice-row-label = Label
+poll-choice-emoji-inaccessible = I can't use { $shown } because I'm not in the server it comes from.
 
-poll-choice-row-title = Poll choice
+poll-choice-emoji-needed = This server has no default emoji for “{ $line }”. Start it with one, like “🔴 Red”.
 
-poll-choice-rows-cancel = Cancel
+poll-choice-emoji-repeated = Two choices use { $shown }. Give each its own emoji.
 
-poll-choice-rows-edit = Edit choice rows
+poll-choice-text-needed = Write some text after { $shown }.
 
-poll-choice-rows-save = Use choices
+poll-choices-count = A poll needs 2 to 10 choices. This one has { $count }.
 
-poll-choice-rows-title = Poll choices
+poll-choices-empty = One of the choices is empty. Check for an extra comma.
 
-poll-choices-empty = Choices cannot be empty.
+poll-choices-quote = A choice has an unmatched " mark. Remove it, or put each choice on its own line.
 
-poll-choices-format = Separate choices with commas or line breaks; quote choices containing commas.
+poll-close-consequence = Voting ends now and the result is final. This cannot be undone.
 
-poll-choices-length = Keep the choices within 1000 characters.
+poll-close-question = Close this poll early?
 
-poll-command-choices = 2-10 choices, separated by commas or \n; default: Yes, No.
+poll-command-choices = 2 to 10 choices separated by commas, like: 🔴 Red, 🔵 Blue. Default: Yes, No.
 
 poll-command-choices-name = choices
 
-poll-command-duration = How long to vote: 2h15m, 2 days, etc. Default: 24h.
+poll-command-denied = You don't have permission to create polls in this server.
+
+poll-command-duration = How long voting lasts, like 30m, 2h15m or 2 days. Default: 24h.
 
 poll-command-duration-name = duration
 
-poll-command-network-denied = You do not have permission to publish to every server.
+poll-command-network-denied = You don't have permission to post polls to every server.
 
-poll-command-preview = Review and edit before publishing. Default: publish immediately.
+poll-command-preview = See and edit the poll before posting it. Default: post right away.
 
 poll-command-preview-name = preview
 
-poll-command-question = Poll question; omit to open the editor.
+poll-command-question = What to ask. Leave empty to write the poll in a form.
 
 poll-command-question-name = question
 
-poll-command-scope = This server, or every server if you have permission.
+poll-command-results = When totals show and whether voters are named. Default: live, anonymous.
 
-poll-command-scope-name = scope
+poll-command-results-name = results
 
-poll-command-visibility = Who can see votes and when results are shown.
+poll-command-where = This channel, or also every server if you're allowed. Default: this channel.
 
-poll-command-visibility-name = visibility
+poll-command-where-name = where
 
-poll-created-in-channel = Poll created in { $published_url }
+poll-compose-edit = Edit
 
-poll-final-count-pending = The final count is pending.
+poll-compose-final = Only you can see this preview. You can't edit a poll after posting it.
 
-poll-history-edit = Edit poll
+poll-compose-intro = Ask a question. People vote by reacting to it.
 
-poll-publish-final = One vote per person; voting again changes your choice. Publishing is final and cannot be undone here.
+poll-compose-network = This also posts in every server's vote channel.
 
-poll-question-length = Enter a question between 1 and 300 characters.
+poll-compose-post = Post poll
+
+poll-compose-title = New poll
+
+poll-compose-write = Write poll
+
+poll-discarded = Poll discarded.
+
+poll-duration-format = Write the voting time like `30m`, `2h15m` or `2 days`.
+
+poll-final-count-pending = Voting has ended. The result will appear on the poll once the last votes are counted.
+
+poll-form-choices = Choices, one per line
+
+poll-form-choices-help = 2 to 10. Start a line with an emoji to vote with that emoji.
+
+poll-form-duration = Voting time
+
+poll-form-duration-help = For example 30m, 2h15m or 2 days. At most 30 days.
+
+poll-form-results = Results
+
+poll-form-title = Your poll
+
+poll-form-where = Post in
+
+poll-posted = Posting your poll in { $channel }. To end it early, press **Close poll** under it.
+
+poll-results-hidden = Hidden until the poll closes
+
+poll-results-hidden-help = Totals appear at the end. Votes are anonymous.
+
+poll-results-live-anonymous = Live, votes are anonymous
+
+poll-results-live-anonymous-help = Everyone sees the totals, but not who voted for what.
+
+poll-results-live-names = Live, voters are named
+
+poll-results-live-names-help = Everyone sees the totals and who voted for what.
 
 poll-review-action-finalize = Finalize
 
@@ -4547,31 +4523,15 @@ poll-review-summary =
     Unreadable card IDs: { $missing }. Changes visible only on those cards may be absent.
     Confirm with revision { $count_revision }. Retry reads current reactions. Finalize seals these ballots. Reopen announces a new deadline (supply duration). Void discards the result. Supply a reason for finalize, reopen or void.
 
-poll-setup-ballot-attribution-notice = Reactions stay on the message, so every ballot is attributable.
+poll-setup-duration-out-of-range = Voting must last between 1 minute and 30 days.
 
-poll-setup-custom-emoji-unavailable = The custom emoji { $emoji } is not accessible to this bot.
+poll-where-channel = This channel
 
-poll-setup-distribution-all-servers = Card the poll in every server's vote channel.
+poll-where-channel-help = Only members of this server can vote.
 
-poll-setup-distribution-channel-only = Card the poll in this channel only.
+poll-where-every-server = Every server
 
-poll-setup-duration-format-help = Use a duration like `30m`, `2h15m`, or `2 days 3 hours`.
-
-poll-setup-duration-out-of-range = Poll duration must be between 1 minute and 30 days.
-
-poll-setup-emoji-palette-too-small = The configured generic emoji palette does not have enough entries for these options.
-
-poll-setup-option-count-invalid = Enter between 2 and 10 option lines.
-
-poll-setup-option-emoji-required = Each option needs a non-empty emoji and label.
-
-poll-setup-option-emojis-unique = Poll option emojis must be unique.
-
-poll-setup-option-format-help = Red, Blue or 🔴 | Red, 🔵 | Blue
-
-poll-setup-results-hidden-until-close = No totals at all until the poll closes.
-
-poll-setup-vote-privacy-notice = Running totals are public; who voted for what is not.
+poll-where-every-server-help = Also post in every server's vote channel.
 
 portfolio-best = Personal bests
 
@@ -6342,7 +6302,7 @@ volume-rules = Exclude the frame and input. Omit door and surface blocks unless 
 
 volume-title = Measure cumulative volume
 
-vote-card-anonymous-reactions = Your reaction is removed once counted. Use My vote to check or withdraw it.
+vote-card-anonymous-reactions = Votes are anonymous, so your reaction is removed once counted. Use My vote to check or withdraw it.
 
 vote-card-approved = Approved
 
@@ -6373,27 +6333,31 @@ vote-card-no = No
 
 vote-card-no-decision = Closed without a decision
 
-vote-card-poll-closed = Poll closed — { $outcome }
+vote-card-poll-closes = Closes { $relative } ({ $exact })
 
-vote-card-poll-counting = Voting paused · Counting votes
+vote-card-poll-counting = Voting has ended. Counting the last votes…
 
 vote-card-poll-due = { $closed } Scheduled for { $due }.
 
-vote-card-poll-empty = No votes
-
 vote-card-poll-ended = Closed { $ended }.
 
-vote-card-poll-paused = Voting paused · Awaiting review. Staff can use /poll-review with poll ID { $poll_id }.
+vote-card-poll-how = React below to vote. You have one vote and can change it. { $seen }
 
-vote-card-poll-reveal = Results are revealed when the poll closes. { $anonymous }
+vote-card-poll-more-voters = { $shown } and { $more } more
 
-vote-card-poll-tie = Tie: { $nominees }
+vote-card-poll-no-votes = No votes yet.
 
-vote-card-poll-void = Poll voided.
+vote-card-poll-nobody = Poll closed. Nobody voted.
 
-vote-card-poll-vote =
-    React with an option's emoji to vote. { $how }
-    Closes { $closes }.
+vote-card-poll-paused = Voting has ended, but some votes could not be counted. Staff can settle the result with /poll-review and poll ID { $poll_id }.
+
+vote-card-poll-reveal = Results appear when the poll closes. { $anonymous }
+
+vote-card-poll-tied = Poll closed. Tie between { $nominees }
+
+vote-card-poll-turnout = { $summary } in total.
+
+vote-card-poll-void = Staff cancelled this poll. It has no result.
 
 vote-card-poll-vote-count =
     { $count ->
@@ -6401,11 +6365,13 @@ vote-card-poll-vote-count =
        *[other] { $count } votes
     }
 
-vote-card-poll-voters-visible = Voters are shown by name.
+vote-card-poll-voters-visible = Everyone can see who voted for what.
 
-vote-card-poll-weighted = **{ $weighted_score } weighted** · { $votes } · { $percent }
+vote-card-poll-weights = { $summary } in total. Some roles' votes are worth more.
 
-vote-card-poll-winner = Winner: { $winner }
+vote-card-poll-won = Poll closed. Winner: { $winner }
+
+vote-card-poll-worth = { $detail }, worth { $worth }
 
 vote-card-quorum =
     { NUMBER($missing) ->

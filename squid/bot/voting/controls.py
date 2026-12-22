@@ -34,7 +34,6 @@ router = AppRoutes()
 
 
 if TYPE_CHECKING:
-    import squid.bot.app
     from squid.bot.voting.cog import VoteCog
 
 
@@ -84,7 +83,6 @@ def vote_controls(snapshot: VoteSessionSnapshot) -> tuple[ui.semantic.Actions, .
                 tr(t"bot-voting-controls-close-poll = Close poll"),
                 close_poll.custom_id(),
                 key="close",
-                tone=ui.Tone.DANGER,
             )
         )
     return (ui.actions(*controls, key="vote.controls", overflow="menu"),) if controls else ()
@@ -157,12 +155,39 @@ async def withdraw_vote(request: AppRequest, vote_session_id: int) -> None:
 
 @polls.route("/close")
 async def close_poll(request: AppRequest) -> None:
-    """End a poll early, recounting its cards first and then tallying it where it stands."""
-    authorized = await _authorize(request)
-    if authorized is None:
+    """Ask the poll's author or staff to confirm closing the clicked poll early."""
+    snapshot = await _clicked_session(request)
+    if snapshot is None or await _closing_actor(request, snapshot) is None:
         return
-    snapshot, actor = authorized
+    assert snapshot.poll is not None
+    confirm = ui.routed_action(
+        tr(t"bot-voting-controls-close-poll = Close poll"),
+        confirm_close_poll.custom_id(vote_session_id=snapshot.id),
+        key="confirm",
+        tone=ui.Tone.DANGER,
+    )
+    await request.respond(
+        ui.section(
+            ui.paragraph(ui.plain(snapshot.poll.question)),
+            ui.note(tr(t"poll-close-consequence = Voting ends now and the result is final. This cannot be undone.")),
+            ui.actions(confirm, key="actions", overflow="menu"),
+            title=tr(t"poll-close-question = Close this poll early?"),
+        ),
+        audience="personal",
+    )
+
+
+@polls.route("/{vote_session_id}/close")
+async def confirm_close_poll(request: AppRequest, vote_session_id: int) -> None:
+    """End a poll early, recounting its cards first and then tallying it where it stands."""
     bot = request.client
+    snapshot = await bot.current_application().votes.get_session(vote_session_id)
+    if snapshot is None:
+        await _refuse(request, VoteRejection.NOT_FOUND)
+        return
+    actor = await _closing_actor(request, snapshot)
+    if actor is None:
+        return
     # Count reactions added while the bot was offline before the result is fixed. Reading
     # every voter can outlast Discord's three-second reply window, hence the deferral.
     vote_cog = cast("VoteCog | None", bot.get_cog("VoteCog"))
@@ -176,36 +201,31 @@ async def close_poll(request: AppRequest) -> None:
     await bot.refresh_posts("vote_session", str(result.session.id))
     if not result.just_closed:
         await request.respond(
-            text_node(tr(t"poll-final-count-pending = The final count is pending.")), audience="personal"
+            text_node(
+                tr(
+                    t"poll-final-count-pending = Voting has ended. The result will appear on the poll once the last votes are counted."
+                )
+            ),
+            audience="personal",
         )
         return
     await request.respond(text_node(tr(t"bot-voting-controls-poll-closed = Poll closed.")), audience="personal")
 
 
-async def _authorize(
-    request: Request[Any, squid.bot.app.RedstoneSquid],
-) -> tuple[VoteSessionSnapshot, Actor] | None:
-    """The session and actor behind a click, or `None` once the click has been refused."""
-    interaction = request.interaction
-    assert interaction is not None
-    bot = interaction.client
-    message = interaction.message
-    if message is None or not isinstance(interaction.user, discord.Member):
+async def _closing_actor(request: AppRequest, snapshot: VoteSessionSnapshot) -> Actor | None:
+    """The caller if they may close this poll, or `None` once they have been refused."""
+    bot = request.client
+    member = request.user
+    if not isinstance(member, discord.Member):
         await _refuse(request, VoteRejection.WRONG_GUILD)
         return None
-
-    snapshot = await bot.current_application().votes.get_session_for_message(message.id)
-    if snapshot is None:
-        await _refuse(request, VoteRejection.NOT_FOUND)
-        return None
-
-    account_id = await bot.account_ids.resolve(lambda: bot.current_application().accounts, interaction.user.id)
-    actor = await resolve_actor(bot, interaction.user, account_id=account_id or 0)
+    account_id = await bot.account_ids.resolve(lambda: bot.current_application().accounts, member.id)
+    actor = await resolve_actor(bot, member, account_id=account_id or 0)
     rejection = snapshot.can_close(actor)
     if rejection is not None:
         await _refuse(request, rejection)
         return None
-    return snapshot, actor
+    return actor
 
 
 async def _refuse(request: Request[Any, Any], rejection: VoteRejection) -> None:
