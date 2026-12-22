@@ -110,7 +110,10 @@ class PlanReport:
     selected_offers: tuple[tuple[OccurrenceId, str], ...] = ()
     """Offer keys in the chosen composition, keyed by occurrence."""
     rules: tuple[RuleUse, ...] = field(default=(), kw_only=True)
-    """Every node a `ui.styled` rule applied to, including forms that were not chosen."""
+    """Every node a `ui.styled` rule applied to, including forms that were not chosen.
+
+    Text rules are left out, because their matches depend on the translated text.
+    """
 
     @property
     def selected_rules(self) -> tuple[tuple[OccurrenceId, str], ...]:

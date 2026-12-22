@@ -4,12 +4,15 @@ A rule pairs a selector with a change. `styled` applies rules to its children on
 after components expand and before planning, so rules reach nodes that widgets built.
 """
 
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from re import Pattern
 from types import MappingProxyType
 from typing import Any, ClassVar, cast
 
 from squid_ui.authoring.presentations import Correspondence, Fidelity
+from squid_ui.content.text import InlineStyle
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.factories._inputs import ChildLike, _children
 from squid_ui.selectors.core import Selector
@@ -60,8 +63,15 @@ class DefaultsRule:
     values: Mapping[str, object]
 
 
-type Rule = OfferRule | ShowRule | DefaultsRule
-_RULES = (OfferRule, ShowRule, DefaultsRule)
+@dataclass(frozen=True, slots=True)
+class TextRule:
+    name: str
+    pattern: Pattern[str]
+    style: InlineStyle
+
+
+type Rule = OfferRule | ShowRule | DefaultsRule | TextRule
+_RULES = (OfferRule, ShowRule, DefaultsRule, TextRule)
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,12 +141,23 @@ def defaults(kind: type[Any], **values: object) -> DefaultsRule:
     return DefaultsRule(f"defaults({kind.__name__})", kind, MappingProxyType(values))
 
 
+def show_text(pattern: str | Pattern[str], style: InlineStyle = "strong") -> TextRule:
+    """Style matching words in paragraphs, notes, quotes, list entries, field values and table cells.
+
+    Headings and control labels are left alone. Matching runs on the translated text a
+    reader sees, so it also finds words in captured values such as names people typed.
+    `squid_i18n.restyle` describes what one match can span.
+    """
+    compiled = re.compile(pattern) if isinstance(pattern, str) else pattern
+    return TextRule(f"text({compiled.pattern})", compiled, style)
+
+
 def styled[RenderTargetT = RenderTarget, ContextT = object](
     *parts: Rule | ChildLike[RenderTargetT, ContextT],
 ) -> Styled[RenderTargetT, ContextT]:
     """Apply rules to the children passed with them.
 
-    `show` and `defaults` rules run in order, then `offer` rules add forms of the result. When scopes
+    `show`, `show_text` and `defaults` rules run in order, then `offer` rules add forms of the result. When scopes
     nest, the inner rules apply first and their forms are preferred. Rules
     do not reach content that `ui.context` generates while planning.
     """

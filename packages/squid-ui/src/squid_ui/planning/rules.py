@@ -24,18 +24,23 @@ from squid_ui.authoring.semantic import (
     AnyLayoutNode,
     Contextual,
     Document,
+    Fields,
     Items,
     List,
     Navigation,
+    Note,
     Paginated,
+    Paragraph,
+    Quote,
+    Table,
 )
 from squid_ui.authoring.traversal import map_layout_children
-from squid_ui.content.text import Localization
+from squid_ui.content.text import Localization, Text, TextLike, restyle
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.planning.interaction_semantics import interaction_changes
 from squid_ui.planning.semantic_correspondence import check_alternative, interaction, natural_matches
 from squid_ui.planning.semantic_index import _key, semantic_graph
-from squid_ui.rules import ORIGINAL, DefaultsRule, Offered, OfferRule, RuleUse, ShowRule, Styled
+from squid_ui.rules import ORIGINAL, DefaultsRule, Offered, OfferRule, RuleUse, ShowRule, Styled, TextRule
 from squid_ui.selectors import index_tree, query
 from squid_ui.selectors.core import Selector
 from squid_ui.target_types import Structure
@@ -151,6 +156,8 @@ class _Lowering:
                     children = self._replaced(rule, children, path)
                 case DefaultsRule():
                     children = _each(partial(self._filled, rule), children, path)
+                case TextRule():
+                    children = _each(partial(_restyled, rule), children, path)
         offers = tuple(rule for rule in node.rules if isinstance(rule, OfferRule))
         return [replace(node, children=children, rules=offers)] if offers else list(children)
 
@@ -262,6 +269,35 @@ def _each(change: Callable[[AnyLayoutNode, str], AnyLayoutNode], nodes: Nodes, p
         return [change(map_layout_children(node, node_path, visit), node_path)]
 
     return tuple(result for i, node in enumerate(nodes) for result in visit(node, f"{path}.{i}"))
+
+
+def _restyled(rule: TextRule, node: AnyLayoutNode, _path: str) -> AnyLayoutNode:
+    def change(text: TextLike) -> Text:
+        return restyle(text, rule.pattern, rule.style)
+
+    match node:
+        case Paragraph() | Note() | Quote():
+            return replace(node, content=change(node.content))
+        case List():
+            return replace(
+                node,
+                items=tuple(
+                    replace(item, content=change(item.content), fallbacks=tuple(map(change, item.fallbacks)))
+                    for item in node.items
+                ),
+            )
+        case Fields():
+            return replace(
+                node,
+                fields=tuple(
+                    replace(entry, value=change(entry.value), fallbacks=tuple(map(change, entry.fallbacks)))
+                    for entry in node.fields
+                ),
+            )
+        case Table():
+            return replace(node, rows=tuple(replace(row, cells=tuple(map(change, row.cells))) for row in node.rows))
+        case _:
+            return node
 
 
 def _behavior(node: AnyLayoutNode) -> dict[tuple[type, str], Any]:

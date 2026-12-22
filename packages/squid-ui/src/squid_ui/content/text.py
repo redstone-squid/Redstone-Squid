@@ -2,6 +2,7 @@
 
 from squid_i18n import (
     NEUTRAL,
+    InlineStyle,
     Localization,
     Markup,
     Text,
@@ -20,6 +21,7 @@ from squid_i18n import (
     mention,
     plain,
     resolve_text,
+    restyle,
     source_text,
     spoiler,
     strikethrough,
@@ -39,6 +41,7 @@ def capture_label(value: TextLike) -> str | Text:
 
 __all__ = [
     "NEUTRAL",
+    "InlineStyle",
     "Localization",
     "Markup",
     "Text",
@@ -58,6 +61,7 @@ __all__ = [
     "mention",
     "plain",
     "resolve_text",
+    "restyle",
     "source_text",
     "spoiler",
     "strikethrough",

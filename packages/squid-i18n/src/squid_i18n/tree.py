@@ -143,6 +143,46 @@ def plain(node: Node) -> str:
     return content + "\n" if node.kind in {"paragraph", "heading", "list_item"} else content
 
 
+# Nodes whose text is a name, address or source rather than prose.
+_OPAQUE = frozenset({"code_inline", "code_block", "fence", "link", "image"})
+
+
+def restyle(nodes: Sequence[Node], pattern: re.Pattern[str], style: Node) -> tuple[Node, ...]:
+    """Wrap each match in prose with a copy of ``style``, leaving code and links alone.
+
+    Adjacent literal nodes are searched as one string, so a match can span a captured
+    value. A match cannot cross a line break or the edge of existing formatting.
+    """
+    result: list[Node] = []
+    run: list[str] = []
+
+    def flush() -> None:
+        content = "".join(run)
+        run.clear()
+        end = 0
+        for match in pattern.finditer(content):
+            if match[0]:
+                result.extend((literal(content[end : match.start()]), replace(style, children=(literal(match[0]),))))
+                end = match.end()
+        if end < len(content):
+            result.append(literal(content[end:]))
+
+    def visit(items: Sequence[Node]) -> None:
+        for node in items:
+            if node.kind == "sequence":
+                visit(node.children)
+            elif node.kind == "text":
+                run.append(node.content)
+            else:
+                flush()
+                keep = node.kind in _OPAQUE or node.kind == style.kind or not node.children
+                result.append(node if keep else replace(node, children=restyle(node.children, pattern, style)))
+
+    visit(nodes)
+    flush()
+    return tuple(node for node in result if node.kind != "text" or node.content)
+
+
 def valid_link(destination: str) -> bool:
     return _MARKDOWN.validateLink(destination)
 
