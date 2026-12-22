@@ -43,6 +43,7 @@ from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.planning.planner import plan_request
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanResult
+from squid_ui.planning.rules import lower_rules
 from squid_ui.presentation_state import (
     ActivePagers,
     FormsUpdate,
@@ -138,6 +139,8 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
         request: PlanRequest[BodyT, RenderTargetT, AdapterT],
         cache: PartitionHintCache | None,
     ) -> None:
+        # Selectors may look beyond one message, so rules apply before the document is cut.
+        document, self.rules = lower_rules(document, request.localization)
         self.document = document
         self.request = request
         self.cache = cache
@@ -360,7 +363,8 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
                         pass
                     case _:
                         kept.append(update)
-            messages.append(replace(message, session_updates=tuple(kept)))
+            report = replace(message.report, rules=self.rules) if self.rules else message.report
+            messages.append(replace(message, report=report, session_updates=tuple(kept)))
         shared: list[SessionUpdate] = [ActivePagers(frozenset(pagers))]
         if fingerprints:
             shared.append(RegionLayoutUpdate(RegionLayoutState("+".join(fingerprints), tuple(allocations))))

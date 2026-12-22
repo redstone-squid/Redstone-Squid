@@ -55,6 +55,7 @@ from squid_ui.planning.errors import (
 from squid_ui.planning.planner import plan_request, planning_context, prepare_request
 from squid_ui.planning.request import AutomaticComposition, FixedComposition, PlanRequest
 from squid_ui.planning.result import PlanResult
+from squid_ui.planning.rules import lower_rules
 from squid_ui.planning.search.offers import OfferExplorer
 from squid_ui.planning.semantic_index import FieldPart, ItemBranch, SemanticGraph, TableCell, semantic_graph
 from squid_ui.presentation_state import RetainedCompositionUpdate
@@ -227,7 +228,9 @@ def explain[RenderTargetT, AdapterT, BodyT: scene.Body](
     if isinstance(request.composition, FixedComposition | AutomaticComposition):
         message = "explain needs the target's own composition rules"
         raise LayoutInvariantError(message)
-    return _Explainer(Document.of(rendered), request, work_limit).explain(part)
+    # Rules select by context, so they apply before parts are removed.
+    document, _ = lower_rules(Document.of(rendered), request.localization)
+    return _Explainer(document, request, work_limit).explain(part)
 
 
 @dataclass(frozen=True, slots=True)
