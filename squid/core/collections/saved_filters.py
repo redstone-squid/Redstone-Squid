@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, StringConstraints
 
 from squid.core.actors import Actor
+from squid.core.collections.listing_filters import ListingFilter
 from squid.core.collections.models import CatalogueListing, SavedFilter
 from squid.core.errors import ConflictError, NotFoundError
 from squid.core.i18n import tr
@@ -17,9 +18,8 @@ type FilterName = Annotated[str, StringConstraints(strip_whitespace=True, min_le
 
 
 class SavedFilterCreate(BaseModel):
-    listing: CatalogueListing
     name: FilterName
-    query: Annotated[str, StringConstraints(max_length=4000)]
+    filter: ListingFilter
     is_default: bool = False
 
 
@@ -31,15 +31,13 @@ class SavedFilterUpdate(BaseModel):
 @dataclass(frozen=True)
 class SavedFilterDetail:
     id: UUID
-    listing: CatalogueListing
     name: str
-    query: str
-    """The listing page's URL query, without a leading question mark."""
+    filter: ListingFilter
     is_default: bool
 
     @classmethod
     def of(cls, row: SavedFilter) -> SavedFilterDetail:
-        return cls(row.id, row.listing, row.name, row.query, row.is_default)
+        return cls(row.id, row.name, row.filter, row.is_default)
 
 
 class SavedFilterRepository(Protocol):
@@ -70,17 +68,19 @@ class SavedFilterService:
 
     async def save(self, request: SavedFilterCreate) -> SavedFilterDetail:
         """Save a filter, replacing the listing's filter of the same name."""
+        request.filter.criteria()  # Refuse an opening no listing could read.
+        listing = CatalogueListing(request.filter.listing)
         async with self._uow_factory() as uow:
             rows = await uow.saved_filters.lock(self._owner)
-            row = next((row for row in rows if (row.listing, row.name) == (request.listing, request.name)), None)
+            row = next((row for row in rows if (row.listing, row.name) == (listing, request.name)), None)
             if row is None and len(rows) >= 50:
                 raise ConflictError(tr(t"saved-filter-limit = You can have up to 50 saved filters."))
             if request.is_default:
-                await uow.saved_filters.clear_default(self._owner, request.listing)
+                await uow.saved_filters.clear_default(self._owner, listing)
             if row is None:
-                row = SavedFilter(account_id=self._owner, listing=request.listing, name=request.name, query="")
+                row = SavedFilter(account_id=self._owner, listing=listing, name=request.name, filter=request.filter)
                 uow.saved_filters.add(row)
-            row.query = request.query
+            row.filter = request.filter
             row.is_default = request.is_default
             result = SavedFilterDetail.of(row)
             await uow.commit()

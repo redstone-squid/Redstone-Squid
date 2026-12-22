@@ -663,6 +663,65 @@ export type BuildViewer = {
 };
 
 /**
+ * BuildsFilter
+ */
+export type BuildsFilter = {
+    /**
+     * Q
+     */
+    q: string;
+    kind: BuildKind | null;
+    /**
+     * Opening
+     */
+    opening: string;
+    /**
+     * Door Orientation
+     */
+    door_orientation: 'Door' | 'Skydoor' | 'Trapdoor' | null;
+    /**
+     * Extender Direction
+     */
+    extender_direction: 'Horizontal' | 'Upward' | 'Downward' | null;
+    /**
+     * Patterns
+     */
+    patterns: Array<string>;
+    pattern_match: SetMatchMode;
+    /**
+     * Restrictions
+     */
+    restrictions: Array<string>;
+    restriction_match: SetMatchMode;
+    /**
+     * Tags
+     */
+    tags: Array<string>;
+    /**
+     * Creators
+     */
+    creators: Array<number>;
+    creator_match: SetMatchMode;
+    /**
+     * Measurements
+     */
+    measurements: Array<MeasurementRange>;
+    /**
+     * Listing
+     */
+    listing: 'builds';
+    /**
+     * Edition
+     */
+    edition: 'Java' | 'Bedrock' | null;
+    /**
+     * Version Id
+     */
+    version_id: number | null;
+    sort: BuildListSort;
+};
+
+/**
  * CandidateGap
  */
 export type CandidateGap = {
@@ -678,11 +737,6 @@ export type CaseNotification = {
     build: NotifiedBuildDetail;
     entry: NotifiedEntryDetail;
 };
-
-/**
- * CatalogueListing
- */
-export type CatalogueListing = 'builds' | 'records';
 
 /**
  * CatalogueName
@@ -2783,6 +2837,26 @@ export type MeasurementChange = {
 };
 
 /**
+ * MeasurementRange
+ *
+ * Inclusive bounds in blocks or game ticks.
+ */
+export type MeasurementRange = {
+    /**
+     * Measurement
+     */
+    measurement: 'width' | 'height' | 'depth' | 'volume' | 'length' | 'opening_time' | 'closing_time' | 'visible_opening_time' | 'visible_closing_time' | 'opening_reset_time' | 'closing_reset_time' | 'extension_time' | 'retraction_time' | 'extension_reset_time' | 'retraction_reset_time';
+    /**
+     * Min
+     */
+    min: number | null;
+    /**
+     * Max
+     */
+    max: number | null;
+};
+
+/**
  * MediaKind
  *
  * A hosted media type accepted by a submission.
@@ -4550,6 +4624,73 @@ export type RecordViewer = {
 };
 
 /**
+ * RecordsFilter
+ */
+export type RecordsFilter = {
+    /**
+     * Q
+     */
+    q: string;
+    kind: BuildKind | null;
+    /**
+     * Opening
+     */
+    opening: string;
+    /**
+     * Door Orientation
+     */
+    door_orientation: 'Door' | 'Skydoor' | 'Trapdoor' | null;
+    /**
+     * Extender Direction
+     */
+    extender_direction: 'Horizontal' | 'Upward' | 'Downward' | null;
+    /**
+     * Patterns
+     */
+    patterns: Array<string>;
+    pattern_match: SetMatchMode;
+    /**
+     * Restrictions
+     */
+    restrictions: Array<string>;
+    restriction_match: SetMatchMode;
+    /**
+     * Tags
+     */
+    tags: Array<string>;
+    /**
+     * Creators
+     */
+    creators: Array<number>;
+    creator_match: SetMatchMode;
+    /**
+     * Measurements
+     */
+    measurements: Array<MeasurementRange>;
+    /**
+     * Listing
+     */
+    listing: 'records';
+    /**
+     * Edition
+     */
+    edition: 'Java' | 'Bedrock';
+    /**
+     * Version
+     */
+    version: string;
+    /**
+     * Record Criteria
+     */
+    record_criteria: Array<RecordCriterion>;
+    /**
+     * View
+     */
+    view: 'series' | 'grid';
+    sort: RecordListSort;
+};
+
+/**
  * RegionAnalysisStatus
  */
 export type RegionAnalysisStatus = 'exact' | 'unsupported' | 'limit_exceeded' | 'timed_out';
@@ -4951,9 +5092,8 @@ export type SavedBuildFormResponse = {
  * SavedFilterCreate
  */
 export type SavedFilterCreate = {
-    listing: CatalogueListing;
     name: string;
-    query: string;
+    filter: BuildsFilter | RecordsFilter;
     is_default?: boolean;
 };
 
@@ -4962,9 +5102,8 @@ export type SavedFilterCreate = {
  */
 export type SavedFilterDetail = {
     id: string;
-    listing: CatalogueListing;
     name: string;
-    query: string;
+    filter: BuildsFilter | RecordsFilter;
     is_default: boolean;
 };
 

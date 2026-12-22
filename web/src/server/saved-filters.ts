@@ -7,10 +7,10 @@ import {
   accountSaveFilter,
   accountUpdateSavedFilter,
 } from "@/generated/sdk.gen";
-import type { CatalogueListing, SavedFilterDetail } from "@/generated/types.gen";
+import type { SavedFilterCreate, SavedFilterDetail } from "@/generated/types.gen";
 import { newSavedFilterRoute, savedFiltersRoute } from "@/navigation/accounts";
 import { load } from "./api";
-import { requireSession, requireWriteSession } from "./session";
+import { requireSession, requireWriteSession, returnPath } from "./session";
 
 type Context = Pick<APIContext, "cookies" | "locals" | "request" | "url" | "redirect">;
 
@@ -23,7 +23,7 @@ export async function loadSavedFilters(
 }
 
 type FilterForm = {
-  listing: CatalogueListing;
+  listing: SavedFilterDetail["filter"]["listing"];
   name: string;
   isDefault: boolean;
   back: string;
@@ -56,36 +56,44 @@ async function submit(
   }
 }
 
-/** `/me/filters/new` saves the filters in its query, then returns to them at `href`. */
+/**
+ * `/me/filters/new` saves the filters of the listing its query names, then returns there.
+ * `read` reads a listing's address, or gives null for any other page's.
+ */
 export async function loadNewSavedFilter(
   context: Context,
-  href: (filter: Pick<SavedFilterDetail, "listing" | "query">) => string,
+  read: (href: string) => SavedFilterCreate["filter"] | null,
 ) {
   requireSession(context);
-  const { listing, query } = newSavedFilterRoute.read(context.url);
-  if (listing === undefined || query === undefined) throw new ApiError(404);
-  const back = href({ listing, query });
-  const page = { listing, name: "", isDefault: false, back, failure: null };
+  const back = returnPath(newSavedFilterRoute.read(context.url).from);
+  const filter = read(back);
+  if (filter === null) throw new ApiError(404);
+  const page = { listing: filter.listing, name: "", isDefault: false, back, failure: null };
   return submit(context, page, async (headers, body) => {
     await load(
-      accountSaveFilter({
-        client: context.locals.api,
-        headers,
-        body: { listing, query, ...body },
-      }),
+      accountSaveFilter({ client: context.locals.api, headers, body: { filter, ...body } }),
     );
     return back;
   });
 }
 
-/** `/me/filters/[id]` renames or deletes one filter, or changes whether it is the default. */
-export async function loadSavedFilter(context: Context, id: string | undefined) {
+/** One of the visitor's saved filters; any other ID is a 404. */
+export async function requireSavedFilter(
+  context: Pick<Context, "cookies" | "locals">,
+  id: string | undefined,
+): Promise<SavedFilterDetail> {
   requireSession(context);
   const saved = (await loadSavedFilters(context))?.find((filter) => filter.id === id);
   if (saved === undefined) throw new ApiError(404);
+  return saved;
+}
+
+/** `/me/filters/[id]` renames or deletes one filter, or changes whether it is the default. */
+export async function loadSavedFilter(context: Context, id: string | undefined) {
+  const saved = await requireSavedFilter(context, id);
   const back = savedFiltersRoute.href();
-  const { listing, name, is_default: isDefault } = saved;
-  const page = { listing, name, isDefault, back, failure: null };
+  const { filter, name, is_default: isDefault } = saved;
+  const page = { listing: filter.listing, name, isDefault, back, failure: null };
   return submit(context, page, async (headers, body, action) => {
     const request = { client: context.locals.api, headers, path: { filter_id: saved.id } };
     if (action === "delete") await load(accountRemoveSavedFilter(request));

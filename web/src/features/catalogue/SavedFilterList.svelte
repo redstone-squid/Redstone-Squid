@@ -12,14 +12,17 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import { listingLabel, savedFilterHref } from "./saved-filters";
+  import { listingHref, listingLabel } from "./saved-filters";
 
   /** The visitor's saved filters under the listing each one opens. */
   type Props = { saved: SavedFilterDetail[] };
   let { saved }: Props = $props();
   const groups = $derived(
     (["builds", "records"] as const)
-      .map((listing) => ({ listing, filters: saved.filter((each) => each.listing === listing) }))
+      .map((listing) => ({
+        listing,
+        filters: saved.filter((each) => each.filter.listing === listing),
+      }))
       .filter(({ filters }) => filters.length > 0),
   );
 </script>
@@ -30,7 +33,7 @@
     <Section id={listing} title={listingLabel(listing)}>
       <List>
         {#each filters as filter (filter.id)}
-          <ListItem title={filter.name} href={savedFilterHref(filter)}>
+          <ListItem title={filter.name} href={listingHref(filter.filter)}>
             {#snippet meta()}
               {#if filter.is_default}<Badge tone="accent">{m.savedFiltersDefaultBadge()}</Badge
                 >{/if}

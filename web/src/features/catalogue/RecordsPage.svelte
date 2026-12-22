@@ -19,6 +19,7 @@
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
   import RecordSeriesCards from "./RecordSeriesCards.svelte";
   import SavedFilters from "./SavedFilters.svelte";
+  import { recordsFilter } from "./saved-filters";
   import { hasFilters, NO_FILTERS } from "./catalogue-filters";
   import {
     RECORD_KINDS,
@@ -169,7 +170,7 @@
   <div data-swap="records-header">
     <PageHeader title={m.recordsTitle()}>
       {#snippet actions()}
-        {#if saved}<SavedFilters listing="records" edition={state.edition} {url} {saved} />{/if}
+        {#if saved}<SavedFilters current={recordsFilter(state, url)} {saved} />{/if}
         {@render scope?.()}
       {/snippet}
     </PageHeader>

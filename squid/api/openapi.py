@@ -28,6 +28,7 @@ from squid.api.v1.schemas.submissions import StoredDraftResponse
 from squid.api.validation import ValidationContext
 from squid.core.builds.domain.credits import Credit, CreditFields
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.collections.listing_filters import ListingFilter
 from squid.core.errors import JSONValue
 from squid.core.snowflake import SNOWFLAKE_PATTERN, Snowflake
 from squid.core.submissions.domain import (
@@ -171,6 +172,10 @@ def _postprocess(document: dict[str, Any]) -> None:
     schemas["ValidationProblemDetail"] = validation_problem
     schemas["ValidationContext"] = context
     schemas["FieldErrorCode"] = TypeAdapter(FieldErrorCode).json_schema()
+    # Saved filters come back whole, so clients can rebuild a listing without repeating its defaults.
+    listing = TypeAdapter(ListingFilter).json_schema(mode="serialization", ref_template="#/components/schemas/{model}")
+    for name in ("BuildsFilter", "RecordsFilter", "MeasurementRange"):
+        schemas[name] = listing["$defs"][name]
     # Litestar emits the ellipsis in tuple[T, ...] as a second, unconstrained
     # item type. Publish the actual element types of the expansion collections.
     expansion = DoorParameterization.model_json_schema(ref_template="#/components/schemas/{model}")

@@ -6,6 +6,7 @@
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import BuildBrowser from "./BuildBrowser.svelte";
   import SavedFilters from "./SavedFilters.svelte";
+  import { buildsFilter } from "./saved-filters";
 
   /**
    * The builds page: every build, in a `BuildBrowser`. The page passes `BuildFilters` as
@@ -32,7 +33,7 @@
   <div data-swap="builds-header">
     <PageHeader title={m.buildsTitle()}>
       {#snippet actions()}
-        {#if saved}<SavedFilters listing="builds" {url} {saved} />{/if}
+        {#if saved}<SavedFilters current={buildsFilter(state)} {saved} />{/if}
         {@render scope?.()}
       {/snippet}
     </PageHeader>

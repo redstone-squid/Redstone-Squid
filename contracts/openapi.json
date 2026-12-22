@@ -65300,7 +65300,7 @@
         ],
         "title": "BuildListSort",
         "description": "A named display order for build listings.\n\nEach order is total, so cursors work with all of them. `ID` lists the newest IDs first and\nnever moves a row, which makes it the order for full traversal.\n",
-        "default": "id"
+        "default": "newest"
       },
       "BuildMedia": {
         "properties": {
@@ -66097,6 +66097,193 @@
         ],
         "title": "BuildViewer"
       },
+      "BuildsFilter": {
+        "properties": {
+          "q": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Q",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "opening": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Opening",
+            "type": "string"
+          },
+          "door_orientation": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Door",
+                  "Skydoor",
+                  "Trapdoor"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Door Orientation"
+          },
+          "extender_direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Horizontal",
+                  "Upward",
+                  "Downward"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Extender Direction"
+          },
+          "patterns": {
+            "default": [],
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Patterns",
+            "type": "array"
+          },
+          "pattern_match": {
+            "$ref": "#/components/schemas/SetMatchMode",
+            "default": "any"
+          },
+          "restrictions": {
+            "default": [],
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Restrictions",
+            "type": "array"
+          },
+          "restriction_match": {
+            "$ref": "#/components/schemas/SetMatchMode",
+            "default": "all"
+          },
+          "tags": {
+            "default": [],
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Tags",
+            "type": "array"
+          },
+          "creators": {
+            "default": [],
+            "items": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "title": "Creators",
+            "type": "array"
+          },
+          "creator_match": {
+            "$ref": "#/components/schemas/SetMatchMode",
+            "default": "any"
+          },
+          "measurements": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MeasurementRange"
+            },
+            "maxItems": 15,
+            "title": "Measurements",
+            "type": "array"
+          },
+          "listing": {
+            "const": "builds",
+            "default": "builds",
+            "title": "Listing",
+            "type": "string"
+          },
+          "edition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Java",
+                  "Bedrock"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Edition"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "maximum": 2147483647,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Version Id"
+          },
+          "sort": {
+            "$ref": "#/components/schemas/BuildListSort",
+            "default": "newest"
+          }
+        },
+        "required": [
+          "q",
+          "kind",
+          "opening",
+          "door_orientation",
+          "extender_direction",
+          "patterns",
+          "pattern_match",
+          "restrictions",
+          "restriction_match",
+          "tags",
+          "creators",
+          "creator_match",
+          "measurements",
+          "listing",
+          "edition",
+          "version_id",
+          "sort"
+        ],
+        "title": "BuildsFilter",
+        "type": "object"
+      },
       "CandidateGap": {
         "properties": {
           "build_id": {
@@ -66136,14 +66323,6 @@
           "kind"
         ],
         "title": "CaseNotification"
-      },
-      "CatalogueListing": {
-        "type": "string",
-        "enum": [
-          "builds",
-          "records"
-        ],
-        "title": "CatalogueListing"
       },
       "CatalogueName": {
         "properties": {
@@ -73721,6 +73900,67 @@
         ],
         "title": "MeasurementChange"
       },
+      "MeasurementRange": {
+        "description": "Inclusive bounds in blocks or game ticks.",
+        "properties": {
+          "measurement": {
+            "enum": [
+              "width",
+              "height",
+              "depth",
+              "volume",
+              "length",
+              "opening_time",
+              "closing_time",
+              "visible_opening_time",
+              "visible_closing_time",
+              "opening_reset_time",
+              "closing_reset_time",
+              "extension_time",
+              "retraction_time",
+              "extension_reset_time",
+              "retraction_reset_time"
+            ],
+            "title": "Measurement",
+            "type": "string"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "maximum": 2147483647,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Min"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "maximum": 2147483647,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Max"
+          }
+        },
+        "required": [
+          "measurement",
+          "min",
+          "max"
+        ],
+        "title": "MeasurementRange",
+        "type": "object"
+      },
       "MediaKind": {
         "type": "string",
         "enum": [
@@ -79650,7 +79890,7 @@
         ],
         "title": "RecordListSort",
         "description": "A named display order for record listings.\n\n`CATALOGUE` puts fewer restrictions and smaller sizes first, as the rules list them. `ID`\nlists the newest results first. A result keeps its ID while it is updated, so\n`RECENTLY_CHANGED` orders by when its contents last changed.\n",
-        "default": "id"
+        "default": "catalogue"
       },
       "RecordMetric": {
         "properties": {
@@ -80241,6 +80481,197 @@
           "subscription_id"
         ],
         "title": "RecordViewer"
+      },
+      "RecordsFilter": {
+        "properties": {
+          "q": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Q",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "opening": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Opening",
+            "type": "string"
+          },
+          "door_orientation": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Door",
+                  "Skydoor",
+                  "Trapdoor"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Door Orientation"
+          },
+          "extender_direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Horizontal",
+                  "Upward",
+                  "Downward"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Extender Direction"
+          },
+          "patterns": {
+            "default": [],
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Patterns",
+            "type": "array"
+          },
+          "pattern_match": {
+            "$ref": "#/components/schemas/SetMatchMode",
+            "default": "any"
+          },
+          "restrictions": {
+            "default": [],
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Restrictions",
+            "type": "array"
+          },
+          "restriction_match": {
+            "$ref": "#/components/schemas/SetMatchMode",
+            "default": "all"
+          },
+          "tags": {
+            "default": [],
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Tags",
+            "type": "array"
+          },
+          "creators": {
+            "default": [],
+            "items": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "title": "Creators",
+            "type": "array"
+          },
+          "creator_match": {
+            "$ref": "#/components/schemas/SetMatchMode",
+            "default": "any"
+          },
+          "measurements": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MeasurementRange"
+            },
+            "maxItems": 15,
+            "title": "Measurements",
+            "type": "array"
+          },
+          "listing": {
+            "const": "records",
+            "default": "records",
+            "title": "Listing",
+            "type": "string"
+          },
+          "edition": {
+            "enum": [
+              "Java",
+              "Bedrock"
+            ],
+            "title": "Edition",
+            "type": "string"
+          },
+          "version": {
+            "default": "all_time",
+            "pattern": "^([a-z][a-z0-9_-]{0,63}|\\d{1,5})$",
+            "title": "Version",
+            "type": "string"
+          },
+          "record_criteria": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RecordCriterion"
+            },
+            "maxItems": 6,
+            "title": "Record Criteria",
+            "type": "array"
+          },
+          "view": {
+            "default": "series",
+            "enum": [
+              "series",
+              "grid"
+            ],
+            "title": "View",
+            "type": "string"
+          },
+          "sort": {
+            "$ref": "#/components/schemas/RecordListSort",
+            "default": "catalogue"
+          }
+        },
+        "required": [
+          "q",
+          "kind",
+          "opening",
+          "door_orientation",
+          "extender_direction",
+          "patterns",
+          "pattern_match",
+          "restrictions",
+          "restriction_match",
+          "tags",
+          "creators",
+          "creator_match",
+          "measurements",
+          "listing",
+          "edition",
+          "version",
+          "record_criteria",
+          "view",
+          "sort"
+        ],
+        "title": "RecordsFilter",
+        "type": "object"
       },
       "RegionAnalysisStatus": {
         "type": "string",
@@ -81840,17 +82271,20 @@
       },
       "SavedFilterCreate": {
         "properties": {
-          "listing": {
-            "$ref": "#/components/schemas/CatalogueListing"
-          },
           "name": {
             "type": "string",
             "maxLength": 80,
             "minLength": 1
           },
-          "query": {
-            "type": "string",
-            "maxLength": 4000
+          "filter": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BuildsFilter"
+              },
+              {
+                "$ref": "#/components/schemas/RecordsFilter"
+              }
+            ]
           },
           "is_default": {
             "type": "boolean",
@@ -81859,9 +82293,8 @@
         },
         "type": "object",
         "required": [
-          "listing",
-          "name",
-          "query"
+          "filter",
+          "name"
         ],
         "title": "SavedFilterCreate"
       },
@@ -81871,14 +82304,18 @@
             "type": "string",
             "format": "uuid"
           },
-          "listing": {
-            "$ref": "#/components/schemas/CatalogueListing"
-          },
           "name": {
             "type": "string"
           },
-          "query": {
-            "type": "string"
+          "filter": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BuildsFilter"
+              },
+              {
+                "$ref": "#/components/schemas/RecordsFilter"
+              }
+            ]
           },
           "is_default": {
             "type": "boolean"
@@ -81886,11 +82323,10 @@
         },
         "type": "object",
         "required": [
+          "filter",
           "id",
           "is_default",
-          "listing",
-          "name",
-          "query"
+          "name"
         ],
         "title": "SavedFilterDetail"
       },

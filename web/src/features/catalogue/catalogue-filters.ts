@@ -37,7 +37,7 @@ const EXTENDER_SPEED = [
   "extension_reset_time",
   "retraction_reset_time",
 ] as const;
-const MEASUREMENTS = [...EXTENDER_SIZE, ...ENTRANCE_SPEED, ...EXTENDER_SPEED] as const;
+export const MEASUREMENTS = [...EXTENDER_SIZE, ...ENTRANCE_SPEED, ...EXTENDER_SPEED] as const;
 export type Measurement = (typeof MEASUREMENTS)[number];
 export type Bound = `${Measurement}_${"min" | "max"}`;
 export const boundsFor = (measures: readonly Measurement[]): Bound[] =>

@@ -11,7 +11,7 @@ import AccountMenu from "./AccountMenu.astro";
 import NotificationBell from "./NotificationBell.astro";
 import { SETTINGS_SECTIONS, settingsHref } from "@/features/settings/sections";
 import { recordsEntry } from "@/features/catalogue/records-route";
-import { savedFilterHref } from "@/features/catalogue/saved-filters";
+import { listingHref } from "@/features/catalogue/saved-filters";
 import LanguageSelector from "./LanguageSelector.astro";
 import DocumentHead from "./DocumentHead.astro";
 import AppearanceSwitch from "./AppearanceSwitch.astro";
@@ -45,8 +45,8 @@ const nav = [
 const defaults = Astro.locals.session?.default_filters ?? [];
 const opened = { [buildsRoute.path]: "builds", [recordsEntry.path]: "records" };
 const entryHref = (route: { path: string; href: () => string }) => {
-  const saved = defaults.find((filter) => filter.listing === opened[route.path]);
-  return saved === undefined ? route.href() : savedFilterHref(saved);
+  const saved = defaults.find((filter) => filter.filter.listing === opened[route.path]);
+  return saved === undefined ? route.href() : listingHref(saved.filter);
 };
 const isCurrent = (paths: readonly string[]) =>
   paths.some((path) => activePath === path || activePath.startsWith(`${path}/`));

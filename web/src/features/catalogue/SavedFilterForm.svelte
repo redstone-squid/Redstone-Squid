@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { CatalogueListing } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
@@ -8,11 +7,11 @@
   import TextField from "@/ui/forms/TextField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
-  import { listingLabel } from "./saved-filters";
+  import { listingLabel, type ListingFilter } from "./saved-filters";
 
   /** Names a filter and chooses whether it opens its listing. An `existing` one can be deleted. */
   type Props = {
-    listing: CatalogueListing;
+    listing: ListingFilter["listing"];
     name: string;
     isDefault: boolean;
     existing?: boolean;

@@ -24,6 +24,9 @@ test("a default saved filter opens from the header and leaves the plain address 
   await page.goto("/me/filters");
   await expect(page).toPassAxe();
   await page.getByRole("link", { name: /^Edit/ }).click();
+  await page.goto(`${page.url()}/open`);
+  await expect(page).toHaveURL("/builds?kind=door");
+  await page.goBack();
   await page.getByRole("button", { name: m.savedFiltersDelete("en") }).click();
   await expect(page.getByText(m.savedFiltersEmpty("en"))).toBeVisible();
   await expect(header).toHaveAttribute("href", "/builds");

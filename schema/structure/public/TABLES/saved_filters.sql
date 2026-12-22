@@ -3,17 +3,14 @@ CREATE TABLE public.saved_filters (
     account_id integer NOT NULL,
     listing character varying(7) NOT NULL,
     name text NOT NULL,
-    query text NOT NULL,
+    filter jsonb NOT NULL,
     is_default boolean DEFAULT false NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT saved_filters_listing_check CHECK (((listing)::text = ANY ((ARRAY['builds'::character varying, 'records'::character varying])::text[]))),
-    CONSTRAINT saved_filters_name_length CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 80))),
-    CONSTRAINT saved_filters_query_length CHECK ((length(query) <= 4000))
+    CONSTRAINT saved_filters_name_length CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 80)))
 );
 
-COMMENT ON TABLE public.saved_filters IS 'A named filter an account keeps for one of the website''s listings.';
-
-COMMENT ON COLUMN public.saved_filters.query IS 'The listing page''s URL query. The website drops fields it no longer knows when opening it.';
+COMMENT ON TABLE public.saved_filters IS 'A named filter an account keeps for the builds or records listing.';
 
 COMMENT ON COLUMN public.saved_filters.is_default IS 'Whether the website''s link to the listing opens this filter.';
 

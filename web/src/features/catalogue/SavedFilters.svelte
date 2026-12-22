@@ -1,41 +1,37 @@
 <script lang="ts">
   import Bookmark from "@lucide/svelte/icons/bookmark";
-  import type { CatalogueListing, SavedFilterDetail } from "@/generated/types.gen";
+  import type { SavedFilterDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { newSavedFilterRoute, savedFiltersRoute } from "@/navigation/accounts";
   import Menu from "@/ui/overlays/Menu.svelte";
   import type { MenuItem } from "@/ui/overlays/props";
-  import type { Edition } from "./records-route";
-  import { savedFilterHref, savedQuery } from "./saved-filters";
+  import { isUnfiltered, listingHref, type ListingFilter } from "./saved-filters";
 
   /**
-   * A menu of the visitor's saved filters for one listing, which also saves the filters in
-   * `url`. Shows nothing when there is neither a saved filter nor anything to save.
+   * A menu of the visitor's saved filters for the listing `current` filters, which also saves
+   * `current`. Shows nothing when there is neither a saved filter nor anything to save.
    */
-  type Props = {
-    listing: CatalogueListing;
-    /** The records listing's edition. */
-    edition?: Edition;
-    url: URL;
-    saved: SavedFilterDetail[];
-  };
-  let { listing, edition, url, saved }: Props = $props();
+  type Props = { current: ListingFilter; saved: SavedFilterDetail[] };
+  let { current, saved }: Props = $props();
 
-  const query = $derived(savedQuery(url, edition));
-  const own = $derived(saved.filter((filter) => filter.listing === listing));
-  const known = $derived(own.some((filter) => filter.query === query));
+  const here = $derived(listingHref(current));
+  const own = $derived(
+    saved
+      .filter(({ filter }) => filter.listing === current.listing)
+      .map((each) => ({ ...each, href: listingHref(each.filter) })),
+  );
   const items = $derived.by(() => {
-    const filters: MenuItem[] = own.map((filter) => ({
-      label: filter.name,
-      description: filter.is_default ? m.savedFiltersDefaultBadge() : undefined,
-      href: savedFilterHref(filter),
-      current: filter.query === query,
+    const filters: MenuItem[] = own.map((each) => ({
+      label: each.name,
+      description: each.is_default ? m.savedFiltersDefaultBadge() : undefined,
+      href: each.href,
+      current: each.href === here,
     }));
     const actions: MenuItem[] = [];
-    if (query !== null && !known)
+    if (!isUnfiltered(current) && !own.some(({ href }) => href === here))
       actions.push({
         label: m.savedFiltersSave(),
-        href: newSavedFilterRoute.href({ query: { listing, query } }),
+        href: newSavedFilterRoute.href({ query: { from: here } }),
       });
     if (own.length > 0)
       actions.push({ label: m.savedFiltersManage(), href: savedFiltersRoute.href() });

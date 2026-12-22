@@ -56,11 +56,11 @@ SECTIONS = (
             "id": "string",
             "listing": "string",
             "name": "string",
-            "query": "string",
+            "filter": "json",
             "is_default": "boolean",
             "created_at": "timestamp",
         },
-        "SELECT id::text AS id, listing, name, query, is_default, created_at FROM saved_filters "
+        "SELECT id::text AS id, listing, name, filter, is_default, created_at FROM saved_filters "
         "WHERE account_id = :account ORDER BY listing, name",
     ),
     Section(

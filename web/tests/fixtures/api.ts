@@ -45,7 +45,6 @@ import type {
   SessionSnapshot,
   SearchSuggestions,
   SuggestionPage,
-  SavedFilterCreate,
   SavedFilterDetail,
 } from "@/generated/types.gen";
 
@@ -1139,12 +1138,11 @@ async function routeRequest(request: Request): Promise<Response> {
       savedFilters.set(signedIn, rest);
       return new Response(null, { status: 204 });
     }
-    const body = (await request.json()) as SavedFilterCreate;
+    const body = (await request.json()) as Omit<SavedFilterDetail, "id">;
     const next = {
       id: crypto.randomUUID(),
       ...saved.find((filter) => filter.id === id),
       ...body,
-      is_default: body.is_default ?? false,
     };
     savedFilters.set(signedIn, [...rest, next]);
     return json(next, request.method === "POST" ? 201 : 200);
