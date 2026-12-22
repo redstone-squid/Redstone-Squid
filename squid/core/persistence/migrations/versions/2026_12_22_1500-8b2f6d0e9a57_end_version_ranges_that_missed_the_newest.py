@@ -88,13 +88,14 @@ _NEW = """RETURNS void
                c.report_id, c.outcome, coalesce(c.onward, false) AS onward,
                coalesce(c.outcome = 'incompatible', false) OR v.breaks_compatibility OR
                    CASE WHEN b.release_declaration IS NULL THEN public.minecraft_spec_excludes(b.version_spec, v)
-                   ELSE EXISTS (SELECT 1 FROM selections x WHERE x.build_id = s.build_id AND x.version_id = v.id AND x.excluded)
+                   ELSE coalesce(x.excluded, false)
                    END AS stops
         FROM starts s
         JOIN public.builds b ON b.id = s.build_id
         JOIN public.versions v ON v.edition = s.edition AND
             v.release_kind = s.release_kind AND v.sort_order >= s.sort_order
         LEFT JOIN claims c ON c.build_id = s.build_id AND c.version_id = v.id
+        LEFT JOIN selections x ON x.build_id = s.build_id AND x.version_id = v.id AND x.excluded
     ), segments AS (
         SELECT *,
             count(*) FILTER (WHERE stops) OVER earlier AS stretch,
@@ -194,13 +195,14 @@ _OLD = """RETURNS void
                c.report_id, c.outcome,
                c.outcome IS NOT NULL OR v.breaks_compatibility OR
                    CASE WHEN b.release_declaration IS NULL THEN public.minecraft_spec_excludes(b.version_spec, v)
-                   ELSE EXISTS (SELECT 1 FROM selections x WHERE x.build_id = s.build_id AND x.version_id = v.id AND x.excluded)
+                   ELSE coalesce(x.excluded, false)
                    END AS boundary
         FROM starts s
         JOIN public.builds b ON b.id = s.build_id
         JOIN public.versions v ON v.edition = s.edition AND
             v.release_kind = s.release_kind AND v.sort_order >= s.sort_order
         LEFT JOIN claims c ON c.build_id = s.build_id AND c.version_id = v.id
+        LEFT JOIN selections x ON x.build_id = s.build_id AND x.version_id = v.id AND x.excluded
     ), segments AS (
         SELECT *, count(*) FILTER (WHERE boundary) OVER (
             PARTITION BY build_id, edition, release_kind ORDER BY sort_order
