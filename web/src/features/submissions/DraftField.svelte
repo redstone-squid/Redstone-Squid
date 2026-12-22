@@ -45,6 +45,8 @@
     measured?: boolean;
     value: FieldValue;
     selectedEditions?: ("Java" | "Bedrock")[];
+    /** Whether this answers for a new build rather than an edit of a published one. */
+    submitting?: boolean;
     /** The server's or the submit check's error; a local parse or bound error takes precedence. */
     error?: string | null;
     disabled?: boolean;
@@ -68,6 +70,7 @@
     measured = false,
     value,
     selectedEditions = [],
+    submitting = false,
     error,
     disabled = false,
     onedit,
@@ -202,8 +205,8 @@
     {value}
     options={available}
     labels={comboboxLabels}
+    {submitting}
     onedit={(next) => commit(next, "now")}
-    {onerror}
   />
 {:else if field.control === "build" && builds}
   <BuildPickerField

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const editions = ["Java", "Bedrock"] as const;
 export type Edition = (typeof editions)[number];
-export const claimKinds = ["exact", "from", "between"] as const;
+const claimKinds = ["exact", "from", "between"] as const;
 const claim = z.object({
   kind: z.enum(claimKinds),
   first: z.string(),
@@ -12,7 +12,6 @@ const claim = z.object({
 const declaration = z.object({
   editions: z.array(z.object({ edition: z.enum(editions), claims: z.array(claim) })),
 });
-export type ReleaseClaim = z.infer<typeof claim>;
 export type EditionClaims = z.infer<typeof declaration>["editions"][number];
 
 export function readCompatibility(value: unknown): EditionClaims[] {

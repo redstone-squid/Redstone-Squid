@@ -1120,6 +1120,7 @@
           measured={isMeasured(field)}
           value={form.value(field, values)}
           {selectedEditions}
+          submitting={edit === undefined}
           error={fieldError(field)}
           disabled={readonly}
           onedit={(value, when) => editField(field, value, when)}

@@ -128,17 +128,15 @@ export const releaseNumber = (release: Omit<MinecraftVersion, "edition">): strin
 
 /**
  * Consecutive releases as one span. A span reaching the newest release reads as open-ended
- * ("1.21.0+") unless `exact`, which evidence uses because it covers only the listed releases.
+ * ("1.21.0+") unless `exact`, which test results use because they cover only the listed releases.
  */
 export function releaseRangeText(range: ReleaseRange, exact = false): string {
   const [first, last] = [releaseNumber(range.first), releaseNumber(range.last)];
-  if (first === last) return first;
-  return range.through_newest === true && !exact
-    ? m.buildReleasesOnward({ first })
-    : m.buildReleaseRange({ first, last });
+  if (range.through_newest === true && !exact) return m.buildReleasesOnward({ first });
+  return first === last ? first : m.buildReleaseRange({ first, last });
 }
 
-/** Summarize each declared edition, including those without a known release. */
+/** Where a build works, one line per edition, such as "Java 1.21.5+". */
 export function buildVersionLines(
   build: Pick<PublicBuildSummary, "version_ranges" | "version_spec" | "compatibility">,
 ): string[] {
@@ -149,12 +147,11 @@ export function buildVersionLines(
     (edition) => ({ edition, claims: [] }),
   );
   return (entries.length > 0 ? entries : fallback).map((entry) => {
-    if ((entry.claims?.length ?? 0) > 0) return editionSummary(entry);
     const known = build.version_ranges.filter((range) => range.first.edition === entry.edition);
     return known.length > 0
       ? m.buildEditionReleases({
           edition: editionLabel(entry.edition),
-          releases: formatList(known.map((range) => releaseRangeText(range, true))),
+          releases: formatList(known.map((range) => releaseRangeText(range))),
         })
       : editionSummary(entry);
   });

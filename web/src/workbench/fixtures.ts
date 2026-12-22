@@ -792,7 +792,7 @@ type VersionsScenario = Pick<
   "id" | "compatibility_evidence" | "version_ranges" | "version_spec" | "compatibility"
 >;
 
-/** Build 8785's Versions section untested since submission, tested by members, and awaiting a moderator. */
+/** Build 8785's Versions section with no failures reported, with one, and with a result awaiting a moderator. */
 export function buildVersionScenarios(): Record<
   "untested" | "tested" | "unconfirmed",
   { build: VersionsScenario; results?: VersionResults; signedIn: boolean }
@@ -808,7 +808,7 @@ export function buildVersionScenarios(): Record<
     last,
     ...(newest ? { through_newest: true } : {}),
   });
-  const base = { id: 8785, version_ranges: [], version_spec: null };
+  const base = { id: 8785, version_spec: null };
   const submitted: CompatibilityRun = {
     releases: range(java(20, 4)),
     result: "works",
@@ -822,6 +822,7 @@ export function buildVersionScenarios(): Record<
   };
   const untested = {
     ...base,
+    version_ranges: [range(java(20, 4), java(3, 0, 26), true)],
     compatibility_evidence: [
       submitted,
       {
@@ -840,6 +841,7 @@ export function buildVersionScenarios(): Record<
   } satisfies VersionsScenario;
   const tested = {
     ...base,
+    version_ranges: [range(java(20, 4), java(21, 4))],
     compatibility_evidence: [
       submitted,
       {
@@ -866,11 +868,11 @@ export function buildVersionScenarios(): Record<
         ],
       },
       {
-        releases: range(java(21, 5), java(3, 0, 26), true),
+        releases: range(java(21, 5)),
         result: "fails",
         evidence: [
           {
-            releases: range(java(21, 5), java(3, 0, 26), true),
+            releases: range(java(21, 5)),
             origin: "incompatible",
             reported_by: "lum3nd0",
             reported_at: "2025-06-20T00:00:00Z",

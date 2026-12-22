@@ -1,37 +1,34 @@
 <script lang="ts">
   import type { ChoiceOptionResponse } from "@/generated/types.gen";
   import type { ComponentProps } from "svelte";
-  import { claimLabel, compatibilityEdition } from "@/locales/releases";
+  import { claimLabel, claimSpan, compatibilityEdition } from "@/locales/releases";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Text from "@/ui/content/Text.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";
-  import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
-  import FieldGroup from "@/ui/forms/FieldGroup.svelte";
   import Combobox from "@/ui/forms/Combobox.svelte";
-  import Disclosure from "@/ui/data/Disclosure.svelte";
+  import FieldGroup from "@/ui/forms/FieldGroup.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
-  import {
-    claimKinds,
-    editions,
-    readCompatibility,
-    type Edition,
-    type ReleaseClaim,
-    type EditionClaims,
-  } from "./compatibility";
+  import { editions, readCompatibility, type Edition, type EditionClaims } from "./compatibility";
   import type { FieldValue } from "./draft-form";
 
+  /**
+   * The editions a build works in, and for each the release it works from and, if it breaks
+   * later, the one it stops working in. A new submission starts at the newest release
+   * (`submitting`), which the server also assumes when none is chosen. Claims this can't
+   * express, such as two separate ranges, are listed and can only be removed.
+   */
   type Props = {
     label: string;
     detail?: string;
     hint?: string;
     error?: string;
     disabled?: boolean;
+    submitting?: boolean;
     value: FieldValue;
     options: ChoiceOptionResponse[];
     labels: ComponentProps<typeof Combobox>["labels"];
     onedit: (value: { editions: EditionClaims[] }) => void;
-    onerror: (message: string | null) => void;
   };
   let {
     label,
@@ -39,20 +36,23 @@
     hint,
     error,
     disabled = false,
+    submitting = false,
     value,
     options,
     labels,
     onedit,
-    onerror,
   }: Props = $props();
   const entries = $derived(readCompatibility(value));
-  let editing = $state<{ edition: Edition; index: number; claim: ReleaseClaim } | null>(null);
   let removed = $state<EditionClaims[]>([]);
-  const kindLabels = {
-    exact: m.draftCompatibilityExact,
-    from: m.draftCompatibilityFrom,
-    between: m.draftCompatibilityBetween,
-  };
+  let breaking = $state<Edition[]>([]);
+
+  /** An edition's releases, newest first. */
+  const releases = (edition: Edition) =>
+    options.flatMap(({ release }) =>
+      release?.edition === edition
+        ? [{ value: release.number, label: release.number, kind: release.kind, rank: release.rank }]
+        : [],
+    );
 
   function toggle(edition: Edition, enabled: boolean) {
     if (enabled) {
@@ -66,37 +66,16 @@
     }
   }
 
-  function edit(edition: Edition, index: number, claim: ReleaseClaim) {
-    editing = { edition, index, claim: { ...claim } };
-    onerror(m.draftCompatibilityFinish());
-  }
-
-  function replace(entry: EditionClaims, claims: ReleaseClaim[]) {
+  const replace = (edition: Edition, claims: EditionClaims["claims"]) =>
     onedit({
-      editions: entries.map((item) =>
-        item.edition === entry.edition ? { ...entry, claims } : item,
-      ),
+      editions: entries.map((item) => (item.edition === edition ? { edition, claims } : item)),
     });
-  }
 
-  function close() {
-    editing = null;
-    onerror(null);
-  }
-  function apply(entry: EditionClaims) {
-    if (!editing) return;
-    const { index, claim } = editing;
-    const updated: ReleaseClaim = {
-      kind: claim.kind,
-      first: claim.first,
-      ...(claim.kind === "between" && { last: claim.last }),
-      ...(claim.exclude && { exclude: true }),
-    };
-    const claims = entry.claims.slice();
-    claims[index] = updated;
-    close();
-    replace(entry, claims);
-  }
+  const setSpan = (edition: Edition, works: string, breaks?: string) =>
+    replace(edition, [
+      { kind: "exact", first: works },
+      ...(breaks === undefined ? [] : [{ kind: "exact" as const, first: breaks, exclude: true }]),
+    ]);
 </script>
 
 <FieldGroup {label} {hint} {detail} {error} {disabled}>
@@ -106,9 +85,7 @@
         label={compatibilityEdition(edition)}
         name="edition"
         checked={entries.some((item) => item.edition === edition)}
-        disabled={disabled ||
-          editing !== null ||
-          (entries.length === 1 && entries[0]?.edition === edition)}
+        disabled={disabled || (entries.length === 1 && entries[0]?.edition === edition)}
         onchange={(event) => toggle(edition, event.currentTarget.checked)}
       />
     {/each}
@@ -121,118 +98,84 @@
       })}</Text
     >
   {/each}
-  {#each entries as entry (entry.edition)}
-    <FieldGroup
-      label={m.draftCompatibilityKnown({ edition: compatibilityEdition(entry.edition) })}
-      compound
-    >
-      {#if entry.claims.length === 0}<Text size="sm" tone="muted">{m.buildReleaseUnknown()}</Text
-        >{/if}
-      {#each entry.claims as claim, index (index)}
-        <Layout pattern="cluster" gap="xs">
-          <Button
-            size="sm"
-            disabled={disabled || editing !== null}
-            onclick={() => edit(entry.edition, index, claim)}>{claimLabel(claim)}</Button
-          >
-          <Button
-            size="xs"
-            variant="quiet"
-            disabled={disabled || editing !== null}
-            onclick={() =>
-              replace(
-                entry,
-                entry.claims.filter((_, n) => n !== index),
-              )}>{m.draftRemoveOption({ label: claimLabel(claim) })}</Button
-          >
-        </Layout>
-      {/each}
-      {#if editing?.edition === entry.edition}
-        {@const releases = options.flatMap(({ release }) =>
-          release?.edition === entry.edition
-            ? [
-                {
-                  value: release.number,
-                  label: release.number,
-                  kind: release.kind,
-                  rank: release.rank,
-                },
-              ]
-            : [],
-        )}
-        {@const current = editing.claim}
-        {@const start = releases.find((item) => item.value === current.first)}
-        {@const ends = releases.filter(
-          (item) => item.kind === start?.kind && item.rank <= start.rank,
-        )}
-        <ChoiceGroup
-          label={m.draftCompatibilityKind()}
-          name="claim-kind"
-          variant="inline"
-          options={claimKinds.map((value) => ({ value, label: kindLabels[value]() }))}
-          value={current.kind}
-          onchange={(next) => {
-            current.kind = next as ReleaseClaim["kind"];
-          }}
-        />
+  {#each entries as { edition, claims } (edition)}
+    {@const name = compatibilityEdition(edition)}
+    {@const span = claimSpan(claims)}
+    {#if span}
+      {@const known = releases(edition)}
+      {@const works =
+        span.works ??
+        (submitting ? known.find((item) => item.kind === "release")?.value : undefined)}
+      {@const start = known.find((item) => item.value === works)}
+      <Layout pattern="cluster" align="end">
         <Combobox
           {labels}
-          name="first"
-          label={current.kind === "exact" ? m.buildVersionsRelease() : m.draftCompatibilityFirst()}
-          placeholder={m.draftCompatibilityChoose()}
-          options={releases}
-          value={current.first}
+          {disabled}
+          name="works"
+          label={m.draftCompatibilityWorksFrom({ edition: name })}
+          placeholder={m.draftCompatibilityUnstated()}
+          options={known}
+          value={works ?? ""}
           onchange={(next) => {
-            if (typeof next === "string") current.first = next;
+            if (typeof next !== "string" || next === "") return;
+            const from = known.find((item) => item.value === next);
+            const end = known.find((item) => item.value === span.breaks);
+            // Keep the end only while it still comes after the start.
+            setSpan(edition, next, from && end && end.rank < from.rank ? end.value : undefined);
           }}
         />
-        {#if current.kind === "between"}
-          <Combobox
-            {labels}
-            name="last"
-            label={m.draftCompatibilityLast()}
-            placeholder={m.draftCompatibilityChoose()}
-            options={ends}
-            value={current.last ?? ""}
-            onchange={(next) => {
-              if (typeof next === "string") current.last = next;
-            }}
-          />
+        {#if start && works !== undefined}
+          {#if span.breaks !== undefined || breaking.includes(edition)}
+            <Combobox
+              {labels}
+              {disabled}
+              name="breaks"
+              label={m.draftCompatibilityBreaksIn()}
+              placeholder={m.draftCompatibilityChoose()}
+              options={known.filter((item) => item.kind === start.kind && item.rank < start.rank)}
+              value={span.breaks ?? ""}
+              onchange={(next) => {
+                if (typeof next === "string" && next !== "") setSpan(edition, works, next);
+              }}
+            />
+            <Button
+              size="sm"
+              variant="quiet"
+              {disabled}
+              onclick={() => {
+                breaking = breaking.filter((item) => item !== edition);
+                if (span.breaks !== undefined) setSpan(edition, works);
+              }}>{m.draftCompatibilityStillWorks()}</Button
+            >
+          {:else if known.some((item) => item.kind === start.kind && item.rank < start.rank)}
+            <Button
+              size="sm"
+              variant="quiet"
+              {disabled}
+              onclick={() => (breaking = [...breaking, edition])}
+              >{m.draftCompatibilityBreaksLater()}</Button
+            >
+          {/if}
         {/if}
-        <Disclosure
-          summary={m.draftCompatibilityAdvanced()}
-          open={editing.index < entry.claims.length &&
-            entry.claims[editing.index]?.exclude === true}
-        >
-          <CheckField
-            name="exclude"
-            label={m.draftCompatibilityExclude()}
-            checked={current.exclude === true}
-            onchange={(event) => {
-              current.exclude = event.currentTarget.checked;
-            }}
-          />
-        </Disclosure>
-        <Layout pattern="cluster">
-          <Button
-            size="sm"
-            disabled={disabled ||
-              start === undefined ||
-              (current.kind === "between" && !ends.some((item) => item.value === current.last))}
-            onclick={() => apply(entry)}>{m.draftCompatibilityApply()}</Button
-          >
-          <Button size="sm" variant="quiet" onclick={close}>{m.commonCancel()}</Button>
-        </Layout>
-      {:else}
-        <div>
-          <Button
-            size="sm"
-            disabled={disabled || editing !== null}
-            onclick={() => edit(entry.edition, entry.claims.length, { kind: "exact", first: "" })}
-            >{m.draftCompatibilityAdd()}</Button
-          >
-        </div>
-      {/if}
-    </FieldGroup>
+      </Layout>
+    {:else}
+      <FieldGroup label={name} compound>
+        {#each claims as claim, index (index)}
+          <Layout pattern="cluster" gap="xs">
+            <Text>{claimLabel(claim)}</Text>
+            <Button
+              size="xs"
+              variant="quiet"
+              {disabled}
+              onclick={() =>
+                replace(
+                  edition,
+                  claims.filter((_, n) => n !== index),
+                )}>{m.draftRemoveOption({ label: claimLabel(claim) })}</Button
+            >
+          </Layout>
+        {/each}
+      </FieldGroup>
+    {/if}
   {/each}
 </FieldGroup>

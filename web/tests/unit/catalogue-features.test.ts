@@ -357,7 +357,6 @@ it("shows the catalogue volume when a build has no enclosing dimensions", () => 
   });
 
   expect(screen.getByText(m.catalogueVolume())).toBeVisible();
-  expect(screen.queryByText(m.buildReportedVolume())).toBeNull();
   expect(screen.getByText(m.buildApproximateMeasurement({ value: "96 blocks" }))).toBeVisible();
   expect(screen.getByText(m.buildApproximateMeasurement({ value: "8 gt" }))).toBeVisible();
   expect(screen.queryByText(m.buildDimensions())).toBeNull();
@@ -495,37 +494,20 @@ it("distinguishes an open declaration from a tested release in a second edition"
   expect(screen.getByText("Bedrock 1.20.0")).toBeVisible();
 });
 
-it("says when a build is untested since submission, and otherwise lists each tested result", () => {
+it("shows one open-ended span until a failure or a waiting result limits it", () => {
   const { untested, tested } = buildVersionScenarios();
   const { unmount } = render(BuildVersions, { build: untested.build });
-  expect(
-    screen.getByText(m.buildVersionsBuiltInUntested({ release: "Java 1.20.4" })),
-  ).toBeVisible();
+  expect(screen.getByText("Java 1.20.4+")).toBeVisible();
   expect(screen.queryByRole("list")).toBeNull();
   unmount();
 
   render(BuildVersions, { build: tested.build });
-  for (const [version, ...notes] of [
-    ["Java 1.20.4", m.buildVersionsStatusWorks(), m.buildCompatibilitySubmissionDate()],
-    // Assumed releases get no badge, and no date borrowed from the release they rest on.
-    ["Java 1.20.5 – 1.21.3", m.buildCompatibilityAssumed()],
-    [
-      "Java 1.21.4",
-      m.buildVersionsStatusWorks(),
-      m.buildCompatibilityTestedBy({ name: "SoulBanished" }),
-    ],
-    [
-      "Java 1.21.5 – 26.3.0",
-      m.buildVersionsStatusFails(),
-      m.buildCompatibilityTestedBy({ name: "lum3nd0" }),
-    ],
-  ] as const) {
-    const row = screen.getByText(version).closest("li");
-    for (const note of notes) expect(row).toHaveTextContent(note);
-  }
-  expect(screen.getByText("Java 1.20.5 – 1.21.3").closest("li")).not.toHaveTextContent(
-    m.buildVersionsStatusWorks(),
-  );
+  expect(screen.getByText("Java 1.20.4 – 1.21.4")).toBeVisible();
+  const [row, ...others] = screen.getAllByRole("listitem");
+  expect(others).toEqual([]);
+  expect(row).toHaveTextContent("Java 1.21.5");
+  expect(row).toHaveTextContent(m.buildVersionsStatusFails());
+  expect(row).toHaveTextContent(m.buildCompatibilityTestedBy({ name: "lum3nd0" }));
 });
 
 describe("build detail links", () => {

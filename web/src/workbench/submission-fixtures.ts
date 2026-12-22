@@ -692,7 +692,9 @@ export function draftEditorScenarios() {
   };
   const files = draftAttachmentScenarios().uploaded;
   const published = {
-    compatibility: { editions: [{ edition: "Java", claims: [] }] },
+    compatibility: {
+      editions: [{ edition: "Java", claims: [{ kind: "exact", first: "1.20.6" }] }],
+    },
     display_name: null,
     description: m.storyDraftExampleDescription(),
     opening_width: 2,
@@ -719,7 +721,7 @@ export function draftEditorScenarios() {
             ? {
                 ...section,
                 fields: [
-                  field("compatibility", "Minecraft compatibility", "compatibility", {
+                  field("compatibility", "Minecraft version", "compatibility", {
                     required: true,
                     option_source: "approved_source_versions",
                   }),
