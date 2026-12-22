@@ -210,7 +210,14 @@ export async function routeDrafts(
   if (rest === "/media")
     return json({
       media: [],
-      limits: { max_upload_bytes: 50_000_000, max_images: 8, max_videos: 2, max_output_bytes: 1 },
+      limits: {
+        max_image_bytes: 50_000_000,
+        max_video_bytes: 50_000_000,
+        max_source_bytes: 50_000_000,
+        max_images: 8,
+        max_videos: 2,
+        max_output_bytes: 1,
+      },
     });
   if (rest === "/build-preview") {
     const name = draft.answers.display_name;

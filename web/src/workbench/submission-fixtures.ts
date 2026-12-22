@@ -310,10 +310,12 @@ function draftAttachmentScenarios(): Record<
   { schematics: DraftSchematicResponse[]; media: DraftMediaListResponse }
 > {
   const limits = {
-    max_upload_bytes: 50_000_000,
+    max_image_bytes: 20 * 1024 * 1024,
+    max_video_bytes: 100 * 1024 * 1024,
+    max_source_bytes: 200 * 1024 * 1024,
     max_images: 8,
     max_videos: 2,
-    max_output_bytes: 50_000_000,
+    max_output_bytes: 220 * 1024 * 1024,
   };
   return {
     empty: { schematics: [], media: { media: [], limits } },

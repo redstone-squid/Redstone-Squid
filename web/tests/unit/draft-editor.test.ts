@@ -932,7 +932,14 @@ describe("DraftForm edge cases", () => {
 });
 
 describe("DraftAttachments states", () => {
-  const limits = { max_upload_bytes: 10, max_images: 2, max_videos: 1, max_output_bytes: 10 };
+  const limits = {
+    max_image_bytes: 10,
+    max_video_bytes: 10,
+    max_source_bytes: 10,
+    max_images: 2,
+    max_videos: 1,
+    max_output_bytes: 10,
+  };
   const schematic = (id: string, state: "ready" | "failed" | "pending", primary = false) => ({
     id,
     filename: `${id}.schem`,

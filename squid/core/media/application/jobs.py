@@ -393,17 +393,17 @@ class MediaProcessingJobService:
         *,
         authorization: MediaDraftUploadAuthorization,
     ) -> UUID:
+        limit = self._limits.max_file_bytes(submission.kind)
         if isinstance(submission, StagedMediaUploadSubmission):
             byte_size, digest = await anyio.to_thread.run_sync(
                 _staged_source_metadata,
                 submission.source_path,
-                self._limits.max_source_bytes,
+                limit,
                 abandon_on_cancel=False,
             )
         else:
             byte_size = len(submission.source)
-            if byte_size > self._limits.max_source_bytes:
-                limit = self._limits.max_source_bytes
+            if byte_size > limit:
                 raise ValidationError(
                     md_tr(
                         t"media-media-upload-exceeds = Media upload exceeds the {limit}-byte source limit.",
@@ -428,7 +428,7 @@ class MediaProcessingJobService:
             await uow.commit()
         if isinstance(submission, StagedMediaUploadSubmission):
             stored = await self._artifacts.put_path(
-                object_key, submission.source_path, content_type=content_type, max_bytes=self._limits.max_source_bytes
+                object_key, submission.source_path, content_type=content_type, max_bytes=limit
             )
         else:
             stored = await self._artifacts.put(object_key, submission.source, content_type=content_type)

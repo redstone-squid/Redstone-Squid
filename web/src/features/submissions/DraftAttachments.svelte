@@ -304,7 +304,12 @@
 
   function choose(files: File[], rejected: File[]): void {
     const tooLarge = files.filter(
-      (file) => !isSchematic(file) && file.size > media.limits.max_upload_bytes,
+      (file) =>
+        !isSchematic(file) &&
+        file.size >
+          (file.type.startsWith("video/")
+            ? media.limits.max_video_bytes
+            : media.limits.max_image_bytes),
     );
     error =
       rejected.length + tooLarge.length > 0
@@ -399,7 +404,7 @@
     setPrimary: (name) => m.draftSchematicMakePrimary({ name }),
     summary: ({ ready, failed }) => m.draftFileSummary({ ready, failed }),
   };
-  const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
+  const megabytes = (bytes: number) => Math.floor(bytes / (1024 * 1024));
 </script>
 
 <Layout pattern="stack" gap="lg">
@@ -409,7 +414,9 @@
     limitsLabel={m.draftMediaLimits({
       images: media.limits.max_images,
       videos: media.limits.max_videos,
-      megabytes: megabytes(media.limits.max_upload_bytes),
+      imageMegabytes: megabytes(media.limits.max_image_bytes),
+      videoMegabytes: megabytes(media.limits.max_video_bytes),
+      totalMegabytes: megabytes(media.limits.max_source_bytes),
     })}
     accept={`${SCHEMATIC_TYPES},image/*,video/*`}
     disabled={!editable}

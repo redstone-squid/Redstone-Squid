@@ -1790,7 +1790,9 @@ export type DraftMediaArtifactRole = 'output' | 'video_thumbnail';
  * DraftMediaLimitsResponse
  */
 export type DraftMediaLimitsResponse = {
-    max_upload_bytes: number;
+    max_image_bytes: number;
+    max_video_bytes: number;
+    max_source_bytes: number;
     max_images: number;
     max_videos: number;
     max_output_bytes: number;
@@ -6072,6 +6074,8 @@ export type UnresolvedTags = {
 export type UploadCapabilities = {
     max_images: number;
     max_videos: number;
+    max_image_bytes: number;
+    max_video_bytes: number;
     max_source_bytes: number;
     max_output_bytes: number;
 };

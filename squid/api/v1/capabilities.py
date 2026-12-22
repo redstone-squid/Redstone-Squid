@@ -38,6 +38,8 @@ async def capabilities() -> ApiCapabilities:
         uploads=UploadCapabilities(
             max_images=limits.max_images,
             max_videos=limits.max_videos,
+            max_image_bytes=limits.max_image_bytes,
+            max_video_bytes=limits.max_video_bytes,
             max_source_bytes=limits.max_source_bytes,
             max_output_bytes=limits.max_output_bytes,
         ),

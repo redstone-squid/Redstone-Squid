@@ -99,9 +99,11 @@ class DraftMediaResponse(StrictSchema):
 
 
 class DraftMediaLimitsResponse(StrictSchema):
-    """Server-enforced upload, batch, and decoder-work budgets."""
+    """Per-file size limits, and the counts and total bytes one draft may hold."""
 
-    max_upload_bytes: int
+    max_image_bytes: int
+    max_video_bytes: int
+    max_source_bytes: int
     max_images: int
     max_videos: int
     max_output_bytes: int
@@ -109,7 +111,9 @@ class DraftMediaLimitsResponse(StrictSchema):
     @classmethod
     def from_domain(cls, limits: MediaLimits) -> Self:
         return cls(
-            max_upload_bytes=limits.max_source_bytes,
+            max_image_bytes=limits.max_image_bytes,
+            max_video_bytes=limits.max_video_bytes,
+            max_source_bytes=limits.max_source_bytes,
             max_images=limits.max_images,
             max_videos=limits.max_videos,
             max_output_bytes=limits.max_output_bytes,

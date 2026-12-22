@@ -116,6 +116,8 @@ class FakeMedia:
         self.limits = MediaLimits(
             max_images=2,
             max_videos=1,
+            max_image_bytes=8,
+            max_video_bytes=8,
             max_source_bytes=8,
             max_output_bytes=16,
         )

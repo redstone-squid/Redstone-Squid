@@ -38,14 +38,13 @@ from squid.api.v1.schemas.submission_media import (
     DraftMediaResponse,
 )
 from squid.api.v1.submissions import SubmissionContext, authenticated_submission_context, get_submission_edits
-from squid.core.media.domain import MediaKind, MediaLimitMeasure, MediaLimits, MediaViolation
+from squid.core.media.domain import MediaKind, MediaLimitMeasure, MediaViolation
 from squid.core.media.domain.jobs import MediaArtifactRole
 from squid.core.media.errors import DraftMediaRequestError, MediaLimitExceededError
 from squid.core.submissions.application import StagedUpload
 from squid.core.submissions.application.attachment_edits import AttachmentValues, FileMembership
 
 _NO_STORE = "no-store"
-_MAX_UPLOAD_HEADER = "Squid-Max-Upload-Bytes"
 _MEDIA_TYPE = re.compile(r"^[!#$%&'*+.^_`|~0-9A-Za-z-]+/[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
 _CONTENT_LENGTH = re.compile(r"^[1-9][0-9]*$")
 _UPLOAD_QUERY_NAMES = frozenset({"upload_id"})
@@ -98,14 +97,13 @@ async def upload_draft_media(
     authority = await attachments.authorize_upload(draft_id, kind)
     _require_query_names(request, _UPLOAD_QUERY_NAMES)
     content_type = _source_content_type(request, kind)
-    content_length = _declared_content_length(request, attachments.limits.max_source_bytes)
+    max_bytes = attachments.limits.max_file_bytes(kind)
+    content_length = _declared_content_length(request, max_bytes)
     with _private_upload_directory() as directory:
         source_path = directory / "source"
-        await _stream_to_private_file(
-            request, source_path, content_length=content_length, max_bytes=attachments.limits.max_source_bytes
-        )
+        await _stream_to_private_file(request, source_path, content_length=content_length, max_bytes=max_bytes)
         snapshot = await attachments.register(authority, StagedUpload(source_path, content_type), upload_id=upload_id)
-    _prevent_storage(response_headers, attachments.limits)
+    response_headers["Cache-Control"] = _NO_STORE
     return Response(
         content=DraftMediaResponse.from_snapshot(snapshot),
         headers=response_headers,
@@ -146,7 +144,7 @@ async def list_draft_media(
     _require_query_names(request, frozenset())
     _require_non_nil(draft_id, reason="nil_draft_id")
     snapshots = await attachments.list(draft_id)
-    _prevent_storage(response_headers, attachments.limits)
+    response_headers["Cache-Control"] = _NO_STORE
     return Response(
         content=DraftMediaListResponse(
             limits=DraftMediaLimitsResponse.from_domain(attachments.limits),
@@ -181,7 +179,7 @@ async def get_draft_media(
     _require_non_nil(draft_id, reason="nil_draft_id")
     _require_non_nil(upload_id, reason="nil_upload_id")
     snapshot = await attachments.get(draft_id, upload_id)
-    _prevent_storage(response_headers, attachments.limits)
+    response_headers["Cache-Control"] = _NO_STORE
     return Response(content=DraftMediaResponse.from_snapshot(snapshot), headers=response_headers, status_code=200)
 
 
@@ -244,7 +242,7 @@ async def discard_draft_media(
     response = Response(
         content=None,
         status_code=status.HTTP_204_NO_CONTENT,
-        headers={"Cache-Control": _NO_STORE, _MAX_UPLOAD_HEADER: str(attachments.limits.max_source_bytes)},
+        headers={"Cache-Control": _NO_STORE},
     )
     response.headers["ETag"] = await edit.save(
         AttachmentValues(files=(FileMembership(source_id=upload_id, present=False),))
@@ -362,11 +360,6 @@ def _require_query_names(request: Request, allowed: frozenset[str]) -> None:
 def _require_non_nil(identifier: UUID, *, reason: str) -> None:
     if identifier.int == 0:
         raise DraftMediaRequestError(reason)
-
-
-def _prevent_storage(headers: dict[str, str], limits: MediaLimits) -> None:
-    headers["Cache-Control"] = _NO_STORE
-    headers[_MAX_UPLOAD_HEADER] = str(limits.max_source_bytes)
 
 
 @post(

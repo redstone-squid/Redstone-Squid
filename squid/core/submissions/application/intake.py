@@ -79,7 +79,7 @@ class SubmissionAttachmentIntake:
         if kind == "schematic":
             return self._schematics.max_bytes
         if kind in {"image", "video"} and self._media is not None:
-            return self._media.limits.max_source_bytes
+            return self._media.limits.max_file_bytes(MediaKind(kind))
         return SCHEMATIC_FILE_SCHEMA_MAX_BYTES
 
     async def reserve(

@@ -59,6 +59,8 @@ class UploadCapabilities(BaseModel):
     max_images: int = Field(gt=0)
     max_videos: int = Field(gt=0)
 
+    max_image_bytes: int = Field(gt=0)
+    max_video_bytes: int = Field(gt=0)
     max_source_bytes: int = Field(gt=0)
     max_output_bytes: int = Field(gt=0)
 

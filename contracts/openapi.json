@@ -69173,7 +69173,13 @@
       },
       "DraftMediaLimitsResponse": {
         "properties": {
-          "max_upload_bytes": {
+          "max_image_bytes": {
+            "type": "integer"
+          },
+          "max_video_bytes": {
+            "type": "integer"
+          },
+          "max_source_bytes": {
             "type": "integer"
           },
           "max_images": {
@@ -69188,9 +69194,11 @@
         },
         "type": "object",
         "required": [
+          "max_image_bytes",
           "max_images",
           "max_output_bytes",
-          "max_upload_bytes",
+          "max_source_bytes",
+          "max_video_bytes",
           "max_videos"
         ],
         "title": "DraftMediaLimitsResponse"
@@ -84880,6 +84888,14 @@
             "type": "integer",
             "exclusiveMinimum": 0.0
           },
+          "max_image_bytes": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0
+          },
+          "max_video_bytes": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0
+          },
           "max_source_bytes": {
             "type": "integer",
             "exclusiveMinimum": 0.0
@@ -84891,9 +84907,11 @@
         },
         "type": "object",
         "required": [
+          "max_image_bytes",
           "max_images",
           "max_output_bytes",
           "max_source_bytes",
+          "max_video_bytes",
           "max_videos"
         ],
         "title": "UploadCapabilities"

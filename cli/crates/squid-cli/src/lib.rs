@@ -775,7 +775,10 @@ fn run_media(
                 kind,
                 path: &path,
                 content_type: &content_type,
-                maximum_bytes: current.data.limits.max_upload_bytes,
+                maximum_bytes: match kind {
+                    MediaKind::Image => current.data.limits.max_image_bytes,
+                    MediaKind::Video => current.data.limits.max_video_bytes,
+                },
             };
             let response = session
                 .request(|client, token| SubmissionMediaApi::new(client).upload(&upload, token))?;

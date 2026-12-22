@@ -90,10 +90,9 @@ Keep the two temporary directories private to one container. Do not share them b
 leave files only until its process-local temporary directory is cleaned up; durable retry state and raw input remain in
 object storage.
 
-The hard source and output budgets are each 500 MiB per draft. During a single video job, the worker can transiently
-hold a 500 MiB source, a 500 MiB video, and a 500 MiB poster before the combined-output check rejects the excess.
-Provision at least 1.5 GiB of scratch disk per concurrent job, plus filesystem overhead. The local artifact volume can
-retain roughly 1 GiB per draft across raw and processed objects, so size and monitor it independently.
+An image may be 20 MiB and a video 100 MiB. A draft may hold 200 MiB of sources and 220 MiB of outputs, which leaves
+room for video thumbnails. A video job holds two copies of the source plus its thumbnail, so provision at least
+512 MiB of scratch disk per concurrent job. The local artifact volume can retain roughly 420 MiB per draft across raw and processed objects, so size and monitor it independently.
 
 ## CPU and memory limits
 
@@ -112,8 +111,8 @@ The defaults below are subprocess backstops, not a substitute for a container or
 | `SQUID_MEDIA_JOB_MAX_ATTEMPTS` | 3 | Durable attempts before a job becomes dead |
 
 At concurrency one, allow at least 3 GiB of container memory: the FFmpeg child can consume 2 GiB and the Python worker
-may hold a verified output of up to 500 MiB while publishing it. A 4 GiB limit leaves more practical headroom. For each
-additional concurrent job, budget another 3 GiB memory and 1.5 GiB scratch disk. Configure the host-level CPU, memory,
+may hold a verified output of up to 100 MiB while publishing it. A 4 GiB limit leaves more practical headroom. For each
+additional concurrent job, budget another 3 GiB memory and 512 MiB scratch disk. Configure the host-level CPU, memory,
 PID, and writable-layer limits in the deployment platform; the repository does not choose a one-size-fits-all machine
 budget.
 

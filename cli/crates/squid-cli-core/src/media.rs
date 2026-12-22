@@ -31,7 +31,9 @@ impl MediaKind {
 /// Server-advertised source and processing budgets.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct MediaLimits {
-    pub max_upload_bytes: u64,
+    pub max_image_bytes: u64,
+    pub max_video_bytes: u64,
+    pub max_source_bytes: u64,
     pub max_images: u32,
     pub max_videos: u32,
     pub max_output_bytes: u64,
@@ -98,7 +100,9 @@ pub struct DraftMediaList {
 impl DraftMediaList {
     /// Check positive limits, the local safety bound, unique IDs, and each entry's draft ID.
     pub fn validate(&self, expected_draft_id: Uuid) -> Result<(), MediaContractError> {
-        if self.limits.max_upload_bytes == 0
+        if self.limits.max_image_bytes == 0
+            || self.limits.max_video_bytes == 0
+            || self.limits.max_source_bytes == 0
             || self.limits.max_images == 0
             || self.limits.max_videos == 0
             || self.limits.max_images > MAXIMUM_MEDIA_ITEMS_SAFETY_BOUND as u32
@@ -259,7 +263,9 @@ mod tests {
         ));
         let list = DraftMediaList {
             limits: MediaLimits {
-                max_upload_bytes: 500,
+                max_image_bytes: 500,
+                max_video_bytes: 500,
+                max_source_bytes: 500,
                 max_images: 10,
                 max_videos: 3,
                 max_output_bytes: 500,

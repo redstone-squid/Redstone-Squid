@@ -10,16 +10,6 @@ from squid.core.media.domain import (
 from squid.core.media.errors import MediaLimitExceededError
 
 
-def test_default_limits_match_the_advertised_submission_policy() -> None:
-    limits = MediaLimits()
-
-    assert limits.max_images == 10
-    assert limits.max_videos == 3
-
-    assert limits.max_source_bytes == 500 * 1024 * 1024
-    assert limits.max_output_bytes == 500 * 1024 * 1024
-
-
 def test_batch_violations_use_a_stable_priority() -> None:
     limits = MediaLimits()
     totals = MediaBatchTotals(image_count=11, video_count=4, source_bytes=limits.max_source_bytes + 1)

@@ -68,19 +68,25 @@ class MediaBatchTotals:
 
 @dataclass(frozen=True, slots=True)
 class MediaLimits:
-    """Image/video counts and byte budgets for one submission."""
+    """Per-file sizes, and the counts and total bytes one submission may hold."""
 
     max_images: int = 10
     max_videos: int = 3
 
-    max_source_bytes: int = 500 * MEBIBYTE
-    max_output_bytes: int = 500 * MEBIBYTE
+    max_image_bytes: int = 20 * MEBIBYTE
+    max_video_bytes: int = 100 * MEBIBYTE
+
+    max_source_bytes: int = 200 * MEBIBYTE
+    # Outputs are the originals plus video thumbnails, so a full draft needs room for both.
+    max_output_bytes: int = 220 * MEBIBYTE
 
     def __post_init__(self) -> None:
         if (
             min(
                 self.max_images,
                 self.max_videos,
+                self.max_image_bytes,
+                self.max_video_bytes,
                 self.max_source_bytes,
                 self.max_output_bytes,
             )
@@ -88,6 +94,10 @@ class MediaLimits:
         ):
             msg = tr(t"media-every-media-limit = Every media limit must be positive.")
             raise ValidationError(msg)
+
+    def max_file_bytes(self, kind: MediaKind) -> int:
+        """Return the largest single upload accepted for this kind."""
+        return self.max_image_bytes if kind is MediaKind.IMAGE else self.max_video_bytes
 
     def batch_violations(self, totals: MediaBatchTotals) -> tuple[MediaViolation, ...]:
         """Return every aggregate violation in a stable public order."""
