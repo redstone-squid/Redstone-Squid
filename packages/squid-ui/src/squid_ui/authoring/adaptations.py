@@ -41,7 +41,10 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
     __slots__ = ()
 
     def truncate(self, *, keep: Literal["head", "tail"] = "head") -> Truncated[RenderTargetT, ContextT]:
-        """Allow prose in this node to truncate when no lossless plan fits."""
+        """Allow prose in this node to truncate when no lossless plan fits.
+
+        A long code block then shortens instead of gaining its own pager.
+        """
         return Truncated(self, keep)
 
     def spill(self) -> Spilled[RenderTargetT, ContextT]:

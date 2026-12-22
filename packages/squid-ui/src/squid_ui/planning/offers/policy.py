@@ -169,6 +169,8 @@ class OfferScope[RenderTargetT]:
             payload.role == "code"
             and fences is not None
             and self.context.navigation is not None
+            # Permission to shorten asks for one block, not pages of everything.
+            and self.keep is None
             and not any(
                 isinstance(parent, sem.Paginated | adaptations.Paged | adaptations.Unbreakable)
                 for parent in self.occurrence.ancestors()

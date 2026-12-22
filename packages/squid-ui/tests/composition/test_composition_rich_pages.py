@@ -76,3 +76,19 @@ def test_colored_code_reopens_its_color_on_each_page_and_stays_within_the_limit(
 
     with pytest.raises(ValueError, match="code block"):
         plan(ui.paragraph(red), target=components_v2_target(ADAPTER))
+
+
+def test_truncated_code_beside_a_pager_fills_its_budget_without_exhausting_the_search() -> None:
+    lines = "\n".join(f"line {index:04} of a long report" for index in range(700))
+    log = ui.code(lines[:4000]).truncate(keep="tail").budget(prefer=800)
+    result = plan(
+        ui.stack(ui.code(lines).paged(key="report"), log),
+        target=components_v2_target(ADAPTER),
+        nav=default_nav,
+    )
+    assert result.report.search is not None and result.report.search.optimal
+    assert len(retained_allocation(result).regions) == 1
+    body = result.scene.body
+    assert isinstance(body, discord_scene.ComponentsV2)
+    texts = [node.content for node in body.children if isinstance(node, discord_scene.Text)]
+    assert any(len(text) == 800 and text.startswith("```\n…") for text in texts)
