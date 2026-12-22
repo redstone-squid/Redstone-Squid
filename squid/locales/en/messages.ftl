@@ -3951,9 +3951,9 @@ notifications-build-number = Build #{ $build_id }
 
 notifications-case-changes = Staff asked for changes to { $build }.
 
-notifications-case-edit-approved = Your edit to { $build } was approved.
+notifications-case-edit-approved = Edit approved: { $build }
 
-notifications-case-edit-rejected = Your edit to { $build } was rejected.
+notifications-case-edit-rejected = Edit rejected: { $build }
 
 notifications-case-reasons = **Reasons:** { $reasons }
 
@@ -3967,9 +3967,9 @@ notifications-case-reply-submitter = The submitter wrote about { $build }.
 
 notifications-channel-preferences = Open your inbox, follows, and delivery preferences
 
-notifications-confirmed-summary = { $build } was approved.
+notifications-confirmed-summary = Approved: { $build }
 
-notifications-creator-summary = { $build } by a creator you follow was approved.
+notifications-creator-summary = New build by a creator you follow: { $build }
 
 notifications-delivery-claim-limit = delivery claim limit must be between 1 and 100
 
@@ -3977,7 +3977,7 @@ notifications-delivery-heading = Where notifications arrive
 
 notifications-delivery-help = Choose your delivery channels. Changes save immediately.
 
-notifications-denied-summary = { $build } was rejected.
+notifications-denied-summary = Rejected: { $build }
 
 notifications-dm-delivery-suspended = Discord rejected a DM, so DMs are suspended until you re-enable them.
 
@@ -4039,8 +4039,6 @@ notifications-frontier-performance = { $volume } blocks · { $ticks } gt
 
 notifications-frontier-restored = Now on the frontier · { $performance }
 
-notifications-frontier-summary = Record results changed for { $build }.
-
 notifications-frontier-unknown-timing = { $volume } blocks · Timing unknown
 
 notifications-frontier-unknown-volume = Volume unknown · { $ticks } gt
@@ -4057,17 +4055,15 @@ notifications-invalid-exact-tag-value = invalid exact tag value
 
 notifications-list-nonempty-strings = { $name } must be a list of non-empty strings
 
-notifications-manage-hint = View your inbox and manage updates with { $notifications }.
+notifications-manage-hint = Manage with { $notifications }
 
-notifications-match = { $build } matches a saved search.
+notifications-match = Matches a saved search: { $build }
 
 notifications-more-points = …and { $extra } more frontier points.
 
 notifications-open-build = Open build
 
 notifications-open-draft-button = Open draft
-
-notifications-open-in-discord-build = Open it in Discord with `/build id:{ $build_id }`.
 
 notifications-opening = Door opening
 
@@ -4091,13 +4087,19 @@ notifications-record-filter-required = Choose at least one record filter.
 
 notifications-record-filter-single-predicate = record filters may contain only one predicate per tag
 
-notifications-record-holder = { $build } is now a record holder.
+notifications-record-held-by = Held by { $holder }
+
+notifications-records-and-others = { $record } and others
+
+notifications-records-gained = New record: { $records }
+
+notifications-records-retired = No eligible builds left: { $records }
+
+notifications-records-updated = Record updated: { $records }
 
 notifications-retention-days-positive = retention_days must be positive
 
-notifications-retired-titles = No eligible builds remain for the following titles.
-
-notifications-review-summary = { $build } is awaiting staff review.
+notifications-review-summary = Awaiting review: { $build }
 
 notifications-saved-search = Saved search
 
@@ -4114,6 +4116,8 @@ notifications-tag-predicate-operator = tag predicate operator must be 'present' 
 notifications-tag-predicates-objects = tag predicates must be objects
 
 notifications-tags-list = tags must be a list
+
+notifications-view-on-site = View on the website
 
 open-account = Your account
 

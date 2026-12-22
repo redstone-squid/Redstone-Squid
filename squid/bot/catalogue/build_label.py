@@ -7,7 +7,6 @@ from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain import CatalogueName
 from squid.core.i18n import tr
-from squid.core.notifications.domain import NotifiedBuild
 from squid.core.records.application.metrics import RecordHolderSummary
 from squid.core.search.application.results import BuildSearchHit
 from squid.core.submissions.application.reviews import PortfolioBuild
@@ -15,13 +14,7 @@ from squid.core.vocabulary import BUILD_STATUSES
 from squid_i18n import Text
 
 type LabelledBuild = (
-    Build
-    | CatalogueBuildRow
-    | PublicBuildSummary
-    | BuildSearchHit
-    | RecordHolderSummary
-    | NotifiedBuild
-    | PortfolioBuild
+    Build | CatalogueBuildRow | PublicBuildSummary | BuildSearchHit | RecordHolderSummary | PortfolioBuild
 )
 
 BUILD_CATEGORY_EMOJI = {
@@ -53,9 +46,6 @@ def build_label(
 ) -> Text:
     """Render the given or catalogue name, then add the review status and AI marker."""
     name = build.catalogue_name
-    if name is None:
-        assert isinstance(build, NotifiedBuild)
-        return Text(f"#{build.id}")
     given = _given_name(build, name)
     title = render_name(given or (name.formal.first_line if formal else name.inline))
     status = build.submission_status if isinstance(build, Build) else build.status

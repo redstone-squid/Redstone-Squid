@@ -141,7 +141,6 @@ class NotifiedBuild:
     catalogue_name: CatalogueName | None = None
     given_name: str | None = None
     status: PublicBuildStatus = PublicBuildStatus.UNKNOWN
-    ai_generated: bool | None = None
 
     @classmethod
     def snapshot(cls, build: Build) -> dict[str, object]:
@@ -151,7 +150,6 @@ class NotifiedBuild:
             title.catalogue_name,
             title.catalogue_name.distinct(build.display_name),
             PublicBuildStatus.from_status(build.submission_status),
-            bool(build.ai_generated),
         )
         return {"build_snapshot": asdict(name), "build_title_parts": title.parts()}
 
@@ -190,6 +188,10 @@ class NotifiedRecord:
     """The release a link opens, or None for all-time."""
 
     @property
+    def title(self) -> str:
+        return self.catalogue_name.inline if self.catalogue_name is not None else self.historical_label or ""
+
+    @property
     def href(self) -> str:
         path = f"/records/{self.edition.lower()}/{self.id}"
         return path if self.version_id is None else f"{path}?version={self.version_id}"
@@ -226,9 +228,10 @@ class NotificationMessage:
     """What one stored notification says, parsed from its persisted payload.
 
     `DRAFT_SHARED` names a draft; every other kind except `RECORD_RETIRED` names a build.
-    Record kinds list at least one record. `account_ids` lists the followed creators of a
-    `CREATOR_BUILD_CONFIRMED` build. Case kinds carry their entry, and an outcome carries the
-    staff decision behind it, if any.
+    Record kinds list at least one record. A gain lists the shortest title first: restrictions add
+    words, so that is usually the broadest record, which implies the others. `account_ids` lists
+    the followed creators of a `CREATOR_BUILD_CONFIRMED` build. Case kinds carry their entry, and
+    an outcome carries the staff decision behind it, if any.
     """
 
     kind: NotificationKind
@@ -271,23 +274,24 @@ class NotificationMessage:
                 build = builds.get(stored.build_id)
             if build is None:
                 build = NotifiedBuild(stored.build_id)
+        records = tuple(
+            NotifiedRecord(
+                record.title_id,
+                FormattedTitle.from_parts(record.title_parts).render() if record.title_parts else record.catalogue_name,
+                record.title if record.catalogue_name is None else None,
+                record.frontier_gains,
+                record.edition,
+                record.version_id,
+            )
+            for record in stored.records
+        )
+        if kind is NotificationKind.RECORD_GAINED:
+            records = tuple(sorted(records, key=lambda record: len(record.title)))
         return cls(
             kind,
             build=build,
             draft=None if stored.draft_id is None else NotifiedDraft(stored.draft_id, stored.draft_title),
-            records=tuple(
-                NotifiedRecord(
-                    record.title_id,
-                    FormattedTitle.from_parts(record.title_parts).render()
-                    if record.title_parts
-                    else record.catalogue_name,
-                    record.title if record.catalogue_name is None else None,
-                    record.frontier_gains,
-                    record.edition,
-                    record.version_id,
-                )
-                for record in stored.records
-            ),
+            records=records,
             account_ids=tuple(stored.account_ids),
             entry=stored.entry,
             submission_id=stored.submission_id,

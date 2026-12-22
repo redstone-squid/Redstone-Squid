@@ -59,7 +59,7 @@ Subscriptions may target:
 
 The REST surface is under `/v1/accounts/me/notifications`. It exposes notification consent/preferences, subscription
 CRUD, a cursor-paginated inbox, and read acknowledgements. Subscriptions carry a readable label, site link, and
-localized filter summary. Inbox items carry a payload typed by kind, which names builds by their current title. A case notification and a staff decision's outcome carry the entry: its text, reason codes and author, who is null when staff signed as Staff. Staff
+localized filter summary. Inbox items carry a payload typed by kind, which names builds by their current title. A build usually gains many near-identical records at once, so record gains list the broadest first and screens name only that one. A case notification and a staff decision's outcome carry the entry: its text, reason codes and author, who is null when staff signed as Staff. Staff
 inbox entries are authorization-checked on every read and DM claim, so revoking a global-administrator grant removes
 access to already materialized staff alerts. Configured owner IDs remain staff recipients.
 
