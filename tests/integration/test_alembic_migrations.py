@@ -24,15 +24,19 @@ these drift checks do not verify the skipped index expression.
 def test_migration_round_trip(migrated_database_url: str) -> None:
     """Downgrade a migrated database and verify the upgraded schema and ledger."""
     config = Config(toml_file="pyproject.toml")
-    command.downgrade(config, "-1")
+    script_directory = ScriptDirectory.from_config(config)
+    head = script_directory.get_revision("head")
+    assert head is not None
+    # Alembic cannot choose a parent for "-1" at a merge revision.
+    parent = head.down_revision
+    assert parent is not None
+    command.downgrade(config, parent if isinstance(parent, str) else parent[0])
     command.upgrade(config, "head")
     command.check(config)
 
-    script_directory = ScriptDirectory.from_config(config)
     engine = create_engine(migrated_database_url)
     try:
-        head_revision = script_directory.get_current_head()
-        assert head_revision is not None
+        head_revision = head.revision
         with engine.begin() as connection:
             connection.execute(
                 text(f"UPDATE {HISTORY_TABLE} SET script_sha256 = repeat('0', 64) WHERE revision = :revision"),
