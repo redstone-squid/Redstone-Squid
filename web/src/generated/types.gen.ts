@@ -739,6 +739,32 @@ export type CaseNotification = {
 };
 
 /**
+ * CatalogueIssue
+ */
+export type CatalogueIssue = {
+    id: number;
+    revision: number;
+    title: string;
+    description: string | null;
+    credits: Array<string>;
+    timings: {
+        [key: string]: number;
+    };
+    position: number;
+    width: number | null;
+    height: number | null;
+    depth: number | null;
+    reported: number | null;
+    calculated: number | null;
+    conflict: boolean;
+    notes: Array<string>;
+    sources: Array<IssueSource>;
+    attachments: Array<IssueAttachment>;
+    images: Array<string>;
+    videos: Array<string>;
+};
+
+/**
  * CatalogueName
  */
 export type CatalogueName = {
@@ -2722,6 +2748,44 @@ export type IntegerProgression = {
     maximum?: number | null;
     period?: number;
     residue?: number;
+};
+
+/**
+ * IssueAttachment
+ */
+export type IssueAttachment = {
+    filename: string;
+    detail: string;
+    mime: string | null;
+};
+
+/**
+ * IssueDecision
+ */
+export type IssueDecision = {
+    revision: number;
+    decision: 'measurements' | 'resolve' | 'exclude' | 'assign';
+    index?: number;
+    reason?: string;
+    width?: number | null;
+    height?: number | null;
+    depth?: number | null;
+    reported?: number | null;
+};
+
+/**
+ * IssueResult
+ */
+export type IssueResult = {
+    saved: boolean;
+};
+
+/**
+ * IssueSource
+ */
+export type IssueSource = {
+    link: string;
+    content: string | null;
 };
 
 /**
@@ -16174,6 +16238,107 @@ export type RecordsDriftResponses = {
 };
 
 export type RecordsDriftResponse = RecordsDriftResponses[keyof RecordsDriftResponses];
+
+export type CatalogueIssueData = {
+    body?: never;
+    path: {
+        build_id: number;
+    };
+    query?: never;
+    url: '/v1/review-queues/catalogue-issues/{build_id}';
+};
+
+export type CatalogueIssueErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CatalogueIssueError = CatalogueIssueErrors[keyof CatalogueIssueErrors];
+
+export type CatalogueIssueResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: CatalogueIssue;
+};
+
+export type CatalogueIssueResponse = CatalogueIssueResponses[keyof CatalogueIssueResponses];
+
+export type CatalogueIssueDecideData = {
+    body: IssueDecision;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        build_id: number;
+    };
+    query?: never;
+    url: '/v1/review-queues/catalogue-issues/{build_id}';
+};
+
+export type CatalogueIssueDecideErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CatalogueIssueDecideError = CatalogueIssueDecideErrors[keyof CatalogueIssueDecideErrors];
+
+export type CatalogueIssueDecideResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: IssueResult;
+};
+
+export type CatalogueIssueDecideResponse = CatalogueIssueDecideResponses[keyof CatalogueIssueDecideResponses];
+
+export type CatalogueIssueFileData = {
+    body?: never;
+    path: {
+        build_id: number;
+        index: number;
+        revision: number;
+    };
+    query?: never;
+    url: '/v1/review-queues/catalogue-issues/{build_id}/files/{index}/{revision}';
+};
+
+export type CatalogueIssueFileErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CatalogueIssueFileError = CatalogueIssueFileErrors[keyof CatalogueIssueFileErrors];
+
+export type CatalogueIssueFileResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Blob | File;
+};
+
+export type CatalogueIssueFileResponse = CatalogueIssueFileResponses[keyof CatalogueIssueFileResponses];
 
 export type ReviewQueueItemsData = {
     body?: never;

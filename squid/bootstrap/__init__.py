@@ -886,6 +886,8 @@ def create_api_applications(
             settings=services.settings,
             edits=services.edits,
             builds=services.builds,
+            build_moderation=BuildModeration(services.uow_factory, services.permissions, actor=context.effective),
+            messages=MessageService(uow_factory=services.uow_factory),
             build_compatibility=services.build_compatibility,
             error_reports=services.error_reports,
             api_keys=services.api_keys,

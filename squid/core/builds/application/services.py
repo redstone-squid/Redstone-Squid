@@ -39,6 +39,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_REJECT,
 )
+from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.validation import FieldErrorCode, SimpleIssue
 from squid.core.voting.domain import BuildEditVoteTarget
@@ -186,6 +187,7 @@ class BuildService:
         spec: BuildSpec,
         *,
         extra_info: Info | None = None,
+        reviewed_files: DraftFileEdit | None = None,
         expected_revision: int | None = None,
         source: str = "build_edit",
     ) -> Build:
@@ -207,11 +209,16 @@ class BuildService:
             current = await self._get_for_update(uow, build_id)
             self._check_revision(current, build.revision)
             fields = {name for name, _, _ in BuildState.of(current).changes_to(BuildState.of(build))}
+            if reviewed_files is not None:
+                assert self._permissions is not None
+                await self._permissions.require(actor, BUILD_SUBMISSION_EDIT, uow=uow)
             if changes_extra_info:
                 fields.add("extra_info")
             if await self.edit_decision(current, fields, uow=uow) is not BuildEditDecision.DIRECT:
                 raise AuthorizationError
             await uow.builds.save(build)
+            if reviewed_files is not None:
+                await uow.builds.apply_files(build, reviewed_files, actor.linked_account_id)
             await uow.commit()
         return build
 

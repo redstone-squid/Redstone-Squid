@@ -11,7 +11,7 @@ from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, cast, override
-from unittest.mock import create_autospec
+from unittest.mock import AsyncMock, create_autospec
 from uuid import UUID
 
 from litestar import Litestar
@@ -124,6 +124,7 @@ from squid.core.submissions.application.intake import SubmissionAttachmentIntake
 from squid.core.submissions.application.recalculation import RecalculationProposalService
 from squid.core.submissions.application.recalculation_values import RecalculationProposal
 from squid.core.submissions.application.schematics import DraftSchematicService
+from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.submissions.domain.schematics import DraftSchematic
 from squid.core.submissions.errors import DraftNotFoundError
 from squid.core.suggestions.application import SuggestionRegistry, SuggestionService
@@ -293,6 +294,7 @@ class MockBuilds(BuildService):
         spec: BuildSpec,
         *,
         extra_info: Info | None = None,
+        reviewed_files: DraftFileEdit | None = None,
         expected_revision: int | None = None,
         source: str = "build_edit",
     ) -> Build:
@@ -923,6 +925,8 @@ def build_application(
         idempotency=idempotency or MockIdempotency(),
         notifications=MockNotifications(),
         builds=MockBuilds(),
+        build_moderation=AsyncMock(),
+        messages=AsyncMock(),
         build_compatibility=unconfigured(BuildCompatibilityService),
         accounts=accounts or MockAccountManager(),
         build_queries=MockBuildQueries(),

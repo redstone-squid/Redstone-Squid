@@ -18,11 +18,27 @@ from squid.core.schematics.models import BuildSchematic
 from squid.core.submissions.application.reviews import SubmissionStatus
 from squid.core.submissions.models.reviews import BuildSubmission
 
+_CONFLICT = (
+    ~Build.dimensions_approximate
+    & ~Build.reported_volume_approximate
+    & (Build.reported_volume != Build.width.cast(BigInteger) * Build.height * Build.depth)
+)
+_NOTES = func.jsonb_array_length(Build.extra_info["inference_review_notes"]) > 0
+_ATTACHMENTS = func.jsonb_array_length(Build.extra_info["attachment_failures"]) > 0
+
 
 class PostgresModeration:
     def __init__(self, session: Callable[[], AsyncSession], builds: PostgresBuildRepository):
         self._session = session
         self._builds = builds
+
+    async def issue_ids(self) -> list[int]:
+        rows = await self._session().scalars(
+            select(Build.id)
+            .where(Build.submission_status == BuildStatus.APPROVED, _CONFLICT | _NOTES | _ATTACHMENTS)
+            .order_by(Build.id)
+        )
+        return list(rows)
 
     async def inbox(self, category: Queue, offset: int) -> Inbox:
         session = self._session()
@@ -72,11 +88,9 @@ class PostgresModeration:
                 Build.ai_generated.is_(True),
                 ~select(BuildCredit.id).where(BuildCredit.build_id == Build.id).exists(),
             ),
-            Queue.CONFLICT: published
-            & ~Build.dimensions_approximate
-            & ~Build.reported_volume_approximate
-            & (Build.reported_volume != Build.width.cast(BigInteger) * Build.height * Build.depth),
-            Queue.MEDIA: published & (failed | (func.jsonb_array_length(Build.extra_info["attachment_failures"]) > 0)),
+            Queue.CONFLICT: published & _CONFLICT,
+            Queue.NOTES: published & _NOTES,
+            Queue.MEDIA: published & (failed | _ATTACHMENTS),
             Queue.DUPLICATE: published & matches.exists(),
         }[category]
         total = await session.scalar(select(func.count()).select_from(Build).where(condition)) or 0

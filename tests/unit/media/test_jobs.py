@@ -33,6 +33,7 @@ from squid.core.media.application.jobs import (
     MediaUploadConflictError,
     MediaUploadMetadata,
     MediaUploadSubmission,
+    ReviewedUpload,
     StagedMediaUploadSubmission,
     StoredMediaArtifact,
     TerminalMediaSource,
@@ -147,7 +148,7 @@ class MemoryMediaJobs:
         upload: MediaUploadMetadata,
         limits: MediaLimits,
         *,
-        authorization: MediaDraftUploadAuthorization,
+        authorization: MediaDraftUploadAuthorization | ReviewedUpload,
     ) -> MediaEnqueueOutcome:
         del authorization
         existing = self.states.get(upload.id)

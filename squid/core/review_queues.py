@@ -9,10 +9,11 @@ import anyio
 from squid.core.accounts.application import AccountService
 from squid.core.actors import Actor
 from squid.core.builds.application import BuildCompatibilityService, BuildQueryService
+from squid.core.builds.application.moderation import BuildModeration
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.application.tag_review import TagReview
 from squid.core.conversations.application import Conversations
-from squid.core.pagination import FIRST_PAGE, Page, PageSelector
+from squid.core.pagination import FIRST_PAGE, Page, PageSelector, collection_page
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
     ACCOUNT_CLAIM_LIST,
@@ -68,6 +69,8 @@ class ReviewItem:
 
 
 class QueueSources(Protocol):
+    @property
+    def build_moderation(self) -> BuildModeration: ...
     @property
     def build_queries(self) -> BuildQueryService: ...
     @property
@@ -208,7 +211,23 @@ class CreditClaimQueue(ReviewQueue):
         return Page(tuple(items), claims.total, claims.next, claims.prev)
 
 
+class CatalogueIssues(ReviewQueue):
+    @override
+    async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
+        ids = await sources.build_moderation.issue_ids()
+        return collection_page(
+            [ReviewItem(str(key), "build", str(key)) for key in ids],
+            selector=selector,
+            page_size=page_size,
+            sort=ReviewSort.OLDEST,
+            identifier=lambda item: int(item.id),
+            display_key=lambda _: (),
+            key_types=(),
+        )
+
+
 REVIEW_QUEUES = (
+    CatalogueIssues("issues", "/v1/review-queues/issues/items", BUILD_SUBMISSION_EDIT),
     BuildReviewQueue("builds", "/v1/vote-sessions?status=open&sort=oldest", BUILD_SUBMISSION_VIEW_PENDING),
     CaseQueue("cases", "/v1/review-queues/cases/items", BUILD_SUBMISSION_DISCUSS),
     DraftAttentionQueue("attention", "/v1/submissions/inbox?sort=oldest", BUILD_SUBMISSION_EDIT),

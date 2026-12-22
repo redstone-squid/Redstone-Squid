@@ -1,8 +1,9 @@
 """Discover accessible review queues and report published builds and records."""
 
+import asyncio
 from typing import Literal, Self
 
-from litestar import Router, get, post
+from litestar import Response, Router, get, post
 from litestar.params import FromPath, JSONBody
 from pydantic import BaseModel, ConfigDict, Field
 from whenever import Instant
@@ -14,13 +15,15 @@ from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, 
 from squid.api.private_responses import PRIVATE_RESPONSE
 from squid.api.security import requires
 from squid.core.accounts.domain import IdentityProvider
+from squid.core.builds.application.issues import IssueDecision, issue_build
 from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.builds.archive import preview_type, retained_bytes
 from squid.core.builds.domain import BuildCategory
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.conversations.domain import MESSAGE_LIMIT
 from squid.core.conversations.reasons import ReasonChoice
 from squid.core.errors import NotFoundError
-from squid.core.permissions.domain.catalogue import REPORT_LIST, REPORT_RESOLVE, REPORT_SUBMIT
+from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT, REPORT_LIST, REPORT_RESOLVE, REPORT_SUBMIT
 from squid.core.reports.application import ReportCase
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport
@@ -296,11 +299,148 @@ async def list_items(
     raise NotFoundError
 
 
+class IssueSource(BaseModel):
+    link: str
+    content: str | None
+
+
+class IssueAttachment(BaseModel):
+    filename: str
+    detail: str
+    mime: str | None
+
+
+class CatalogueIssue(BaseModel):
+    id: int
+    revision: int
+    title: str
+    description: str | None
+    credits: list[str]
+    timings: dict[str, int]
+    position: int
+    width: int | None
+    height: int | None
+    depth: int | None
+    reported: int | None
+    calculated: int | None
+    conflict: bool
+    notes: list[str]
+    sources: list[IssueSource]
+    attachments: list[IssueAttachment]
+    images: list[str]
+    videos: list[str]
+
+
+@get(
+    "/catalogue-issues/{build_id:int}",
+    operation_id="catalogue_issue",
+    security=[WEB, DEVICE],
+    guards=[requires(BUILD_SUBMISSION_EDIT)],
+    opt=contract(cli=transport_only(), scopes=(BUILD_SUBMISSION_EDIT.name,)),
+)
+async def catalogue_issue(application: Application, caller: CurrentCaller, build_id: FromPath[int]) -> CatalogueIssue:
+    """Read the evidence for a published catalogue issue."""
+    caller.require_account_id()
+    build = await issue_build(application.builds, build_id)
+    keys = await application.build_moderation.issue_ids()
+    if build_id not in keys:
+        raise NotFoundError
+    sources = []
+    for ref in build.source_messages:
+        if ref.guild_id and ref.link:
+            message = await application.messages.get(ref.id)
+            sources.append(
+                IssueSource(link=ref.link, content=message.content if message and not message.deleted_at else None)
+            )
+    gallery = await application.published_build_media.gallery(build) if application.published_build_media else []
+    return CatalogueIssue(
+        id=build_id,
+        revision=build.revision,
+        title=build.catalogue_name.inline,
+        description=build.description,
+        credits=list(build.creators_ign),
+        timings={field: ticks for field, ticks, _ in build.timings()},
+        position=keys.index(build_id) + 1,
+        width=build.width,
+        height=build.height,
+        depth=build.depth,
+        reported=build.reported_volume,
+        calculated=build.calculated_volume,
+        conflict=build.volume_conflict,
+        notes=build.extra_info.get("inference_review_notes", []),
+        sources=sources,
+        attachments=[
+            IssueAttachment(filename=f["filename"], detail=f["detail"], mime=preview_type(f["filename"]))
+            for f in build.extra_info.get("attachment_failures", [])
+        ],
+        images=[m.medium_url or m.url for m in gallery if m.kind == "image" and m.url != m.source_url],
+        videos=[m.url for m in gallery if m.kind == "video" and m.url != m.source_url],
+    )
+
+
+@get(
+    "/catalogue-issues/{build_id:int}/files/{index:int}/{revision:int}",
+    operation_id="catalogue_issue_file",
+    security=[WEB, DEVICE],
+    guards=[requires(BUILD_SUBMISSION_EDIT)],
+    opt=contract(cli=transport_only(), scopes=(BUILD_SUBMISSION_EDIT.name,)),
+    media_type="application/octet-stream",
+)
+async def issue_file(
+    application: Application,
+    caller: CurrentCaller,
+    build_id: FromPath[int],
+    index: FromPath[int],
+    revision: FromPath[int],
+) -> Response[bytes]:
+    """Preview a verified original still awaiting a decision at this revision."""
+    caller.require_account_id()
+    build = await issue_build(application.builds, build_id)
+    files = build.extra_info.get("attachment_failures", [])
+    if revision != build.revision or not 0 <= index < len(files):
+        raise NotFoundError
+    item = files[index]
+    mime = preview_type(item["filename"])
+    if not mime:
+        raise NotFoundError
+    try:
+        data = await asyncio.to_thread(retained_bytes, item["attachment_id"], item["filename"])
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        raise NotFoundError from error
+    return Response(
+        data, media_type=mime, headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"}
+    )
+
+
+class IssueResult(BaseModel):
+    saved: bool
+
+
+@post(
+    "/catalogue-issues/{build_id:int}",
+    operation_id="catalogue_issue_decide",
+    security=[WEB_WRITE, DEVICE],
+    guards=[requires(BUILD_SUBMISSION_EDIT)],
+    opt=contract(cli=transport_only(), scopes=(BUILD_SUBMISSION_EDIT.name,)),
+    before_request=reserve_idempotent_before_request,
+    status_code=200,
+)
+async def decide_issue(
+    application: Application, caller: CurrentCaller, build_id: FromPath[int], data: JSONBody[IssueDecision]
+) -> IssueResult:
+    """Resolve one issue or start preparing its attachment for publication."""
+    caller.require_account_id()
+    return IssueResult(saved=await data.apply(application.builds, build_id, application.media_jobs))
+
+
 router = Router(
     path="/review-queues",
     tags=["catalogue"],
     opt={PRIVATE_RESPONSE: True},
     route_handlers=[
+        catalogue_issue,
+        issue_file,
+        decide_issue,
         list_items,
         list_queues,
         submit_report,

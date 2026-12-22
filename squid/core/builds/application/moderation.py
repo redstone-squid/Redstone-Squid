@@ -28,6 +28,7 @@ PAGE_SIZE = 4
 class Queue(StrEnum):
     PENDING = "pending"
     INCOMPLETE = "incomplete"
+    NOTES = "notes"
     MEDIA = "media"
     CONFLICT = "conflict"
     DUPLICATE = "duplicate"
@@ -51,6 +52,7 @@ class Inbox:
 
 class ModerationRepository(Protocol):
     async def inbox(self, category: Queue, offset: int) -> Inbox: ...
+    async def issue_ids(self) -> list[int]: ...
     async def copy_credits(self, keep: Build, duplicate: Build) -> None: ...
 
 
@@ -92,6 +94,11 @@ class BuildModeration:
             node = BUILD_SUBMISSION_VIEW_PENDING if category == Queue.PENDING else BUILD_SUBMISSION_EDIT
             await self._permissions.require(self._actor, node, uow=uow)
             return await uow.moderation.inbox(category, offset)
+
+    async def issue_ids(self) -> list[int]:
+        async with self._factory() as uow:
+            await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
+            return await uow.moderation.issue_ids()
 
     async def preview(self, keep: int, duplicate: int) -> DuplicatePair:
         async with self._factory() as uow:
