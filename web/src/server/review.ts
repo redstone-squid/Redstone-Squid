@@ -3,6 +3,8 @@ import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
 import { readReviewState, REVIEW_TABS, reviewRoute, type ReviewTab } from "@/navigation/review";
 import {
+  catalogueIssue,
+  catalogueIssueDecide,
   catalogueReportList,
   catalogueReportResolve,
   catalogueReportResolveRecord,
@@ -26,6 +28,7 @@ import {
   voteSessionList,
 } from "@/generated/sdk.gen";
 import type {
+  CatalogueIssue,
   CreditClaimReview,
   DraftSummaryResponse,
   PageAnchor,
@@ -55,6 +58,7 @@ type Context = Pick<APIContext, "cookies" | "locals" | "request" | "url" | "redi
 type Address = { offset: number; page_size: number };
 
 type Items = {
+  issues: CatalogueIssue;
   builds: ReviewVoteSummary;
   cases: ReviewItem;
   attention: DraftSummaryResponse;
@@ -77,6 +81,10 @@ const BUILD_REPORT_KINDS: readonly ReportKind[] = ["incorrect_data", "wrong_cate
 
 /** Confirmations for the `done` query a decision redirects with. */
 const DONE = {
+  measurements: { tab: "issues", notice: m.issueSaved },
+  resolve: { tab: "issues", notice: m.issueSaved },
+  exclude: { tab: "issues", notice: m.issueSaved },
+  assign: { tab: "issues", notice: m.issueSaved },
   "report-fixed": { tab: "reports", notice: m.reportsFixedDone },
   "report-dismissed": { tab: "reports", notice: m.reportsDismissedDone },
   "report-take-down": { tab: "reports", notice: m.reportsTakenDown },
@@ -116,6 +124,10 @@ export async function loadReviewQueue(context: Context) {
     const inPlace = context.request.headers.get("Accept") === "application/json";
     try {
       const failed = await decide(action, form, writes);
+      if (action === "assign" && failed > 0) {
+        if (inPlace) return new Response(null, { status: 202 });
+        return context.redirect(navigation.update({ tab: "issues", done: "processing" }), 303);
+      }
       const mapped = form.get("tag_key");
       if (inPlace) {
         // The name stays queued while some of its builds still hold it.
@@ -145,25 +157,33 @@ export async function loadReviewQueue(context: Context) {
   const visible = REVIEW_TABS.filter((key) => Object.hasOwn(counts, key));
   const [first] = visible;
   if (first === undefined) throw new ApiError(403);
-  const address = readPageAddress(context.url.searchParams);
+
   const tab =
     (state.tab !== null && visible.includes(state.tab) ? state.tab : null) ??
     visible.find((key) => (counts[key] ?? 0) > 0) ??
     first;
 
-  const { manage } = reviewRoute.read(context.url);
+  const { manage, build } = reviewRoute.read(context.url);
+  const address = readPageAddress(context.url.searchParams, tab === "issues" ? 1 : 20);
+  if (tab === "issues" && build !== undefined) {
+    const issue = await load(catalogueIssue({ client, headers, path: { build_id: build } }));
+    return context.redirect(navigation.update({ build: null, page: issue.position }), 303);
+  }
   const [listing, manifest, choices, management] = await Promise.all([
     list(tab, address, state.unvoted),
     tab === "attention" ? load(submissionFormCurrent({ client })) : null,
     tab === "tags" ? tagChoices() : null,
     tab === "tags" && manage !== undefined ? communityManagement(manage) : null,
   ]);
-  if (listing.items.length === 0 && address.offset > 0) throw new ApiError(404);
+  if (listing.items.length === 0 && address.offset > 0) {
+    if (tab === "issues") return context.redirect(navigation.update({ page: null }), 303);
+    throw new ApiError(404);
+  }
 
   const links = pageLinks(context.url, address, listing);
   const pagination = {
-    prevHref: listing.prev && pageHref(context.url, listing.prev),
-    nextHref: listing.next && pageHref(context.url, listing.next),
+    prevHref: listing.prev && pageHref(context.url, listing.prev, address.page_size),
+    nextHref: listing.next && pageHref(context.url, listing.next, address.page_size),
     pages: links.pages,
     range: links.range,
   };
@@ -196,11 +216,14 @@ export async function loadReviewQueue(context: Context) {
       approveClaims: permissions.has("account.claim.approve"),
       rejectClaims: permissions.has("account.claim.reject"),
     },
-    notice: target
-      ? m.reviewTagMappedNamed({ tag: target.name })
-      : isDecision(done)
-        ? DONE[done].notice()
-        : null,
+    notice:
+      done === "processing"
+        ? m.issueProcessing()
+        : target
+          ? m.reviewTagMappedNamed({ tag: target.name })
+          : isDecision(done)
+            ? DONE[done].notice()
+            : null,
     unchanged: failed > 0 ? m.reviewTagFailed({ count: failed }) : null,
     failure,
     tagChoices: choices,
@@ -274,6 +297,20 @@ export async function loadReviewQueue(context: Context) {
   async function list(tab: ReviewTab, address: Address, unvoted = false): Promise<ReviewListing> {
     const query = { ...address, sort: "oldest" as const };
     switch (tab) {
+      case "issues": {
+        const page = await load(
+          reviewQueueItems({ client, headers, path: { queue_key: tab }, query: address }),
+        );
+        const item = page.items[0];
+        const items = item
+          ? [
+              await load(
+                catalogueIssue({ client, headers, path: { build_id: Number(item.subject_id) } }),
+              ),
+            ]
+          : [];
+        return { tab, ...page, items };
+      }
       case "builds": {
         return {
           tab,
@@ -353,6 +390,33 @@ export async function loadReviewQueue(context: Context) {
       return value;
     };
     switch (action) {
+      case "assign":
+      case "resolve":
+      case "exclude":
+      case "measurements": {
+        const result = await load(
+          catalogueIssueDecide({
+            client,
+            headers: writes,
+            path: { build_id: id("build_id") },
+            body: {
+              decision: action,
+              revision: Number(text("revision")),
+              index: Number(text("index")),
+              reason: text("reason"),
+              ...(action === "measurements"
+                ? {
+                    width: id("width"),
+                    height: id("height"),
+                    depth: id("depth"),
+                    reported: text("reported") !== "" ? id("reported") : null,
+                  }
+                : {}),
+            },
+          }),
+        );
+        return result.saved ? 0 : 1;
+      }
       case "report-take-down": {
         await load(
           catalogueReportTakeDown({

@@ -222,6 +222,13 @@ const budgets: EntryBudget[] = [
     initialKiB: 152,
   },
   {
+    entries: ["src/pages/review/index.astro?astro&type=script&index=0&lang.ts"],
+    label: "Catalogue attachment review",
+    renderer: false,
+    initialKiB: 2,
+    completeKiB: 2,
+  },
+  {
     // Staff deciding tag names in place: mostly the combobox primitive and the message catalog.
     entries: ["src/features/catalogue/review/TagNameList.svelte"],
     label: "Tag review queue",

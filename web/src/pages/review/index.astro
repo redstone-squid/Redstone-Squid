@@ -1,9 +1,10 @@
 ---
+import CatalogueIssues from "@/features/catalogue/review/CatalogueIssues.svelte";
 import BuildVoteList from "@/features/catalogue/review/BuildVoteList.svelte";
 import ClaimList from "@/features/catalogue/review/ClaimList.svelte";
 import CorrectionList from "@/features/catalogue/review/CorrectionList.svelte";
 import ReportList from "@/features/catalogue/review/ReportList.svelte";
-import type { ReviewTab } from "@/navigation/review";
+import { reviewRoute, type ReviewTab } from "@/navigation/review";
 import CommunityTagReview from "@/features/catalogue/review/CommunityTagReview.svelte";
 import TagNameList from "@/features/catalogue/review/TagNameList.svelte";
 import VersionResultList from "@/features/catalogue/review/VersionResultList.svelte";
@@ -29,6 +30,7 @@ const { tab, listing } = page;
 
 // A description says only what the tab's name and items don't.
 const tabs: Record<ReviewTab, { label: () => string; description?: () => string }> = {
+  issues: { label: m.reviewTabIssues },
   builds: { label: m.reviewTabBuilds },
   cases: { label: m.reviewTabCases, description: m.reviewCasesDescription },
   attention: { label: m.reviewTabAttention, description: m.reviewAttentionDescription },
@@ -87,6 +89,11 @@ const title = m.submissionReviewQueue();
       )}
       {listing.items.length === 0 ? (
         <EmptyState title={page.unvoted ? m.reviewEmptyUnvoted() : m.reviewEmpty()} />
+      ) : listing.tab === "issues" ? (
+        <CatalogueIssues
+          issue={listing.items[0]!}
+          skip={page.pagination.nextHref ?? reviewRoute.href({ query: { tab: "issues" } })}
+        />
       ) : listing.tab === "builds" ? (
         <BuildVoteList votes={listing.items} {label} />
       ) : listing.tab === "attention" ? (
@@ -123,3 +130,4 @@ const title = m.submissionReviewQueue();
     </Layout>
   </Layout>
 </CatalogueLayout>
+<script src="../../features/catalogue/review/assign.ts"></script>

@@ -1,0 +1,167 @@
+<script lang="ts">
+  import type { CatalogueIssue } from "@/generated/types.gen";
+  import { buildRoute, buildEditRoute } from "@/navigation/builds";
+  import * as m from "@/locales/messages.gen";
+  import Button from "@/ui/actions/Button.svelte";
+  import Card from "@/ui/data/Card.svelte";
+  import Image from "@/ui/data/Image.svelte";
+  import Layout from "@/ui/layout/Layout.svelte";
+  import TextField from "@/ui/forms/TextField.svelte";
+  import Notice from "@/ui/feedback/Notice.svelte";
+
+  let { issue, skip }: { issue: CatalogueIssue; skip: string } = $props();
+  const fields = {
+    width: m.issueWidth,
+    height: m.issueHeight,
+    depth: m.issueDepth,
+    reported: m.issueReported,
+  };
+</script>
+
+{#snippet identity(index = 0)}
+  <input type="hidden" name="build_id" value={issue.id} />
+  <input type="hidden" name="revision" value={issue.revision} />
+  <input type="hidden" name="index" value={index} />
+{/snippet}
+
+{#snippet preview(src: string, video: boolean, alt: string)}
+  <div data-preview>
+    {#if video}
+      <video
+        controls
+        playsinline
+        preload="metadata"
+        class="max-h-96 w-full rounded-sm bg-surface-muted"
+        {src}
+        aria-label={alt}><track kind="captions" /></video
+      >
+    {:else}
+      <a href={src} target="_blank" rel="noopener noreferrer"
+        ><Image
+          {src}
+          {alt}
+          width={800}
+          height={450}
+          fit="contain"
+          fallbackLabel={m.issueUnavailable()}
+        /></a
+      >
+    {/if}
+    <p hidden>{m.issueUnavailable()}</p>
+  </div>
+{/snippet}
+
+<Layout pattern="cluster" wrap>
+  <h2 class="grow text-xl font-semibold">
+    <a href={buildRoute({ id: issue.id }).href()}>#{issue.id} · {issue.title}</a>
+  </h2>
+  <Button href={buildEditRoute({ id: issue.id }).href()}>{m.issueEdit()}</Button>
+  <Button href={skip}>{m.issueSkip()}</Button>
+</Layout>
+<Layout pattern="panes" align="start" gap="lg">
+  <Card
+    ><Layout pattern="stack" gap="sm">
+      <h3 class="font-semibold">{m.issueEvidence()}</h3>
+      {#each issue.sources as source, i (source.link)}
+        <div>
+          <a class="text-sm underline" href={source.link} target="_blank" rel="noopener noreferrer"
+            >{m.issueSource()} {i + 1} ↗</a
+          >
+          <p class="wrap-anywhere whitespace-pre-wrap">{source.content ?? ""}</p>
+        </div>
+      {/each}
+      {#if issue.images.length + issue.videos.length > 0}
+        <h3 class="font-semibold">{m.issuePublished()}</h3>
+        {#each issue.images as src (src)}{@render preview(src, false, issue.title)}{/each}
+        {#each issue.videos as src (src)}{@render preview(src, true, issue.title)}{/each}
+      {/if}
+    </Layout></Card
+  >
+  <Layout pattern="stack" gap="md">
+    {#if issue.attachments.length > 0}
+      <h3 class="font-semibold">{m.issueAttachments()} · {issue.attachments.length}</h3>
+      {#each issue.attachments as file, i (i)}
+        {@const src = `/review/original?build=${issue.id}&index=${i}&revision=${issue.revision}`}
+        <Card
+          ><Layout pattern="stack" gap="sm">
+            <h4 class="font-medium wrap-anywhere">{file.filename}</h4>
+            <p class="text-sm wrap-anywhere text-fg-muted">{file.detail}</p>
+            {#if file.mime}
+              {@render preview(src, file.mime.startsWith("video/"), file.filename)}
+              <form method="post" data-assign>
+                <Layout pattern="stack" gap="xs">
+                  {@render identity(i)}
+                  <input type="hidden" name="action" value="assign" />
+                  <Button type="submit" variant="primary">{m.issueAssign()}</Button>
+                  <p role="status" hidden>{m.issueProcessing()}</p>
+                  <p role="alert" hidden>{m.issueRetry()}</p>
+                </Layout>
+              </form>
+            {:else}
+              <p>{m.issueUnavailable()}</p>
+            {/if}
+            <form method="post">
+              <Layout pattern="cluster" align="end" wrap>
+                {@render identity(i)}
+                <TextField label={m.issueReason()} required maxlength={400} name="reason" />
+                <Button type="submit" name="action" value="exclude">{m.issueExclude()}</Button>
+              </Layout>
+            </form>
+          </Layout></Card
+        >
+      {/each}
+    {/if}
+    <Card
+      ><Layout pattern="stack" gap="sm">
+        {#if issue.credits.length > 0}<p class="font-medium">{issue.credits.join(", ")}</p>{/if}
+        {#if issue.description}<p class="wrap-anywhere whitespace-pre-wrap">
+            {issue.description}
+          </p>{/if}
+        {#if Object.keys(issue.timings).length > 0}
+          <h3 class="font-semibold">{m.issueTicks()}</h3>
+          {#each Object.entries(issue.timings) as [name, ticks] (name)}
+            <p>{name.replaceAll("_", " ")} · {ticks}</p>
+          {/each}
+        {/if}
+        {#if issue.conflict}<Notice tone="warning">{m.issueConflict()}</Notice>{/if}
+        <form method="post">
+          <Layout pattern="grid" columns={2} gap="sm">
+            {@render identity()}
+            {#each Object.entries(fields) as [field, label] (field)}
+              <TextField
+                label={label()}
+                inputmode="numeric"
+                pattern="[0-9]+"
+                name={field}
+                required={field !== "reported"}
+                value={issue[field as keyof typeof fields] ?? ""}
+              />
+            {/each}
+            <p class="col-span-2">
+              {m.issueCalculated()} · <strong>{issue.calculated ?? "—"}</strong>
+            </p>
+            <div class="col-span-2">
+              <Button type="submit" name="action" value="measurements"
+                >{m.issueMeasurements()}</Button
+              >
+            </div>
+          </Layout>
+        </form>
+      </Layout></Card
+    >
+    {#if issue.notes.length > 0}
+      <h3 class="font-semibold">{m.issueNotes()}</h3>
+      {#each issue.notes as note, i (i)}
+        <Card
+          ><form method="post">
+            <Layout pattern="stack" gap="sm">
+              {@render identity(i)}
+              <p class="wrap-anywhere">{note}</p>
+              <Button type="submit" name="action" value="resolve">{m.issueResolve()}</Button>
+            </Layout>
+          </form></Card
+        >
+      {/each}
+    {/if}
+  </Layout>
+</Layout>
