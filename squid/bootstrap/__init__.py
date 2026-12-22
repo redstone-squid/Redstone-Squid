@@ -93,6 +93,7 @@ from squid.core.media.application.jobs import MediaProcessingJobRunner, MediaPro
 from squid.core.media.application.services import MediaProcessingService
 from squid.core.media.domain import MediaLimits
 from squid.core.media.infrastructure import FfmpegMediaProcessor, MediaProcessLimits
+from squid.core.media.infrastructure.bilibili import look_up_bilibili_video
 from squid.core.media.infrastructure.image_mirrors import BuildImageSourceFetcher
 from squid.core.messages.application import MessageService
 from squid.core.minecraft_auth.application import InstallationCredentialService, PlayerAuthorizationService
@@ -1039,6 +1040,7 @@ def create_worker_runtime(config: RuntimeConfig, db: DatabaseEngine | None = Non
             artifacts=infra.artifacts,
             read_embeds=infra.discord_rest_client is not None,
             fetch=BuildImageSourceFetcher(services.uow_factory, infra.discord_rest_client).fetch_source,
+            look_up_video=look_up_bilibili_video,
             previews=infra.media_processor.generate_previews,
             uow_factory=services.uow_factory,
         )

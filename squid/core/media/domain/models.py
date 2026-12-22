@@ -242,6 +242,9 @@ class VideoEmbed:
     _YOUTUBE_HOSTS: ClassVar = frozenset({"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"})
     _BILIBILI_ID: ClassVar = re.compile(r"(?P<bvid>BV[A-Za-z0-9]{10})|av(?P<aid>[0-9]{1,19})")
     _BILIBILI_HOSTS: ClassVar = frozenset({"bilibili.com", "www.bilibili.com", "m.bilibili.com"})
+    BILIBILI_LINK_HOSTS: ClassVar = _BILIBILI_HOSTS | {"b23.tv"}
+    """Hosts whose links can be looked up for a title, a cover, and the video behind a short link."""
+
     _TIME: ClassVar = re.compile(r"(?:([0-9]+)h)?(?:([0-9]+)m)?(?:([0-9]+)s?)?")
 
     @classmethod

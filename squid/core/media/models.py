@@ -257,7 +257,7 @@ class MediaDraftReference(Base, kw_only=True):
 
 
 class BuildImageMirror(Base, kw_only=True):
-    """A bounded copy of an image retained for the lifetime of its source link."""
+    """A bounded copy of a linked image, or what a linked video's host says about it, kept as long as the link."""
 
     __tablename__ = "build_image_mirrors"
     __table_args__ = (
@@ -269,6 +269,10 @@ class BuildImageMirror(Base, kw_only=True):
     url: Mapped[str] = mapped_column(Text)
     attempts: Mapped[int] = mapped_column(server_default=text("1"))
     retry_at: Mapped[Instant] = mapped_column(InstantUTC(), server_default=text("now() + interval '10 minutes'"))
+    video_url: Mapped[str | None] = mapped_column(Text)
+    """The video's own page, which a short link hides."""
+    video_title: Mapped[str | None] = mapped_column(Text)
+    cover_url: Mapped[str | None] = mapped_column(Text)
     public_url: Mapped[str | None] = mapped_column(Text)
     content: Mapped[bytes | None]
     content_type: Mapped[str | None] = mapped_column(Text)

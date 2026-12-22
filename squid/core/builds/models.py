@@ -1167,7 +1167,20 @@ class _LinkMirror:
     """URL projection for rendering links without fetching the stored images."""
 
     __table__ = BuildImageMirror.__table__
-    __mapper_args__ = {"include_properties": ("id", "build_id", "url", "public_url", "thumbnail_url", "medium_url")}
+    __mapper_args__ = {
+        "include_properties": (
+            "id",
+            "build_id",
+            "url",
+            "video_url",
+            "video_title",
+            "public_url",
+            "thumbnail_url",
+            "medium_url",
+        )
+    }
+    video_url: Mapped[str | None]
+    video_title: Mapped[str | None]
     public_url: Mapped[str | None]
     thumbnail_url: Mapped[str | None]
     medium_url: Mapped[str | None]
@@ -1202,6 +1215,15 @@ class BuildLink(Base):
     @property
     def medium_url(self) -> str | None:
         return self.mirror.medium_url if self.mirror else None
+
+    @property
+    def video_url(self) -> str:
+        """The page of the linked video, once a short link has been looked up."""
+        return (self.mirror.video_url if self.mirror else None) or self.url
+
+    @property
+    def video_title(self) -> str | None:
+        return self.mirror.video_title if self.mirror else None
 
     build: Mapped[Build] = relationship(back_populates="links", lazy="raise_on_sql", init=False, repr=False)
 

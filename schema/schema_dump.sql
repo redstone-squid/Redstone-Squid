@@ -2605,7 +2605,10 @@ CREATE TABLE public.build_image_mirrors (
     thumbnail_content bytea,
     medium_url text,
     medium_content bytea,
-    preview_version smallint DEFAULT '0'::smallint NOT NULL
+    preview_version smallint DEFAULT '0'::smallint NOT NULL,
+    video_url text,
+    video_title text,
+    cover_url text
 );
 
 
@@ -2613,7 +2616,14 @@ CREATE TABLE public.build_image_mirrors (
 -- Name: TABLE build_image_mirrors; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.build_image_mirrors IS 'A bounded copy of an image retained for the lifetime of its source link.';
+COMMENT ON TABLE public.build_image_mirrors IS 'A bounded copy of a linked image, or what a linked video''s host says about it, kept as long as the link.';
+
+
+--
+-- Name: COLUMN build_image_mirrors.video_url; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.build_image_mirrors.video_url IS 'The video''s own page, which a short link hides.';
 
 
 --

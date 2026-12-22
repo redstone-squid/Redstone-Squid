@@ -38,6 +38,8 @@ class PublishedMediaItem:
     source_url: str | None = None
     thumbnail_url: str | None = None
     medium_url: str | None = None
+    title: str | None = None
+    """A linked video's title, when its host has been asked."""
     content_type: str | None = None
     """The file's media type, known only for retained uploads."""
     embed_url: str | None = None
@@ -87,13 +89,16 @@ class PublishedMediaItem:
         ]
         for link in build.links:
             if link.media_type == "video":
-                embed = VideoEmbed.from_url(link.url)
+                embed = VideoEmbed.from_url(link.video_url if approved else link.url)
                 items.append(
                     cls(
                         "video",
                         link.url,
                         source_url=link.url,
-                        thumbnail_url=embed.thumbnail_url if embed else None,
+                        thumbnail_url=(link.thumbnail_url if approved else None)
+                        or (embed.thumbnail_url if embed else None),
+                        medium_url=link.medium_url if approved else None,
+                        title=link.video_title if approved else None,
                         embed_url=embed.player_url if embed else None,
                     )
                 )

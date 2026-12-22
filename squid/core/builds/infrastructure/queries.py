@@ -451,7 +451,7 @@ class PostgresBuildQueries:
         for link in await session.scalars(
             select(BuildLink)
             .options(joinedload(BuildLink.mirror))
-            .where(BuildLink.build_id.in_(found_ids), BuildLink.media_type.in_(("render", "image")))
+            .where(BuildLink.build_id.in_(found_ids), BuildLink.media_type.in_(("render", "image", "video")))
             .order_by(BuildLink.build_id, BuildLink.url)
         ):
             links[link.build_id].append(link)

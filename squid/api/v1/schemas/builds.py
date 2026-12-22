@@ -103,6 +103,7 @@ class BuildMedia(BaseModel):
             medium_url=item.medium_url,
             width=item.width,
             height=item.height,
+            alt=item.title,
             content_type=item.content_type,
             embed_url=item.embed_url,
         )
