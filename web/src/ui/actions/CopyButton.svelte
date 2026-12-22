@@ -7,8 +7,8 @@
 
   /**
    * Copies `value` to the clipboard, then for two seconds shows `copiedLabel` (or `failedLabel`)
-   * and announces it. It stays hidden until hydrated, so put the value beside it in a
-   * selectable `Code` for visitors without JavaScript.
+   * and announces it. It stays hidden until hydrated, so visitors without
+   * JavaScript need another way to copy. To show the value too, use `CopyField`.
    */
   type Props = {
     value: string;
@@ -16,7 +16,7 @@
     copiedLabel: string;
     failedLabel: string;
     variant?: "secondary" | "quiet";
-    size?: "sm" | "md";
+    size?: "xs" | "sm" | "md";
     iconOnly?: boolean;
     class?: string;
   };

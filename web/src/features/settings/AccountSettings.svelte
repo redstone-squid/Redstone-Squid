@@ -5,9 +5,8 @@
   import type { MergeCodeDetail, MergePreviewDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
-  import CopyButton from "@/ui/actions/CopyButton.svelte";
   import BulletList from "@/ui/content/BulletList.svelte";
-  import Code from "@/ui/content/Code.svelte";
+  import CopyField from "@/ui/patterns/CopyField.svelte";
   import Heading from "@/ui/content/Heading.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
@@ -71,17 +70,7 @@
     <Layout pattern="stack" gap="md">
       <Layout pattern="stack" gap="xs">
         <p class="text-sm text-fg-muted">{m.settingsAccountId()}</p>
-        <Layout pattern="cluster" gap="xs">
-          <Code>{id}</Code>
-          <CopyButton
-            value={id}
-            label={copyLabels.label}
-            copiedLabel={copyLabels.copied}
-            failedLabel={copyLabels.failed}
-            variant="quiet"
-            iconOnly
-          />
-        </Layout>
+        <CopyField value={id} {copyLabels} />
       </Layout>
       {#if createdAt !== null}
         <DescriptionList

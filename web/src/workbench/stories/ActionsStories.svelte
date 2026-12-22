@@ -7,7 +7,6 @@
   import Trash from "@lucide/svelte/icons/trash-2";
   import Button from "@/ui/actions/Button.svelte";
   import CopyButton from "@/ui/actions/CopyButton.svelte";
-  import Code from "@/ui/content/Code.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Story from "./Story.svelte";
   import Variant from "./Variant.svelte";
@@ -64,20 +63,8 @@
 </Story>
 
 <Story name="CopyButton" source="actions/CopyButton" description={m.storyCopyButtonDescription()}>
-  <!-- One control size per row: sm beside text, md among a page's actions. -->
+  <!-- One control size per row: sm alone, md among a page's actions. -->
   <Layout pattern="stack" gap="lg">
-    <Variant label={m.storyCopyBesideValue()}>
-      <Layout pattern="cluster" gap="xs">
-        <Code>mc.example.net:25565</Code>
-        <CopyButton
-          value="mc.example.net:25565"
-          label={m.storyCopyAddress()}
-          copiedLabel={m.storyCopied()}
-          failedLabel={m.storyCopyFailed()}
-          iconOnly
-        />
-      </Layout>
-    </Variant>
     <Variant label={m.storyCopyWithText()}>
       <Layout pattern="cluster">
         <CopyButton

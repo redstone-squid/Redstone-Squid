@@ -140,7 +140,7 @@ const budgets: EntryBudget[] = [
   },
   {
     // A draft that failed to load: copying the help message and deleting the draft.
-    entries: ["src/ui/patterns/ConfirmForm.svelte", "src/ui/actions/CopyButton.svelte"],
+    entries: ["src/ui/patterns/ConfirmForm.svelte", "src/ui/patterns/CopyField.svelte"],
     label: "Draft that failed to open",
     ...interactiveBudget,
   },

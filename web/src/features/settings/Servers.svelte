@@ -6,8 +6,8 @@
   import type { InstallationResponse } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
-  import CopyButton from "@/ui/actions/CopyButton.svelte";
   import Code from "@/ui/content/Code.svelte";
+  import CopyField from "@/ui/patterns/CopyField.svelte";
   import Disclosure from "@/ui/data/Disclosure.svelte";
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
@@ -66,17 +66,7 @@
       />
       <Layout pattern="stack" gap="xs">
         <p class="text-sm font-semibold">{m.settingsServerId()}</p>
-        <Layout pattern="cluster" gap="xs">
-          <Code>{issued.installation.id}</Code>
-          <CopyButton
-            value={issued.installation.id}
-            label={copyLabels.label}
-            copiedLabel={copyLabels.copied}
-            failedLabel={copyLabels.failed}
-            variant="quiet"
-            iconOnly
-          />
-        </Layout>
+        <CopyField value={issued.installation.id} {copyLabels} />
       </Layout>
       <p class="text-sm text-fg-muted">
         {m.settingsServerKeyHowTo()}

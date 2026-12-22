@@ -16,8 +16,7 @@ import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { requireSession } from "@/server/session";
 import Button from "@/ui/actions/Button.svelte";
-import CopyButton from "@/ui/actions/CopyButton.svelte";
-import Code from "@/ui/content/Code.svelte";
+import CopyField from "@/ui/patterns/CopyField.svelte";
 import Notice from "@/ui/feedback/Notice.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import ConfirmForm from "@/ui/patterns/ConfirmForm.svelte";
@@ -114,16 +113,15 @@ const view = loaded && "draft" in loaded ? loaded : null;
           )}
         </Fragment>
       </PageHeader>
-      <Layout pattern="cluster" gap="sm">
-        <Code>{failure.help}</Code>
-        <CopyButton
-          client:load
-          value={failure.help}
-          label={m.settingsCopy()}
-          copiedLabel={m.settingsCopied()}
-          failedLabel={m.settingsCopyFailed()}
-        />
-      </Layout>
+      <CopyField
+        client:load
+        value={failure.help}
+        copyLabels={{
+          label: m.settingsCopy(),
+          copied: m.settingsCopied(),
+          failed: m.settingsCopyFailed(),
+        }}
+      />
     </Layout>
   )}
   {view &&
