@@ -1,9 +1,11 @@
 <script lang="ts">
   import type { ComponentProps, Snippet } from "svelte";
+  import type { SavedFilterDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Layout from "@/ui/layout/Layout.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import BuildBrowser from "./BuildBrowser.svelte";
+  import SavedFilters from "./SavedFilters.svelte";
 
   /**
    * The builds page: every build, in a `BuildBrowser`. The page passes `BuildFilters` as
@@ -13,6 +15,8 @@
     ComponentProps<typeof BuildBrowser>,
     "url" | "state" | "listing" | "pagination" | "lastPage"
   > & {
+    /** The visitor's saved filters; null or omitted when signed out. */
+    saved?: SavedFilterDetail[] | null;
     /** The edition and version picker, beside the title. */
     scope?: Snippet;
     filters?: Snippet;
@@ -20,7 +24,7 @@
     children?: Snippet;
   };
   // eslint-disable-next-line svelte/no-unused-props -- `children` exists only for Astro's type check.
-  let { url, state, listing, pagination, lastPage, scope, filters }: Props = $props();
+  let { url, state, listing, pagination, lastPage, saved, scope, filters }: Props = $props();
 </script>
 
 <!-- data-swap marks what depends on the address, so the filters can update it in place. -->
@@ -28,6 +32,7 @@
   <div data-swap="builds-header">
     <PageHeader title={m.buildsTitle()}>
       {#snippet actions()}
+        {#if saved}<SavedFilters listing="builds" {url} {saved} />{/if}
         {@render scope?.()}
       {/snippet}
     </PageHeader>

@@ -75,6 +75,16 @@ class Route<Fields extends QueryFields> {
     return readQuery(this.fields, source instanceof URL ? source.searchParams : source);
   }
 
+  /** The declared fields of `source` in a stable order, so equal states make equal queries. */
+  canonicalQuery(source: URL): URLSearchParams {
+    const known = [...source.searchParams].filter(
+      ([key, value]) => Object.hasOwn(this.fields, key) && value !== "",
+    );
+    const query = new URLSearchParams(known);
+    query.sort();
+    return query;
+  }
+
   /** GET forms submit empty strings for unfilled controls. Keep the rest of the address. */
   withoutEmptyFields(source: URL): string | undefined {
     const clean = new URL(source);

@@ -11,6 +11,7 @@ import AccountMenu from "./AccountMenu.astro";
 import NotificationBell from "./NotificationBell.astro";
 import { SETTINGS_SECTIONS, settingsHref } from "@/features/settings/sections";
 import { recordsEntry } from "@/features/catalogue/records-route";
+import { savedFilterHref } from "@/features/catalogue/saved-filters";
 import LanguageSelector from "./LanguageSelector.astro";
 import DocumentHead from "./DocumentHead.astro";
 import AppearanceSwitch from "./AppearanceSwitch.astro";
@@ -39,6 +40,14 @@ const nav = [
   [m.navRules, patternsRoute, [restrictionsRoute.path, tagsRoute.path]],
   [m.navAbout, aboutRoute, []],
 ] as const;
+// The visitor's default filter opens from the header; a plain /builds address stays unfiltered,
+// so clearing the filters and links from other people show everything.
+const defaults = Astro.locals.session?.default_filters ?? [];
+const opened = { [buildsRoute.path]: "builds", [recordsEntry.path]: "records" };
+const entryHref = (route: { path: string; href: () => string }) => {
+  const saved = defaults.find((filter) => filter.listing === opened[route.path]);
+  return saved === undefined ? route.href() : savedFilterHref(saved);
+};
 const isCurrent = (paths: readonly string[]) =>
   paths.some((path) => activePath === path || activePath.startsWith(`${path}/`));
 const palette = {
@@ -51,7 +60,7 @@ const palette = {
       [m.siteName, homeRoute],
     ] as const
   )
-    .map(([label, route]) => ({ label: label(), href: route.href() }))
+    .map(([label, route]) => ({ label: label(), href: entryHref(route) }))
     .concat(
       Astro.locals.session?.user
         ? SETTINGS_SECTIONS.map((section) => ({
@@ -94,7 +103,7 @@ const palette = {
           home={{ label: m.siteName(), href: homeRoute.href() }}
           links={nav.map(([label, route, sections]) => ({
             label: label(),
-            href: route.href(),
+            href: entryHref(route),
             current: isCurrent([route.path, ...sections]),
           }))}
         >

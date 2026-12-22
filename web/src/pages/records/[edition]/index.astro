@@ -14,6 +14,7 @@ import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { readPreference, writePreference } from "@/server/cookies";
 import { pageLinks, readPageAddress } from "@/server/pagination";
+import { loadSavedFilters } from "@/server/saved-filters";
 import { ApiError } from "@/api-client/api-error";
 
 const edition = readEdition(Astro.params.edition);
@@ -62,7 +63,7 @@ async function loadPage() {
 // listing ignores it. The page is still a whole listing, so it answers 200: the filters swap
 // it in place, and the browser would log a 400 as an error.
 let openingError: string | undefined;
-const [[choices, listing], editions] = await Promise.all([
+const [[choices, listing], editions, saved] = await Promise.all([
   loadPage().catch((caught: unknown) => {
     if (
       !(caught instanceof ApiError) ||
@@ -77,6 +78,7 @@ const [[choices, listing], editions] = await Promise.all([
     return loadPage();
   }),
   editionsRequest,
+  loadSavedFilters(Astro),
 ]);
 const { last, ...pagination } = pageLinks(Astro.url, address, listing);
 // An old link, or a listing that shrank, can ask for a page past the end.
@@ -100,6 +102,7 @@ if (
     criteria={choices.criteria}
     {pagination}
     lastPage={pastEnd ? last : null}
+    {saved}
   >
     <RecordScopePicker
       slot="scope"

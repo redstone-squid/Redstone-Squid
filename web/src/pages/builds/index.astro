@@ -7,14 +7,13 @@ import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { loadBuildListing } from "@/server/builds";
 import { readPreference } from "@/server/cookies";
+import { loadSavedFilters } from "@/server/saved-filters";
 
 const clean = buildsRoute.withoutEmptyFields(Astro.url);
 if (clean !== undefined) return Astro.redirect(clean, 301);
 const state = readBuildsState(Astro.url.searchParams);
-const { listing, choices, openings, openingError, pagination, lastPage } = await loadBuildListing(
-  Astro,
-  buildsQuery(state),
-);
+const [{ listing, choices, openings, openingError, pagination, lastPage }, saved] =
+  await Promise.all([loadBuildListing(Astro, buildsQuery(state)), loadSavedFilters(Astro)]);
 if (lastPage !== null) Astro.response.status = 404;
 ---
 
@@ -23,7 +22,7 @@ if (lastPage !== null) Astro.response.status = 404;
   canonicalPath={buildsRoute.path}
   noindex={Astro.url.searchParams.size > 0}
 >
-  <BuildsPage url={Astro.url} {state} {listing} {pagination} {lastPage}>
+  <BuildsPage url={Astro.url} {state} {listing} {pagination} {lastPage} {saved}>
     <BuildScopePicker
       slot="scope"
       client:idle
