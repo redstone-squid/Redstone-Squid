@@ -10,6 +10,7 @@ from squid_ui.layout import FactUnavailableError
 from squid_ui.planning.allocation import CertifiedPage, PageFamily
 from squid_ui.planning.allocation_policy import RegionPolicy
 from squid_ui.planning.composition import (
+    AdmittedComposition,
     BuiltComposition,
     CandidateComposition,
     CandidateViolation,
@@ -284,12 +285,28 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
             self.certified_combinations += 1
         return FamilyCertificate(peaks, page_violations, tuple(pages))
 
-    def _measure_page(
+    def page_fits(
         self,
-        visible: CandidateComposition[RenderTargetT, PayloadT],
         family: PageFamily[RenderTargetT, PayloadT],
         regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
-    ) -> _MeasuredPage[ResourceT, BodyT, PreparationT] | FamilyRejection:
+        selected: Mapping[OccurrenceId, int],
+    ) -> bool:
+        """Measure the view at the selected pages without building or certifying it."""
+        layout = FamilyLayout(family, self.context)
+        ((_, visible),) = family.combinations(self.context, selected)
+        visible = family.contextualize(visible, layout.for_view(selected), self.context)
+        admitted = self._admit_page(visible, regions)
+        return (
+            not isinstance(admitted, FamilyRejection)
+            and not (_allocation_checks(visible, admitted.evaluation, family, regions, self.policies, self.context)[0])
+        )
+
+    def _admit_page(
+        self,
+        visible: CandidateComposition[RenderTargetT, PayloadT],
+        regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
+    ) -> AdmittedComposition[ResourceT, PreparationT] | FamilyRejection:
+        """Check whole-message limits, recording the scoped costs that local checks need."""
         context = (
             replace(self.context, measure_scopes=True) if regions and not self.context.measure_scopes else self.context
         )
@@ -308,17 +325,28 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         if isinstance(admitted, Evaluation):
             self.context.work.consume(len(admitted.violations))
             return FamilyRejection(admitted.violations)
+        return admitted
+
+    def _measure_page(
+        self,
+        visible: CandidateComposition[RenderTargetT, PayloadT],
+        family: PageFamily[RenderTargetT, PayloadT],
+        regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
+    ) -> _MeasuredPage[ResourceT, BodyT, PreparationT] | FamilyRejection:
+        admitted = self._admit_page(visible, regions)
+        if isinstance(admitted, FamilyRejection):
+            return admitted
         # Admission already checked whole-message limits. Regions and measured budgets
         # additionally need their local allocations checked before construction.
         if not regions and not admitted.has_budgets:
-            return _MeasuredPage(construct_composition(admitted, self.rules, context), {}, {})
+            return _MeasuredPage(construct_composition(admitted, self.rules, self.context), {}, {})
         failures, costs, shortfalls = _allocation_checks(
             visible, admitted.evaluation, family, regions, self.policies, self.context
         )
         if failures:
             self.context.work.consume(len(failures))
             return FamilyRejection(failures)
-        return _MeasuredPage(construct_composition(admitted, self.rules, context), costs, shortfalls)
+        return _MeasuredPage(construct_composition(admitted, self.rules, self.context), costs, shortfalls)
 
     def _certify_independent(
         self,

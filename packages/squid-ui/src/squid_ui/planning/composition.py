@@ -111,6 +111,8 @@ class ContextualChrome[RenderTargetT, PayloadT]:
         [Document[RenderTargetT, Any], PlanningContext],
         tuple[CandidateComposition[RenderTargetT, PayloadT], ...],
     ]
+    counts_only: bool = False
+    """The output depends on the page number and page count, never on what a page holds."""
 
 
 @dataclass(frozen=True, slots=True)

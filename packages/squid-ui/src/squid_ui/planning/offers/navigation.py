@@ -132,6 +132,7 @@ def pagination_chrome[R](
     return ContextualChrome(
         contextual(_PaginationContent(factory, footer, page_footer, continuation), key="@pagination"),
         _PaginationRealization(occurrence, disabled_controls),
+        counts_only=footer is None and continuation is None,
     )
 
 

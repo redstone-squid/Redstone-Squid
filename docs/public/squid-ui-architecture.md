@@ -50,6 +50,10 @@ presentation choices one subtree at a time. At each step it keeps the best
 choice for each character count, component count, and set of fidelity losses.
 The search report records the number of surviving layouts in `text_flow_widths`.
 
+When one region needs pages and no page size is known in advance, the planner
+extends each page until the target rejects it. It then tries every smaller page
+count, so the result uses the fewest pages and fills the early ones first.
+
 The search stops once a layout with every first choice fits. Certification checks
 the chosen layout against target limits. A page family
 covers every reachable combination of region pages, so a page turn can select
