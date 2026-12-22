@@ -16,6 +16,7 @@ import DocumentHead from "./DocumentHead.astro";
 import AppearanceSwitch from "./AppearanceSwitch.astro";
 import { unprefixedPath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
+import headingFont from "@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2?url";
 import "@/ui/app.css";
 import Button from "@/ui/actions/Button.svelte";
 import DiscordLogo from "@/ui/content/DiscordLogo.svelte";
@@ -70,6 +71,18 @@ const palette = {
 >
   <head>
     <DocumentHead {...Astro.props} />
+    {
+      // Chinese pages may have no Latin title, so they load the font only when they need it.
+      Astro.locals.locale === "en" && (
+        <link
+          rel="preload"
+          href={headingFont}
+          as="font"
+          type="font/woff2"
+          crossorigin="anonymous"
+        />
+      )
+    }
   </head>
   <body data-command-palette={JSON.stringify(palette)} data-api-base-url={config.apiBaseUrl}>
     <SkipLink href="#main-content" label={m.navSkip()} />
@@ -107,7 +120,7 @@ const palette = {
       <Container class="flex justify-between gap-8 py-12 max-sm:flex-col">
         <div>
           <a
-            class="inline-flex items-center gap-3 rounded-sm font-bold whitespace-nowrap no-underline"
+            class="inline-flex items-center gap-3 rounded-sm font-heading font-bold whitespace-nowrap no-underline"
             href={homeRoute.href()}
           >
             <Logo class="size-8" width="32" height="32" aria-hidden="true" />

@@ -85,7 +85,8 @@ blocks to the same tokens (`var(--color-*)`, `var(--z-*)`, `var(--duration-*)`),
 `src/ui` may have them. Durations (`duration-fast`, `-normal`, `-slow`) and stacking
 (`z-sticky` up to `z-skiplink`) come from `app.css`. Arbitrary values are allowed only here, and only for grid tracks, transition properties, em sizes, and
 viewport-bounded sizes; `scripts/lint/arbitrary-values.ts` holds the list. Use sentence case for headings, labels, and badges. Numbers and measurements stay in the
-sans face (`numeric` for tabular figures); monospace is only for `Code`. A badge marks one
+sans face (`numeric` for tabular figures); monospace is only for `Code`, and
+`font-heading` only for the site name and page titles. A badge marks one
 state. Give every other fact a place by its role (eyebrow, `DescriptionList`, the detail page)
 and keep `MetaList` for two or three facts of one kind.
 

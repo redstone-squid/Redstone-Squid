@@ -28,8 +28,8 @@
   }: Props = $props();
   const DEFAULT_SIZES = { 1: "xl", 2: "lg", 3: "md", 4: "sm", 5: "sm", 6: "sm" } as const;
   const sizes = {
-    display: "text-display tracking-display",
-    xl: "text-3xl tracking-tight",
+    display: "font-heading text-display tracking-display",
+    xl: "font-heading text-3xl tracking-tight",
     lg: "text-xl tracking-tight",
     md: "text-lg",
     sm: "text-base",
