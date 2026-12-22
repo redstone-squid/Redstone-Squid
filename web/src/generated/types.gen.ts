@@ -663,6 +663,65 @@ export type BuildViewer = {
 };
 
 /**
+ * BuildsFilter
+ */
+export type BuildsFilter = {
+    /**
+     * Q
+     */
+    q: string;
+    kind: BuildKind | null;
+    /**
+     * Opening
+     */
+    opening: string;
+    /**
+     * Door Orientation
+     */
+    door_orientation: 'Door' | 'Skydoor' | 'Trapdoor' | null;
+    /**
+     * Extender Direction
+     */
+    extender_direction: 'Horizontal' | 'Upward' | 'Downward' | null;
+    /**
+     * Patterns
+     */
+    patterns: Array<string>;
+    pattern_match: SetMatchMode;
+    /**
+     * Restrictions
+     */
+    restrictions: Array<string>;
+    restriction_match: SetMatchMode;
+    /**
+     * Tags
+     */
+    tags: Array<string>;
+    /**
+     * Creators
+     */
+    creators: Array<number>;
+    creator_match: SetMatchMode;
+    /**
+     * Measurements
+     */
+    measurements: Array<MeasurementRange>;
+    /**
+     * Listing
+     */
+    listing: 'builds';
+    /**
+     * Edition
+     */
+    edition: 'Java' | 'Bedrock' | null;
+    /**
+     * Version Id
+     */
+    version_id: number | null;
+    sort: BuildListSort;
+};
+
+/**
  * CandidateGap
  */
 export type CandidateGap = {
@@ -2778,6 +2837,26 @@ export type MeasurementChange = {
 };
 
 /**
+ * MeasurementRange
+ *
+ * Inclusive bounds in blocks or game ticks.
+ */
+export type MeasurementRange = {
+    /**
+     * Measurement
+     */
+    measurement: 'width' | 'height' | 'depth' | 'volume' | 'length' | 'opening_time' | 'closing_time' | 'visible_opening_time' | 'visible_closing_time' | 'opening_reset_time' | 'closing_reset_time' | 'extension_time' | 'retraction_time' | 'extension_reset_time' | 'retraction_reset_time';
+    /**
+     * Min
+     */
+    min: number | null;
+    /**
+     * Max
+     */
+    max: number | null;
+};
+
+/**
  * MediaKind
  *
  * A hosted media type accepted by a submission.
@@ -4545,6 +4624,73 @@ export type RecordViewer = {
 };
 
 /**
+ * RecordsFilter
+ */
+export type RecordsFilter = {
+    /**
+     * Q
+     */
+    q: string;
+    kind: BuildKind | null;
+    /**
+     * Opening
+     */
+    opening: string;
+    /**
+     * Door Orientation
+     */
+    door_orientation: 'Door' | 'Skydoor' | 'Trapdoor' | null;
+    /**
+     * Extender Direction
+     */
+    extender_direction: 'Horizontal' | 'Upward' | 'Downward' | null;
+    /**
+     * Patterns
+     */
+    patterns: Array<string>;
+    pattern_match: SetMatchMode;
+    /**
+     * Restrictions
+     */
+    restrictions: Array<string>;
+    restriction_match: SetMatchMode;
+    /**
+     * Tags
+     */
+    tags: Array<string>;
+    /**
+     * Creators
+     */
+    creators: Array<number>;
+    creator_match: SetMatchMode;
+    /**
+     * Measurements
+     */
+    measurements: Array<MeasurementRange>;
+    /**
+     * Listing
+     */
+    listing: 'records';
+    /**
+     * Edition
+     */
+    edition: 'Java' | 'Bedrock';
+    /**
+     * Version
+     */
+    version: string;
+    /**
+     * Record Criteria
+     */
+    record_criteria: Array<RecordCriterion>;
+    /**
+     * View
+     */
+    view: 'series' | 'grid';
+    sort: RecordListSort;
+};
+
+/**
  * RegionAnalysisStatus
  */
 export type RegionAnalysisStatus = 'exact' | 'unsupported' | 'limit_exceeded' | 'timed_out';
@@ -4940,6 +5086,33 @@ export type SavedBuildFormResponse = {
         } | string | boolean | number | number | null;
     };
     unresolved: UnresolvedTags;
+};
+
+/**
+ * SavedFilterCreate
+ */
+export type SavedFilterCreate = {
+    name: string;
+    filter: BuildsFilter | RecordsFilter;
+    is_default?: boolean;
+};
+
+/**
+ * SavedFilterDetail
+ */
+export type SavedFilterDetail = {
+    id: string;
+    name: string;
+    filter: BuildsFilter | RecordsFilter;
+    is_default: boolean;
+};
+
+/**
+ * SavedFilterUpdate
+ */
+export type SavedFilterUpdate = {
+    name: string;
+    is_default: boolean;
 };
 
 /**
@@ -5373,6 +5546,7 @@ export type SessionSnapshot = {
     counts: SessionCounts;
     signed_in_at: string | null;
     title_baseline?: BaselineRestriction | null;
+    default_filters?: Array<SavedFilterDetail>;
 };
 
 /**
@@ -6813,6 +6987,200 @@ export type AccountMatchingFavouritesResponses = {
 };
 
 export type AccountMatchingFavouritesResponse = AccountMatchingFavouritesResponses[keyof AccountMatchingFavouritesResponses];
+
+export type AccountListSavedFiltersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/accounts/me/saved-filters';
+};
+
+export type AccountListSavedFiltersErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type AccountListSavedFiltersError = AccountListSavedFiltersErrors[keyof AccountListSavedFiltersErrors];
+
+export type AccountListSavedFiltersResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<SavedFilterDetail>;
+};
+
+export type AccountListSavedFiltersResponse = AccountListSavedFiltersResponses[keyof AccountListSavedFiltersResponses];
+
+export type AccountSaveFilterData = {
+    body: SavedFilterCreate;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/accounts/me/saved-filters';
+};
+
+export type AccountSaveFilterErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type AccountSaveFilterError = AccountSaveFilterErrors[keyof AccountSaveFilterErrors];
+
+export type AccountSaveFilterResponses = {
+    /**
+     * Document created, URL follows
+     */
+    201: SavedFilterDetail;
+};
+
+export type AccountSaveFilterResponse = AccountSaveFilterResponses[keyof AccountSaveFilterResponses];
+
+export type AccountRemoveSavedFilterData = {
+    body?: never;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        filter_id: string;
+    };
+    query?: never;
+    url: '/v1/accounts/me/saved-filters/{filter_id}';
+};
+
+export type AccountRemoveSavedFilterErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type AccountRemoveSavedFilterError = AccountRemoveSavedFilterErrors[keyof AccountRemoveSavedFilterErrors];
+
+export type AccountRemoveSavedFilterResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: void;
+};
+
+export type AccountRemoveSavedFilterResponse = AccountRemoveSavedFilterResponses[keyof AccountRemoveSavedFilterResponses];
+
+export type AccountUpdateSavedFilterData = {
+    body: SavedFilterUpdate;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        filter_id: string;
+    };
+    query?: never;
+    url: '/v1/accounts/me/saved-filters/{filter_id}';
+};
+
+export type AccountUpdateSavedFilterErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type AccountUpdateSavedFilterError = AccountUpdateSavedFilterErrors[keyof AccountUpdateSavedFilterErrors];
+
+export type AccountUpdateSavedFilterResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: SavedFilterDetail;
+};
+
+export type AccountUpdateSavedFilterResponse = AccountUpdateSavedFilterResponses[keyof AccountUpdateSavedFilterResponses];
 
 export type AccountBuildsData = {
     body?: never;

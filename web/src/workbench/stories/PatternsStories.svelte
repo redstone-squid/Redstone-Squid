@@ -35,6 +35,7 @@
   import MediaUploader from "@/ui/patterns/MediaUploader.svelte";
   import FlashNotice from "@/ui/patterns/FlashNotice.svelte";
   import NavBar from "@/ui/patterns/NavBar.svelte";
+  import CopyField from "@/ui/patterns/CopyField.svelte";
   import OneTimeSecret from "@/ui/patterns/OneTimeSecret.svelte";
   import StepFlow from "@/ui/patterns/StepFlow.svelte";
   import SettingsList from "@/ui/patterns/SettingsList.svelte";
@@ -724,6 +725,19 @@
       media = media.map((item) => ({ ...item, primary: item.id === id }));
     }}
   />
+</Story>
+
+<Story name="CopyField" source="patterns/CopyField">
+  <Variant label={m.storyCopyBesideValue()}>
+    <CopyField
+      value="mc.example.net:25565"
+      copyLabels={{
+        label: m.storyCopyAddress(),
+        copied: m.storyCopied(),
+        failed: m.storyCopyFailed(),
+      }}
+    />
+  </Variant>
 </Story>
 
 <Story

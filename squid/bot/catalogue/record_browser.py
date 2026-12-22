@@ -16,7 +16,6 @@ from squid.bot.ui import tr
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.pagination import PageSelector
 from squid.core.records.application.read_models import PublicRecordSummary, RecordListFilters, RecordListSort
-from squid.core.records.domain.models import RecordVersionShortcut
 from squid_i18n import Text, md_tr, timestamp_text
 from squid_reactivity import computed
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -26,13 +25,16 @@ if TYPE_CHECKING:
 
 
 class RecordSource(ui.sources.OffsetSource[PublicRecordSummary]):
-    def __init__(self, client: RedstoneSquid, version_scope: RecordVersionShortcut) -> None:
+    def __init__(self, client: RedstoneSquid, filters: RecordListFilters, sort: RecordListSort) -> None:
         self._client = client
-        self._filters = RecordListFilters(version_scope=version_scope)
+        self._filters = filters
+        self._sort = sort
 
     async def locate(
         self, key: str, identity: Callable[[PublicRecordSummary], str], size: int
     ) -> ui.sources.Position | None:
+        if self._sort is not RecordListSort.CATALOGUE:
+            return None
         offset = await self._client.current_application().public_records.catalogue_offset(
             int(key), filters=self._filters
         )
@@ -43,7 +45,7 @@ class RecordSource(ui.sources.OffsetSource[PublicRecordSummary]):
         page = await self._client.current_application().public_records.list_page(
             selector=PageSelector(offset=offset),
             page_size=limit,
-            sort=RecordListSort.CATALOGUE,
+            sort=self._sort,
             filters=self._filters,
         )
         return ui.sources.Slice(page.items, page.total)
@@ -79,9 +81,14 @@ def record_browser(
     client: RedstoneSquid,
     open_build: BuildOpener,
     *,
-    version_scope: RecordVersionShortcut,
+    filters: RecordListFilters,
+    sort: RecordListSort = RecordListSort.CATALOGUE,
+    key: str = "records",
+    empty: Text | None = None,
 ) -> widgets.Browser[PublicRecordSummary, ComponentsV2Target, AppRequest]:
     """Keep the selected record available while its holder is opened in the catalogue."""
+
+    scope = filters.version or filters.version_scope
 
     def detail(record: PublicRecordSummary) -> AppNode:
         details: list[AppNode] = []
@@ -104,9 +111,7 @@ def record_browser(
                 ui.actions(
                     history_action(record.record_id, record.release),
                     follow_control(
-                        SubscriptionTarget(
-                            SubscriptionKind.RECORD, record_id=record.record_id, record_scope=version_scope
-                        )
+                        SubscriptionTarget(SubscriptionKind.RECORD, record_id=record.record_id, record_scope=scope)
                     ),
                     key="record-follow",
                     overflow="menu",
@@ -115,17 +120,17 @@ def record_browser(
         )
 
     session = RecordSession(
-        RecordSource(client, version_scope),
+        RecordSource(client, filters, sort),
         identity=lambda record: str(record.record_id),
         pagination=ui.pages.numbered(size=CATALOGUE_PAGE_SIZE, adjustable=True, maximum=MAX_CATALOGUE_PAGE_SIZE),
     )
     return widgets.Browser(
         session,
-        key="records",
+        key=key,
         label=session.label,
         summary=lambda record: catalogue_row(session.label(record), *record_result_line(record)),
         detail=detail,
         overflow=widgets.PageOverflow.KEEP,
         title=tr(t"record-browse-title = Records"),
-        empty=tr(t"record-browse-empty = No published records are available."),
+        empty=empty or tr(t"record-browse-empty = No published records are available."),
     )

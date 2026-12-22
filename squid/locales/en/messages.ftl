@@ -1985,6 +1985,12 @@ catalogue-piston-extender-length = Piston extender length must be positive.
 
 catalogue-save-search = Save search
 
+catalogue-saved-filter-clear = Clear filter
+
+catalogue-saved-filter-empty = Nothing matches this filter.
+
+catalogue-saved-filters = Saved filters
+
 catalogue-search-alert = Saved. You'll hear about new matches.
 
 catalogue-search-help = Search help
@@ -5005,6 +5011,10 @@ runtime-settings-schema =
     { $schema_json }
 
 runtime-settings-unknown = Unknown runtime setting. Run runtime-settings to list available names.
+
+saved-filter-limit = You can have up to 50 saved filters.
+
+saved-filter-name-taken = You already have a saved filter with this name.
 
 schematic-block-count-disclaimer = Read by { $analyzer }. Block count is not the Door Rules cumulative volume.
 

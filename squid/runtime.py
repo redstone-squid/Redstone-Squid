@@ -44,6 +44,7 @@ from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.catalogue_exports import CatalogueExports
 from squid.core.cli_auth import CliAuthorizationService
 from squid.core.collections.favourites import FavouriteService
+from squid.core.collections.saved_filters import SavedFilterService
 from squid.core.collections.service import CollectionService
 from squid.core.community.application import WelcomeRelayService
 from squid.core.conversations.application import CaseForum, Conversations
@@ -136,6 +137,7 @@ class ApiApplication:
     """Capabilities of the HTTP API process, acting for one invocation."""
 
     favourites: FavouriteService
+    saved_filters: SavedFilterService
     collections: CollectionService
     catalogue_reports: CatalogueReports
     catalogue_exports: CatalogueExports
@@ -195,6 +197,7 @@ class BotApplication:
 
     build_compatibility: BuildCompatibilityService
     favourites: FavouriteService
+    saved_filters: SavedFilterService
     collections: CollectionService
     record_previews: RecordPreviews
     builds: BuildService

@@ -111,6 +111,8 @@ class ContextualChrome[RenderTargetT, PayloadT]:
         [Document[RenderTargetT, Any], PlanningContext],
         tuple[CandidateComposition[RenderTargetT, PayloadT], ...],
     ]
+    counts_only: bool = False
+    """The output depends on the page number and page count, never on what a page holds."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -441,6 +443,11 @@ class PlanningContext:
         if self.strict:
             return any(True for _ in effects)
         return self.preserve_content and any(isinstance(effect, Omission | Shortening) for effect in effects)
+
+    def changed_forms(self, offers: Iterable[RealizationOffer[Any, Any]]) -> int:
+        """Count the offers that would change the form of content already on the delivered display."""
+        forms = self.presentation.forms
+        return sum(forms.get(offer.occurrence.identity, offer.key) != offer.key for offer in offers) if forms else 0
 
 
 ResourceT_co = TypeVar("ResourceT_co", covariant=True)

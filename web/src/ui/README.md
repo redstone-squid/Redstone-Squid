@@ -27,7 +27,7 @@ stories per folder; `/zh-cn/design-system` shows them in Simplified Chinese.
 | Two or three facts of one kind, such as count and version | `content/MetaList`; facts with other roles go elsewhere                                                              |
 | Icons                                                     | `content/Icon` wrapping a lucide icon; decorative unless labelled                                                    |
 | Commands and links that look like them                    | `actions/Button`, with `href` for a link and `pending` while saving                                                  |
-| Copying a value                                           | `actions/CopyButton` beside the value in a selectable `Code`                                                         |
+| Copying a value                                           | `patterns/CopyField` when the value is shown, `actions/CopyButton` alone otherwise                                   |
 | State and tags                                            | `feedback/Badge` for a state such as pending, `feedback/Chip` for tags                                               |
 | Messages, outcomes, failures                              | `feedback/Notice`; choose its `role` by how it should be announced                                                   |
 | Island messages with no visible home, such as new counts  | `announce()` from `feedback/announcer`, read by the layout's `Announcer`                                             |
@@ -85,7 +85,8 @@ blocks to the same tokens (`var(--color-*)`, `var(--z-*)`, `var(--duration-*)`),
 `src/ui` may have them. Durations (`duration-fast`, `-normal`, `-slow`) and stacking
 (`z-sticky` up to `z-skiplink`) come from `app.css`. Arbitrary values are allowed only here, and only for grid tracks, transition properties, em sizes, and
 viewport-bounded sizes; `scripts/lint/arbitrary-values.ts` holds the list. Use sentence case for headings, labels, and badges. Numbers and measurements stay in the
-sans face (`numeric` for tabular figures); monospace is only for `Code`. A badge marks one
+sans face (`numeric` for tabular figures); monospace is only for `Code`, and
+`font-heading` only for the site name and page titles. A badge marks one
 state. Give every other fact a place by its role (eyebrow, `DescriptionList`, the detail page)
 and keep `MetaList` for two or three facts of one kind.
 

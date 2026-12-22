@@ -164,6 +164,78 @@ PREVIEW_CSS = """
     color: #949ba4;
 }
 
+.squid-ansi-1 {
+    font-weight: 700;
+}
+
+.squid-ansi-4 {
+    text-decoration: underline;
+}
+
+.squid-ansi-40 {
+    background: #002b36;
+}
+
+.squid-ansi-41 {
+    background: #cb4b16;
+}
+
+.squid-ansi-42 {
+    background: #586e75;
+}
+
+.squid-ansi-43 {
+    background: #657b83;
+}
+
+.squid-ansi-44 {
+    background: #839496;
+}
+
+.squid-ansi-45 {
+    background: #6c71c4;
+}
+
+.squid-ansi-46 {
+    background: #93a1a1;
+}
+
+.squid-ansi-47 {
+    background: #fdf6e3;
+}
+
+.squid-ansi-30 {
+    color: #4f545c;
+}
+
+.squid-ansi-31 {
+    color: #dc322f;
+}
+
+.squid-ansi-32 {
+    color: #859900;
+}
+
+.squid-ansi-33 {
+    color: #b58900;
+}
+
+.squid-ansi-34 {
+    color: #268bd2;
+}
+
+.squid-ansi-35 {
+    color: #d33682;
+}
+
+.squid-ansi-36 {
+    color: #2aa198;
+}
+
+.squid-ansi-37 {
+    color: #ffffff;
+}
+
 .squid-text-spoiler {
     position: relative;
     border-radius: 3px;

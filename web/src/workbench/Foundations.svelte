@@ -33,8 +33,8 @@
     "chart-6": "bg-chart-6",
   };
   const type = [
-    ["text-display", "text-display font-bold tracking-display"],
-    ["text-3xl", "text-3xl font-bold tracking-tight"],
+    ["text-display", "font-heading text-display font-bold tracking-display"],
+    ["text-3xl", "font-heading text-3xl font-bold tracking-tight"],
     ["text-xl", "text-xl font-bold tracking-tight"],
     ["text-lg", "text-lg"],
     ["text-base", "text-base"],

@@ -13,6 +13,25 @@ def html_text(nodes: tuple[tree.Node, ...], *, in_link: bool = False) -> scene.H
     return scene.HtmlElement(scene.HtmlTag.SPAN, children)
 
 
+def html_code(nodes: tuple[tree.Node, ...]) -> tuple[scene.HtmlNode, ...]:
+    """Draw a coloured code block's text. The document's CSS defines the colour classes."""
+    result: list[scene.HtmlNode] = []
+    for text, style in tree.code_runs(nodes):
+        node: scene.HtmlNode = scene.HtmlText(text)
+        if style.underline:
+            node = scene.HtmlElement(scene.HtmlTag.U, (node,))
+        if style.strong:
+            node = scene.HtmlElement(scene.HtmlTag.STRONG, (node,))
+        classes = [
+            f"squid-{kind}-{value}" for kind, value in (("text", style.color), ("bg", style.background)) if value
+        ]
+        if classes:
+            attribute = scene.HtmlAttribute(scene.HtmlAttributeName.CLASS, " ".join(classes))
+            node = scene.HtmlElement(scene.HtmlTag.SPAN, (node,), attributes=(attribute,))
+        result.append(node)
+    return tuple(result)
+
+
 def _html_nodes(node: tree.Node, *, in_link: bool, fallback: Iterator[str] | None = None) -> tuple[scene.HtmlNode, ...]:
     if node.kind == "image" or (node.kind == "link" and not in_link):
         attrs = dict(node.attrs)

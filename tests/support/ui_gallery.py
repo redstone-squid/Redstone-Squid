@@ -10,6 +10,8 @@ output directory contains:
 - ``index.html``: every distinct render, grouped by screen, with the tests that produced it.
 - ``workflows.html``: observed controls, modal fields, and message redraws in test order.
 - ``index.json``: each render's screen, module, file name, and tests, for scripts and diffs.
+- ``explanations.txt``: with ``--ui-gallery-explain``, why parts of each screen did not get their
+  preferred form. This plans many variations of each screen, so the run is slower.
 - ``renders/``: one standalone HTML page per render, plus a PNG when ``--ui-gallery-screenshots`` is
   given and Chrome or Chromium is installed.
 
@@ -33,6 +35,7 @@ import discord
 import pytest
 
 from squid_ui import scene
+from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import MessageRoot
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.messages.presenter import _Presenter
@@ -60,6 +63,7 @@ class Render:
     tests: list[str]
     preview: str = field(repr=False)
     error: str | None = None
+    explanation: str | None = None
 
 
 class GalleryRecorder:
@@ -70,8 +74,9 @@ class GalleryRecorder:
     method.
     """
 
-    def __init__(self, *, module_prefix: str = "") -> None:
+    def __init__(self, *, module_prefix: str = "", explain: bool = False) -> None:
         self.module_prefix = module_prefix
+        self.explain = explain
         self.current_test = ""
         self.renders: dict[tuple[str, str], Render] = {}
         self.workflows: dict[str, list[WorkflowStep]] = {}
@@ -86,7 +91,7 @@ class GalleryRecorder:
             candidate = original(presenter, *args, **kwargs)
             # The framework's renewal screen is not the component's render.
             if not candidate.renewal:
-                recorder.record(type(presenter.root.component), candidate.planned.plan)
+                recorder.record(presenter, candidate.planned.plan)
             return candidate
 
         original_dispatch = MessageRoot.dispatch
@@ -137,8 +142,9 @@ class GalleryRecorder:
 
         return uninstall
 
-    def record(self, component: type, plan: PlanResult) -> None:
+    def record(self, presenter: _Presenter[Any], plan: PlanResult) -> None:
         """Keep one render, unless the same screen already produced an identical scene."""
+        component: type = type(presenter.root.component)
         if not isinstance(plan.scene.body, discord_scene.ComponentsV2) or not component.__module__.startswith(
             self.module_prefix
         ):
@@ -170,7 +176,15 @@ class GalleryRecorder:
             tests=[self.current_test],
             preview=preview,
             error=error,
+            explanation=self._explain(presenter) if self.explain else None,
         )
+
+    @staticmethod
+    def _explain(presenter: _Presenter[Any]) -> str:
+        try:
+            return str(presenter.explain())
+        except LayoutInvariantError as error:
+            return f"Not explained: {error}"
 
     def by_screen(self) -> list[tuple[str, list[Render]]]:
         """Group renders by screen, sorted by module path, keeping each screen's renders in test order."""
@@ -197,6 +211,9 @@ class GalleryRecorder:
         )
         (directory / "index.html").write_text(_index(groups), encoding="utf-8")
         (directory / "workflows.html").write_text(_workflows(self.workflows), encoding="utf-8")
+        if self.explain:
+            text = "\n\n".join(f"## {r.stem}\n{r.explanation}" for _, rs in groups for r in rs)
+            (directory / "explanations.txt").write_text(text + "\n", encoding="utf-8")
         if screenshots:
             _screenshot_all(renders_dir)
 
@@ -259,6 +276,11 @@ def _screen_section(name: str, renders: list[Render]) -> str:
     cards = "".join(
         f'<div class="render"><div class="meta"><a href="renders/{escape(r.stem)}.html">open</a></div>'
         + (f'<div class="error">{escape(r.error)}</div>' if r.error else r.preview)
+        + (
+            f"<details><summary>Layout decisions</summary><pre>{escape(r.explanation)}</pre></details>"
+            if r.explanation
+            else ""
+        )
         + "<details><summary>"
         + f"{len(r.tests)} test{'s' if len(r.tests) != 1 else ''}</summary>"
         + "".join(f"<div>{escape(test)}</div>" for test in r.tests)
@@ -312,6 +334,9 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         help="only record components whose module starts with PREFIX (default: squid.)",
     )
     group.addoption(
+        "--ui-gallery-explain", action="store_true", help="also explain why parts did not get their preferred form"
+    )
+    group.addoption(
         "--ui-gallery-screenshots", action="store_true", help="also save a PNG of each render with headless Chrome"
     )
 
@@ -319,7 +344,10 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 def pytest_configure(config: pytest.Config) -> None:
     if config.getoption("--ui-gallery") is None:
         return
-    recorder = GalleryRecorder(module_prefix=cast(str, config.getoption("--ui-gallery-module")))
+    recorder = GalleryRecorder(
+        module_prefix=cast(str, config.getoption("--ui-gallery-module")),
+        explain=bool(config.getoption("--ui-gallery-explain")),
+    )
     config.stash[_recorder_key] = (recorder, recorder.install())
 
 

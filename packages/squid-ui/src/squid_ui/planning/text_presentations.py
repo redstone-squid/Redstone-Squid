@@ -56,6 +56,7 @@ _SHORTENABLE = frozenset(
         "strong",
         "em",
         "u",
+        "colored",
         "subtext",
         "s",
         "spoiler",

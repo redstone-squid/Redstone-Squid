@@ -45,6 +45,7 @@ import type {
   SessionSnapshot,
   SearchSuggestions,
   SuggestionPage,
+  SavedFilterDetail,
 } from "@/generated/types.gen";
 
 // Deterministic public catalogue data for browser checks; this is not a full API emulator.
@@ -640,6 +641,7 @@ const notificationsDismissed = new Map<string, Set<number>>();
 const inboxTurnedOn = new Set<string>();
 /** Each session's favourite build IDs, newest first. */
 const favourites = new Map<string, number[]>();
+const savedFilters = new Map<string, SavedFilterDetail[]>();
 const directMessages = new Map<string, boolean>();
 
 /**
@@ -738,6 +740,9 @@ function session(request: Request): SessionSnapshot {
     title_baseline: titleBaselines.get(cookie(request, "__Host-squid_session") ?? "")?.includes(21)
       ? baselineOption
       : null,
+    default_filters: (savedFilters.get(cookie(request, "__Host-squid_session") ?? "") ?? []).filter(
+      (saved) => saved.is_default,
+    ),
     signed_in_at: display === null ? null : new Date().toISOString(),
   };
 }
@@ -1122,6 +1127,26 @@ async function routeRequest(request: Request): Promise<Response> {
       can_approve: false,
       can_reject: false,
     });
+  if (url.pathname.startsWith("/v1/accounts/me/saved-filters")) {
+    if (signedIn === null) return problem(request, 401, "AUTHENTICATION_REQUIRED");
+    const saved = savedFilters.get(signedIn) ?? [];
+    if (request.method === "GET") return json(saved);
+    if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
+    const id = url.pathname.split("/")[5];
+    const rest = saved.filter((filter) => filter.id !== id);
+    if (request.method === "DELETE") {
+      savedFilters.set(signedIn, rest);
+      return new Response(null, { status: 204 });
+    }
+    const body = (await request.json()) as Omit<SavedFilterDetail, "id">;
+    const next = {
+      id: crypto.randomUUID(),
+      ...saved.find((filter) => filter.id === id),
+      ...body,
+    };
+    savedFilters.set(signedIn, [...rest, next]);
+    return json(next, request.method === "POST" ? 201 : 200);
+  }
   if (url.pathname.startsWith("/v1/accounts/me/favourites")) {
     if (signedIn === null) return problem(request, 401, "AUTHENTICATION_REQUIRED");
     const saved = favourites.get(signedIn) ?? [];

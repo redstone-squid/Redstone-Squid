@@ -3,11 +3,6 @@ import faviconUrl from "@/ui/favicon.svg?url&no-inline";
 import LanguageSelector from "@/layouts/LanguageSelector.astro";
 import { unprefixedPath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
-import "@fontsource-variable/inter";
-import interLatin from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
-import "@fontsource-variable/jetbrains-mono";
-import "@fontsource/noto-sans-sc/400.css";
-import "@fontsource/noto-sans-sc/600.css";
 import "@/ui/app.css";
 import SkipLink from "@/ui/content/SkipLink.svelte";
 import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
@@ -67,13 +62,12 @@ const groups = [
     <meta name="robots" content="noindex,nofollow" />
     <title>{title} · {m.siteName()}</title>
     <link rel="icon" href={faviconUrl} />
-    <link rel="preload" href={interLatin} as="font" type="font/woff2" crossorigin="anonymous" />
   </head>
   <body>
     <SkipLink href="#main" label={m.workbenchSkipToContent()} />
     <header class="flex items-center justify-between gap-4 border-b border-line bg-surface px-gutter py-4">
       <a
-        class="flex items-center gap-3 rounded-sm font-bold no-underline"
+        class="flex items-center gap-3 rounded-sm font-heading font-bold no-underline"
         href={preview.nav.link(workbench.home)}
       >
         <img class="size-8 shrink-0" src={faviconUrl} width="32" height="32" alt="" />
@@ -114,11 +108,3 @@ const groups = [
     </SplitLayout>
   </body>
 </html>
-
-<style>
-  /* Keep typographic specimens consistent across screenshot runners. */
-  html {
-    --font-sans: "Inter Variable", "Noto Sans SC", sans-serif;
-    --font-mono: "JetBrains Mono Variable", "Noto Sans SC", monospace;
-  }
-</style>

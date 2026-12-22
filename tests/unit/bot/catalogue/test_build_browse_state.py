@@ -1,8 +1,10 @@
 """Build browser actions participate in the UI's state transactions."""
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import cast
 from unittest.mock import AsyncMock, Mock
+from uuid import uuid4
 
 import discord
 import pytest
@@ -13,11 +15,13 @@ from squid.bot.catalogue.build_feedback import BuildReportScreen
 from squid.bot.catalogue.records import RecordsScreen
 from squid.core.accounts.application import AccountService
 from squid.core.actors import UserActor
-from squid.core.builds.application import BuildQueryService
+from squid.core.builds.application import BuildListSort, BuildQueryService
 from squid.core.builds.application.queries import CatalogueBuildRow
 from squid.core.builds.domain import BuildStatus, Credit
 from squid.core.builds.models import Build, Door
 from squid.core.catalogue.domain.titles import CatalogueName
+from squid.core.collections.listing_filters import BuildsFilter
+from squid.core.collections.saved_filters import SavedFilterDetail
 from squid.core.pagination import Page
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_APPROVE,
@@ -89,6 +93,7 @@ def _screen(
     credits: list[Credit] | None = None,
     accounts: AccountService | None = None,
     search: SearchService | None = None,
+    saved_filters: Sequence[SavedFilterDetail] = (),
 ) -> BuildBrowseScreen:
     build = Door(id=7, submission_status=status, submitter_account_id=submitter_account_id)
     build.credits = credits or []
@@ -141,6 +146,7 @@ def _screen(
         refresh_posts=refresh_posts,
         record_tools=record_tools,
         initial_records=initial_records,
+        saved_filters=saved_filters,
     )
 
 
@@ -257,4 +263,25 @@ async def test_guided_search_keeps_typed_text_across_tabs(monkeypatch: pytest.Mo
         form = await staged.press("advanced", expect="form")
         query_input = next(item for item in form.modal.walk_children() if isinstance(item, discord.ui.TextInput))
         assert query_input.default == typed
+        staged.assert_within_limits()
+
+
+async def test_saved_filter_lists_what_the_website_lists_and_gives_the_search_back() -> None:
+    chosen = BuildsFilter(opening="3x3", restrictions=("observerless",), sort=BuildListSort.SMALLEST_VOLUME)
+    saved = [SavedFilterDetail(uuid4(), f"Filter {index}", chosen, is_default=False) for index in range(50)]
+    screen = _screen(initial_id=None, saved_filters=saved)
+    listing = cast(AsyncMock, screen._client.current_application().build_queries).list_catalogue_rows
+    async with stage(screen) as staged:
+        staged.assert_within_limits()
+        await staged.select("saved-filters", [str(saved[0].id)])
+        assert listing.await_args is not None
+        assert listing.await_args.kwargs["filters"] == chosen.criteria()
+        assert listing.await_args.kwargs["sort"] is BuildListSort.SMALLEST_VOLUME
+        assert listing.await_args.kwargs["statuses"] == {BuildStatus.APPROVED}
+        assert not staged.is_visible("guided-search")
+        await staged.select("saved-builds.open", ["7"])
+        assert "Build #7" in staged.texts()
+        await staged.press("saved-builds.back")
+        await staged.press("clear-saved-filter")
+        assert staged.is_visible("guided-search")
         staged.assert_within_limits()

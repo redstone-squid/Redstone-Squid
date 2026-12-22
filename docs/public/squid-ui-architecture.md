@@ -41,12 +41,21 @@ page breaks together. A compact representation can free room for another
 region. A paginated region shows one page at a time, while continuation messages
 can all be visible together.
 
+When several layouts are equally good, the planner keeps the forms the reader
+already sees. A better layout always wins, so a section that was shortened
+returns to its full form as soon as that fits. Spreads don't remember forms.
+
 When a V2 text stack overflows, the planner can combine independent
 presentation choices one subtree at a time. At each step it keeps the best
 choice for each character count, component count, and set of fidelity losses.
 The search report records the number of surviving layouts in `text_flow_widths`.
 
-Certification checks the chosen layout against target limits. A page family
+When one region needs pages and no page size is known in advance, the planner
+extends each page until the target rejects it. It then tries every smaller page
+count, so the result uses the fewest pages and fills the early ones first.
+
+The search stops once a layout with every first choice fits. Certification checks
+the chosen layout against target limits. A page family
 covers every reachable combination of region pages, so a page turn can select
 a certified view without searching again. For independent Discord V2 text
 regions, the planner checks each page once, adds the regions' worst costs,
@@ -54,13 +63,50 @@ and assembles the requested view from those checked pages. A current-view
 result certifies only the selected pages and can replan on navigation. A
 valid result can still report `optimal=False` if the search ran out of work.
 
-To trace a result, read `MessageSpread.anchors` for the start of each continuation.
-Each message's `PlanReport` gives the chosen offer keys, region page ends, and
-violations encountered across the search. Pass region identities from the report
-to `PlanResult.for_page()` to select another view. Check `PlanResult.certificate` for the
-scope of the fit checks. For example, Search Help's `reference` chooses between
-`fields` and `compact`. A component-budget violation records a failed candidate
-in that search. The report does not associate every violation with one offer.
+To ask why a screen looks the way it does, print `explain(document, request)`, or
+`staged.explain()` inside a `testing.stage` block. If the document doesn't fit one
+message, it names parts that can't be shown together, dropping any the conflict doesn't
+need, and the limit they exceed. Otherwise it lists each part that missed its preferred form, and what that
+form would break or cost. It plans many variations, so keep it out of handlers. Run
+`just ui-gallery tests/unit/bot --ui-gallery-explain` to explain every bot screen.
+
+For the raw result, read `MessageSpread.anchors` for the start of each continuation.
+Each message's `PlanReport` gives the chosen offer keys and region page ends. Pass region
+identities from the report to `PlanResult.for_page()` to select another view, and check
+`PlanResult.certificate` for the scope of the fit checks.
+
+## Restyle content you didn't build
+
+A rule pairs a selector with a change, and `ui.styled` applies rules to the
+children passed with it. Rules run after components expand, so they reach
+nodes that a widget built. For example, each card here may collapse into one paragraph:
+
+```python
+from squid_ui.authoring.semantic import Section
+from squid_ui.selectors import select
+
+
+@ui.offer(select(Section).where(is_card))
+def compact(card: Section) -> ui.Offered:
+    return ui.offered(ui.paragraph(summary(card)), fidelity=ui.presentations.equivalent())
+
+
+ui.styled(compact, *cards)
+```
+
+`ui.offer` adds a form that the planner uses only when the original doesn't
+fit. The other rules always apply:
+
+- `ui.show(selector)` replaces each match. The replacement must keep the
+  match's controls and pagers.
+- `ui.show_text(r"\bcat\b", "strong")` styles matching words, except in code,
+  links and mentions.
+- `ui.defaults(List, page_size=5)` fills in arguments the author left out.
+  It supports `page_size` for lists and paginated regions, and `display` for tables.
+
+When scopes nest, inner rules apply first. Rules don't reach content that
+`ui.context` generates. `PlanReport.rules` lists every match, and
+`selected_rules` names the rule behind each form the planner chose.
 
 ## Which controls are live?
 

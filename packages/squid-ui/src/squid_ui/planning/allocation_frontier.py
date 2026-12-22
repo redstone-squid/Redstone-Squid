@@ -44,7 +44,7 @@ class AllocationFrontier[RenderTargetT, PayloadT, OutputT]:
         quality, satisfied = score_family(family, choices, regions, certificate, self.policies, self.context)
         if not any(
             compare_quality(previous, quality) == -1
-            or (compare_quality(previous, quality) == 0 and previous.tie <= quality.tie)
+            or (compare_quality(previous, quality) == 0 and previous.tie_order <= quality.tie_order)
             for previous, _ in self._retained
         ):
             self.context.work.consume(len(self._retained) + len(certificate.pages) + len(regions) + len(choices))
@@ -82,8 +82,8 @@ class AllocationFrontier[RenderTargetT, PayloadT, OutputT]:
 
         Call after `has_result` confirms that the search retained a family.
         """
-        _, allocation = min(self._retained, key=lambda entry: entry[0].tie)
-        qualities = tuple(entry[0] for entry in sorted(self._retained, key=lambda entry: entry[0].tie))
+        _, allocation = min(self._retained, key=lambda entry: entry[0].tie_order)
+        qualities = tuple(entry[0] for entry in sorted(self._retained, key=lambda entry: entry[0].tie_order))
         return allocation, qualities
 
 
@@ -155,6 +155,7 @@ def score_family[RenderTargetT, PayloadT, OutputT](
         break_shortfalls,
         sum(len(region.cuts) - 1 for region in family.regions.values()),
         tie,
+        context.changed_forms(offer for offer, _ in choices),
     )
     satisfied = not any(minimums) and not any(break_shortfalls)
     return quality, satisfied

@@ -64,7 +64,7 @@ lists such as creators leave them out.
 - The CSP bans inline event attributes, and Svelte renders `onload`/`onerror` as one: use an
   attachment. Astro's `ClientRouter` is unsupported under it. `bun run dev` skips the CSP;
   browser tests fail on any violation.
-- Pages use device fonts. After changes that affect page weight, run `bun run check:bundle`
+- Pages use device fonts, except the 10 KB heading font. After changes that affect page weight, run `bun run check:bundle`
   on a production build. Leave Lighthouse to CI.
 
 ## Libraries

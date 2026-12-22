@@ -112,7 +112,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
             JOIN builds b ON b.id = m.build_id
             JOIN build_links l ON l.build_id = m.build_id AND l.url = m.url
             WHERE m.build_id = :build AND m.id = :id
-                AND b.submission_status = 1 AND l.media_type IN ('image', 'render')
+                AND b.submission_status = 1 AND l.media_type IN ('image', 'render', 'video')
         """),
             {"build": build_id, "id": mirror_id, "medium": medium},
         )

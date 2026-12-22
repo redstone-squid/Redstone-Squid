@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import ClassVar
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
@@ -230,40 +230,78 @@ class MediaProcessingReport:
 
 @dataclass(frozen=True, slots=True)
 class VideoEmbed:
-    """A linked video that a page can play in a frame, with its host's poster image."""
+    """A linked video that a page can play in a frame, with its host's poster image if the link reveals one.
+
+    The website's `frame-src` policy in `web/astro.config.ts` must allow every player's host.
+    """
 
     player_url: str
-    thumbnail_url: str
+    thumbnail_url: str | None = None
 
     _YOUTUBE_ID: ClassVar = re.compile(r"[A-Za-z0-9_-]{11}")
     _YOUTUBE_HOSTS: ClassVar = frozenset({"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"})
-    _YOUTUBE_TIME: ClassVar = re.compile(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?")
+    _BILIBILI_ID: ClassVar = re.compile(r"(?P<bvid>BV[A-Za-z0-9]{10})|av(?P<aid>[0-9]{1,19})")
+    _BILIBILI_HOSTS: ClassVar = frozenset({"bilibili.com", "www.bilibili.com", "m.bilibili.com"})
+    BILIBILI_LINK_HOSTS: ClassVar = _BILIBILI_HOSTS | {"b23.tv"}
+    """Hosts whose links can be looked up for a title, a cover, and the video behind a short link."""
+
+    _TIME: ClassVar = re.compile(r"(?:([0-9]+)h)?(?:([0-9]+)m)?(?:([0-9]+)s?)?")
 
     @classmethod
     def from_url(cls, url: str) -> VideoEmbed | None:
-        """Recognize a YouTube watch, short, live, or share link; return None for anything else.
+        """Recognize a YouTube or Bilibili video link; return None for anything else.
 
-        A `t` or `start` timestamp, such as `90` or `1m30s`, carries over to the player.
+        A timestamp, such as `90` or `1m30s`, carries over to the player, as does the part of a
+        multi-part Bilibili video. A b23.tv short link is recognized only when it spells out the video's ID.
         """
         parts = urlsplit(url)
+        if parts.scheme not in {"http", "https"}:
+            return None
         host = (parts.hostname or "").lower()
         query = parse_qs(parts.query)
         segments = [segment for segment in parts.path.split("/") if segment]
-        if parts.scheme not in {"http", "https"}:
-            return None
+        if host == "youtu.be" or host in cls._YOUTUBE_HOSTS:
+            return cls._youtube(host, segments, query)
+        if host in cls._BILIBILI_HOSTS:
+            return cls._bilibili(segments, query)
+        if host == "b23.tv":
+            return cls._bilibili(["video", *segments], query)
+        return None
+
+    @classmethod
+    def _youtube(cls, host: str, segments: list[str], query: dict[str, list[str]]) -> VideoEmbed | None:
         if host == "youtu.be" and len(segments) == 1:
             video_id = segments[0]
-        elif host in cls._YOUTUBE_HOSTS and segments == ["watch"]:
+        elif host != "youtu.be" and segments == ["watch"]:
             video_id = query.get("v", [""])[0]
-        elif host in cls._YOUTUBE_HOSTS and len(segments) == 2 and segments[0] in {"shorts", "live", "embed"}:
+        elif host != "youtu.be" and len(segments) == 2 and segments[0] in {"shorts", "live", "embed"}:
             video_id = segments[1]
         else:
             return None
         if not cls._YOUTUBE_ID.fullmatch(video_id):
             return None
         player = f"https://www.youtube-nocookie.com/embed/{video_id}"
-        timestamp = (query.get("t") or query.get("start") or [""])[0]
-        if (match := cls._YOUTUBE_TIME.fullmatch(timestamp)) and any(match.groups()):
-            hours, minutes, seconds = (int(group or 0) for group in match.groups())
-            player += f"?start={hours * 3600 + minutes * 60 + seconds}"
+        if (start := cls._seconds(query.get("t") or query.get("start"))) is not None:
+            player += f"?start={start}"
         return cls(player, f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg")
+
+    @classmethod
+    def _bilibili(cls, segments: list[str], query: dict[str, list[str]]) -> VideoEmbed | None:
+        if len(segments) != 2 or segments[0] != "video" or not (match := cls._BILIBILI_ID.fullmatch(segments[1])):
+            return None
+        # The player starts by itself unless told not to.
+        params = {name: value for name, value in match.groupdict().items() if value} | {"autoplay": "0"}
+        part = query.get("p", [""])[0]
+        if part.isascii() and part.isdecimal():
+            params["p"] = part
+        if (start := cls._seconds(query.get("t"))) is not None:
+            params["t"] = str(start)
+        return cls(f"https://player.bilibili.com/player.html?{urlencode(params)}")
+
+    @classmethod
+    def _seconds(cls, timestamp: list[str] | None) -> int | None:
+        match = cls._TIME.fullmatch(timestamp[0]) if timestamp else None
+        if match is None or not any(match.groups()):
+            return None
+        hours, minutes, seconds = (int(group or 0) for group in match.groups())
+        return hours * 3600 + minutes * 60 + seconds

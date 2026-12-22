@@ -6,7 +6,7 @@ contains them. Cursor changes select certified output without rerunning search
 or changing a sibling.
 """
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Protocol
@@ -27,7 +27,7 @@ from squid_ui.planning.composition import (
     PlanningContext,
     RegionContract,
 )
-from squid_ui.planning.fragments import FragmentTree, slice_fragment
+from squid_ui.planning.fragments import FragmentTree, combined_sources, slice_fragment
 from squid_ui.planning.interaction_semantics import ItemSummary
 from squid_ui.planning.pagination.cursors import MaterializedCursorRequest
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
@@ -101,14 +101,17 @@ class PageFamily[RenderTargetT, PayloadT]:
                     nested.append((child_offer.occurrence.sources, child_offer.occurrence.page_source))
                 else:
                     pending.extend(child.children)
-            anchor_units: list[frozenset[SemanticRef]] = []
-            for unit in node.units:
-                sources = set(unit)
-                for covered, reference in nested:
-                    if covered and covered <= sources:
-                        sources.difference_update(covered)
-                        sources.add(reference)
-                anchor_units.append(frozenset(sources))
+            anchor_units: Sequence[frozenset[SemanticRef]] = node.units
+            if nested:
+                anchored: dict[frozenset[SemanticRef], frozenset[SemanticRef]] = {}
+                for unit in set(node.units):
+                    sources = set(unit)
+                    for covered, reference in nested:
+                        if covered and covered <= sources:
+                            sources.difference_update(covered)
+                            sources.add(reference)
+                    anchored[unit] = frozenset(sources)
+                anchor_units = [anchored[unit] for unit in node.units]
             if offer.fragments is not None and offer.fragments.anchors and offer.occurrence.origin is None:
                 anchor_units = [frozenset({target}) for target in offer.fragments.anchors]
             pages: list[CandidateComposition[RenderTargetT, PayloadT]] = []
@@ -118,9 +121,9 @@ class PageFamily[RenderTargetT, PayloadT]:
                 context.work.consume()
                 fragment = slice_fragment(node, start, end, context)
                 pages.append(fragment)
-                anchors.append(frozenset(source for unit in anchor_units[start:end] for source in unit))
+                anchors.append(combined_sources(anchor_units[start:end]))
                 start = end
-            sources = frozenset(source for unit in anchor_units for source in unit)
+            sources = combined_sources(anchor_units)
             ordered = tuple(ref for ref in root.offer.occurrence.graph.units if ref in sources)
             allocated[offer.occurrence.identity] = RegionAllocation(
                 offer.occurrence.identity,

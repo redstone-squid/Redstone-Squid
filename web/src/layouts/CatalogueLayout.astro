@@ -11,11 +11,13 @@ import AccountMenu from "./AccountMenu.astro";
 import NotificationBell from "./NotificationBell.astro";
 import { SETTINGS_SECTIONS, settingsHref } from "@/features/settings/sections";
 import { recordsEntry } from "@/features/catalogue/records-route";
+import { listingHref } from "@/features/catalogue/saved-filters";
 import LanguageSelector from "./LanguageSelector.astro";
 import DocumentHead from "./DocumentHead.astro";
 import AppearanceSwitch from "./AppearanceSwitch.astro";
 import { unprefixedPath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
+import headingFont from "@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2?url";
 import "@/ui/app.css";
 import Button from "@/ui/actions/Button.svelte";
 import DiscordLogo from "@/ui/content/DiscordLogo.svelte";
@@ -38,6 +40,14 @@ const nav = [
   [m.navRules, patternsRoute, [restrictionsRoute.path, tagsRoute.path]],
   [m.navAbout, aboutRoute, []],
 ] as const;
+// The visitor's default filter opens from the header; a plain /builds address stays unfiltered,
+// so clearing the filters and links from other people show everything.
+const defaults = Astro.locals.session?.default_filters ?? [];
+const opened = { [buildsRoute.path]: "builds", [recordsEntry.path]: "records" };
+const entryHref = (route: { path: string; href: () => string }) => {
+  const saved = defaults.find((filter) => filter.filter.listing === opened[route.path]);
+  return saved === undefined ? route.href() : listingHref(saved.filter);
+};
 const isCurrent = (paths: readonly string[]) =>
   paths.some((path) => activePath === path || activePath.startsWith(`${path}/`));
 const palette = {
@@ -50,7 +60,7 @@ const palette = {
       [m.siteName, homeRoute],
     ] as const
   )
-    .map(([label, route]) => ({ label: label(), href: route.href() }))
+    .map(([label, route]) => ({ label: label(), href: entryHref(route) }))
     .concat(
       Astro.locals.session?.user
         ? SETTINGS_SECTIONS.map((section) => ({
@@ -70,6 +80,18 @@ const palette = {
 >
   <head>
     <DocumentHead {...Astro.props} />
+    {
+      // Chinese pages may have no Latin title, so they load the font only when they need it.
+      Astro.locals.locale === "en" && (
+        <link
+          rel="preload"
+          href={headingFont}
+          as="font"
+          type="font/woff2"
+          crossorigin="anonymous"
+        />
+      )
+    }
   </head>
   <body data-command-palette={JSON.stringify(palette)} data-api-base-url={config.apiBaseUrl}>
     <SkipLink href="#main-content" label={m.navSkip()} />
@@ -81,7 +103,7 @@ const palette = {
           home={{ label: m.siteName(), href: homeRoute.href() }}
           links={nav.map(([label, route, sections]) => ({
             label: label(),
-            href: route.href(),
+            href: entryHref(route),
             current: isCurrent([route.path, ...sections]),
           }))}
         >
@@ -107,7 +129,7 @@ const palette = {
       <Container class="flex justify-between gap-8 py-12 max-sm:flex-col">
         <div>
           <a
-            class="inline-flex items-center gap-3 rounded-sm font-bold whitespace-nowrap no-underline"
+            class="inline-flex items-center gap-3 rounded-sm font-heading font-bold whitespace-nowrap no-underline"
             href={homeRoute.href()}
           >
             <Logo class="size-8" width="32" height="32" aria-hidden="true" />

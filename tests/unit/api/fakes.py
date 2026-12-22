@@ -42,6 +42,7 @@ from squid.core.cli_auth.domain import CliIdentity, IssuedCliEnrollment, IssuedC
 from squid.core.cli_auth.errors import InvalidCliEnrollmentError
 from squid.core.cli_auth.models import CliDevice, CliDeviceEnrollment
 from squid.core.collections.favourites import FavouriteService
+from squid.core.collections.saved_filters import SavedFilterService
 from squid.core.collections.service import CollectionService
 from squid.core.conversations.application import Conversations
 from squid.core.diagnostics.application import ErrorReportService
@@ -902,6 +903,7 @@ def build_application(
     """
     return ApiApplication(
         favourites=unconfigured(FavouriteService),
+        saved_filters=unconfigured(SavedFilterService),
         collections=unconfigured(CollectionService),
         catalogue_reports=unconfigured(CatalogueReports),
         catalogue_exports=unconfigured(CatalogueExports),

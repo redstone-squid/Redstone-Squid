@@ -2,6 +2,7 @@
 
 from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from contextlib import suppress
+from dataclasses import dataclass
 from functools import partial
 from typing import Any, Literal, Self, cast, override
 from urllib.parse import urlencode
@@ -38,8 +39,11 @@ from squid.core.actors import Actor
 from squid.core.builds.application import BuildListSort
 from squid.core.builds.application.queries import CatalogueBuildRow
 from squid.core.builds.domain import BuildStatus, Credit, CreditRole
+from squid.core.builds.domain.models import EMPTY_BUILD_FILTERS, BuildListFilters
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.baseline import display_baseline
+from squid.core.collections.listing_filters import BuildsFilter
+from squid.core.collections.saved_filters import SavedFilterDetail
 from squid.core.concurrency import task_group
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.pagination import PageCursor, PageSelector
@@ -52,7 +56,7 @@ from squid.core.permissions.domain.catalogue import (
     RECORD_ENTRY_INSPECT,
     RECORD_ENTRY_REBUILD,
 )
-from squid.core.records.application.read_models import PublicRecordSummary
+from squid.core.records.application.read_models import PublicRecordSummary, RecordListFilters
 from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
 from squid.core.search.application.completion import render_value
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
@@ -79,10 +83,27 @@ type RefreshPosts = Callable[[int], Awaitable[None]]
 router = AppRoutes()
 
 
+@dataclass(frozen=True)
+class _AppliedFilter:
+    saved: SavedFilterDetail
+    browser: (
+        widgets.Browser[CatalogueBuildRow, ComponentsV2Target, AppRequest]
+        | widgets.Browser[PublicRecordSummary, ComponentsV2Target, AppRequest]
+    )
+
+
 class _BuildSource(ui.sources.OffsetSource[CatalogueBuildRow]):
     def __init__(
-        self, client: RedstoneSquid, statuses: frozenset[BuildStatus], actor: Callable[[], Awaitable[Actor]]
+        self,
+        client: RedstoneSquid,
+        statuses: frozenset[BuildStatus],
+        actor: Callable[[], Awaitable[Actor]],
+        *,
+        filters: BuildListFilters = EMPTY_BUILD_FILTERS,
+        sort: BuildListSort = BuildListSort.ID,
     ) -> None:
+        self._filters = filters
+        self._sort = sort
         self._actor = actor
         self._client = client
         self._statuses = statuses
@@ -96,6 +117,8 @@ class _BuildSource(ui.sources.OffsetSource[CatalogueBuildRow]):
         )
         page = await application.build_queries.list_catalogue_rows(
             statuses=self._statuses,
+            filters=self._filters,
+            sort=self._sort,
             selector=PageSelector(offset=offset),
             page_size=limit,
         )
@@ -308,6 +331,8 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
     _search_fields: FieldRegistry = ui.state(DEFAULT_FIELD_REGISTRY, opaque=True)
     _query_on_entry: CatalogueQuery = ui.state()
     _guided: GuidedSearch | None = ui.state(None, opaque=True)
+    _applied: _AppliedFilter | None = ui.state(None, opaque=True)
+    """The saved filter listed in place of the search, which stays as it was underneath."""
     _selected: widgets.Browser[Build, ComponentsV2Target, AppRequest] | None = ui.state(None, opaque=True)
 
     def __init__(
@@ -324,7 +349,9 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         refresh_posts: RefreshPosts,
         record_tools: RecordsScreen | None = None,
         initial_records: bool = False,
+        saved_filters: Sequence[SavedFilterDetail] = (),
     ) -> None:
+        self._saved_filters = {str(saved.id): saved for saved in saved_filters}
         self._help_panels = {
             scope: search_help(records=scope is SearchScope.RECORDS, apply_example=self._apply_search_example)
             for scope in (SearchScope.BUILDS, SearchScope.RECORDS)
@@ -348,7 +375,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         }
         self._query_on_entry = self._search.query
         self._records = {
-            version: record_browser(client, self._open_holder, version_scope=version)
+            version: record_browser(client, self._open_holder, filters=RecordListFilters(version_scope=version))
             for version in RecordVersionShortcut
         }
         self._record_tools = record_tools
@@ -366,9 +393,20 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         if personal and BUILD_SUBMISSION_VIEW_PENDING in grants:
             statuses.add(BuildStatus.PENDING)
         self._statuses = frozenset(statuses)
-        self._browser = widgets.Browser(
+        self._browser = self._build_browser(
             _BuildSource(client, self._statuses, actor),
             key="builds",
+            empty=tr(t"build-list-empty = No builds are available."),
+            # `_BuildSource` uses the default listing order: highest, so newest, build ID first.
+            chronology=ui.sources.Chronology.NEWEST_FIRST,
+        )
+
+    def _build_browser(
+        self, source: _BuildSource, *, key: str, empty: Text, chronology: ui.sources.Chronology | None
+    ) -> widgets.Browser[CatalogueBuildRow, ComponentsV2Target, AppRequest]:
+        return widgets.Browser(
+            source,
+            key=key,
             identity=lambda build: str(build.id),
             label=_build_label,
             summary=_build_summary,
@@ -377,9 +415,8 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             refresh_on_back=True,
             pagination=ui.pages.numbered(size=CATALOGUE_PAGE_SIZE, adjustable=True, maximum=MAX_CATALOGUE_PAGE_SIZE),
             title=tr(t"bot-submission-build-browse-build-catalogue = Build catalogue"),
-            empty=tr(t"build-list-empty = No builds are available."),
-            # `_BuildSource` uses the default listing order: highest, so newest, build ID first.
-            chronology=ui.sources.Chronology.NEWEST_FIRST,
+            empty=empty,
+            chronology=chronology,
         )
 
     @classmethod
@@ -403,6 +440,11 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             preferences = (
                 tasks.start_soon(application.accounts.catalogue_preferences)
                 if personal and restore_preferences and subject.account_id is not None
+                else None
+            )
+            saved_filters = (
+                tasks.start_soon(application.saved_filters.list)
+                if personal and subject.account_id is not None
                 else None
             )
             grants = await Grants.load(
@@ -441,6 +483,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             refresh_posts=refresh_posts,
             record_tools=record_tools,
             initial_records=initial_records,
+            saved_filters=saved_filters.return_value if saved_filters is not None else (),
         )
         if preferences is not None and preferences.return_value:
             await screen._restore_preferences(preferences.return_value)
@@ -602,6 +645,8 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             )
         if self._selected is not None:
             nodes.append(self._selected)
+        elif self._applied is not None:
+            nodes.append(self._applied.browser)
         elif self._results is not None:
             nodes.append(self._results)
         else:
@@ -622,7 +667,9 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
 
     def _workspace_controls(self, views: widgets.TabsControls[ComponentsV2Target, AppRequest]) -> AppNode:
         browse_url = None
-        if self._client.notification_site_url and self._mode != "tools" and self._selected is None:
+        if self._client.notification_site_url and self._applied is not None and self._selected is None:
+            browse_url = f"{self._client.notification_site_url}/me/filters/{self._applied.saved.id}/open"
+        elif self._client.notification_site_url and self._mode != "tools" and self._selected is None:
             path = "/builds"
             query_text = self._search.query.text
             if self._mode == "records":
@@ -642,6 +689,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             ),
             self._mode == "builds"
             and self._selected is None
+            and self._applied is None
             and self._search.mode is SearchMode.LEXICAL
             and 0 < len(self._search.query.text.strip()) <= 400
             and follow_control(
@@ -669,6 +717,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
                 other.apply(other.query.with_shared_from(parser, left.query), other.sort)
         self._results = None
         self._selected = None
+        self._applied = None
         if self._mode != "tools":
             expanded = self._guided is not None
             self._guided = None
@@ -685,6 +734,33 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
 
     def _find_nodes(self) -> list[AppNode]:
         nodes: list[AppNode] = []
+        listed = [saved for saved in self._saved_filters.values() if saved.filter.listing == self._search_scope]
+        if listed and self._selected is None:
+            applied = self._applied
+            nodes.append(
+                ui.choices(
+                    *(ui.choice(saved.name, key=str(saved.id)) for saved in listed),
+                    key="saved-filters",
+                    selection=() if applied is None else (str(applied.saved.id),),
+                    placeholder=tr(t"catalogue-saved-filters = Saved filters"),
+                    on_change=self._choose_saved_filter,
+                )
+            )
+        if self._applied is not None:
+            # The saved filter replaces the search, so its controls would change nothing here.
+            nodes.append(
+                ui.cluster(
+                    ui.paragraph(self._applied.saved.name),
+                    ui.action_row(
+                        ui.action(
+                            tr(t"catalogue-saved-filter-clear = Clear filter"),
+                            self._clear_saved_filter,
+                            key="clear-saved-filter",
+                        )
+                    ),
+                ).unbreakable()
+            )
+            return nodes
         query = _query_summary(self._search.query, records=self._mode == "records", creators=self._search.creators)
         sort = self._search_fields.sort_label(self._search.sort)
         nodes.append(
@@ -761,6 +837,54 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
                 )
             )
         return nodes
+
+    async def _choose_saved_filter(self, event: ChoiceEvent[RedstoneSquid]) -> None:
+        saved = self._saved_filters[event.selected[0]]
+        self._selected = None
+        self._guided = None
+        self._show_search_help = False
+        applied = _AppliedFilter(saved, self._saved_browser(saved))
+        operation = applied.browser.session.operation
+        if operation is not None:
+            await operation.resolve()
+        self._applied = applied
+
+    async def _clear_saved_filter(self, event: ui.ActionEvent[AppRequest]) -> None:
+        self._applied = None
+        self._selected = None
+
+    def _saved_browser(
+        self, saved: SavedFilterDetail
+    ) -> (
+        widgets.Browser[CatalogueBuildRow, ComponentsV2Target, AppRequest]
+        | widgets.Browser[PublicRecordSummary, ComponentsV2Target, AppRequest]
+    ):
+        """List what the website lists for this filter, so only approved builds."""
+        empty = tr(t"catalogue-saved-filter-empty = Nothing matches this filter.")
+        chosen = saved.filter
+        if isinstance(chosen, BuildsFilter):
+            source = _BuildSource(
+                self._client,
+                frozenset({BuildStatus.APPROVED}),
+                self._actor,
+                filters=chosen.criteria(),
+                sort=chosen.sort,
+            )
+            newest = chosen.sort in {BuildListSort.NEWEST, BuildListSort.UPDATED}
+            return self._build_browser(
+                source,
+                key="saved-builds",
+                empty=empty,
+                chronology=ui.sources.Chronology.NEWEST_FIRST if newest else None,
+            )
+        return record_browser(
+            self._client,
+            self._open_holder,
+            filters=chosen.criteria(),
+            sort=chosen.sort,
+            key="saved-records",
+            empty=empty,
+        )
 
     def _search_actions(self) -> tuple[ui.semantic.Action[AppRequest], ...]:
         return (

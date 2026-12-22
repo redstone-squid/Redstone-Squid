@@ -1,9 +1,15 @@
 from enum import StrEnum
+from typing import ClassVar, override
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, Text, UniqueConstraint, desc
+from pydantic import TypeAdapter
+from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, Text, UniqueConstraint, desc, text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.types import TypeDecorator
 
+from squid.core.collections.listing_filters import BuildsFilter, ListingFilter, RecordsFilter
 from squid.core.persistence.base import Base
 from squid.core.persistence.mixins import AuditTimestampsMixin, CreatedAtMixin
 
@@ -75,3 +81,55 @@ class BuildFavourite(CreatedAtMixin, Base, kw_only=True):
 
     account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True)
     build_id: Mapped[int] = mapped_column(ForeignKey("builds.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
+class CatalogueListing(StrEnum):
+    BUILDS = "builds"
+    RECORDS = "records"
+
+
+class ListingFilterJSON(TypeDecorator[BuildsFilter | RecordsFilter]):
+    """Store a listing's filters as JSONB and validate them when reading."""
+
+    impl = JSONB
+    cache_ok = True
+    _adapter: ClassVar[TypeAdapter[BuildsFilter | RecordsFilter]] = TypeAdapter(ListingFilter)
+
+    @override
+    def process_bind_param(
+        self, value: BuildsFilter | RecordsFilter | None, dialect: Dialect
+    ) -> dict[str, object] | None:
+        return None if value is None else value.model_dump(mode="json")
+
+    @override
+    def process_result_value(
+        self, value: dict[str, object] | None, dialect: Dialect
+    ) -> BuildsFilter | RecordsFilter | None:
+        return None if value is None else self._adapter.validate_python(value)
+
+
+class SavedFilter(CreatedAtMixin, Base, kw_only=True):
+    """A named filter an account keeps for the builds or records listing."""
+
+    __tablename__ = "saved_filters"
+    __table_args__ = (
+        CheckConstraint("length(btrim(name)) BETWEEN 1 AND 80", name="saved_filters_name_length"),
+        UniqueConstraint("account_id", "listing", "name", name="saved_filters_name_key"),
+        Index("saved_filters_default_key", "account_id", "listing", unique=True, postgresql_where=text("is_default")),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default_factory=uuid4)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
+    listing: Mapped[CatalogueListing] = mapped_column(
+        Enum(
+            CatalogueListing,
+            values_callable=lambda members: [member.value for member in members],
+            native_enum=False,
+            create_constraint=True,
+            name="saved_filters_listing_check",
+        )
+    )
+    name: Mapped[str] = mapped_column(Text)
+    filter: Mapped[BuildsFilter | RecordsFilter] = mapped_column(ListingFilterJSON())
+    is_default: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    """Whether the website's link to the listing opens this filter."""

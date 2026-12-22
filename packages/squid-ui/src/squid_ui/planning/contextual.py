@@ -21,6 +21,7 @@ from squid_ui.planning.errors import CompositionInfeasibleError
 from squid_ui.planning.identity import stable_fingerprint
 from squid_ui.planning.request import CompositionOptions
 from squid_ui.planning.result import PlanEvent, PlanResult
+from squid_ui.planning.rules import lower_rules
 from squid_ui.planning.semantic_capture import ScopeReader, SemanticCapture
 from squid_ui.planning.semantic_index import semantic_graph
 from squid_ui.presentation_state import RetainedCompositionUpdate
@@ -82,6 +83,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
         self, document: Document[R], *, work_limit: int, max_rounds: int = 16, localization: Localization = NEUTRAL
     ) -> None:
         self.work = WorkBudget(work_limit)
+        self.localization = localization
         self.max_rounds = max_rounds
         self.blocks: dict[str, Contextual[R, Any]] = {}
         self.working: dict[str, tuple[LayoutNode[R, Any], ...]] = {}
@@ -148,7 +150,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
         )
 
     def _output(self, block: Contextual[R, Any], value: DocumentLike[R, Any]) -> tuple[LayoutNode[R, Any], ...]:
-        document = Document.of(value)
+        document, _ = lower_rules(Document.of(value), self.localization, scope=f"{block._identity}:")
         if document.key is not None:
             message = f"context {block.key}: generated content cannot replace the document identity"
             raise LayoutError(message)

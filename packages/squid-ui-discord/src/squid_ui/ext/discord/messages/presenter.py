@@ -55,7 +55,9 @@ from squid_ui.ext.discord.rendering.pipeline import MountedRenderer, RenderedMes
 from squid_ui.ext.discord.rendering.v2 import V2Renderer
 from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.interactions import ActionBinding, PressEvent
+from squid_ui.planning.explain import Explanation, explain
 from squid_ui.planning.planner import plan as plan_document
+from squid_ui.planning.planner import plan_request
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanResult, PlanSeverity
 from squid_ui.planning.spread import plan_spread
@@ -231,6 +233,25 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         self._document = document
         return document
 
+    def _plan_request(self) -> PlanRequest[Any, RenderTargetT, Any]:
+        root = self.root
+        return PlanRequest(
+            target=root.target,
+            chrome=root.config.chrome,
+            localization=root.localization,
+            palette=root.palette,
+            strict=root.strict,
+            nav=root.nav,
+            session=root.presentation,
+        )
+
+    def explain(self, part: str | None = None) -> Explanation:
+        """Explain the most recently planned document as a single message."""
+        if self._document is None:
+            message = "the screen has not been planned yet"
+            raise RuntimeError(message)
+        return explain(self._document, self._plan_request(), part=part)
+
     def plan_environment(self) -> _PlanEnvironment:
         root = self.root
         return _PlanEnvironment(
@@ -262,15 +283,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                 if root.max_messages > 1:
                     spread = plan_spread(
                         self._document_for(tree),
-                        PlanRequest(
-                            target=root.target,
-                            chrome=root.config.chrome,
-                            localization=root.localization,
-                            palette=root.palette,
-                            strict=root.strict,
-                            nav=root.nav,
-                            session=root.presentation,
-                        ),
+                        self._plan_request(),
                         max_messages=root.max_messages,
                         retained=self.publication.anchors,
                         cache=self.publication.plans.hints,
@@ -283,15 +296,9 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                         *spread.session_updates,
                     )
                 else:
-                    result = plan_document(
+                    result = plan_request(
                         self._document_for(tree),
-                        target=root.target,
-                        chrome=root.config.chrome,
-                        localization=root.localization,
-                        palette=root.palette,
-                        strict=root.strict,
-                        nav=root.nav,
-                        session=root.presentation,
+                        self._plan_request(),
                         cache=self.publication.plans.hints,
                         snapshot=self.publication.plans.exact,
                     )

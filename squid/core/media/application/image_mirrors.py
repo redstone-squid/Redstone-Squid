@@ -1,4 +1,4 @@
-"""Mirror linked images and generate previews for published build images."""
+"""Mirror linked images, look up linked videos, and generate previews for published build media."""
 
 import logging
 import tempfile
@@ -26,6 +26,8 @@ PREVIEW_VERSION = 1
 
 DISCORD_IMAGE_PROXIES = {"images-ext-1.discordapp.net", "images-ext-2.discordapp.net"}
 
+BILIBILI_API_HOST = "api.bilibili.com"
+
 logger = logging.getLogger(__name__)
 
 
@@ -39,6 +41,15 @@ class MirrorClaim:
     attempts: int
     can_read_embeds: bool = False
     retry_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class LinkedVideo:
+    """What a video's host says about it. `url` is the video's own page."""
+
+    url: str
+    title: str
+    cover_url: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +95,10 @@ class ImageMirrorRepository(Protocol):
 
     async def store(self, claim: MirrorClaim, content: bytes, content_type: str, public_url: str) -> None: ...
 
+    async def claim_video(self) -> MirrorClaim | None: ...
+
+    async def store_video(self, claim: MirrorClaim, video: LinkedVideo) -> None: ...
+
 
 class RetainedPreviewRepository(Protocol):
     async def claim_retained_previews(self) -> list[RetainedPreviewClaim]: ...
@@ -108,12 +123,14 @@ class BuildMediaWorker:
         artifacts: ArtifactStore,
         read_embeds: bool = False,
         fetch: Callable[[MirrorClaim, Path], Awaitable[None]],
+        look_up_video: Callable[[str], Awaitable[LinkedVideo]],
         previews: Callable[[Path, Path, Path], Awaitable[None]],
         uow_factory: UnitOfWorkFactory[ImageMirrorUnitOfWork],
     ) -> None:
         self.artifacts = artifacts
         self.read_embeds = read_embeds
         self.fetch = fetch
+        self.look_up_video = look_up_video
         self.previews = previews
         self.public_base_url = public_base_url.rstrip("/")
         self.processing = processing
@@ -121,6 +138,7 @@ class BuildMediaWorker:
 
     async def process_links(self) -> None:
         await self._mirror_image()
+        await self._look_up_video()
         await self._generate_link_previews()
 
     async def _mirror_image(self) -> None:
@@ -164,6 +182,26 @@ class BuildMediaWorker:
                 result.report.output.content_type,
                 f"{self.public_base_url}/v1/builds/{claim.build_id}/images/{claim.id}",
             )
+            await uow.commit()
+
+    async def _look_up_video(self) -> None:
+        async with self._uow_factory() as uow:
+            claim = await uow.image_mirrors.claim_video()
+            await uow.commit()
+        if claim is None:
+            return
+        try:
+            video = await self.look_up_video(claim.url)
+        except ImageHostRateLimited as exc:
+            async with self._uow_factory() as uow:
+                await uow.image_mirrors.back_off(claim, exc.host, exc.delay)
+                await uow.commit()
+            return
+        except (ValueError, aiohttp.ClientError, TimeoutError) as exc:
+            logger.info("Video lookup %s attempt %s failed (%s)", claim.id, claim.attempts, type(exc).__name__)
+            return
+        async with self._uow_factory() as uow:
+            await uow.image_mirrors.store_video(claim, video)
             await uow.commit()
 
     async def _generate_link_previews(self) -> None:

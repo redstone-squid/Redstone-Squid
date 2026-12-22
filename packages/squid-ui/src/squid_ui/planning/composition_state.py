@@ -26,6 +26,7 @@ from squid_ui.planning.semantic_index import ItemBranch, SemanticGraph, semantic
 from squid_ui.planning.structure import disclosure_state, opened_item
 from squid_ui.presentation_state import (
     ActivePagers,
+    FormsUpdate,
     PartDelivered,
     PresentationState,
     RegionAllocation,
@@ -248,7 +249,7 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
                 for region in allocation.regions.values()
             ),
         )
-        updates.append(RegionLayoutUpdate(layout))
+        updates.extend((RegionLayoutUpdate(layout), FormsUpdate(dict(self.report.selected_offers))))
         if request.certificate_scope is CertificateScope.FAMILY:
             updates.append(RetainedCompositionUpdate(self))
 

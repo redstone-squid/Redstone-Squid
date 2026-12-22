@@ -376,6 +376,13 @@ class OfferExplorer[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT]:
             message = f"unknown fixed offer for {occurrence.identity.path!r}"
             raise LayoutInvariantError(message)
 
+    def delivered_probe(
+        self, choices: tuple[tuple[RealizationOffer[RenderTargetT, PayloadT], int], ...]
+    ) -> Iterator[AssignmentTask[RenderTargetT, PayloadT]]:
+        """Try the delivered forms early, so running out of work cannot hide that they still fit."""
+        if self.context.changed_forms(offer for offer, _ in choices):
+            yield AssignmentTask(Pending((self.root,)), probe=True, repair=self.context.presentation.forms)
+
     def repair(
         self, choices: tuple[tuple[RealizationOffer[RenderTargetT, PayloadT], int], ...]
     ) -> Iterator[AssignmentTask[RenderTargetT, PayloadT]]:

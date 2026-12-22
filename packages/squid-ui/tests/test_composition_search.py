@@ -149,8 +149,17 @@ def test_fair_compromise_matches_independent_ordinal_oracle(preferences: tuple[i
     assert observed == feasible
 
 
-def test_partitions_match_exhaustive_multiaxis_oracle() -> None:
-    lengths = ((90, 30, 70), (40, 80))
+@pytest.mark.parametrize(
+    ("lengths", "total_text", "total_components"),
+    [
+        (((90, 30, 70), (40, 80)), 230, 14),
+        # One region is filled page by page.
+        (((90, 30, 70, 20, 60, 40, 50),), 150, 40),
+    ],
+)
+def test_partitions_match_exhaustive_multiaxis_oracle(
+    lengths: tuple[tuple[int, ...], ...], total_text: int, total_components: int
+) -> None:
     node = ui.stack(
         *(
             ui.paginated(
@@ -162,9 +171,9 @@ def test_partitions_match_exhaustive_multiaxis_oracle() -> None:
         ),
         key="root",
     )
-    limits = V2Limits(total_text=230, total_components=14)
+    limits = V2Limits(total_text=total_text, total_components=total_components)
     rules = V2CompositionRules[RenderTarget](limits)
-    identities = tuple(OccurrenceId(("root", str(i))) for i in range(2))
+    identities = tuple(OccurrenceId(("root", str(i))) for i in range(len(lengths)))
 
     def partitions(size: int) -> list[tuple[int, ...]]:
         return [

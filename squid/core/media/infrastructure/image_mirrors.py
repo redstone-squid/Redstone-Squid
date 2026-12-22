@@ -16,13 +16,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from yarl import URL
 
 from squid.core.media.application.image_mirrors import (
+    BILIBILI_API_HOST,
     DISCORD_IMAGE_PROXIES,
     PREVIEW_VERSION,
     ImageHostRateLimited,
     ImageMirrorDeferred,
     ImageMirrorUnitOfWork,
+    LinkedVideo,
     MirrorClaim,
 )
+from squid.core.media.domain import VideoEmbed
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.discord_rest import RestOnlyClient
 
@@ -288,8 +291,46 @@ class PostgresImageMirrorRepository:
             },
         )
 
+    async def claim_video(self) -> MirrorClaim | None:
+        """Claim the newest Bilibili link not looked up yet, retrying failures up to three times."""
+        row = (
+            await self._active_session().execute(
+                text("""
+            INSERT INTO build_image_mirrors (build_id, url)
+            SELECT l.build_id, l.url FROM build_links l
+            LEFT JOIN build_image_mirrors m USING (build_id, url)
+            WHERE l.media_type = 'video' AND lower(split_part(l.url, '/', 3)) = ANY(CAST(:hosts AS text[]))
+                AND (m.id IS NULL OR (m.video_url IS NULL AND m.attempts < 3 AND m.retry_at <= now()))
+                AND NOT EXISTS (SELECT FROM image_mirror_host_cooldowns WHERE host = :api AND retry_at > now())
+            ORDER BY l.build_id DESC LIMIT 1
+            ON CONFLICT (build_id, url) DO UPDATE SET attempts = build_image_mirrors.attempts + 1,
+                retry_at = now() + interval '10 minutes'
+            WHERE build_image_mirrors.video_url IS NULL AND build_image_mirrors.attempts < 3
+                AND build_image_mirrors.retry_at <= now()
+            RETURNING id, build_id, url, attempts
+        """),
+                {"hosts": list(VideoEmbed.BILIBILI_LINK_HOSTS), "api": BILIBILI_API_HOST},
+            )
+        ).first()
+        return None if row is None else MirrorClaim(row.id, row.build_id, row.url, row.attempts)
+
+    async def store_video(self, claim: MirrorClaim, video: LinkedVideo) -> None:
+        await self._active_session().execute(
+            text("""
+            UPDATE build_image_mirrors SET video_url = :video_url, video_title = :title, cover_url = :cover_url
+            WHERE id = :id AND attempts = :attempts
+        """),
+            {
+                "video_url": video.url,
+                "title": video.title,
+                "cover_url": video.cover_url,
+                "id": claim.id,
+                "attempts": claim.attempts,
+            },
+        )
+
     async def claim_thumbnail(self) -> tuple[MirrorClaim, bytes | None] | None:
-        """Claim an approved image or render, including links mirrored before thumbnails existed."""
+        """Claim an approved image, render, or video cover, including links mirrored before thumbnails existed."""
         row = (
             await self._active_session().execute(
                 text("""
@@ -299,8 +340,9 @@ class PostgresImageMirrorRepository:
             FROM build_links l
             JOIN builds b ON b.id = l.build_id
             LEFT JOIN build_image_mirrors m ON m.build_id = l.build_id AND m.url = l.url
-            WHERE b.submission_status = 1 AND l.media_type IN ('image', 'render')
-                AND (l.url LIKE 'https://%' OR m.content IS NOT NULL)
+            WHERE b.submission_status = 1
+                AND (m.cover_url IS NOT NULL OR (l.media_type IN ('image', 'render')
+                    AND (l.url LIKE 'https://%' OR m.content IS NOT NULL)))
                 AND (m.medium_content IS NULL OR m.preview_version < :version)
                 AND coalesce(m.thumbnail_attempts, 0) < 3
                 AND (m.thumbnail_retry_at IS NULL OR m.thumbnail_retry_at <= now())
@@ -311,7 +353,7 @@ class PostgresImageMirrorRepository:
             WHERE (build_image_mirrors.medium_content IS NULL OR build_image_mirrors.preview_version < :version)
                 AND build_image_mirrors.thumbnail_attempts < 3
                 AND (build_image_mirrors.thumbnail_retry_at IS NULL OR build_image_mirrors.thumbnail_retry_at <= now())
-            RETURNING id, build_id, url, thumbnail_attempts, content
+            RETURNING id, build_id, coalesce(cover_url, url) AS url, thumbnail_attempts, content
         """),
                 {"version": PREVIEW_VERSION},
             )

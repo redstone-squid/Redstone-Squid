@@ -3,7 +3,7 @@
   import ListFilter from "@lucide/svelte/icons/list-filter";
   import Trophy from "@lucide/svelte/icons/trophy";
   import type { ComponentProps, Snippet } from "svelte";
-  import type { RecordCriterion, RecordListPage } from "@/generated/types.gen";
+  import type { RecordCriterion, RecordListPage, SavedFilterDetail } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import { buildKindLabel, recordCriterionLabel } from "@/locales/vocabulary.gen";
@@ -18,6 +18,8 @@
   import ResultsToolbar from "@/ui/patterns/ResultsToolbar.svelte";
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
   import RecordSeriesCards from "./RecordSeriesCards.svelte";
+  import SavedFilters from "./SavedFilters.svelte";
+  import { recordsFilter } from "./saved-filters";
   import { hasFilters, NO_FILTERS } from "./catalogue-filters";
   import {
     RECORD_KINDS,
@@ -50,6 +52,8 @@
     pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
     /** The listing's last page, given when the requested page is past it. */
     lastPage?: { page: number; href: string } | null;
+    /** The visitor's saved filters; null or omitted when signed out. */
+    saved?: SavedFilterDetail[] | null;
     scope?: Snippet;
     filters?: Snippet;
     /** Never rendered. Astro's type check passes two or more named slots as `children`. */
@@ -63,6 +67,7 @@
     criteria,
     pagination,
     lastPage = null,
+    saved,
     scope,
     filters,
   }: Props = $props();
@@ -165,6 +170,7 @@
   <div data-swap="records-header">
     <PageHeader title={m.recordsTitle()}>
       {#snippet actions()}
+        {#if saved}<SavedFilters current={recordsFilter(state, url)} {saved} />{/if}
         {@render scope?.()}
       {/snippet}
     </PageHeader>

@@ -17,7 +17,7 @@ from squid_ui.target_types import Axis
 
 type Choices[R, P] = tuple[tuple[RealizationOffer[R, P], int], ...]
 type State = tuple[int, int, frozenset[FidelityEffect]]
-type Score = tuple[tuple[tuple[int, int], ...], tuple[int, ...]]
+type Score = tuple[tuple[tuple[int, int], ...], int, tuple[int, ...]]
 
 
 @dataclass(slots=True)
@@ -110,12 +110,14 @@ class TextFlow[R, P]:
         # for both prefixes. Adding its ranks preserves worst-first preference order.
         # Variant indices in path order give the same tie as the full selection:
         # the first different offer key precedes all of that offer's descendants.
-        states: dict[State, Score] = {(self.fixed.characters, self.fixed.components, frozenset()): ((), ())}
+        # Changes from the delivered forms add up, so they can precede that tie.
+        states: dict[State, Score] = {(self.fixed.characters, self.fixed.components, frozenset()): ((), 0, ())}
         widths: list[int] = []
         generated = 0
         for _, priority, variants in self.groups:
+            changes = [self.context.changed_forms(offer for offer, _ in variant.choices) for variant in variants]
             following: dict[State, Score] = {}
-            for (chars, components, effects), (ranks, indices) in states.items():
+            for (chars, components, effects), (ranks, changed, indices) in states.items():
                 for index, variant in enumerate(variants):
                     self.context.work.consume(1 + len(indices) + len(effects))
                     generated += 1
@@ -126,6 +128,7 @@ class TextFlow[R, P]:
                     key = (size, count, effects.union(offer.effects))
                     score = (
                         tuple(sorted((*ranks, (priority, rank)), reverse=True)) if rank else ranks,
+                        changed + changes[index],
                         (*indices, index),
                     )
                     if (previous := following.get(key)) is None or score < previous:
@@ -136,16 +139,14 @@ class TextFlow[R, P]:
         # With every cost now known to fit, preferences precede fidelity. Keep
         # one deterministic witness per loss set for the ordinary allocation frontier.
         best_ranks = min((score[0] for score in states.values()), default=())
-        witnesses: dict[frozenset[FidelityEffect], tuple[int, ...]] = {}
-        for (_, _, losses), (ranks, indices) in states.items():
+        witnesses: dict[frozenset[FidelityEffect], tuple[int, tuple[int, ...]]] = {}
+        for (_, _, losses), (ranks, changed, indices) in states.items():
             self.context.work.consume(1 + len(indices))
-            if ranks == best_ranks and (
-                (previous_indices := witnesses.get(losses)) is None or indices < previous_indices
-            ):
-                witnesses[losses] = indices
+            if ranks == best_ranks and ((witness := witnesses.get(losses)) is None or (changed, indices) < witness):
+                witnesses[losses] = changed, indices
 
         assignments = []
-        for indices in sorted(witnesses.values()):
+        for _, indices in sorted(witnesses.values()):
             selected = list(self.fixed.choices)
             for (_, _, variants), index in zip(self.groups, indices, strict=True):
                 choices = variants[index].choices

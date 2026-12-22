@@ -17,7 +17,8 @@ from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import MediaTypeLiteral
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.models import OtherBuild
-from squid.core.media.application.build_media import PublishedBuildMedia
+from squid.core.media.application.build_media import PublishedBuildMedia, PublishedMediaItem
+from squid.core.media.application.image_mirrors import LinkedVideo
 from squid.core.media.domain import MediaKind
 from squid.core.media.domain.jobs import MediaArtifactRole
 from squid.core.media.models import MediaArtifactObjectRecord, MediaArtifactRecord, MediaUploadRecord
@@ -219,4 +220,50 @@ async def test_video_only_builds_are_previewed_by_their_thumbnail(
     assert (preview.kind, preview.url) == (
         "video",
         f"{base_url}/v1/builds/{build.id}/media/{upload_id}/thumbnail?size=medium",
+    )
+
+
+async def test_a_looked_up_short_link_plays_and_previews_the_build(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    async with migrated_session_factory.begin() as session:
+        account = Account()
+        session.add(account)
+        await session.flush()
+        account_id = account.id
+    build = OtherBuild(submitter_account_id=account_id)
+    build.add_link("video", "https://b23.tv/a1B2c3D")
+    async with factory() as uow, uow.builds.editing(actor="test_fixture", source="fixture"):
+        await uow.builds.save(build)
+        await uow.commit()
+    await _approve(factory, build.id)
+    assert await transact(factory, lambda uow: uow.image_mirrors.claim_thumbnail(), commit=True) is None
+
+    claim = await transact(factory, lambda uow: uow.image_mirrors.claim_video(), commit=True)
+    assert claim is not None
+    video = LinkedVideo("https://www.bilibili.com/video/BV1xx411c7mD?p=2", "Fast door", "https://i0.hdslb.com/a.jpg")
+    await transact(factory, lambda uow: uow.image_mirrors.store_video(claim, video), commit=True)
+    assert await transact(factory, lambda uow: uow.image_mirrors.claim_video(), commit=True) is None
+
+    pending = await transact(factory, lambda uow: uow.image_mirrors.claim_thumbnail(), commit=True)
+    assert pending is not None
+    cover, _ = pending
+    assert cover.url == video.cover_url
+    thumbnail = "https://media.example/thumbnail"
+    await transact(
+        factory, lambda uow: uow.image_mirrors.store_previews(cover, b"square", b"medium", thumbnail), commit=True
+    )
+
+    loaded = await transact(factory, lambda uow: uow.builds.get(build.id))
+    assert loaded is not None
+    (item,) = PublishedMediaItem.linked(loaded)
+    assert (item.title, item.thumbnail_url) == ("Fast door", thumbnail)
+    assert item.embed_url == "https://player.bilibili.com/player.html?bvid=BV1xx411c7mD&autoplay=0&p=2"
+    preview = PublicBuildSummary.from_build(loaded).preview
+    assert preview is not None
+    assert preview.url == f"{thumbnail}?size=medium"
+    assert (
+        await transact(factory, lambda uow: uow.media_jobs.thumbnail_content(build.id, cover.id, medium=True))
+        == b"medium"
     )

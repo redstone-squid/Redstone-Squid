@@ -72,6 +72,25 @@ class CheckedAlternative[RenderTargetT, ContextT]:
     """Presentation units whose textual equivalence depends on the author's claim."""
 
 
+def natural_matches[RenderTargetT, ContextT](
+    source: SemanticGraph[RenderTargetT, ContextT],
+    presentation: SemanticGraph[RenderTargetT, ContextT],
+    target: SemanticRef,
+) -> list[SemanticRef]:
+    """Find source units a presentation unit stands for without an explicit correspondence.
+
+    Named units match across different containers. An unkeyed unit can only match the
+    same positional path and kind.
+    """
+    matches = [
+        item
+        for item in source.leaves
+        if (item == target or (not target.keys[-1].startswith("@") and item.keys[-1] == target.keys[-1]))
+        and type(source.units[item].value) is type(presentation.units[target].value)
+    ]
+    return [target] if target in matches else matches
+
+
 def check_alternative[RenderTargetT, ContextT](
     group: Alternatives[RenderTargetT, ContextT],
     choice: Alternative[RenderTargetT, ContextT],
@@ -147,16 +166,7 @@ def check_alternative[RenderTargetT, ContextT](
             selected = max(owners, key=lambda item: len(item.keys))
             covered = explicit[selected]
         else:
-            # Match named units across different presentation containers. An
-            # unkeyed unit can only match the same positional path and kind.
-            matches = [
-                item
-                for item in source.leaves
-                if (item == target or (not target.keys[-1].startswith("@") and item.keys[-1] == target.keys[-1]))
-                and type(source.units[item].value) is type(presentation.units[target].value)
-            ]
-            if target in matches:
-                matches = [target]
+            matches = natural_matches(source, presentation, target)
             if len(matches) != 1:
                 msg = f"presentation unit {target.keys!r} needs an explicit correspondence"
                 raise LayoutInvariantError(msg)

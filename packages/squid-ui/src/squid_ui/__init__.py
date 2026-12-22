@@ -51,7 +51,10 @@ from squid_ui.content import assets as assets
 from squid_ui.content import emoji, entity, temporal, text
 from squid_ui.content.assets import FileInput, file
 from squid_ui.content.text import (
+    TextBackground,
+    TextColor,
     TextLike,
+    colored,
     command_mention,
     emoji_text,
     emphasis,
@@ -179,6 +182,7 @@ from squid_ui.pages import PageEvent, RoutedPage
 from squid_ui.palette import INHERIT, Accent, AccentRole, Palette, PaletteRegistry, Role
 from squid_ui.planning.pagination.navigation import NAVIGATION_MODE
 from squid_ui.presentation_state import Focusable
+from squid_ui.rules import Offered, Rule, defaults, offer, offered, show, show_text, styled
 from squid_ui.runtime.definition import Component, StatelessComponent
 from squid_ui.runtime.error_boundary import ErrorBoundary
 from squid_ui.runtime.histories import History, history
@@ -232,6 +236,7 @@ __all__ = [
     "Locations",
     "ManagedService",
     "NavigateEvent",
+    "Offered",
     "OpenEvent",
     "PageAddress",
     "PageCoordinate",
@@ -247,12 +252,15 @@ __all__ = [
     "Renderable",
     "Role",
     "RoutedPage",
+    "Rule",
     "ScaleEvent",
     "SelectionEvent",
     "SquidUiError",
     "StatelessComponent",
     "SubmitEvent",
     "Suspense",
+    "TextBackground",
+    "TextColor",
     "TextLike",
     "ToggleEvent",
     "Tone",
@@ -273,6 +281,7 @@ __all__ = [
     "chrome",
     "cluster",
     "code",
+    "colored",
     "column",
     "columns",
     "command",
@@ -280,6 +289,7 @@ __all__ = [
     "computed",
     "context",
     "contribute",
+    "defaults",
     "details",
     "divider",
     "download",
@@ -319,6 +329,8 @@ __all__ = [
     "nav_option",
     "navigation",
     "note",
+    "offer",
+    "offered",
     "operation",
     "operations",
     "pages",
@@ -342,6 +354,8 @@ __all__ = [
     "scene",
     "section",
     "semantic",
+    "show",
+    "show_text",
     "sources",
     "spoiler",
     "stack",
@@ -349,6 +363,7 @@ __all__ = [
     "status",
     "strikethrough",
     "strong",
+    "styled",
     "subtext",
     "table",
     "table_row",

@@ -105,10 +105,56 @@ class _Markdown:
     parts: tuple[str | Text, ...]
 
 
+type InlineStyle = Literal["strong", "em", "u", "s", "spoiler", "subtext"]
+
+
 @dataclass(frozen=True, slots=True)
 class _Style:
-    style: Literal["strong", "em", "u", "s", "spoiler", "subtext"]
+    style: InlineStyle
     child: Text
+
+
+class TextColor(StrEnum):
+    """Text colours for code blocks, named as Discord shows them."""
+
+    GRAY = "gray"
+    RED = "red"
+    GREEN = "green"
+    YELLOW = "yellow"
+    BLUE = "blue"
+    PINK = "pink"
+    CYAN = "cyan"
+    WHITE = "white"
+
+
+class TextBackground(StrEnum):
+    """Background colours for code blocks. Discord's differ from its text colours."""
+
+    DARK_BLUE = "dark-blue"
+    ORANGE = "orange"
+    MARBLE_BLUE = "marble-blue"
+    TURQUOISE = "turquoise"
+    GRAY = "gray"
+    INDIGO = "indigo"
+    LIGHT_GRAY = "light-gray"
+    WHITE = "white"
+
+
+@dataclass(frozen=True, slots=True)
+class _Colored:
+    child: Text
+    color: TextColor | None
+    background: TextBackground | None
+
+
+@dataclass(frozen=True, slots=True)
+class _Restyled:
+    """Styling applied after translation. Flags are separate because patterns have no stable identity."""
+
+    child: Text
+    pattern: str
+    flags: int
+    style: InlineStyle
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,7 +204,19 @@ class _DiscordMarkup:
 
 
 type _Part = (
-    str | _Translation | _Markdown | _Style | _Link | _Code | _Mention | _Command | _Emoji | _DiscordMarkup | _Timestamp
+    str
+    | _Translation
+    | _Markdown
+    | _Style
+    | _Colored
+    | _Restyled
+    | _Link
+    | _Code
+    | _Mention
+    | _Command
+    | _Emoji
+    | _DiscordMarkup
+    | _Timestamp
 )
 
 
@@ -257,7 +315,7 @@ class Text:
                 case _Markdown():
                     if not all(stable(value) for value in part.parts):
                         return False
-                case _Style(child=child) | _Code(child=child):
+                case _Style(child=child) | _Colored(child=child) | _Restyled(child=child) | _Code(child=child):
                     if not stable(child):
                         return False
                 case _Link(label=child, destination=url):
@@ -471,6 +529,10 @@ _STYLE_TAGS = {"strong": "strong", "em": "em", "u": "u", "s": "s", "spoiler": ""
 _STYLE_MARKUP = {"strong": "**", "em": "*", "u": "__", "s": "~~", "spoiler": "||", "subtext": ""}
 
 
+def _style_node(style: InlineStyle) -> tree.Node:
+    return tree.Node(style, tag=_STYLE_TAGS[style], markup=_STYLE_MARKUP[style])
+
+
 def resolve_text(value: TextLike, localization: Localization) -> _Document:
     """Translate and parse ``value`` into a document for ``localization``."""
     value = Text(value)
@@ -493,13 +555,20 @@ def resolve_text(value: TextLike, localization: Localization) -> _Document:
                     )
                 )
             case _Style():
+                nodes.append(replace(_style_node(part.style), children=resolve_text(part.child, localization).nodes))
+            case _Colored():
+                chosen = (("color", part.color), ("background", part.background))
                 nodes.append(
                     tree.Node(
-                        part.style,
+                        "colored",
                         children=resolve_text(part.child, localization).nodes,
-                        tag=_STYLE_TAGS[part.style],
-                        markup=_STYLE_MARKUP[part.style],
+                        attrs=tuple((name, value.value) for name, value in chosen if value is not None),
                     )
+                )
+            case _Restyled():
+                pattern = re.compile(part.pattern, part.flags)
+                nodes.extend(
+                    tree.restyle(resolve_text(part.child, localization).nodes, pattern, _style_node(part.style))
                 )
             case _Link():
                 nodes.append(
@@ -600,6 +669,27 @@ def subtext(value: TextLike) -> Text:
     each of its lines starts with `-# `; text before or after it moves to its own line.
     """
     return Text._from_parts((_Style("subtext", Text(value)),))
+
+
+def colored(value: TextLike, color: TextColor | None = None, *, background: TextBackground | None = None) -> Text:
+    """Colour part of a code block, such as `ui.code(t"{ui.colored('-1', ui.TextColor.RED)}")`.
+
+    Discord can only colour text inside code blocks, so colour anywhere else is an error.
+    Some readers see no colours, such as on Slack, so the words must make sense without them.
+    """
+    if color is None and background is None:
+        msg = "Colored text needs a color or a background"
+        raise ValueError(msg)
+    return Text._from_parts((_Colored(Text(value), color, background),))
+
+
+def restyle(value: TextLike, pattern: re.Pattern[str], style: InlineStyle) -> Text:
+    """Style the parts of the reader's translated text that match a pattern.
+
+    Matching sees visible prose, including captured values, but not Markdown markers,
+    code, links or mentions. A match cannot cross a line break or a change of formatting.
+    """
+    return Text._from_parts((_Restyled(Text(value), pattern.pattern, pattern.flags, style),))
 
 
 def inline_code(value: TextLike) -> Text:

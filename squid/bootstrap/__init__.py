@@ -74,6 +74,7 @@ from squid.core.catalogue.domain.baseline import BaselinePreferences
 from squid.core.catalogue_exports import CatalogueExports
 from squid.core.cli_auth import CliAuthorizationService, CliSecretCodec
 from squid.core.collections.favourites import FavouriteService
+from squid.core.collections.saved_filters import SavedFilterService
 from squid.core.collections.service import CollectionService
 from squid.core.community.application import WelcomeRelayService
 from squid.core.community.domain import WelcomeRelayPolicy
@@ -92,6 +93,7 @@ from squid.core.media.application.jobs import MediaProcessingJobRunner, MediaPro
 from squid.core.media.application.services import MediaProcessingService
 from squid.core.media.domain import MediaLimits
 from squid.core.media.infrastructure import FfmpegMediaProcessor, MediaProcessLimits
+from squid.core.media.infrastructure.bilibili import look_up_bilibili_video
 from squid.core.media.infrastructure.image_mirrors import BuildImageSourceFetcher
 from squid.core.messages.application import MessageService
 from squid.core.minecraft_auth.application import InstallationCredentialService, PlayerAuthorizationService
@@ -869,6 +871,7 @@ def create_api_applications(
         submissions = services.submissions
         return ApiApplication(
             favourites=FavouriteService(services.uow_factory, services.build_queries, actor=context.effective),
+            saved_filters=SavedFilterService(services.uow_factory, actor=context.effective),
             collections=CollectionService(services.uow_factory, actor=context.effective),
             catalogue_reports=services.catalogue_reports,
             catalogue_exports=CatalogueExports(
@@ -939,6 +942,7 @@ def create_bot_applications(
         submissions = services.submissions
         return BotApplication(
             favourites=FavouriteService(services.uow_factory, services.build_queries, actor=context.effective),
+            saved_filters=SavedFilterService(services.uow_factory, actor=context.effective),
             collections=CollectionService(services.uow_factory, actor=context.effective),
             record_previews=services.records.previews,
             impersonation=services.impersonation,
@@ -1036,6 +1040,7 @@ def create_worker_runtime(config: RuntimeConfig, db: DatabaseEngine | None = Non
             artifacts=infra.artifacts,
             read_embeds=infra.discord_rest_client is not None,
             fetch=BuildImageSourceFetcher(services.uow_factory, infra.discord_rest_client).fetch_source,
+            look_up_video=look_up_bilibili_video,
             previews=infra.media_processor.generate_previews,
             uow_factory=services.uow_factory,
         )

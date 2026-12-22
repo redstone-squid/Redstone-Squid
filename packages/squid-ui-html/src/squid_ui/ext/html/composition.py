@@ -12,7 +12,7 @@ from squid_ui.content.text import resolve_text
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.html import scene
 from squid_ui.ext.html._forms import HtmlFormRenderer, _attributes, _option
-from squid_ui.ext.html._text import html_text
+from squid_ui.ext.html._text import html_code, html_text
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
     CandidateComposition,
@@ -356,13 +356,12 @@ class _HtmlEvaluation[RenderTargetT]:
                 if payload.shortening is not None and not payload.visible_nodes:
                     return ()
                 if payload.role == "code":
-                    value = "".join(tree.plain(node) for node in payload.visible_nodes)
-                    self.texts.append(value)
-                    return (
-                        scene.HtmlElement(
-                            scene.HtmlTag.PRE, (scene.HtmlElement(scene.HtmlTag.CODE, (scene.HtmlText(value),)),)
-                        ),
-                    )
+                    if payload.colored:
+                        code = html_code(payload.visible_nodes)
+                    else:
+                        code = (scene.HtmlText("".join(tree.plain(node) for node in payload.visible_nodes)),)
+                    self.texts.extend(leaf for node in code for leaf in _text_leaves(node))
+                    return (scene.HtmlElement(scene.HtmlTag.PRE, (scene.HtmlElement(scene.HtmlTag.CODE, code),)),)
                 tag = (
                     scene.HtmlTag(f"h{payload.level}")
                     if payload.role == "heading"

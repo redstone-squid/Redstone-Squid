@@ -2606,7 +2606,10 @@ CREATE TABLE public.build_image_mirrors (
     thumbnail_content bytea,
     medium_url text,
     medium_content bytea,
-    preview_version smallint DEFAULT '0'::smallint NOT NULL
+    preview_version smallint DEFAULT '0'::smallint NOT NULL,
+    video_url text,
+    video_title text,
+    cover_url text
 );
 
 
@@ -2614,7 +2617,14 @@ CREATE TABLE public.build_image_mirrors (
 -- Name: TABLE build_image_mirrors; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.build_image_mirrors IS 'A bounded copy of an image retained for the lifetime of its source link.';
+COMMENT ON TABLE public.build_image_mirrors IS 'A bounded copy of a linked image, or what a linked video''s host says about it, kept as long as the link.';
+
+
+--
+-- Name: COLUMN build_image_mirrors.video_url; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.build_image_mirrors.video_url IS 'The video''s own page, which a short link hides.';
 
 
 --
@@ -6473,6 +6483,37 @@ COMMENT ON TABLE public.runtime_settings IS 'Singleton containing global default
 
 
 --
+-- Name: saved_filters; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.saved_filters (
+    id uuid NOT NULL,
+    account_id integer NOT NULL,
+    listing character varying(7) NOT NULL,
+    name text NOT NULL,
+    filter jsonb NOT NULL,
+    is_default boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT saved_filters_listing_check CHECK (((listing)::text = ANY ((ARRAY['builds'::character varying, 'records'::character varying])::text[]))),
+    CONSTRAINT saved_filters_name_length CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 80)))
+);
+
+
+--
+-- Name: TABLE saved_filters; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.saved_filters IS 'A named filter an account keeps for the builds or records listing.';
+
+
+--
+-- Name: COLUMN saved_filters.is_default; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.saved_filters.is_default IS 'Whether the website''s link to the listing opens this filter.';
+
+
+--
 -- Name: schematic_files; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -9635,6 +9676,22 @@ ALTER TABLE ONLY public.runtime_settings
 
 
 --
+-- Name: saved_filters saved_filters_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saved_filters
+    ADD CONSTRAINT saved_filters_name_key UNIQUE (account_id, listing, name);
+
+
+--
+-- Name: saved_filters saved_filters_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saved_filters
+    ADD CONSTRAINT saved_filters_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: schematic_files schematic_files_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -11258,6 +11315,13 @@ CREATE INDEX record_timeline_publications_title_time_idx ON public.record_timeli
 --
 
 CREATE INDEX record_timeline_published_outcomes_outcome_idx ON public.record_timeline_published_outcomes USING btree (outcome_id);
+
+
+--
+-- Name: saved_filters_default_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX saved_filters_default_key ON public.saved_filters USING btree (account_id, listing) WHERE is_default;
 
 
 --
@@ -13827,6 +13891,14 @@ ALTER TABLE ONLY public.retained_media_previews
 
 ALTER TABLE ONLY public.runtime_setting_changes
     ADD CONSTRAINT runtime_setting_changes_actor_account_id_fkey FOREIGN KEY (actor_account_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
+
+
+--
+-- Name: saved_filters saved_filters_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saved_filters
+    ADD CONSTRAINT saved_filters_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
 
 
 --

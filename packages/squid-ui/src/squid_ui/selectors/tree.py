@@ -192,6 +192,8 @@ def _build_index(tree: object, *, children: Children) -> TreeIndex:
             placement = node.key if owner in (None, "$") else f"{owner}.{node.key}"
             local_key = node.key
             node = node.component
+        elif isinstance(node, s.ComponentPlacement) and rendered is None:
+            placement = node.placement
         elif isinstance(node, Component) and placement is None:
             local_key = node._composition_key
             placement = local_key if owner in (None, "$") else f"{owner}.{local_key}"
@@ -203,8 +205,7 @@ def _build_index(tree: object, *, children: Children) -> TreeIndex:
             index = len(matches)
             key = local_key if isinstance(local_key, str) else None
             if (
-                rendered is not None
-                and rendered.query_nodes is not None
+                (rendered is None or rendered.query_nodes is not None)
                 and key is not None
                 and owner not in (None, "$")
                 and key.startswith(f"{owner}.")
@@ -226,6 +227,9 @@ def _build_index(tree: object, *, children: Children) -> TreeIndex:
                 edges = ((str(i), value) for i, value in enumerate(nodes))
                 owner = placement
             else:
+                if rendered is None and isinstance(node, s.ComponentPlacement):
+                    # Expansion prefixed the keys below with this placement.
+                    owner = node.placement
                 edges = children(node)
             for edge, child in edges:
                 visit(child, f"{path}/{edge}", index, owner)

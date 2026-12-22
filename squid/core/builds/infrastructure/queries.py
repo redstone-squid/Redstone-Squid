@@ -451,7 +451,7 @@ class PostgresBuildQueries:
         for link in await session.scalars(
             select(BuildLink)
             .options(joinedload(BuildLink.mirror))
-            .where(BuildLink.build_id.in_(found_ids), BuildLink.media_type.in_(("render", "image")))
+            .where(BuildLink.build_id.in_(found_ids), BuildLink.media_type.in_(("render", "image", "video")))
             .order_by(BuildLink.build_id, BuildLink.url)
         ):
             links[link.build_id].append(link)
@@ -511,22 +511,36 @@ class PostgresBuildQueries:
         return replace(page, items=tuple(await self._loader.load_many(session, list(page.items))))
 
     async def list_catalogue_rows(
-        self, *, statuses: frozenset[BuildStatus], selector: PageSelector, page_size: int
+        self,
+        *,
+        statuses: frozenset[BuildStatus],
+        filters: BuildListFilters = EMPTY_BUILD_FILTERS,
+        sort: BuildListSort = BuildListSort.ID,
+        selector: PageSelector,
+        page_size: int,
     ) -> Page[CatalogueBuildRow]:
         """Load the fields used by the title formatter without hydrating a full summary."""
         session = self._active_session()
-        listing = _catalogue_listing().where(Build.submission_status.in_(statuses))
-        page = await _build_order(BuildListSort.ID).page(
-            session, listing, selector, page_size=page_size, total=await self.count(statuses=statuses)
+        listing = await self._listing(select(Build.id), statuses=statuses, submitter_account_id=None, filters=filters)
+        page = await _build_order(sort).page(
+            session,
+            listing,
+            selector,
+            page_size=page_size,
+            total=await self.count(statuses=statuses, filters=filters),
         )
         if not page.items:
-            return page
-        columns = listing.selected_columns.keys()
-        rows = [dict(zip(columns, values, strict=True)) for values in page.items]
-        assignments = await self._catalogue_tags([row["id"] for row in rows], titles_only=True)
+            return replace(page, items=())
+        result = await session.execute(_catalogue_listing().where(Build.id.in_(page.items)))
+        rows = {row["id"]: cast(Mapping[str, Any], row) for row in result.mappings()}
+        assignments = await self._catalogue_tags(list(rows), titles_only=True)
         return replace(
             page,
-            items=tuple(CatalogueBuildRow.from_build(_catalogue_build(row, assignments[row["id"]])) for row in rows),
+            items=tuple(
+                CatalogueBuildRow.from_build(_catalogue_build(rows[id], assignments[id]))
+                for id in page.items
+                if id in rows
+            ),
         )
 
     async def list_summaries(

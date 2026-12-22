@@ -101,7 +101,7 @@ def _primitive_text_offers[RenderTargetT](
             )
         payload = replace(payload, role="note")
     elif isinstance(value, primitive.Code):
-        payload = replace(payload, role="code", language=value.lang)
+        payload = replace(payload, role="code", language=value.lang, colored=tree.has_color(payload.nodes))
     full = RealizationOffer[RenderTargetT, Realization](
         occurrence,
         "native-text",

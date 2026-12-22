@@ -10,7 +10,7 @@ Opaque payloads and scalar resource envelopes never establish dominance.
 
 from collections import Counter
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from heapq import heappop, heappush
 from itertools import count
 
@@ -28,6 +28,7 @@ from squid_ui.planning.composition import (
     BuiltComposition,
     CandidateViolation,
     CapacityExceeded,
+    CertificateScope,
     OccurrenceId,
     PlanningContext,
     SemanticOccurrence,
@@ -41,6 +42,7 @@ from squid_ui.planning.errors import (
     CompositionUnsupportedError,
 )
 from squid_ui.planning.search.offers import AssignmentTask, OfferExplorer, Pending
+from squid_ui.planning.search.page_flow import PageFlow
 from squid_ui.planning.search.partitions import PartitionExplorer, PartitionHintSource, PartitionTask
 from squid_ui.planning.search.text_flow import TextFlow
 
@@ -107,10 +109,14 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             rules if isinstance(rules, TextFlowRules) else None,
         )
         self.text_flow_widths: tuple[int, ...] = ()
+        self.packed: set[int] = set()
+        """Assignments whose one region has been filled page by page."""
         self.generated = 0
         self.initial_evaluations = self.context.work.target_evaluations
         self.exhausted = False
         self.unavoidable_overflow: tuple[CapacityExceeded, ...] = ()
+        self.preferred = False
+        """A layout with every first choice was certified, and no caller constraint can outrank that."""
 
     def run(self) -> CompositionSearchResult[OutputT]:
         tried_flow = False
@@ -119,7 +125,10 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             self._push(AssignmentTask(Pending((self.root,))))
             while self.queue:
                 self.context.work.consume()
-                _, _, turns, _, _, task = heappop(self.queue)
+                order, ranks, turns, _, _, task = heappop(self.queue)
+                if self.preferred and order == 1 and ranks:
+                    # Every task left also gives up some first choice, which outweighs losses, breaks and turns.
+                    break
                 if isinstance(task, AssignmentTask):
                     advanced = self.offers.advance_forced(task)
                     if isinstance(advanced, AssignmentTask):
@@ -145,6 +154,9 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                             if satisfied:
                                 satisfied_turns[task.assignment] = len(ideal.cuts[0]) - 1
                                 continue
+                        if self._pack_pages(task):
+                            satisfied_turns[task.assignment] = -1
+                            continue
                         self._enqueue(self.partitions.refine_oversized(task, oversized))
                     continue
                 if task.expand_only:
@@ -158,6 +170,11 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                     tried_flow = True
                     if self._solve_text_flow(task):
                         break
+                    self._enqueue(self.offers.delivered_probe(task.choices))
+                if rejection is not None and can_split and self._pack_pages(task):
+                    # Every remaining cut of this assignment has more turns or emptier early pages.
+                    satisfied_turns[task.assignment] = -1
+                    continue
                 if rejection is not None and (task.repair or not self.offers.repair_started):
                     self._enqueue(self.offers.repair(task.choices))
                 if satisfied:
@@ -207,6 +224,38 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                     message = "additive text measurements admitted a layout rejected by the target"
                     raise LayoutInvariantError(message)
         return True
+
+    def _pack_pages(self, task: PartitionTask[RenderTargetT, PayloadT]) -> bool:
+        """Fill one region's pages by measuring them, once per assignment.
+
+        Return whether the packing is this assignment's best partition. One that is not proven
+        best is still retained, and ordinary cuts can improve on it.
+        """
+        if (
+            task.assignment in self.packed
+            or len(task.regions) != 1
+            or len(task.regions[0].legal_ends) < 2
+            or self.policy
+            or self.partitions.fixed_cuts
+            or self.context.certificate_scope is CertificateScope.VIEW
+        ):
+            return False
+        contract = task.regions[0].candidate.offer.region
+        assert contract is not None
+        if not contract.chrome.counts_only:
+            return False
+        self.packed.add(task.assignment)
+        # Leave room for ordinary cuts in case no page can hold some unit.
+        try:
+            with self.context.work.allowance(self.context.work.remaining // 2):
+                packing = PageFlow(task, self.certifier, self.context).pack()
+        except LayoutSearchExhaustedError:
+            return False
+        if packing is None:
+            return False
+        self.generated += 1
+        rejection, satisfied = self._certify(replace(task, cuts=(packing.cuts,), probe=False))
+        return rejection is None and satisfied and packing.fewest
 
     def _enqueue(
         self,
@@ -263,6 +312,8 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             self.unavoidable_overflow = self.offers.check_root_bound(certificate.violations)
             return certificate, False
         satisfied = self.frontier.consider(family, task.choices, region_map, certificate)
+        if not (self.selected or self.policy or self.partitions.fixed_cuts):
+            self.preferred |= not any(rank for _, rank in task.choices)
         return None, satisfied
 
     def _result(self) -> CompositionSearchResult[OutputT]:

@@ -21,6 +21,7 @@ from squid_ui.planning.allocation_policy import SearchDiagnostics
 from squid_ui.planning.composition import CertificateScope, OccurrenceId
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost, ResourceIdentity
 from squid_ui.presentation_state import SessionUpdate
+from squid_ui.rules import RuleUse
 from squid_ui.scene import Body, Codec, Scene
 
 if TYPE_CHECKING:
@@ -108,6 +109,21 @@ class PlanReport:
     search: SearchDiagnostics | None = None
     selected_offers: tuple[tuple[OccurrenceId, str], ...] = ()
     """Offer keys in the chosen composition, keyed by occurrence."""
+    rules: tuple[RuleUse, ...] = field(default=(), kw_only=True)
+    """Every node a `ui.styled` rule applied to, including forms that were not chosen.
+
+    Text rules are left out, because their matches depend on the translated text.
+    """
+
+    @property
+    def selected_rules(self) -> tuple[tuple[OccurrenceId, str], ...]:
+        """The rule behind each selected form that a rule offered."""
+        offered = {(use.key, use.choice): use.rule for use in self.rules if use.choice is not None}
+        return tuple(
+            (identity, rule)
+            for identity, key in self.selected_offers
+            if (rule := offered.get((identity.path[-1], key))) is not None
+        )
 
     @property
     def scene_fingerprint(self) -> str:
@@ -195,7 +211,8 @@ class PlanResult[BodyT = Body]:
         if self._select_page is None:
             message = "this result does not support page selection"
             raise ValueError(message)
-        return self._select_page(coordinates)
+        selected = self._select_page(coordinates)
+        return replace(selected, report=replace(selected.report, rules=self.report.rules))
 
 
 def prepare_bindings[BodyT: Body, RenderTargetT, AdapterT](

@@ -3,6 +3,8 @@
 Preferences are ordinal within a choice, then compared worst-first within a
 region and between equally important siblings. Fidelity is a partial order:
 unrelated losses remain incomparable even when one requires fewer page turns.
+Forms already on the delivered display only break ties between layouts that are
+otherwise equally good, so a better layout always replaces them.
 """
 
 from dataclasses import dataclass
@@ -84,6 +86,13 @@ class AllocationQuality:
     break_shortfalls: tuple[int, ...]
     turns: int
     tie: tuple[tuple[tuple[str, ...], str, tuple[int, ...]], ...]
+    changes: int = 0
+    """Occurrences that would change form from the delivered display."""
+
+    @property
+    def tie_order(self) -> tuple[object, ...]:
+        """Order equally good and incomparable layouts: fewest changed forms, then a fixed order."""
+        return self.changes, self.tie
 
 
 def compare_quality(left: AllocationQuality, right: AllocationQuality) -> int | None:

@@ -143,8 +143,12 @@ After validation the worker stores the bytes in PostgreSQL with the source link.
 bytes in database capacity and backup estimates. Failed links keep their original URL and receive
 up to three attempts, ten minutes apart. Removing the link also removes its copy.
 
+It also asks Bilibili's API about each linked Bilibili video, with the same retries. The answer gives
+the video's title, its cover, and the video behind a `b23.tv` short link. A rate limit pauses these
+lookups for at least an hour.
+
 The same worker backfills 80 × 80 and medium WebP previews for approved builds' linked images,
-renders, and uploads. It uses the saved mirror when available, and a video's thumbnail rather than
+renders, video covers, and uploads. It uses the saved mirror when available, and a video's thumbnail rather than
 the video. Public build previews include the preview URLs once they are ready; a build with only
 videos is previewed by a video's still from then on. The endpoints check build and link visibility
 and permit caching for five minutes.

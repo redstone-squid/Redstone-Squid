@@ -4,13 +4,13 @@
   import SquareTerminal from "@lucide/svelte/icons/square-terminal";
   import type { CliDeviceResponse, PlayerGrantResponse } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
-  import Code from "@/ui/content/Code.svelte";
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
+  import CopyField from "@/ui/patterns/CopyField.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import ConfirmAction from "./ConfirmAction.svelte";
 
@@ -52,7 +52,14 @@
         {#snippet actions()}
           <Layout pattern="stack" gap="xs" align="center">
             <span class="text-sm text-fg-muted">{m.settingsCliEmptyHint()}</span>
-            <Code>{LOGIN_COMMAND}</Code>
+            <CopyField
+              value={LOGIN_COMMAND}
+              copyLabels={{
+                label: m.settingsCopy(),
+                copied: m.settingsCopied(),
+                failed: m.settingsCopyFailed(),
+              }}
+            />
           </Layout>
         {/snippet}
       </EmptyState>

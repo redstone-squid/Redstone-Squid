@@ -433,7 +433,13 @@ class BuildQueries(Protocol):
     ) -> Page[PublicBuildSummary]: ...
 
     async def list_catalogue_rows(
-        self, *, statuses: frozenset[BuildStatus], selector: PageSelector, page_size: int
+        self,
+        *,
+        statuses: frozenset[BuildStatus],
+        filters: BuildListFilters,
+        sort: BuildListSort,
+        selector: PageSelector,
+        page_size: int,
     ) -> Page[CatalogueBuildRow]: ...
 
     async def count(
@@ -683,14 +689,16 @@ class BuildQueryService:
         self,
         *,
         statuses: frozenset[BuildStatus],
+        filters: BuildListFilters = EMPTY_BUILD_FILTERS,
+        sort: BuildListSort = BuildListSort.ID,
         selector: PageSelector = FIRST_PAGE,
         page_size: int = 20,
     ) -> Page[CatalogueBuildRow]:
-        """List names, dimensions and record holding by descending build ID."""
+        """List names, dimensions and record holding of the builds `list_summaries` would list."""
         await self._require_listing(statuses, None)
         async with self._uow_factory() as uow:
             page = await uow.build_queries.list_catalogue_rows(
-                statuses=statuses, selector=selector, page_size=page_size
+                statuses=statuses, filters=filters, sort=sort, selector=selector, page_size=page_size
             )
             holders = await uow.record_queries.record_holders([row.id for row in page.items])
         return replace(page, items=tuple(replace(row, holds_record=row.id in holders) for row in page.items))

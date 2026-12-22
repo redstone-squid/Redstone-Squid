@@ -2,13 +2,17 @@
 
 from dataclasses import dataclass, replace
 from itertools import accumulate
+from typing import Any
 
+from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import Alternatives, TextPresentation
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.composition.constraints import constrain_offers
 from squid_ui.ext.discord.planning.composition.projection import (
+    ANSI_FENCE_CHARS,
+    ansi_offsets,
     discord_rows,
     discord_text,
 )
@@ -28,6 +32,7 @@ from squid_ui.ext.discord.primitives import nodes as primitive
 from squid_ui.interactions.ownership import Uncontrolled
 from squid_ui.planning.composition import (
     CandidateComposition,
+    CapacityExceeded,
     Evaluation,
     OfferDiscovery,
     PageWeights,
@@ -55,6 +60,30 @@ from squid_ui.planning.realizations import (
 from squid_ui.planning.resources import ResourceCost
 from squid_ui.planning.semantic_index import StructuralGroup
 from squid_ui.target_types import Axis
+
+
+def _unpaged_ceiling(occurrence: SemanticOccurrence[Any]) -> int | None:
+    """The character budget this text must meet as a whole, or None if a pager might split it."""
+    ceiling: int | None = None
+    for ancestor in occurrence.ancestors():
+        match ancestor:
+            case adaptations.Paged() | sem.Paginated():
+                return None
+            case adaptations.Budgeted(characters=adaptations.CharacterBudget() as characters):
+                ceiling = characters.ceiling if ceiling is None else min(ceiling, characters.ceiling)
+            case (
+                adaptations.Wrapper()
+                | sem.Document()
+                | sem.Group()
+                | sem.Stack()
+                | sem.Section()
+                | sem.Article()
+                | sem.Aside()
+            ):
+                pass
+            case _:
+                return None
+    return ceiling
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,7 +196,22 @@ class V2CompositionRules[RenderTargetT]:
         )
 
         checked = OfferDiscovery.of(constrain_offers(offers, context, self.limits.components, v2=self.limits))
-        return replace(checked, offers=tuple(self._bound_offer(offer, context) for offer in checked.offers))
+        bounded = tuple(self._bound_offer(offer, context) for offer in checked.offers)
+        if (ceiling := _unpaged_ceiling(occurrence)) is not None:
+            bounded = tuple(self._reject_over_budget(offer, ceiling, context) for offer in bounded)
+        return replace(checked, offers=bounded)
+
+    def _reject_over_budget(
+        self, offer: RealizationOffer[RenderTargetT, Realization], ceiling: int, context: PlanningContext
+    ) -> RealizationOffer[RenderTargetT, Realization]:
+        """Rule out text that breaks its own budget, before the search divides other pages to fit it."""
+        if type(offer.payload) is not TextRealization or offer.region is not None:
+            return offer
+        used = len(discord_text(offer.payload, context.escape_text))
+        if used <= ceiling:
+            return offer
+        violation = CapacityExceeded(offer.occurrence.identity, Axis.DISPLAY_TEXT, used, ceiling)
+        return replace(offer, rejections=(*offer.rejections, violation))
 
     def _bound_offer(
         self, offer: RealizationOffer[RenderTargetT, Realization], context: PlanningContext
@@ -226,6 +270,10 @@ class V2CompositionRules[RenderTargetT]:
             case TextRealization() as payload:
                 rendered = discord_text(payload, context.escape_text)
                 count = int(bool(rendered))
+                if payload.colored and offer.region is not None and (plain := offer.region.weights) is not None:
+                    prefix = ansi_offsets(payload.nodes, plain.prefix)
+                    weights = PageWeights(Axis.DISPLAY_TEXT, prefix, ANSI_FENCE_CHARS)
+                    offer = replace(offer, region=replace(offer.region, weights=weights))
                 if payload.role == "code" and offer.region is None:
                     # Outside a region the full block is unavoidable. The search
                     # stops accumulating these bounds at any enclosing pager.

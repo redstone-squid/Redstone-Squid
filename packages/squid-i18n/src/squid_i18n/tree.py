@@ -130,6 +130,9 @@ def _parse(parts: tuple[str | Node, ...]) -> tuple[Node, ...]:
     return nodes
 
 
+_LINE_BLOCKS = frozenset({"paragraph", "heading", "list_item"})
+
+
 def plain(node: Node) -> str:
     if node.kind in {"softbreak", "hardbreak"}:
         return "\n"
@@ -140,7 +143,97 @@ def plain(node: Node) -> str:
     if node.kind == "command":
         return f"/{node.content}"
     content = "".join(plain(child) for child in node.children) if node.children else node.content
-    return content + "\n" if node.kind in {"paragraph", "heading", "list_item"} else content
+    return content + "\n" if node.kind in _LINE_BLOCKS else content
+
+
+@dataclass(frozen=True, slots=True)
+class CodeStyle:
+    """The formatting a code block can show."""
+
+    color: str | None = None
+    background: str | None = None
+    strong: bool = False
+    underline: bool = False
+
+
+def has_color(nodes: Sequence[Node]) -> bool:
+    return any(node.kind == "colored" or has_color(node.children) for node in nodes)
+
+
+def code_runs(nodes: Sequence[Node]) -> list[tuple[str, CodeStyle]]:
+    """Split a code block's plain text wherever its style changes. Inner colours win."""
+    runs: list[tuple[str, CodeStyle]] = []
+
+    def add(text: str, style: CodeStyle) -> None:
+        if runs and runs[-1][1] == style:
+            runs[-1] = runs[-1][0] + text, style
+        elif text:
+            runs.append((text, style))
+
+    def visit(node: Node, style: CodeStyle) -> None:
+        if not has_color((node,)) and node.kind not in {"sequence", "strong", "u"}:
+            add(plain(node), style)
+            return
+        match node.kind:
+            case "colored":
+                chosen = dict(node.attrs)
+                style = replace(
+                    style,
+                    color=chosen.get("color", style.color),
+                    background=chosen.get("background", style.background),
+                )
+            case "strong":
+                style = replace(style, strong=True)
+            case "u":
+                style = replace(style, underline=True)
+        for child in node.children:
+            visit(child, style)
+        if node.kind in _LINE_BLOCKS:
+            add("\n", style)
+
+    for node in nodes:
+        visit(node, CodeStyle())
+    return runs
+
+
+# Nodes whose text is a name, address or source rather than prose.
+_OPAQUE = frozenset({"code_inline", "code_block", "fence", "link", "image"})
+
+
+def restyle(nodes: Sequence[Node], pattern: re.Pattern[str], style: Node) -> tuple[Node, ...]:
+    """Wrap each match in prose with a copy of ``style``, leaving code and links alone.
+
+    Adjacent literal nodes are searched as one string, so a match can span a captured
+    value. A match cannot cross a line break or the edge of existing formatting.
+    """
+    result: list[Node] = []
+    run: list[str] = []
+
+    def flush() -> None:
+        content = "".join(run)
+        run.clear()
+        end = 0
+        for match in pattern.finditer(content):
+            if match[0]:
+                result.extend((literal(content[end : match.start()]), replace(style, children=(literal(match[0]),))))
+                end = match.end()
+        if end < len(content):
+            result.append(literal(content[end:]))
+
+    def visit(items: Sequence[Node]) -> None:
+        for node in items:
+            if node.kind == "sequence":
+                visit(node.children)
+            elif node.kind == "text":
+                run.append(node.content)
+            else:
+                flush()
+                keep = node.kind in _OPAQUE or node.kind == style.kind or not node.children
+                result.append(node if keep else replace(node, children=restyle(node.children, pattern, style)))
+
+    visit(nodes)
+    flush()
+    return tuple(node for node in result if node.kind != "text" or node.content)
 
 
 def valid_link(destination: str) -> bool:
@@ -150,10 +243,13 @@ def valid_link(destination: str) -> bool:
 def _destination_nodes(nodes: Sequence[Node], discord: bool, escape: Callable[[str], str] | None) -> tuple[Node, ...]:
     result: list[Node] = []
     for node in nodes:
+        if discord and node.kind == "colored":
+            msg = "Discord can only show colored text inside a code block"
+            raise ValueError(msg)
         if not discord and node.kind == "u":
             # CommonMark has no underline. Emphasis keeps it visible, even inside bold.
             node = replace(node, kind="em", tag="em", markup="*")
-        elif not discord and node.kind in {"subtext", "spoiler"}:
+        elif not discord and node.kind in {"subtext", "spoiler", "colored"}:
             node = Node("sequence", children=node.children)
         if node.kind == "image":
             # mdformat's image renderer drops code spans and hard breaks,

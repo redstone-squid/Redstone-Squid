@@ -41,6 +41,15 @@ export const favouritesRoute = defineRoute("/me/favourites", {
   removed: integer,
 });
 
+/** The visitor's saved filters for the builds and records listings. */
+export const savedFiltersRoute = defineRoute("/me/filters");
+
+/** The form that names and saves the filters of the listing at `from`. */
+export const newSavedFilterRoute = defineRoute("/me/filters/new", { from: text });
+
+/** One saved filter's settings. The bot links to `/me/filters/:id/open`, which lists its results. */
+export const savedFilterRoute = defineDynamicRoute("/me/filters/:id");
+
 /** A collection. `edit=1` shows its owner the editing controls. */
 export const collectionRoute = defineDynamicRoute("/collections/:id", {
   edit: oneOf(["1"]),

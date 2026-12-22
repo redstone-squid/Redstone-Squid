@@ -50,6 +50,22 @@ hr { inline-size: 100%; margin: 0; border: 0; border-block-start: 1px solid Gray
 img { max-inline-size: 100%; block-size: auto; vertical-align: middle }
 figure > img, details > img { display: block }
 pre { overflow: auto }
+.squid-bg-dark-blue { background: #002b36; color: white }
+.squid-bg-orange { background: #cb4b16; color: white }
+.squid-bg-marble-blue { background: #586e75; color: white }
+.squid-bg-turquoise { background: #657b83; color: white }
+.squid-bg-gray { background: #839496; color: black }
+.squid-bg-indigo { background: #6c71c4; color: white }
+.squid-bg-light-gray { background: #93a1a1; color: black }
+.squid-bg-white { background: #fdf6e3; color: black }
+.squid-text-gray { color: light-dark(#5c636a, #9aa1a9) }
+.squid-text-red { color: light-dark(#b3261e, #ff8a80) }
+.squid-text-green { color: light-dark(#2e6b12, #9ccc65) }
+.squid-text-yellow { color: light-dark(#7a5900, #e6c04a) }
+.squid-text-blue { color: light-dark(#1a5fa8, #7cb8f2) }
+.squid-text-pink { color: light-dark(#a8246b, #f48fc0) }
+.squid-text-cyan { color: light-dark(#0f6b66, #5fd0c7) }
+.squid-text-white { color: light-dark(CanvasText, white) }
 table { inline-size: 100%; border-collapse: collapse }
 th, td { padding: .5rem; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); text-align: start }
 .squid-form { max-inline-size: 36rem }

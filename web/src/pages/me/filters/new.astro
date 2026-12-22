@@ -1,0 +1,21 @@
+---
+import SavedFilterForm from "@/features/catalogue/SavedFilterForm.svelte";
+import { readListing } from "@/features/catalogue/saved-filters";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { loadNewSavedFilter } from "@/server/saved-filters";
+
+const page = await loadNewSavedFilter(Astro, readListing);
+if (page instanceof Response) return page;
+if (page.failure) Astro.response.status = page.failure.status;
+---
+
+<CatalogueLayout title={m.savedFiltersNew()} noindex>
+  <SavedFilterForm
+    listing={page.listing}
+    name={page.name}
+    isDefault={page.isDefault}
+    back={page.back}
+    failure={page.failure?.message ?? null}
+  />
+</CatalogueLayout>

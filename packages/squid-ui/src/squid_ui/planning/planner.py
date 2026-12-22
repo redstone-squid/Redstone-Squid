@@ -62,6 +62,7 @@ from squid_ui.planning.result import (
     PlanSeverity,
     prepare_bindings,
 )
+from squid_ui.planning.rules import lower_rules
 from squid_ui.planning.search.coordinator import search_composition
 from squid_ui.planning.semantic_index import UnsupportedSemanticError, semantic_graph
 from squid_ui.planning.target import PlanningTarget
@@ -150,7 +151,8 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
         if exact is not None:
             return exact
     authored_kind = PreparationKind.of(rendered) if cache is not None or snapshot is not None else None
-    document, rules, options = _prepare(rendered, request)
+    authored, uses = lower_rules(Document.of(rendered), request.localization)
+    document, rules, options = prepare_request(authored, request)
     # A dialect can introduce or remove live nodes while preparing the document.
     kind = authored_kind if authored_kind is not None and document is rendered else PreparationKind.of(document)
     if kind is not PreparationKind.STATIC or (
@@ -171,6 +173,8 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
             cache if reuse and options.automatic else None,
             contextual=kind is PreparationKind.CONTEXTUAL,
         ).plan()
+    if uses:
+        result = replace(result, report=replace(result.report, rules=uses))
     if snapshot is not None:
         snapshot.stage(rendered, request.exact_key(), request.presentation, result)
     return result
@@ -179,8 +183,8 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
 _logger = logging.getLogger(__name__)
 
 
-def _prepare[RenderTargetT, AdapterT, BodyT: scene.Body](
-    rendered: DocumentLike[RenderTargetT], request: PlanRequest[BodyT, RenderTargetT, AdapterT]
+def prepare_request[RenderTargetT, AdapterT, BodyT: scene.Body](
+    document: Document[RenderTargetT], request: PlanRequest[BodyT, RenderTargetT, AdapterT]
 ) -> tuple[Document[RenderTargetT], TargetRules[RenderTargetT, Any, Any, BodyT, Any], CompositionOptions]:
     """Resolve the rules and options for a request.
 
@@ -189,7 +193,6 @@ def _prepare[RenderTargetT, AdapterT, BodyT: scene.Body](
     fixed choices see the document as written. A default request derives its search
     allowance from the prepared input.
     """
-    document = Document.of(rendered)
     composition = request.composition
     if isinstance(composition, FixedComposition):
         return document, composition.rules, CompositionOptions(composition.selections, work_limit=request.search_budget)
@@ -223,7 +226,7 @@ def _prepare[RenderTargetT, AdapterT, BodyT: scene.Body](
     return document, effective.dialect.rules(document, effective.limits), options
 
 
-def _context[BodyT: scene.Body, RenderTargetT, AdapterT](
+def planning_context[BodyT: scene.Body, RenderTargetT, AdapterT](
     request: PlanRequest[BodyT, RenderTargetT, AdapterT],
     options: CompositionOptions,
     work: WorkBudget,
@@ -339,7 +342,7 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
 ) -> PlanResult[BodyT]:
     automatic = options.automatic
     selections = options.selections
-    context = _context(request, options, work, document.assets)
+    context = planning_context(request, options, work, document.assets)
     if not automatic and (document.assets or request.positions or request.nav is not None):
         violation = UnsupportedCapability(
             OccurrenceId(("root",)),

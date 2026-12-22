@@ -43,8 +43,10 @@ from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.planning.planner import plan_request
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanResult
+from squid_ui.planning.rules import lower_rules
 from squid_ui.presentation_state import (
     ActivePagers,
+    FormsUpdate,
     RegionAllocation,
     RegionLayoutState,
     RegionLayoutUpdate,
@@ -137,6 +139,8 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
         request: PlanRequest[BodyT, RenderTargetT, AdapterT],
         cache: PartitionHintCache | None,
     ) -> None:
+        # Selectors may look beyond one message, so rules apply before the document is cut.
+        document, self.rules = lower_rules(document, request.localization)
         self.document = document
         self.request = request
         self.cache = cache
@@ -355,17 +359,20 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
                     case RegionLayoutUpdate(state=state):
                         fingerprints.append(state.fingerprint)
                         allocations.extend(state.allocations)
-                    case RetainedCompositionUpdate():
+                    case RetainedCompositionUpdate() | FormsUpdate():
                         pass
                     case _:
                         kept.append(update)
-            messages.append(replace(message, session_updates=tuple(kept)))
+            report = replace(message.report, rules=self.rules) if self.rules else message.report
+            messages.append(replace(message, report=report, session_updates=tuple(kept)))
         shared: list[SessionUpdate] = [ActivePagers(frozenset(pagers))]
         if fingerprints:
             shared.append(RegionLayoutUpdate(RegionLayoutState("+".join(fingerprints), tuple(allocations))))
         # One session retains one allocation for page turns, and it would match only one
         # of these messages. Retain none, so each message is searched again on a turn.
-        shared.append(RetainedCompositionUpdate(None))
+        # Forms are forgotten too: each message numbers its unkeyed content from zero,
+        # so their identities would collide.
+        shared.extend((RetainedCompositionUpdate(None), FormsUpdate({})))
         return MessageSpread(
             tuple(messages),
             tuple(self.anchor(cut) for cut in cuts),
