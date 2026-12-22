@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import ClassVar, Literal, override
 
 from pydantic import ConfigDict, StrictBool, TypeAdapter
@@ -10,7 +10,7 @@ from pydantic import ValidationError as SchemaError
 
 from squid.core.builds.domain.compatibility import BuildEditions, CompatibilityChoice
 from squid.core.errors import JSONValue
-from squid.core.versions.domain import Edition, MinecraftVersion, ReleaseCatalogue
+from squid.core.versions.domain import Edition, MinecraftVersion, ReleaseCatalogue, ReleaseRange
 from squid.core.versions.errors import InvalidVersionError
 
 
@@ -75,16 +75,29 @@ class EditionClaims:
             ),
         )
 
+    @classmethod
+    def parse(cls, edition: Edition, text: str, catalogue: ReleaseCatalogue) -> EditionClaims:
+        """Read comma-separated releases and ranges, such as "1.16-1.20.4, 1.21+"."""
+        releases = {str(release): release for release in catalogue}
+        claims: list[ReleaseClaim] = []
+        for part in filter(None, map(str.strip, text.split(","))):
+            claim = _legacy_claim(edition, part, releases)
+            if claim is None:
+                msg = f'"{part}" is not a known {edition} version or range.'
+                raise InvalidVersionError(msg)
+            claims.append(claim)
+        return cls(edition, tuple(claims))
+
     @property
     def span(self) -> tuple[str | None, str | None] | None:
         """The release the build works from and the one it stops working in, each None when unstated.
 
-        None when the claims say more than that, such as two separate ranges. A range's end is not
-        a failure: later releases are assumed to work.
+        None when the claims say something else, such as a range with an end or two separate ranges.
         """
         works = [claim.first for claim in self.claims if not claim.exclude]
         breaks = [claim.first for claim in self.claims if claim.exclude]
-        if len(works) > 1 or len(breaks) > len(works):
+        closed = any(claim.kind == "between" and not claim.exclude for claim in self.claims)
+        if closed or len(works) > 1 or len(breaks) > len(works):
             return None
         return next(iter(works), None), next(iter(breaks), None)
 
@@ -179,6 +192,53 @@ class BuildCompatibility:
             if working[series]:
                 names.append(name)
         return names
+
+    def stated_ranges(
+        self, catalogue: ReleaseCatalogue, working: Iterable[str], *, works: Iterable[str] = ()
+    ) -> tuple[ReleaseRange, ...]:
+        """Return the `working` releases as their author wrote them, so "1.16 - 1.20.4" keeps its end.
+
+        Releases after a closed range count as working, but only by assumption, so they are left out
+        until another claim or a result in `works` covers them. A single release is open-ended when
+        nothing later is claimed, and otherwise stands for itself.
+        """
+        working, reported = set(working), set(works)
+        declared = self.resolve(catalogue)
+        open_ended = {
+            f"{entry.edition} {claim.first}"
+            for entry in self.editions
+            for claim in entry.claims
+            if claim.kind == "exact" and not claim.exclude
+        }
+        releases = {str(release): release for release in catalogue}
+        onward = {
+            name
+            for entry in self.editions
+            for claim in entry.claims
+            if claim.kind == "from" and not claim.exclude
+            for name in claim.select(entry.edition, releases)
+        }
+        last = {
+            (release.edition, release.release_kind): str(release) for release in catalogue if str(release) in declared
+        }
+        closed: dict[tuple[str, str], bool] = {}
+        stated: list[str] = []
+        for release in catalogue:
+            series, name = (release.edition, release.release_kind), str(release)
+            if name in declared:
+                closed[series] = name not in onward and not (name == last[series] and name in open_ended)
+            elif name in reported:
+                closed[series] = False
+            elif closed.get(series, False):
+                continue
+            if name in working:
+                stated.append(name)
+        return tuple(
+            replace(span, through_newest=False)
+            if closed.get((span.last.edition, span.last.release_kind), False)
+            else span
+            for span in catalogue.ranges(stated)
+        )
 
     @classmethod
     def from_legacy(

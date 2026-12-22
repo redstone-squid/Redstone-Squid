@@ -1,14 +1,13 @@
 """Minecraft version answers for Discord builds and drafts."""
 
-from collections.abc import Mapping
-from dataclasses import replace
+from collections.abc import Callable, Mapping, Sequence
 from functools import partial
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import squid_ui as ui
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.i18n import tr
-from squid.core.versions.domain import Edition, MinecraftVersion
+from squid.core.versions.domain import Edition, MinecraftVersion, ReleaseCatalogue
 from squid.core.versions.errors import InvalidVersionError
 from squid_ui.content.text import md
 from squid_ui.ext.discord import PressEvent, Request, ScreenNode
@@ -46,25 +45,20 @@ class CompatibilityEditor:
         for entry in editions:
             edition = entry.edition
             nodes.append(ui.paragraph(md(t"{entry!s}")).truncate())
-            if entry.span is not None:
-                nodes.append(
-                    ui.action_row(
-                        ui.action(
-                            tr(t"build-edit-change-version = Change {edition} version"),
-                            partial(self._change, entry),
-                            key=f"change_{entry.edition}",
-                        )
-                    )
-                )
+            ranges = ui.action(
+                tr(t"build-edit-ranges = Edit {edition} ranges"),
+                partial(self._change_ranges, entry),
+                key=f"ranges_{edition}",
+            )
+            if entry.span is None:
+                nodes.append(ui.action_row(ranges))
             else:
-                nodes.append(
-                    ui.choices(
-                        *(ui.choice(str(claim)[:100], key=str(index)) for index, claim in enumerate(entry.claims)),
-                        placeholder=tr(t"build-edit-remove-range = Remove a version…"),
-                        key=f"remove_{entry.edition}",
-                        on_change=partial(self._remove, entry),
-                    ).windowed()
+                change = ui.action(
+                    tr(t"build-edit-change-version = Change {edition} version"),
+                    partial(self._change, entry, entry.span),
+                    key=f"change_{edition}",
                 )
+                nodes.append(ui.action_row(change, ranges))
         return nodes
 
     async def _select_editions(self, event: ui.ChoiceEvent) -> None:
@@ -72,31 +66,71 @@ class CompatibilityEditor:
         entries = tuple(current.get(name, EditionClaims(name)) for name in cast(tuple[Edition, ...], event.selected))
         await self.workspace.save_values(event.transaction, {"compatibility": BuildCompatibility(entries).to_json()})
 
-    async def _remove(self, entry: EditionClaims, event: ui.ChoiceEvent) -> None:
-        index = int(event.selected[0])
-        changed = replace(entry, claims=entry.claims[:index] + entry.claims[index + 1 :])
-        await self.workspace.save_values(
-            event.transaction, {"compatibility": self.declaration.with_edition(changed).to_json()}
+    async def _change(self, entry: EditionClaims, span: tuple[str | None, str | None], event: PressEvent) -> None:
+        works, breaks = span
+        await self._present(
+            entry,
+            event,
+            (
+                ui.forms.TextField(
+                    key="works",
+                    label=tr(t"build-edit-works-from = Works from"),
+                    description=tr(t"build-edit-works-from-help = Leave blank for the newest version at submission."),
+                    default=works,
+                    maximum=80,
+                    required=False,
+                ),
+                ui.forms.TextField(
+                    key="breaks",
+                    label=tr(t"build-edit-breaks-in = Stops working in"),
+                    default=breaks,
+                    maximum=80,
+                    required=False,
+                ),
+            ),
+            lambda values: EditionClaims.of_span(entry.edition, values["works"] or None, values["breaks"] or None),
         )
 
-    async def _change(self, entry: EditionClaims, event: PressEvent) -> None:
+    async def _change_ranges(self, entry: EditionClaims, event: PressEvent) -> None:
+        await self._present(
+            entry,
+            event,
+            (
+                ui.forms.TextField(
+                    key="ranges",
+                    label=tr(t"build-edit-ranges-label = Versions it works in"),
+                    description=tr(t"build-edit-ranges-help = For example 1.16-1.20.4, 1.21+"),
+                    default=", ".join(map(str, entry.claims)) or None,
+                    maximum=1000,
+                ),
+            ),
+            lambda values: EditionClaims.parse(entry.edition, values["ranges"], self._releases),
+        )
+
+    @property
+    def _releases(self) -> ReleaseCatalogue:
+        options = self.workspace.option_sets.get("approved_source_versions", ())
+        return ReleaseCatalogue(MinecraftVersion.parse(option.value) for option in options)
+
+    async def _present(
+        self,
+        entry: EditionClaims,
+        event: PressEvent,
+        fields: Sequence[ui.forms.TextField[Any]],
+        read: Callable[[Mapping[str, str]], EditionClaims],
+    ) -> None:
+        """Ask for one edition's versions, and save the claims `read` makes of the trimmed text."""
         declaration = self.declaration
         revision = self.workspace.revision
-        releases = [
-            MinecraftVersion.parse(option.value)
-            for option in self.workspace.option_sets.get("approved_source_versions", ())
-        ]
-        span = entry.span
-        assert span is not None
-        works, breaks = span
 
         def updated(values: Mapping[str, object]) -> BuildCompatibility:
-            first, last = (str(values.get(key) or "").strip() or None for key in ("works", "breaks"))
-            return declaration.with_edition(EditionClaims.of_span(entry.edition, first, last))
+            return declaration.with_edition(
+                read({field.key: str(values.get(field.key) or "").strip() for field in fields})
+            )
 
         def validate(values: Mapping[str, object]) -> tuple[ui.forms.FormError, ...]:
             try:
-                updated(values).resolve(releases)
+                updated(values).resolve(self._releases)
             except InvalidVersionError as error:
                 return (ui.forms.FormError(str(error)),)
             return ()
@@ -107,29 +141,7 @@ class CompatibilityEditor:
             )
 
         await event.present_form(
-            ui.forms.FormSpec[Request](
-                entry.edition,
-                (
-                    ui.forms.TextField(
-                        key="works",
-                        label=tr(t"build-edit-works-from = Works from"),
-                        description=tr(
-                            t"build-edit-works-from-help = Leave blank for the newest version at submission."
-                        ),
-                        default=works,
-                        maximum=80,
-                        required=False,
-                    ),
-                    ui.forms.TextField(
-                        key="breaks",
-                        label=tr(t"build-edit-breaks-in = Stops working in"),
-                        default=breaks,
-                        maximum=80,
-                        required=False,
-                    ),
-                ),
-                validator=validate,
-            ),
-            key=f"change_version_{entry.edition}",
+            ui.forms.FormSpec[Request](entry.edition, tuple(fields), validator=validate),
+            key=f"versions_{entry.edition}_{fields[0].key}",
             on_submit=submit,
         )

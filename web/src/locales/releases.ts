@@ -7,7 +7,7 @@ export function claimLabel(claim: ReleaseClaim): string {
   const { first } = claim;
   let range = first;
   if (claim.kind === "from") range = m.buildReleasesOnward({ first });
-  if (claim.kind === "between" && claim.last != null)
+  if (claim.kind === "between" && claim.last != null && claim.last !== first)
     range = m.buildReleaseRange({ first, last: claim.last });
   return claim.exclude ? m.draftCompatibilityExcept({ range }) : range;
 }
@@ -17,12 +17,12 @@ export const compatibilityEdition = (edition: EditionClaims["edition"]) =>
 
 /**
  * The release a build works from and the one it stops working in. Undefined when the claims say
- * more than that, such as two separate ranges. A range's end is not a failure: later releases
- * are assumed to work.
+ * something else, such as a range with an end or two separate ranges.
  */
 export function claimSpan(claims: ReleaseClaim[]): { works?: string; breaks?: string } | undefined {
   const [breaks, works] = partition(claims, (claim) => claim.exclude === true);
-  if (works.length > 1 || breaks.length > works.length) return undefined;
+  if (works[0]?.kind === "between" || works.length > 1 || breaks.length > works.length)
+    return undefined;
   return { works: works[0]?.first, breaks: breaks[0]?.first };
 }
 

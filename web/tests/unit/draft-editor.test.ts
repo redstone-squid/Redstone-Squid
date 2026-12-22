@@ -189,6 +189,36 @@ describe("DraftEditor", () => {
     );
   });
 
+  it("saves separate version ranges", async () => {
+    const sent = acceptChanges(scenarios.edit.draft);
+    render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.edit });
+    await userEvent.click(screen.getByRole("button", { name: "Enter ranges" }));
+    const end = screen.getByRole("combobox", { name: "To" });
+    await userEvent.clear(end);
+    await userEvent.type(end, "1.20.6");
+    await userEvent.click(await screen.findByText("1.20.6", { selector: "span" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add another range" }));
+    await userEvent.type(given(screen.getAllByRole("combobox", { name: "From" })[1]), "1.21.4");
+    await userEvent.click(await screen.findByText("1.21.4", { selector: "span" }));
+    await vi.waitFor(() =>
+      expect(sent.flatMap((change) => change.operations)).toContainEqual(
+        expect.objectContaining({
+          value: {
+            editions: [
+              {
+                edition: "Java",
+                claims: [
+                  { kind: "between", first: "1.20.6", last: "1.20.6" },
+                  { kind: "from", first: "1.21.4" },
+                ],
+              },
+            ],
+          },
+        }),
+      ),
+    );
+  });
+
   it("removes only incompatible tags when correcting an edition", async () => {
     const scenario = scenarios.edit;
     const tagSection = given(

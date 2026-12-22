@@ -12,6 +12,7 @@ const claim = z.object({
 const declaration = z.object({
   editions: z.array(z.object({ edition: z.enum(editions), claims: z.array(claim) })),
 });
+export type ReleaseClaim = z.infer<typeof claim>;
 export type EditionClaims = z.infer<typeof declaration>["editions"][number];
 
 export function readCompatibility(value: unknown): EditionClaims[] {

@@ -57,6 +57,7 @@ from squid.core.builds.domain import (
     RestrictionTypeLiteral,
     UnresolvedTags,
 )
+from squid.core.builds.domain.compatibility import VersionCompatibility
 from squid.core.builds.domain.credits import NO_ONE_KINDS
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.tags import normalize_tag_name
@@ -165,7 +166,7 @@ def _public_summary_from_selected_row(
     *,
     retained_preview: PublicBuildPreview | None = None,
     credits: Sequence[Credit],
-    versions: Sequence[str],
+    evidence: Sequence[VersionCompatibility],
     catalogue: ReleaseCatalogue,
     links: Sequence[BuildLink],
     assignments: Sequence[TagAssignment],
@@ -173,7 +174,7 @@ def _public_summary_from_selected_row(
     """Map only the columns selected by the public-summary read model."""
     fields: dict[str, Any] = {
         "revision": row["revision"],
-        "versions": list(versions),
+        "versions": [item.version for item in evidence],
         "release_declaration": row["release_declaration"],
         "version_spec": row["version_spec"],
         "timing_convention": row["timing_convention"],
@@ -197,6 +198,7 @@ def _public_summary_from_selected_row(
     build = _catalogue_build(row, assignments, **fields)
     build.retained_preview = retained_preview
     build.release_catalogue = catalogue
+    build.compatibility_evidence = tuple(evidence)
     try:
         return PublicBuildSummary.from_build(build, include_broader_tags=True)
     except InvalidBuildError as exc:
@@ -429,12 +431,13 @@ class PostgresBuildQueries:
 
         credits, creator_accounts = await BuildLoader.load_credits(session, found_ids)
 
-        versions: dict[int, list[str]] = defaultdict(list)
-        for build_id, edition, label in await session.execute(
+        evidence: dict[int, list[VersionCompatibility]] = defaultdict(list)
+        for build_id, edition, label, origin in await session.execute(
             select(
                 BuildCompatibleVersion.build_id,
                 Version.edition,
                 Version.label,
+                BuildCompatibleVersion.origin,
             )
             .join(Version, Version.id == BuildCompatibleVersion.version_id)
             .where(BuildCompatibleVersion.build_id.in_(found_ids))
@@ -445,7 +448,7 @@ class PostgresBuildQueries:
                 Version.sort_order,
             )
         ):
-            versions[build_id].append(f"{edition} {label}")
+            evidence[build_id].append(VersionCompatibility(f"{edition} {label}", origin))
 
         links: dict[int, list[BuildLink]] = defaultdict(list)
         for link in await session.scalars(
@@ -468,7 +471,7 @@ class PostgresBuildQueries:
                     cast(Mapping[str, Any], row),
                     retained_preview=previews.get(row["id"]),
                     credits=credits[row["id"]],
-                    versions=versions[row["id"]],
+                    evidence=evidence[row["id"]],
                     catalogue=catalogue,
                     links=links[row["id"]],
                     assignments=assignments[row["id"]],

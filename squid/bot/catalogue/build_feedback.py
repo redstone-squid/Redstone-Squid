@@ -213,7 +213,7 @@ class BuildVersionsScreen(Screen[None, Any, RedstoneSquid]):
     def render(self) -> tuple[_Node, ...]:
         title = build_label(self.build).resolve()
         catalogue = self.build.release_catalogue
-        works = ", ".join(map(str, catalogue.ranges(self.build.effective_version_names or ())))
+        works = ", ".join(map(str, self.build.version_ranges))
         fails = ", ".join(
             map(
                 str,

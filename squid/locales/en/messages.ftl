@@ -1647,11 +1647,15 @@ build-edit-history-fields = Edit build fields
 
 build-edit-history-save = Save build changes
 
+build-edit-ranges = Edit { $edition } ranges
+
+build-edit-ranges-help = For example 1.16-1.20.4, 1.21+
+
+build-edit-ranges-label = Versions it works in
+
 build-edit-record-eligible = Eligible for records
 
 build-edit-record-eligible-help = Clear this for joke builds. Staff review changes to eligibility.
-
-build-edit-remove-range = Remove a version…
 
 build-edit-review-queued = Submitted for review as vote #{ $vote_id }.
 

@@ -223,11 +223,8 @@ def build_card(
     """
     name = build.catalogue_name
     heading = name.formal
-    ranges = build.release_catalogue.ranges(
-        build.versions if build.effective_version_names is None else build.effective_version_names
-    )
     versions = (
-        ", ".join(map(str, ranges))
+        ", ".join(map(str, build.version_ranges))
         or (compatibility_summary(declaration) if (declaration := build.compatibility) else build.version_spec)
         or tr(t"build-card-unknown-version = Unknown").resolve()
     )

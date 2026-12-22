@@ -309,7 +309,7 @@ class PublicBuildSummary:
             compatibility=build.compatibility,
             version_spec=build.version_spec,
             versions=versions,
-            version_ranges=build.release_catalogue.ranges(versions),
+            version_ranges=build.version_ranges,
             opening_time=build.normal_opening_time if isinstance(build, Entrance) else None,
             closing_time=build.normal_closing_time if isinstance(build, Entrance) else None,
             created_at=build.submission_time.to_stdlib() if build.submission_time is not None else None,

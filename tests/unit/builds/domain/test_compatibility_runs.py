@@ -81,3 +81,19 @@ def test_a_build_works_from_its_release_until_an_exclusion_or_failure() -> None:
     assert [str(span) for span in CATALOGUE.ranges(newest.working_releases(CATALOGUE))] == [
         f"{CATALOGUE.newest('Java')}+"
     ]
+
+
+def test_ranges_read_as_written_until_a_result_extends_them() -> None:
+    def stated(text: str, **reported: list[str]) -> list[str]:
+        declaration = BuildCompatibility((EditionClaims.parse("Java", text, CATALOGUE),))
+        working = declaration.working_releases(CATALOGUE, **reported)
+        spans = declaration.stated_ranges(CATALOGUE, working, works=reported.get("works", ()))
+        return [str(span) for span in spans]
+
+    assert stated("1.21.1") == ["Java 1.21.1+"]
+    assert stated("1.21.0-1.21.2") == ["Java 1.21.0 \u2013 1.21.2"]
+    assert stated("1.21.0 - 1.21.5") == ["Java 1.21.0 \u2013 1.21.5"]
+    assert stated("1.21.0-1.21.1, 1.21.3+") == ["Java 1.21.0 \u2013 1.21.1", "Java 1.21.3+"]
+    assert stated("1.21.0, 1.21.3") == ["Java 1.21.0", "Java 1.21.3+"]
+    assert stated("1.21.0-1.21.2", fails=["Java 1.21.1"]) == ["Java 1.21.0", "Java 1.21.2"]
+    assert stated("1.21.0-1.21.1", works=["Java 1.21.4"]) == ["Java 1.21.0 \u2013 1.21.1", "Java 1.21.4+"]

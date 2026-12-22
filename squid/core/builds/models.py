@@ -83,7 +83,7 @@ from squid.core.persistence.types import InstantUTC, IntEnumSmallInt, StrEnumTex
 from squid.core.sponsors import PublicSponsor
 from squid.core.tags.models import TagAssignment
 from squid.core.tags.official import OFFICIAL_TAGS
-from squid.core.versions.domain import ReleaseCatalogue
+from squid.core.versions.domain import ReleaseCatalogue, ReleaseRange
 from squid.core.versions.errors import InvalidVersionError
 
 _SEQUENCE_SPEC_FIELDS = ("versions", "patterns", "credits", *RESTRICTION_FIELDS)
@@ -403,6 +403,15 @@ class Build(Base, kw_only=True):
         return tuple(
             item.version for item in self.compatibility_evidence if item.origin in {"attested", "submission_date"}
         )
+
+    @property
+    def version_ranges(self) -> tuple[ReleaseRange, ...]:
+        """The releases the build works in, as its author stated them and results since changed them."""
+        working = self.versions if self.effective_version_names is None else self.effective_version_names
+        if (declaration := self.compatibility) is not None:
+            with suppress(InvalidVersionError):
+                return declaration.stated_ranges(self.release_catalogue, working, works=self.reported_versions)
+        return self.release_catalogue.ranges(working)
 
     def project_releases(self) -> None:
         """Set `effective_version_names` from an unsaved declaration, keeping results already reported.
