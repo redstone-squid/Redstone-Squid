@@ -50,7 +50,11 @@
 
 @theme {
   --font-sans: system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-  --font-mono: ui-monospace, "Noto Sans Mono CJK SC", monospace;
+  /* The CJK font comes last: its Latin letters are half-width and look squashed. The named fonts
+     cover browsers that do not know `ui-monospace`. */
+  --font-mono:
+    ui-monospace, "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono",
+    monospace, "Noto Sans Mono CJK SC";
 
   /* 13px is the smallest text: hints, errors, badges, and table metadata stay legible in CJK. */
   --text-xs: 0.8125rem;
