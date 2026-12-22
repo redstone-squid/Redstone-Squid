@@ -35,6 +35,8 @@ class TextRealization:
     role: Literal["paragraph", "heading", "note", "code", "quote"] = "paragraph"
     level: int = 2
     language: str = ""
+    colored: bool = False
+    """Whether a code block has colour anywhere, even if this fragment has none."""
     shortening: Shortening | None = None
     ellipsis: bool = True
 

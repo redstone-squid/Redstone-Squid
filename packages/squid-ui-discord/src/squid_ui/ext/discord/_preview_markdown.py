@@ -1,6 +1,8 @@
 """Discord's Markdown dialect for the HTML preview: spoilers and subtext over CommonMark."""
 
+import re
 from collections.abc import Sequence
+from html import escape
 from typing import override
 
 from markdown_it import MarkdownIt
@@ -9,6 +11,25 @@ from markdown_it.rules_inline import StateInline
 from markdown_it.token import Token
 
 from squid_ui.ext.html.markup import MarkdownHtml
+
+_ANSI_CODES = re.compile(r"\x1b\[([\d;]*)m")
+
+
+def _ansi_html(content: str) -> str:
+    """Draw the colour codes that Discord reads in an `ansi` code block."""
+    parts: list[str] = []
+    active: dict[int, str] = {}
+    for index, piece in enumerate(_ANSI_CODES.split(content)):
+        if index % 2 == 0:
+            classes = " ".join(active.values())
+            parts.append(f'<span class="{classes}">{escape(piece)}</span>' if classes and piece else escape(piece))
+            continue
+        for code in (int(value or 0) for value in piece.split(";")):
+            if code == 0:
+                active.clear()
+            elif code in (1, 4) or 30 <= code <= 37 or 40 <= code <= 47:
+                active[code // 10 * 10 or code] = f"squid-ansi-{code}"
+    return "".join(parts)
 
 
 def _flatten_spoilers(tokens: Sequence[Token]) -> list[Token]:
@@ -106,6 +127,8 @@ class DiscordMarkdownHtml(MarkdownHtml):
                 return "</p>"
             case "spoiler":
                 return self._conceal(self.children(token))
+            case "fence" if token.info == "ansi":
+                return f"<pre><code>{_ansi_html(token.content)}</code></pre>"
             case "underline":
                 return f"<u>{self.children(token)}</u>"
             case _:

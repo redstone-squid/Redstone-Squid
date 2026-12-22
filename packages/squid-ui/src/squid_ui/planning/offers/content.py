@@ -572,7 +572,7 @@ def _text_block_offers[RenderTargetT](
             )
         payload = replace(payload, role="note")
     elif isinstance(value, sem.Code):
-        payload = replace(payload, role="code", language=value.language)
+        payload = replace(payload, role="code", language=value.language, colored=tree.has_color(payload.nodes))
     else:
         if value.attribution is not None:
             payload = replace(

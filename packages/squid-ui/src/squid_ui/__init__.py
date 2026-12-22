@@ -51,7 +51,10 @@ from squid_ui.content import assets as assets
 from squid_ui.content import emoji, entity, temporal, text
 from squid_ui.content.assets import FileInput, file
 from squid_ui.content.text import (
+    TextBackground,
+    TextColor,
     TextLike,
+    colored,
     command_mention,
     emoji_text,
     emphasis,
@@ -256,6 +259,8 @@ __all__ = [
     "StatelessComponent",
     "SubmitEvent",
     "Suspense",
+    "TextBackground",
+    "TextColor",
     "TextLike",
     "ToggleEvent",
     "Tone",
@@ -276,6 +281,7 @@ __all__ = [
     "chrome",
     "cluster",
     "code",
+    "colored",
     "column",
     "columns",
     "command",

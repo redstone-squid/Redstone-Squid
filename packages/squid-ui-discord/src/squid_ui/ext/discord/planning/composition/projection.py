@@ -1,9 +1,9 @@
 """Project text and controls into Discord scene values."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 
 import discord
-from squid_i18n import tree
+from squid_i18n import TextBackground, TextColor, tree
 from squid_i18n.text import unix_seconds
 from squid_ui.ext.discord import scene
 from squid_ui.planning import controls
@@ -22,6 +22,54 @@ def escape_text(value: str) -> str:
     )
 
 
+_COLOR_CODES = {color: 30 + index for index, color in enumerate(TextColor)}
+_BACKGROUND_CODES = {color: 40 + index for index, color in enumerate(TextBackground)}
+_ANSI_RESET = "\x1b[0m"
+ANSI_FENCE_CHARS = len("```ansi\n\n```")
+
+
+def _ansi_opening(style: tree.CodeStyle) -> str:
+    codes = (
+        1 if style.strong else None,
+        4 if style.underline else None,
+        _BACKGROUND_CODES[TextBackground(style.background)] if style.background else None,
+        _COLOR_CODES[TextColor(style.color)] if style.color else None,
+    )
+    return "".join(f"\x1b[{code}m" for code in codes if code is not None)
+
+
+def _ansi_code(nodes: Sequence[tree.Node]) -> str:
+    parts: list[str] = []
+    for text, style in tree.code_runs(nodes):
+        # An escape character in the content could restyle the rest of the block.
+        text = text.replace("\x1b", "")
+        opening = _ansi_opening(style)
+        parts.append(f"{opening}{text}{_ANSI_RESET}" if opening else text)
+    return "".join(parts)
+
+
+def ansi_offsets(nodes: Sequence[tree.Node], offsets: Sequence[int]) -> tuple[int, ...]:
+    """Convert offsets in the visible text to offsets that also count colour codes.
+
+    A page that starts inside a coloured run repeats its codes, which this leaves out.
+    """
+    result: list[int] = []
+    visible = codes = 0
+    remaining = iter(offsets)
+    offset = next(remaining, None)
+    for text, style in tree.code_runs(nodes):
+        opening = _ansi_opening(style)
+        while offset is not None and offset <= visible:
+            result.append(offset + codes)
+            offset = next(remaining, None)
+        visible += len(text)
+        codes += len(opening) + len(_ANSI_RESET) if opening else 0
+    while offset is not None:
+        result.append(offset + codes)
+        offset = next(remaining, None)
+    return tuple(result)
+
+
 def discord_text(payload: TextRealization, escape: Callable[[str], str] | None = None) -> str:
     if isinstance(payload, TimeRealization):
         prefix = discord_time_prefix(payload, escape)
@@ -30,6 +78,8 @@ def discord_text(payload: TextRealization, escape: Callable[[str], str] | None =
         return prefix + f"<t:{unix_seconds(payload.instant)}:{payload.style}>"
     if payload.shortening is not None and not payload.visible_nodes:
         return ""
+    if payload.role == "code" and payload.colored:
+        return f"```ansi\n{_ansi_code(payload.visible_nodes).replace('```', '``\u200b`')}\n```"
     if payload.role == "code":
         content = "".join(tree.plain(node) for node in payload.visible_nodes).replace("```", "``\u200b`")
         return f"```{payload.language}\n{content}\n```"

@@ -9,6 +9,8 @@ from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.composition.constraints import constrain_offers
 from squid_ui.ext.discord.planning.composition.projection import (
+    ANSI_FENCE_CHARS,
+    ansi_offsets,
     discord_rows,
     discord_text,
 )
@@ -226,6 +228,10 @@ class V2CompositionRules[RenderTargetT]:
             case TextRealization() as payload:
                 rendered = discord_text(payload, context.escape_text)
                 count = int(bool(rendered))
+                if payload.colored and offer.region is not None and (plain := offer.region.weights) is not None:
+                    prefix = ansi_offsets(payload.nodes, plain.prefix)
+                    weights = PageWeights(Axis.DISPLAY_TEXT, prefix, ANSI_FENCE_CHARS)
+                    offer = replace(offer, region=replace(offer.region, weights=weights))
                 if payload.role == "code" and offer.region is None:
                     # Outside a region the full block is unavoidable. The search
                     # stops accumulating these bounds at any enclosing pager.

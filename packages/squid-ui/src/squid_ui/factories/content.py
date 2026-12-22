@@ -62,7 +62,10 @@ def note(content: TextLike, *, importance: Importance = Importance.LOW) -> Note:
 
 
 def code(content: TextLike, *, language: str = "", importance: Importance = Importance.NORMAL) -> Code:
-    """Show code or command output with spacing and line breaks preserved."""
+    """Show code or command output with spacing and line breaks preserved.
+
+    `ui.colored` parts replace the syntax highlighting that Discord would add for `language`.
+    """
     return Code(Text(content), language, importance)
 
 

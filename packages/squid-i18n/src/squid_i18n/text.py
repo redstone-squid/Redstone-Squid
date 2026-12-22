@@ -114,6 +114,39 @@ class _Style:
     child: Text
 
 
+class TextColor(StrEnum):
+    """Text colours for code blocks, named as Discord shows them."""
+
+    GRAY = "gray"
+    RED = "red"
+    GREEN = "green"
+    YELLOW = "yellow"
+    BLUE = "blue"
+    PINK = "pink"
+    CYAN = "cyan"
+    WHITE = "white"
+
+
+class TextBackground(StrEnum):
+    """Background colours for code blocks. Discord's differ from its text colours."""
+
+    DARK_BLUE = "dark-blue"
+    ORANGE = "orange"
+    MARBLE_BLUE = "marble-blue"
+    TURQUOISE = "turquoise"
+    GRAY = "gray"
+    INDIGO = "indigo"
+    LIGHT_GRAY = "light-gray"
+    WHITE = "white"
+
+
+@dataclass(frozen=True, slots=True)
+class _Colored:
+    child: Text
+    color: TextColor | None
+    background: TextBackground | None
+
+
 @dataclass(frozen=True, slots=True)
 class _Restyled:
     """Styling applied after translation. Flags are separate because patterns have no stable identity."""
@@ -175,6 +208,7 @@ type _Part = (
     | _Translation
     | _Markdown
     | _Style
+    | _Colored
     | _Restyled
     | _Link
     | _Code
@@ -281,7 +315,7 @@ class Text:
                 case _Markdown():
                     if not all(stable(value) for value in part.parts):
                         return False
-                case _Style(child=child) | _Restyled(child=child) | _Code(child=child):
+                case _Style(child=child) | _Colored(child=child) | _Restyled(child=child) | _Code(child=child):
                     if not stable(child):
                         return False
                 case _Link(label=child, destination=url):
@@ -522,6 +556,15 @@ def resolve_text(value: TextLike, localization: Localization) -> _Document:
                 )
             case _Style():
                 nodes.append(replace(_style_node(part.style), children=resolve_text(part.child, localization).nodes))
+            case _Colored():
+                chosen = (("color", part.color), ("background", part.background))
+                nodes.append(
+                    tree.Node(
+                        "colored",
+                        children=resolve_text(part.child, localization).nodes,
+                        attrs=tuple((name, value.value) for name, value in chosen if value is not None),
+                    )
+                )
             case _Restyled():
                 pattern = re.compile(part.pattern, part.flags)
                 nodes.extend(
@@ -626,6 +669,18 @@ def subtext(value: TextLike) -> Text:
     each of its lines starts with `-# `; text before or after it moves to its own line.
     """
     return Text._from_parts((_Style("subtext", Text(value)),))
+
+
+def colored(value: TextLike, color: TextColor | None = None, *, background: TextBackground | None = None) -> Text:
+    """Colour part of a code block, such as `ui.code(t"{ui.colored('-1', ui.TextColor.RED)}")`.
+
+    Discord can only colour text inside code blocks, so colour anywhere else is an error.
+    Some readers see no colours, such as on Slack, so the words must make sense without them.
+    """
+    if color is None and background is None:
+        msg = "Colored text needs a color or a background"
+        raise ValueError(msg)
+    return Text._from_parts((_Colored(Text(value), color, background),))
 
 
 def restyle(value: TextLike, pattern: re.Pattern[str], style: InlineStyle) -> Text:

@@ -15,6 +15,7 @@ from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.planning import plan
 from squid_ui.planning.composition import CertificateScope
+from squid_ui.planning.pagination.navigation import default_nav
 from squid_ui.planning.target import AdapterProfile, Target
 from tests.support.planning import retained_allocation
 
@@ -57,3 +58,21 @@ def test_rich_code_pages_repeat_fences_and_keep_literal_source() -> None:
         assert "**" not in content
         shown.extend(content.removeprefix("```py\n").removesuffix("\n```").strip("\n").split("\n"))
     assert shown == lines
+
+
+def test_colored_code_reopens_its_color_on_each_page_and_stays_within_the_limit() -> None:
+    lines = [f"line {index:03}" for index in range(200)]
+    red = ui.colored("\n".join(lines), ui.TextColor.RED)
+    limits = V2Limits(total_text=500)
+    result = plan(ui.code(t"{red}\nend"), target=components_v2_target(ADAPTER, limits=limits), nav=default_nav)
+    identity = next(iter(retained_allocation(result).regions))
+    shown = ""
+    for index in range(len(retained_allocation(result).regions[identity].cuts)):
+        content = content_text(result.for_page({identity: index}).scene.body)
+        assert len(content) <= limits.total_text
+        assert content.startswith("```ansi\n\x1b[31mline ")
+        shown += content.removeprefix("```ansi\n").removesuffix("\n```").replace("\x1b[31m", "").replace("\x1b[0m", "")
+    assert shown == "\n".join([*lines, "end"])
+
+    with pytest.raises(ValueError, match="code block"):
+        plan(ui.paragraph(red), target=components_v2_target(ADAPTER))
