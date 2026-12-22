@@ -3887,6 +3887,8 @@ moderation-mirror = Image mirror failed
 
 moderation-missing = One of these builds no longer exists.
 
+moderation-notes = Inference notes
+
 moderation-open = Review
 
 moderation-pair = Compare builds
@@ -3910,6 +3912,8 @@ moderation-view = Open build
 moderation-volume = { $reported } blocks reported, { $calculated } from dimensions
 
 moderation-warning = Copies credits to #{ $keep }, including creator edit access. Files and history stay on each build.
+
+moderation-web = Review on web
 
 navigation-build-unavailable = That build is unavailable.
 
@@ -6508,5 +6512,3 @@ widgets-multi-choice-too-many =
     }
 
 widgets-multi-choice-unavailable = One or more selected options are no longer available.
-moderation-notes = Inference notes
-moderation-web = Review on web
