@@ -176,7 +176,10 @@ class _ReportDetail(ui.StatelessComponent[ComponentsV2Target, Request]):
                 ui.code(
                     _color_problems("\n".join(report.log_tail), _PROBLEM_LINE),
                     importance=ui.adaptations.Importance.LOW,
-                ).truncate(keep="tail")
+                )
+                .truncate(keep="tail")
+                # The log repeats on every traceback page, so leave most of the message to the traceback.
+                .budget(prefer=1000)
             )
         children.append(ui.fields(*self._summary_fields()))
         children.append(ui.download(report_asset(report), label="", key="full-report"))
