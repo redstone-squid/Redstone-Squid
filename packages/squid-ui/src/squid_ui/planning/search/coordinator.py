@@ -111,6 +111,8 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         self.initial_evaluations = self.context.work.target_evaluations
         self.exhausted = False
         self.unavoidable_overflow: tuple[CapacityExceeded, ...] = ()
+        self.preferred = False
+        """A layout with every first choice was certified, and no caller constraint can outrank that."""
 
     def run(self) -> CompositionSearchResult[OutputT]:
         tried_flow = False
@@ -119,7 +121,10 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             self._push(AssignmentTask(Pending((self.root,))))
             while self.queue:
                 self.context.work.consume()
-                _, _, turns, _, _, task = heappop(self.queue)
+                order, ranks, turns, _, _, task = heappop(self.queue)
+                if self.preferred and order == 1 and ranks:
+                    # Every task left also gives up some first choice, which outweighs losses, breaks and turns.
+                    break
                 if isinstance(task, AssignmentTask):
                     advanced = self.offers.advance_forced(task)
                     if isinstance(advanced, AssignmentTask):
@@ -264,6 +269,8 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             self.unavoidable_overflow = self.offers.check_root_bound(certificate.violations)
             return certificate, False
         satisfied = self.frontier.consider(family, task.choices, region_map, certificate)
+        if not (self.selected or self.policy or self.partitions.fixed_cuts):
+            self.preferred |= not any(rank for _, rank in task.choices)
         return None, satisfied
 
     def _result(self) -> CompositionSearchResult[OutputT]:

@@ -50,7 +50,8 @@ presentation choices one subtree at a time. At each step it keeps the best
 choice for each character count, component count, and set of fidelity losses.
 The search report records the number of surviving layouts in `text_flow_widths`.
 
-Certification checks the chosen layout against target limits. A page family
+The search stops once a layout with every first choice fits. Certification checks
+the chosen layout against target limits. A page family
 covers every reachable combination of region pages, so a page turn can select
 a certified view without searching again. For independent Discord V2 text
 regions, the planner checks each page once, adds the regions' worst costs,
