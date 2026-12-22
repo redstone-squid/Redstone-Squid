@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 from dataclasses import dataclass, fields, is_dataclass
-from enum import StrEnum
+from enum import Enum, StrEnum
 from typing import ClassVar, Generic, TypeVar, override
 
 from squid_ui.errors import LayoutInvariantError
@@ -45,6 +45,16 @@ class Capability(StrEnum):
     LAYOUT_SECTION = "layout.section"
     LAYOUT_SEMANTIC = "layout.semantic"
     LAYOUT_TABLE = "layout.table"
+
+
+class Unset(Enum):
+    """The type of `UNSET`, for annotating a parameter that a `ui.defaults` rule can fill in."""
+
+    UNSET = "unset"
+
+
+UNSET = Unset.UNSET
+"""An argument the author left out, as opposed to one they set to its usual value."""
 
 
 @dataclass(frozen=True, slots=True)

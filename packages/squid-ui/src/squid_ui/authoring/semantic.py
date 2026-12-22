@@ -344,6 +344,7 @@ class List(Adaptable[RenderTarget]):
     """
 
     STRUCTURE: ClassVar[Structure] = Structure(query=("items",))
+    DEFAULTS: ClassVar[frozenset[str]] = frozenset({"page_size"})
 
     items: tuple[ListItem, ...]
     key: str
@@ -354,6 +355,8 @@ class List(Adaptable[RenderTarget]):
     group_size: int | None = field(default=None, kw_only=True)
     split_footer: Callable[[int, int], TextLike] | None = field(default=None, kw_only=True, compare=False)
     flows: bool = field(default=False, kw_only=True)
+    unset: frozenset[str] = field(default=frozenset(), kw_only=True)
+    """Arguments the author left out, which a `ui.defaults` rule may fill in."""
 
     @property
     def group_count(self) -> int | None:
@@ -445,12 +448,15 @@ class TableRow:
 @dataclass(frozen=True, slots=True)
 class Table(Adaptable[RenderTarget]):
     STRUCTURE: ClassVar[Structure] = Structure(query=("columns", "rows"))
+    DEFAULTS: ClassVar[frozenset[str]] = frozenset({"display"})
 
     columns: Columns
     rows: tuple[TableRow, ...]
     key: str
     display: TableDisplay = TableDisplay.AUTO
     flexibility: Flexibility = Flexibility.NORMAL
+    unset: frozenset[str] = field(default=frozenset(), kw_only=True)
+    """Arguments the author left out, which a `ui.defaults` rule may fill in."""
 
     def __post_init__(self) -> None:
         if not self.columns.columns:
@@ -989,6 +995,7 @@ class Paginated[RenderTargetT = RenderTarget, ContextT = object](Container[Rende
     """
 
     STRUCTURE: ClassVar[Structure] = Structure(layout=("header", "children", "footer"))
+    DEFAULTS: ClassVar[frozenset[str]] = frozenset({"page_size"})
 
     key: str
     title: TextLike
@@ -996,6 +1003,8 @@ class Paginated[RenderTargetT = RenderTarget, ContextT = object](Container[Rende
     footer: tuple[LayoutNode[RenderTargetT, ContextT], ...] = ()
     page: PageOwnership = FIRST_PAGE
     page_size: int | None = None
+    unset: frozenset[str] = field(default=frozenset(), kw_only=True)
+    """Arguments the author left out, which a `ui.defaults` rule may fill in."""
 
     def __post_init__(self) -> None:
         if not self.key:

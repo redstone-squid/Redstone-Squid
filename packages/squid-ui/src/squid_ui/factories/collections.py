@@ -26,7 +26,7 @@ from squid_ui.interactions import OpenEvent
 from squid_ui.interactions.commands import CommandLike
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.pages import InitialPage, PageEvent, RoutedPage, page_owner
-from squid_ui.target_types import RenderTarget
+from squid_ui.target_types import UNSET, RenderTarget, Unset
 
 
 def item[RenderTargetT = RenderTarget, ContextT = object](
@@ -90,7 +90,7 @@ def bullets(
     *entries: Conditional[ListItem | TextLike | Template],
     key: str,
     ordered: bool = False,
-    page_size: int | None = None,
+    page_size: int | Unset | None = UNSET,
     group_size: int | None = None,
     page: int | InitialPage | RoutedPage = 0,
     on_change: Callable[[PageEvent], Awaitable[None]] | None = None,
@@ -107,11 +107,13 @@ def bullets(
         tuple(entry if isinstance(entry, ListItem) else bullet(entry) for entry in collected),
         key,
         ordered,
-        page_size,
+        None if page_size is UNSET else page_size,
         page_owner(page, on_change),
         group_size=group_size,
         split_footer=split_footer,
         flows=flows,
+        # A maximum page size does not apply to lists with fixed groups or no pager.
+        unset=frozenset({"page_size"} if page_size is UNSET and group_size is None and not flows else ()),
     )
 
 
@@ -138,7 +140,7 @@ def table(
     columns: Columns,
     *rows: Conditional[TableRow],
     key: str,
-    display: TableDisplay = TableDisplay.AUTO,
+    display: TableDisplay | Unset = UNSET,
     flexibility: Flexibility = Flexibility.NORMAL,
 ) -> Table:
     """Compare rows against the same column labels, such as builds by size and speed."""
@@ -146,6 +148,7 @@ def table(
         columns,
         _collect(rows, (TableRow,)),
         key,
-        display,
+        TableDisplay.AUTO if display is UNSET else display,
         flexibility,
+        unset=frozenset({"display"} if display is UNSET else ()),
     )

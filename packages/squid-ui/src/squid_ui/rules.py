@@ -4,8 +4,9 @@ A rule pairs a selector with a change. `styled` applies rules to its children on
 after components expand and before planning, so rules reach nodes that widgets built.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any, ClassVar, cast
 
 from squid_ui.authoring.presentations import Correspondence, Fidelity
@@ -52,7 +53,15 @@ class ShowRule:
     build: Callable[[Any], Renderable[Any, Any] | None]
 
 
-type Rule = OfferRule | ShowRule
+@dataclass(frozen=True, slots=True)
+class DefaultsRule:
+    name: str
+    kind: type[Any]
+    values: Mapping[str, object]
+
+
+type Rule = OfferRule | ShowRule | DefaultsRule
+_RULES = (OfferRule, ShowRule, DefaultsRule)
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,15 +117,29 @@ def show[T](selector: Selector[T]) -> Callable[[Callable[[T], Renderable[Any, An
     return rule
 
 
+def defaults(kind: type[Any], **values: object) -> DefaultsRule:
+    """Fill in arguments that the author of a node left out, such as ``page_size`` of a `List`.
+
+    A value the author passed always wins, even one equal to the usual default. The class
+    lists the arguments it supports in ``DEFAULTS``.
+    """
+    supported: frozenset[str] = getattr(kind, "DEFAULTS", frozenset())
+    if not values or not values.keys() <= supported:
+        names = ", ".join(sorted(supported)) or "no arguments"
+        message = f"{kind.__name__} supports defaults for {names}, not {', '.join(sorted(values)) or 'none'}"
+        raise TypeError(message)
+    return DefaultsRule(f"defaults({kind.__name__})", kind, MappingProxyType(values))
+
+
 def styled[RenderTargetT = RenderTarget, ContextT = object](
     *parts: Rule | ChildLike[RenderTargetT, ContextT],
 ) -> Styled[RenderTargetT, ContextT]:
     """Apply rules to the children passed with them.
 
-    `show` rules run in order, then `offer` rules add forms of the result. When scopes
+    `show` and `defaults` rules run in order, then `offer` rules add forms of the result. When scopes
     nest, the inner rules apply first and their forms are preferred. Rules
     do not reach content that `ui.context` generates while planning.
     """
-    rules = tuple(part for part in parts if isinstance(part, OfferRule | ShowRule))
-    children = tuple(part for part in parts if not isinstance(part, OfferRule | ShowRule))
+    rules = tuple(part for part in parts if isinstance(part, _RULES))
+    children = tuple(part for part in parts if not isinstance(part, _RULES))
     return Styled(_children(cast(tuple[ChildLike[RenderTargetT, ContextT], ...], children)), rules)

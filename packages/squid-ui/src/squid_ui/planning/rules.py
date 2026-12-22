@@ -5,8 +5,10 @@ expansion would copy component output into several forms, which incremental rend
 could not then update in place.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from typing import Any
+from functools import partial
+from typing import Any, cast
 
 from squid_ui.authoring.adaptations import Paged
 from squid_ui.authoring.presentations import (
@@ -33,7 +35,7 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.planning.interaction_semantics import interaction_changes
 from squid_ui.planning.semantic_correspondence import check_alternative, interaction, natural_matches
 from squid_ui.planning.semantic_index import _key, semantic_graph
-from squid_ui.rules import ORIGINAL, Offered, OfferRule, RuleUse, ShowRule, Styled
+from squid_ui.rules import ORIGINAL, DefaultsRule, Offered, OfferRule, RuleUse, ShowRule, Styled
 from squid_ui.selectors import index_tree, query
 from squid_ui.selectors.core import Selector
 from squid_ui.target_types import Structure
@@ -144,10 +146,23 @@ class _Lowering:
             return [node]
         children = node.children
         for rule in node.rules:
-            if isinstance(rule, ShowRule):
-                children = self._replaced(rule, children, path)
+            match rule:
+                case ShowRule():
+                    children = self._replaced(rule, children, path)
+                case DefaultsRule():
+                    children = _each(partial(self._filled, rule), children, path)
         offers = tuple(rule for rule in node.rules if isinstance(rule, OfferRule))
         return [replace(node, children=children, rules=offers)] if offers else list(children)
+
+    def _filled(self, rule: DefaultsRule, node: AnyLayoutNode, path: str) -> AnyLayoutNode:
+        if not isinstance(node, rule.kind):
+            return node
+        # `defaults` checked that this class has DEFAULTS, so it is a dataclass that records unset arguments.
+        target = cast(Any, node)
+        if not (names := target.unset & rule.values.keys()):
+            return node
+        self.uses.append(RuleUse(rule.name, _key(node) or path))
+        return replace(target, unset=target.unset - names, **{name: rule.values[name] for name in names})
 
     def _replaced(self, rule: ShowRule, nodes: Nodes, path: str) -> Nodes:
         matches = _Matches(nodes, self.localization)
@@ -236,6 +251,17 @@ class _Lowering:
             message = f"rule {rule.name!r}: {error}"
             raise LayoutInvariantError(message) from error
         return choice
+
+
+def _each(change: Callable[[AnyLayoutNode, str], AnyLayoutNode], nodes: Nodes, path: str) -> Nodes:
+    """Change every node, children first, except in content that is generated later."""
+
+    def visit(node: AnyLayoutNode, node_path: str) -> list[AnyLayoutNode]:
+        if isinstance(node, Contextual):
+            return [node]
+        return [change(map_layout_children(node, node_path, visit), node_path)]
+
+    return tuple(result for i, node in enumerate(nodes) for result in visit(node, f"{path}.{i}"))
 
 
 def _behavior(node: AnyLayoutNode) -> dict[tuple[type, str], Any]:

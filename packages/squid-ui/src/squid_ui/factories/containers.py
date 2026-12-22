@@ -28,7 +28,7 @@ from squid_ui.interactions.commands import CommandLike
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.pages import InitialPage, PageEvent, RoutedPage, page_owner
 from squid_ui.palette import INHERIT, Accent, Palette, Role
-from squid_ui.target_types import RenderTarget
+from squid_ui.target_types import UNSET, RenderTarget, Unset
 
 if TYPE_CHECKING:
     from squid_ui.layout import LayoutContext
@@ -135,7 +135,7 @@ def paginated[RenderTargetT = RenderTarget, ContextT = object](
     footer: Sequence[ChildLike[RenderTargetT, ContextT]] = (),
     page: int | InitialPage | RoutedPage = 0,
     on_change: Callable[[PageEvent], Awaitable[None]] | None = None,
-    page_size: int | None = None,
+    page_size: int | Unset | None = UNSET,
 ) -> Paginated[RenderTargetT, ContextT]:
     """Show one page of content below a fixed header and above a fixed footer.
 
@@ -152,7 +152,8 @@ def paginated[RenderTargetT = RenderTarget, ContextT = object](
         _children(tuple(header), parameter="header"),
         _children(tuple(footer), parameter="footer"),
         page_owner(page, on_change),
-        page_size,
+        None if page_size is UNSET else page_size,
+        unset=frozenset({"page_size"} if page_size is UNSET else ()),
     )
 
 
