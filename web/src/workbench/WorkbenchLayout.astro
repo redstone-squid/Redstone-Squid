@@ -3,11 +3,6 @@ import faviconUrl from "@/ui/favicon.svg?url&no-inline";
 import LanguageSelector from "@/layouts/LanguageSelector.astro";
 import { unprefixedPath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
-import "@fontsource-variable/inter";
-import interLatin from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
-import "@fontsource-variable/jetbrains-mono";
-import "@fontsource/noto-sans-sc/400.css";
-import "@fontsource/noto-sans-sc/600.css";
 import "@/ui/app.css";
 import SkipLink from "@/ui/content/SkipLink.svelte";
 import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
@@ -67,7 +62,6 @@ const groups = [
     <meta name="robots" content="noindex,nofollow" />
     <title>{title} · {m.siteName()}</title>
     <link rel="icon" href={faviconUrl} />
-    <link rel="preload" href={interLatin} as="font" type="font/woff2" crossorigin="anonymous" />
   </head>
   <body>
     <SkipLink href="#main" label={m.workbenchSkipToContent()} />
@@ -114,11 +108,3 @@ const groups = [
     </SplitLayout>
   </body>
 </html>
-
-<style>
-  /* Keep typographic specimens consistent across screenshot runners. */
-  html {
-    --font-sans: "Inter Variable", "Noto Sans SC", sans-serif;
-    --font-mono: "JetBrains Mono Variable", "Noto Sans SC", monospace;
-  }
-</style>
