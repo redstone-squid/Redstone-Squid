@@ -336,6 +336,9 @@ def _poll_outcome(snapshot: VoteSessionSnapshot) -> Text:
     return tr(t"vote-card-poll-won = Poll closed. Winner: {winner}")
 
 
+BAR_WIDTH = 20
+"""Characters in a full result bar. With its numbers, it should fit one line on a phone."""
+
 VOTER_LIMIT = 50
 """How many voters a card names, shared between its choices so a popular poll still fits in one message."""
 
@@ -364,19 +367,21 @@ def _poll_tally(
     for key, _, _ in choices:
         score = weighted.get(key, 0)
         share = score / total if total else 0
-        filled = round(share * 10)
-        bar = "█" * filled + "░" * (10 - filled)
+        # Any vote shows, however small its share.
+        filled = max(round(share * BAR_WIDTH), 1 if score else 0)
+        # The closing | marks the full length and keeps Discord from trimming the padding.
+        bar = ui.inline_code(f"{'█' * filled:<{BAR_WIDTH}}|")
         percent = format(share, ".0%")
         votes = _vote_count(raw.get(key, 0))
         worth = format(score, "g")
-        detail = ui.md(t"{bar} {percent} · {votes}")
+        detail = ui.md(t"{bar} **{percent}** · {votes}")
         if show_weight and score:
             detail = tr(t"vote-card-poll-worth = {detail}, worth {worth}")
         if named := voters.get(key):
             shown = Text.join(", ", named[:limit])
             if (more := len(named) - limit) > 0:
                 shown = tr(t"vote-card-poll-more-voters = {shown} and {more} more")
-            detail = ui.md(t"{detail}\n{shown}")
+            detail = ui.md(t"{detail}{ui.subtext(shown)}")
         details[key] = detail
     summary = _vote_count(turnout)
     if show_weight:

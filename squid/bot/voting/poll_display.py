@@ -27,13 +27,13 @@ def poll_card(
 def poll_choices(choices: Iterable[tuple[str, str, str]], details: Mapping[str, ui.TextLike] = {}) -> ui.semantic.Lines:
     """List choices in order from their keys, labels, and emojis.
 
-    *details*, keyed like the choices, puts small print under a choice, such as its tally.
+    *details*, keyed like the choices, go on the line under a choice, such as its tally.
     """
     entries = []
     for key, label, emoji in choices:
         entry = ui.md(t"{ui.emoji_text(emoji)} **{label}**")
         if (detail := details.get(key)) is not None:
-            entry = ui.md(t"{entry}{ui.subtext(detail)}")
+            entry = ui.md(t"{entry}\n{detail}")
         entries.append(entry)
     return ui.lines(*entries)
 
