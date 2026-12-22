@@ -6,6 +6,7 @@ recent report IDs and offer refresh without replacing the report being read.
 
 import dataclasses
 import io
+import re
 from collections.abc import Awaitable, Callable
 from typing import Any, Protocol, override
 
@@ -24,6 +25,25 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 SESSION_SECONDS = 300
 RECENT_LIMIT = 100
+
+
+# The line naming an exception, which an exception group prefixes with "| ".
+_EXCEPTION_LINE = re.compile(r"^(?: *\| )?[A-Za-z_][\w.]*(?::.*)?$", re.MULTILINE)
+# Either log format: "[time] [LEVEL] ..." or JSON.
+_PROBLEM_LINE = re.compile(
+    r'^(?:\[[^\]\n]*\] \[|.*"level(?:name)?": ")(?:(?P<warning>WARNING)|ERROR|CRITICAL)\b.*$', re.MULTILINE
+)
+
+
+def _color_problems(content: str, pattern: re.Pattern[str]) -> ui.TextLike:
+    """Colour matching lines red, or yellow for a warning."""
+    parts: list[ui.TextLike] = []
+    end = 0
+    for match in pattern.finditer(content):
+        color = ui.TextColor.YELLOW if match.groupdict().get("warning") else ui.TextColor.RED
+        parts += (content[end : match.start()], ui.colored(match[0], color))
+        end = match.end()
+    return ui.text.Text.join("", (*parts, content[end:]))
 
 
 class ErrorReportOperations(Protocol):
@@ -133,8 +153,11 @@ class _ReportDetail(ui.StatelessComponent[ComponentsV2Target, Request]):
     def render(self) -> ui.LayoutNode[ComponentsV2Target, Request]:
         report = self.report
         identifier = ui.inline_code(report.correlation_id)
-        traceback_text: ui.TextLike = report.traceback.strip() or tr(
-            t"diagnostics-view-no-traceback-was-recorded = No traceback was recorded."
+        traceback = report.traceback.strip()
+        traceback_text = (
+            _color_problems(traceback, _EXCEPTION_LINE)
+            if traceback
+            else tr(t"diagnostics-view-no-traceback-was-recorded = No traceback was recorded.")
         )
         children: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
             ui.heading(md_tr(t"diagnostics-view-error = Error {identifier}")),
@@ -150,7 +173,10 @@ class _ReportDetail(ui.StatelessComponent[ComponentsV2Target, Request]):
                 )
             )
             children.append(
-                ui.code("\n".join(report.log_tail), importance=ui.adaptations.Importance.LOW).truncate(keep="tail")
+                ui.code(
+                    _color_problems("\n".join(report.log_tail), _PROBLEM_LINE),
+                    importance=ui.adaptations.Importance.LOW,
+                ).truncate(keep="tail")
             )
         children.append(ui.fields(*self._summary_fields()))
         children.append(ui.download(report_asset(report), label="", key="full-report"))
