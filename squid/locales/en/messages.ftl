@@ -1985,6 +1985,12 @@ catalogue-piston-extender-length = Piston extender length must be positive.
 
 catalogue-save-search = Save search
 
+catalogue-saved-filter-clear = Clear filter
+
+catalogue-saved-filter-empty = Nothing matches this filter.
+
+catalogue-saved-filters = Saved filters
+
 catalogue-search-alert = Saved. You'll hear about new matches.
 
 catalogue-search-help = Search help

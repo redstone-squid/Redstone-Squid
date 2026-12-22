@@ -9,7 +9,14 @@ from squid.api.security import UNBOUNDED, Caller
 from squid.api.v1.accounts import router
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
+from squid.core.builds.application.queries import BuildListSort
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.models import Door
+from squid.core.collections.listing_filters import BuildsFilter
 from squid.core.collections.saved_filters import SavedFilterService
+from squid.core.pagination import FIRST_PAGE
+from squid.core.records.domain.models import BuildKind
+from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
 from tests.support.litestar import asgi_transport, route_app
 from tests.unit.api.fakes import build_application
@@ -68,3 +75,37 @@ async def test_saved_filters_keep_one_default_through_edits_and_a_merge(
         }
         assert (await mine.delete(f"{path}/{small}")).status_code == 204
         assert set(await saved(mine)) == {"Doors", "Extenders"}
+
+
+async def test_discord_rows_match_the_website_listing(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with build_edit_session(migrated_session_factory) as session:
+        owner = Account()
+        session.add(owner)
+        await session.flush()
+        for size, volume_depth in ((3, 9), (3, 2), (4, 1)):
+            session.add(
+                Door(
+                    submitter_account_id=owner.id,
+                    submission_status=BuildStatus.APPROVED,
+                    orientation="Door",
+                    door_width=size,
+                    door_height=size,
+                    width=5,
+                    height=5,
+                    depth=volume_depth,
+                )
+            )
+    chosen = BuildsFilter(kind=BuildKind.DOOR, opening="3x3", sort=BuildListSort.SMALLEST_VOLUME)
+    async with SqlAlchemyUnitOfWork(migrated_session_factory, TEST_WORKER) as uow:
+        approved = frozenset({BuildStatus.APPROVED})
+        page = await uow.build_queries.list_summaries(
+            statuses=approved, filters=chosen.criteria(), sort=chosen.sort, page_size=10
+        )
+        rows = await uow.build_queries.list_catalogue_rows(
+            statuses=approved, filters=chosen.criteria(), sort=chosen.sort, selector=FIRST_PAGE, page_size=10
+        )
+    assert [row.dimensions.depth for row in rows.items] == [2, 9]
+    assert [row.id for row in rows.items] == [summary.id for summary in page.items]
+    assert rows.total == page.total == 2

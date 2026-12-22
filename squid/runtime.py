@@ -197,6 +197,7 @@ class BotApplication:
 
     build_compatibility: BuildCompatibilityService
     favourites: FavouriteService
+    saved_filters: SavedFilterService
     collections: CollectionService
     record_previews: RecordPreviews
     builds: BuildService

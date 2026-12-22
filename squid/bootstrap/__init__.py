@@ -941,6 +941,7 @@ def create_bot_applications(
         submissions = services.submissions
         return BotApplication(
             favourites=FavouriteService(services.uow_factory, services.build_queries, actor=context.effective),
+            saved_filters=SavedFilterService(services.uow_factory, actor=context.effective),
             collections=CollectionService(services.uow_factory, actor=context.effective),
             record_previews=services.records.previews,
             impersonation=services.impersonation,
