@@ -273,11 +273,13 @@ class PollComposer(Screen[None]):
         resolve_options: ResolveOptions,
         publish: PublishPoll,
         *,
+        author_discord_id: int,
         channel_id: int,
         allow_network: bool = False,
     ) -> None:
         self._resolve_options = resolve_options
         self._publish = publish
+        self._author_discord_id = author_discord_id
         self._channel_id = channel_id
         self._allow_network = allow_network
 
@@ -361,7 +363,7 @@ class PollComposer(Screen[None]):
         notes = [tr(t"poll-compose-final = Only you can see this preview. You can't edit a poll after posting it.")]
         if draft.scope is PollScope.NETWORK:
             notes.insert(0, tr(t"poll-compose-network = This also posts in every server's vote channel."))
-        return (poll_card(draft.question, *body), *map(ui.note, notes))
+        return (poll_card(draft.question, self._author_discord_id, *body), *map(ui.note, notes))
 
     async def _edited(self, event: ui.SubmitEvent[Request]) -> None:
         values = event.values

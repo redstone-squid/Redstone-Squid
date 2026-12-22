@@ -6333,6 +6333,8 @@ vote-card-no = No
 
 vote-card-no-decision = Closed without a decision
 
+vote-card-poll-author = Poll by { $author }
+
 vote-card-poll-closes = Closes { $relative } ({ $exact })
 
 vote-card-poll-counting = Voting has ended. Counting the last votes…

@@ -2905,6 +2905,7 @@ vote-card-log-deleted = 投票决定删除日志
 vote-card-log-kept = 投票决定保留日志
 vote-card-log-no-decision = 删除投票已结束，未作决定
 vote-card-poll-void = 工作人员取消了此投票，没有结果。
+vote-card-poll-author = { $author } 发起的投票
 vote-card-poll-counting = 投票已结束，正在统计最后的选票……
 vote-card-poll-voters-visible = 所有人都能看到谁投了什么。
 vote-card-log-content = **日志内容**

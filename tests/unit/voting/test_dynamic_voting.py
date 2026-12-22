@@ -81,7 +81,9 @@ def test_anonymous_polls_strip_the_voter_reaction(visibility: VoteVisibility) ->
     )
 
     assert snapshot.is_anonymous
-    assert "<@420>" not in poll_text(snapshot, {Voter.account(42): 420})
+    text = poll_text(snapshot, {Voter.account(42): 420, Voter.account(snapshot.author_account_id): 7})
+    assert "<@420>" not in text
+    assert "Poll by <@7>" in text
 
 
 @pytest.mark.parametrize(

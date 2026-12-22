@@ -212,7 +212,11 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             )
 
         composer = PollComposer(
-            resolve_options, publish, channel_id=channel.id, allow_network=VOTE_NETWORK_CREATE.name in allowed
+            resolve_options,
+            publish,
+            author_discord_id=request.user.id,
+            channel_id=channel.id,
+            allow_network=VOTE_NETWORK_CREATE.name in allowed,
         )
         draft = PollDraft(
             question=question or "",

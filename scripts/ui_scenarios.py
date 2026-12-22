@@ -88,7 +88,7 @@ def poll_composer(*, allow_network: bool = False) -> PollComposer:
     async def publish(*_: object) -> None:
         pass
 
-    return PollComposer(resolve, publish, channel_id=1, allow_network=allow_network)
+    return PollComposer(resolve, publish, author_discord_id=1, channel_id=1, allow_network=allow_network)
 
 
 type PreviewScreen = Screen[Any, Any, Any]

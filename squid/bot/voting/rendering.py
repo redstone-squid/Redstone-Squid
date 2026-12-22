@@ -253,22 +253,23 @@ def render_delete_log(snapshot: VoteSessionSnapshot, target_content: str) -> sd.
 
 def render_generic_poll(
     snapshot: VoteSessionSnapshot,
-    voter_discord_ids: Mapping[Voter, int] = {},
+    discord_ids: Mapping[Voter, int] = {},
 ) -> sd.messages.payload.MessagePayload:
     """Render a user-created poll, honouring its visibility setting.
 
-    *voter_discord_ids* maps a voter to the snowflake to mention it by; voters it omits,
-    such as accounts without a Discord identity, are not named. An open poll carries its
+    *discord_ids* maps the author and voters to the snowflakes to mention them by; anyone
+    it omits, such as an account without a Discord identity, is not named. An open poll carries its
     own close control; a closed one stays readable as a record.
     """
     poll = snapshot.poll
     assert poll is not None
-    card = poll_card(poll.question, *_poll_body(snapshot, voter_discord_ids))
+    author = discord_ids.get(Voter.account(snapshot.author_account_id))
+    card = poll_card(poll.question, author, *_poll_body(snapshot, discord_ids))
     return render_payload([card, *vote_controls(snapshot)], localization=current_localization())
 
 
 def _poll_body(
-    snapshot: VoteSessionSnapshot, voter_discord_ids: Mapping[Voter, int]
+    snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int]
 ) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
     """The poll's outcome or status, then its choices, then when it closes and how to vote."""
     poll = snapshot.poll
@@ -302,11 +303,11 @@ def _poll_body(
             ]
             if not snapshot.shows_tallies:
                 return [poll_choices(choices), *closing]
-            return [*_poll_tally(snapshot, choices, voter_discord_ids), *closing]
+            return [*_poll_tally(snapshot, choices, discord_ids), *closing]
         case VoteStatus.CLOSED:
             nodes: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
                 ui.paragraph(_poll_outcome(snapshot)),
-                *_poll_tally(snapshot, choices, voter_discord_ids),
+                *_poll_tally(snapshot, choices, discord_ids),
             ]
             if poll.voting_ended_at is not None:
                 ended = ui.timestamp(poll.voting_ended_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
@@ -344,7 +345,7 @@ VOTER_LIMIT = 50
 
 
 def _poll_tally(
-    snapshot: VoteSessionSnapshot, choices: list[tuple[str, str, str]], voter_discord_ids: Mapping[Voter, int]
+    snapshot: VoteSessionSnapshot, choices: list[tuple[str, str, str]], discord_ids: Mapping[Voter, int]
 ) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
     """The choices with each one's share, votes and visible voters, then the turnout."""
     raw = snapshot.raw_tallies()
@@ -361,7 +362,7 @@ def _poll_tally(
     voters: defaultdict[str, list[Text]] = defaultdict(list)
     if not snapshot.is_anonymous:
         for vote in snapshot.selections:
-            if (discord_id := voter_discord_ids.get(vote.voter)) is not None:
+            if (discord_id := discord_ids.get(vote.voter)) is not None:
                 voters[vote.option_id].append(ui.mention(discord_id))
     details: dict[str, ui.TextLike] = {}
     for key, _, _ in choices:

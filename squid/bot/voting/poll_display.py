@@ -18,10 +18,15 @@ ANONYMOUS_REACTIONS = tr(
 
 
 def poll_card(
-    question: str, *body: ui.LayoutNode[ComponentsV2Target, Request]
+    question: str, author_discord_id: int | None, *body: ui.LayoutNode[ComponentsV2Target, Request]
 ) -> ui.semantic.Section[ComponentsV2Target, Request]:
-    """Frame a poll's question and the parts that apply to it, in reading order."""
-    return ui.section(*body, title=ui.heading(ui.plain(question)))
+    """Frame a poll's question, its author if they have a Discord identity, and the parts that apply to it."""
+    author = None if author_discord_id is None else ui.mention(author_discord_id)
+    return ui.section(
+        author is not None and ui.note(tr(t"vote-card-poll-author = Poll by {author}")),
+        *body,
+        title=ui.heading(ui.plain(question)),
+    )
 
 
 def poll_choices(choices: Iterable[tuple[str, str, str]], details: Mapping[str, ui.TextLike] = {}) -> ui.semantic.Lines:

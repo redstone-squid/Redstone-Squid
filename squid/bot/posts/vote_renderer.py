@@ -193,14 +193,14 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         )
         if not destinations:
             return ()
-        voter_ids = await self._voter_discord_ids(snapshot)
+        discord_ids = await self._poll_discord_ids(snapshot)
         payloads: dict[Localization, MessagePayload] = {}
         posts: list[DesiredPost] = []
         for channel_id, (guild_id, locale) in destinations.items():
             localization = publication_localization(self.bot, guild_id, locale)
             if localization not in payloads:
                 with localization_scope(localization):
-                    payloads[localization] = render_generic_poll(snapshot, voter_ids)
+                    payloads[localization] = render_generic_poll(snapshot, discord_ids)
             posts.append(
                 DesiredPost(
                     channel_id=channel_id, guild_id=guild_id, surface="vote_card", payload=payloads[localization]
@@ -208,21 +208,18 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             )
         return posts
 
-    async def _voter_discord_ids(self, snapshot: VoteSessionSnapshot) -> dict[Voter, int]:
-        """Snowflakes to mention this poll's voters by, only when the card shows them."""
-        if snapshot.is_anonymous or snapshot.status not in {VoteStatus.OPEN, VoteStatus.CLOSED}:
-            return {}
+    async def _poll_discord_ids(self, snapshot: VoteSessionSnapshot) -> dict[Voter, int]:
+        """Snowflakes to mention the poll's author by, and its voters when the card shows them."""
         resolved: dict[Voter, int] = {}
-        account_ids: list[int] = []
-        for selection in snapshot.selections:
-            voter = selection.voter
-            if voter.discord_user_id is not None:
-                resolved[voter] = voter.discord_user_id
-            elif voter.account_id is not None:
-                account_ids.append(voter.account_id)
-        if not account_ids:
-            return resolved
-        accounts = await self.bot.current_application().accounts.get_accounts(account_ids)
+        account_ids = {snapshot.author_account_id}
+        if not snapshot.is_anonymous and snapshot.status in {VoteStatus.OPEN, VoteStatus.CLOSED}:
+            for selection in snapshot.selections:
+                voter = selection.voter
+                if voter.discord_user_id is not None:
+                    resolved[voter] = voter.discord_user_id
+                elif voter.account_id is not None:
+                    account_ids.add(voter.account_id)
+        accounts = await self.bot.current_application().accounts.get_accounts(tuple(account_ids))
         for account_id, account in accounts.items():
             identity = account.most_recent_identity_for(IdentityProvider.DISCORD)
             if identity is not None and identity.discord_id is not None:
