@@ -4079,6 +4079,8 @@ notifications-presence-predicates-include = presence predicates cannot include a
 
 notifications-record-detail = • { $title }
 
+notifications-record-event-others = { $event }: { $record } and others
+
 notifications-record-filter-door-sizes = door sizes can only be combined with doors
 
 notifications-record-filter-predicate-limit = a record filter must contain at least one predicate
@@ -4087,15 +4089,17 @@ notifications-record-filter-required = Choose at least one record filter.
 
 notifications-record-filter-single-predicate = record filters may contain only one predicate per tag
 
+notifications-record-gained = New record
+
 notifications-record-held-by = Held by { $holder }
 
-notifications-records-and-others = { $record } and others
+notifications-record-updated = Record updated
 
-notifications-records-gained = New record: { $records }
+notifications-records-gained = New records
 
-notifications-records-retired = No eligible builds left: { $records }
+notifications-records-retired = No eligible builds left
 
-notifications-records-updated = Record updated: { $records }
+notifications-records-updated = Records updated
 
 notifications-retention-days-positive = retention_days must be positive
 

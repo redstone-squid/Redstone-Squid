@@ -2372,7 +2372,6 @@ notifications-record-gained = { $count ->
     [one] New record
    *[other] New records
 }
-notifications-records-and-others = { $record } and others
 notifications-records-others = others
 notifications-record-held-by = { $record }, held by { $build }
 notifications-record-retired = { $count ->

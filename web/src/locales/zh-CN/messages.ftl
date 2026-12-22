@@ -2220,7 +2220,6 @@ notifications-staff-submission = 有作品等待审核
 notifications-record-gained = { $count ->
    *[other] 新纪录
 }
-notifications-records-and-others = { $record } 等
 notifications-records-others = 其他纪录
 notifications-record-held-by = { $record }，由 { $build } 保持
 notifications-record-retired = { $count ->

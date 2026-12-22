@@ -25,27 +25,22 @@ import { UNREAD_EVENT, type UnreadChange } from "./unread";
 const buildText = (build: NotifiedBuildDetail): string =>
   build.given_name ?? build.catalogue_name?.inline ?? m.submissionBuildNumber({ id: build.id });
 
+const RECORDS_SHOWN = 3;
+
 // Records named before titles were stored carry only the label they had then.
-const recordText = (record: NotifiedRecordDetail | undefined): string =>
-  record?.catalogue_name?.inline ?? record?.historical_label ?? "";
-
-// The API lists the broadest gained record first; the others are mostly narrower versions of it.
-// The holder is named only when its creator named it, since otherwise it repeats the record.
-const gainedText = (build: NotifiedBuildDetail, records: NotifiedRecordDetail[]): string => {
-  const first = recordText(records[0]);
-  const record = records.length > 1 ? m.notificationsRecordsAndOthers({ record: first }) : first;
-  return build.given_name === null
-    ? record
-    : m.notificationsRecordHeldBy({ record, build: build.given_name });
-};
-
-const RETIRED_SHOWN = 3;
-
-const retiredText = (records: NotifiedRecordDetail[]): string =>
+const recordsText = (records: NotifiedRecordDetail[]): string =>
   formatList([
-    ...records.slice(0, RETIRED_SHOWN).map(recordText),
-    ...(records.length > RETIRED_SHOWN ? [m.notificationsRecordsOthers()] : []),
+    ...records
+      .slice(0, RECORDS_SHOWN)
+      .flatMap((record) => record.catalogue_name?.inline ?? record.historical_label ?? []),
+    ...(records.length > RECORDS_SHOWN ? [m.notificationsRecordsOthers()] : []),
   ]);
+
+// The holder is named only when its creator named it, since otherwise it repeats the record.
+const gainedText = (build: NotifiedBuildDetail, records: NotifiedRecordDetail[]): string =>
+  build.given_name === null
+    ? recordsText(records)
+    : m.notificationsRecordHeldBy({ record: recordsText(records), build: build.given_name });
 
 const caseTitle = ({ kind, entry }: CaseNotification): string => {
   if (entry.event === "changes_requested") return m.notificationsCaseChanges();
@@ -117,7 +112,7 @@ export function notificationText({ payload }: InboxNotificationDetail): {
     case "record_retired": {
       return {
         title: m.notificationsRecordRetired({ count: payload.records.length }),
-        description: retiredText(payload.records),
+        description: recordsText(payload.records),
       };
     }
     case "case_update":

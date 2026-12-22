@@ -228,10 +228,10 @@ class NotificationMessage:
     """What one stored notification says, parsed from its persisted payload.
 
     `DRAFT_SHARED` names a draft; every other kind except `RECORD_RETIRED` names a build.
-    Record kinds list at least one record. A gain lists the shortest title first: restrictions add
-    words, so that is usually the broadest record, which implies the others. `account_ids` lists
-    the followed creators of a `CREATOR_BUILD_CONFIRMED` build. Case kinds carry their entry, and
-    an outcome carries the staff decision behind it, if any.
+    Record kinds list at least one record. A gain leaves out records implied by a broader one
+    gained with them; see `headline_titles`. `account_ids` lists the followed creators of a
+    `CREATOR_BUILD_CONFIRMED` build. Case kinds carry their entry, and an outcome carries the
+    staff decision behind it, if any.
     """
 
     kind: NotificationKind
@@ -285,8 +285,6 @@ class NotificationMessage:
             )
             for record in stored.records
         )
-        if kind is NotificationKind.RECORD_GAINED:
-            records = tuple(sorted(records, key=lambda record: len(record.title)))
         return cls(
             kind,
             build=build,

@@ -66,6 +66,8 @@ from squid.core.permissions.domain import BuiltinRoleKeys
 from squid.core.permissions.models import PermissionRole, PermissionRoleAssignment
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
+from squid.core.records.domain.build_records import headline_titles
+from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.events import FrontierGain
 from squid.core.records.domain.models import RecordCriterion, RecordVersionShortcut
 from squid.core.records.infrastructure.reads import RecordCategory, RecordDefinition, RecordVersionAlias, TimelineTitle
@@ -938,17 +940,19 @@ class PostgresNotificationRepository:
     async def _materialize_record_changes(self, session: AsyncSession, event: DomainEvent) -> None:
         """Tell followers about records builds gained, and about records that retired.
 
-        Gains produce one message per recipient and build, combining every record
-        that build gained, including revived ones. Retirements produce one message
+        Gains produce one message per recipient and build, listing the records that build
+        gained, including revived ones, except those a broader gained record implies: a
+        follower of an implied record is told of the broader one. Retirements produce one message
         per recipient listing the followed records that lost their last competitor.
         """
         # A baseline establishes existing holders; it does not represent newly won records.
         if event.payload.get("baseline") is True:
             return
         changes = _record_changes(event.payload)
-        records = await self._record_facts(session, {change.title_id for change in changes})
+        records, categories = await self._record_facts(session, {change.title_id for change in changes})
         aliases = await _release_aliases(session, {id_ for change in changes for id_ in change.releases or ()})
         gains: dict[int, dict[int, _RecordGain]] = defaultdict(dict)
+        gained_scopes: dict[int, list[tuple[int, str, CategoryIdentity, int | None]]] = defaultdict(list)
         retired: dict[int, tuple[_RecordGain, tuple[int, ...]]] = {}
         for change in changes:
             facts = records.get(change.title_id)
@@ -976,6 +980,10 @@ class PostgresNotificationRepository:
             for build_id, gain in gained.items():
                 titles = gains[build_id]
                 titles[change.title_id] = replace(gain, build_id=build_id).merge(titles.get(change.title_id))
+                gained_scopes[build_id].extend(
+                    (change.title_id, facts.criterion, categories[change.title_id], scope)
+                    for scope in (change.releases or (None,))
+                )
         grouped = {build_id: tuple(titles.values()) for build_id, titles in gains.items()}
         recipients_by_build = await self._record_gain_recipients(session, grouped)
         candidates: list[NotificationCandidate] = []
@@ -985,10 +993,14 @@ class PostgresNotificationRepository:
             for build in holders
             if build.submission_status == BuildStatus.APPROVED
         }
-        for build_id, build_gains in grouped.items():
+        for build_id in recipients_by_build:
+            headlines = sorted(
+                headline_titles(gained_scopes[build_id]),
+                key=lambda title_id: (len(categories[title_id].restriction_ids), title_id),
+            )
             payload: dict[str, object] = {
                 "build_id": build_id,
-                "records": [_record_entry(gain) for gain in build_gains],
+                "records": [_record_entry(gains[build_id][title_id]) for title_id in headlines],
             }
             if build_id in snapshots:
                 payload.update(snapshots[build_id])
@@ -1018,29 +1030,36 @@ class PostgresNotificationRepository:
         await self._insert_candidates(session, event=event, candidates=candidates)
 
     @staticmethod
-    async def _record_facts(session: AsyncSession, title_ids: set[int]) -> dict[int, _RecordGain]:
-        """Name each title by its newest definition; scopes and `build_id` are filled in per change."""
+    async def _record_facts(
+        session: AsyncSession, title_ids: set[int]
+    ) -> tuple[dict[int, _RecordGain], dict[int, CategoryIdentity]]:
+        """Name each title by its newest definition, and give its category.
+
+        Scopes and `build_id` are filled in per change.
+        """
         if not title_ids:
-            return {}
+            return {}, {}
         rows = await session.execute(
-            select(TimelineTitle, RecordDefinition, RecordCategory.door_size)
+            select(TimelineTitle, RecordDefinition, RecordCategory)
             .join(RecordCategory, RecordCategory.id == TimelineTitle.category_id)
             .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(TimelineTitle.id))
             .where(TimelineTitle.id.in_(title_ids))
         )
-        return {
-            title.id: _RecordGain(
+        facts: dict[int, _RecordGain] = {}
+        categories: dict[int, CategoryIdentity] = {}
+        for title, definition, category in rows:
+            facts[title.id] = _RecordGain(
                 title.id,
                 0,
                 definition.source_name,
                 title.base_title,
                 title.build_kind,
-                door_size,
+                category.door_size,
                 definition.title_parts,
                 edition=type_cast(Edition, title.edition),
             )
-            for title, definition, door_size in rows
-        }
+            categories[title.id] = category.identity
+        return facts, categories
 
     async def _retirement_recipients(
         self, session: AsyncSession, retired: Sequence[tuple[_RecordGain, tuple[int, ...]]]
