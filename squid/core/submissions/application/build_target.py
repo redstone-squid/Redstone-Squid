@@ -29,7 +29,7 @@ from squid.core.submissions.domain.finalization import (
 )
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind, coerce_assignment_value
 from squid.core.tags.models import TagAssignment, TagDefinition
-from squid.core.versions.domain import VersionEntry
+from squid.core.versions.domain import ReleaseCatalogue, VersionEntry
 from squid.core.versions.errors import InvalidVersionError
 
 
@@ -374,6 +374,7 @@ def preview_build(
     category: str,
     answers: Mapping[str, JSONValue],
     definitions: Mapping[str, TagDefinition],
+    releases: ReleaseCatalogue,
     *,
     ai_generated: bool = False,
 ) -> Build:
@@ -398,7 +399,11 @@ def preview_build(
         ),
     )
     spec = tags.apply(spec)
+    if spec.compatibility is not None:
+        spec = replace(spec, compatibility=spec.compatibility.with_default_release(releases))
     build = Build.from_spec(spec, tags=tags.assignments)
+    build.release_catalogue = releases
+    build.project_releases()
     build.ai_generated = ai_generated
     build.submission_status = BuildStatus.PENDING
     return build

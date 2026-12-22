@@ -6,6 +6,7 @@ from squid.core.builds.domain.compatibility import (
     CompatibilityRun,
     VersionCompatibility,
 )
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.versions.domain import MinecraftVersion, ReleaseCatalogue
 
 CATALOGUE = ReleaseCatalogue(MinecraftVersion("Java", 1, 21, patch) for patch in range(6))
@@ -27,7 +28,7 @@ def test_runs_join_releases_with_the_same_result_and_keep_assumptions_apart() ->
         ("Java 1.21.0 \u2013 1.21.1", CompatibilityResult.WORKS),
         ("Java 1.21.2 \u2013 1.21.3", CompatibilityResult.ASSUMED),
         ("Java 1.21.4", CompatibilityResult.FAILS),
-        ("Java 1.21.5", CompatibilityResult.ASSUMED),
+        ("Java 1.21.5+", CompatibilityResult.ASSUMED),
     ]
     assert [(str(part.releases), part.origin) for part in runs[0].evidence] == [
         ("Java 1.21.0", "attested"),
@@ -64,4 +65,19 @@ def test_evidence_groups_by_what_it_says() -> None:
         ("Java 1.21.0 \u2013 1.21.1", evening),
         ("Java 1.21.2", datetime(2026, 1, 15, tzinfo=UTC)),
         ("Java 1.21.3 \u2013 1.21.4", None),
+    ]
+
+
+def test_a_build_works_from_its_release_until_an_exclusion_or_failure() -> None:
+    declaration = BuildCompatibility((EditionClaims("Java"),)).with_default_release(CATALOGUE, "Java 1.21.1")
+
+    assert declaration.working_releases(CATALOGUE, fails=["Java 1.21.3"]) == ["Java 1.21.1", "Java 1.21.2"]
+    excluded = BuildCompatibility((EditionClaims.of_span("Java", "1.21.1", "1.21.2"),))
+    assert excluded.working_releases(CATALOGUE, works=["Java 1.21.4"]) == [
+        "Java 1.21.1",
+        *(str(release) for release in CATALOGUE if release.patch >= 4),
+    ]
+    newest = BuildCompatibility((EditionClaims("Java"),)).with_default_release(CATALOGUE)
+    assert [str(span) for span in CATALOGUE.ranges(newest.working_releases(CATALOGUE))] == [
+        f"{CATALOGUE.newest('Java')}+"
     ]

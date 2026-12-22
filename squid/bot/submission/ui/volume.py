@@ -50,7 +50,7 @@ class VolumeScreen(Screen[None]):
             nodes.append(
                 ui.note(
                     tr(
-                        t"volume-replace = Applying replaces dimensions and reported volume. Fractional spans show as approximate whole blocks."
+                        t"volume-replace = Applying replaces dimensions and volume. Fractional spans show as approximate whole blocks."
                     )
                 )
             )

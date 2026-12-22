@@ -9,6 +9,7 @@ import typing
 import uuid
 from annotationlib import Format, get_annotations
 from collections.abc import Iterable, Iterator, Mapping, Sequence
+from contextlib import suppress
 from copy import deepcopy
 from dataclasses import asdict, field, fields
 from typing import Any, Final, Literal, cast, get_args, override
@@ -83,6 +84,7 @@ from squid.core.sponsors import PublicSponsor
 from squid.core.tags.models import TagAssignment
 from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import ReleaseCatalogue
+from squid.core.versions.errors import InvalidVersionError
 
 _SEQUENCE_SPEC_FIELDS = ("versions", "patterns", "credits", *RESTRICTION_FIELDS)
 _SPECIAL_SPEC_FIELDS = {"category", "unresolved", "links", "details"}
@@ -402,6 +404,21 @@ class Build(Base, kw_only=True):
             item.version for item in self.compatibility_evidence if item.origin in {"attested", "submission_date"}
         )
 
+    def project_releases(self) -> None:
+        """Set `effective_version_names` from an unsaved declaration, keeping results already reported.
+
+        A declaration naming a release outside the catalogue leaves the names unknown.
+        """
+        self.effective_version_names = None
+        if (declaration := self.compatibility) is None:
+            return
+        with suppress(InvalidVersionError):
+            self.effective_version_names = declaration.working_releases(
+                self.release_catalogue,
+                works=self.reported_versions,
+                fails=(item.version for item in self.compatibility_evidence if item.origin == "incompatible"),
+            )
+
     @property
     def original_link(self) -> str | None:
         """Return the link to the first source message posted in a server, or None.
@@ -644,6 +661,9 @@ class Build(Base, kw_only=True):
         copied = type(self)(**values)
         copied.credited_creator_account_ids = self.credited_creator_account_ids
         copied.compatibility_attestation = self.compatibility_attestation
+        copied.release_catalogue = self.release_catalogue
+        copied.compatibility_evidence = self.compatibility_evidence
+        copied.effective_version_names = self.effective_version_names
         return copied
 
     def diff[T: Any](self, other: Build, *, allow_different_id: bool = False) -> list[tuple[str, T, T]]:

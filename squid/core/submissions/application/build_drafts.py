@@ -219,8 +219,13 @@ class BuildDraftEditor:
                 for definition in await self._tags.public_definitions()
                 if definition.moderation_status is TagModerationStatus.APPROVED
             }
+            versions = await self.forms.options("approved_source_versions", draft.snapshot.category, locale=None)
             build = preview_build(
-                draft.snapshot.category, draft.snapshot.answers, definitions, ai_generated=draft.ingested
+                draft.snapshot.category,
+                draft.snapshot.answers,
+                definitions,
+                versions.releases,
+                ai_generated=draft.ingested,
             )
             build.id = 0  # A new build's page needs an ID, and no build has this one.
             return build
@@ -229,7 +234,10 @@ class BuildDraftEditor:
             raise BuildNotFoundError(source.build_id)
         saved = self.public_answers(build, location=source.answers.keys() >= LOCATION_FIELDS)
         state = BuildState.of(build)
+        declared = build.compatibility
         await self.builds.stage(build, await self._edited(draft, state, saved.unresolved, locale))
+        if build.compatibility != declared:
+            build.project_releases()
         return build
 
     async def _edited(

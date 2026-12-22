@@ -88,6 +88,7 @@ from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.submissions.domain.schematics import DraftSchematicState
 from squid.core.submissions.errors import DraftAccessDeniedError, DraftNotFoundError
 from squid.core.tags.official import OFFICIAL_TAGS
+from squid.core.versions.domain import MinecraftVersion, ReleaseCatalogue
 from squid.runtime import BotApplication
 from squid_i18n import Text, md_tr
 from squid_reactivity.topics import Topic
@@ -1001,7 +1002,15 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         definitions = {
             definition.stable_key: definition for definition in await (await ws.application()).tags.public_definitions()
         }
-        build = preview_build(ws.category, answers, definitions, ai_generated=ws.draft.ingested)
+        build = preview_build(
+            ws.category,
+            answers,
+            definitions,
+            ReleaseCatalogue(
+                MinecraftVersion.parse(option.value) for option in ws.option_sets.get("approved_source_versions", ())
+            ),
+            ai_generated=ws.draft.ingested,
+        )
         build.predecessor_id = ws.draft.predecessor_id
         build.iteration_note = ws.draft.iteration_note
         return ws.render_card(build.copy_for_edit(source_messages=ws.draft.source_messages))

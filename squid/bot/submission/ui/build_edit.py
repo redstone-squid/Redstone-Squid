@@ -554,7 +554,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             definitions = {definition.stable_key: definition for definition in await tags.public_definitions()}
             preview.tags = list(ResolvedTags.of_answers(self.workspace.staged, definitions).assignments)
         if staged.compatibility != self.build.compatibility:
-            preview.effective_version_names = list(self.build.reported_versions)
+            preview.project_releases()
         return self._render_build(preview)
 
     async def _review(self, event: ui.ActionEventView) -> None:

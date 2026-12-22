@@ -1593,15 +1593,15 @@ build-duration-game-ticks = { NUMBER($ticks) } gt
 
 build-duration-seconds = { NUMBER($seconds, maximumFractionDigits: 2) } s
 
-build-edit-add-range = Add release or range
-
 build-edit-add-target = Build #{ $build_id }
+
+build-edit-breaks-in = Stops working in
+
+build-edit-change-version = Change { $edition } version
 
 build-edit-comment = Public edit comment (optional)
 
 build-edit-editions = Editions
-
-build-edit-exclude = Exclude
 
 build-edit-field-approximate = { $base } is approximate
 
@@ -1633,8 +1633,6 @@ build-edit-field-visible-closing = Visible closing time
 
 build-edit-field-visible-opening = Visible opening time
 
-build-edit-first-release = Starting release
-
 build-edit-form-command = Command to get there
 
 build-edit-form-coordinates = Coordinates
@@ -1649,27 +1647,11 @@ build-edit-history-fields = Edit build fields
 
 build-edit-history-save = Save build changes
 
-build-edit-include = Include
-
-build-edit-include-exclude = Include or exclude
-
-build-edit-last-release = Ending release (for a closed range)
-
 build-edit-record-eligible = Eligible for records
 
 build-edit-record-eligible-help = Clear this for joke builds. Staff review changes to eligibility.
 
-build-edit-release-between = Between releases
-
-build-edit-release-exact = Exact release
-
-build-edit-release-onward = From release onward
-
-build-edit-release-range = Release range
-
-build-edit-release-unknown = Release unknown
-
-build-edit-remove-range = Remove release or range…
+build-edit-remove-range = Remove a version…
 
 build-edit-review-queued = Submitted for review as vote #{ $vote_id }.
 
@@ -1682,6 +1664,10 @@ build-edit-verify-details-help = Once this edit is applied, 🤖 will disappear 
 build-edit-volume = { $value } blocks
 
 build-edit-vote-title = Proposed edit
+
+build-edit-works-from = Works from
+
+build-edit-works-from-help = Leave blank for the newest version at submission.
 
 build-editor-build-deleted = That build no longer exists.
 
@@ -5652,7 +5638,7 @@ submissions-min-items-exceed = min_items cannot exceed max_items
 
 submissions-min-length-exceed = min_length cannot exceed max_length
 
-submissions-minecraft-compatibility = Minecraft compatibility
+submissions-minecraft-compatibility = Minecraft version
 
 submissions-minimum-exceed-maximum = minimum cannot exceed maximum
 
@@ -5714,11 +5700,9 @@ submissions-rejected-preparation-requirement = rejected submission preparation r
 
 submissions-repeatable-field-use = repeatable field { $field_id } must use string_list values
 
-submissions-reported-volume = Reported volume
+submissions-reported-volume = Volume
 
-submissions-reported-volume-approximate = Reported volume is approximate
-
-submissions-reported-volume-help = Enclosing volume in cubic blocks, if the author gave one.
+submissions-reported-volume-approximate = Volume is approximate
 
 submissions-restrictions-tags = Restrictions and tags
 
@@ -6344,7 +6328,7 @@ volume-motion = Wiring during both movements
 
 volume-open = Open wiring
 
-volume-replace = Applying replaces dimensions and reported volume. Fractional spans show as approximate whole blocks.
+volume-replace = Applying replaces dimensions and volume. Fractional spans show as approximate whole blocks.
 
 volume-result = { $dimensions } · { $volume } cubic blocks
 

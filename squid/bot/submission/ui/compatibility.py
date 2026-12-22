@@ -1,16 +1,15 @@
-"""Edition selection and release range editing for Discord builds and drafts."""
+"""Minecraft version answers for Discord builds and drafts."""
 
 from collections.abc import Mapping
 from dataclasses import replace
 from functools import partial
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, cast
 
 import squid_ui as ui
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.i18n import tr
-from squid.core.versions.domain import Edition, MinecraftVersion, ReleaseRange
+from squid.core.versions.domain import Edition, MinecraftVersion
 from squid.core.versions.errors import InvalidVersionError
-from squid_i18n import Text
 from squid_ui.content.text import md
 from squid_ui.ext.discord import PressEvent, Request, ScreenNode
 
@@ -18,24 +17,8 @@ if TYPE_CHECKING:
     from squid.bot.submission.ui.sections import AnswerWorkspace
 
 
-def _label(claim: ReleaseClaim) -> str:
-    end = f" - {claim.last}" if claim.kind == "between" else "+" if claim.kind == "from" else ""
-    return f"{'!' if claim.exclude else ''}{claim.first}{end}"
-
-
-def summary(declaration: BuildCompatibility, ranges: tuple[ReleaseRange, ...] = ()) -> str:
-    lines = []
-    for entry in declaration.editions:
-        if entry.claims:
-            releases = ", ".join(map(_label, entry.claims))
-        else:
-            releases = ", ".join(
-                str(item).removeprefix(f"{entry.edition} ") for item in ranges if item.first.edition == entry.edition
-            )
-        lines.append(
-            f"{entry.edition} · {releases or Text.resolve(tr(t'build-edit-release-unknown = Release unknown'))}"
-        )
-    return "\n".join(lines)
+def summary(declaration: BuildCompatibility) -> str:
+    return "\n".join(map(str, declaration.editions))
 
 
 class CompatibilityEditor:
@@ -61,21 +44,23 @@ class CompatibilityEditor:
             )
         ]
         for entry in editions:
-            nodes.append(ui.paragraph(md(t"{summary(BuildCompatibility((entry,)))}")).truncate())
-            nodes.append(
-                ui.action_row(
-                    ui.action(
-                        tr(t"build-edit-add-range = Add release or range"),
-                        partial(self._add, entry),
-                        key=f"add_{entry.edition}",
+            edition = entry.edition
+            nodes.append(ui.paragraph(md(t"{entry!s}")).truncate())
+            if entry.span is not None:
+                nodes.append(
+                    ui.action_row(
+                        ui.action(
+                            tr(t"build-edit-change-version = Change {edition} version"),
+                            partial(self._change, entry),
+                            key=f"change_{entry.edition}",
+                        )
                     )
                 )
-            )
-            if entry.claims:
+            else:
                 nodes.append(
                     ui.choices(
-                        *(ui.choice(_label(claim)[:100], key=str(index)) for index, claim in enumerate(entry.claims)),
-                        placeholder=tr(t"build-edit-remove-range = Remove release or range…"),
+                        *(ui.choice(str(claim)[:100], key=str(index)) for index, claim in enumerate(entry.claims)),
+                        placeholder=tr(t"build-edit-remove-range = Remove a version…"),
                         key=f"remove_{entry.edition}",
                         on_change=partial(self._remove, entry),
                     ).windowed()
@@ -89,33 +74,25 @@ class CompatibilityEditor:
 
     async def _remove(self, entry: EditionClaims, event: ui.ChoiceEvent) -> None:
         index = int(event.selected[0])
-        entries = tuple(
-            replace(each, claims=entry.claims[:index] + entry.claims[index + 1 :]) if each == entry else each
-            for each in self.declaration.editions
+        changed = replace(entry, claims=entry.claims[:index] + entry.claims[index + 1 :])
+        await self.workspace.save_values(
+            event.transaction, {"compatibility": self.declaration.with_edition(changed).to_json()}
         )
-        await self.workspace.save_values(event.transaction, {"compatibility": BuildCompatibility(entries).to_json()})
 
-    async def _add(self, entry: EditionClaims, event: PressEvent) -> None:
+    async def _change(self, entry: EditionClaims, event: PressEvent) -> None:
         declaration = self.declaration
         revision = self.workspace.revision
         releases = [
             MinecraftVersion.parse(option.value)
             for option in self.workspace.option_sets.get("approved_source_versions", ())
         ]
+        span = entry.span
+        assert span is not None
+        works, breaks = span
 
         def updated(values: Mapping[str, object]) -> BuildCompatibility:
-            claim = ReleaseClaim(
-                cast(Literal["exact", "from", "between"], values["kind"]),
-                str(values["first"]).strip(),
-                str(values["last"]).strip() if values.get("last") else None,
-                values.get("exclude") is True,
-            )
-            return BuildCompatibility(
-                tuple(
-                    replace(each, claims=(*each.claims, claim)) if each == entry else each
-                    for each in declaration.editions
-                )
-            )
+            first, last = (str(values.get(key) or "").strip() or None for key in ("works", "breaks"))
+            return declaration.with_edition(EditionClaims.of_span(entry.edition, first, last))
 
         def validate(values: Mapping[str, object]) -> tuple[ui.forms.FormError, ...]:
             try:
@@ -133,41 +110,26 @@ class CompatibilityEditor:
             ui.forms.FormSpec[Request](
                 entry.edition,
                 (
-                    ui.forms.ChoiceField(
-                        key="kind",
-                        label=tr(t"build-edit-release-range = Release range"),
-                        default="exact",
-                        options=(
-                            ui.forms.ChoiceOption("exact", tr(t"build-edit-release-exact = Exact release"), "exact"),
-                            ui.forms.ChoiceOption(
-                                "from", tr(t"build-edit-release-onward = From release onward"), "from"
-                            ),
-                            ui.forms.ChoiceOption(
-                                "between", tr(t"build-edit-release-between = Between releases"), "between"
-                            ),
+                    ui.forms.TextField(
+                        key="works",
+                        label=tr(t"build-edit-works-from = Works from"),
+                        description=tr(
+                            t"build-edit-works-from-help = Leave blank for the newest version at submission."
                         ),
-                    ),
-                    ui.forms.TextField(
-                        key="first", label=tr(t"build-edit-first-release = Starting release"), maximum=80
-                    ),
-                    ui.forms.TextField(
-                        key="last",
-                        label=tr(t"build-edit-last-release = Ending release (for a closed range)"),
+                        default=works,
                         maximum=80,
                         required=False,
                     ),
-                    ui.forms.ChoiceField(
-                        key="exclude",
-                        label=tr(t"build-edit-include-exclude = Include or exclude"),
-                        default=False,
-                        options=(
-                            ui.forms.ChoiceOption("include", tr(t"build-edit-include = Include"), value=False),
-                            ui.forms.ChoiceOption("exclude", tr(t"build-edit-exclude = Exclude"), value=True),
-                        ),
+                    ui.forms.TextField(
+                        key="breaks",
+                        label=tr(t"build-edit-breaks-in = Stops working in"),
+                        default=breaks,
+                        maximum=80,
+                        required=False,
                     ),
                 ),
                 validator=validate,
             ),
-            key=f"add_range_{entry.edition}",
+            key=f"change_version_{entry.edition}",
             on_submit=submit,
         )

@@ -15,15 +15,16 @@ BEGIN
     ), candidates AS (
         SELECT b.id, b.submission_time
         FROM public.builds b
-        WHERE b.release_declaration IS NULL AND (
-            lower(btrim(b.version_spec)) = lower(target_edition)
-            OR (
-                nullif(btrim(b.version_spec), '') IS NULL AND target_edition = 'Java'
-                AND b.extra_info -> 'source_submission' ->> 'origin' IN ('discord', 'paper', 'fabric')
-            )
+        WHERE EXISTS (
+            SELECT 1 FROM jsonb_array_elements(b.release_declaration -> 'editions') e
+            WHERE e ->> 'edition' = target_edition AND coalesce(e -> 'claims', '[]') = '[]'
         )
-          AND NOT EXISTS (SELECT 1 FROM public.build_versions WHERE build_id = b.id)
-          AND NOT EXISTS (SELECT 1 FROM public.build_version_reports WHERE build_id = b.id AND status = 'confirmed')
+          -- Other text is a release the catalogue lacks, so the submission date says nothing.
+          AND coalesce(lower(btrim(b.version_spec)), '') IN ('', lower(target_edition))
+          AND NOT EXISTS (
+              SELECT 1 FROM public.build_version_reports r JOIN public.versions v ON v.id = r.version_id
+              WHERE r.build_id = b.id AND r.status = 'confirmed' AND v.edition = target_edition
+          )
           AND (
               EXISTS (SELECT 1 FROM public.build_source_messages WHERE build_id = b.id AND position = 0)
               OR EXISTS (SELECT 1 FROM public.build_submissions WHERE build_id = b.id AND finalization_job_id IS NOT NULL)

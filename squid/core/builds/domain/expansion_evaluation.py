@@ -354,7 +354,7 @@ def _normalize_branch(parser: ExpressionParser, source: ExpansionBranch, index: 
                 (
                     Comparison(DomainValue(volume), "eq", DomainValue(reported)),
                     ExpansionDiagnostic(
-                        f"{prefix}.volume", "volume_conflict", "Reported volume disagrees with physical dimensions."
+                        f"{prefix}.volume", "volume_conflict", "Volume disagrees with physical dimensions."
                     ),
                 )
             )

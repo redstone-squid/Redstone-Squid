@@ -161,10 +161,7 @@ def _build_form_manifest(purpose: FormPurpose) -> FormManifest:
         # Builds imported from posts often state a volume but no schematic bounds.
         FormField(
             id="reported_volume",
-            label=localize(tr(t"submissions-reported-volume = Reported volume")),
-            help_text=localize(
-                tr(t"submissions-reported-volume-help = Enclosing volume in cubic blocks, if the author gave one.")
-            ),
+            label=localize(tr(t"submissions-reported-volume = Volume")),
             control=ControlKind.NUMBER,
             value_kind=ValueKind.INTEGER,
             constraints=FieldConstraints(minimum=1, maximum=MAX_REPORTED_VOLUME),
@@ -173,7 +170,7 @@ def _build_form_manifest(purpose: FormPurpose) -> FormManifest:
         ),
         _approximate_field(
             "reported_volume_approximate",
-            tr(t"submissions-reported-volume-approximate = Reported volume is approximate"),
+            tr(t"submissions-reported-volume-approximate = Volume is approximate"),
             localize,
             detail=True,
         ),
@@ -190,14 +187,13 @@ def _build_form_manifest(purpose: FormPurpose) -> FormManifest:
             required=True,
             option_source="approved_source_versions",
             constraints=FieldConstraints(min_length=1, max_length=80),
-            # Only capture clients know the exported version. Web submitters answer "Works in",
-            # which their schematic's version prefills.
+            # Only capture clients know the exported version.
             origins=frozenset(SubmissionOrigin) - {SubmissionOrigin.DISCORD, SubmissionOrigin.WEB},
             purposes=_SUBMIT_ONLY,
         ),
         FormField(
             id="compatibility",
-            label=localize(tr(t"submissions-minecraft-compatibility = Minecraft compatibility")),
+            label=localize(tr(t"submissions-minecraft-compatibility = Minecraft version")),
             control=ControlKind.COMPATIBILITY,
             required_capability="release_claims",
             value_kind=ValueKind.COMPATIBILITY,

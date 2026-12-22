@@ -90,9 +90,8 @@ exclusion or breaking release stops inheritance until new positive evidence.
 After verifying release dates in `versions.released_at`, use
 `SELECT public.backfill_build_compatibility('Bedrock');` for the relevant
 edition. [The backfill](../schema/structure/public/FUNCTIONS/backfill_build_compatibility.sql)
-infers a release from a supported submission timestamp only for builds
-without version evidence. Blank versions on Discord, Paper and Fabric
-submissions count as Java for this inference.
+infers the release current at submission for builds that name the edition but
+no release. New submissions without a release get the newest one when submitted.
 
 ## Older installations
 

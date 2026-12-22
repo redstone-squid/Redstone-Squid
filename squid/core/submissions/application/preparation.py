@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Protocol
 from uuid import UUID
 
@@ -126,17 +126,22 @@ class SubmissionPreparation:
             ):
                 return PreparationWaiting(issues)
             return PreparationRejected(issues)
-        return PreparedSubmission(
-            normalize_submission(
-                draft.snapshot,
-                answers,
-                assessment,
-                sponsor,
-                origin=draft.origin,
-                ai_generated=draft.ingested,
-                source_installation_id=draft.source_installation_id,
-            )
+        submission = normalize_submission(
+            draft.snapshot,
+            answers,
+            assessment,
+            sponsor,
+            origin=draft.origin,
+            ai_generated=draft.ingested,
+            source_installation_id=draft.source_installation_id,
         )
+        spec = submission.spec
+        if self._forms is not None and spec.compatibility is not None:
+            # A build whose submitter names no release was built in the newest one.
+            versions = await self._forms.options("approved_source_versions", draft.snapshot.category, locale=None)
+            declaration = spec.compatibility.with_default_release(versions.releases, next(iter(spec.versions), None))
+            submission = replace(submission, spec=replace(spec, compatibility=declaration))
+        return PreparedSubmission(submission)
 
     async def _resolve_sponsor(
         self, draft: StoredDraft, answers: Mapping[str, JSONValue]

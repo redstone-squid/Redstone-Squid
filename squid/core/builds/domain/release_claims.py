@@ -3,14 +3,14 @@
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import ClassVar, Literal
+from typing import ClassVar, Literal, override
 
 from pydantic import ConfigDict, StrictBool, TypeAdapter
 from pydantic import ValidationError as SchemaError
 
 from squid.core.builds.domain.compatibility import BuildEditions, CompatibilityChoice
 from squid.core.errors import JSONValue
-from squid.core.versions.domain import Edition, MinecraftVersion
+from squid.core.versions.domain import Edition, MinecraftVersion, ReleaseCatalogue
 from squid.core.versions.errors import InvalidVersionError
 
 
@@ -28,6 +28,11 @@ class ReleaseClaim:
         if self.kind not in {"exact", "from", "between"} or (self.kind == "between") != (self.last is not None):
             msg = "Only a closed release range takes an ending release."
             raise InvalidVersionError(msg)
+
+    @override
+    def __str__(self) -> str:
+        end = f" \N{EN DASH} {self.last}" if self.kind == "between" else "+" if self.kind == "from" else ""
+        return f"{'!' if self.exclude else ''}{self.first}{end}"
 
     def select(self, edition: Edition, catalogue: dict[str, MinecraftVersion]) -> tuple[str, ...]:
         first = catalogue.get(f"{edition} {self.first}")
@@ -55,6 +60,42 @@ class EditionClaims:
     __pydantic_config__: ClassVar = ConfigDict(extra="forbid")
     edition: Edition
     claims: tuple[ReleaseClaim, ...] = ()
+
+    @classmethod
+    def of_span(cls, edition: Edition, works: str | None, breaks: str | None) -> EditionClaims:
+        """Return the claims of a build that works from one release until another."""
+        if works is None and breaks is not None:
+            msg = "Say which version it works from as well."
+            raise InvalidVersionError(msg)
+        return cls(
+            edition,
+            (
+                *(() if works is None else (ReleaseClaim("exact", works),)),
+                *(() if breaks is None else (ReleaseClaim("exact", breaks, exclude=True),)),
+            ),
+        )
+
+    @property
+    def span(self) -> tuple[str | None, str | None] | None:
+        """The release the build works from and the one it stops working in, each None when unstated.
+
+        None when the claims say more than that, such as two separate ranges. A range's end is not
+        a failure: later releases are assumed to work.
+        """
+        works = [claim.first for claim in self.claims if not claim.exclude]
+        breaks = [claim.first for claim in self.claims if claim.exclude]
+        if len(works) > 1 or len(breaks) > len(works):
+            return None
+        return next(iter(works), None), next(iter(breaks), None)
+
+    @override
+    def __str__(self) -> str:
+        if self.span is None:
+            return f"{self.edition} {', '.join(map(str, self.claims))}"
+        works, breaks = self.span
+        if works is None:
+            return self.edition
+        return f"{self.edition} {works}+" + (f", <{breaks}" if breaks is not None else "")
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +129,56 @@ class BuildCompatibility:
             for claim in entry.claims:
                 (excluded if claim.exclude else included).update(claim.select(entry.edition, catalogue))
         return tuple(name for name in catalogue if name in included and name not in excluded)
+
+    def with_edition(self, changed: EditionClaims) -> BuildCompatibility:
+        """Replace the claims of `changed`'s edition."""
+        return BuildCompatibility(
+            tuple(changed if entry.edition == changed.edition else entry for entry in self.editions)
+        )
+
+    def with_default_release(self, catalogue: ReleaseCatalogue, built_in: str | None = None) -> BuildCompatibility:
+        """Give each edition without a release `built_in` if it is of that edition, else the newest release."""
+        entries: list[EditionClaims] = []
+        for entry in self.editions:
+            if not entry.claims:
+                if built_in is not None and built_in.startswith(f"{entry.edition} "):
+                    number = built_in.removeprefix(f"{entry.edition} ")
+                else:
+                    number = newest.number if (newest := catalogue.newest(entry.edition)) is not None else None
+                if number is not None:
+                    entry = EditionClaims(entry.edition, (ReleaseClaim("exact", number),))
+            entries.append(entry)
+        return BuildCompatibility(tuple(entries))
+
+    def working_releases(
+        self, catalogue: ReleaseCatalogue, *, works: Iterable[str] = (), fails: Iterable[str] = ()
+    ) -> list[str]:
+        """Return the releases an unsaved build would count as working in.
+
+        A build keeps working in later releases until an excluded release or one in `fails`.
+        `refresh_build_compatibility` decides this for saved builds, and also stops at releases
+        known to break builds.
+        """
+        editions = {entry.edition for entry in self.editions}
+        releases = list(catalogue)
+        declared = set(self.resolve(releases)) - set(fails)
+        starts = declared | {name for name in works if name.split(" ", 1)[0] in editions}
+        excluded = {
+            name
+            for entry in self.editions
+            for claim in entry.claims
+            if claim.exclude
+            for name in claim.select(entry.edition, {str(release): release for release in releases})
+        }
+        stops = (excluded | set(fails)) - starts
+        working: dict[tuple[str, str], bool] = {}
+        names: list[str] = []
+        for release in releases:
+            series, name = (release.edition, release.release_kind), str(release)
+            working[series] = name in starts or (working.get(series, False) and name not in stops)
+            if working[series]:
+                names.append(name)
+        return names
 
     @classmethod
     def from_legacy(

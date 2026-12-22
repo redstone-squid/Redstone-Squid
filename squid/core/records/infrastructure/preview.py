@@ -41,6 +41,7 @@ from squid.core.submissions.application.reviews import SubmissionDetail
 from squid.core.tags.domain import TagModerationStatus
 from squid.core.tags.infrastructure.loading import definition_display_options
 from squid.core.tags.models import TagAssignment, TagDefinition
+from squid.core.versions.domain import ReleaseCatalogue
 from squid.core.versions.errors import InvalidVersionError
 from squid.core.versions.models import Version
 
@@ -90,7 +91,11 @@ class PostgresPreviewReader:
         changes: dict[str, JSONValue] | None = None
         if isinstance(subject, StoredDraft) and subject.edit_source is None:
             build = preview_build(
-                subject.snapshot.category, subject.snapshot.answers, approved, ai_generated=subject.ingested
+                subject.snapshot.category,
+                subject.snapshot.answers,
+                approved,
+                ReleaseCatalogue(version.release for version in catalogue),
+                ai_generated=subject.ingested,
             )
             # A draft's export version is not a compatibility claim; its claims resolve below.
             build.versions = []

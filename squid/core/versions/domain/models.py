@@ -1,7 +1,7 @@
 """Minecraft version domain values."""
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Literal, override
@@ -100,10 +100,10 @@ class ReleaseRange:
 
     @override
     def __str__(self) -> str:
-        if self.first == self.last:
-            return str(self.first)
         if self.through_newest:
             return f"{self.first}+"
+        if self.first == self.last:
+            return str(self.first)
         return f"{self.first} \u2013 {self.last.number}"
 
 
@@ -116,6 +116,14 @@ class ReleaseCatalogue:
         ordered = sorted(releases, key=lambda release: release.sort_key)
         self._releases = {str(release): (position, release) for position, release in enumerate(ordered)}
         self._newest = {(release.edition, release.release_kind): release for release in ordered}
+
+    def __iter__(self) -> Iterator[MinecraftVersion]:
+        """Yield every release in order, Java first."""
+        return (release for _, release in self._releases.values())
+
+    def newest(self, edition: Edition) -> MinecraftVersion | None:
+        """Return the edition's newest full release, or None when it has none."""
+        return self._newest.get((edition, "release"))
 
     def ranges(self, names: Iterable[str]) -> tuple[ReleaseRange, ...]:
         """Collapse release names such as "Java 1.21.5" into ranges, Java first.

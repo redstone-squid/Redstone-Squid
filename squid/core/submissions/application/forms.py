@@ -8,6 +8,7 @@ from squid.core.builds.form import ChoiceOption, FormManifest
 from squid.core.errors import InvalidStateError
 from squid.core.i18n import tr
 from squid.core.option_revision import content_revision
+from squid.core.versions.domain import MinecraftVersion, ReleaseCatalogue
 
 
 class FormManifestRegistry(Protocol):
@@ -39,6 +40,11 @@ class FormOptionSet:
         if self.revision < 1:
             msg = tr(t"submissions-option-revisions-positive = option revisions must be positive")
             raise InvalidStateError(msg)
+
+    @property
+    def releases(self) -> ReleaseCatalogue:
+        """The Minecraft releases among the choices."""
+        return ReleaseCatalogue(MinecraftVersion.parse(option.value) for option in self.options if option.release)
 
     def for_editions(self, editions: BuildEditions) -> FormOptionSet:
         choices = tuple(option for option in self.options if editions.allows(option.edition))
