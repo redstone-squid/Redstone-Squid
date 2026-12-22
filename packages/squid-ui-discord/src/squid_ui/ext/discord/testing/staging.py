@@ -22,6 +22,7 @@ from squid_ui.ext.discord.runtime import DiscordUIRuntime, install
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing.harness import InteractionHarness
 from squid_ui.ext.discord.testing.payloads import assert_within_limits, iter_component_payloads, payload_texts
+from squid_ui.planning.explain import Explanation
 from squid_ui.runtime.definition import Component
 from squid_ui.selectors import Match, Query, Selector, TreeIndex, select
 
@@ -161,6 +162,13 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
         render runs. Returned nodes are native Discord objects, not authored controls.
         """
         return index_tree(tuple(view for view, _, _ in self._views()))
+
+    def explain(self, part: str | None = None) -> Explanation:
+        """Explain why the last render did not fit one message, or why parts lost their preferred form.
+
+        Print the result. `part` is an authored key; omit it to cover the whole screen.
+        """
+        return self.root._presenter.explain(part)
 
     @overload
     def query[T](
