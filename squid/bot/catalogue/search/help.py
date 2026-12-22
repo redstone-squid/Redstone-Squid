@@ -12,9 +12,10 @@ from squid.core.catalogue.domain.baseline import baseline_search_option
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.search.application.completion import render_value
 from squid_i18n import md_tr
-from squid_ui.authoring.semantic import Fields, Paragraph
+from squid_ui.authoring.semantic import Fields, Paragraph, Stack
 from squid_ui.content.text import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+from squid_ui.selectors import select
 
 # Examples are also parsed in tests so the reference cannot drift from the query language.
 BUILD_EXAMPLES = (
@@ -233,23 +234,17 @@ def _entry(label: ui.TextLike, value: ui.TextLike) -> Fields:
     return ui.fields(ui.field(label, value))
 
 
-def _reference(entries: tuple[Fields | Paragraph, ...]) -> ui.LayoutNode[ComponentsV2Target]:
+@ui.offer(select(Stack).key("entries"))
+def compact(entries: Stack[ComponentsV2Target, AppRequest]) -> ui.Offered:
+    """Put the whole reference in one text block when its fields cost too many components."""
     lines: list[ui.TextLike] = []
-    for entry in entries:
+    for entry in entries.children:
         if isinstance(entry, Paragraph):
             lines.append(entry.content)
-        else:
+        elif isinstance(entry, Fields):
             lines.extend(Text(t"{field.label}: {field.value}") for field in entry.fields)
-    source = ui.stack(*entries, key="entries")
-    return ui.presentations.alternatives(
-        ui.presentations.alternative(source, key="fields", fidelity=ui.presentations.equivalent()),
-        ui.presentations.alternative(
-            ui.paragraph(Text.join("\n\n", lines), key="compact"),
-            key="compact",
-            fidelity=ui.presentations.equivalent(),
-            preference=1,
-            correspondence=(ui.presentations.corresponds("compact", "entries"),),
-        ),
-        content=source,
-        key="reference",
-    )
+    return ui.offered(ui.paragraph(Text.join("\n\n", lines), key="compact"), fidelity=ui.presentations.equivalent())
+
+
+def _reference(entries: tuple[Fields | Paragraph, ...]) -> ui.LayoutNode[ComponentsV2Target]:
+    return ui.styled(compact, ui.stack(*entries, key="entries"))

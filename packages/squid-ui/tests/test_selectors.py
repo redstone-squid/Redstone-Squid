@@ -87,9 +87,8 @@ def test_component_placements_keep_local_keys_and_owner_paths() -> None:
     assert query(tree, select(Editor).key("preview").descendants(save)).one().owner == "preview"
     with pytest.raises(ValueError, match="ComponentTree"):
         index_tree(component)
-    # Expanded-node inspection is explicit and cannot recover local keys or owners.
-    assert not query(index_tree(rendered.nodes), save).exists()
-    assert query(index_tree(rendered.nodes), select(s.Action).key("primary.save")).exists()
+    # Expanded nodes keep their placements, so authored keys and owners still resolve.
+    assert query(index_tree(rendered.nodes), save.qualified_key("primary.save")).one().owner == "primary"
 
 
 def test_string_query_can_select_custom_component_placements() -> None:
