@@ -114,3 +114,39 @@ async def test_windowed_single_pick_replaces_a_selection_on_another_page() -> No
     await result.bindings["pick"].handler(testing.selection_event())
     await result.bindings["pick"].handler(testing.selection_event("25"))
     assert [(change.selected, change.removed) for change in changes] == [(("25",), ("0",))]
+
+
+def test_delivered_forms_win_only_ties() -> None:
+    def section(key: str, size: int) -> ui.LayoutNode:
+        full = ui.stack(ui.paragraph("x" * size, key="text"), key="body")
+        return ui.presentations.alternatives(
+            ui.presentations.alternative(full, key="full", fidelity=ui.presentations.equivalent()),
+            ui.presentations.alternative(
+                ui.paragraph("brief", key="brief"),
+                key="brief",
+                fidelity=ui.presentations.equivalent(),
+                preference=1,
+                correspondence=(ui.presentations.corresponds("brief", "body"),),
+            ),
+            content=full,
+            key=key,
+        )
+
+    def forms(size: int, session: PresentationState, *, delivered: bool = True) -> dict[str, str]:
+        document = ui.stack(ui.paragraph("d" * size, key="intro"), section("a", 800), section("b", 1600), key="screen")
+        result = ui.planning.plan(document, target=V2, session=session)
+        if delivered:
+            session.apply_updates(result.session_updates)
+        return {
+            identity.path[-1]: key for identity, key in result.report.selected_offers if identity.path[-1] in ("a", "b")
+        }
+
+    session = PresentationState()
+    only_b = {"a": "full", "b": "brief"}
+    assert forms(1900, PresentationState()) == {"a": "brief", "b": "full"}
+    assert forms(2600, session, delivered=False) == only_b
+    assert not session.forms
+    assert forms(2600, session) == only_b
+    # Shortening either section now fits, so the reader keeps the one already shortened.
+    assert forms(1900, session) == only_b
+    assert forms(1000, session) == {"a": "full", "b": "full"}

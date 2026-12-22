@@ -41,6 +41,10 @@ page breaks together. A compact representation can free room for another
 region. A paginated region shows one page at a time, while continuation messages
 can all be visible together.
 
+When several layouts are equally good, the planner keeps the forms the reader
+already sees. A better layout always wins, so a section that was shortened
+returns to its full form as soon as that fits. Spreads don't remember forms.
+
 When a V2 text stack overflows, the planner can combine independent
 presentation choices one subtree at a time. At each step it keeps the best
 choice for each character count, component count, and set of fidelity losses.

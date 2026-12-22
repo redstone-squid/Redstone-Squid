@@ -11,7 +11,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.spread import plan_spread
 from squid_ui.planning.target import AdapterProfile
-from squid_ui.presentation_state import ActivePagers, RegionLayoutUpdate, RetainedCompositionUpdate
+from squid_ui.presentation_state import ActivePagers, FormsUpdate, RegionLayoutUpdate, RetainedCompositionUpdate
 from squid_ui.target_types import Axis
 
 V2 = components_v2_target(AdapterProfile(DiscordAdapter, "spread.discord", ">=1"))
@@ -87,6 +87,7 @@ def test_writes_about_the_whole_display_are_merged_across_messages() -> None:
         ActivePagers,
         RegionLayoutUpdate,
         RetainedCompositionUpdate,
+        FormsUpdate,
     ]
     for message in spread.messages:
         assert not any(

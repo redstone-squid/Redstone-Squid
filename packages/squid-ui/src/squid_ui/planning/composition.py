@@ -442,6 +442,11 @@ class PlanningContext:
             return any(True for _ in effects)
         return self.preserve_content and any(isinstance(effect, Omission | Shortening) for effect in effects)
 
+    def changed_forms(self, offers: Iterable[RealizationOffer[Any, Any]]) -> int:
+        """Count the offers that would change the form of content already on the delivered display."""
+        forms = self.presentation.forms
+        return sum(forms.get(offer.occurrence.identity, offer.key) != offer.key for offer in offers) if forms else 0
+
 
 ResourceT_co = TypeVar("ResourceT_co", covariant=True)
 

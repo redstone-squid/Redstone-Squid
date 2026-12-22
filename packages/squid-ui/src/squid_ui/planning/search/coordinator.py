@@ -158,6 +158,7 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                     tried_flow = True
                     if self._solve_text_flow(task):
                         break
+                    self._enqueue(self.offers.delivered_probe(task.choices))
                 if rejection is not None and (task.repair or not self.offers.repair_started):
                     self._enqueue(self.offers.repair(task.choices))
                 if satisfied:

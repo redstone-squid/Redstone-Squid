@@ -6,7 +6,7 @@ without changing that data. Planners read them and return SessionUpdate values;
 frontends apply those updates after successful delivery.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
@@ -14,6 +14,7 @@ from squid_ui._placements import PlacementScope, PlacementScopes
 from squid_ui.layout import ElementRef, RegionRef, navigation_sequence
 
 if TYPE_CHECKING:
+    from squid_ui.planning.composition import OccurrenceId
     from squid_ui.planning.composition_state import RetainedComposition
 
 from squid_ui.pages import FIRST_POSITION, PagePosition, ReadingPosition, resolve_page_position
@@ -74,6 +75,10 @@ class PresentationState:
     retained_composition: RetainedComposition | None = field(
         default=None, kw_only=True, repr=False, compare=False, metadata={"stable_identity": False}
     )
+    forms: Mapping[OccurrenceId, str] = field(
+        default_factory=dict, kw_only=True, repr=False, compare=False, metadata={"stable_identity": False}
+    )
+    """Offer keys on the delivered display. Planning keeps them when another layout is only equally good."""
     pending_reveals: dict[tuple[PlacementScope, ElementRef[object]], RevealRequest] = field(
         default_factory=dict, kw_only=True, repr=False
     )
@@ -169,6 +174,10 @@ class PresentationState:
                     if self.retained_composition is not state:
                         self.retained_composition = state
                         changed = True
+                case FormsUpdate(forms=forms):
+                    if self.forms != forms:
+                        self.forms = forms
+                        changed = True
                 case RegionLayoutUpdate(state=state):
                     if self.region_layout != state:
                         self.region_layout = state
@@ -230,6 +239,11 @@ class RetainedCompositionUpdate:
 
 
 @dataclass(frozen=True, slots=True)
+class FormsUpdate:
+    forms: Mapping[OccurrenceId, str]
+
+
+@dataclass(frozen=True, slots=True)
 class PartDelivered:
     position: ReadingPosition
     part: int
@@ -239,7 +253,13 @@ class PartDelivered:
 
 
 type SessionUpdate = (
-    PartDelivered | RevealsConsumed | RetainedCompositionUpdate | CursorUpdate | ActivePagers | RegionLayoutUpdate
+    PartDelivered
+    | RevealsConsumed
+    | RetainedCompositionUpdate
+    | FormsUpdate
+    | CursorUpdate
+    | ActivePagers
+    | RegionLayoutUpdate
 )
 """One presentation write that planning decided on but did not perform.
 
