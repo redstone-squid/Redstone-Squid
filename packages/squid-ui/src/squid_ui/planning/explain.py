@@ -53,7 +53,7 @@ from squid_ui.planning.errors import (
     CompositionUnsupportedError,
 )
 from squid_ui.planning.planner import plan_request, planning_context, prepare_request
-from squid_ui.planning.request import AutomaticComposition, CompositionOptions, FixedComposition, PlanRequest
+from squid_ui.planning.request import AutomaticComposition, FixedComposition, PlanRequest
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.search.offers import OfferExplorer
 from squid_ui.planning.semantic_index import FieldPart, ItemBranch, SemanticGraph, TableCell, semantic_graph
@@ -349,12 +349,15 @@ class _Explainer[RenderTargetT, AdapterT, BodyT: scene.Body]:
     def fit(self, document: Document[RenderTargetT], selections: Mapping[OccurrenceId, str] | None = None) -> _Fit:
         """Plan one variation within the remaining work, without caches that could hide a change."""
         spent = 0
+        cut_short = False
+        allowance = self.work.remaining
         try:
             _, _, options = prepare_request(document, self.request)
+            cut_short = allowance < options.work_limit
             options = replace(
                 options,
                 selections={**options.selections, **(selections or {})},
-                work_limit=max(1, min(options.work_limit, self.work.remaining)),
+                work_limit=max(1, min(options.work_limit, allowance)),
             )
             result = plan_request(
                 document,
@@ -369,7 +372,7 @@ class _Explainer[RenderTargetT, AdapterT, BodyT: scene.Body]:
             return _Fit(failure=Failure.UNSUPPORTED, diagnostics=error.diagnostics)
         except LayoutSearchExhaustedError as error:
             diagnostics = error.diagnostics if isinstance(error, CompositionSearchExhaustedError) else None
-            spent = diagnostics.work_used if diagnostics is not None else CompositionOptions().work_limit
+            spent = allowance if cut_short or diagnostics is None else diagnostics.work_used
             return _Fit(failure=Failure.EXHAUSTED, diagnostics=diagnostics)
         else:
             spent = result.metrics.work_used
