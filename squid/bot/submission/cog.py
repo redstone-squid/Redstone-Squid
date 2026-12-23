@@ -10,7 +10,7 @@ from discord.ext.commands import Context, when_mentioned
 
 import squid_ui as ui
 import squid_ui.ext.discord as sd
-from squid.bot.actors import user_install_only
+from squid.bot.actors import installation_audience, user_install_only
 from squid.bot.catalogue.browse import BuildBrowseScreen, BuildCreatorsScreen
 from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
 from squid.bot.catalogue.build_records import BuildRecordsScreen, HistoryScreen
@@ -192,9 +192,9 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     @sd.command(
         name=tr(t"command-daily-name = daily"),
         description=tr(t"command-daily-help = See today's featured build"),
+        defer=installation_audience,
     )
     async def daily_build(self, request: Request[Self, BotT]) -> CommandResult:
-        await request.defer("private" if user_install_only(request.interaction) else "public")
         build_id = await request.client.current_application().build_queries.pick(daily=True)
         if build_id is None:
             return ui.status(tr(t"daily-empty = No approved builds yet."))
@@ -258,10 +258,10 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 autocomplete=suggests("search_query", context=lambda _: {"scope": SearchScope.RECORDS}),
             )
         },
+        defer=installation_audience,
     )
     async def records_workspace(self, request: Request[Self, BotT], query: str | None = None) -> BuildBrowseScreen:
         """Open the shared catalogue on the records tab."""
-        await request.defer("private" if user_install_only(request.interaction) else "public")
         if query is not None:
             return await BuildBrowseScreen.create_search(request, query=query, records=True)
         return await BuildBrowseScreen.create(request, initial_records=True)
@@ -278,9 +278,9 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 autocomplete=suggests("search_query", context=lambda _: {"scope": SearchScope.RECORDS}),
             ),
         },
+        defer=installation_audience,
     )
     async def fastest_records(self, request: Request[Self, BotT], query: str = "") -> BuildBrowseScreen:
-        await request.defer("private" if user_install_only(request.interaction) else "public")
         return await BuildBrowseScreen.create_search(request, query=f"fastest {query}".rstrip(), records=True)
 
     @discord.app_commands.allowed_installs(guilds=True, users=True)
@@ -295,9 +295,9 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 autocomplete=suggests("search_query", context=lambda _: {"scope": SearchScope.RECORDS}),
             ),
         },
+        defer=installation_audience,
     )
     async def smallest_records(self, request: Request[Self, BotT], query: str = "") -> BuildBrowseScreen:
-        await request.defer("private" if user_install_only(request.interaction) else "public")
         return await BuildBrowseScreen.create_search(request, query=f"smallest {query}".rstrip(), records=True)
 
     @Cog.listener("on_command_error")

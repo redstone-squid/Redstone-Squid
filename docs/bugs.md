@@ -14,10 +14,10 @@ to investigate a new occurrence.
 - **Late acknowledgements.** A guild `/help` request expired with Discord code
   `10062` (`93240ad042f4`). [Command dispatch](../squid/bot/errors.py) now
   waits at most a second for the guild locale, and commands that declare `defer`
-  acknowledge before the caller's account is looked up. Commands that choose
-  their audience in the handler, such as [help](../squid/bot/help_cog.py) and
-  `/search`, still wait for [that lookup](../squid/bot/actors.py) when the account
-  cache is cold.
+  acknowledge before the caller's account is looked up. `/search` and `/builds`
+  have a `private` option, so they acknowledge in [the handler](../squid/bot/submission/cog.py)
+  and still wait for [that lookup](../squid/bot/actors.py) when the account cache
+  is cold.
 
 ## Autocomplete
 
