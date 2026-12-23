@@ -71,13 +71,14 @@
    * frontier chart, such as with hydrated ones. The record's More menu holds Add to collection,
    * at `collectionHref` until `collections` enhances it, and Report, a form for saying another
    * build should hold it. `favourite`, `holderCollectionHref` and `holderCollections` do the
-   * same for the sole holder's actions.
+   * same for the sole holder's actions. `variants` sits under the title and changes the category.
    */
   type Props = {
     record: RecordView;
     requestedScope?: string;
     media?: Snippet;
     frontierChart?: Snippet;
+    variants?: Snippet;
     collectionHref?: string;
     /** The Add to collection picker, enhancing the More menu's link to `collectionHref`. */
     collections?: Snippet;
@@ -93,6 +94,7 @@
     requestedScope,
     media,
     frontierChart,
+    variants,
     collectionHref,
     collections,
     favourite,
@@ -281,6 +283,7 @@
     pinActions
   >
     {#snippet meta()}
+      {@render variants?.()}
       {#if retiredAt !== null}
         <Text as="span" tone="muted"
           >{lastNames.length > 0

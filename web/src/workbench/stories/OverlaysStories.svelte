@@ -262,6 +262,25 @@
       ]}
     />
   </Variant>
+  <Variant label={m.recordsFilterRestrictions()}>
+    <Picker
+      label={m.recordsFilterRestrictions()}
+      align="start"
+      trigger={{ label: m.recordsFilterRestrictions(), size: "sm" }}
+      labels={pickerLabels}
+      items={[
+        {
+          label: "Full Seamless",
+          description: m.recordVariantRemove(),
+          href: "#picker-full",
+          current: true,
+        },
+        { label: "Flush", href: "#picker-flush" },
+        { label: "Spiral", description: m.recordVariantNone() },
+      ]}
+      footer={{ label: m.recordVariantListing(), href: "#picker-listing" }}
+    />
+  </Variant>
 </Story>
 
 <Story name="Popover" source="overlays/Popover" description={m.storyPopoverDescription()}>

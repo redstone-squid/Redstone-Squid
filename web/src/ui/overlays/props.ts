@@ -73,8 +73,8 @@ export type MenuItem =
     }
   | { kind: "separator" };
 
-/** A link in a `Picker`. */
-export type PickerItem = { label: string; description?: string; href: string; current?: boolean };
+/** A link in a `Picker`. Without `href` it stays in the list but can't be picked. */
+export type PickerItem = { label: string; description?: string; href?: string; current?: boolean };
 /**
  * One list a switch at the top of the panel picks, such as an edition's versions. `href` opens
  * it without JavaScript. `rest` lists once hydrated after `items`; without JavaScript a link

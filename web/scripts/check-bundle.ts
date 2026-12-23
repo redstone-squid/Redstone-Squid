@@ -206,6 +206,13 @@ const budgets: EntryBudget[] = [
     ...interactiveBudget,
   },
   {
+    // The menus under a record's title that open it at another size, pattern or restriction.
+    entries: [],
+    deferredEntries: ["src/features/catalogue/RecordVariants.svelte"],
+    label: "Record variants",
+    ...interactiveBudget,
+  },
+  {
     // The release field members report results with on build pages, hydrated when visible.
     entries: [],
     deferredEntries: ["src/features/catalogue/VersionReport.svelte"],

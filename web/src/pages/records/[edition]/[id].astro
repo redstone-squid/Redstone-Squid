@@ -2,6 +2,7 @@
 import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import FavouriteToggle from "@/features/catalogue/FavouriteToggle.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
+import RecordVariants from "@/features/catalogue/RecordVariants.svelte";
 import CollectionAction from "@/layouts/CollectionAction.astro";
 import { addToCollectionRoute } from "@/navigation/accounts";
 import { isFavourite, writeFavourite } from "@/server/favourites";
@@ -70,6 +71,18 @@ const schematic = primary
   image={record.holder_builds.map(buildShareImage).find(Boolean)}
 >
   <RecordDetail {record} requestedScope={version} {collectionHref} {holderCollectionHref}>
+    <RecordVariants
+      slot="variants"
+      client:idle
+      record={{
+        record_id: record.record_id,
+        edition: record.edition,
+        build_kind: record.build_kind,
+        contenders: record.contenders,
+      }}
+      scope={version ?? "all_time"}
+      apiBaseUrl={api}
+    />
     {record.frontier && <RecordFrontierChart {record} client:visible slot="frontierChart" />}
     <CollectionAction
       slot="collections"
