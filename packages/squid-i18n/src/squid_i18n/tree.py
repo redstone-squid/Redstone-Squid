@@ -16,6 +16,7 @@ from mdformat.renderer import MDRenderer, RenderContext, RenderTreeNode
 _MARKDOWN = MarkdownIt("commonmark", {"html": False}).enable(["strikethrough", "table"])
 # Discord subtext is not CommonMark, so an authored marker would print escaped.
 _SUBTEXT = re.compile(r"^[ \t]*-#", re.MULTILINE)
+_BARE_URL = re.compile(r"https?://[^\s<>]+")
 
 
 @dataclass(frozen=True, slots=True)
@@ -281,6 +282,14 @@ def _destination_nodes(nodes: Sequence[Node], discord: bool, escape: Callable[[s
         elif node.kind == "timestamp":
             attrs = dict(node.attrs)
             node = Node("html_inline", f"<t:{attrs['unix']}:{attrs['style']}>") if discord else literal(node.content)
+        elif (
+            discord
+            and node.kind == "link"
+            and _BARE_URL.fullmatch("".join(map(plain, node.children)))
+            and _BARE_URL.fullmatch(destination := dict(node.attrs)["href"])
+        ):
+            # Discord prints [url](url) literally, but links a bare URL by itself.
+            node = Node("html_inline", destination)
         else:
             content = node.content.replace("\0", "\ufffd")
             if discord and node.kind == "text":
