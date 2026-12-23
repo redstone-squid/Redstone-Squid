@@ -5,9 +5,10 @@
  * is, so mark every region whose content depends on the URL. Regions are `aria-busy` while
  * the page loads.
  *
- * After the first swap, Back and Forward within the page swap too. A failed request, or a page
- * whose regions don't match, loads the URL normally. Listeners of `PAGE_SWAP` on `window`
- * receive the new URL and document after each swap.
+ * Back and Forward between swapped URLs swap too, also after a reload or a visit elsewhere,
+ * since each such history entry is marked. A failed request, or a page whose regions
+ * don't match, loads the URL normally. Listeners of `PAGE_SWAP` on `window` receive the new
+ * URL and document after each swap.
  */
 
 export const PAGE_SWAP = "page-swap";
@@ -15,7 +16,11 @@ export type PageSwapDetail = { url: URL; document: Document };
 
 let pending: AbortController | undefined;
 let committedGroup: symbol | undefined;
-let shown: string | undefined;
+/** The address whose content is on the page. Islands render on the server too, without one. */
+let shown = "";
+
+/** What a swap adds to `history.state` on the entry it leaves and the one it reaches. */
+type SwapState = { swapped?: boolean } | null;
 
 /** Discard an in-flight response when the user has already edited the next query. */
 export function cancelPageSwap(): void {
@@ -44,9 +49,11 @@ export async function swapPage(url: URL, group?: symbol | "popstate"): Promise<v
     const landed = new URL(response.url);
     landed.hash = url.hash;
     if (group !== "popstate" && landed.href !== location.href) {
-      if (group !== undefined && group === committedGroup)
-        history.replaceState(history.state, "", landed);
-      else history.pushState(history.state, "", landed);
+      const state = { ...(history.state as SwapState), swapped: true };
+      if (group === undefined || group !== committedGroup) {
+        history.replaceState(state, "");
+        history.pushState(state, "", landed);
+      } else history.replaceState(state, "", landed);
       committedGroup = group;
     }
     shown = location.href;
@@ -99,15 +106,24 @@ export async function swapRegion(
   }
 }
 
-// Islands render on the server too, where there is no history to follow.
-if (!import.meta.env.SSR)
+/** Bring the page's content to the address Back or Forward reached. */
+function followHistory(): void {
+  if ((history.state as SwapState)?.swapped !== true) return;
+  const url = new URL(location.href);
+  const before = new URL(shown);
+  // A hash change keeps the same content.
+  if (url.pathname === before.pathname && url.search === before.search) return;
+  void swapPage(url, "popstate");
+}
+
+if (!import.meta.env.SSR) {
+  // Back may have changed the address before this script loaded, so ask what the document was
+  // loaded from.
+  shown = performance.getEntriesByType("navigation")[0]?.name ?? location.href;
+  followHistory();
   addEventListener("popstate", () => {
-    // Only a page that has swapped needs to; a hash change keeps the same content.
     committedGroup = undefined;
     cancelPageSwap();
-    if (shown === undefined) return;
-    const url = new URL(location.href);
-    const before = new URL(shown);
-    if (url.pathname === before.pathname && url.search === before.search) return;
-    void swapPage(url, "popstate");
+    followHistory();
   });
+}
