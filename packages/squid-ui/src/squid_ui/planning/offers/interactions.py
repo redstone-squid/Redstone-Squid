@@ -177,7 +177,11 @@ def _items_offers[RenderTargetT](
         summaries.append(ReferencedText(SemanticRef((*ref.keys, "@summary")), nodes))
         item_options.append(controls.Option("".join(tree.plain(node) for node in label), item.key))
     payload = SelectRealization(
-        controls.Select(tuple(item_options), controls.Action(key, value.opened.policy.mode), "Choose an item"),
+        controls.Select(
+            tuple(item_options),
+            controls.Action(key, value.opened.policy.mode),
+            resolve_text(context.chrome.select_item, context.localization).plain(),
+        ),
         summaries=tuple(summaries),
     )
     pager = cursor_key(occurrence)

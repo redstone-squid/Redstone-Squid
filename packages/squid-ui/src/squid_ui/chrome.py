@@ -214,6 +214,8 @@ class Chrome:
     redo: TextLike = "Redo"
     select_conversations: TextLike = "Select conversations"
     select_users: TextLike = "Select people"
+    select_item: TextLike = "Choose an item"
+    """Placeholder on the menu that opens one of several items."""
     selected: TextLike = "Selected"
     unavailable: TextLike = "Unavailable"
     on: TextLike = "On"
