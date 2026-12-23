@@ -278,6 +278,45 @@ async def _capture(
         logger.exception("Could not capture a Discord failure [error_id=%s]", notice.error_id)
 
 
+async def _record_failure(
+    original: BaseException,
+    notice: ErrorNotice,
+    *,
+    surface: str,
+    context: Mapping[str, object] | None,
+    reports: ErrorReportService | None,
+) -> None:
+    """Store and log an unexpected failure. Expected ones have no reference and are skipped."""
+    if notice.error_id is None:
+        return
+    if isinstance(original, UnsolvableLayoutError | LayoutSearchExhaustedError):
+        context = {**(context or {}), "layout": original.context}
+    safe_context = _safe_log_context(context)
+    application_context = _safe_log_context(original.context) if isinstance(original, SquidError) else None
+    # Capture before logging, so the stored tail is what the command was doing before it
+    # failed rather than an echo of the traceback the report already carries. The context is
+    # the redacted one: persisting is more exposing than logging, not less.
+    await _capture(
+        original,
+        notice,
+        surface=surface,
+        context={**safe_context, "application_context": application_context},
+        reports=reports,
+    )
+    # Both widths are logged: a backend that cannot do prefix queries still resolves whichever
+    # one the reporter quoted by exact match.
+    logger.error(
+        "Discord failure [error_id=%s error_ref=%s surface=%s context=%r application_context=%r]",
+        notice.error_id,
+        notice.reference,
+        surface,
+        safe_context,
+        application_context,
+        exc_info=original,
+        extra=captured(),
+    )
+
+
 async def _handle_discord_error(
     error: BaseException,
     responder: ErrorResponder,
@@ -298,33 +337,7 @@ async def _handle_discord_error(
 
     original = unwrap_error(error)
     notice = build_error_notice(original, locale)
-    if isinstance(original, UnsolvableLayoutError | LayoutSearchExhaustedError):
-        context = {**(context or {}), "layout": original.context}
-    if notice.error_id is not None:
-        application_context = _safe_log_context(original.context) if isinstance(original, SquidError) else None
-        safe_context = _safe_log_context(context)
-        # Capture before logging, so the stored tail is what the command was doing before it
-        # failed rather than an echo of the traceback the report already carries. The context is
-        # the redacted one: persisting is more exposing than logging, not less.
-        await _capture(
-            original,
-            notice,
-            surface=surface,
-            context={**safe_context, "application_context": application_context},
-            reports=reports,
-        )
-        # Both widths are logged: a backend that cannot do prefix queries still resolves whichever
-        # one the reporter quoted by exact match.
-        logger.error(
-            "Discord failure [error_id=%s error_ref=%s surface=%s context=%r application_context=%r]",
-            notice.error_id,
-            notice.reference,
-            surface,
-            _safe_log_context(context),
-            application_context,
-            exc_info=original,
-            extra=captured(),
-        )
+    await _record_failure(original, notice, surface=surface, context=context, reports=reports)
 
     try:
         await responder(notice.to_node())
@@ -333,6 +346,8 @@ async def _handle_discord_error(
             "Failed to send Discord error response [error_id=%s surface=%s]",
             notice.error_id,
             surface,
+            # The original failure is already stored under this reference.
+            extra=captured() if notice.error_id is not None else None,
         )
     finally:
         mark_error_presented(original)
@@ -448,26 +463,7 @@ async def record_operation_error(
             channel_id=getattr(request.channel, "id", None),
             owner=type(request.owner).__qualname__,
         )
-    if isinstance(original, UnsolvableLayoutError | LayoutSearchExhaustedError):
-        context = {**(context or {}), "layout": original.context}
-    if notice.error_id is not None:
-        application_context = _safe_log_context(original.context) if isinstance(original, SquidError) else None
-        await _capture(
-            original,
-            notice,
-            surface="command_operation",
-            context={**context, "application_context": application_context},
-            reports=reports,
-        )
-        logger.error(
-            "Discord failure [error_id=%s error_ref=%s surface=command_operation context=%r application_context=%r]",
-            notice.error_id,
-            notice.reference,
-            context,
-            application_context,
-            exc_info=original,
-            extra=captured(),
-        )
+    await _record_failure(original, notice, surface="command_operation", context=context, reports=reports)
     if presented:
         mark_error_presented(original)
 
