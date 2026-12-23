@@ -3,7 +3,6 @@
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from decimal import Decimal
 
 from sqlalchemy import (
     ColumnElement,
@@ -310,7 +309,7 @@ def pattern_candidate(
     definitions: Mapping[str, TagDefinition] | None = None,
 ) -> CandidateBuild | None:
     """Compare only like functions, and only like openings for entrances."""
-    patterns = _pattern_tags(build.tags)
+    patterns = _assigned_tags(build.tags, RecordTagRole.PATTERN)
     if not patterns or any(p.assigned_value is not None for p in patterns):
         return None
     editions: frozenset[Edition] = frozenset(
@@ -359,7 +358,7 @@ def door_candidate(
     assert size is not None or (door.door_width is not None and door.door_height is not None)
     timing = _entrance_timing(door)
     restrictions = _eligible_restrictions(door, expansion_tags)
-    patterns = _pattern_tags(door.tags)
+    patterns = _assigned_tags(door.tags, RecordTagRole.PATTERN)
     has_expansion_tag = any(
         tag.stable_key in OFFICIAL_TAGS.expansion_keys and tag.edition is None for tag in restrictions
     )
@@ -424,19 +423,7 @@ def _with_expansion_restrictions(
             continue
         if definition.edition is not None and edition is not None and definition.edition != edition:
             continue
-        restrictions += (
-            CandidateTag(
-                id=definition.id,
-                kind=RecordTagRole.RESTRICTION,
-                name=definition.display_name,
-                translations=tuple(sorted((row.locale, row.label) for row in definition.translations)),
-                title_rank=definition.title_rank,
-                edition=definition.edition or edition,
-                restriction_type=definition.restriction_type,
-                stable_key=key,
-                record_operator=definition.record_operator,
-            ),
-        )
+        restrictions += (_candidate_tag(definition, RecordTagRole.RESTRICTION, edition=edition),)
     return restrictions
 
 
@@ -458,7 +445,7 @@ def extender_candidate(
         )
     )
     restrictions = _eligible_restrictions(extender, definitions)
-    patterns = _pattern_tags(extender.tags)
+    patterns = _assigned_tags(extender.tags, RecordTagRole.PATTERN)
     is_expandable = any(tag.stable_key == "expandable" and tag.edition is None for tag in restrictions)
     type_names: tuple[TitleTerm, ...] = tuple(pattern.title_tag() for pattern in patterns)
     if not type_names and extender.extender_type is not None:
@@ -486,20 +473,28 @@ def extender_candidate(
     )
 
 
-def _restriction_tags(assignments: Sequence[TagAssignment]) -> tuple[CandidateTag, ...]:
+def _candidate_tag(definition: TagDefinition, role: RecordTagRole, *, edition: Edition | None = None) -> CandidateTag:
+    """Describe a tag without a value; `edition` limits a tag that names none itself."""
+    return CandidateTag(
+        id=definition.id,
+        kind=role,
+        name=definition.display_name,
+        translations=tuple(sorted((row.locale, row.label) for row in definition.translations)),
+        title_rank=definition.title_rank,
+        edition=definition.edition or edition,
+        restriction_type=definition.restriction_type,
+        stable_key=definition.stable_key,
+        record_operator=definition.record_operator,
+    )
+
+
+def _assigned_tags(assignments: Sequence[TagAssignment], role: RecordTagRole) -> tuple[CandidateTag, ...]:
+    """Describe the official tags of one role, with the values and units the build gave them."""
     return tuple(
-        CandidateTag(
-            id=assignment.tag_id,
-            kind=RecordTagRole.RESTRICTION,
-            name=assignment.definition.display_name,
-            translations=tuple(sorted((row.locale, row.label) for row in assignment.definition.translations)),
-            title_rank=assignment.definition.title_rank,
-            edition=assignment.definition.edition,
-            restriction_type=assignment.definition.restriction_type,
-            stable_key=assignment.definition.stable_key,
+        replace(
+            _candidate_tag(assignment.definition, role),
             value_type=assignment.value_type,
-            assigned_value=_assignment_value(assignment),
-            record_operator=assignment.definition.record_operator,
+            assigned_value=assignment.value,
             render_template=assignment.definition.render_template,
             display_unit=assignment.presentation_unit.key if assignment.presentation_unit else None,
             display_scale=display_conversion_scale(
@@ -507,14 +502,14 @@ def _restriction_tags(assignments: Sequence[TagAssignment]) -> tuple[CandidateTa
             ),
         )
         for assignment in assignments
-        if _is_record_tag(assignment.definition, "restriction")
+        if _is_record_tag(assignment.definition, role)
     )
 
 
 def _eligible_restrictions(build: Build, definitions: Mapping[str, TagDefinition] | None) -> tuple[CandidateTag, ...]:
     """Project weaker tiers without changing the build's submitted tags."""
     assignments = build.tags
-    existing = _restriction_tags(assignments)
+    existing = _assigned_tags(assignments, RecordTagRole.RESTRICTION)
     patterns = {
         a.definition.stable_key
         for a in assignments
@@ -552,43 +547,8 @@ def _eligible_restrictions(build: Build, definitions: Mapping[str, TagDefinition
             ):
                 continue
             seen.add(key)
-            pending.append(
-                CandidateTag(
-                    id=definition.id,
-                    kind=RecordTagRole.RESTRICTION,
-                    name=definition.display_name,
-                    translations=tuple(sorted((row.locale, row.label) for row in definition.translations)),
-                    title_rank=definition.title_rank,
-                    edition=definition.edition or tag.edition,
-                    restriction_type=definition.restriction_type,
-                    stable_key=key,
-                    record_operator=definition.record_operator,
-                )
-            )
+            pending.append(_candidate_tag(definition, RecordTagRole.RESTRICTION, edition=tag.edition))
     return tuple(result)
-
-
-def _pattern_tags(assignments: Sequence[TagAssignment]) -> tuple[CandidateTag, ...]:
-    return tuple(
-        CandidateTag(
-            id=assignment.tag_id,
-            kind=RecordTagRole.PATTERN,
-            name=assignment.definition.display_name,
-            translations=tuple(sorted((row.locale, row.label) for row in assignment.definition.translations)),
-            title_rank=assignment.definition.title_rank,
-            edition=assignment.definition.edition,
-            stable_key=assignment.definition.stable_key,
-            value_type=assignment.value_type,
-            assigned_value=_assignment_value(assignment),
-            render_template=assignment.definition.render_template,
-            display_unit=assignment.presentation_unit.key if assignment.presentation_unit else None,
-            display_scale=display_conversion_scale(
-                assignment.definition.canonical_unit_definition, assignment.presentation_unit
-            ),
-        )
-        for assignment in assignments
-        if _is_record_tag(assignment.definition, "pattern")
-    )
 
 
 def _is_record_tag(definition: TagDefinition, semantic_kind: str) -> bool:
@@ -597,16 +557,6 @@ def _is_record_tag(definition: TagDefinition, semantic_kind: str) -> bool:
         and definition.moderation_status == "approved"
         and definition.semantic_kind == semantic_kind
     )
-
-
-def _assignment_value(assignment: TagAssignment) -> Decimal | str | bool | None:
-    if assignment.value_type == "numeric":
-        return assignment.numeric_value
-    if assignment.value_type == "text":
-        return assignment.text_value
-    if assignment.value_type == "boolean":
-        return assignment.boolean_value
-    return None
 
 
 def _door_size(door: Door) -> str:

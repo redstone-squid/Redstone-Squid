@@ -496,7 +496,7 @@ class SearchProjectionLoader:
             *(
                 FieldValue(f"tag:{assignment.tag_id}", value)
                 for assignment in approved_assignments
-                if (value := _assignment_value(assignment)) is not None
+                if (value := assignment.value) is not None
             ),
         ]
         volume, _ = build.catalogue_volume
@@ -713,14 +713,11 @@ class SearchProjectionLoader:
             )
             if creator is None:
                 return None
-            creator_name = _mapped_text(creator, "name")
-            if creator_name is None:
-                return None
             return _metadata_projection(
                 source_key=f"creator:{source_id}",
-                title=creator_name,
+                title=creator.name,
                 subtype="creator",
-                names=(FieldValue("creator", creator_name),),
+                names=(FieldValue("creator", creator.name),),
                 data={"alias_id": source_id},
             )
         if subtype == "version":
@@ -951,18 +948,3 @@ def build_tag_name_values(assignments: Sequence[TagAssignment]) -> tuple[FieldVa
         fields = tag_name_fields(definition.semantic_kind, definition.authority, SearchScope.BUILDS)
         values.extend(TagProjectionSource.from_definition(definition).names(fields, rendered=assignment.rendered))
     return tuple(values)
-
-
-def _mapped_text(model: object, attribute: str) -> str | None:
-    value = vars(model).get(attribute)
-    return value if isinstance(value, str) else None
-
-
-def _assignment_value(assignment: TagAssignment) -> str | Decimal | bool | None:
-    value_type = assignment.value_type
-    attribute = {
-        "numeric": "numeric_value",
-        "text": "text_value",
-        "boolean": "boolean_value",
-    }.get(value_type)
-    return None if attribute is None else getattr(assignment, attribute)
