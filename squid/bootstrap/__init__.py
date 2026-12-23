@@ -1059,10 +1059,9 @@ def create_worker_runtime(config: RuntimeConfig, db: DatabaseEngine | None = Non
         services = infra.open(context)
         submissions = services.submissions
 
-        async def purge_mutation_outcomes() -> int:
-            removed = await services.idempotency.purge_expired()
+        async def purge_edit_outcomes() -> int:
             async with services.uow_factory() as uow:
-                await uow.edits.purge_expired(now=Instant.now())
+                removed = await uow.edits.purge_expired(now=Instant.now())
                 await uow.commit()
             return removed
 
@@ -1087,7 +1086,8 @@ def create_worker_runtime(config: RuntimeConfig, db: DatabaseEngine | None = Non
             embeddings=services.build_embeddings,
             search_embeddings=services.search_embeddings,
             refresh_search_index=partial(refresh_search_index, services.uow_factory, actor=context.effective),
-            purge_idempotency=purge_mutation_outcomes,
+            purge_idempotency=services.idempotency.purge_expired,
+            purge_edit_outcomes=purge_edit_outcomes,
             purge_work_activity=partial(purge_work_activity, services.uow_factory, actor=context.effective),
             submission_drafts=submissions.drafts,
             submission_schematics=submissions.draft_schematics,

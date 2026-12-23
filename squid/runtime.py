@@ -282,6 +282,7 @@ class WorkerApplication:
     search_embeddings: SearchEmbeddingService
     refresh_search_index: Callable[[], Awaitable[tuple[int, int]]]
     purge_idempotency: Callable[[], Awaitable[int]]
+    purge_edit_outcomes: Callable[[], Awaitable[int]]
     purge_work_activity: Callable[[], Awaitable[int]]
 
 

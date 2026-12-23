@@ -266,6 +266,11 @@ class DatabaseWorker:
                     self._cleanup_idempotency,
                 ),
                 WorkerJobSpec(
+                    "edit-outcome-retention",
+                    max(maintenance_interval, 300),
+                    self._cleanup_edit_outcomes,
+                ),
+                WorkerJobSpec(
                     "submission-draft-expiry",
                     max(maintenance_interval, 300),
                     self._expire_submission_drafts,
@@ -407,6 +412,12 @@ class DatabaseWorker:
                 "Expired idempotency requests removed",
                 extra={"squid.idempotency.deleted": deleted},
             )
+
+    async def _cleanup_edit_outcomes(self, context: ActingContext) -> None:
+        with trace_span("squid.worker.edit_outcome_retention", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
+            deleted = await self._open(context).purge_edit_outcomes()
+        if deleted:
+            logger.info("Expired edit outcomes removed", extra={"squid.edits.deleted": deleted})
 
     async def _expire_submission_drafts(self, context: ActingContext) -> None:
         with trace_span("squid.worker.submission_draft_expiry", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
