@@ -177,6 +177,8 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
         return guild.name if guild else tr(t"access-another-server = Another server")
 
     async def admin(self) -> PermissionAdministrationService:
+        """Open the service as the viewer. This fetches their current membership from Discord,
+        so open it once per action."""
         return (await self.edits.application()).permission_admin
 
     @override
@@ -204,9 +206,9 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
     async def save(self, kind: str, values: PermissionValues, revision: int, label: ui.TextLike) -> None:
         await self.edits.bind(kind, PERMISSION_GRAPH, revision).save(values.edit_values(), label)
 
-    async def roles_in_guild(self) -> tuple[PermissionRole, ...]:
+    async def roles_in_guild(self, admin: PermissionAdministrationService) -> tuple[PermissionRole, ...]:
         """The guild's roles and the global ones, or only the global ones outside a guild."""
-        roles = await (await self.admin()).roles(filters=GuildListFilters.for_guild(self.guild_id))
+        roles = await admin.roles(filters=GuildListFilters.for_guild(self.guild_id))
         return roles if self.guild_id is not None else tuple(role for role in roles if role.guild_id is None)
 
     async def account_names(self, ids: set[int]) -> dict[int, str]:
@@ -300,19 +302,20 @@ class _SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         return self._discord_role_id is not None
 
     async def reload(self) -> None:
-        self._revision = await (await self._access.admin()).revision()
+        actor = await self._access.actor()
+        admin = self._access.bot.application_for(actor).permission_admin
+        self._revision = await admin.revision()
         self._inspected = (
             self._target_chosen
             and PERM_SUBJECT_INSPECT in self.grants
             and await self.grants.allows(PERM_SUBJECT_INSPECT)
         )
         if self._inspected:
-            await self._inspect()
+            await self._inspect(admin, actor.linked_account_id)
 
-    async def _inspect(self) -> None:
+    async def _inspect(self, admin: PermissionAdministrationService, viewer_account_id: int | None) -> None:
         """Load the subject's effective privileges, direct rules and bot roles."""
         access = self._access
-        admin = await access.admin()
         guild = access.guild
         self._problem = None
         if guild is None and access.guild_id is not None:
@@ -362,8 +365,8 @@ class _SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
                 {r.granted_by_account_id for r in (*rules, *assignments) if r.granted_by_account_id is not None}
             )
         )
-        if (admin_account := (await access.actor()).linked_account_id) is not None:
-            authors[admin_account] = tr(t"access-you = you")
+        if viewer_account_id is not None:
+            authors[viewer_account_id] = tr(t"access-you = you")
         self._decisions = decisions
         self._allowed_count = len(allowed)
         self._authors = authors
@@ -594,7 +597,8 @@ class _SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         revision = self._revision
 
         async def selected(source: ActionEvent, item: Suggestion) -> None:
-            role = next((role for role in await self._access.roles_in_guild() if str(role.id) == item.value), None)
+            roles = await self._access.roles_in_guild(await self._access.admin())
+            role = next((role for role in roles if str(role.id) == item.value), None)
             if role is None:
                 await source.notice(tr(t"access-role-unavailable = That role is no longer available."))
                 return
@@ -762,10 +766,10 @@ class _RolesTab(ui.Component[ComponentsV2Target, AppRequest]):
         admin = await self.access.admin()
         self.revision = await admin.revision()
         self.rank = (await admin.resolve_actor()).require_permission_rank()
-        self.roles = await self.access.roles_in_guild()
+        self.roles = await self.access.roles_in_guild(admin)
         self._browser.session.update(ui.sources.ListSource(self.roles, fixed_groups=True))
         for workspace in self._workspaces.values():
-            await workspace.reload()
+            workspace.reload(admin)
 
     @override
     def render(self) -> tuple[AppNode, ...]:
@@ -888,14 +892,14 @@ class _RoleWorkspace(ui.Component[ComponentsV2Target, AppRequest]):
     def _access(self) -> AccessScreen:
         return self._roles.access
 
-    async def reload(self) -> None:
+    def reload(self, admin: PermissionAdministrationService) -> None:
         if (role := self._roles.role(self._role_id)) is not None:
-            leaves = (await self._access.admin()).resolved_leaves(role, self._roles.roles)
+            leaves = admin.resolved_leaves(role, self._roles.roles)
             self._actions.session.update(ui.sources.ListSource(tuple(CATALOGUE[name] for name in leaves)))
 
     @override
     async def on_load(self) -> None:
-        await self.reload()
+        self.reload(await self._access.admin())
 
     @override
     def render(self) -> tuple[AppNode, ...]:
@@ -986,7 +990,7 @@ class _RoleWorkspace(ui.Component[ComponentsV2Target, AppRequest]):
                 return
             label = tr(t"access-view-internal-role-updated = Internal role updated.")
             if composing:
-                roles = await self._access.roles_in_guild()
+                roles = await self._access.roles_in_guild(await self._access.admin())
                 included = next((role for role in roles if str(role.id) == item.value), None)
                 if included is None:
                     await source.notice(tr(t"access-role-unavailable = That role is no longer available."))
@@ -1190,7 +1194,8 @@ class _AuditTab(ui.Component[ComponentsV2Target, AppRequest]):
         self._allowed = await access.grants.allows(PERM_AUDIT_VIEW)
         if not self._allowed:
             return
-        rows = await (await access.admin()).audit(guild_id=access.guild_id, limit=50)
+        admin = await access.admin()
+        rows = await admin.audit(guild_id=access.guild_id, limit=50)
         self._accounts = await access.account_names(
             {
                 identity
@@ -1200,7 +1205,7 @@ class _AuditTab(ui.Component[ComponentsV2Target, AppRequest]):
             }
         )
         # Rows can name another server's roles, so look names up across every server.
-        self._roles = {role.id: role.name for role in await (await access.admin()).roles()}
+        self._roles = {role.id: role.name for role in await admin.roles()}
         self._browser.session.update(ui.sources.ListSource(rows, fixed_groups=True))
 
     @override
