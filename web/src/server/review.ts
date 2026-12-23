@@ -158,9 +158,17 @@ export async function loadReviewQueue(context: Context) {
     tab === "tags" ? tagChoices() : null,
     tab === "tags" && manage !== undefined ? communityManagement(manage) : null,
   ]);
-  if (listing.items.length === 0 && address.offset > 0) throw new ApiError(404);
-
   const links = pageLinks(context.url, address, listing);
+  // Deciding the last item of the last page comes back to a page past the end.
+  if (listing.items.length === 0 && address.offset > 0) {
+    // Only ever go to an earlier page, so a wrong total cannot redirect forever.
+    const { last } = links;
+    const target =
+      last !== null && last.page <= address.offset / address.page_size
+        ? last.href
+        : navigation.update({ page: null });
+    return context.redirect(target, 303);
+  }
   const pagination = {
     prevHref: listing.prev && pageHref(context.url, listing.prev),
     nextHref: listing.next && pageHref(context.url, listing.next),
