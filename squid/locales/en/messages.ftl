@@ -56,6 +56,8 @@ access-change-forbidden = You are no longer allowed to change access controls.
 
 access-change-subject = Change member or Discord role
 
+access-choose-one-subject = Choose either a member or a Discord role, not both.
+
 access-choose-permission = Change one action
 
 access-choose-role = Assign or remove a bot role
@@ -88,6 +90,8 @@ access-find = Find a bot action
 
 access-history = Audit log
 
+access-in-all-servers = all servers
+
 access-permission-catalogue-empty = This role grants no actions.
 
 access-permission-list = Find a bot action
@@ -107,6 +111,20 @@ access-recipient-role-deleted = A selected role was deleted. Update the recipien
 access-recipients = Select members and Discord roles
 
 access-role-actions = Granted actions
+
+access-role-applied =
+    { $operation ->
+        [assign]
+            Assigned { $name } to { $count ->
+                [one] 1 recipient
+               *[other] { $count } recipients
+            }.
+       *[unassign]
+            Removed { $name } from { $count ->
+                [one] 1 recipient
+               *[other] { $count } recipients
+            }.
+    }
 
 access-role-assign = Assign
 
@@ -136,9 +154,15 @@ access-rule-effect =
 
 access-source-bot-role = Bot role { $identity }
 
+access-source-default = Default
+
+access-source-discord-role = Discord role
+
 access-source-manage-server = Discord Manage Server
 
 access-source-member = Direct member rule
+
+access-source-owner = Bot owner
 
 access-source-via = { $source } through Discord role { $via }
 
@@ -193,6 +217,8 @@ access-ui-this-role-has-been-deleted = This role has been deleted.
 access-ui-this-server-is-unavailable = This server is unavailable.
 
 access-ui-where = Where
+
+access-unlinked-account = Unlinked account
 
 access-view-allow = Allow
 

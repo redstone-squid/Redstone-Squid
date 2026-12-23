@@ -91,6 +91,7 @@ async def test_selected_role_assignment_does_not_resolve_a_new_role_with_the_sam
     screen = AccessScreen(
         in_guild(bot_application(permission_admin=edits.admin, edits=edits)),
         guild_id=42,
+        guild_name="Server",
         account_id=2,
         discord_role_id=None,
         subject_label="Member",
@@ -119,6 +120,7 @@ async def test_custom_role_pattern_uses_selected_identity_and_rechecks_permissio
     screen = AccessScreen(
         FakeClient.serving(bot_application(permission_admin=edits.admin, edits=edits)),
         guild_id=42,
+        guild_name="Server",
         account_id=2,
         discord_role_id=None,
         subject_label="Member",
@@ -150,6 +152,7 @@ async def test_revoked_grant_cannot_confirm_review() -> None:
     screen = AccessScreen(
         in_guild(bot_application(permission_admin=edits.admin, edits=edits)),
         guild_id=42,
+        guild_name="Server",
         account_id=2,
         discord_role_id=None,
         subject_label="Alex",

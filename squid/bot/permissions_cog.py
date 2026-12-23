@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Self
 import discord
 
 import squid_ui.ext.discord as sd
-from squid.bot.access_view import AccessScreen
+from squid.bot.access_view import ALL_SERVERS, AccessScreen
 from squid.bot.utils.accounts import get_or_create_discord_account_id
 from squid.bot.utils.permissions import Grants, enforce, hide_unless
 from squid.core.actors import Actor
@@ -72,18 +72,18 @@ class PermissionCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="Permissi
         Outside a server, the workspace covers bot-wide rules and roles only.
         """
         if user is not None and role is not None:
-            message = "Choose either a user or a Discord role, not both."
-            raise ValidationError(message)
+            raise ValidationError(
+                tr(t"access-choose-one-subject = Choose either a member or a Discord role, not both.")
+            )
         await enforce(request, *ACCESS_NODES, mode="any")
         guild = request.guild
-        target = user or (None if role is not None else request.user)
-        account_id = (
-            await get_or_create_discord_account_id(self.bot.current_application().accounts, target)
-            if target is not None
-            else None
-        )
-        role_id = role.id if role is not None else None
-        label = role.name if role is not None else target.display_name if target is not None else "unknown"
+        member_id = account_id = None
+        if role is None:
+            member = user or request.user
+            member_id, label = member.id, member.display_name
+            account_id = await get_or_create_discord_account_id(self.bot.current_application().accounts, member)
+        else:
+            label = role.name
 
         async def actor() -> Actor:
             return await request.client.actors.resolve(request, refresh=True)
@@ -91,11 +91,11 @@ class PermissionCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="Permissi
         return AccessScreen(
             self.bot,
             guild_id=guild.id if guild else None,
-            guild_name=guild.name if guild else "all servers",
+            guild_name=guild.name if guild else ALL_SERVERS,
             target_chosen=user is not None or role is not None,
-            member_id=target.id if target else None,
+            member_id=member_id,
             account_id=account_id,
-            discord_role_id=role_id,
+            discord_role_id=role.id if role is not None else None,
             subject_label=label,
             grants=await Grants.load(request, *ACCESS_NODES),
             actor=actor,
