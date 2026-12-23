@@ -61,6 +61,7 @@ class DraftUploads:
             try:
                 await register_uploaded_file(application, self.draft_id, item.source_id, file)
             except Exception:
+                logger.warning("Could not add uploaded file %s", item.source_id, exc_info=True)
                 await application.submission_intake.fail(self.draft_id, item.source_id)
                 failed += 1
         await self.edits.bind(DRAFT_ATTACHMENTS, draft_target(self.draft_id), revision).save(
@@ -78,6 +79,7 @@ class DraftUploads:
         try:
             await register_uploaded_file(application, self.draft_id, source_id, file)
         except Exception:
+            logger.warning("Could not replace draft file %s", original, exc_info=True)
             return None
         await self.edits.execute(command, label)
         return source_id
