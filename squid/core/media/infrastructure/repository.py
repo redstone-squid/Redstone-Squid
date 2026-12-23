@@ -573,30 +573,11 @@ class PostgresMediaJobRepository(MediaJobRepository):
         )
         if not await self.track_artifacts(job, artifacts):
             return False
-        existing_output_bytes = await session.scalar(
-            select(type_coerce(func.coalesce(func.sum(MediaArtifactRecord.byte_size), 0), Numeric()))
-            .join(MediaUploadRecord, MediaUploadRecord.id == MediaArtifactRecord.upload_id)
-            .join(
-                MediaProcessingJobRecord,
-                MediaProcessingJobRecord.upload_id == MediaUploadRecord.id,
-            )
-            .where(
-                MediaUploadRecord.draft_id == job.upload.draft_id,
-                MediaProcessingJobRecord.status == MediaJobStatus.COMPLETED,
-                MediaArtifactRecord.role.in_(
-                    (
-                        MediaArtifactRole.OUTPUT,
-                        MediaArtifactRole.VIDEO_THUMBNAIL,
-                    )
-                ),
-            )
-        )
+        attached = await self._active_totals(job.upload.draft_id)
         proposed_output_bytes = sum(
-            artifact.byte_size
-            for artifact in artifacts
-            if artifact.role in {MediaArtifactRole.OUTPUT, MediaArtifactRole.VIDEO_THUMBNAIL}
+            artifact.byte_size for artifact in artifacts if artifact.role is not MediaArtifactRole.REPORT
         )
-        totals = MediaBatchTotals(output_bytes=int(existing_output_bytes or 0) + proposed_output_bytes)
+        totals = MediaBatchTotals(output_bytes=attached.output_bytes + proposed_output_bytes)
         if violations := limits.batch_violations(totals):
             raise MediaLimitExceededError(violations)
         statement = (
