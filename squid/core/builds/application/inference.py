@@ -3,25 +3,23 @@
 import logging
 import re
 from collections import Counter
-from collections.abc import Awaitable, Sequence
+from collections.abc import Awaitable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from html import escape, unescape
-from typing import Any, Literal, Protocol, cast
-from urllib.parse import urlsplit
+from html import escape
+from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 from whenever import Instant
 
 from squid.core.builds.application.inference_expansion import InferredDoorExpansion
+from squid.core.builds.application.inference_source import SourceNotes, is_approximate, read_ticks, read_volume
 from squid.core.builds.domain import (
     BuildCategory,
     BuildSpec,
-    DoorOrientationLiteral,
     MediaLink,
     RestrictionField,
     RestrictionTypeLiteral,
     UnresolvedTags,
-    parse_time_string,
 )
 from squid.core.builds.domain.credits import (
     Credit,
@@ -30,80 +28,14 @@ from squid.core.builds.domain.credits import (
     CreditRole,
     read_creditee,
 )
-from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME
-from squid.core.builds.domain.timing import TimingConvention
+from squid.core.builds.domain.models import MediaTypeLiteral
+from squid.core.builds.domain.spec import CategorySpec, DoorSpec, EntranceSpec, ExtenderSpec
+from squid.core.builds.domain.timing import TIMING_FIELDS, TimingConvention
 from squid.core.concurrency import run_all_awaitables
 from squid.core.errors import ValidationError
 from squid.core.messages.domain import MessageSnapshot
 
 logger = logging.getLogger(__name__)
-_PAIR_DURATION = (
-    r"(?:instant(?:ly|aneous)?|(?:\d+(?:\.\d+)?|\.\d+)(?:[ \t]*(?:seconds?|secs?|minutes?|mins?|ms|s|[gr]t))?)"
-)
-_TIMING_PAIR = re.compile(
-    rf"(?<![\w./])(?P<first>{_PAIR_DURATION})[ \t]*/[ \t]*(?P<second>{_PAIR_DURATION})(?![\w./])", re.IGNORECASE
-)
-_TIMING_CONTEXT = re.compile(
-    r"\b(?:open(?:ing)?|clos(?:e|es|ing)|extension|retraction|seamless|reset|clockable|speed|instant)\b", re.IGNORECASE
-)
-_SOURCE_QUOTES = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
-_SOURCE_EMPHASIS = re.compile(r"(?<!\\)(?P<marker>\*\*|__)(?P<body>\S(?:.*?\S)?)(?<!\\)(?P=marker)")
-_SOURCE_OUTDATED = re.compile(r"^[\s*_]*(\[OUTDATED\]|\(OUTDATED\))", re.IGNORECASE)
-
-
-def _without_source_emphasis(text: str) -> tuple[str, list[int]]:
-    """Remove paired emphasis markers while retaining each character's source position."""
-    skipped: set[int] = set()
-    for match in _SOURCE_EMPHASIS.finditer(text):
-        skipped.update(range(match.start(), match.start("body")))
-        skipped.update(range(match.end("body"), match.end()))
-    positions = [index for index in range(len(text)) if index not in skipped]
-    return "".join(text[index] for index in positions), positions
-
-
-def _source_excerpt(text: str, source: str) -> str | None:
-    """Recover an original source span after escaping, quote-style, or paired emphasis changes."""
-    excerpt = " ".join(text.split())
-    for candidate in (excerpt, " ".join(unescape(text).split())):
-        if not candidate:
-            continue
-        if candidate in source:
-            return candidate
-        start = source.translate(_SOURCE_QUOTES).find(candidate.translate(_SOURCE_QUOTES))
-        if start >= 0:
-            # Quote folding preserves character positions; publish the source's original punctuation.
-            return source[start : start + len(candidate)]
-        plain_source, positions = _without_source_emphasis(source)
-        plain_candidate, _ = _without_source_emphasis(candidate)
-        if not plain_candidate:
-            continue
-        start = plain_source.translate(_SOURCE_QUOTES).find(plain_candidate.translate(_SOURCE_QUOTES))
-        if start >= 0:
-            return source[positions[start] : positions[start + len(plain_candidate) - 1] + 1]
-    return None
-
-
-_APPROXIMATION = re.compile(r"^(?:[~≈]|(?:about|around|roughly|approx(?:imately)?)\b\.?)\s*", re.IGNORECASE)
-_REPORTED_VOLUME = re.compile(
-    r"([0-9]{1,16}|[0-9]{1,3}(?:,[0-9]{3}){1,5})(?:\s*(?:(?:cubic\s+)?blocks?|b[³3]|blocks?[³3]))?",
-    re.IGNORECASE,
-)
-
-
-def _inferred_ticks(value: str | None) -> int | None:
-    """Read instant measurements and numeric op/cl shorthand without interpreting other prose."""
-    if value is not None:
-        normalized = _APPROXIMATION.sub("", value.strip().casefold(), count=1)
-        if re.fullmatch(
-            r"(?:insta|instant|instantly|instantaneous)(?:\s+(?:open|opening|close|closing|extension|retraction))?",
-            normalized,
-        ):
-            return 0
-        # Discord titles sometimes attach an edge label to a bare duration in seconds.
-        if match := re.fullmatch(r"([~≈]?\s*(?:\d+(?:\.\d+)?|\.\d+))\s*(?:op|cl)", normalized):
-            return parse_time_string(match[1])
-        return parse_time_string(normalized)
-    return None
 
 
 class InferredTiming(BaseModel):
@@ -118,6 +50,17 @@ class InferredTiming(BaseModel):
             "never add these to the duration or repeat equivalent units."
         )
     )
+
+    @property
+    def ticks(self) -> int | None:
+        return read_ticks(self.value)
+
+    @property
+    def approximate(self) -> bool:
+        return is_approximate(self.value) or is_approximate(self.qualifier)
+
+
+_UNSTATED = InferredTiming(value=None, qualifier=None)
 
 
 class InferredLink(BaseModel):
@@ -278,6 +221,90 @@ class InferredBuild(BaseModel):
             "No comments about wording, hype, missing optional facts, or whether a tag is approved. Empty when none."
         ),
     )
+
+    @property
+    def category(self) -> BuildCategory | None:
+        match self.build_category:
+            case "Piston Door":
+                return BuildCategory.DOOR
+            case "Entrance":
+                return BuildCategory.ENTRANCE
+            case "Piston Extender":
+                return BuildCategory.EXTENDER
+            case "Utility":
+                return BuildCategory.UTILITY
+            case None:
+                return None
+
+    def details(self, sources: Mapping[int, str]) -> CategorySpec | None:
+        """The measurements that belong to the build's category, ignoring any stated for another.
+
+        `sources` holds the build's messages by ID, with whitespace collapsed, to check
+        the door expansion against.
+        """
+        match self.category:
+            case BuildCategory.DOOR:
+                orientation = self.door_orientation
+                return self._with_opening(
+                    DoorSpec(
+                        orientation="Door" if orientation == "Normal" else orientation,
+                        parameterization=self.door_expansion.to_domain(sources) if self.door_expansion else None,
+                    )
+                )
+            case BuildCategory.ENTRANCE:
+                return self._with_opening(EntranceSpec())
+            case BuildCategory.EXTENDER:
+                return ExtenderSpec(
+                    orientation=self.extender_orientation,
+                    extension_length=self.extension_length,
+                    extension_time=(self.extension_time or _UNSTATED).ticks,
+                    retraction_time=(self.retraction_time or _UNSTATED).ticks,
+                )
+            case _:
+                return None
+
+    def _with_opening[EntranceT: EntranceSpec](self, entrance: EntranceT) -> EntranceT:
+        """Add the opening size and timings that doors and entrances share."""
+        opening = self.opening_time or _UNSTATED
+        closing = self.closing_time or _UNSTATED
+        visible_opening = self.visible_opening_time or _UNSTATED
+        visible_closing = self.visible_closing_time or _UNSTATED
+        opening_reset = self.opening_reset_time or _UNSTATED
+        closing_reset = self.closing_reset_time or _UNSTATED
+        return replace(
+            entrance,
+            door_dimensions=(self.door_width, self.door_height, self.door_depth),
+            normal_opening_time=opening.ticks,
+            normal_opening_time_approximate=opening.approximate,
+            normal_closing_time=closing.ticks,
+            normal_closing_time_approximate=closing.approximate,
+            visible_opening_time=visible_opening.ticks,
+            visible_opening_time_approximate=visible_opening.approximate,
+            visible_closing_time=visible_closing.ticks,
+            visible_closing_time_approximate=visible_closing.approximate,
+            opening_reset_time=opening_reset.ticks,
+            opening_reset_time_approximate=opening_reset.approximate,
+            closing_reset_time=closing_reset.ticks,
+            closing_reset_time_approximate=closing_reset.approximate,
+        )
+
+    @property
+    def edition_version_spec(self) -> str | None:
+        """The version claim, prefixed with the stated edition unless it already names one."""
+        version_spec = (self.version_spec or "").strip() or None
+        if self.edition is None:
+            return version_spec
+        if version_spec is None:
+            return self.edition
+        return version_spec if version_spec.startswith(("Java", "Bedrock")) else f"{self.edition} {version_spec}"
+
+    def links_in(self, contents: Sequence[str]) -> dict[str, MediaTypeLiteral | None]:
+        """The web links that occur in one of `contents`, each with the first media type stated for it."""
+        links: dict[str, MediaTypeLiteral | None] = {}
+        for link in self.links:
+            if MediaLink.is_web_url(link.url) and any(link.url in content for content in contents):
+                links[link.url] = links.get(link.url) or link.media_type
+        return links
 
 
 class InferenceResult(BaseModel):
@@ -464,7 +491,7 @@ class BuildInferenceService:
                 )
                 for message in resolved
             )
-            spec, review_notes = await self._apply_fields(
+            spec = await self._apply_fields(
                 await self._resolve_tags(inferred),
                 inferred,
                 source_messages,
@@ -473,7 +500,7 @@ class BuildInferenceService:
                 ),
             )
             spec = replace(spec, credits=tuple(self._credits(inferred, resolved)))
-            builds.append(InferredSpec(spec, source_messages, review_notes))
+            builds.append(InferredSpec(spec, source_messages, tuple(inferred.review_notes)))
         return builds
 
     @staticmethod
@@ -628,118 +655,32 @@ class BuildInferenceService:
         inferred: InferredBuild,
         source_messages: tuple[MessageSnapshot, ...],
         *,
-        exclusive_source_ids: frozenset[int] = frozenset(),
-    ) -> tuple[BuildSpec, tuple[str, ...]]:
-        """Add the inferred measurements, versions, links and notes to `spec`.
+        exclusive_source_ids: frozenset[int],
+    ) -> BuildSpec:
+        """Add the inferred measurements, versions, links and description to `spec`.
 
-        Returns the spec and the model's review notes, which stay out of the author's description.
+        `exclusive_source_ids` names the messages that describe only this build.
         """
-        categories = {
-            "Piston Door": BuildCategory.DOOR,
-            "Entrance": BuildCategory.ENTRANCE,
-            "Piston Extender": BuildCategory.EXTENDER,
-            "Utility": BuildCategory.UTILITY,
-        }
-        spec = spec.with_category(categories[inferred.build_category] if inferred.build_category is not None else None)
-        sources = {message.id: " ".join((message.content or "").split()) for message in source_messages}
-        entrance_values: dict[str, Any] = {}
-        extender_values: dict[str, int | None] = {}
-        notes: list[str] = []
+        contents = {message.id: message.content or "" for message in source_messages}
+        sources = {id_: " ".join(content.split()) for id_, content in contents.items()}
+        details = inferred.details(sources)
+
+        # The description lists the model's notes, then facts it left out, then links of unknown type.
+        notes = SourceNotes(sources)
         for note in inferred.author_notes:
-            excerpt = _source_excerpt(note.text, sources.get(note.source_message_id, ""))
-            if excerpt is None:
-                logger.warning("Discarded unsupported author note for message %s", note.source_message_id)
-                continue
-            if excerpt not in notes:
-                notes.append(excerpt)
-        represented_ticks: Counter[int] = Counter()
-        for timing, attribute in (
-            (inferred.opening_time, "normal_opening_time"),
-            (inferred.closing_time, "normal_closing_time"),
-            (inferred.visible_opening_time, "visible_opening_time"),
-            (inferred.visible_closing_time, "visible_closing_time"),
-            (inferred.opening_reset_time, "opening_reset_time"),
-            (inferred.closing_reset_time, "closing_reset_time"),
-            (inferred.extension_time, "extension_time"),
-            (inferred.retraction_time, "retraction_time"),
-        ):
-            if timing is None:
-                continue
-            parsed = _inferred_ticks(timing.value)
-            extender_timing = attribute in {"extension_time", "retraction_time"}
-            approximate = _APPROXIMATION.match((timing.value or "").strip()) is not None or (
-                _APPROXIMATION.match((timing.qualifier or "").strip()) is not None
-            )
-            if extender_timing:
-                extender_values[attribute] = parsed
-            else:
-                entrance_values[attribute] = parsed
-                entrance_values[f"{attribute}_approximate"] = parsed is not None and approximate
-            supported = spec.extender is not None if extender_timing else spec.entrance is not None
-            if parsed is not None and supported:
-                represented_ticks[parsed] += 1
-        if (door := spec.door) is not None:
-            orientation = inferred.door_orientation
-            spec = replace(
-                spec,
-                details=replace(
-                    door,
-                    orientation="Door" if orientation == "Normal" else cast(DoorOrientationLiteral | None, orientation),
-                    door_dimensions=(inferred.door_width, inferred.door_height, inferred.door_depth),
-                    parameterization=(
-                        inferred.door_expansion.to_domain(sources) if inferred.door_expansion is not None else None
-                    ),
-                    **entrance_values,
-                ),
-            )
-        elif (entrance := spec.entrance) is not None:
-            spec = replace(
-                spec,
-                details=replace(
-                    entrance,
-                    door_dimensions=(inferred.door_width, inferred.door_height, inferred.door_depth),
-                    **entrance_values,
-                ),
-            )
-        elif (extender := spec.extender) is not None:
-            spec = replace(
-                spec,
-                details=replace(
-                    extender,
-                    orientation=inferred.extender_orientation,
-                    extension_length=inferred.extension_length,
-                    extension_time=extender_values.get("extension_time"),
-                    retraction_time=extender_values.get("retraction_time"),
-                ),
-            )
-        # Keep source statuses and unlabelled timing pairs when the model omits them.
-        # Shared source messages cannot safely attribute these facts to a variant.
-        for message in source_messages:
-            if message.id not in exclusive_source_ids:
-                continue
-            content = message.content or ""
-            if match := _SOURCE_OUTDATED.match(content):
-                marker = match[1]
-                if not any(marker.casefold() in text.casefold() for text in (*notes, inferred.display_name or "")):
-                    notes.append(marker)
-            for line in content.splitlines():
-                if _TIMING_CONTEXT.search(line) is None:
-                    continue
-                for pair in _TIMING_PAIR.finditer(line):
-                    pair_ticks = Counter(
-                        value for side in ("first", "second") if (value := _inferred_ticks(pair[side])) is not None
-                    )
-                    if pair_ticks.total() == 2 and not pair_ticks - represented_ticks:
-                        continue
-                    excerpt = " ".join(pair[0].split())
-                    if not any(excerpt in note for note in notes):
-                        notes.append(excerpt)
-        version_spec = (inferred.version_spec or "").strip() or None
-        if inferred.edition is not None:
-            if version_spec is None:
-                version_spec = inferred.edition
-            elif not version_spec.startswith(("Java", "Bedrock")):
-                version_spec = f"{inferred.edition} {version_spec}"
+            notes.quote(note.text, note.source_message_id)
+        stated = (getattr(details, name, None) for name in TIMING_FIELDS)
+        ticks = Counter(value for value in stated if value is not None)
+        for id_, content in contents.items():
+            # A message shared by several builds does not say which one these facts describe.
+            if id_ in exclusive_source_ids:
+                notes.recover_omissions(content, display_name=inferred.display_name, ticks=ticks)
+        links = inferred.links_in(tuple(contents.values()))
+        for url, media_type in links.items():
+            if media_type is None:
+                notes.mention(url)
+
+        version_spec = inferred.edition_version_spec
         versions: tuple[str, ...] = ()
         if version_spec is not None:
             try:
@@ -749,49 +690,19 @@ class BuildInferenceService:
                 # this build and every other candidate in the same model response.
                 logger.warning("Could not resolve inferred version specification %r; retained for review", version_spec)
 
-        raw_volume = (inferred.volume or "").strip()
-        reported_volume_approximate = _APPROXIMATION.match(raw_volume) is not None
-        volume_match = _REPORTED_VOLUME.fullmatch(_APPROXIMATION.sub("", raw_volume, count=1))
-        reported_volume = int(volume_match[1].replace(",", "")) if volume_match is not None else None
-        if reported_volume is not None and not 0 < reported_volume <= MAX_REPORTED_VOLUME:
-            reported_volume = None
-        source_links: dict[str, Literal["image", "video", "world-download"] | None] = {}
-        for link in inferred.links:
-            if link.url not in source_links or source_links[link.url] is None:
-                source_links[link.url] = link.media_type
-        links: list[MediaLink] = []
-        for url, media_type in source_links.items():
-            try:
-                parsed_url = urlsplit(url)
-                valid_url = (
-                    parsed_url.scheme in {"https", "http"}
-                    and bool(parsed_url.hostname)
-                    and not any(
-                        character.isspace() or ord(character) < 32 or ord(character) == 127 for character in url
-                    )
-                )
-            except ValueError:
-                valid_url = False
-            if not valid_url:
-                continue
-            if not any(url in (message.content or "") for message in source_messages):
-                continue
-            if media_type is not None:
-                links.append(MediaLink(url, media_type))
-            elif not any(url in note for note in notes):
-                notes.append(url)
-        spec = replace(
+        return replace(
             spec,
+            category=inferred.category,
+            details=details,
             dimensions=(inferred.build_width, inferred.build_height, inferred.build_depth),
             dimensions_approximate=inferred.dimensions_approximate,
-            reported_volume=reported_volume,
-            reported_volume_approximate=reported_volume is not None and reported_volume_approximate,
+            reported_volume=read_volume(inferred.volume),
+            reported_volume_approximate=is_approximate(inferred.volume),
             version_spec=version_spec,
-            timing_convention=inferred.timing_convention if spec.entrance is not None else None,
+            timing_convention=inferred.timing_convention if isinstance(details, EntranceSpec) else None,
             versions=versions,
             display_name=inferred.display_name,
             completion_time=(inferred.completion_time or "").strip() or None,
-            links=tuple(links),
-            description="\n".join(notes) or None,
+            links=tuple(MediaLink(url, media_type) for url, media_type in links.items() if media_type is not None),
+            description="\n".join(notes.lines) or None,
         )
-        return spec, tuple(inferred.review_notes)
