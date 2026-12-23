@@ -609,10 +609,10 @@ def _restore_tree_subtree(tree: Any, parent: Any | None, subtree: Mapping[str, A
     metadata = tree.get_meta(created)
     metadata.insert("$id", subtree["node_id"])
     for key, value in subtree["metadata"].items():
-        decoded = _decode_register(value)
+        register = _freeze_map_value(value)
         metadata.insert(
             key,
-            value if decoded is not None else _register_value(operation, value, present=True),
+            register if _decode_register(register) is not None else _register_value(operation, value, present=True),
         )
     for child in subtree["children"]:
         _restore_tree_subtree(tree, created, child, operation)
@@ -816,10 +816,9 @@ class LoroDocumentBranch:
                 raise ValueError(message)
             old_index, _ = found
             previous_before, previous_after = _anchors(container, old_index)
-            container.mov(
-                old_index,
-                _anchor_index(container, data.get("before_id"), data.get("after_id")),
-            )
+            index = _anchor_index(container, data.get("before_id"), data.get("after_id"))
+            # mov() takes the final position, after the item has left its old one.
+            container.mov(old_index, index - 1 if index > old_index else index)
             data.update(previous_before_id=previous_before, previous_after_id=previous_after)
             self.doc.get_map(_authority_root("movable", operation.path)).insert(data["item_id"], operation.identity)
         elif operation.kind in {"movable_replace", "movable_replace_by_id"}:
