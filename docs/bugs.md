@@ -6,13 +6,11 @@ to investigate a new occurrence.
 
 ## Discord messages
 
-- **Build-log ingestion.** [Inference](../squid/core/builds/application/inference.py)
-  now keeps malformed or mixed-edition version claims for review. That covers
-  `a3f96a34997f` and the seven later malformed specs. Other failures can still
-  leave the author without a card. [Inference runs](../squid/core/submissions/application/inference_runs.py)
-  record a failed attempt and re-raise. [Message intake](../squid/bot/submission/message_intake.py)
-  handles only draft capacity errors before refreshing posts. Give authors a
-  way to recover a failed run using its original message IDs.
+- **Build-log ingestion.** When [inference](../squid/core/builds/application/inference.py)
+  fails, the author can retry from their drafts or by using **Scan Build Message**
+  on the post, but nothing tells them it failed. A failure before
+  [the run is saved](../squid/core/submissions/application/inference_runs.py),
+  including a full intake queue, leaves nothing to retry.
 - **Late acknowledgements.** A guild `/help` request expired with Discord code
   `10062` (`93240ad042f4`). [Command dispatch](../squid/bot/errors.py) now
   waits at most a second for the guild locale, and commands that declare `defer`

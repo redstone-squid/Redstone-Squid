@@ -1635,7 +1635,6 @@ impersonation-option-session-help = 调试会话UUID
 impersonation-started = 调试会话{ $session_id }开场15分钟。
 inference-candidate = 候选人{ $number }:{ $category }
 inference-candidate-uncategorized = 候选人{ $number }:选择建筑类型
-inference-candidates-empty = 尚未有保留候选人。 重新打开此程序以刷新。
 inference-candidates-heading = 推荐候选人
 inference-candidates-hint = 选择候选人 缺少的事实和档案任务需要审查。
 inference-candidates-open = 开放式候选人草稿

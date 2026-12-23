@@ -58,6 +58,17 @@ class RetainedCandidates:
     owner_account_id: int
     candidates: tuple[InferenceCandidate, ...]
     awaiting_review: bool = False
+    completed: bool = True
+    """False when inference failed or is still running, so there are no candidates yet."""
+
+
+@dataclass(frozen=True, slots=True)
+class RunListing:
+    """A retained run as its owner or staff see it in a list, with a link to the post it read."""
+
+    id: UUID
+    completed: bool
+    source_url: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,7 +97,7 @@ class InferenceRunRepository(Protocol):
         self, run_id: UUID
     ) -> tuple[int, dict[str, JSONValue], bool, tuple[InferenceCandidate, ...]] | None: ...
     async def public_status(self, run_id: UUID) -> InferenceStatus | None: ...
-    async def list_active(self, *, owner: int | None, selector: PageSelector, page_size: int) -> Page[UUID]:
+    async def list_active(self, *, owner: int | None, selector: PageSelector, page_size: int) -> Page[RunListing]:
         """Page the owner's retained runs, or the staff review inbox when owner is None."""
         ...
 
@@ -263,7 +274,7 @@ class SubmissionInferenceRuns:
 
     async def list_active(
         self, *, inbox: bool = False, selector: PageSelector = FIRST_PAGE, page_size: int = 10
-    ) -> Page[UUID]:
+    ) -> Page[RunListing]:
         """Page retained submissions, with unresolved runs first, or the staff correction inbox."""
         actor = self._actor
         async with self._uow_factory() as uow:

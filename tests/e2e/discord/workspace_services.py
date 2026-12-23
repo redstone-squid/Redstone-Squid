@@ -2,7 +2,6 @@
 
 from collections.abc import Sequence
 from typing import override
-from uuid import UUID
 
 from whenever import Instant
 
@@ -25,7 +24,7 @@ from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionSubject, SubjectRecords
 from squid.core.permissions.domain import Effect, PermissionNode
 from squid.core.permissions.models import PermissionGrant
-from squid.core.submissions.application.inference_runs import SubmissionInferenceRuns
+from squid.core.submissions.application.inference_runs import RunListing, SubmissionInferenceRuns
 from tests.support.acting import ActorBound
 from tests.support.permissions import permission_uow_factory
 
@@ -85,5 +84,5 @@ class EmptyInference(SubmissionInferenceRuns):
     @override
     async def list_active(
         self, *, inbox: bool = False, selector: PageSelector = FIRST_PAGE, page_size: int = 10
-    ) -> Page[UUID]:
+    ) -> Page[RunListing]:
         return Page((), 0, None, None)

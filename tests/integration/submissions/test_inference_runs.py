@@ -169,10 +169,11 @@ async def test_uncategorized_candidates_wait_for_staff_review(
         )
 
     async def page(account: int | None, selector: PageSelector = FIRST_PAGE, *, page_size: int = 1) -> Page[UUID]:
-        return await transact(
+        listed = await transact(
             repository,
             lambda uow: uow.inference_runs.list_active(owner=account, selector=selector, page_size=page_size),
         )
+        return Page(tuple(run.id for run in listed.items), listed.total, listed.next, listed.prev)
 
     assert (await page(None)).items == (uncategorized,)
     retained = await transact(repository, lambda uow: uow.inference_runs.get(uncategorized))

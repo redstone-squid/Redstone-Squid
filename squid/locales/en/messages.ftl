@@ -1519,6 +1519,8 @@ build-drafts-state-waiting = Waiting for files
 
 build-drafts-uncategorized = **Build-log post with a build that needs a build kind**
 
+build-drafts-unread = **Build-log post that couldn't be read yet**
+
 build-duration-game-ticks = { NUMBER($ticks) } gt
 
 build-duration-seconds = { NUMBER($seconds, maximumFractionDigits: 2) } s
@@ -3457,11 +3459,11 @@ inference-candidate = Candidate { $number }: { $category }
 
 inference-candidate-uncategorized = Candidate { $number }: choose a build kind
 
-inference-candidates-empty = No retained candidates are available yet. Reopen this run to refresh.
-
 inference-candidates-heading = Inferred candidates
 
 inference-candidates-hint = Choose a candidate. Missing facts and file assignments require review.
+
+inference-candidates-none = No builds were found in this post. Use { $submit } to add one yourself.
 
 inference-candidates-open = Open candidate draft
 
@@ -3476,6 +3478,8 @@ inference-candidates-review-finished = Marked reviewed. These candidates leave t
 inference-candidates-reviewed = Mark reviewed
 
 inference-candidates-saved = Draft saved. Open it to review facts and supplied files.
+
+inference-candidates-unread = This build-log post couldn't be read yet. Retry to read it again as you posted it.
 
 layout-catalogue-build = Build card
 

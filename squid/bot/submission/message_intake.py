@@ -9,13 +9,15 @@ import discord
 import squid_ui as ui
 from squid.bot.routes import AppRequest
 from squid.bot.submission.indexing import BuildIndexingStickyMessage
-from squid.bot.submission.ingestion import ingest_message_bundle
+from squid.bot.submission.ingestion import ingest_message_bundle, message_bundle_run_id
 from squid.bot.submission.message_context import assemble_bundle
 from squid.bot.submission.ui import controls as build_controls
+from squid.bot.submission.ui.inference import InferenceCandidatesScreen
 from squid.bot.ui import error_node, text_node
 from squid.bot.utils.permissions import enforce
 from squid.bot.utils.sticky_message import StickyMessage
 from squid.core.accounts.domain import IdentityProvider
+from squid.core.errors import NotFoundError
 from squid.core.i18n import tr
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECALC
 from squid.core.submissions.domain.identity import discord_uuid7
@@ -94,7 +96,12 @@ class BuildMessageIntake[BotT: squid.bot.app.RedstoneSquid]:
         await self.bot.refresh_posts("inference_run", str(run_id))
 
     async def recalculate(self, request: AppRequest, message: discord.Message) -> CommandResult:
-        """Review proposed build corrections inferred from this message."""
+        """Review proposed build corrections inferred from this message.
+
+        Authors whose own message could not be read get to retry that instead, which needs no permission.
+        """
+        if request.user.id == message.author.id and (retry := await self._unread(request, message)) is not None:
+            return retry
         await enforce(request, BUILD_SUBMISSION_RECALC)
         if not await self._is_build_log_message(message):
             return error_node(
@@ -129,6 +136,16 @@ class BuildMessageIntake[BotT: squid.bot.app.RedstoneSquid]:
             )
 
         return await self.propose_recalculation(request, message, owner_account_id=account.id)
+
+    async def _unread(self, request: AppRequest, message: discord.Message) -> InferenceCandidatesScreen | None:
+        """Reopen the message's intake if it was retained but never finished."""
+        run_id = message_bundle_run_id([message])
+        application = request.client.application_for(await request.client.actors.resolve(request))
+        try:
+            retained = await application.submission_inference.get(run_id)
+        except NotFoundError:
+            return None
+        return None if retained.completed else InferenceCandidatesScreen(run_id, (), completed=False)
 
     async def propose_recalculation(
         self,
