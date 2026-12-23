@@ -65,6 +65,9 @@ class FakeStore:
         self.audit_entries: list[AuditEntry] = []
         self._next_id = 100
 
+    async def lock_graph(self) -> int:
+        return 1
+
     # read side ---------------------------------------------------------
     async def load_for_subject(self, subject: PermissionSubject) -> SubjectRecords:
         account_id = subject.account_id if isinstance(subject, UserActor) else None
@@ -368,7 +371,7 @@ class TestRoles:
 class TestLastGranter:
     async def test_the_last_global_granter_cannot_be_revoked(self) -> None:
         """Preserve a stored holder of global grant authority."""
-        store = stored(rules=granted("perm.grant.global", "**"))
+        store = stored(rules=granted("perm.grant.global"))
         service = admin(store)
         actor = await service(actor=UserActor(account_id=7)).resolve_actor()
 

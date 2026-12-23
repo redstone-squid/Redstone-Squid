@@ -150,10 +150,14 @@ class PermissionAdministrationService:
 
     @asynccontextmanager
     async def _write(self) -> AsyncGenerator[PermissionAdminUnitOfWork]:
-        async with self._read() as uow:
+        if self._transaction is not None:
+            yield self._transaction
+            return
+        async with self._uow_factory() as uow:
+            # Checks such as the last global granter and role cycles read the whole graph.
+            await uow.permission_admin.lock_graph()
             yield uow
-            if self._transaction is None:
-                await uow.commit()
+            await uow.commit()
 
     async def revision(self) -> int:
         async with self._read() as uow:
@@ -319,8 +323,8 @@ class PermissionAdministrationService:
     ) -> None:
         self._require_scope(actor, pattern, scope_guild_id)
         self._require_authority(actor, (pattern,))
-        if PERM_GRANT_GLOBAL.name in self._reached(pattern):
-            await self._refuse_last_global_granter(uow, account_id, pattern)
+        if account_id is not None and PERM_GRANT_GLOBAL.name in self._reached(pattern):
+            await self._refuse_last_global_granter(uow, account_id, pattern, scope_guild_id)
 
     def check_rank(self, actor: UserActor, role: PermissionRole, rank: int) -> None:
         if not 0 <= rank <= MAX_ROLE_RANK:
@@ -463,30 +467,30 @@ class PermissionAdministrationService:
             )
 
     async def _refuse_last_global_granter(
-        self, uow: PermissionAdminUnitOfWork, account_id: int | None, pattern: str
+        self, uow: PermissionAdminUnitOfWork, account_id: int, pattern: str, scope_guild_id: int | None
     ) -> None:
-        """Reject revocation when at most one account has a live direct allow for global grants.
+        """Reject revoking the last live direct allow for global grants.
 
-        This recovery safeguard counts matching direct grants, not resolved authority:
+        This recovery safeguard looks at matching direct grants, not resolved authority:
         role assignments, scope, and competing deny or forbid rules are not evaluated.
         """
-        holders = await self._global_granter_count(uow)
-        if holders <= 1:
-            msg = "That would remove the last holder of perm.grant.global."
-            raise ConflictError(msg, public_context={"pattern": pattern, "account_id": account_id})
-
-    async def _global_granter_count(self, uow: PermissionAdminUnitOfWork) -> int:
-        rules = await uow.permission_admin.list_rules()
         now = Instant.now()
-        granting = {
-            rule.subject_account_id
-            for rule in rules
+        granting = [
+            rule
+            for rule in await uow.permission_admin.list_rules()
             if rule.effect == int(Effect.ALLOW)
             and rule.subject_account_id is not None
             and _is_live(rule.expires_at, now)
             and PERM_GRANT_GLOBAL in self._catalogue.expand(rule.pattern)
-        }
-        return len(granting)
+        ]
+        remaining = [
+            rule
+            for rule in granting
+            if (rule.subject_account_id, rule.pattern, rule.scope_guild_id) != (account_id, pattern, scope_guild_id)
+        ]
+        if granting and not remaining:
+            msg = "That would remove the last holder of perm.grant.global."
+            raise ConflictError(msg, public_context={"pattern": pattern, "account_id": account_id})
 
     async def rules_for(self, *, filters: PermissionSubjectFilters) -> tuple[PermissionGrant, ...]:
         """List stored direct grants matching the supplied subject and guild filters."""

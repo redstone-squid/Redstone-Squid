@@ -88,6 +88,10 @@ class PermissionAdminRepository(Protocol):
     deletions only record an entry when a row was removed.
     """
 
+    async def lock_graph(self) -> int:
+        """Hold off other permission changes until this transaction ends; return the current epoch."""
+        ...
+
     async def upsert_grant(
         self,
         *,
