@@ -93,7 +93,10 @@ class SlackFormRenderer:
             raise LayoutInvariantError(message)
         placeholder = None if placeholder_value is None else self.plain(placeholder_value)
         initial = None if prefill is None else str(prefill)
-        if isinstance(field, forms.TextField | forms.DurationField | forms.DateTimeField | forms.ZonedDateTimeField):
+        if isinstance(
+            field,
+            forms.TextField | forms.ColorField | forms.DurationField | forms.DateTimeField | forms.ZonedDateTimeField,
+        ):
             return scene.SlackTextInput(
                 field.key,
                 initial,

@@ -98,6 +98,8 @@ async def test_parse_errors_are_field_errors_and_gate_cross_field_validation() -
     [
         (ui.forms.FloatField(key="value", label="Value"), "1.5", 1.5),
         (ui.forms.DurationField(key="value", label="Value"), "2h", 7200),
+        (ui.forms.ColorField(key="value", label="Value"), "#3498db", 0x3498DB),
+        (ui.forms.ColorField(key="value", label="Value"), 0, 0),
         (ui.forms.DateField(key="value", label="Value"), "2026-08-21", date(2026, 8, 21)),
         (
             ui.forms.ChoiceField(

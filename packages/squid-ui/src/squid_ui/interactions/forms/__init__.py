@@ -22,7 +22,15 @@ from squid_ui.interactions.forms.fields import (
     PrefillValue,
     UploadedFile,
 )
-from squid_ui.interactions.forms.scalars import BoolField, FloatField, IntField, ScaleField, TextAreaField, TextField
+from squid_ui.interactions.forms.scalars import (
+    BoolField,
+    ColorField,
+    FloatField,
+    IntField,
+    ScaleField,
+    TextAreaField,
+    TextField,
+)
 from squid_ui.interactions.forms.schema import (
     FieldError,
     FormBinding,
@@ -47,6 +55,7 @@ __all__ = [
     "BoolField",
     "ChoiceField",
     "ChoiceOption",
+    "ColorField",
     "DateField",
     "DateTimeField",
     "DurationField",

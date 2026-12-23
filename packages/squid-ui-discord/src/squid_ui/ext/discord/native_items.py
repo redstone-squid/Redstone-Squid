@@ -292,3 +292,38 @@ class Collapsible(discord.ui.Item[Any]):
         if self.id is not None:
             payload["id"] = self.id
         return payload
+
+
+class ColorPicker(discord.ui.Item[Any]):
+    """A color input for a modal label. ``value`` starts as the default and is None when left empty."""
+
+    COMPONENT_TYPE = 28
+
+    def __init__(self, *, custom_id: str, required: bool = True, default: int | None = None) -> None:
+        super().__init__()
+        self.custom_id = custom_id
+        self.required = required
+        self.default = default
+        self.value = default
+
+    @property
+    @override
+    def type(self) -> discord.ComponentType:
+        return try_enum(discord.ComponentType, self.COMPONENT_TYPE)
+
+    @override
+    def _refresh_state(self, interaction: discord.Interaction[Any], data: dict[str, Any]) -> None:
+        self.value = data.get("value")
+
+    @override
+    def to_component_dict(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "type": self.COMPONENT_TYPE,
+            "custom_id": self.custom_id,
+            "required": self.required,
+        }
+        if self.default is not None:
+            payload["default"] = self.default
+        if self.id is not None:
+            payload["id"] = self.id
+        return payload

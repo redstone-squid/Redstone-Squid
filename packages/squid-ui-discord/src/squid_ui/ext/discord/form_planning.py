@@ -18,6 +18,7 @@ from squid_ui.ext.discord.limits import COMPONENT_LIMITS, ComponentLimits
 from squid_ui.interactions.forms import (
     BoolField,
     ChoiceField,
+    ColorField,
     DateField,
     DateTimeField,
     DurationField,
@@ -25,6 +26,7 @@ from squid_ui.interactions.forms import (
     FormField,
     FormSpec,
     FormText,
+    FormValueError,
     IntField,
     MultiChoiceField,
     ScaleField,
@@ -78,6 +80,11 @@ class BooleanControl:
 
 
 @dataclass(frozen=True, slots=True)
+class ColorControl:
+    default: int | None
+
+
+@dataclass(frozen=True, slots=True)
 class EntityControl:
     channel_types: tuple[discord.ChannelType, ...]
     entity_type: EntityType
@@ -93,7 +100,7 @@ class FileControl:
     maximum: int
 
 
-type FormControl = TextControl | ChoiceControl | BooleanControl | EntityControl | FileControl
+type FormControl = TextControl | ChoiceControl | BooleanControl | ColorControl | EntityControl | FileControl
 
 
 @dataclass(frozen=True, slots=True)
@@ -249,6 +256,11 @@ class _Planner:
             return ChoiceControl(kind, tuple(options), multiple, minimum, maximum)
         if isinstance(field, BoolField):
             return BooleanControl(bool(prefill))
+        if isinstance(field, ColorField):
+            try:
+                return ColorControl(None if prefill is None else field.parse(prefill))
+            except FormValueError:
+                return ColorControl(None)
         if isinstance(field, EntityField):
             if field.channel_types and field.entity_type is not EntityType.CONVERSATION:
                 msg = f"{path} channel_types requires a channel picker"

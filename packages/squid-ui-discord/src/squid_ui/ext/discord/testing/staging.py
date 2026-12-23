@@ -15,7 +15,7 @@ from squid_ui.ext.discord.delivery import DeliveryResult
 from squid_ui.ext.discord.entities import entity_ref
 from squid_ui.ext.discord.facade import Scope
 from squid_ui.ext.discord.messages.wiring import _accepts_input, _EntityValues, control_id
-from squid_ui.ext.discord.native_items import OverflowItem
+from squid_ui.ext.discord.native_items import ColorPicker, OverflowItem
 from squid_ui.ext.discord.queries import index_tree, query
 from squid_ui.ext.discord.request import Request
 from squid_ui.ext.discord.response import Presented, ResponseOverrides
@@ -100,6 +100,8 @@ class StagedForm:
             elif isinstance(item, discord.ui.RadioGroup):
                 selected = _sequence(value)
                 item._value = str(selected[0]) if selected else None  # pyrefly: ignore[missing-attribute]
+            elif isinstance(item, ColorPicker):
+                item.value = cast(int | None, value)
             elif isinstance(item, discord.ui.Checkbox):
                 item._value = bool(value)  # pyrefly: ignore[missing-attribute]
             elif isinstance(item, discord.ui.Select):

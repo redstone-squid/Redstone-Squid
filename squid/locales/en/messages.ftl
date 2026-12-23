@@ -5880,6 +5880,8 @@ ui-chrome-waitlist = Waitlist
 
 ui-chrome-withdraw = Withdraw
 
+ui-form-color-format = Enter a color such as #3498DB.
+
 ui-form-date-format = Enter a date as YYYY-MM-DD.
 
 ui-form-date-maximum = Enter a date on or before { $value }.

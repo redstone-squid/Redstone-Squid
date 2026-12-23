@@ -2589,6 +2589,7 @@ ui-chrome-total-range-footer = 第 { $first }–{ $last } 项，共 { $total } �
 ui-chrome-undo = 撤销
 ui-chrome-waitlist = 候补名单
 ui-chrome-withdraw = 撤销
+ui-form-color-format = 请输入颜色，例如 #3498DB。
 ui-form-date-format = 请按 YYYY-MM-DD 格式输入日期。
 ui-form-date-maximum = 请输入 { $value } 或更早的日期。
 ui-form-date-minimum = 请输入 { $value } 或更晚的日期。
