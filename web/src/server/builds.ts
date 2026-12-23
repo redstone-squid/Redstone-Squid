@@ -22,29 +22,27 @@ export async function loadBuildListing(
 ) {
   const client = context.locals.api;
   const address = readPageAddress(context.url.searchParams);
-  const list = (opening: BuildsQuery["opening"]) =>
-    load(buildsList({ client, query: { ...query, opening, ...address } }));
+  const filters = omit(query, ["sort", "opening"]);
+  // Both reject an opening they cannot parse, so they are retried together.
+  const search = (opening: BuildsQuery["opening"]) =>
+    Promise.all([
+      load(buildsList({ client, query: { ...query, opening, ...address } })),
+      load(buildsChoices({ client, query: { ...filters, opening } })),
+    ]);
   let openingError: string | undefined;
-  const listing = await list(query.opening).catch((caught: unknown) => {
-    if (
-      !(caught instanceof ApiError) ||
-      caught.status !== 400 ||
-      (query.opening ?? "") === "" ||
-      caught.problem?.code !== "INVALID_QUERY" ||
-      !caught.fieldErrors.some((issue) => issue.field === "opening")
-    )
-      throw caught;
-    openingError = caught.message;
-    return list(undefined);
-  });
-  const { opening, ...filters } = omit(query, ["sort"]);
-  const [choices, openings] = await Promise.all([
-    load(
-      buildsChoices({
-        client,
-        query: { ...filters, opening: openingError === undefined ? opening : undefined },
-      }),
-    ),
+  const [[listing, choices], openings] = await Promise.all([
+    search(query.opening).catch((caught: unknown) => {
+      if (
+        !(caught instanceof ApiError) ||
+        caught.status !== 400 ||
+        (query.opening ?? "") === "" ||
+        caught.problem?.code !== "INVALID_QUERY" ||
+        !caught.fieldErrors.some((issue) => issue.field === "opening")
+      )
+        throw caught;
+      openingError = caught.message;
+      return search(undefined);
+    }),
     filters.category?.includes("Door") ? load(buildsOpenings({ client, query: filters })) : [],
   ]);
   const { last, ...pagination } = pageLinks(context.url, address, listing);
