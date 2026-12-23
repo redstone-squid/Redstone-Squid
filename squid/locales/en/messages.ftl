@@ -2143,8 +2143,6 @@ command-build-collection = collection
 
 command-build-collection-help = Collection link or ID
 
-command-build-name = build
-
 command-build-saved-help = Open bookmarks or a collection
 
 command-build-submit-build-size-name = build_dimensions
@@ -2192,6 +2190,8 @@ command-build-submit-patterns-name = patterns
 command-build-submit-restrictions-name = restrictions
 
 command-build-submit-versions-name = versions
+
+command-builds-name = builds
 
 command-compare-build-help = The build to compare with. Pick one or type its name.
 

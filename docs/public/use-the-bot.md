@@ -8,7 +8,7 @@ select the bot's command to see what you can do there.
 A **build** is a catalogue entry for a redstone design. A **record** can be
 held by one or more qualifying builds, such as the smallest 3×3 piston door.
 
-- Run `/build` to explore the catalogue. If you know a build's ID, pass it
+- Run `/builds` to explore the catalogue. If you know a build's ID, pass it
   in the `id` option to open that entry directly.
 - Run `/search` to look for something specific. Try `width:5` in the `query`
   field and select `builds` as the scope. Discord suggests filters as you type.

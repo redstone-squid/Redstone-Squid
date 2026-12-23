@@ -219,7 +219,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     @discord.app_commands.allowed_installs(guilds=True, users=True)
     @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
-        name=tr(t"command-build-name = build"),
+        name=tr(t"command-builds-name = builds"),
         description=tr(t"command-build-browse-help = Browse builds and the records they hold."),
         options={
             "private": Option(
