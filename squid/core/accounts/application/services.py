@@ -523,8 +523,7 @@ class AccountService:
         """Link a verified Java identity to the caller's account and reconcile its creator credit.
 
         The account must exist, and the consent must name the current privacy notice. Wrong
-        codes count toward the caller's lockout. Redeeming a reservation token does not
-        charge another attempt, since reserving the code already did.
+        codes count toward the caller's lockout, with or without a reservation token.
 
         The result includes retained aliases and any contested name sent for staff
         review. Conflicting Java links are rejected without consuming the code.
@@ -533,8 +532,7 @@ class AccountService:
             raise StaleConsentNoticeError(offered=consent.version, current=PRIVACY_NOTICE_VERSION)
         account_id = self._actor.require_account_id()
         attempted_by = await self._attempted_by(self._actor)
-        if reservation_token is None:
-            await self._guard_verification_attempts(attempted_by)
+        await self._guard_verification_attempts(attempted_by)
         async with (
             self._uow_factory() as uow,
             uow.builds.editing(actor=account_id, operation="edit", source="identity_link"),
@@ -554,8 +552,7 @@ class AccountService:
             # A wrong code is the only failure that counts: the conflicts below prove the caller
             # held a *correct* code, so charging them for it would let anyone lock out a user
             # whose account is already linked.
-            if reservation_token is None:
-                await self._record_verification_failure(attempted_by)
+            await self._record_verification_failure(attempted_by)
             raise InvalidVerificationCodeError
         if result.conflicting_java_uuid is not None:
             raise AccountAlreadyLinkedError(
