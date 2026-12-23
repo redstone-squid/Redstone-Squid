@@ -73,14 +73,16 @@ class BuildRecorder(BuildService):
 
 class EventRecorder(DomainEventService):
     def __init__(self, *deliveries: DomainEventDelivery) -> None:
-        self.deliveries = deliveries
+        self.pending = list(deliveries)
         self.completed: list[DomainEventDelivery] = []
         self.failed: list[tuple[DomainEventDelivery, Exception]] = []
         self.rejected: list[tuple[DomainEventDelivery, Exception]] = []
 
     @override
     async def claim(self, consumer: str, limit: int = 20) -> tuple[DomainEventDelivery, ...]:
-        return tuple(delivery for delivery in self.deliveries if delivery.consumer == consumer)
+        claimed = tuple(delivery for delivery in self.pending if delivery.consumer == consumer)[:limit]
+        self.pending = [delivery for delivery in self.pending if delivery not in claimed]
+        return claimed
 
     @override
     async def complete(self, delivery: DomainEventDelivery) -> bool:
