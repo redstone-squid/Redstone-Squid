@@ -6,6 +6,7 @@ behind ``squid_ui.ext.discord.primitives``.
 """
 
 from squid_ui.content.emoji import Emoji, EmojiLike, normalize_emoji
+from squid_ui.ext.discord.media import ThumbnailSize
 from squid_ui.ext.discord.primitives.nodes import (
     Boundary,
     Button,
@@ -16,6 +17,8 @@ from squid_ui.ext.discord.primitives.nodes import (
     CardMedia,
     CardText,
     Code,
+    Collapsible,
+    CollapsibleItem,
     Content,
     ControlGroup,
     EntitySelect,
@@ -62,6 +65,8 @@ __all__ = [
     "CardMedia",
     "CardText",
     "Code",
+    "Collapsible",
+    "CollapsibleItem",
     "Color",
     "Content",
     "ControlGroup",
@@ -91,6 +96,7 @@ __all__ = [
     "Sep",
     "Text",
     "Thumbnail",
+    "ThumbnailSize",
     "Time",
     "Variant",
     "Variants",

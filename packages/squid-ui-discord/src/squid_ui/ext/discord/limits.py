@@ -253,6 +253,17 @@ class V2Limits(MessageLimits):
     gallery_items: int = 10
     gallery_item_description: int = 1024
 
+    # Collapsible.
+    collapsible_items: int = 10
+    collapsible_label: int = 100
+    collapsible_description: int = 100
+
+    def collapsible_overflows(self, label: str, description: str | None) -> Iterator[tuple[str, int, int]]:
+        if len(label) > self.collapsible_label:
+            yield "collapsible.label", len(label), self.collapsible_label
+        if description and len(description) > self.collapsible_description:
+            yield "collapsible.description", len(description), self.collapsible_description
+
     @property
     @override
     def capacities(self) -> Mapping[Axis, int]:

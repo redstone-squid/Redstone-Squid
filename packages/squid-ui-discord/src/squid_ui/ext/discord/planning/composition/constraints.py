@@ -7,7 +7,11 @@ from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import ComponentLimits, V2Limits
 from squid_ui.ext.discord.planning.composition.projection import discord_sequence, resolve_button, resolve_select
-from squid_ui.ext.discord.planning.realizations import GalleryRealization, ThumbnailRealization
+from squid_ui.ext.discord.planning.realizations import (
+    CollapsibleItemRealization,
+    GalleryRealization,
+    ThumbnailRealization,
+)
 from squid_ui.native import NativeValue
 from squid_ui.planning.composition import (
     CandidateViolation,
@@ -91,6 +95,45 @@ def button_violations(
     return tuple(errors)
 
 
+def _routed(node: scene.Node) -> bool:
+    match node:
+        case scene.RoutedButton() | scene.RoutedSelect():
+            return True
+        case scene.Row(items=items):
+            return any(map(_routed, items))
+        case scene.Section(accessory=accessory):
+            return _routed(accessory)
+        case _:
+            return False
+
+
+def collapsible_violations(
+    node: scene.Collapsible, limits: V2Limits, occurrence: OccurrenceId
+) -> tuple[CandidateViolation, ...]:
+    """Check item counts, item text, and what each item may contain."""
+    errors: list[CandidateViolation] = []
+    if not node.items:
+        errors.append(ConstraintViolation(occurrence, "collapsible needs an item"))
+    if len(node.items) > limits.collapsible_items:
+        errors.append(LocalCapacityExceeded(occurrence, "collapsible.items", len(node.items), limits.collapsible_items))
+    for item in node.items:
+        errors.extend(
+            LocalCapacityExceeded(occurrence, *issue)
+            for issue in limits.collapsible_overflows(item.label, item.description)
+        )
+        if not item.label:
+            errors.append(ConstraintViolation(occurrence, "collapsible item needs a label"))
+        if not item.children:
+            errors.append(ConstraintViolation(occurrence, "collapsible item needs content"))
+        if any(isinstance(child, scene.Panel | scene.Collapsible) for child in item.children):
+            errors.append(ConstraintViolation(occurrence, "collapsible item cannot hold a panel or collapsible"))
+        if any(map(_routed, item.children)):
+            errors.append(
+                ConstraintViolation(occurrence, "discord.py cannot dispatch routed controls in a collapsible")
+            )
+    return tuple(errors)
+
+
 def validate_control(control: scene.Control, limits: ComponentLimits) -> None:
     """Certify the projected control, including any page-specific menu slice."""
     identity = OccurrenceId(("root",))
@@ -119,6 +162,10 @@ def constrain_offers[R](
         match payload:
             case ControlRealization() if offer.fragments is None:
                 errors = button_violations(resolve_button(payload), component, identity)
+            case CollapsibleItemRealization(label=label, description=description) if v2 is not None:
+                errors = tuple(
+                    LocalCapacityExceeded(identity, *issue) for issue in v2.collapsible_overflows(label, description)
+                )
             case EntityRealization(node=node) if offer.fragments is None:
                 errors = select_violations(resolve_select(node), component, identity)
             case SelectRealization(node=node):

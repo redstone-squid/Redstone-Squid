@@ -134,6 +134,16 @@ def index_native(
             for i, child in enumerate(value.children):
                 visit(child, root, i)
 
+        case primitive.Collapsible():
+            root = add(value, path, parent, atomic=False)
+            for i, item in enumerate(value.items):
+                visit(item, root, i)
+
+        case primitive.CollapsibleItem():
+            root = add(value, path, parent, atomic=False)
+            for i, child in enumerate(value.children):
+                visit(child, root, i)
+
         case (
             primitive.GalleryItem()
             | primitive.File()

@@ -98,6 +98,10 @@ class _MessagePlan[BodyT = scene.Body]:
                 case scene.Row(items=children) | scene.Panel(children=children):
                     for child in children:
                         collect(child)
+                case scene.Collapsible(items=items):
+                    for item in items:
+                        for child in item.children:
+                            collect(child)
                 case scene.Section(accessory=accessory):
                     collect(accessory)
 

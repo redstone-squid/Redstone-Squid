@@ -18,6 +18,20 @@ class NativeSectionRealization(NativeRealization):
 
 
 @dataclass(frozen=True, slots=True)
+class CollapsibleRealization(NativeRealization):
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class CollapsibleItemRealization(NativeRealization):
+    """An item's own text. Its realized nodes are the contents; the parent builds the item around them."""
+
+    label: str
+    description: str | None
+    expanded: bool
+
+
+@dataclass(frozen=True, slots=True)
 class ThumbnailRealization(NativeRealization):
     node: scene.Thumbnail
 

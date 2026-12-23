@@ -28,6 +28,8 @@ from squid_ui.ext.discord.actions import ActionResponder, _responder
 from squid_ui.ext.discord.entities import CONVERSATION_TYPES, entity_ref
 from squid_ui.ext.discord.inspection import classic_rows
 from squid_ui.ext.discord.limits import ComponentLimits
+from squid_ui.ext.discord.media import ThumbnailSize
+from squid_ui.ext.discord.native_items import SizedThumbnail
 from squid_ui.ext.discord.primitives.nodes import (
     Button,
     EntitySelect,
@@ -292,6 +294,7 @@ class _AdoptedView(Component[Any, Any]):
                 self._media_url(item.media, path),
                 description=item.description,
                 spoiler=item.spoiler,
+                size=item.size if isinstance(item, SizedThumbnail) else ThumbnailSize.LARGE_RESPONSIVE,
             )
         if isinstance(item, discord.ui.Button):
             return self._button(item, key, path)

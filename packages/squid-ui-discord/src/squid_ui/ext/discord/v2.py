@@ -24,8 +24,11 @@ from squid_ui.ext.discord._factories import (
     select,
     text,
 )
+from squid_ui.ext.discord.media import ThumbnailSize
 from squid_ui.ext.discord.primitives.nodes import (
     Button,
+    Collapsible,
+    CollapsibleItem,
     File,
     Footer,
     Gallery,
@@ -65,10 +68,16 @@ def separator(*, large: bool = False, visible: bool = True) -> Sep:
     return Sep(large, visible)
 
 
-def thumbnail(url: str, *, description: TextLike | None = None, spoiler: bool = False) -> Thumbnail:
+def thumbnail(
+    url: str,
+    *,
+    description: TextLike | None = None,
+    spoiler: bool = False,
+    size: ThumbnailSize = ThumbnailSize.LARGE_RESPONSIVE,
+) -> Thumbnail:
     """Build an exact section thumbnail."""
     description = None if description is None else TextExpression(description)
-    return Thumbnail(url, description, spoiler)
+    return Thumbnail(url, description, spoiler, size)
 
 
 def gallery_item(url: str, *, description: TextLike | None = None, spoiler: bool = False) -> GalleryItem:
@@ -101,10 +110,8 @@ def section[ContextT = object](
     return Section(tuple(normalized), accessory)
 
 
-def panel[ContextT = object](
-    *children: Child[ContextT], accent: Color | None = None, spoiler: bool = False
-) -> Panel[ContextT]:
-    """Build an exact Components V2 container with normalized children."""
+def _nodes[ContextT](children: tuple[Child[ContextT], ...]) -> tuple[Node[ContextT], ...]:
+    """Drop omitted children and turn bare text into nodes."""
     normalized: list[Node[ContextT]] = []
     for index, child in enumerate(children):
         if omitted(child):
@@ -114,12 +121,40 @@ def panel[ContextT = object](
             normalized.append(cast(Node[ContextT], child))
         else:
             normalized.append(text(child))
-    return Panel(tuple(normalized), accent, spoiler)
+    return tuple(normalized)
+
+
+def panel[ContextT = object](
+    *children: Child[ContextT], accent: Color | None = None, spoiler: bool = False
+) -> Panel[ContextT]:
+    """Build an exact Components V2 container with normalized children."""
+    return Panel(_nodes(children), accent, spoiler)
+
+
+def collapsible_item[ContextT = object](
+    label: TextLike,
+    *children: Child[ContextT],
+    description: TextLike | None = None,
+    expanded: bool = False,
+) -> CollapsibleItem[ContextT]:
+    """Build one labelled group for `collapsible`."""
+    description = None if description is None else TextExpression(description)
+    return CollapsibleItem(TextExpression(label), _nodes(children), description, expanded)
+
+
+def collapsible[ContextT = object](
+    *items: CollapsibleItem[ContextT] | Literal[False] | None,
+) -> Collapsible[ContextT]:
+    """Build groups that each reader can expand or collapse for themselves."""
+    return Collapsible(tuple(item for item in items if isinstance(item, CollapsibleItem)))
 
 
 __all__ = [
+    "ThumbnailSize",
     "button",
     "code",
+    "collapsible",
+    "collapsible_item",
     "controls",
     "entity_select",
     "file",

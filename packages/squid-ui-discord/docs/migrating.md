@@ -304,6 +304,9 @@ Use `sd.v2.panel(*children)` and `sd.classic.card(*children)` when exact Discord
 These factories promote bare text and omit `None`/`False`; primitive dataclass constructors are not
 deprecated.
 
+Use `sd.v2.collapsible(sd.v2.collapsible_item("Fixes", "…"))` for content each reader opens for
+themselves. Routed controls must stay outside it, because discord.py cannot dispatch them from inside.
+
 DevTools mutations are no longer enabled by default. Preserve the previous operational capability
 set with an explicit allowlist, or opt into every operation:
 

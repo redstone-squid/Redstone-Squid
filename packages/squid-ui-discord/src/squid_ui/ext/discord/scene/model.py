@@ -12,6 +12,7 @@ from squid_ui.content.emoji import Emoji
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.content.temporal import ZonedDateTime, timezone_from_name
 from squid_ui.content.text import Markup
+from squid_ui.ext.discord.media import ThumbnailSize
 from squid_ui.palette import ActionStyle, Color
 from squid_ui.scene.model import ActionMode, AssetText, Body, JsonValue, SceneNode, SceneValue
 
@@ -199,6 +200,7 @@ class Thumbnail(SceneNode):
     url: str
     description: str | None = None
     spoiler: Annotated[bool, Field(strict=True)] = False
+    size: ThumbnailSize = ThumbnailSize.LARGE_RESPONSIVE
 
 
 @dataclass(frozen=True, slots=True)
@@ -240,6 +242,25 @@ class Panel(SceneNode):
 
 
 @dataclass(frozen=True, slots=True)
+class CollapsibleItem(SceneNode):
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("children",)
+
+    label: str
+    children: tuple[Node, ...]
+    description: str | None = None
+    expanded: Annotated[bool, Field(strict=True)] = False
+
+
+@dataclass(frozen=True, slots=True)
+class Collapsible(SceneNode):
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("items",)
+
+    KIND: ClassVar[str] = "collapsible"
+
+    items: tuple[CollapsibleItem, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class Extension(SceneNode):
     """Versioned target payload prepared by a registered extension adapter."""
 
@@ -268,6 +289,7 @@ type Node = (
     | Gallery
     | Section
     | Panel
+    | Collapsible
     | Extension
 )
 

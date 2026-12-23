@@ -59,6 +59,10 @@ class DiscordSemantics:
                 boundary = (len(value.items),)
             case p.Panel():
                 boundary = (value.accent, value.spoiler)
+            case p.Collapsible():
+                boundary = ()
+            case p.CollapsibleItem():
+                boundary = (value.label, value.description, value.expanded)
             case p.Card():
                 boundary = (
                     value.url,
@@ -121,6 +125,12 @@ class DiscordSemantics:
             return False
         match left, right:
             case p.Panel(), p.Panel():
+                return replace(left, children=()) == replace(right, children=()) and comparison.same_children(
+                    left.children, right.children
+                )
+            case p.Collapsible(), p.Collapsible():
+                return comparison.same_children(left.items, right.items)
+            case p.CollapsibleItem(), p.CollapsibleItem():
                 return replace(left, children=()) == replace(right, children=()) and comparison.same_children(
                     left.children, right.children
                 )

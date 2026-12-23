@@ -5,10 +5,11 @@ from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.capabilities import DiscordCapability
 from squid_ui.ext.discord.limits import V2Limits
-from squid_ui.ext.discord.planning.composition.constraints import validate_control
+from squid_ui.ext.discord.planning.composition.constraints import collapsible_violations, validate_control
 from squid_ui.ext.discord.planning.native_extensions import NativeComposition, NativePlacement
 from squid_ui.planning.composition import (
     Evaluation,
+    OccurrenceId,
     PlanningContext,
     ResourceIdentity,
 )
@@ -113,6 +114,13 @@ def validate_scene(
                     raise DrawInvariantError(message)
             case scene.Separator():
                 pass
+            case scene.Collapsible(items=items):
+                if errors := collapsible_violations(node, limits, OccurrenceId(("root",))):
+                    message = f"built collapsible violates its structure: {errors[0]}"
+                    raise DrawInvariantError(message)
+                for item in items:
+                    for child in item.children:
+                        visit(child, in_panel=True, slot="panel")
             case scene.Panel():
                 if in_panel:
                     message = "built V2 container is nested inside another container"

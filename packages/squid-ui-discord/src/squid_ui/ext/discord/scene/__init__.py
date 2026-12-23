@@ -4,6 +4,8 @@ from squid_ui.ext.discord.scene.codec import DIALECT
 from squid_ui.ext.discord.scene.model import Button as Button
 from squid_ui.ext.discord.scene.model import ClassicMessage as ClassicMessage
 from squid_ui.ext.discord.scene.model import ClassicRow as ClassicRow
+from squid_ui.ext.discord.scene.model import Collapsible as Collapsible
+from squid_ui.ext.discord.scene.model import CollapsibleItem as CollapsibleItem
 from squid_ui.ext.discord.scene.model import ComponentsV2 as ComponentsV2
 from squid_ui.ext.discord.scene.model import Control as Control
 from squid_ui.ext.discord.scene.model import Embed as Embed
@@ -49,6 +51,8 @@ __all__ = [
     "ClassicRow",
     "Codec",
     "CodecError",
+    "Collapsible",
+    "CollapsibleItem",
     "ComponentsV2",
     "Control",
     "Embed",

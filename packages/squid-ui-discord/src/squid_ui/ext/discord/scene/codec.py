@@ -12,6 +12,7 @@ from squid_ui.ext.discord.scene.model import (
     Button,
     ClassicMessage,
     ClassicRow,
+    Collapsible,
     ComponentsV2,
     EntitySelect,
     Extension,
@@ -53,6 +54,7 @@ SCHEMA = SceneSchema[ComponentsV2 | ClassicMessage](
         (m.Gallery, m.Gallery.KIND, m.Gallery.KIND),
         (m.Section, m.Section.KIND, m.Section.KIND),
         (m.Panel, m.Panel.KIND, m.Panel.KIND),
+        (m.Collapsible, m.Collapsible.KIND, m.Collapsible.KIND),
         (m.Extension, m.Extension.KIND, m.Extension.KIND),
         (m.ComponentsV2, m.ComponentsV2.KIND, m.ComponentsV2.KIND),
         (m.ClassicMessage, m.ClassicMessage.KIND, m.ClassicMessage.KIND),
@@ -85,6 +87,7 @@ SCHEMA = SceneSchema[ComponentsV2 | ClassicMessage](
             m.Gallery,
             m.Section,
             m.Panel,
+            m.Collapsible,
             m.Extension,
         )
     },
@@ -114,6 +117,9 @@ _section_adapter = TypeAdapter(Section)
 
 
 _panel_adapter = TypeAdapter(Panel)
+
+
+_collapsible_adapter = TypeAdapter(Collapsible)
 
 
 _extension_adapter = TypeAdapter(Extension)
@@ -173,6 +179,11 @@ def _node_to_dict(node: Node | Link | PremiumButton | Button | RoutedButton) -> 
             payload = _panel_adapter.dump_python(node, mode="json", exclude={"children"})
             payload["children"] = [_node_to_dict(child) for child in children]
             return {"kind": Panel.KIND, **payload}
+        case Collapsible(items=items):
+            payload = _collapsible_adapter.dump_python(node, mode="json", exclude={"items": {"__all__": {"children"}}})
+            for item, encoded in zip(items, payload["items"], strict=True):
+                encoded["children"] = [_node_to_dict(child) for child in item.children]
+            return {"kind": Collapsible.KIND, **payload}
         case Extension(kind=kind, payload=payload):
             # Round-trip through json now so errors point at planning rather than a remote renderer.
             try:
@@ -230,6 +241,18 @@ def _node_from_dict(
                 _node_from_dict(_json.require_object(child)) for child in _json.array(raw, "children")
             )
             return _json.validate(_panel_adapter, payload)
+        case Collapsible.KIND:
+            payload = {key: value for key, value in raw.items() if key != "kind"}
+            payload["items"] = tuple(
+                {
+                    **item,
+                    "children": tuple(
+                        _node_from_dict(_json.require_object(child)) for child in _json.array(item, "children")
+                    ),
+                }
+                for item in map(_json.require_object, _json.array(raw, "items"))
+            )
+            return _json.validate(_collapsible_adapter, payload)
         case Extension.KIND:
             payload = {key: value for key, value in raw.items() if key not in {"kind", "extension"}}
             payload["kind"] = _json.string(raw, "extension")

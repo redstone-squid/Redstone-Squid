@@ -171,6 +171,64 @@
       "title": "ClassicRow",
       "type": "object"
     },
+    "Collapsible": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/CollapsibleItem"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "kind": {
+          "const": "collapsible"
+        }
+      },
+      "required": [
+        "kind",
+        "items"
+      ],
+      "type": "object"
+    },
+    "CollapsibleItem": {
+      "properties": {
+        "children": {
+          "items": {
+            "$ref": "#/$defs/Node"
+          },
+          "title": "Children",
+          "type": "array"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "expanded": {
+          "default": false,
+          "title": "Expanded",
+          "type": "boolean"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "children"
+      ],
+      "title": "CollapsibleItem",
+      "type": "object"
+    },
     "Color": {
       "maximum": 16777215,
       "minimum": 0,
@@ -1386,6 +1444,9 @@
         },
         {
           "$ref": "#/$defs/Panel"
+        },
+        {
+          "$ref": "#/$defs/Collapsible"
         },
         {
           "$ref": "#/$defs/Extension"
@@ -3085,6 +3146,10 @@
         "kind": {
           "const": "thumbnail"
         },
+        "size": {
+          "$ref": "#/$defs/ThumbnailSize",
+          "default": 0
+        },
         "spoiler": {
           "default": false,
           "title": "Spoiler",
@@ -3099,9 +3164,22 @@
         "kind",
         "url",
         "description",
-        "spoiler"
+        "spoiler",
+        "size"
       ],
       "type": "object"
+    },
+    "ThumbnailSize": {
+      "description": "How large Discord draws a thumbnail. Responsive sizes shrink on narrow layouts such as mobile.",
+      "enum": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "title": "ThumbnailSize",
+      "type": "integer"
     },
     "Time": {
       "additionalProperties": false,
@@ -3346,6 +3424,26 @@
         "controls"
       ],
       "title": "ClassicRow",
+      "type": "object"
+    },
+    "collapsible": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/CollapsibleItem"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "kind": {
+          "const": "collapsible"
+        }
+      },
+      "required": [
+        "kind",
+        "items"
+      ],
       "type": "object"
     },
     "components_v2": {
@@ -3940,6 +4038,9 @@
         },
         {
           "$ref": "#/$defs/Panel"
+        },
+        {
+          "$ref": "#/$defs/Collapsible"
         },
         {
           "$ref": "#/$defs/Extension"
@@ -5572,6 +5673,10 @@
         "kind": {
           "const": "thumbnail"
         },
+        "size": {
+          "$ref": "#/$defs/ThumbnailSize",
+          "default": 0
+        },
         "spoiler": {
           "default": false,
           "title": "Spoiler",
@@ -5586,7 +5691,8 @@
         "kind",
         "url",
         "description",
-        "spoiler"
+        "spoiler",
+        "size"
       ],
       "type": "object"
     },

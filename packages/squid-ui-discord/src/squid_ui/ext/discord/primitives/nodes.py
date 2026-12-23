@@ -20,6 +20,7 @@ from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import Text as TextExpression
 from squid_ui.content.text import TextLike
+from squid_ui.ext.discord.media import ThumbnailSize
 from squid_ui.ext.discord.target_types import ClassicTarget, ComponentsV2Target, DiscordTarget
 from squid_ui.interactions import (
     ActionBinding,
@@ -418,6 +419,7 @@ class Thumbnail(DiscordNode[ComponentsV2Target]):
     url: str
     description: TextLike | None = None
     spoiler: bool = False
+    size: ThumbnailSize = ThumbnailSize.LARGE_RESPONSIVE
 
 
 @dataclass(frozen=True, slots=True)
@@ -481,6 +483,32 @@ class Panel[ContextT = object](DiscordNode[ComponentsV2Target, ContextT]):
     children: tuple[Node[ContextT], ...]
     accent: Color | None = None
     spoiler: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class CollapsibleItem[ContextT = object](DiscordValue):
+    """A labelled group inside a `Collapsible`. Discord shows the label and description as plain text."""
+
+    STRUCTURE: ClassVar[Structure] = Structure(layout=("children",))
+
+    label: TextLike
+    children: tuple[Node[ContextT], ...]
+    description: TextLike | None = None
+    expanded: bool = False
+    """Whether the item starts open. Each reader can then open and close it without notifying the app."""
+
+
+@dataclass(frozen=True, slots=True)
+class Collapsible[ContextT = object](DiscordNode[ComponentsV2Target, ContextT]):
+    """Items that each reader can expand, at the top level or inside a `Panel`.
+
+    Items cannot hold panels, other collapsibles, or routed controls. discord.py finds a routed
+    control by parsing the message, which drops collapsibles, so the press would go unanswered.
+    """
+
+    STRUCTURE: ClassVar[Structure] = Structure(nested=(("items", "children"),), query=("items",))
+
+    items: tuple[CollapsibleItem[ContextT], ...]
 
 
 class Fidelity(StrEnum):
@@ -647,6 +675,7 @@ type Node[ContextT = object] = (
     | MediaCollection
     | Section[ContextT]
     | Panel[ContextT]
+    | Collapsible[ContextT]
     | RawItem
     | Boundary[Any, ContextT]
     | Card

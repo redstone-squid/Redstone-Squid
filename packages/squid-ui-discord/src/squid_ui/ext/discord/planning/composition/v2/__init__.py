@@ -22,6 +22,8 @@ from squid_ui.ext.discord.planning.composition.v2.validation import validate_sce
 from squid_ui.ext.discord.planning.native_offers import gallery_offers
 from squid_ui.ext.discord.planning.policy import DiscordOfferPolicy
 from squid_ui.ext.discord.planning.realizations import (
+    CollapsibleItemRealization,
+    CollapsibleRealization,
     FileRealization,
     NativeSectionRealization,
     PremiumRealization,
@@ -241,6 +243,7 @@ class V2CompositionRules[RenderTargetT]:
                 | FileRealization()
                 | ImageRealization()
                 | DownloadRealization()
+                | CollapsibleRealization()
             ):
                 count = 1
             case SelectRealization() | EntityRealization():
@@ -298,7 +301,7 @@ class V2CompositionRules[RenderTargetT]:
                 prefix = tuple(accumulate((len(row) + separator for row in rows), initial=0))
                 weights = PageWeights(Axis.DISPLAY_TEXT, prefix, -separator)
                 return replace(offer, region=replace(offer.region, weights=weights), minimum_cost=COMPONENT_COSTS[0])
-            case FlowRealization() | TextSequenceRealization():
+            case FlowRealization() | TextSequenceRealization() | CollapsibleItemRealization():
                 count = 0
             case _:
                 return offer

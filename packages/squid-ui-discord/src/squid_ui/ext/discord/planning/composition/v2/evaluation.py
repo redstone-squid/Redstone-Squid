@@ -7,7 +7,7 @@ from squid_ui.content.text import Markup
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import V2Limits
-from squid_ui.ext.discord.planning.composition.constraints import button_violations
+from squid_ui.ext.discord.planning.composition.constraints import button_violations, collapsible_violations
 from squid_ui.ext.discord.planning.composition.controls import ButtonRows, ControlProjection
 from squid_ui.ext.discord.planning.composition.projection import (
     discord_sequence,
@@ -19,6 +19,8 @@ from squid_ui.ext.discord.planning.native_extensions import NativeComposition, N
 from squid_ui.ext.discord.planning.realizations import (
     CardRealization,
     ClassicContentRealization,
+    CollapsibleItemRealization,
+    CollapsibleRealization,
     FileRealization,
     GalleryRealization,
     NativeSectionRealization,
@@ -156,6 +158,20 @@ class CandidateEvaluator[RenderTargetT]:
                 return (
                     scene.Section(tuple(node for node in children if isinstance(node, scene.Text)), accessories[0]),
                 )
+            case CollapsibleRealization():
+                self.components += 1
+                items: list[scene.CollapsibleItem] = []
+                for child in part.children:
+                    item = child.offer.payload
+                    assert isinstance(item, CollapsibleItemRealization)
+                    contents = self.visit(child, in_panel=in_panel)
+                    items.append(scene.CollapsibleItem(item.label, contents, item.description, item.expanded))
+                collapsible = scene.Collapsible(tuple(items))
+                self.violations.extend(collapsible_violations(collapsible, self.limits, part.offer.occurrence.identity))
+                return (collapsible,)
+            case CollapsibleItemRealization():
+                # Items accept the same native extensions as a panel.
+                return tuple(node for child in part.children for node in self.visit(child, in_panel=True))
             case ThumbnailRealization(node=node):
                 self.components += 1
                 if not in_row:

@@ -21,6 +21,9 @@ def _payload_children(node: object) -> Iterator[tuple[str, object]]:
         return
     for index, component in enumerate(node.get("components", [])):
         yield f"components.{index}", component
+    if node.get("type") == 24:
+        for index, item in enumerate(node["items"]):
+            yield from ((f"items.{index}.components.{at}", child) for at, child in enumerate(item["components"]))
     for name in ("accessory", "component"):
         if (nested := node.get(name)) is not None:
             yield name, nested
@@ -126,6 +129,13 @@ def payload_problems(components: list[ComponentPayload], *, limits: V2Limits = L
                     problems.append(f"{len(items)} gallery items (limit {limits.gallery_items})")
                 for item in items:
                     _check_string(problems, item, "description", limits.gallery_item_description, "gallery item")
+            case 24:
+                items = component["items"]
+                if not 1 <= len(items) <= limits.collapsible_items:
+                    problems.append(f"{len(items)} collapsible items (expected 1-{limits.collapsible_items})")
+                for item in items:
+                    for name, used, cap in limits.collapsible_overflows(item["label"], item.get("description")):
+                        problems.append(f"{name} is {used} chars (limit {cap})")
             case 11:
                 _check_string(problems, component, "description", limits.gallery_item_description, "thumbnail")
     return problems
