@@ -156,8 +156,12 @@ CROSS_PACKAGE_TRANSACTIONS = {
         "submissions.application.decisions.ReviewUnitOfWork",
         ("builds", "conversations", "submissions", "voting"),
     ): "A direct decision or withdrawal updates the submission, build, vote and conversation together.",
-    ("submissions.application.intake.AttachmentIntakeUnitOfWork", ("media", "submissions")): (
-        "Discarding a supplied file removes its media reference and resolves the intake requirement together."
+    ("submissions.application.intake.AttachmentIntakeUnitOfWork", ("builds", "media", "submissions")): (
+        "Discarding a supplied file removes its media reference and resolves the intake requirement together. "
+        "Builds come with the draft schematic transaction it extends."
+    ),
+    ("submissions.application.schematics.DraftSchematicUnitOfWork", ("builds", "submissions")): (
+        "The duplicate check only reads the titles of matching builds."
     ),
     (
         "submissions.application.recalculation.RevisionUnitOfWork",
