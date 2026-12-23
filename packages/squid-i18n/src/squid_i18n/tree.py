@@ -17,6 +17,8 @@ _MARKDOWN = MarkdownIt("commonmark", {"html": False}).enable(["strikethrough", "
 # Discord subtext is not CommonMark, so an authored marker would print escaped.
 _SUBTEXT = re.compile(r"^[ \t]*-#", re.MULTILINE)
 _BARE_URL = re.compile(r"https?://[^\s<>]+")
+# Discord does not unescape backslashes in bare URLs, so encode what could format or mention.
+_URL_ENCODING = str.maketrans({char: f"%{ord(char):02X}" for char in "*|~`\\[]@"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -241,9 +243,24 @@ def valid_link(destination: str) -> bool:
     return _MARKDOWN.validateLink(destination)
 
 
+def _discord_url(url: str) -> Node:
+    return Node("html_inline", url.translate(_URL_ENCODING))
+
+
 def _destination_nodes(nodes: Sequence[Node], discord: bool, escape: Callable[[str], str] | None) -> tuple[Node, ...]:
     result: list[Node] = []
     for node in nodes:
+        if discord and node.kind == "text" and (urls := list(_BARE_URL.finditer(node.content))):
+            pieces: list[Node] = []
+            end = 0
+            for url in urls:
+                # Punctuation after a URL belongs to the sentence.
+                address = url[0].rstrip(".,:;\"')]")
+                pieces += literal(node.content[end : url.start()]), _discord_url(address)
+                end = url.start() + len(address)
+            pieces.append(literal(node.content[end:]))
+            result.extend(_destination_nodes([piece for piece in pieces if piece.content], discord, escape))
+            continue
         if discord and node.kind == "colored":
             msg = "Discord can only show colored text inside a code block"
             raise ValueError(msg)
@@ -289,7 +306,7 @@ def _destination_nodes(nodes: Sequence[Node], discord: bool, escape: Callable[[s
             and _BARE_URL.fullmatch(destination := dict(node.attrs)["href"])
         ):
             # Discord prints [url](url) literally, but links a bare URL by itself.
-            node = Node("html_inline", destination)
+            node = _discord_url(destination)
         else:
             content = node.content.replace("\0", "\ufffd")
             if discord and node.kind == "text":

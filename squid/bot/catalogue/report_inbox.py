@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from typing import Any, Self, cast, override
 
-import discord
+from discord.utils import escape_markdown
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
@@ -25,7 +25,7 @@ from squid.core.records.application.read_models import PublicRecordDetail
 from squid.core.reports.application import CatalogueReports, ReportCase
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport, ReportGroup
-from squid_i18n import Text, md_tr, timestamp_text
+from squid_i18n import Text, md_tr, timestamp_text, tree
 from squid_ui.content.text import mention
 from squid_ui.ext.discord import ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -234,9 +234,9 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
         self.reading_reports = False
 
     def _full_report(self, report: CatalogueReport) -> tuple[Text, ...]:
-        # Escaped user punctuation can double a 2000-character note and exhaust a Discord message.
+        # Escaping can more than double a 2000-character note and exhaust a Discord message.
         note = report.note or ""
-        if len(discord.utils.escape_markdown(note, ignore_links=False)) > 3000:
+        if len(tree.markdown((tree.literal(note),), discord=True, escape=escape_markdown)) > 3000:
             return self._line(report, note[:1000]), Text(note[1000:])
         return (self._line(report, note),)
 
