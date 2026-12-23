@@ -18,12 +18,6 @@ to investigate a new occurrence.
   saving a valid version it looks up the channel in the bot cache, which
   can return `None`. Reply through
   `message.channel` so a cache miss cannot hide a successful write.
-- **Late acknowledgements.** A guild `/help` request expired with Discord code
-  `10062` (`93240ad042f4`). [Command dispatch](../squid/bot/errors.py) still
-  awaits [locale resolution](../squid/bot/i18n.py) before the handler runs.
-  Check the first response with a cold guild locale cache and a slow database.
-  [Help](../squid/bot/help_cog.py) explicitly defers only for user installs.
-  Check whether sending an error notice after expiry still creates a second report.
 
 ## Autocomplete
 

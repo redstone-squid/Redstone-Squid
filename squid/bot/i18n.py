@@ -1,5 +1,6 @@
 """Discord-facing locale resolution and translation helpers."""
 
+import logging
 from typing import TYPE_CHECKING, Any, cast, override
 
 import anyio
@@ -20,6 +21,12 @@ from squid_ui.ext.discord.runtime import DiscordUIRuntime
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
 
+logger = logging.getLogger(__name__)
+
+LOCALE_LOOKUP_SECONDS = 1.0
+"""How long to wait for a server's language. Commands are not acknowledged until it is known,
+and Discord allows three seconds for that."""
+
 
 async def resolve_locale(
     target: discord.Interaction[Any] | commands.Context[Any] | discord.Message,
@@ -31,7 +38,8 @@ async def resolve_locale(
     the guild's Discord-reported locale -> the invoking user's Discord
     client locale (interactions only) -> `DEFAULT_LOCALE`. Plain messages and
     prefix/text command invocations have no user-locale tier, since neither
-    carries the author's Discord client locale.
+    carries the author's Discord client locale. An override that cannot be read
+    in time is skipped, so a slow database changes the language, not the reply.
     """
     if isinstance(target, discord.Interaction) and user_install_only(target):
         return negotiate_locale(str(target.locale))
@@ -47,7 +55,12 @@ async def resolve_locale(
                 context = ActingContext.direct(UserActor(discord_user_id=user.id, guild_id=guild_id))
             return await client.open(context).settings.get_locale(guild_id)
 
-        override = await client.guild_locales.get(guild_id, load_override)
+        override = None
+        try:
+            with anyio.fail_after(LOCALE_LOOKUP_SECONDS):
+                override = await client.guild_locales.get(guild_id, load_override)
+        except Exception:
+            logger.warning("Could not read the language of guild %s", guild_id, exc_info=True)
         if override is not None:
             return negotiate_locale(override)
 
