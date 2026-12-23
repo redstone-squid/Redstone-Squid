@@ -162,6 +162,7 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     @sd.command(
         name=to_locale_str(tr(t"command-redstoner-name = redstoner")),
         description=to_locale_str(tr(t"command-redstoner-help = Inspect and deploy Redstoner automation")),
+        defer="private",
     )
     @app_commands.guild_only()
     @hide_unless(manage_roles=True)

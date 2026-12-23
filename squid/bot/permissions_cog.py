@@ -46,6 +46,7 @@ class PermissionCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="Permissi
     @sd.command(
         name=tr(t"command-access-name = access"),
         description=tr(t"command-access-help = Inspect and manage access controls"),
+        defer="private",
         options={
             "user": Option(
                 name=tr(t"command-access-user-name = user"),

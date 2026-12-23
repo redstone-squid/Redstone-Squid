@@ -202,6 +202,7 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     @sd.command(
         name=to_locale_str(tr(t"command-starboard-name = starboard")),
         description=to_locale_str(tr(t"command-starboard-help = Configure this server's starboards")),
+        defer="private",
     )
     @app_commands.guild_only()
     @hide_unless(manage_guild=True)

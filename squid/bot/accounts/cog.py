@@ -38,6 +38,7 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="verify"):
     @sd.command(
         name=tr(t"command-account-name = account"),
         description=tr(t"command-account-help = Edit your creator profile, link Minecraft, and claim build credits"),
+        defer="private",
     )
     async def account(self, request: Request[Self, BotT]) -> CommandResult:
         """Open your account workspace."""

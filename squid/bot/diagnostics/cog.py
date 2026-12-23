@@ -58,6 +58,7 @@ class Diagnostics[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     @sd.command(
         name=tr(t"command-errors-name = errors"),
         description=tr(t"command-errors-help = Browse private error reports, optionally opening one reference."),
+        defer="private",
         options={
             "reference": Option(
                 name=tr(t"command-errors-reference-name = reference"),
