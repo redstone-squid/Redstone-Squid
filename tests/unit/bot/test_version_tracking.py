@@ -68,7 +68,6 @@ async def test_version_announcements(
         owner_server_id=123,
         user=SimpleNamespace(id=1, bot=True),
         community_config=SimpleNamespace(version_tracker_channel_id=10),
-        get_channel=lambda channel_id: SimpleNamespace(id=channel_id),
     )
     message = cast(
         discord.Message,
