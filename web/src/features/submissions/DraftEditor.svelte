@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { draftPreviewRoute, draftRoute, myBuildsRoute } from "@/navigation/builds";
+  import { draftRoute, myBuildsRoute } from "@/navigation/builds";
   import Eye from "@lucide/svelte/icons/eye";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Minus from "@lucide/svelte/icons/minus";
@@ -14,7 +14,6 @@
     buildsReviewDoorExpansion,
     buildsList,
     buildsGet,
-    submissionDraftChangeCategory,
     submissionDraftDelete,
     submissionDraftRebase,
     submissionFinalizationStart,
@@ -43,7 +42,6 @@
   import Badge from "@/ui/feedback/Badge.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import SaveStatus from "@/ui/feedback/SaveStatus.svelte";
-  import Spinner from "@/ui/feedback/Spinner.svelte";
   import type { SaveState } from "@/ui/feedback/save-state";
   import type { ComboboxOption } from "@/ui/forms/field";
   import CheckField from "@/ui/forms/CheckField.svelte";
@@ -56,13 +54,14 @@
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import StickyBar from "@/ui/patterns/StickyBar.svelte";
   import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
-  import Card from "@/ui/data/Card.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import DraftAttachments, { type AttachmentSelection } from "./DraftAttachments.svelte";
   import SchematicSharingField from "./SchematicSharingField.svelte";
   import DraftEditChanges from "./DraftEditChanges.svelte";
   import { KEEP, editFileSelection, type SharingPlan } from "./schematic-sharing";
+  import DraftCategory from "./DraftCategory.svelte";
   import DraftField from "./DraftField.svelte";
+  import DraftPreview from "./DraftPreview.svelte";
   import TagsField from "./TagsField.svelte";
   import { formCards } from "./draft-layout";
   import {
@@ -94,9 +93,9 @@
    * button; what still blocks submitting is listed after the form. An edit draft (`edit` set)
    * shows its file and answer changes instead of records.
    *
-   * `records` and `preview` are server-rendered `data-swap` regions, fetched again from
-   * `recordsUrl` and the draft's preview route after each save while they are in view. The
-   * records region also carries the title generated from the saved answers.
+   * `records` and `preview` are server-rendered `data-swap` regions. `DraftPreview` refreshes
+   * the preview; the records are fetched again from `recordsUrl` after each save and also carry
+   * the title generated from the saved answers.
    *
    * An `unsaved` edit draft exists only in this page until the first change, upload or submit
    * saves it; the address then becomes the draft's.
@@ -471,36 +470,8 @@
   /** The editor's width; wide enough, the preview sits beside the form instead of behind a toggle. */
   let width = $state(0);
   const wide = $derived(width >= WIDE_EDITOR);
-  const previewShown = $derived(saved && (wide || view === "preview"));
-  let previewState = $state<"empty" | "loading" | "ready" | "failed">("empty");
-  /** The last refresh failed, so the region still shows earlier answers. */
-  let previewStale = $state(false);
-  // Counts what changes the preview besides a saved revision: a finished file, or a retry.
-  let previewRefreshes = $state(0);
-  let previewKey = "";
-  let previewRequest: AbortController | undefined;
-  // The build page follows each saved revision while it is in view, like the records.
-  $effect(() => {
-    const refreshes = previewRefreshes;
-    if (!previewShown || snapshot.status !== "saved") return;
-    const key = `${sync.revision}:${refreshes}`;
-    if (key === previewKey) return;
-    previewKey = key;
-    previewRequest?.abort();
-    const request = new AbortController();
-    previewRequest = request;
-    untrack(() => {
-      if (previewState !== "ready") previewState = "loading";
-    });
-    void swapRegion(draftPreviewRoute({ id: draftId }).href(), "preview", request.signal).then(
-      (region) => {
-        if (request.signal.aborted) return;
-        previewStale = region === null && previewState === "ready";
-        if (region !== null) previewState = "ready";
-        else if (previewState !== "ready") previewState = "failed";
-      },
-    );
-  });
+  /** Changes to the draft's files, which the preview shows but its revision doesn't count. */
+  let fileChanges = $state(0);
 
   let comment = $state("");
   let removedMedia = $state<string[]>([]);
@@ -510,7 +481,7 @@
   let attested = $state(false);
   /** Uploads change what the preview shows and which answers are required. */
   function filesChanged(): void {
-    previewRefreshes += 1;
+    fileChanges += 1;
     // A failed reload is made up for by the next save.
     void sync.refresh().catch(() => undefined);
   }
@@ -640,59 +611,6 @@
     } catch (caught) {
       failure = errorMessage(ApiError.from(caught));
     }
-  }
-
-  // A draft based on a published build keeps that build's category.
-  const categories =
-    edit === undefined && draft.predecessor_id == null
-      ? manifest.categories.map(({ code, label }) => ({ value: code, label }))
-      : [];
-  let category = $state(draft.category);
-  let confirmingCategory = $state(false);
-  let categoryError = $state<string>();
-  /** Answers the chosen category has no field for, which moving to it deletes. */
-  const lostAnswers = $derived.by(() => {
-    if (category === draft.category) return [];
-    const next = new DraftForm(manifest, { category, origin: draft.origin }, options);
-    return form.sections
-      .flatMap((section) => section.fields)
-      .filter(
-        (field) =>
-          !form.companion(field) &&
-          next.field(field.id) === undefined &&
-          form.display(field, values[field.id]) !== null,
-      )
-      .map((field) => field.label);
-  });
-  async function changeCategory(): Promise<void> {
-    categoryError = undefined;
-    await sync.flush();
-    if (snapshot.status !== "saved") {
-      categoryError = m.draftCategoryUnsaved();
-      throw new Error("The draft has unsaved answers.");
-    }
-    try {
-      await api.mutate(
-        (headers) =>
-          submissionDraftChangeCategory({
-            client: api.client,
-            headers,
-            path: { draft_id: draftId },
-            body: { base_revision: sync.revision, category },
-          }),
-        { idempotencyKey: crypto.randomUUID() },
-      );
-    } catch (caught) {
-      categoryError = errorMessage(ApiError.from(caught));
-      throw caught;
-    }
-    // The form, its options and the inferred measurements all follow the category.
-    location.reload();
-  }
-  function chooseCategory(): void {
-    if (category === draft.category) return;
-    if (lostAnswers.length > 0) confirmingCategory = true;
-    else void changeCategory().catch(() => (category = draft.category));
   }
 
   let discardError = $state<string>();
@@ -876,56 +794,27 @@
         <!-- Beside the form, each answer's effect on the build page and its records stays in view. -->
         <Layout pattern="stack" gap="lg">
           {#if !edit}{@render records?.()}{/if}
-          {#if !saved}
-            <Text tone="muted">{m.draftPreviewUnsaved()}</Text>
-          {:else if previewState === "loading"}
-            <Layout pattern="cluster" gap="xs">
-              <Spinner />
-              <Text tone="muted">{m.draftPreviewLoading()}</Text>
-            </Layout>
-          {:else if previewState === "failed" || previewStale}
-            <Notice tone="warning" role="status">
-              {previewStale ? m.draftPreviewStale() : m.draftPreviewFailed()}
-              {#snippet actions()}
-                <Button size="sm" onclick={() => (previewRefreshes += 1)}
-                  >{m.draftSaveRetry()}</Button
-                >
-              {/snippet}
-            </Notice>
-          {/if}
-          <Card as="div" padding="lg">{@render preview?.()}</Card>
+          <DraftPreview
+            {draftId}
+            {saved}
+            shown={wide || view === "preview"}
+            revision={snapshot.status === "saved" ? sync.revision : null}
+            files={fileChanges}>{@render preview?.()}</DraftPreview
+          >
         </Layout>
       {/snippet}
       <Layout pattern="stack" gap="xl">
-        {#if categories.length > 1}
-          <SelectField
-            label={m.draftCategory()}
-            width="sm"
-            options={categories}
+        <!-- A draft based on a published build keeps that build's category. -->
+        {#if !edit && draft.predecessor_id == null}
+          <DraftCategory
+            {api}
+            {draft}
+            {manifest}
+            {options}
+            {form}
+            {values}
+            {sync}
             disabled={readonly}
-            error={confirmingCategory ? undefined : categoryError}
-            bind:value={category}
-            onchange={chooseCategory}
-          />
-          <ConfirmDialog
-            bind:open={
-              () => confirmingCategory,
-              (open) => {
-                confirmingCategory = open;
-                // Reloading replaces the page, so a dialog that closes was cancelled.
-                if (!open) category = draft.category;
-              }
-            }
-            title={m.draftCategoryChange({
-              category: categories.find((item) => item.value === category)?.label ?? category,
-            })}
-            description={m.draftCategoryLost()}
-            consequences={lostAnswers}
-            confirmLabel={m.draftCategoryConfirm()}
-            cancelLabel={m.draftCategoryKeep()}
-            closeLabel={m.draftClose()}
-            error={categoryError}
-            onConfirm={changeCategory}
           />
         {/if}
         {#if files}
