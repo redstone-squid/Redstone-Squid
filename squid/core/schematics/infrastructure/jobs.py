@@ -16,6 +16,7 @@ from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
 from squid.core.persistence.types import database_now
 from squid.core.schematics.application.jobs import (
+    RENDER_OPERATIONS,
     ClaimedSchematicJob,
     SchematicCleanupClaim,
     SchematicJobErrorKind,
@@ -105,7 +106,9 @@ class PostgresSchematicJobRepository:
         )
         return replace(page, items=tuple(_snapshot(row) for row in page.items))
 
-    async def claim(self, *, limit: int) -> Sequence[ClaimedSchematicJob]:
+    async def claim(self, *, limit: int, renders: bool | None = None) -> Sequence[ClaimedSchematicJob]:
+        is_render = SchematicJob.operation.in_(RENDER_OPERATIONS)
+        where = () if renders is None else (is_render if renders else ~is_render,)
         return tuple(
             ClaimedSchematicJob(
                 id=row.id,
@@ -115,7 +118,7 @@ class PostgresSchematicJobRepository:
                 attempts=row.attempts,
                 claim_token=self._queue.token_of(row),
             )
-            for row in await self._queue.claim(limit=limit, session=self._active_session())
+            for row in await self._queue.claim(limit=limit, where=where, session=self._active_session())
         )
 
     async def renew(self, job: ClaimedSchematicJob) -> bool:

@@ -206,6 +206,12 @@ class DatabaseWorker:
                 wake_on="jobs",
             ),
             WorkerJobSpec(
+                "schematic-gpu-jobs",
+                self._config.schematic_job_interval_seconds,
+                self._process_schematic_gpu_jobs,
+                wake_on="jobs",
+            ),
+            WorkerJobSpec(
                 "schematic-renders",
                 self._config.schematic_job_interval_seconds,
                 self._process_schematic_renders,
@@ -311,7 +317,10 @@ class DatabaseWorker:
     # Queue polls have no span of their own: worker_execution traces each claimed job,
     # so a poll that finds nothing leaves no trace.
     async def _process_schematic_jobs(self, context: ActingContext) -> None:
-        await self._schematic_jobs(context).process_batch()
+        await self._schematic_jobs(context).process_batch(renders=False)
+
+    async def _process_schematic_gpu_jobs(self, context: ActingContext) -> None:
+        await self._schematic_jobs(context).process_batch(renders=True)
 
     async def _process_schematic_renders(self, context: ActingContext) -> None:
         await self._schematic_renders(context).process_batch()

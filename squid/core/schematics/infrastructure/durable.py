@@ -294,10 +294,15 @@ class SchematicJobRunner:
         self._analyzer = analyzer
         self._config = config
 
-    async def process_batch(self, *, limit: int = 8) -> None:
-        """Claim jobs and let each finish recording its own outcome before reporting batch failures."""
+    async def process_batch(self, *, limit: int = 8, renders: bool | None = None) -> None:
+        """Claim jobs and let each finish recording its own outcome before reporting batch failures.
+
+        A batch lasts as long as its slowest job. The worker runs renders and other operations as
+        separate batches, chosen by `renders`, so a client waiting on a quick operation is not
+        held up by a video.
+        """
         self._actor.require_worker()
-        jobs = await self._jobs.claim(limit=limit)
+        jobs = await self._jobs.claim(limit=limit, renders=renders)
         # Jobs are independent. Let each record its outcome even if another job's handler
         # fails; cancelling it here would leave its claim reserved until the lease expires.
         await run_all_settled([partial(self._process, job) for job in jobs])

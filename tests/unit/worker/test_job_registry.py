@@ -54,7 +54,7 @@ async def test_worker_scheduling_and_readiness_derive_from_the_same_registry(med
     registered_names = tuple(spec.name for spec in worker.job_specs)
     assert tuple(job.name for job in supervisor.jobs) == registered_names
     assert ("media-processing" in registered_names) is media_enabled
-    queued = {"schematic-jobs", "schematic-renders", "submission-finalization"}
+    queued = {"schematic-jobs", "schematic-gpu-jobs", "schematic-renders", "submission-finalization"}
     if media_enabled:
         queued.add("media-processing")
     assert {spec.name for spec in worker.job_specs if spec.wake_on == "jobs"} == queued
