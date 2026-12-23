@@ -43,7 +43,12 @@ async def resolve_locale(
         return negotiate_locale(str(target.locale))
     # Duck-typed rather than `isinstance(target, discord.Interaction)` so lightweight
     # test doubles (see tests/support/discord.py) work without subclassing discord types.
-    interaction = cast(Any, target if hasattr(target, "guild_locale") else getattr(target, "interaction", None))
+    # A message's `interaction` only names the command it answered and carries no locale.
+    interaction = (
+        None
+        if isinstance(target, discord.Message)
+        else cast(Any, target if hasattr(target, "guild_locale") else getattr(target, "interaction", None))
+    )
     guild = target.guild
     if guild is not None:
         guild_id = guild.id
