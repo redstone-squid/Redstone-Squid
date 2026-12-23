@@ -15,8 +15,7 @@ from squid.core.search.application.completion import (
     completes_values,
     render_value,
 )
-from squid.core.search.application.fields import FieldRegistry
-from squid.core.search.domain.fields import tag_name_fields
+from squid.core.search.domain.fields import FieldDefinition, tag_name_fields
 from squid.core.search.domain.scope import SearchScope
 from squid.core.suggestions.application import Candidate, rank
 from squid.core.suggestions.application.ports import SearchFields
@@ -34,6 +33,7 @@ from squid.core.suggestions.infrastructure.cache import SuggestionCache
 from squid.core.suggestions.infrastructure.providers.search_fields import (
     SearchFieldProvider,
     SearchSortProvider,
+    fields_for_scope,
     suggestion_search_scope,
 )
 from squid.core.tags.domain import TagSemanticKind
@@ -104,7 +104,9 @@ class SearchQueryProvider:
                     if context.prefix and scope != SearchScope.METADATA
                     else ()
                 )
-                return SuggestionResult(items=_terms(context, registry, limit, tags), replacement=span)
+                return SuggestionResult(
+                    items=_terms(context, fields_for_scope(registry, scope), limit, tags), replacement=span
+                )
 
     async def _values(self, context: CompletionContext, limit: int, scope: SearchScope) -> tuple[Suggestion, ...]:
         assert context.field is not None
@@ -144,7 +146,7 @@ class SearchQueryProvider:
 
 
 def _terms(
-    context: CompletionContext, registry: FieldRegistry, limit: int, tags: Sequence[Candidate]
+    context: CompletionContext, fields: Sequence[FieldDefinition], limit: int, tags: Sequence[Candidate]
 ) -> tuple[Suggestion, ...]:
     """Offer field names, and boolean keywords once there is something to combine."""
     candidates: list[Candidate] = [
@@ -157,7 +159,7 @@ def _terms(
             kind="field",
             terms=(field.name, *field.aliases),
         )
-        for field in sorted(registry.definitions, key=lambda item: item.name)
+        for field in fields
     ]
     if context.prefix:
         candidates.extend(

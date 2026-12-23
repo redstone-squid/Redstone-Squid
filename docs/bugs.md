@@ -22,11 +22,6 @@ to investigate a new occurrence.
 
 ## Autocomplete
 
-- **Search scope.** Select `scope: restrictions` and type `width` in the
-  query field. [`/search`](../squid/bot/submission/cog.py) passes no
-  scope to [the query provider](../squid/core/suggestions/infrastructure/providers/search_query.py).
-  Pass the [mapped search scope](../squid/bot/catalogue/search/entry.py)
-  in the suggestion context. Patterns and restrictions both use `metadata`.
 - **Slow lookups.** [The 1.2-second deadline](../squid/bot/utils/autocomplete.py)
   cancels the lookup even during a database query. Report `eda0731f0cb6`
   captured cancellation in SQLAlchemy’s connection pool while completing a

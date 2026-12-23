@@ -1,5 +1,6 @@
 """Open the catalogue or mixed search results for a user-selected search target."""
 
+from collections.abc import Mapping
 from enum import StrEnum
 from functools import partial
 
@@ -8,6 +9,7 @@ from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.search.results import SearchScreen
 from squid.bot.routes import AppRequest
 from squid.bot.submission.build_card import BuildCard
+from squid.bot.utils.autocomplete import BotInteraction
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.search.application.parser import SearchQueryParser
 from squid.core.search.domain import SearchMode, SearchRequest, SearchScope, SearchSort
@@ -31,6 +33,13 @@ _SEARCH_TARGETS: dict[SearchTarget, tuple[SearchScope, str | None]] = {
     SearchTarget.restrictions: (SearchScope.METADATA, "kind:restriction"),
     SearchTarget.everything: (SearchScope.ALL, None),
 }
+
+
+def search_target_context(interaction: BotInteraction) -> Mapping[str, str]:
+    """Limit suggestions to the `scope` option, once it holds one of the choices."""
+    # Discord sends whatever has been filled in so far, which may be nothing or an unfinished value.
+    target = interaction.namespace.scope
+    return {"scope": _SEARCH_TARGETS[SearchTarget(target)][0]} if target in SearchTarget else {}
 
 
 def _targeted(target: SearchTarget, query: str) -> tuple[SearchScope, str]:
