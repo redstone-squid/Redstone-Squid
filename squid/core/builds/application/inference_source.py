@@ -12,9 +12,9 @@ from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME
 
 logger = logging.getLogger(__name__)
 
-_PAIR_DURATION = (
-    r"(?:instant(?:ly|aneous)?|(?:\d+(?:\.\d+)?|\.\d+)(?:[ \t]*(?:seconds?|secs?|minutes?|mins?|ms|s|[gr]t))?)"
-)
+_PAIR_UNIT = r"(?:seconds?|secs?|minutes?|mins?|ms|s|[gr]t)"
+_PAIR_DURATION = rf"(?:instant(?:ly|aneous)?|(?:\d+(?:\.\d+)?|\.\d+)(?:[ \t]*{_PAIR_UNIT})?)"
+_SHARED_UNIT = re.compile(rf"(?<=[\d \t]){_PAIR_UNIT}$", re.IGNORECASE)
 _TIMING_PAIR = re.compile(
     rf"(?<![\w./])(?P<first>{_PAIR_DURATION})[ \t]*/[ \t]*(?P<second>{_PAIR_DURATION})(?![\w./])", re.IGNORECASE
 )
@@ -95,9 +95,11 @@ class SourceNotes:
             if _TIMING_CONTEXT.search(line) is None:
                 continue
             for pair in _TIMING_PAIR.finditer(line):
-                pair_ticks = Counter(
-                    value for side in ("first", "second") if (value := read_ticks(pair[side])) is not None
-                )
+                first, second = pair["first"], pair["second"]
+                if first[-1].isdigit() and (unit := _SHARED_UNIT.search(second)):
+                    # "5/7gt" states both durations in game ticks.
+                    first += unit[0]
+                pair_ticks = Counter(value for side in (first, second) if (value := read_ticks(side)) is not None)
                 if pair_ticks.total() == 2 and pair_ticks <= ticks:
                     continue
                 self.mention(" ".join(pair[0].split()))
