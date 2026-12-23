@@ -4,7 +4,7 @@
   import Trophy from "@lucide/svelte/icons/trophy";
   import UserRound from "@lucide/svelte/icons/user-round";
   import type { LucideIcon } from "@lucide/svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import type { NotificationSubscriptionDetail, SubscriptionKind } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -43,12 +43,22 @@
   async function toggle(event: SubmitEvent, id: number, removed: boolean): Promise<void> {
     if (!hydrated) return;
     event.preventDefault();
-    rows[id] = { removed: !removed, pending: true };
+    const form = event.currentTarget as HTMLFormElement;
+    const row = form.closest("li");
+    const posted = postInPlace(form);
+    // Unfollow and Undo replace each other, so the new one takes over the pressed one's focus.
+    const show = async (state: RowState) => {
+      const swapped = rows[id]?.removed !== state.removed;
+      rows[id] = state;
+      await tick();
+      if (swapped) row?.querySelector<HTMLElement>("button[type=submit]")?.focus();
+    };
     try {
-      await postInPlace(event.currentTarget as HTMLFormElement);
-      rows[id] = { removed: !removed, pending: false };
+      await show({ removed: !removed, pending: true });
+      await posted;
+      await show({ removed: !removed, pending: false });
     } catch (caught) {
-      rows[id] = { removed, pending: false, error: (caught as Error).message };
+      await show({ removed, pending: false, error: (caught as Error).message });
     }
   }
 
