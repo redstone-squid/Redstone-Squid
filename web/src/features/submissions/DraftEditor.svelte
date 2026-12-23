@@ -559,17 +559,17 @@
         return;
       }
       if (blockers.length > 0) {
-        view = "edit";
         summaryKey += 1;
+        return;
+      }
+      // The server waits for a new build's files to process, but only knows the ones it has.
+      if ((edit ? additions?.unsettled : additions?.unsent) === true) {
+        failure = m.draftFilesPending();
         return;
       }
 
       const body: DraftSubmitRequest = { base_revision: sync.revision };
       if (edit) {
-        if (additions?.unsettled === true) {
-          failure = m.draftFilesPending();
-          return;
-        }
         const selection = editFileSelection({
           removedMedia,
           planned,
@@ -603,7 +603,6 @@
         return;
       }
       if ("status" in data && (data.status === "needs_attention" || data.status === "dead")) {
-        view = "edit";
         attemptIssues = data.issues;
         summaryKey += 1;
       } else {
@@ -617,7 +616,11 @@
       if (edit && error.conflict && error.problem?.resource !== "submission_draft") stale = true;
       else failure = errorMessage(error);
     } finally {
-      if (!leaving) submitting = false;
+      if (!leaving) {
+        submitting = false;
+        // What stopped the submission is explained beside the form, which the preview can hide.
+        view = "edit";
+      }
     }
   }
 

@@ -1,6 +1,14 @@
 <script lang="ts" module>
+  /** The names of a draft's files, without removed ones. */
+  export type AttachmentSelection = {
+    media: string[];
+    schematics: string[];
+    /** The server lacks a change shown here: an upload in flight or failed, or a removal that can be undone. */
+    unsent: boolean;
+    /** A change is unsent, or a file is still processing or unreadable. */
+    unsettled: boolean;
+  };
   /** A schematic measurement as the form would show it. */
-  export type AttachmentSelection = { media: string[]; schematics: string[]; unsettled: boolean };
   export type Suggestion = { label: string; value: string };
 </script>
 
@@ -37,11 +45,12 @@
   /**
    * A draft's schematic and its images and videos, dropped in one place and told apart by
    * type. Files upload as soon as they are chosen, and the list refreshes while the server
-   * processes them; until the server has a thumbnail, an image shows the chosen file. Removing waits a few seconds so it
-   * can be undone. Once a schematic added here is read, its measurements go to `onmeasured`.
-   * Those that `describe` still finds missing or different are offered, to use with `onapply`. Each upload first calls `save`, which an
-   * unsaved draft needs to exist before it can hold files. `onfiles` is called when the
-   * draft gains or loses a schematic, or an image or video is ready.
+   * processes them; until the server has a thumbnail, an image shows the chosen file. Removing
+   * waits a few seconds so it can be undone. Once a schematic added here is read, its
+   * measurements go to `onmeasured`. Those that `describe` still finds missing or different are
+   * offered, to use with `onapply`. Each upload first calls `save`, which an unsaved draft needs
+   * to exist before it can hold files. `onfiles` is called when the draft gains or loses a
+   * schematic, or an image or video is ready.
    */
   type Props = {
     baseUrl: string;
@@ -172,16 +181,17 @@
       (item) => item.status === "uploading" || item.status === "processing",
     ),
   );
-  /** The files selected for this edit, with pending uploads and undoable removals settled before submit. */
+  /** The files the draft would be submitted with, and whether the server has caught up with them. */
   export function selection(): AttachmentSelection {
+    const unsent = removing.size > 0 || pendingFor(true).length > 0 || pendingFor(false).length > 0;
     return {
       media: mediaItems.filter((item) => item.status !== "removed").map((item) => item.name),
       schematics: schematicItems
         .filter((item) => item.status !== "removed")
         .map((item) => item.name),
+      unsent,
       unsettled:
-        removing.size > 0 ||
-        [...mediaItems, ...schematicItems].some((item) => item.status !== "ready"),
+        unsent || [...mediaItems, ...schematicItems].some((item) => item.status !== "ready"),
     };
   }
   const primary = $derived(
