@@ -22,10 +22,11 @@
    * nothing for a viewer who may not take part. The form posts to the current page.
    *
    * Staff start on a note, which never leaves staff, so a reply to the submitter is a choice.
+   * A refused message keeps that choice.
    */
   type Props = {
     detail: SubmissionView;
-    /** Why the last message was refused, with its text so it is not lost. */
+    /** Why the last message was refused, with what was entered so it is not lost. */
     failure?: SubmissionFailure["conversation"];
   };
   let { detail, failure }: Props = $props();
@@ -130,7 +131,7 @@
               name="kind"
               label={m.conversationKind()}
               variant="inline"
-              value="note"
+              value={failure?.kind ?? "note"}
               options={[
                 {
                   value: "note",
@@ -159,6 +160,7 @@
             <CheckField
               name="signed"
               value="true"
+              checked={failure?.signed}
               label={m.conversationSign()}
               hint={m.conversationSignHint()}
             />
