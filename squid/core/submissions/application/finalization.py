@@ -390,7 +390,8 @@ class SubmissionFinalizationService:
     async def resume_waiting(self, *, now: Instant, limit: int = 8) -> None:
         """Recheck reserved attachment waits without renewing their retention period.
 
-        Each recheck is its own invocation, run by the service `attempts` opens.
+        Each recheck is its own invocation, run by the service `attempts` opens. A failed
+        recheck is logged and becomes due again without holding up the other drafts.
         """
         self._actor.require_worker()
         async with self._uow_factory() as uow:
@@ -398,27 +399,33 @@ class SubmissionFinalizationService:
             await uow.commit()
         for draft in drafts:
             with worker_execution("submission-preparation", draft.preparation_attempt) as attempt:
-                service = self._attempts(attempt)
                 try:
-                    requester = (
-                        UserActor(account_id=draft.submission_actor_account_id)
-                        if draft.submission_actor_account_id is not None
-                        else AnonymousActor()
-                    )
-                    await service._submit(draft, requester, locale=None, now=now, refresh_retention=False)
-                except DraftAccessDeniedError, PermissionDeniedError:
-                    async with service._uow_factory() as uow:
-                        await uow.finalization_jobs.record_preparation_attention(
-                            draft,
-                            (SubmissionAttentionIssue("submission", SubmissionAttentionReason.PERMISSION_REVOKED),),
-                            now=now,
-                            expires_at=draft.expires_at,
-                            actor_account_id=draft.submission_actor_account_id,
-                        )
-                        await uow.commit()
+                    await self._attempts(attempt)._resume(draft, now=now)
                 except DraftRevisionConflictError, DraftNotFoundError, DraftStateConflictError:
                     # Edits, deletion, expiry, or account merges invalidate this reservation.
                     continue
+                except Exception:
+                    logger.exception("Could not recheck attachments for draft %s; will retry", draft.snapshot.id)
+
+    async def _resume(self, draft: StoredDraft, *, now: Instant) -> None:
+        """Submit a reserved draft as its requester, or record that they lost permission."""
+        requester = (
+            UserActor(account_id=draft.submission_actor_account_id)
+            if draft.submission_actor_account_id is not None
+            else AnonymousActor()
+        )
+        try:
+            await self._submit(draft, requester, locale=None, now=now, refresh_retention=False)
+        except DraftAccessDeniedError, PermissionDeniedError:
+            async with self._uow_factory() as uow:
+                await uow.finalization_jobs.record_preparation_attention(
+                    draft,
+                    (SubmissionAttentionIssue("submission", SubmissionAttentionReason.PERMISSION_REVOKED),),
+                    now=now,
+                    expires_at=draft.expires_at,
+                    actor_account_id=draft.submission_actor_account_id,
+                )
+                await uow.commit()
 
     async def status(self, draft_id: UUID) -> SubmissionRequestResult | DraftEditResult | None:
         """Return retained finalization state after checking owner or staff access."""
