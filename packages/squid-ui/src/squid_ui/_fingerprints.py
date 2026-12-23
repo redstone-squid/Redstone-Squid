@@ -5,11 +5,10 @@ from hashlib import blake2s
 
 
 def digest_parts(parts: Iterable[bytes]) -> bytes:
-    digest = blake2s(digest_size=16)
+    framed: list[bytes] = []
     for part in parts:
-        digest.update(len(part).to_bytes(8, "big"))
-        digest.update(part)
-    return digest.digest()
+        framed += (len(part).to_bytes(8), part)
+    return blake2s(b"".join(framed), digest_size=16).digest()
 
 
 def content_fingerprint(parts: Iterable[str]) -> str:
