@@ -13,11 +13,6 @@ to investigate a new occurrence.
   record a failed attempt and re-raise. [Message intake](../squid/bot/submission/message_intake.py)
   handles only draft capacity errors before refreshing posts. Give authors a
   way to recover a failed run using its original message IDs.
-- **Version announcements.** [VersionTracker](../squid/bot/version_tracking_cog.py)
-  now ignores non-version posts (`fac83e0a8fe3`, `6e8919db2951`). After
-  saving a valid version it looks up the channel in the bot cache, which
-  can return `None`. Reply through
-  `message.channel` so a cache miss cannot hide a successful write.
 
 ## Autocomplete
 

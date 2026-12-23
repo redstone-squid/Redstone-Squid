@@ -25,11 +25,10 @@ class VersionTracker[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="Version
         """Ingest version announcements, ignoring our own replies and non-version posts."""
         if message.guild is None or message.guild.id != self.bot.owner_server_id:
             return
-        settings = await self.bot.current_application().settings.get_runtime()
-        channel_id = message.channel.id
-        if channel_id != settings.version_tracker_channel_id:
-            return
         if message.author == self.bot.user:
+            return
+        settings = await self.bot.current_application().settings.get_runtime()
+        if message.channel.id != settings.version_tracker_channel_id:
             return
         try:
             headline = message.content.split("\n", 1)[0].rstrip()
@@ -51,9 +50,7 @@ class VersionTracker[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="Version
                     )
                 ]
             )
-        await send_to(self.bot.get_channel(channel_id))(  # type: ignore[arg-type]
-            payload
-        )
+        await send_to(message.channel)(payload)
 
 
 async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
