@@ -48,6 +48,7 @@ _TIMING_CONTEXT = re.compile(
 )
 _SOURCE_QUOTES = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
 _SOURCE_EMPHASIS = re.compile(r"(?<!\\)(?P<marker>\*\*|__)(?P<body>\S(?:.*?\S)?)(?<!\\)(?P=marker)")
+_EDITION_PREFIX = re.compile(r"(java|bedrock)(?![a-z])", re.IGNORECASE)
 _SOURCE_OUTDATED = re.compile(r"^[\s*_]*(\[OUTDATED\]|\(OUTDATED\))", re.IGNORECASE)
 
 
@@ -735,11 +736,13 @@ class BuildInferenceService:
                     if not any(excerpt in note for note in notes):
                         notes.append(excerpt)
         version_spec = (inferred.version_spec or "").strip() or None
-        if inferred.edition is not None:
-            if version_spec is None:
-                version_spec = inferred.edition
-            elif not version_spec.startswith(("Java", "Bedrock")):
-                version_spec = f"{inferred.edition} {version_spec}"
+        if version_spec is None:
+            version_spec = inferred.edition
+        elif named := _EDITION_PREFIX.match(version_spec):
+            # Specifications only recognize the capitalized names.
+            version_spec = named[1].capitalize() + version_spec[named.end() :]
+        elif inferred.edition is not None:
+            version_spec = f"{inferred.edition} {version_spec}"
         versions: tuple[str, ...] = ()
         if version_spec is not None:
             try:
