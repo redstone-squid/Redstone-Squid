@@ -30,6 +30,7 @@ from squid.core.records.application.read_models import (
     RecordListFilters,
     RecordListSort,
     RecordPage,
+    RecordVariants,
 )
 from squid.core.records.domain import (
     BuildKind,
@@ -146,6 +147,11 @@ class PublicRecordQueryService:
         """Return a record's current result in one scope as listings show it. Retired records have none."""
         page = await self.list_page(filters=RecordListFilters(record_ids=(record_id,), version=version), page_size=1)
         return next(iter(page.items), None)
+
+    async def variants(self, record_id: int, *, version: str) -> RecordVariants | None:
+        """Return the records one change away from a record in one scope, or None for an unknown record."""
+        async with self._uow_factory() as uow:
+            return await uow.record_queries.list_variants(record_id, version)
 
     async def pattern_examples(self, tag_ids: Sequence[int]) -> dict[int, PatternExample]:
         """Choose the newest visible holder with a preview for each pattern."""

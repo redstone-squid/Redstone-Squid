@@ -1,0 +1,222 @@
+"""Find the records whose categories differ from one record's in a single part."""
+
+from collections import defaultdict
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
+from enum import Enum
+
+from sqlalchemy import ColumnElement, and_, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
+
+from squid.core.builds.domain import DOOR_ORIENTATION_NAMES, EXTENDER_DIRECTIONS
+from squid.core.records.application.read_models import RecordVariant, RecordVariants
+from squid.core.records.domain import RecordCriterion
+from squid.core.records.infrastructure.reads import criterion_tabs, current_rows
+from squid.core.records.timeline_models import RecordCategory, TimelineCurrent, TimelineTitle
+from squid.core.tags.domain import TagModerationStatus
+from squid.core.tags.models import TagDefinition, TagRelation
+
+_ORIENTATIONS = (*DOOR_ORIENTATION_NAMES, *EXTENDER_DIRECTIONS)
+
+
+class _Part(Enum):
+    """The category columns that one control changes."""
+
+    SIZE = ("door_size", "extender_length")
+    ORIENTATION = ("orientation",)
+    PATTERN = ("type_ids", "type_names")
+    RESTRICTION = ("restriction_ids", "restriction_values")
+
+    def of(self, category: RecordCategory) -> list[object]:
+        return [getattr(category, column) for column in self.value]
+
+    def matches(self, category: RecordCategory) -> ColumnElement[bool]:
+        """Whether a row has the same part as `category`."""
+        return and_(
+            *(getattr(RecordCategory, column).is_not_distinct_from(getattr(category, column)) for column in self.value)
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class _RestrictionToggle:
+    tag: TagDefinition
+    restriction_ids: list[int]
+    """The category's restrictions after the toggle."""
+    selected: bool = False
+    replaces: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class _Found:
+    category: RecordCategory
+    title_id: int
+
+
+async def record_variants(session: AsyncSession, title_id: int, scope: frozenset[int] | None) -> RecordVariants | None:
+    """Return the records one change away from a title in `scope`, or None for an unknown title."""
+    title = await session.scalar(
+        select(TimelineTitle).where(TimelineTitle.id == title_id).options(joinedload(TimelineTitle.category))
+    )
+    if title is None:
+        return None
+    origin = title.category
+    toggles = await _restriction_toggles(session, origin)
+    found = await _one_change_away(session, title, toggles, scope)
+    tabs = {tab.record_id: tab for tab in await criterion_tabs(session, [each.title_id for each in found])}
+    patterns = await _tags(session, {tag_id for each in found for tag_id in each.category.type_ids})
+
+    def changing(part: _Part) -> list[_Found]:
+        """The current category and those that differ from it in `part`."""
+        return [
+            each
+            for each in found
+            if all(other.of(each.category) == other.of(origin) for other in _Part if other is not part)
+        ]
+
+    def variant(each: _Found, value: str, name: str) -> RecordVariant:
+        return RecordVariant(value, name, tabs.get(each.title_id), selected=each.category.id == origin.id)
+
+    def pattern(each: _Found) -> RecordVariant:
+        tags = [patterns[tag_id] for tag_id in each.category.type_ids if tag_id in patterns]
+        return variant(
+            each,
+            "+".join((*(tag.slug for tag in tags), *each.category.type_names)),
+            ", ".join((*(tag.display_name for tag in tags), *each.category.type_names)),
+        )
+
+    by_restrictions = {
+        tuple(each.category.restriction_ids): tabs.get(each.title_id) for each in changing(_Part.RESTRICTION)
+    }
+    return RecordVariants(
+        sizes=tuple(
+            variant(each, size, size)
+            for each in sorted(changing(_Part.SIZE), key=lambda each: each.category.catalogue_order)
+            if (size := each.category.door_size or str(each.category.extender_length or ""))
+        ),
+        orientations=tuple(
+            variant(each, orientation, orientation)
+            for orientation in _ORIENTATIONS
+            for each in changing(_Part.ORIENTATION)
+            if each.category.orientation == orientation
+        ),
+        patterns=tuple(
+            sorted(map(pattern, changing(_Part.PATTERN)), key=lambda each: (each.value.count("+"), each.name))
+        ),
+        restrictions=tuple(
+            RecordVariant(
+                toggle.tag.slug,
+                toggle.tag.display_name,
+                by_restrictions.get(tuple(toggle.restriction_ids)),
+                selected=toggle.selected,
+                replaces=toggle.replaces,
+            )
+            for toggle in toggles
+        ),
+    )
+
+
+async def _one_change_away(
+    session: AsyncSession, title: TimelineTitle, toggles: Sequence[_RestrictionToggle], scope: frozenset[int] | None
+) -> list[_Found]:
+    """The title's own category and each one in `scope` that differs in one part, with the title to open there.
+
+    Restrictions differ only as `toggles` say. A category without the title's criterion opens at another.
+    """
+    origin = title.category
+    same = {part: part.matches(origin) for part in _Part}
+    toggled = and_(
+        *(condition for part, condition in same.items() if part is not _Part.RESTRICTION),
+        RecordCategory.restriction_ids.in_([toggle.restriction_ids for toggle in toggles]),
+    )
+    rows = await session.execute(
+        current_rows(scope)
+        .where(
+            RecordCategory.build_kind == origin.build_kind,
+            RecordCategory.edition == origin.edition,
+            RecordCategory.id != origin.id,
+            or_(
+                *(
+                    and_(*(condition for part, condition in same.items() if part is not changed))
+                    for changed in (_Part.SIZE, _Part.ORIENTATION, _Part.PATTERN)
+                ),
+                toggled,
+            ),
+        )
+        .with_only_columns(TimelineCurrent.title_id, TimelineCurrent.criterion, RecordCategory)
+    )
+    categories: dict[int, RecordCategory] = {}
+    titles: defaultdict[int, dict[RecordCriterion, int]] = defaultdict(dict)
+    for title_id, criterion, category in rows:
+        # A toggle keeps the limits of the restrictions that stay, and never adds one.
+        if any(value not in origin.restriction_values for value in category.restriction_values):
+            continue
+        categories[category.id] = category
+        titles[category.id][RecordCriterion(criterion)] = title_id
+    wanted = RecordCriterion(title.base_title)
+    return [
+        _Found(origin, title.id),
+        *(
+            _Found(category, titles[id_][wanted if wanted in titles[id_] else RecordCriterion.default(titles[id_])])
+            for id_, category in categories.items()
+        ),
+    ]
+
+
+async def _restriction_toggles(session: AsyncSession, origin: RecordCategory) -> list[_RestrictionToggle]:
+    """Toggle each restriction used by categories of the same kind and edition, in name order.
+
+    Choosing another tier of a restriction replaces the current one, as no category has both.
+    Restrictions with a limit can only be removed.
+    """
+    current = set(origin.restriction_ids)
+    known = await session.scalars(
+        select(func.unnest(RecordCategory.restriction_ids))
+        .where(
+            RecordCategory.build_kind == origin.build_kind,
+            RecordCategory.edition == origin.edition,
+            func.jsonb_array_length(RecordCategory.restriction_values) == 0,
+        )
+        .distinct()
+    )
+    tags = await _tags(session, {*known, *current})
+    parents: defaultdict[int, set[int]] = defaultdict(set)
+    for child, parent in await session.execute(
+        select(TagRelation.source_tag_id, TagRelation.target_tag_id).where(TagRelation.relation_kind == "is_a")
+    ):
+        parents[child].add(parent)
+    families = {tag_id: _with_ancestors(tag_id, parents) for tag_id in {*tags, *current}}
+
+    toggles: list[_RestrictionToggle] = []
+    for tag in sorted(tags.values(), key=lambda tag: (tag.display_name, tag.id)):
+        if tag.id in current:
+            toggles.append(_RestrictionToggle(tag, sorted(current - {tag.id}), selected=True))
+            continue
+        replaced = {tag_id for tag_id in current if families[tag_id] & families[tag.id]}
+        names = tuple(tags[tag_id].display_name for tag_id in sorted(replaced) if tag_id in tags)
+        toggles.append(_RestrictionToggle(tag, sorted(current - replaced | {tag.id}), replaces=names))
+    return toggles
+
+
+def _with_ancestors(tag_id: int, parents: Mapping[int, Collection[int]]) -> set[int]:
+    found = {tag_id}
+    pending = [tag_id]
+    while pending:
+        new = set(parents.get(pending.pop(), ())) - found
+        found |= new
+        pending.extend(new)
+    return found
+
+
+async def _tags(session: AsyncSession, tag_ids: Collection[int]) -> dict[int, TagDefinition]:
+    """The public tags among `tag_ids`."""
+    if not tag_ids:
+        return {}
+    tags = await session.scalars(
+        select(TagDefinition).where(
+            TagDefinition.id.in_(tag_ids),
+            ~TagDefinition.withdrawn,
+            TagDefinition.moderation_status == TagModerationStatus.APPROVED,
+        )
+    )
+    return {tag.id: tag for tag in tags}

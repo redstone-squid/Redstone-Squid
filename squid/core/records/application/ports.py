@@ -25,6 +25,7 @@ from squid.core.records.application.read_models import (
     RecordListSort,
     RecordPage,
     RecordReleaseAlias,
+    RecordVariants,
     ReleaseRun,
 )
 from squid.core.records.application.results import TitleResult
@@ -193,6 +194,10 @@ class RecordQueryRepository(Protocol):
     async def list_release_runs(self, title_id: int) -> tuple[ReleaseRun, ...]: ...
 
     async def list_title_criteria(self, title_id: int) -> tuple[RecordCriterionTab, ...]: ...
+
+    async def list_variants(self, title_id: int, version: str) -> RecordVariants | None:
+        """Return the records one change away in a scope key, or None for an unknown title."""
+        ...
 
     async def category_tags(self, tag_ids: Collection[int]) -> tuple[Mapping[int, str], tuple[TagLink, ...]]:
         """Current filter slugs and public links in category order."""

@@ -65,6 +65,7 @@ from squid.core.records.application.read_models import (
     RecordListSort,
     RecordPage,
     RecordReleaseAlias,
+    RecordVariants,
     ReleaseRun,
 )
 from squid.core.records.application.results import RecordOutcome, RecordStatus, TitleResult
@@ -81,6 +82,7 @@ from squid.core.records.infrastructure.reads import (
     title_definitions,
     title_result,
 )
+from squid.core.records.infrastructure.variants import record_variants
 from squid.core.records.models import RecordDefinition, RecordRecomputeQueueItem, RecordVersionAlias
 from squid.core.records.timeline_models import (
     RecordCategory,
@@ -202,6 +204,10 @@ class PostgresRecordQueries:
 
     async def list_title_criteria(self, title_id: int) -> tuple[RecordCriterionTab, ...]:
         return await title_criteria(self._active_session(), title_id)
+
+    async def list_variants(self, title_id: int, version: str) -> RecordVariants | None:
+        scope = await self._scope(RecordListFilters(version=version))
+        return await record_variants(self._active_session(), title_id, scope)
 
     async def category_tags(self, tag_ids: Collection[int]) -> tuple[Mapping[int, str], tuple[TagLink, ...]]:
         rows = await self._active_session().scalars(select(TagDefinition).where(TagDefinition.id.in_(tag_ids)))
@@ -552,14 +558,7 @@ class PostgresRecordQueries:
 
         return RecordCategoryChoices(
             criteria=tuple(criterion for criterion in RecordCriterion if criterion in criteria),
-            series_criterion=next(
-                (
-                    criterion
-                    for criterion in (RecordCriterion.SMALLEST, RecordCriterion.FASTEST, *RecordCriterion)
-                    if criterion in criteria
-                ),
-                RecordCriterion.SMALLEST,
-            ),
+            series_criterion=RecordCriterion.default({RecordCriterion(criterion) for criterion in criteria}),
             openings=tuple(suggestions),
             door_orientations=tuple(door_type for door_type in DOOR_ORIENTATION_NAMES if door_type in orientations),
             extender_directions=tuple(direction for direction in EXTENDER_DIRECTIONS if direction in orientations),

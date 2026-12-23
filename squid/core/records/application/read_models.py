@@ -113,6 +113,37 @@ class RecordCriterionTab:
 
 
 @dataclass(frozen=True, slots=True)
+class RecordVariant:
+    """One choice for a part of a record's category, and the record it opens.
+
+    `record` is null when no build qualifies for the resulting category. A selected restriction
+    opens the record without it; any other selected choice opens the record itself. `replaces`
+    names the other tiers of a restriction that choosing it drops.
+    """
+
+    value: str
+    name: str
+    record: RecordCriterionTab | None
+    selected: bool = False
+    replaces: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class RecordVariants:
+    """The records one change away from a record, by the part of its category that changes.
+
+    Each opens at the same criterion, or at the category's default one if it lacks that. Sizes
+    are door openings or extender lengths, and a pattern choice is a whole set of patterns.
+    Restrictions include those that no build here meets; the other lists leave them out.
+    """
+
+    sizes: tuple[RecordVariant, ...]
+    orientations: tuple[RecordVariant, ...]
+    patterns: tuple[RecordVariant, ...]
+    restrictions: tuple[RecordVariant, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class RecordListFilters:
     """Filters for current results.
 

@@ -1,10 +1,11 @@
 """Value objects used by record calculators."""
 
 import re
+from collections.abc import Collection
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
-from typing import override
+from typing import Self, override
 
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
@@ -20,6 +21,13 @@ class RecordCriterion(StrEnum):
     FASTEST_SMALLEST = "fastest_smallest"
     SMALLEST_FASTEST = "smallest_fastest"
     FRONTIER = "frontier"
+
+    @classmethod
+    def default(cls, available: Collection[Self]) -> Self:
+        """The criterion to open when the visitor chose none of `available`, smallest when it is offered."""
+        return next(
+            (criterion for criterion in (cls.SMALLEST, cls.FASTEST, *cls) if criterion in available), cls.SMALLEST
+        )
 
     def comparison_fields(self, kind: BuildKind) -> tuple[RecordFact, ...]:
         """Return the criterion's comparisons from primary metric to final tiebreaker."""

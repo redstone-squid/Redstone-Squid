@@ -4638,6 +4638,27 @@ export type RecordSearchResult = {
 export type RecordStatus = 'resolved' | 'unresolved';
 
 /**
+ * RecordVariant
+ */
+export type RecordVariant = {
+    value: string;
+    name: string;
+    record: RecordCriterionTab | null;
+    selected?: boolean;
+    replaces?: Array<string>;
+};
+
+/**
+ * RecordVariants
+ */
+export type RecordVariants = {
+    sizes: Array<RecordVariant>;
+    orientations: Array<RecordVariant>;
+    patterns: Array<RecordVariant>;
+    restrictions: Array<RecordVariant>;
+};
+
+/**
  * RecordVersionShortcut
  *
  * Default results scope when version is omitted.
@@ -14749,6 +14770,50 @@ export type RecordsSummaryGetResponses = {
 };
 
 export type RecordsSummaryGetResponse = RecordsSummaryGetResponses[keyof RecordsSummaryGetResponses];
+
+export type RecordsVariantsData = {
+    body?: never;
+    path: {
+        record_id: number;
+    };
+    query?: {
+        /**
+         * Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.
+         */
+        version?: string;
+    };
+    url: '/v1/records/{record_id}/variants';
+};
+
+export type RecordsVariantsErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsVariantsError = RecordsVariantsErrors[keyof RecordsVariantsErrors];
+
+export type RecordsVariantsResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: RecordVariants;
+};
+
+export type RecordsVariantsResponse = RecordsVariantsResponses[keyof RecordsVariantsResponses];
 
 export type RecordsListData = {
     body?: never;

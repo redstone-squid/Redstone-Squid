@@ -71,6 +71,7 @@ __all__ = [
     "TimelineCurrent",
     "TimelineOutcomeBuild",
     "TimelineTitle",
+    "criterion_tabs",
     "current_rows",
     "describe_results",
     "in_scope",
@@ -340,24 +341,22 @@ async def release_runs(session: AsyncSession, title_id: int) -> tuple[ReleaseRun
 async def title_criteria(session: AsyncSession, title_id: int) -> tuple[RecordCriterionTab, ...]:
     """Return every title of the title's category, including itself, in criterion order."""
     title = aliased(TimelineTitle)
-    titles = (
-        await session.scalars(
-            select(TimelineTitle)
-            .join(title, title.category_id == TimelineTitle.category_id)
-            .where(title.id == title_id)
-        )
-    ).all()
-    return await _criterion_tabs(session, titles)
+    titles = await session.scalars(
+        select(TimelineTitle.id).join(title, title.category_id == TimelineTitle.category_id).where(title.id == title_id)
+    )
+    return await criterion_tabs(session, titles.all())
 
 
-async def _criterion_tabs(session: AsyncSession, titles: Sequence[TimelineTitle]) -> tuple[RecordCriterionTab, ...]:
-    names = _names(await title_definitions(session, [each.id for each in titles]))
+async def criterion_tabs(session: AsyncSession, title_ids: Collection[int]) -> tuple[RecordCriterionTab, ...]:
+    """Return the named titles among `title_ids`, in criterion order."""
+    definitions = await title_definitions(session, title_ids)
+    names = _names(definitions)
     order = list(RecordCriterion)
     return tuple(
         sorted(
             (
                 RecordCriterionTab(each.id, RecordCriterion(each.base_title), name)
-                for each in titles
+                for each, _ in definitions.values()
                 if (name := names.get(each.id)) is not None
             ),
             key=lambda tab: order.index(tab.criterion),
