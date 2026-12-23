@@ -14,11 +14,12 @@ to investigate a new occurrence.
   handles only draft capacity errors before refreshing posts. Give authors a
   way to recover a failed run using its original message IDs.
 - **Late acknowledgements.** A guild `/help` request expired with Discord code
-  `10062` (`93240ad042f4`). [Command dispatch](../squid/bot/errors.py) still
-  awaits [locale resolution](../squid/bot/i18n.py) before the handler runs.
-  Check the first response with a cold guild locale cache and a slow database.
-  [Help](../squid/bot/help_cog.py) explicitly defers only for user installs.
-  Check whether sending an error notice after expiry still creates a second report.
+  `10062` (`93240ad042f4`). [Command dispatch](../squid/bot/errors.py) now
+  waits at most a second for the guild locale, and commands that declare `defer`
+  acknowledge before the caller's account is looked up. Commands that choose
+  their audience in the handler, such as [help](../squid/bot/help_cog.py) and
+  `/search`, still wait for [that lookup](../squid/bot/actors.py) when the account
+  cache is cold.
 
 ## Autocomplete
 

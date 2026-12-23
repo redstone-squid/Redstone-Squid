@@ -20,6 +20,9 @@ from squid_ui.ext.discord.runtime import DiscordUIRuntime
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
 
+INTERACTION_LOCALE_BUDGET_SECONDS = 1.0
+"""How long an interaction waits for the guild's override. Nothing is acknowledged until it has a locale."""
+
 
 async def resolve_locale(
     target: discord.Interaction[Any] | commands.Context[Any] | discord.Message,
@@ -32,9 +35,15 @@ async def resolve_locale(
     client locale (interactions only) -> `DEFAULT_LOCALE`. Plain messages and
     prefix/text command invocations have no user-locale tier, since neither
     carries the author's Discord client locale.
+
+    An interaction skips an override that is slow to load, since Discord drops an interaction
+    left unanswered for three seconds.
     """
     if isinstance(target, discord.Interaction) and user_install_only(target):
         return negotiate_locale(str(target.locale))
+    # Duck-typed rather than `isinstance(target, discord.Interaction)` so lightweight
+    # test doubles (see tests/support/discord.py) work without subclassing discord types.
+    interaction = cast(Any, target if hasattr(target, "guild_locale") else getattr(target, "interaction", None))
     guild = target.guild
     if guild is not None:
         guild_id = guild.id
@@ -47,13 +56,12 @@ async def resolve_locale(
                 context = ActingContext.direct(UserActor(discord_user_id=user.id, guild_id=guild_id))
             return await client.open(context).settings.get_locale(guild_id)
 
-        override = await client.guild_locales.get(guild_id, load_override)
+        override = None
+        with anyio.move_on_after(None if interaction is None else INTERACTION_LOCALE_BUDGET_SECONDS):
+            override = await client.guild_locales.get(guild_id, load_override)
         if override is not None:
             return negotiate_locale(override)
 
-    # Duck-typed rather than `isinstance(target, discord.Interaction)` so lightweight
-    # test doubles (see tests/helpers/discord.py) work without subclassing discord types.
-    interaction = cast(Any, target if hasattr(target, "guild_locale") else getattr(target, "interaction", None))
     if interaction is not None:
         if interaction.guild_locale is not None:
             return negotiate_locale(str(interaction.guild_locale))

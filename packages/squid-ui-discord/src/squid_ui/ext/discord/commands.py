@@ -383,11 +383,12 @@ async def _dispatch(
     source = _as_request_source(args[source_index])
     # args[0] is Command.binding: the cog for cog commands, the group for class-body groups.
     req = await _request_for_binding(source, args[0] if source_index == 1 else None)
+    policy = _group_policy(req).overlay(own)
+    # Acknowledge first: entering the host's scope may wait on its database.
+    if policy.defer is not None:
+        await req.defer(policy.defer)
     scope = req.runtime.defaults.interaction_scope
     async with nullcontext() if scope is None else scope(req):
-        policy = _group_policy(req).overlay(own)
-        if policy.defer is not None:
-            await req.defer(policy.defer)
         injected = [*args]
         injected[source_index] = req
         if policy.pending is None:
