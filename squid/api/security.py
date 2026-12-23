@@ -250,7 +250,11 @@ async def _authenticate_caller(request: Request) -> Caller:
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
             csrf_cookie = request.cookies.get("squid_csrf")
             csrf_header = request.headers.get("CSRF-Token")
-            if csrf_cookie is None or csrf_header is None or not hmac.compare_digest(csrf_cookie, csrf_header):
+            if (
+                csrf_cookie is None
+                or csrf_header is None
+                or not hmac.compare_digest(csrf_cookie.encode(), csrf_header.encode())
+            ):
                 raise AuthorizationError
         return Caller(
             kind="account",
@@ -264,7 +268,8 @@ async def _authenticate_caller(request: Request) -> Caller:
     if len(authorization) > 4096:
         raise AuthenticationError
     config = request.app.state.config
-    if hmac.compare_digest(authorization, config.api.secret.get_secret_value()):
+    # Compare bytes: compare_digest raises TypeError for non-ASCII strings.
+    if hmac.compare_digest(authorization.encode(), config.api.secret.get_secret_value().encode()):
         # The bootstrap credential has no account owner. Its configured patterns
         # are its full authority; account-only operations reject it separately.
         return Caller(
