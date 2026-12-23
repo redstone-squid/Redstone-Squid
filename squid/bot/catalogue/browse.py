@@ -271,10 +271,12 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
         if view.build.credits:
             nodes.append(credit_choices(view.build.credits, view.owners))
         actions = self._actions(build.main_row, view)
-        more = self._actions(build.more, view)
-        if not view.approved:
-            actions, more = [*actions, *more], []
-        if actions or more:
+        more: list[ui.semantic.ActionGroup[AppRequest]] = []
+        if view.approved:
+            more = [ui.action_group(*self._actions((point,), view)) for point in build.more]
+        else:
+            actions.extend(self._actions(build.more, view))
+        if actions or any(group.controls for group in more):
             nodes.append(
                 ui.actions(*actions, more=more, key="build-actions", overflow=ui.semantic.ControlOverflow.WRAP)
             )

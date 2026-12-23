@@ -45,5 +45,5 @@ flags = ui.ExtensionPoint[ActionGroup]("build flag actions")
 
 main_row = (primary, reading)
 more = (review, manage, related, flags)
-"""In the overflow menu on approved builds. Other builds show them immediately."""
+"""Groups of the overflow menu on approved builds. Other builds show them immediately."""
 sections = ui.ExtensionPoint[Callable[[View], AppNode | None]]("build sections")
