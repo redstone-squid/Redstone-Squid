@@ -481,11 +481,12 @@ class _AdoptedView(Component[Any, Any]):
             raise AdoptionError(message)
         conversation_types: tuple[Any, ...] = ()
         if entity_type is EntityType.CONVERSATION:
-            conversation_types = tuple(
-                _PORTABLE_CONVERSATION_TYPES[native]
-                for native in getattr(item, "channel_types", ())
-                if native in _PORTABLE_CONVERSATION_TYPES
-            )
+            natives = tuple(getattr(item, "channel_types", ()))
+            if unknown := [native.name for native in natives if native not in _PORTABLE_CONVERSATION_TYPES]:
+                # Dropping one could leave no filter at all, which admits every channel.
+                message = f"select {key!r} filters by channel types with no portable equivalent: {', '.join(unknown)}"
+                raise AdoptionError(message)
+            conversation_types = tuple(_PORTABLE_CONVERSATION_TYPES[native] for native in natives)
         return EntitySelect(
             entity_type=entity_type,
             on_select=self._entity_selection(key),
