@@ -316,7 +316,7 @@ class PostgresSuggestionRepository:
         )
         terms = query.strip()
         if terms:
-            condition = RecordDefinition.inline_name.ilike(f"%{terms}%")
+            condition = RecordDefinition.inline_name.icontains(terms, autoescape=True)
             if terms.isascii() and terms.isdecimal() and len(terms) <= 19 and int(terms) < 2**63:
                 condition = or_(condition, TimelineTitle.id == int(terms))
             statement = statement.where(condition)
