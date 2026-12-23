@@ -65,6 +65,8 @@
   }
 
   async function confirm(): Promise<void> {
+    // Enter in the text field gets here even while the button ignores clicks.
+    if (pending) return;
     if (requireText && typed.trim() !== requireText.expected) {
       mismatch = true;
       return;
