@@ -37,9 +37,9 @@ class VoteReactions(VoteRecount):
         return vote_session_id in self.running
 
     @override
-    async def recount(self, vote_session_id: int) -> bool:
+    async def recount(self, vote_session_id: int) -> tuple[bool, tuple[int, ...]]:
         self.recounted.append(vote_session_id)
-        return True
+        return True, ()
 
 
 @dataclass

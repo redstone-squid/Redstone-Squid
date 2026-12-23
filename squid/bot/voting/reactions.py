@@ -218,7 +218,7 @@ class VoteReactionHandler:
         """Return whether a recount of this session is waiting or running."""
         return vote_session_id in self._recounting
 
-    async def recount(self, vote_session_id: int) -> bool:
+    async def recount(self, vote_session_id: int) -> tuple[bool, tuple[int, ...]]:
         """Rebuild one open session's ballots from its cards and refresh them if any changed.
 
         A second call for the same session waits for the first and then recounts again.
@@ -226,19 +226,19 @@ class VoteReactionHandler:
         `is_recounting` first.
 
         Returns:
-            Whether any ballot changed.
+            Whether any ballot changed, and the cards that could not be fully counted.
         """
         self._recounting[vote_session_id] = self._recounting.get(vote_session_id, 0) + 1
         try:
             async with self._session_locks.hold(vote_session_id):
-                changed = await self._recounter().recount(vote_session_id)
+                changed, incomplete = await self._recounter().count_cards(vote_session_id)
         finally:
             self._recounting[vote_session_id] -= 1
             if not self._recounting[vote_session_id]:
                 del self._recounting[vote_session_id]
         if changed:
             await self.bot.refresh_posts("vote_session", str(vote_session_id))
-        return changed
+        return changed, incomplete
 
     async def _set_reaction_selection(
         self, snapshot: VoteSessionSnapshot, actor: UserActor, emoji: str, *, selected: bool

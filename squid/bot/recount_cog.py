@@ -119,7 +119,12 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 return tr(t"bot-recount-that-vote-is-already-being-recounted = That vote is already being recounted.")
             if (wait := self._start(guild_id)) is not None:
                 return _cooldown(wait)
-            changed = await self._votes.recount(snapshot.id)
+            changed, incomplete = await self._votes.recount(snapshot.id)
+            if incomplete:
+                return tr(
+                    t"recount-votes-incomplete = Some votes could not be checked, so the count may be incomplete. "
+                    t"Try again later."
+                )
             return (
                 tr(t"bot-recount-votes-recounted = Votes recounted.")
                 if changed

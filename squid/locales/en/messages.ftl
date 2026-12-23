@@ -4855,6 +4855,8 @@ recount-server-rate-limited = This server ran a recount recently. Try again in {
 
 recount-votes-already-current = Votes recounted; nothing had been missed.
 
+recount-votes-incomplete = Some votes could not be checked, so the count may be incomplete. Try again later.
+
 redstoner-control-bot-only = This is only available in the bot's home server.
 
 redstoner-deploy-forbidden = You are no longer allowed to deploy Redstoner controls.

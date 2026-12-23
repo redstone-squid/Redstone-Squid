@@ -94,7 +94,7 @@ async def test_a_reaction_missed_while_offline_becomes_a_ballot() -> None:
     votes = Votes(_snapshot())
     cards = Cards({100: CardReactions({"2️⃣": [1]}, own=frozenset({"1️⃣", "2️⃣"}))})
 
-    assert await _recounter(votes, cards).recount(1)
+    assert (await _recounter(votes, cards).count_cards(1))[0]
 
     # Select, not toggle, so repeating the recount cannot withdraw the ballot.
     assert votes.casts == [(Voter.account(1001), "two", "2️⃣", False)]
@@ -105,7 +105,7 @@ async def test_conflicting_choices_without_a_ballot_remain_for_the_voter_to_reso
     votes = Votes(_snapshot())
     cards = Cards({100: CardReactions({"1️⃣": [1], "2️⃣": [1]})})
 
-    assert not await _recounter(votes, cards).recount(1)
+    assert not (await _recounter(votes, cards).count_cards(1))[0]
     assert votes.casts == []
     assert cards.removed == []
 
@@ -114,7 +114,7 @@ async def test_anonymous_reactions_are_removed_after_casting_even_without_an_acc
     votes = Votes(_snapshot(anonymous=True))
     cards = Cards({100: CardReactions({"1️⃣": [1, 99]}, own=frozenset({"1️⃣", "2️⃣"}))})
 
-    await _recounter(votes, cards).recount(1)
+    await _recounter(votes, cards).count_cards(1)
 
     assert votes.casts == [(Voter.account(1001), "one", "1️⃣", False), (Voter.discord(99), "one", "1️⃣", False)]
     assert sorted(cards.removed) == [("1️⃣", 1), ("1️⃣", 99)]
@@ -125,7 +125,7 @@ async def test_a_voter_whose_roles_cannot_be_read_keeps_their_reactions() -> Non
     votes = Votes(_snapshot(anonymous=True))
     cards = Cards({100: CardReactions({"1️⃣": [1]}, own=frozenset({"1️⃣", "2️⃣"}))})
 
-    assert not await _recounter(votes, cards, Members(frozenset({1}))).recount(1)
+    assert not (await _recounter(votes, cards, Members(frozenset({1}))).count_cards(1))[0]
 
     assert (votes.casts, cards.removed) == ([], [])
 
@@ -135,6 +135,6 @@ async def test_unreadable_cards_are_skipped_and_missing_option_reactions_restore
     votes = Votes(replace(_snapshot(), messages=(CARD, second)))
     cards = Cards({101: CardReactions({}, own=frozenset({"2️⃣"}))})
 
-    assert not await _recounter(votes, cards).recount(1)
+    assert not (await _recounter(votes, cards).count_cards(1))[0]
 
     assert cards.added == ["1️⃣"]

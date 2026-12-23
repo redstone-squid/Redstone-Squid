@@ -113,7 +113,9 @@ class BallotRecounter:
         self._voters = voters
         self._members = members
 
-    async def recount(self, vote_session_id: int) -> bool:
+    async def count_cards(
+        self, vote_session_id: int, count_revision: int | None = None
+    ) -> tuple[bool, tuple[int, ...]]:
         """Make the session's ballots and card reactions agree, as far as Discord allows.
 
         For each voter seen reacting:
@@ -129,15 +131,9 @@ class BallotRecounter:
         option reaction of its own that is missing, so people can still vote.
 
         Returns:
-            Whether any ballot changed. Closed and unknown sessions are left alone.
+            Whether any ballot changed, and the cards whose reactions could not be read or
+            whose voters could not be checked. Closed and unknown sessions are left alone.
         """
-        changed, _ = await self.count_cards(vote_session_id)
-        return changed
-
-    async def count_cards(
-        self, vote_session_id: int, count_revision: int | None = None
-    ) -> tuple[bool, tuple[int, ...]]:
-        """Return ballot changes and cards with unreadable reactions or unknown voter eligibility."""
         snapshot = await self._votes.get_session(vote_session_id)
         if snapshot is None:
             return False, ()
