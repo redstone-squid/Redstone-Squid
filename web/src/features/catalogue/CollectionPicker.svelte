@@ -1,7 +1,7 @@
 <script lang="ts">
   import ListPlus from "@lucide/svelte/icons/list-plus";
   import { createQuery } from "@tanstack/svelte-query";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { ApiError, unwrap } from "@/api-client/api-error";
   import { BrowserApi, errorMessage } from "@/api-client/mutation";
   import {
@@ -93,19 +93,26 @@
     () => pageQueryClient(),
   );
   const items = $derived(collections.data ?? []);
-  const checked = $derived(items.filter((item) => item.entry_id !== null).map((item) => item.id));
+  const holding = $derived(items.filter((item) => item.entry_id !== null).map((item) => item.id));
+  // Follows the visitor's clicks until the collections load again.
+  let checked = $derived(holding);
 
   async function write(send: () => Promise<unknown>) {
+    const pressed = document.activeElement;
     pending = true;
     failure = null;
     try {
       await send();
     } catch (caught) {
       failure = errorMessage(ApiError.from(caught));
-    } finally {
-      pending = false;
-      await pageQueryClient().invalidateQueries({ queryKey });
     }
+    // The next change is worked out from the stored collections, so wait until they are current.
+    await pageQueryClient().invalidateQueries({ queryKey });
+    checked = holding;
+    pending = false;
+    // Disabling the form dropped focus. Return it unless the visitor has moved on.
+    await tick();
+    if (document.activeElement === document.body && pressed instanceof HTMLElement) pressed.focus();
   }
 
   function toggle(value: string | string[]) {
@@ -175,7 +182,7 @@
             name="collection"
             label={m.collectionsTitle()}
             labelVisibility="hidden"
-            value={checked}
+            bind:value={() => checked, (next) => (checked = [next].flat())}
             disabled={pending}
             onchange={toggle}
             options={items.map((item) => ({
