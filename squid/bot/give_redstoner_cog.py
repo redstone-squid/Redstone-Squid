@@ -1,6 +1,6 @@
-# type: ignore
 """Award the configured Redstoner role from community messages and expose role controls."""
 
+import logging
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any, Self
 
@@ -25,6 +25,8 @@ from squid_ui.ext.discord.commands import to_locale_str
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.routing import Proceed
 
+logger = logging.getLogger(__name__)
+
 router = AppRoutes()
 
 
@@ -48,36 +50,43 @@ redstoner_roles.add_middleware(owner_guild_only, key="owner-guild")
 async def remove_own_redstoner_role(request: AppRequest) -> None:
     """Temporarily remove the member's Redstoner role, announce it, and restore it after ten seconds.
 
-    The route middleware limits this action to the owner guild. Removal and
-    restoration are separate Discord calls; interruption can leave the role removed.
+    The route middleware limits this action to the owner guild. The role comes back even if
+    the announcement fails or the wait is interrupted, unless Discord refuses to add it.
     """
     interaction = request.interaction
     assert interaction is not None and interaction.guild is not None
     member = interaction.user
-    community = await interaction.client.current_application().settings.get_runtime()
+    assert isinstance(member, discord.Member)
+    client = request.client
+    community = await client.current_application().settings.get_runtime()
     redstoner_role = interaction.guild.get_role(community.redstoner_role_id)
     if redstoner_role is None or redstoner_role not in member.roles:
+        await request.respond(
+            text_node(tr(t"redstoner-role-not-held = You do not have the redstoner role.")), audience="personal"
+        )
         return
 
+    channel = await client.get_or_fetch_messageable_channel(community.redstoner_corner_channel_id)
+    owner_id = client.owner_id
     await member.remove_roles(redstoner_role)
-    owner = interaction.client.get_user(interaction.client.owner_id)
-    assert owner is not None
-    redstoner_channel = interaction.client.get_channel(community.redstoner_corner_channel_id)
-    assert isinstance(redstoner_channel, GuildMessageable)
-    await request.scope.send(
-        redstoner_channel,
-        text_node(_removed_role_notice(owner.id, member.id)),
-        localization=request.localization,
-        allowed_mentions=discord.AllowedMentions(
-            everyone=False,
-            users=(owner, member),
-            roles=False,
-            replied_user=False,
-        ),
-    )
-    await anyio.sleep(10)
+    try:
+        if channel is not None and owner_id is not None:
+            await request.scope.send(
+                channel,
+                text_node(_removed_role_notice(owner_id, member.id)),
+                localization=request.localization,
+                allowed_mentions=discord.AllowedMentions(
+                    everyone=False,
+                    users=(discord.Object(owner_id), member),
+                    roles=False,
+                    replied_user=False,
+                ),
+            )
+        await anyio.sleep(10)
+    finally:
+        with anyio.CancelScope(shield=True):
+            await member.add_roles(redstoner_role)
 
-    await member.add_roles(redstoner_role)
     await request.respond(
         text_node(_restored_role_notice(member.id)),
         audience="personal",
@@ -230,7 +239,9 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         assert decision.member_id is not None
         assert decision.source_message_url is not None
         member = next(mention for mention in message.mentions if mention.id == decision.member_id)
-        assert message.guild is not None
+        if not isinstance(member, discord.Member):
+            logger.warning("User %s earned the redstoner role but is not in the server", member.id)
+            return
         redstoner_role = message.guild.get_role(community.redstoner_role_id)
         if redstoner_role is None:
             await self.ui.send(
@@ -241,8 +252,14 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             return
         await member.add_roles(redstoner_role)
         await self.ui.send(message.channel, text_node(_role_granted_notice(member.id)), localization=localization)
+        channel = await self.bot.get_or_fetch_messageable_channel(community.redstoner_announcement_channel_id)
+        if channel is None:
+            logger.warning(
+                "Redstoner announcement channel %s is unavailable", community.redstoner_announcement_channel_id
+            )
+            return
         await self.ui.send(
-            self.bot.get_channel(community.redstoner_announcement_channel_id),
+            channel,
             ui.paragraph(_role_award_notice(member.id, redstoner_role.id, decision.source_message_url)),
             localization=localization,
             allowed_mentions=discord.AllowedMentions(roles=False, users=(member,), everyone=False),

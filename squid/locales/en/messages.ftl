@@ -4865,6 +4865,8 @@ redstoner-panel-title = Redstoner role controls
 
 redstoner-role-earned = Hi { $member }, you received the { $role } role after reaching 15 upvotes in { $url }.
 
+redstoner-role-not-held = You do not have the redstoner role.
+
 redstoner-role-restored = { $member } — just kidding, here is your role back.
 
 redstoner-role-self-removed = { $owner }, { $member } has removed their own redstoner role.
