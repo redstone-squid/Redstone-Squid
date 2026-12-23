@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+import { NO_FILTERS } from "@/features/catalogue/catalogue-filters";
 
 export const GET: APIRoute = ({ locals }) => {
   const { config } = locals;
@@ -14,17 +15,7 @@ export const GET: APIRoute = ({ locals }) => {
       "Disallow: /zh-cn/sign-in",
       "Disallow: /*/report$",
       "Disallow: /*/report?",
-      ...[
-        "restriction",
-        "opening",
-        "pattern",
-        "door_type",
-        "tag",
-        "min_width",
-        "max_width",
-        "min_height",
-        "max_height",
-      ].map((filter) => `Disallow: /*?*${filter}=`),
+      ...Object.keys(NO_FILTERS).map((filter) => `Disallow: /*?*${filter}=`),
       `Sitemap: ${config.siteUrl}/sitemap.xml`,
       "",
     ].join("\n"),
