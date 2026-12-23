@@ -1,6 +1,6 @@
 """Read revision-pinned candidate facts without saving or publishing a build."""
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
 from functools import partial
@@ -21,6 +21,7 @@ from squid.core.builds.form import ChoiceOption
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Build, Door, Entrance, Extender, Utility
 from squid.core.errors import JSONValue
+from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.preview import BuildProposal, CandidateCache, PreviewInputs, RecordPreview, TitleKey
 from squid.core.records.domain import BuildKind, RecordCriterion
@@ -159,53 +160,9 @@ class PostgresPreviewReader:
         if not build.record_eligible:
             return RecordPreview(revision, at, (), (), name)
         bedrock = frozenset(id for name, id in versions.items() if name.startswith("Bedrock "))
-        missing = []
-        if build.extra_info.get("unknown_patterns"):
-            missing.append("patterns")
-        if isinstance(build, Door):
-            for field, value in (
-                ("door_orientation", build.orientation),
-                ("opening_width", build.door_width),
-                ("opening_height", build.door_height),
-            ):
-                if value is None and (field == "door_orientation" or build.parameterization is None):
-                    missing.append(field)
-            candidate = (
-                None
-                if missing
-                else door_candidate(
-                    build,
-                    versions=compatible,
-                    bedrock=bedrock,
-                    expansion_tags=approved,
-                    size="variable" if build.parameterization else None,
-                )
-            )
-        elif isinstance(build, Extender):
-            if not build.orientation:
-                missing.append("movement_orientation")
-            if build.extension_length is None:
-                missing.append("extension_length")
-            candidate = (
-                None
-                if missing
-                else extender_candidate(build, versions=compatible, bedrock=bedrock, definitions=approved)
-            )
-        else:
-            if isinstance(build, Entrance):
-                if not build.door_width:
-                    missing.append("opening_width")
-                if not build.door_height:
-                    missing.append("opening_height")
-            candidate = (
-                None
-                if missing
-                else pattern_candidate(build, versions=compatible, bedrock=bedrock, definitions=approved)
-            )
-            if candidate is None and not missing:
-                missing.append("patterns")
-        if candidate is None:
-            return RecordPreview(revision, at, tuple(missing), (), name)
+        candidate = _candidate(build, versions=compatible, bedrock=bedrock, definitions=approved)
+        if isinstance(candidate, tuple):
+            return RecordPreview(revision, at, candidate, (), name)
         kind = candidate.kind
         generation = await self._publication.input_generation(kind)
         snapshot = RecordSnapshot(
@@ -285,6 +242,55 @@ class PostgresPreviewReader:
             for category, criterion, title_id in rows
             if (key := (category.identity, RecordCriterion(criterion))) in keys
         }
+
+
+def _candidate(
+    build: Entrance | Extender | Utility,
+    *,
+    versions: frozenset[int],
+    bedrock: frozenset[int],
+    definitions: Mapping[str, TagDefinition],
+) -> CandidateBuild | tuple[str, ...]:
+    """Return the build as a record candidate, or the form fields it needs before it can compete."""
+    missing: list[str] = []
+    if build.extra_info.get("unknown_patterns"):
+        missing.append("patterns")
+    candidate: CandidateBuild | None = None
+    if isinstance(build, Door):
+        if build.orientation is None:
+            missing.append("door_orientation")
+        # An expandable door's opening varies, so its parameters stand in for one size.
+        if build.parameterization is None:
+            if build.door_width is None:
+                missing.append("opening_width")
+            if build.door_height is None:
+                missing.append("opening_height")
+        if not missing:
+            candidate = door_candidate(
+                build,
+                versions=versions,
+                bedrock=bedrock,
+                expansion_tags=definitions,
+                size="variable" if build.parameterization else None,
+            )
+    elif isinstance(build, Extender):
+        if not build.orientation:
+            missing.append("movement_orientation")
+        if build.extension_length is None:
+            missing.append("extension_length")
+        if not missing:
+            candidate = extender_candidate(build, versions=versions, bedrock=bedrock, definitions=definitions)
+    else:
+        if isinstance(build, Entrance):
+            if not build.door_width:
+                missing.append("opening_width")
+            if not build.door_height:
+                missing.append("opening_height")
+        if not missing:
+            candidate = pattern_candidate(build, versions=versions, bedrock=bedrock, definitions=definitions)
+            if candidate is None:
+                missing.append("patterns")
+    return candidate if candidate is not None else tuple(missing)
 
 
 def _historical_build(history: dict[str, Any], definitions: dict[int, TagDefinition]) -> Build | None:
