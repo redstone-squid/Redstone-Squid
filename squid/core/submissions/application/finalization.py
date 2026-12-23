@@ -509,6 +509,11 @@ class SubmissionFinalizationWorker:
                 await self._attempts(attempt)._process(lease, now=now)
 
     async def _process(self, lease: FinalizationLease, *, now: Instant | None) -> None:
+        if lease.attempts > self._max_attempts:
+            # A recorded failure stops at the limit, so the last worker died holding its claim.
+            logger.error("Submission finalization abandoned for draft %s, job %s", lease.draft_id, lease.job_id)
+            await self._fail(lease, "Abandoned", now=now, retryable=True)
+            return
         retryable = True
         try:
             async with self._uow_factory() as uow:
@@ -523,17 +528,7 @@ class SubmissionFinalizationWorker:
             result = await self._executor.execute(job, now=lease.claimed_at)
         except Exception as error:
             logger.exception("Submission finalization failed for draft %s, job %s", lease.draft_id, lease.job_id)
-            failed_at = now or Instant.now()
-            async with self._uow_factory() as uow:
-                await uow.finalization_jobs.fail(
-                    lease,
-                    type(error).__name__,
-                    now=failed_at,
-                    retry_at=failed_at.add(seconds=_retry_delay(lease.attempts)) if retryable else None,
-                    expires_at=failed_at.add(days=self._retention_days, days_assumed_24h_ok=True),
-                    max_attempts=self._max_attempts,
-                )
-                await uow.commit()
+            await self._fail(lease, type(error).__name__, now=now, retryable=retryable)
             return
 
         if isinstance(result, BuildSubmissionRejected):
@@ -547,6 +542,20 @@ class SubmissionFinalizationWorker:
                 )
                 await uow.commit()
             return
+
+    async def _fail(self, lease: FinalizationLease, error: str, *, now: Instant | None, retryable: bool) -> None:
+        """Schedule a retry, or give up at the attempt limit or when retrying cannot help."""
+        failed_at = now or Instant.now()
+        async with self._uow_factory() as uow:
+            await uow.finalization_jobs.fail(
+                lease,
+                error,
+                now=failed_at,
+                retry_at=failed_at.add(seconds=_retry_delay(lease.attempts)) if retryable else None,
+                expires_at=failed_at.add(days=self._retention_days, days_assumed_24h_ok=True),
+                max_attempts=self._max_attempts,
+            )
+            await uow.commit()
 
 
 def _manifest_issues(error: DraftValidationError) -> tuple[SubmissionAttentionIssue, ...]:
