@@ -74,21 +74,17 @@ async def replace_release_timelines(
     ids = await category_ids(session, kind, {*(period.category for period in periods), *(categories or ()), *skip})
     keys = None if categories is None else {ids[category] for category in categories}
     skipped = {ids[category] for category in skip}
+    # Bind the IDs as arrays: a full batch can name more categories than PostgreSQL has parameters.
+    replaced = [
+        TimelineTitle.build_kind == kind,
+        TimelineTitle.category_id != all_(literal(sorted(skipped), type_=ARRAY(BigInteger))),
+    ]
+    if keys is not None:
+        replaced.append(TimelineTitle.category_id == any_(literal(sorted(keys), type_=ARRAY(BigInteger))))
     if run is not None:
-        # Bind the IDs as arrays: a full batch can name more categories than PostgreSQL has parameters.
-        replaced = update(TimelineTitle).where(
-            TimelineTitle.build_kind == kind,
-            TimelineTitle.category_id != all_(literal(sorted(skipped), type_=ARRAY(BigInteger))),
-        )
-        if keys is not None:
-            replaced = replaced.where(TimelineTitle.category_id == any_(literal(sorted(keys), type_=ARRAY(BigInteger))))
-        await session.execute(replaced.values(input_generation=run.input_generation))
-    titles = await session.scalars(select(TimelineTitle).where(TimelineTitle.build_kind == kind))
-    existing = {
-        (title.category_id, title.base_title): title
-        for title in titles
-        if (keys is None or title.category_id in keys) and title.category_id not in skipped
-    }
+        await session.execute(update(TimelineTitle).where(*replaced).values(input_generation=run.input_generation))
+    titles = await session.scalars(select(TimelineTitle).where(*replaced))
+    existing = {(title.category_id, title.base_title): title for title in titles}
     grouped: dict[tuple[int, str], list[tuple[ReleasePeriod, bytes]]] = defaultdict(list)
     payloads: dict[bytes, dict[str, object]] = {}
     outcomes: dict[bytes, RecordOutcome] = {}
