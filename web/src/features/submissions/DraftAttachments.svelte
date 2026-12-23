@@ -225,11 +225,17 @@
     ...media.media.filter((item) => item.status === "completed").map((item) => item.id),
   ];
 
+  let asked = 0;
+  let answered = 0;
+  /** Reload the files. A poll can answer after a later reload, and must not undo what that showed. */
   async function refresh(): Promise<void> {
+    const request = ++asked;
     const [nextSchematics, nextMedia] = await Promise.all([
       submissionSchematicList({ client: api.client, path }).then(unwrap),
       submissionMediaList({ client: api.client, path }).then(unwrap),
     ]);
+    if (request < answered) return;
+    answered = request;
     const before = settled();
     schematics = nextSchematics;
     media = nextMedia;
@@ -301,11 +307,13 @@
             }),
           { idempotencyKey: id },
         );
-      local.set(id, { ...item, status: "processing" });
-      await refresh();
     } catch (caught) {
       local.set(id, { ...item, status: "failed", error: errorMessage(ApiError.from(caught)) });
+      return;
     }
+    local.set(id, { ...item, status: "processing" });
+    // The upload is safe on the server, and polling makes up for a failed reload.
+    await refresh().catch(() => undefined);
   }
 
   const SCHEMATIC_TYPES = ".litematic,.schem,.schematic,.nbt,.mcstructure";
