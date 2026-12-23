@@ -58,7 +58,7 @@
   import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
   import Card from "@/ui/data/Card.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import DraftAttachments, { type AttachmentSelection } from "./DraftAttachments.svelte";
+  import DraftAttachments from "./DraftAttachments.svelte";
   import SchematicSharingField from "./SchematicSharingField.svelte";
   import DraftEditChanges from "./DraftEditChanges.svelte";
   import { KEEP, editFileSelection, type SharingPlan } from "./schematic-sharing";
@@ -187,7 +187,7 @@
   const owner = draft.viewer.role !== "editor";
   const readonly = $derived(!draft.viewer.can_edit || submitting);
   const values = $derived(snapshot.values);
-  let attachments = $state<{ selection(): AttachmentSelection }>();
+  let attachments = $state<DraftAttachments>();
   const additions = $derived(attachments?.selection());
   // Only a draft with a schematic is asked how to share it.
   const sharesSchematic = $derived(
@@ -558,6 +558,8 @@
         failure = m.draftSubmitUnsaved();
         return;
       }
+      // Without a removed file the draft may need other answers.
+      if ((await attachments?.finishRemovals()) === true) await sync.refresh();
       if (blockers.length > 0) {
         view = "edit";
         summaryKey += 1;

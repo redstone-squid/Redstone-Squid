@@ -79,8 +79,11 @@
     string,
     { file: File; schematic: boolean; status: MediaStatus; error?: string }
   >();
-  /** Removals waiting out their undo window. */
-  const removing = new SvelteMap<string, ReturnType<typeof setTimeout>>();
+  /** Removals waiting out their undo window or, once `sent`, past it. */
+  const removing = new SvelteMap<
+    string,
+    { timer: ReturnType<typeof setTimeout>; sent?: Promise<void> }
+  >();
   /** Object URLs of images chosen here, shown until the server's thumbnail exists. */
   const previews = new SvelteMap<string, string>();
   const UNDO_MS = 6000;
@@ -184,6 +187,17 @@
         [...mediaItems, ...schematicItems].some((item) => item.status !== "ready"),
     };
   }
+
+  /**
+   * Send the removals still open to undo, so a submission leaves their files out. Returns
+   * whether there were any.
+   */
+  export async function finishRemovals(): Promise<boolean> {
+    const waiting = removing.keys().toArray();
+    await Promise.all(waiting.map(sendRemoval));
+    return waiting.length > 0;
+  }
+
   const primary = $derived(
     schematics.find((item) => item.primary && item.state === "ready" && !item.discarded),
   );
@@ -257,7 +271,7 @@
   });
 
   onMount(() => () => {
-    removing.forEach((timer) => clearTimeout(timer));
+    removing.forEach(({ timer }) => clearTimeout(timer));
     previews.forEach((url) => URL.revokeObjectURL(url));
   });
 
@@ -332,10 +346,18 @@
       local.delete(id);
       return;
     }
-    removing.set(
-      id,
-      setTimeout(() => void discard(id), UNDO_MS),
-    );
+    const timer = setTimeout(() => {
+      sendRemoval(id).catch((caught: unknown) => (error = errorMessage(ApiError.from(caught))));
+    }, UNDO_MS);
+    removing.set(id, { timer });
+  }
+
+  async function sendRemoval(id: string): Promise<void> {
+    const removal = removing.get(id);
+    if (removal === undefined) return;
+    clearTimeout(removal.timer);
+    removal.sent ??= discard(id);
+    await removal.sent;
   }
 
   async function discard(id: string): Promise<void> {
@@ -357,15 +379,16 @@
         { idempotencyKey: crypto.randomUUID() },
       );
       await refresh();
-    } catch (caught) {
-      error = errorMessage(ApiError.from(caught));
     } finally {
       removing.delete(id);
     }
   }
 
   function undo(id: string): void {
-    clearTimeout(removing.get(id));
+    const removal = removing.get(id);
+    // Too late: the file is already being removed.
+    if (removal?.sent !== undefined) return;
+    clearTimeout(removal?.timer);
     removing.delete(id);
   }
 
