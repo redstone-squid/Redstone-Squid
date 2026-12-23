@@ -419,6 +419,12 @@ class SubmissionFinalizationService:
                 except DraftRevisionConflictError, DraftNotFoundError, DraftStateConflictError:
                     # Edits, deletion, expiry, or account merges invalidate this reservation.
                     continue
+                except Exception:
+                    # The reservation already set the next retry, so the other drafts can go ahead.
+                    logger.exception(
+                        "Submission attachment recheck failed",
+                        extra={"squid.submission.draft_id": str(draft.snapshot.id)},
+                    )
 
     async def status(self, draft_id: UUID) -> SubmissionRequestResult | DraftEditResult | None:
         """Return retained finalization state after checking owner or staff access."""
