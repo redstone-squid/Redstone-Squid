@@ -732,7 +732,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
 
     @override
     async def terminal_sources(self, *, limit: int) -> Sequence[TerminalMediaSource]:
-        """List raw objects whose terminal metadata still lacks cleanup confirmation."""
+        """Discard unreferenced jobs, then list raw objects of finished jobs not yet confirmed deleted."""
         session = self._active_session()
         await self._discard_unreferenced(limit=limit)
         rows = (

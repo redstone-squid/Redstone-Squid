@@ -547,7 +547,10 @@ class MediaProcessingJobService:
                         t"media-media-source-cleanup = Media source cleanup limit must be between 1 and {maximum}.",
                     )
                 )
-            return await uow.media_jobs.terminal_sources(limit=limit)
+            # Listing first discards jobs no draft or build references any more.
+            sources = await uow.media_jobs.terminal_sources(limit=limit)
+            await uow.commit()
+            return sources
 
     async def mark_source_deleted(self, source: TerminalMediaSource) -> bool:
         self._actor.require_worker()
