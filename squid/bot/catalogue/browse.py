@@ -198,8 +198,6 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
     Given only an ID, load the build on first render. A supplied build appears immediately.
     """
 
-    _more_actions: bool = ui.state(False)
-
     def __init__(
         self,
         source: Build | int,
@@ -273,27 +271,13 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
         if view.build.credits:
             nodes.append(credit_choices(view.build.credits, view.owners))
         actions = self._actions(build.main_row, view)
-        if not view.approved or self._more_actions:
-            actions.extend(self._actions(build.more, view))
-        if view.approved:
-            # Each state has its own key, so a press on an older draw cannot undo itself.
-            actions.append(
-                ui.action(
-                    tr(t"build-actions-less = Less"),
-                    partial(self._show_more_actions, shown=False),
-                    key="less-actions",
-                    mode=ui.NAVIGATION_MODE,
-                )
-                if self._more_actions
-                else ui.action(
-                    tr(t"build-actions-more = More"),
-                    partial(self._show_more_actions, shown=True),
-                    key="more-actions",
-                    mode=ui.NAVIGATION_MODE,
-                )
+        more = self._actions(build.more, view)
+        if not view.approved:
+            actions, more = [*actions, *more], []
+        if actions or more:
+            nodes.append(
+                ui.actions(*actions, more=more, key="build-actions", overflow=ui.semantic.ControlOverflow.WRAP)
             )
-        if actions:
-            nodes.append(ui.actions(*actions, key="build-actions", overflow=ui.semantic.ControlOverflow.WRAP))
         # Approving or rejecting is the card's only reversible edit, so Undo appears after one.
         edits = review.edits
         if edits.undoable or edits.redoable or edits.refresh_failed:
@@ -304,9 +288,6 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
     @staticmethod
     def _actions(points: Sequence[ui.ExtensionPoint[build.ActionGroup]], view: build.View) -> list[build.Action]:
         return [action for point in points for group in ui.use(point) for action in group(view)]
-
-    async def _show_more_actions(self, _event: ui.PressEvent[AppRequest], *, shown: bool) -> None:
-        self._more_actions = shown
 
     async def _refresh_review(self) -> None:
         self.projection.invalidate()

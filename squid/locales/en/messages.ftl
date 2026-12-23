@@ -1341,10 +1341,6 @@ browse-query-all-records = All records
 
 browse-query-summary = { $query } · { $sort }
 
-build-actions-less = Less
-
-build-actions-more = More
-
 build-attachment-type-rejected = `{ $filename }` is not a file type this command accepts.
 
 build-attachment-types-help = Attach an image, a video, or a Minecraft schematic file.

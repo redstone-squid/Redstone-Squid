@@ -2923,8 +2923,6 @@ vote-card-choice-delete = 删除
 vote-card-choice-keep = 保留
 
 build-editor-ticks-placeholder = 30gt、15rt 或 1.5s
-build-actions-less = 收起
-build-actions-more = 更多
 build-credit-choice = 查看作者
 build-credit-portfolio = 查看此署名下的作品
 build-lineage-action = 设计沿革
