@@ -11,6 +11,7 @@ import anyio
 from squid.core.actors import ActingContext
 from squid.core.errors import InvalidStateError
 from squid.core.i18n import tr
+from squid.core.retries import OUTAGE_ATTEMPTS
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from squid.core.worker_context import worker_execution
 
@@ -61,7 +62,7 @@ class SearchEmbeddingService:
         model: SearchEmbeddingModel,
         *,
         uow_factory: UnitOfWorkFactory[SearchEmbeddingUnitOfWork],
-        max_attempts: int = 5,
+        max_attempts: int = OUTAGE_ATTEMPTS,
         attempts: Callable[[ActingContext], SearchEmbeddingService] | None = None,
     ) -> None:
         if max_attempts < 1:

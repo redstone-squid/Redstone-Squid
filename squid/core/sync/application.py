@@ -16,6 +16,7 @@ from typing import Protocol
 from squid.core.errors import InvalidStateError
 from squid.core.i18n import tr
 from squid.core.posts.domain import ResourceKind as PostResourceKind
+from squid.core.retries import OUTAGE_ATTEMPTS
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 
@@ -87,20 +88,11 @@ class ReconciliationQueue(Protocol):
     async def fail(self, job: ReconciliationJob, error: str, *, max_attempts: int) -> bool: ...
 
 
-MAX_ATTEMPTS = 14
-"""Failures before a job is dead-lettered.
-
-With the queue's backoff, the last attempt comes about six hours after the first. Nothing
-revives a dead job until its resource changes again, so retries have to outlast a Discord or
-network outage. One in August 2026 lasted five hours.
-"""
-
-
 class DiscordReconciliationService:
     """Claim and acknowledge durable Discord refresh requests."""
 
     def __init__(
-        self, *, uow_factory: UnitOfWorkFactory[ReconciliationUnitOfWork], max_attempts: int = MAX_ATTEMPTS
+        self, *, uow_factory: UnitOfWorkFactory[ReconciliationUnitOfWork], max_attempts: int = OUTAGE_ATTEMPTS
     ) -> None:
         if max_attempts < 1:
             msg = tr(t"sync-max-attempts-positive = max_attempts must be positive")

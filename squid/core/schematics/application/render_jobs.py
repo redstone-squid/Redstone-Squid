@@ -13,6 +13,7 @@ from typing import Protocol
 from squid.core.actors import Actor
 from squid.core.errors import InvalidStateError
 from squid.core.i18n import tr
+from squid.core.retries import OUTAGE_ATTEMPTS
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 
@@ -46,7 +47,7 @@ class SchematicRenderJobService:
         self,
         *,
         uow_factory: UnitOfWorkFactory[SchematicRenderUnitOfWork],
-        max_attempts: int = 5,
+        max_attempts: int = OUTAGE_ATTEMPTS,
         actor: Actor,
     ) -> None:
         self._actor = actor
