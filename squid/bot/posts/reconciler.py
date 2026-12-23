@@ -4,7 +4,7 @@ A resource is the application entity being shown, such as a build, voting sessio
 entry. Its renderer reads the current state and describes the posts it should have in each channel.
 PostReconciler compares that answer with the post registry, then sends, edits, or removes messages.
 Each claimed queue generation renders current state. Before sending, the worker records a
-send ID and puts it on the card's first component. On restart it can recognize and adopt
+send ID and puts it on the first component discord.py can read back. On restart it can recognize and adopt
 a message accepted by Discord even when the response or database commit was lost.
 """
 
@@ -25,6 +25,7 @@ from squid.core.concurrency import DISCORD_FANOUT_LIMIT, TaskFailure, run_all, s
 from squid.core.posts.domain import ResourceKind
 from squid.core.posts.models import DiscordPost, DiscordPostSend
 from squid_ui.ext.discord.delivery import send_to
+from squid_ui.ext.discord.native_items import Collapsible
 
 if TYPE_CHECKING:
     import squid.bot.app
@@ -122,7 +123,8 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
         if channel is None:
             return
         posts = self.bot.current_application().posts
-        root = want.payload.layout.children[0]
+        # discord.py drops collapsibles when it reads the message back, so one cannot carry the marker.
+        root = next(item for item in want.payload.layout.children if not isinstance(item, Collapsible))
         send = await posts.start_send(
             resource_kind=resource_kind,
             resource_key=resource_key,
