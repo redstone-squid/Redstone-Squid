@@ -1,7 +1,7 @@
 """Translate native engine calls into application values.
 
 Operations are synchronous and process-local. Importing this module loads the native extension,
-so production callers use worker subprocesses; the threaded adapter imports it for development.
+so only worker subprocesses do.
 
 Each operation reloads the schematic from bytes. A native handle can retain simulation state,
 so sharing it between requests would let one operation affect another. Resource-pack handles

@@ -20,7 +20,7 @@ from squid.core.edits.domain import Revision
 from squid.core.edits.revisions import flush_revision
 from squid.core.errors import ConflictError, NotFoundError
 from squid.core.tags.application import TagDefinitionRepository, TagProposal
-from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
+from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind
 from squid.core.tags.infrastructure.community import lock_community_names, matching_tag
 from squid.core.tags.infrastructure.loading import definition_display_options
 from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, TagDefinition, TagRelation, TagSlug
@@ -31,40 +31,6 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
 
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
-
-    @override
-    async def create_showcase(
-        self,
-        *,
-        stable_key: str,
-        display_name: str,
-        normalized_name: str,
-        value_type: TagValueType,
-        query_name: str | None,
-        created_by_account_id: int,
-    ) -> TagDefinition:
-        row = TagDefinition(
-            stable_key=stable_key,
-            display_name=display_name,
-            normalized_name=normalized_name,
-            query_name=query_name,
-            authority=TagAuthority.USER,
-            semantic_kind=TagSemanticKind.SHOWCASE,
-            restriction_type=None,
-            value_type=value_type,
-            record_operator=None,
-            canonical_unit=None,
-            default_display_unit=None,
-            numeric_step=None,
-            render_template="{name}" if value_type is TagValueType.NONE else "{name}: {value}{unit}",
-            moderation_status=TagModerationStatus.PENDING,
-            created_by_account_id=created_by_account_id,
-            archived_at=None,
-        )
-        session = self._active_session()
-        session.add(row)
-        await session.flush()
-        return row
 
     @override
     async def proposals(self, status: TagModerationStatus) -> Sequence[TagProposal]:

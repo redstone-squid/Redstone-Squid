@@ -9,7 +9,7 @@ from squid.core.builds.history import HistoryActor
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
 from squid.core.pagination import ChronologicalSort, Page, PageSelector
-from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
+from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind
 from squid.core.tags.models import TagDefinition
 from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
@@ -27,17 +27,6 @@ class TagProposal:
 
 class TagDefinitionRepository(Protocol):
     """Persistence required by the tag moderation workflow."""
-
-    async def create_showcase(
-        self,
-        *,
-        stable_key: str,
-        display_name: str,
-        normalized_name: str,
-        value_type: TagValueType,
-        query_name: str | None,
-        created_by_account_id: int,
-    ) -> TagDefinition: ...
 
     async def reserve_identity(self) -> int: ...
 
