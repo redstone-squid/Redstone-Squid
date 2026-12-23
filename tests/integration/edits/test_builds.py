@@ -518,7 +518,7 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
         submission_id = await session.scalar(select(BuildSubmission.id).where(BuildSubmission.build_id == build.id))
     assert submission_id is not None
     async with factory() as uow:
-        vote_id = await uow.votes.create_build_session(
+        vote_id = await uow.votes.get_or_create_build_submission_session(
             author_account_id=owner.require_account_id(),
             thresholds=Thresholds(3, -3),
             staff_review_at=Instant.now(),
@@ -716,7 +716,7 @@ async def test_submitter_withdraws_a_pending_build_without_a_rejection_notice(
         )
 
     async with factory() as uow:
-        vote_id = await uow.votes.create_build_session(
+        vote_id = await uow.votes.get_or_create_build_submission_session(
             author_account_id=owner.account_id or 0,
             thresholds=Thresholds(3, -3),
             staff_review_at=Instant.now(),

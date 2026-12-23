@@ -275,7 +275,7 @@ async def test_target_failure_rolls_back_vote_root(
     with pytest.raises(StatementError):
         await transact(
             repository,
-            lambda uow: uow.votes.create_build_session(
+            lambda uow: uow.votes.get_or_create_build_submission_session(
                 author_account_id=99,
                 thresholds=Thresholds(3, -3),
                 staff_review_at=Instant.now(),
@@ -593,11 +593,12 @@ async def test_concurrent_deletion_requests_share_one_session(
 
 async def test_review_listing_hides_sessions_the_account_voted_in(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
+    async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     async def build_vote() -> int:
         return await transact(
             repository,
-            lambda uow: uow.votes.create_build_session(
+            lambda uow: uow.votes.get_or_create_build_submission_session(
                 author_account_id=99,
                 thresholds=Thresholds(3, -3),
                 staff_review_at=Instant.now(),
@@ -607,7 +608,10 @@ async def test_review_listing_hides_sessions_the_account_voted_in(
             commit=True,
         )
 
-    voted, unvoted = await build_vote(), await build_vote()
+    voted = await build_vote()
+    async with async_session_factory.begin() as session:
+        await session.execute(update(Build).where(Build.id == BUILD_ID).values(revision=Build.revision + 1))
+    unvoted = await build_vote()
     snapshot = await transact(repository, lambda uow: uow.votes.get(voted))
     assert snapshot is not None
     option = snapshot.menu.option("approve")

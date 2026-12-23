@@ -226,35 +226,6 @@ class PostgresVoteRepository:
         )
         return session_id
 
-    async def create_build_session(
-        self,
-        *,
-        author_account_id: int,
-        thresholds: Thresholds,
-        staff_review_at: Instant,
-        build_id: int,
-        changes: Sequence[VoteChange],
-        menu: VoteMenu = DEFAULT_VOTE_MENU,
-    ) -> int:
-        menu = menu.validated(VoteKind.BUILD)
-        session = self._active_session()
-        session_id = await self._create_session(
-            session, author_account_id, VoteKind.BUILD, thresholds, menu, staff_review_at=staff_review_at
-        )
-        await session.execute(
-            insert(BuildVoteSession).values(
-                vote_session_id=session_id,
-                build_id=build_id,
-                changes=list(changes),
-                submission_id=select(BuildSubmission.id)
-                .where(BuildSubmission.build_id == build_id, BuildSubmission.edit_vote_id.is_(None))
-                .limit(1)
-                .scalar_subquery(),
-                reviewed_revision=select(Build.revision).where(Build.id == build_id).scalar_subquery(),
-            )
-        )
-        return session_id
-
     async def create_delete_log_session(
         self,
         *,
@@ -897,7 +868,6 @@ class PostgresVoteRepository:
         await self.lock_configuration(preset.guild_id)
         await self._touch_configuration(preset.guild_id)
         session = self._active_session()
-        await ensure_server_settings(session, (preset.guild_id,))
         await session.execute(
             delete(GuildVoteEmoji).where(GuildVoteEmoji.guild_id == preset.guild_id, GuildVoteEmoji.kind == preset.kind)
         )
@@ -930,7 +900,6 @@ class PostgresVoteRepository:
         await self.lock_configuration(weight.guild_id)
         await self._touch_configuration(weight.guild_id)
         session = self._active_session()
-        await ensure_server_settings(session, (weight.guild_id,))
         await session.execute(
             pg_insert(GuildVoteRoleWeight)
             .values(
