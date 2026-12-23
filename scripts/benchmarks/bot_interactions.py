@@ -74,7 +74,6 @@ async def run() -> None:
         reports, _service = inbox(
             *(_group(kind, _report(kind)) for kind in (ReportKind.INVALID, ReportKind.INCORRECT_DATA))
         )
-        await reports._load()
         async with opened(reports, samples, "open report inbox") as ui:
             with timed(samples, "next report"):
                 await ui.press("next")
