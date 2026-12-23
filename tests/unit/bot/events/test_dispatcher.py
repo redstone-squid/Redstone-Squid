@@ -160,7 +160,9 @@ async def test_detaching_a_subscription_leaves_other_registrations_active() -> N
         pass
 
     events = EventServiceRecorder()
-    bot: RedstoneSquid = make_layout_bot(application=bot_application(domain_events=events), wait_until_ready=ready)
+    bot: RedstoneSquid = make_layout_bot(
+        application=bot_application(domain_events=events), wait_until_ready=ready, is_connected=lambda: True
+    )
     cog = DomainEventCog(bot)
     handler = HandlerRecorder()
     delivery = _delivery("vote_session.closed")

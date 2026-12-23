@@ -70,12 +70,14 @@ class DomainEventCog[BotT: squid.bot.app.RedstoneSquid](Cog):
             await self.bot.background_tasks.cancel(self._task)
 
     async def process_domain_events(self, context: ActingContext) -> None:
-        """Process one batch after the bot is ready.
+        """Process one batch after the bot is ready, unless the gateway is disconnected.
 
         Handler failures follow the delivery retry policy. Errors in claiming or
         acknowledging deliveries propagate and stop the batch.
         """
         await self.bot.wait_until_ready()
+        if not self.bot.is_connected():
+            return
         with trace_span("squid.background.domain_events", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
             async with self._batch_lock:
                 await self._runner.process_batch(context)

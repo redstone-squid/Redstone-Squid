@@ -6,7 +6,6 @@ Post creation and deletion behavior is covered in ``posts/test_reconciler.py``.
 
 import uuid
 from collections.abc import Sequence
-from types import SimpleNamespace
 from typing import cast
 
 import anyio
@@ -90,9 +89,11 @@ class ReconciliationHarness:
         self.background_tasks = BackgroundTaskSupervisor()
         self.topic_publisher = LocalTopicBus()
         self.ready = anyio.Event()
-        self.ws = SimpleNamespace(open=True)
         self.waiting_for_ready = anyio.Event()
         self.cog = ReconciliationCog(cast(RedstoneSquid, self))
+
+    def is_connected(self) -> bool:
+        return True
 
     async def wait_until_ready(self) -> None:
         self.waiting_for_ready.set()

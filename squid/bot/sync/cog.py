@@ -47,9 +47,7 @@ class ReconciliationCog[BotT: squid.bot.app.RedstoneSquid](Cog):
         await self.bot.wait_until_ready()
         with trace_span("squid.background.reconciliation", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
             for _ in range(20):
-                # The bot stays ready through a disconnect. Leave jobs unclaimed until it is back,
-                # so an outage does not use up their attempts.
-                if not self.bot.ws.open:
+                if not self.bot.is_connected():
                     break
                 jobs = await self.bot.open(context).discord_reconciliation.claim(limit=1)
                 if not jobs:
