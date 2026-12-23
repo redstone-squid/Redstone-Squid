@@ -75,10 +75,13 @@ class SearchEmbeddingService:
     async def process_batch(self, *, limit: int = 8) -> tuple[int, int]:
         """Claim and embed up to limit documents, returning (succeeded, failed).
 
-        The claim is committed before calling the model. Each completion or failure
-        is then committed separately. Success counts only vectors accepted by the
-        queue; stale completions are ignored. Failure counts model or persistence
-        exceptions, even if another worker has since claimed the job.
+        Each document is claimed only when its turn comes, so its lease covers its own
+        model call. The claim commits before the call, and the completion or failure
+        after it.
+
+        Success counts only vectors accepted by the queue; stale completions are ignored.
+        Failure counts model or persistence exceptions, even if another worker has since
+        claimed the job.
 
         Failed jobs are retried until max_attempts, then retained for inspection.
         Cancellation propagates without recording a failure. Each job is its own
@@ -88,10 +91,13 @@ class SearchEmbeddingService:
             msg = tr(t"search-embeddings-embedding-claim = Embedding claim limit must be between 1 and 32.")
             raise InvalidStateError(msg)
         succeeded = failed = 0
-        async with self._uow_factory() as uow:
-            jobs = await uow.search_embeddings.claim(limit=limit)
-            await uow.commit()
-        for job in jobs:
+        for _ in range(limit):
+            async with self._uow_factory() as uow:
+                claimed = await uow.search_embeddings.claim(limit=1)
+                await uow.commit()
+            if not claimed:
+                break
+            job = claimed[0]
             with worker_execution("search-embeddings", job.claim_token) as attempt:
                 service = self._attempts(attempt)
                 try:
