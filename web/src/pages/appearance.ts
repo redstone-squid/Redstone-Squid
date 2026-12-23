@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { writePreference } from "@/server/cookies";
+import { returnPath } from "@/server/session";
 import { parseContrast, parseTheme } from "@/ui/themes";
 
 /**
@@ -25,10 +26,5 @@ export const POST: APIRoute = async (context) => {
   const filters = field("filters");
   if (filters !== undefined)
     writePreference(context, "filters_more", filters === "open" ? "1" : undefined);
-  const { url } = context;
-  const target = new URL(field("return") ?? "/", url);
-  return context.redirect(
-    target.origin === url.origin ? `${target.pathname}${target.search}` : "/",
-    303,
-  );
+  return context.redirect(returnPath(form.get("return")), 303);
 };

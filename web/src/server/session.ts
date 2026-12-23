@@ -76,15 +76,16 @@ export async function signOut(context: Context): Promise<void> {
 
 /**
  * A `redirect_to` or `return` value as a path on this site, or the localized home page.
- * Anything that resolves to another origin, such as `//evil.example` or `/\evil.example`,
- * is refused so sign-in cannot become an open redirect. It is parsed as a browser
- * would, which also drops the tabs and newlines browsers ignore.
+ * Anything a browser would take to another origin is refused so sign-in cannot become an open
+ * redirect: `//evil.example`, `/\evil.example`, and `/.//evil.example`, whose path resolves
+ * to `//evil.example`.
  */
 export function returnPath(value: FormDataEntryValue | null | undefined): string {
   const base = "https://catalogue.invalid";
   if (typeof value !== "string" || !value.startsWith("/")) return homeRoute.href();
-  const url = new URL(value, base);
-  return url.origin === base ? `${url.pathname}${url.search}${url.hash}` : homeRoute.href();
+  const url = URL.parse(value, base);
+  if (url?.origin !== base || url.pathname.startsWith("//")) return homeRoute.href();
+  return `${url.pathname}${url.search}${url.hash}`;
 }
 
 export function writeHeaders(context: Context): Record<string, string> | undefined {
