@@ -107,8 +107,8 @@ the editing tabs do not inherit that selection. Channel validation in
 
 ### Permissions and internal roles
 
-Sources: [permissions.py](../../../squid/bot/permissions_cog.py) and
-[access_view.py](../../../squid/bot/access_view.py).
+Sources: [permissions.py](../../../squid/bot/access/cog.py) and
+[screen.py](../../../squid/bot/access/screen.py).
 
 | Input or action | Current discovery | Recommendation | Priority |
 | --- | --- | --- | --- |

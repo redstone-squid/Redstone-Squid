@@ -388,7 +388,6 @@ access-view-include-pattern = 包含权限模式
 access-view-include-role = 包含角色
 access-view-includes = 包括
 access-view-internal-role = 机器人角色
-access-view-internal-role-slug = 机器人角色标识符
 access-view-internal-role-updated = 内部角色更新。
 access-view-internal-roles = 管理机器人角色
 access-view-management-rank = 管理级别

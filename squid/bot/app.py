@@ -100,7 +100,7 @@ EXTENSIONS: tuple[Extension, ...] = (
     "squid.bot.moderation",
     "squid.bot.admin_cog",
     "squid.bot.diagnostics.cog",
-    "squid.bot.permissions_cog",
+    "squid.bot.access.cog",
     "squid.bot.give_redstoner_cog",
     "squid.bot.version_tracking_cog",
     "squid.bot.welcome_relay_cog",

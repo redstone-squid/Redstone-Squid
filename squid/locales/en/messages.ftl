@@ -272,8 +272,6 @@ access-view-includes = Includes
 
 access-view-internal-role = Internal role
 
-access-view-internal-role-slug = Internal role slug
-
 access-view-internal-role-updated = Internal role updated.
 
 access-view-internal-roles = Manage bot roles

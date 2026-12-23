@@ -7,9 +7,10 @@ import discord
 import pytest
 
 import squid_ui as ui
-from squid.bot.access_view import AccessScreen, _RoleWorkspace
+from squid.bot.access.cog import ACCESS_NODES
+from squid.bot.access.roles import _RoleWorkspace
+from squid.bot.access.screen import AccessScreen
 from squid.bot.app import RedstoneSquid
-from squid.bot.permissions_cog import ACCESS_NODES
 from squid.bot.utils.permissions import Grants
 from squid.core.actors import Actor, UserActor
 from squid.core.edits.application import EditRunner
@@ -98,7 +99,7 @@ async def test_selected_role_assignment_does_not_resolve_a_new_role_with_the_sam
         grants=grants(*ACCESS_NODES),
         actor=admin_actor,
     )
-    event = submission(operation="assign", scope="guild", reason="", slug="replacement")
+    event = submission(operation="assign", scope="guild", reason="")
     with transaction():
         await screen.subject._change_assignment(
             event, target=screen.subject._access_target(7), role=PermissionRole(id=15, slug="original", name="Original")

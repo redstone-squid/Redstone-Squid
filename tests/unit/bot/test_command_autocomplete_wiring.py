@@ -17,7 +17,7 @@ COMMAND_MODULES = [
     "squid.bot.admin_cog",
     "squid.bot.help_cog",
     "squid.bot.notifications_cog",
-    "squid.bot.permissions_cog",
+    "squid.bot.access.cog",
     "squid.bot.settings.cog",
     "squid.bot.starboard.cog",
     "squid.bot.catalogue.records",

@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING, Self
 import discord
 
 import squid_ui.ext.discord as sd
-from squid.bot.access_view import ALL_SERVERS, AccessScreen
+from squid.bot.access.screen import AccessScreen
+from squid.bot.access.shared import ALL_SERVERS
 from squid.bot.utils.accounts import get_or_create_discord_account_id
 from squid.bot.utils.permissions import Grants, enforce, hide_unless
 from squid.core.actors import Actor

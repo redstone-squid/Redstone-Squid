@@ -70,7 +70,7 @@ A screen with drill-downs keeps one `widgets.Navigation` and provides it as
 its opened item there, and the frame shows one Back, last in the final row, for
 the innermost step on the selected tab. Each tab remembers its own steps. Keep
 Browsers and their detail components across reloads and call `session.update`,
-or the steps are lost. The [access screen](../squid/bot/access_view.py) nests a
+or the steps are lost. The [access screen](../squid/bot/access/screen.py) nests a
 role's subtabs inside a Browser this way.
 
 Ask before a destructive or moderation change with `Confirmation.ask`, and pass
