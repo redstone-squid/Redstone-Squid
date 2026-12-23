@@ -230,9 +230,14 @@ class _NbtReader:
         return length
 
     def _string(self) -> str:
-        length = self._integer_value(">H", 2)
+        """Read Java's modified UTF-8, which writes NUL as two bytes and emoji as surrogate pairs."""
+        raw = bytes(self._take(self._integer_value(">H", 2)))
         try:
-            return bytes(self._take(length)).decode("utf-8")
+            if raw.isascii():
+                return raw.decode("ascii")
+            text = raw.replace(b"\xc0\x80", b"\0").decode("utf-8", "surrogatepass")
+            # UTF-16 joins the pairs and rejects a surrogate without its other half.
+            return text.encode("utf-16-le", "surrogatepass").decode("utf-16-le")
         except UnicodeDecodeError as exc:
             msg = "NBT contains invalid UTF-8"
             raise JavaStructureDecodeError(msg) from exc
