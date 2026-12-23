@@ -17,22 +17,30 @@ class TtlCache[KeyT, ValueT]:
 
     Loads for the same key share a lock; different keys can load concurrently.
     A failed refresh propagates its error instead of serving the stale value.
-    Expired entries and per-key locks are not evicted; use a bounded key set.
+    Past `max_entries`, the least recently used key is dropped. Without it nothing is evicted,
+    so use a bounded key set.
     """
 
-    def __init__(self, *, ttl_seconds: float = DEFAULT_TTL_SECONDS) -> None:
+    def __init__(self, *, ttl_seconds: float = DEFAULT_TTL_SECONDS, max_entries: int | None = None) -> None:
         self._ttl_seconds = ttl_seconds
+        self._max_entries = max_entries
         self._entries: dict[KeyT, tuple[float, ValueT]] = {}
+        # Holds every key in `_entries`, least recently used first.
         self._locks: dict[KeyT, asyncio.Lock] = {}
 
     async def get(self, key: KeyT, load: Callable[[], Awaitable[ValueT]]) -> ValueT:
         """Return the cached value, calling `load` when it is missing or stale."""
+        # One lock per key so a cold cache under concurrent keystrokes issues a single query
+        # instead of one per in-flight autocomplete.
+        lock = self._locks.pop(key, None) or asyncio.Lock()
+        self._locks[key] = lock
+        if self._max_entries is not None and len(self._locks) > self._max_entries:
+            oldest = next(iter(self._locks))
+            del self._locks[oldest]
+            self._entries.pop(oldest, None)
         cached = self._fresh(key)
         if cached is not None:
             return cached[1]
-        # One lock per key so a cold cache under concurrent keystrokes issues a single query
-        # instead of one per in-flight autocomplete.
-        lock = self._locks.setdefault(key, asyncio.Lock())
         async with lock:
             cached = self._fresh(key)
             if cached is not None:

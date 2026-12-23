@@ -1,7 +1,7 @@
 """Application queries for builds, shared by the bot, the API, and the worker."""
 
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -24,6 +24,7 @@ from squid.core.builds.domain.timing import ENTRANCE_TIMINGS, EXTENDER_TIMINGS, 
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.history import BuildPublication, HistoryActor, PublicBuildRevision
 from squid.core.builds.models import Build, Entrance
+from squid.core.cache import TtlCache
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
 from squid.core.media.application.build_media import PublishedMediaItem
@@ -499,6 +500,18 @@ async def visible_builds[B: Build | BuildAccess | ListedBuild](
     return visible
 
 
+@dataclass(frozen=True, slots=True)
+class BuildChoiceCache:
+    """One process's filter choices for the public catalogue, which may trail edits by five minutes."""
+
+    tags: TtlCache[BuildListFilters, BuildTagChoices] = field(
+        default_factory=lambda: TtlCache(ttl_seconds=300.0, max_entries=512)
+    )
+    openings: TtlCache[BuildListFilters, tuple[OpeningChoice, ...]] = field(
+        default_factory=lambda: TtlCache(ttl_seconds=300.0, max_entries=512)
+    )
+
+
 class BuildQueryService:
     """Read stored builds by ID, listing filters, or a natural-language query."""
 
@@ -509,10 +522,12 @@ class BuildQueryService:
         *,
         uow_factory: UnitOfWorkFactory[BuildQueryUnitOfWork],
         actor: Actor,
+        choices: BuildChoiceCache | None = None,
     ):
         self._actor = actor
         self._uow_factory = uow_factory
         self._semantic_search = semantic_search
+        self._choices = choices or BuildChoiceCache()
         self._permissions = permissions
 
     async def get(self, build_id: int) -> Build | None:
@@ -720,13 +735,24 @@ class BuildQueryService:
         self, statuses: frozenset[BuildStatus], submitter_account_id: int | None, filters: BuildListFilters
     ) -> BuildTagChoices:
         await self._require_listing(statuses, submitter_account_id)
-        async with self._uow_factory() as uow:
-            return await uow.build_queries.tag_choices(statuses, submitter_account_id, filters)
+
+        async def load() -> BuildTagChoices:
+            async with self._uow_factory() as uow:
+                return await uow.build_queries.tag_choices(statuses, submitter_account_id, filters)
+
+        # Only the public catalogue's choices are shared between visitors.
+        if filters.query or submitter_account_id is not None or statuses != frozenset({BuildStatus.APPROVED}):
+            return await load()
+        return await self._choices.tags.get(filters, load)
 
     async def opening_choices(self, filters: BuildListFilters = EMPTY_BUILD_FILTERS) -> tuple[OpeningChoice, ...]:
         """Suggest door openings for the approved builds `filters` lists, with each one's build count."""
-        async with self._uow_factory() as uow:
-            return await uow.build_queries.opening_choices(filters)
+
+        async def load() -> tuple[OpeningChoice, ...]:
+            async with self._uow_factory() as uow:
+                return await uow.build_queries.opening_choices(filters)
+
+        return await (load() if filters.query else self._choices.openings.get(filters, load))
 
     async def semantic(self, query: str) -> Build | None:
         """Return the nearest indexed build, or None if no match can be loaded."""

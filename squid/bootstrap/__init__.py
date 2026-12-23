@@ -11,7 +11,6 @@ before the database so their shutdown work can still use a database connection.
 
 import logging
 import math
-from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from contextlib import AsyncExitStack
 from functools import cached_property, partial
@@ -62,6 +61,7 @@ from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, Bu
 from squid.core.builds.application.edits import BUILD_EDIT, BUILD_STATUS_EDIT, BuildFieldsEdit, BuildStatusEdit
 from squid.core.builds.application.locks import BuildLockService, BuildLockTracker
 from squid.core.builds.application.moderation import BuildModeration
+from squid.core.builds.application.queries import BuildChoiceCache
 from squid.core.builds.application.restrictions import RestrictionDefinition
 from squid.core.builds.application.tag_review import TagReview
 from squid.core.builds.application.tag_service import BuildTagService
@@ -143,7 +143,7 @@ from squid.core.posts.application import PostService
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.doors.queries import DoorRecordQueryService
 from squid.core.records.application.preview import CandidateCache
-from squid.core.records.application.queries import RecordChoiceCache
+from squid.core.records.application.queries import RecordListingCache
 from squid.core.reports.application import CatalogueReports
 from squid.core.schematics.application import SchematicJobService, SchematicRenderJobService, SchematicService
 from squid.core.search.application import SearchEmbeddingService, SearchService
@@ -270,8 +270,12 @@ class Infrastructure:
         return BuildLockTracker()
 
     @cached_property
-    def record_choices(self) -> RecordChoiceCache:
-        return OrderedDict()
+    def record_listings(self) -> RecordListingCache:
+        return RecordListingCache()
+
+    @cached_property
+    def build_choices(self) -> BuildChoiceCache:
+        return BuildChoiceCache()
 
     @cached_property
     def record_compute_limiter(self) -> anyio.CapacityLimiter:
@@ -504,7 +508,11 @@ class Services:
     @cached_property
     def build_queries(self) -> BuildQueryService:
         return BuildQueryService(
-            self.build_embeddings, self.permissions, uow_factory=self.read_uow_factory, actor=self.context.effective
+            self.build_embeddings,
+            self.permissions,
+            uow_factory=self.read_uow_factory,
+            actor=self.context.effective,
+            choices=self.infra.build_choices,
         )
 
     @cached_property
@@ -606,7 +614,7 @@ class Services:
     @cached_property
     def public_records(self) -> PublicRecordQueryService:
         return PublicRecordQueryService(
-            self.build_queries, uow_factory=self.uow_factory, choices=self.infra.record_choices
+            self.build_queries, uow_factory=self.uow_factory, listings=self.infra.record_listings
         )
 
     @cached_property
