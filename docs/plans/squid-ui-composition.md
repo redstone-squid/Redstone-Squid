@@ -86,16 +86,19 @@ also checks the option window and owns staging, rival groups and validation.
 
 ## Browse a collection
 
-Supply `toolbar=` on `widgets.Browser` to replace detail navigation. The
-[catalogue](../../squid/bot/catalogue/browse.py) takes Back to the parent
-screen. To return to the overview, bind `back` directly.
+Pass `layout=` to `widgets.Browser` to arrange its list and the opened item. `rows()`
+gives the list, `detail()` the opened item, `steps()` Previous and Next, and
+`back()` returns to the list, or `None` when the screen's navigation places Back.
 
 ```python
-def toolbar(view):
-    return ui.action_row(
-        *view.item_steps(),
-        ui.action("All records", view.back, key="overview"),
-        key="detail",
+def layout(view):
+    if view.opened is None:
+        return view.render()
+    return ui.stack(
+        view.heading(),
+        *view.detail(),
+        ui.action_row(*view.steps(), view.back(), key="detail"),
+        *view.feedback(),
     )
 ```
 
