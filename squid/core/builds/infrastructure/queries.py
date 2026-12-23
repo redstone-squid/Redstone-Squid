@@ -527,7 +527,7 @@ class PostgresBuildQueries:
             listing,
             selector,
             page_size=page_size,
-            total=await self.count(statuses=statuses, filters=filters),
+            total=await session.scalar(listing.with_only_columns(func.count(), maintain_column_froms=True)) or 0,
         )
         if not page.items:
             return replace(page, items=())
