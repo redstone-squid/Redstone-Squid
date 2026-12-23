@@ -44,6 +44,8 @@ logger = logging.getLogger(__name__)
 
 _PRESENTED_ATTRIBUTE = "_squid_error_presented"
 _CORRELATION_ATTRIBUTE = "_squid_error_correlation_id"
+_UNKNOWN_INTERACTION = 10062
+"""Discord's error code for answering an interaction after its deadline."""
 type ErrorResponder = Callable[[ui.LayoutNode[ComponentsV2Target, Request]], Awaitable[None]]
 
 
@@ -328,11 +330,17 @@ async def _handle_discord_error(
 
     try:
         await responder(notice.to_node())
-    except discord.HTTPException:
+    except discord.HTTPException as rejection:
+        # An expired interaction rejects the notice just as it rejected the command's own reply,
+        # so the report already stored for the command covers both.
+        repeated = (
+            isinstance(original, discord.HTTPException) and original.code == rejection.code == _UNKNOWN_INTERACTION
+        )
         logger.exception(
             "Failed to send Discord error response [error_id=%s surface=%s]",
             notice.error_id,
             surface,
+            extra=captured() if repeated else None,
         )
     finally:
         mark_error_presented(original)
