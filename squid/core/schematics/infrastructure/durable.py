@@ -25,7 +25,7 @@ from squid.config import SchematicConfig
 from squid.core.actors import ActingContext, Actor
 from squid.core.artifacts import ArtifactStore
 from squid.core.concurrency import run_all, run_all_settled
-from squid.core.errors import InfrastructureError, SquidError
+from squid.core.errors import DatabaseUnavailableError, InfrastructureError, SquidError
 from squid.core.schematics.application.commands import RenderRequest, SimulationRequest
 from squid.core.schematics.application.jobs import (
     ClaimedSchematicJob,
@@ -321,7 +321,13 @@ class SchematicJobRunner:
     async def _renew_claim(self, job: ClaimedSchematicJob, tasks: TaskGroup) -> None:
         while True:
             await anyio.sleep(30)
-            if not await self._jobs.renew(job):
+            try:
+                held = await self._jobs.renew(job)
+            except Exception:
+                # The lease outlasts several missed renewals, and the claim token still guards the result.
+                logger.warning("Could not renew schematic job #%s; retrying", job.id, exc_info=True)
+                continue
+            if not held:
                 tasks.cancel_scope.cancel()
                 return
 
@@ -447,8 +453,8 @@ class SchematicJobRunner:
 def _classify_error(error: Exception) -> tuple[SchematicJobErrorKind, Mapping[str, Any], bool]:
     """Return the stored error kind, context, and whether retries must stop.
 
-    Known application errors are terminal, including native timeouts and crashes. Unexpected
-    exceptions remain retryable within the queue's configured attempt limit.
+    Known application errors are terminal, including native timeouts and crashes. Database outages
+    and unexpected exceptions remain retryable within the queue's configured attempt limit.
     """
     context = dict(error.context) if isinstance(error, SquidError) else {}
     if isinstance(error, SchematicTooLargeError):
@@ -463,7 +469,7 @@ def _classify_error(error: Exception) -> tuple[SchematicJobErrorKind, Mapping[st
         return "timeout", context, True
     if isinstance(error, SchematicWorkerCrashedError):
         return "crashed", context, True
-    if isinstance(error, SquidError):
+    if isinstance(error, SquidError) and not isinstance(error, DatabaseUnavailableError):
         return "internal", context, True
     return "internal", context, False
 
