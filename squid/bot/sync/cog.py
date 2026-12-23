@@ -7,6 +7,7 @@ import anyio
 from discord.ext.commands import Cog
 
 from squid.core.actors import ActingContext
+from squid.core.diagnostics.log_capture import work_lost
 from squid.core.observability import TraceSurface, trace_span
 from squid.core.posts.topics import resource_topic
 from squid.core.sync import ReconciliationJob
@@ -42,10 +43,14 @@ class ReconciliationCog[BotT: squid.bot.app.RedstoneSquid](Cog):
             await self.bot.background_tasks.cancel(self._task)
 
     async def process_reconciliation(self, context: ActingContext) -> None:
-        """Drain bounded Discord refresh work."""
+        """Drain bounded Discord refresh work, stopping while the gateway is disconnected."""
         await self.bot.wait_until_ready()
         with trace_span("squid.background.reconciliation", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
             for _ in range(20):
+                # The bot stays ready through a disconnect. Leave jobs unclaimed until it is back,
+                # so an outage does not use up their attempts.
+                if not self.bot.ws.open:
+                    break
                 jobs = await self.bot.open(context).discord_reconciliation.claim(limit=1)
                 if not jobs:
                     break
@@ -71,7 +76,7 @@ class ReconciliationCog[BotT: squid.bot.app.RedstoneSquid](Cog):
             if dead_lettered:
                 logger.exception(
                     "Dead-lettered Discord reconciliation job after repeated failures",
-                    extra={"resource_kind": job.resource_kind, "source_key": job.source_key},
+                    extra={"resource_kind": job.resource_kind, "source_key": job.source_key, **work_lost()},
                 )
             return
         self.bot.topic_publisher.publish(resource_topic(job.resource_kind.post_kind, job.source_key))
