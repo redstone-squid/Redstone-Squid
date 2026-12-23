@@ -20,7 +20,7 @@ WORKER_OPERATIONS = {
     SchematicJobService: ("claim", "complete", "fail", "renew"),
     MediaProcessingJobService: ("claim", "complete", "fail", "heartbeat"),
     BuildService: ("save", "apply_reviewed_edit", "clean_stale_locks"),
-    VoteService: ("start_build_vote", "ensure_build_submission_vote"),
+    VoteService: ("ensure_build_submission_vote",),
 }
 
 
