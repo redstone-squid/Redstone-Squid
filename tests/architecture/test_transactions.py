@@ -97,6 +97,9 @@ CROSS_PACKAGE_TRANSACTIONS = {
         "builds.application.queries.BuildQueryUnitOfWork",
         ("builds", "records"),
     ): "Reads record titles beside the builds that hold them.",
+    ("builds.application.tag_review.TagReviewUnitOfWork", ("builds", "tags")): (
+        "Merging or removing a community tag changes the builds that use it in the same edit."
+    ),
     (
         "catalogue.application.stats.CatalogueStatsUnitOfWork",
         ("builds", "records"),
