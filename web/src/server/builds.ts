@@ -22,31 +22,26 @@ export async function loadBuildListing(
 ) {
   const client = context.locals.api;
   const address = readPageAddress(context.url.searchParams);
-  const list = (opening: BuildsQuery["opening"]) =>
-    load(buildsList({ client, query: { ...query, opening, ...address } }));
+  const { opening: requested, ...filters } = omit(query, ["sort"]);
+  const loadAll = (opening: BuildsQuery["opening"]) =>
+    Promise.all([
+      load(buildsList({ client, query: { ...query, opening, ...address } })),
+      load(buildsChoices({ client, query: { ...filters, opening } })),
+      filters.category?.includes("Door") ? load(buildsOpenings({ client, query: filters })) : [],
+    ]);
   let openingError: string | undefined;
-  const listing = await list(query.opening).catch((caught: unknown) => {
+  const [listing, choices, openings] = await loadAll(requested).catch((caught: unknown) => {
     if (
       !(caught instanceof ApiError) ||
       caught.status !== 400 ||
-      (query.opening ?? "") === "" ||
+      (requested ?? "") === "" ||
       caught.problem?.code !== "INVALID_QUERY" ||
       !caught.fieldErrors.some((issue) => issue.field === "opening")
     )
       throw caught;
     openingError = caught.message;
-    return list(undefined);
+    return loadAll(undefined);
   });
-  const { opening, ...filters } = omit(query, ["sort"]);
-  const [choices, openings] = await Promise.all([
-    load(
-      buildsChoices({
-        client,
-        query: { ...filters, opening: openingError === undefined ? opening : undefined },
-      }),
-    ),
-    filters.category?.includes("Door") ? load(buildsOpenings({ client, query: filters })) : [],
-  ]);
   const { last, ...pagination } = pageLinks(context.url, address, listing);
   // An old link, or a listing that shrank, can ask for a page past the end.
   const lastPage = listing.items.length === 0 ? last : null;
