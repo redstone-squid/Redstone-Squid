@@ -33,12 +33,13 @@
   let paused = $state(false);
   onMount(() => (hydrated = true));
 
+  /** Move a row while it is on screen. Pausing or reduced motion detaches it. */
   function drift(track: HTMLElement) {
+    if (paused || reducedMotion.current) return;
     // scrollLeft may round to whole pixels, so the row keeps its own fractional position.
     let position = track.scrollLeft;
     let direction = 1;
     let held = false;
-    let visible = false;
     let last: number | undefined;
     let frame = 0;
     let rest: ReturnType<typeof setTimeout> | undefined;
@@ -58,16 +59,18 @@
       frame = requestAnimationFrame(step);
       const elapsed = last === undefined ? 0 : time - last;
       last = time;
+      if (held) return;
       const end = track.scrollWidth - track.clientWidth;
-      if (paused || held || !visible || reducedMotion.current || end <= 0) return;
+      if (end <= 0) return;
       position += (direction * SPEED * elapsed) / 1000;
       if (position >= end) [position, direction] = [end, -1];
       if (position <= 0) [position, direction] = [0, 1];
       track.scrollLeft = position;
     };
-    frame = requestAnimationFrame(step);
     const observer = new IntersectionObserver(([entry]) => {
-      visible = entry?.isIntersecting ?? false;
+      cancelAnimationFrame(frame);
+      last = undefined;
+      if (entry?.isIntersecting === true) frame = requestAnimationFrame(step);
     });
     observer.observe(track);
     const listeners = [

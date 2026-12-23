@@ -376,9 +376,10 @@ describe("Gallery", () => {
 });
 
 describe("Marquee", () => {
-  const frames: FrameRequestCallback[] = [];
+  let frames: { id: number; run: FrameRequestCallback }[] = [];
+  let lastFrame = 0;
   const tick = (time: number) => {
-    for (const frame of frames.splice(0)) frame(time);
+    for (const { run } of frames.splice(0)) run(time);
   };
 
   function renderMarquee() {
@@ -393,8 +394,13 @@ describe("Marquee", () => {
         disconnect = () => undefined;
       },
     );
-    vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
-    vi.stubGlobal("cancelAnimationFrame", () => undefined);
+    vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => {
+      frames.push({ id: ++lastFrame, run });
+      return lastFrame;
+    });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => {
+      frames = frames.filter((frame) => frame.id !== id);
+    });
     render(Marquee<number>, {
       rows: [{ title: "Flush doors", items: [3, 5, 7] }],
       key: (size: number) => size,
@@ -410,7 +416,7 @@ describe("Marquee", () => {
   }
 
   afterEach(() => {
-    frames.length = 0;
+    frames = [];
     vi.unstubAllGlobals();
   });
 
