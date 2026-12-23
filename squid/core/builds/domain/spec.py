@@ -40,8 +40,8 @@ class MediaLink:
 
     @staticmethod
     def is_web_url(value: str) -> bool:
-        """Whether `value` is an absolute HTTP(S) URL without whitespace or malformed host syntax."""
-        if any(character.isspace() or ord(character) < 32 for character in value):
+        """Whether `value` is an absolute HTTP(S) URL without whitespace, control characters or malformed host syntax."""
+        if any(character.isspace() or ord(character) < 32 or ord(character) == 127 for character in value):
             return False
         try:
             parsed = urlsplit(value)
