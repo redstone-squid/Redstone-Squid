@@ -95,8 +95,10 @@ class PostgresRangePublicationRepository:
                 set_={
                     "enqueued_at": Instant.now(),
                     "available_at": Instant.now(),
+                    "attempts": 0,
                     "claimed_at": None,
                     "claim_token": None,
+                    "last_error": None,
                 },
             )
         )
