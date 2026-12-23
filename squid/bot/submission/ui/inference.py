@@ -31,6 +31,8 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
     category: str | None = ui.state(None)
     opened: str | None = ui.state(None)
     notice: ui.TextLike = ui.state("")
+    candidates: tuple[InferenceCandidate, ...] = ui.state(())
+    awaiting_review: bool = ui.state(False)
 
     def __init__(
         self,
