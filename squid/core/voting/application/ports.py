@@ -5,7 +5,6 @@ from typing import Protocol
 
 from whenever import Instant
 
-from squid.core.actors import UserActor
 from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.voting.domain import (
@@ -28,15 +27,6 @@ from squid.core.voting.domain import (
     VoteVisibility,
 )
 from squid.core.voting.domain.models import VoteConfiguration
-
-
-class VoteWeightPolicy(Protocol):
-    """Calculate a positive base weight, or return None for an ineligible actor.
-
-    VoteService applies the selected option's multiplier to this weight.
-    """
-
-    async def calculate(self, actor: UserActor, session: VoteSessionSnapshot) -> float | None: ...
 
 
 class VoteRepository(Protocol):

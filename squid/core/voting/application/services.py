@@ -3,7 +3,6 @@
 import logging
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
-from math import isfinite
 from typing import Literal
 
 import anyio
@@ -26,8 +25,7 @@ from squid.core.permissions.domain.catalogue import (
     VOTE_POLL_RECOUNT,
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
-from squid.core.voting.application.policies import RoleVoteWeightPolicy
-from squid.core.voting.application.ports import VoteUnitOfWork, VoteWeightPolicy
+from squid.core.voting.application.ports import VoteUnitOfWork
 from squid.core.voting.domain import (
     DEFAULT_GENERIC_EMOJIS,
     DEFAULT_VOTE_MENU,
@@ -91,7 +89,6 @@ class VoteService:
 
     def __init__(
         self,
-        policy: VoteWeightPolicy | None = None,
         *,
         uow_factory: UnitOfWorkFactory[VoteUnitOfWork],
         build_owner_guild_id: int | None = None,
@@ -100,7 +97,6 @@ class VoteService:
         self._actor = actor
         self._uow_factory = uow_factory
         self._permissions = PermissionService(uow_factory=uow_factory)
-        self._policy = policy or RoleVoteWeightPolicy(lambda guild, kind: self.list_role_weights(guild, kind))
         self._build_owner_guild_id = build_owner_guild_id
 
     def _owner_guild_id(self, snapshot: VoteSessionSnapshot) -> int | None:
@@ -170,20 +166,18 @@ class VoteService:
     ) -> float | VoteRejection:
         """Return the actor's base weight in a session, before the option multiplier.
 
-        Every voter in a network poll weighs 1; other sessions use the roles `_voter` finds.
+        Every voter in a network poll weighs 1. Elsewhere the highest multiplier among the roles
+        `_voter` finds applies, or 1 when none has one. Staff vote at the same weight as everyone
+        else; they settle a review with a decision instead.
         """
         voter = await self._voter(uow, actor, snapshot)
         if isinstance(voter, VoteRejection):
             return voter
-        if self._owner_guild_id(snapshot) is None:
+        guild_id = self._owner_guild_id(snapshot)
+        if guild_id is None:
             return 1.0
-        calculated = await self._policy.calculate(voter, snapshot)
-        if calculated is None:
-            return VoteRejection.NOT_ELIGIBLE
-        if not isfinite(calculated) or calculated <= 0:
-            msg = "Vote policies must return a positive finite weight."
-            raise InvalidVoteConfigurationError(msg)
-        return calculated
+        weights = await uow.votes.list_role_weights(guild_id, snapshot.kind)
+        return max((weight.multiplier for weight in weights if weight.role_id in voter.discord_role_ids), default=1.0)
 
     async def base_weight(self, vote_session_id: int) -> float | VoteRejection:
         """Return the weight a ballot from the actor would get now, or why they cannot vote."""
