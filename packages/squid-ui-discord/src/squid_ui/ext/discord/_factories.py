@@ -24,6 +24,7 @@ from squid_ui.ext.discord.primitives.nodes import (
     Lines,
     LinkButton,
     Option,
+    OverflowMenu,
     PremiumButton,
     RawItem,
     RoutedButton,
@@ -47,7 +48,9 @@ if TYPE_CHECKING:
     from squid_ui.runtime.histories import HistoryRecorder
 
 type Conditional[ValueT] = ValueT | Literal[False] | None
-type Control[ContextT = object] = LinkButton | PremiumButton | Button[ContextT] | RoutedButton | RawItem
+type Control[ContextT = object] = (
+    LinkButton | PremiumButton | Button[ContextT] | RoutedButton | OverflowMenu[ContextT] | RawItem
+)
 
 
 def text(content: TextLike, *, priority: int = 0) -> Text:
@@ -238,7 +241,7 @@ def _controls[ContextT = object](items: tuple[Conditional[Control[ContextT]], ..
     for index, item in enumerate(items):
         if omitted(item):
             continue
-        if not isinstance(item, LinkButton | PremiumButton | Button | RoutedButton | RawItem):
+        if not isinstance(item, LinkButton | PremiumButton | Button | RoutedButton | OverflowMenu | RawItem):
             message = f"Expected a Discord button at index {index}, got {type(item).__name__}"
             raise TypeError(message)
         collected.append(item)

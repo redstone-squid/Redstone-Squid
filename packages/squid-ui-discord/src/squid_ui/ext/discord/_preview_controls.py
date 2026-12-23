@@ -48,6 +48,25 @@ def link(node: scene.Link) -> h.Element:
     return h.a(class_="squid-button squid-link", href=url, rel="noopener noreferrer")[_label(node)]
 
 
+def overflow_menu(node: scene.OverflowMenu) -> h.Element:
+    return h.details(class_="squid-overflow")[
+        h.summary(class_="squid-button", aria_label="More actions")["\N{HORIZONTAL ELLIPSIS}"],
+        (
+            h.div(class_="squid-overflow__group")[
+                group.label and h.div(class_="squid-subtext")[group.label],
+                (
+                    h.div[
+                        link(item.control) if isinstance(item.control, scene.Link) else button(item.control),
+                        item.description and h.div(class_="squid-subtext")[item.description],
+                    ]
+                    for item in group.items
+                ),
+            ]
+            for group in node.groups
+        ),
+    ]
+
+
 def select(node: scene.Select | scene.RoutedSelect | scene.EntitySelect) -> h.Element:
     if isinstance(node, scene.EntitySelect):
         # Discord fills entity pickers from the guild. Preview only the selected mentions.

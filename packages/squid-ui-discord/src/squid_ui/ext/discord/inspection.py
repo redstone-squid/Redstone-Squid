@@ -29,7 +29,7 @@ from squid_ui.ext.discord.limits import (
     V2Limits,
 )
 from squid_ui.ext.discord.messages.payload import MessageMode, MessagePayload
-from squid_ui.ext.discord.native_items import Collapsible
+from squid_ui.ext.discord.native_items import Collapsible, OverflowItem, OverflowMenu
 from squid_ui.planning.resources import ResourceCost
 
 type Path = tuple[int, ...]
@@ -57,6 +57,7 @@ class ViolationCode(StrEnum):
     GALLERY_ITEM_DESCRIPTION = "gallery_item_description"
     SECTION_TEXTS = "section_texts"
     COLLAPSIBLE = "collapsible"
+    OVERFLOW_MENU = "overflow_menu"
     ROW_BUTTONS = "row_buttons"
     CLASSIC_PAYLOAD = "classic_payload"
 
@@ -364,6 +365,13 @@ def audit_items(
                 _audit_media_description(item.description, item, path, limits, violations)
             case discord.ui.Section():
                 _audit_section(item, path, limits, violations)
+            case OverflowItem():
+                violations.extend(_audit_control(item.button, path, limits.components))
+            case OverflowMenu():
+                violations.extend(
+                    Violation(ViolationCode.OVERFLOW_MENU, problem, repairable=False, path=path, item=item)
+                    for problem in limits.overflow_problems(item.outline)
+                )
             case Collapsible():
                 violations.extend(_audit_collapsible(item, path, limits))
             case discord.ui.ActionRow():
@@ -572,7 +580,7 @@ def _audit_collapsible(collapsible: Collapsible, path: Path, limits: V2Limits) -
 
 
 def _audit_row(row: discord.ui.ActionRow, path: Path, limits: ComponentLimits, violations: list[Violation]) -> None:
-    buttons = [child for child in row.children if isinstance(_native_item(child), discord.ui.Button)]
+    buttons = [child for child in row.children if isinstance(_native_item(child), discord.ui.Button | OverflowMenu)]
     if len(buttons) > limits.row_buttons:
         violations.append(
             Violation(

@@ -49,6 +49,7 @@ from squid_ui.ext.discord.messages.dispatch import (
 from squid_ui.ext.discord.messages.presenter import _DiscordBinding, _Presenter
 from squid_ui.ext.discord.messages.reconciliation import _Send
 from squid_ui.ext.discord.messages.wiring import AnyMountedView, _SelectionValues, control_id
+from squid_ui.ext.discord.native_items import OverflowItem
 from squid_ui.ext.discord.request import Request, _resolve_request
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordPy27Adapter, DiscordPyAdapter, DiscordTarget
 from squid_ui.interactions import ActionEvent, ActionMode
@@ -594,7 +595,7 @@ class MessageRoot[
         """
         data = cast(Mapping[str, Any], interaction.data or {})
         match data.get("component_type"):
-            case discord.ComponentType.button.value:
+            case discord.ComponentType.button.value | OverflowItem.COMPONENT_TYPE:
                 values = None
             case discord.ComponentType.select.value:
                 values = list(data.get("values", ()))

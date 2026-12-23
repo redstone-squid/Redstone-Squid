@@ -1434,6 +1434,9 @@
           "$ref": "#/$defs/PremiumButton"
         },
         {
+          "$ref": "#/$defs/OverflowMenu"
+        },
+        {
           "$ref": "#/$defs/Thumbnail"
         },
         {
@@ -1500,6 +1503,89 @@
         "default"
       ],
       "title": "Option",
+      "type": "object"
+    },
+    "OverflowGroup": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/OverflowItem"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "OverflowGroup",
+      "type": "object"
+    },
+    "OverflowItem": {
+      "properties": {
+        "control": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Button"
+            },
+            {
+              "$ref": "#/$defs/RoutedButton"
+            },
+            {
+              "$ref": "#/$defs/Link"
+            }
+          ],
+          "title": "Control"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        }
+      },
+      "required": [
+        "control"
+      ],
+      "title": "OverflowItem",
+      "type": "object"
+    },
+    "OverflowMenu": {
+      "additionalProperties": false,
+      "properties": {
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/OverflowGroup"
+          },
+          "title": "Groups",
+          "type": "array"
+        },
+        "kind": {
+          "const": "overflow_menu"
+        }
+      },
+      "required": [
+        "kind",
+        "groups"
+      ],
       "type": "object"
     },
     "Panel": {
@@ -1690,6 +1776,9 @@
                 "$ref": "#/$defs/RoutedButton"
               },
               {
+                "$ref": "#/$defs/OverflowMenu"
+              },
+              {
                 "$ref": "#/$defs/Extension"
               }
             ]
@@ -1726,6 +1815,9 @@
             },
             {
               "$ref": "#/$defs/RoutedButton"
+            },
+            {
+              "$ref": "#/$defs/OverflowMenu"
             },
             {
               "$ref": "#/$defs/Extension"
@@ -4028,6 +4120,9 @@
           "$ref": "#/$defs/PremiumButton"
         },
         {
+          "$ref": "#/$defs/OverflowMenu"
+        },
+        {
           "$ref": "#/$defs/Thumbnail"
         },
         {
@@ -4046,6 +4141,26 @@
           "$ref": "#/$defs/Extension"
         }
       ]
+    },
+    "overflow_menu": {
+      "additionalProperties": false,
+      "properties": {
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/OverflowGroup"
+          },
+          "title": "Groups",
+          "type": "array"
+        },
+        "kind": {
+          "const": "overflow_menu"
+        }
+      },
+      "required": [
+        "kind",
+        "groups"
+      ],
+      "type": "object"
     },
     "pager": {
       "additionalProperties": false,
@@ -4274,6 +4389,9 @@
                 "$ref": "#/$defs/RoutedButton"
               },
               {
+                "$ref": "#/$defs/OverflowMenu"
+              },
+              {
                 "$ref": "#/$defs/Extension"
               }
             ]
@@ -4310,6 +4428,9 @@
             },
             {
               "$ref": "#/$defs/RoutedButton"
+            },
+            {
+              "$ref": "#/$defs/OverflowMenu"
             },
             {
               "$ref": "#/$defs/Extension"

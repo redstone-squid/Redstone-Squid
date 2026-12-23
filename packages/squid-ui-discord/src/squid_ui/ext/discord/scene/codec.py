@@ -20,6 +20,7 @@ from squid_ui.ext.discord.scene.model import (
     Gallery,
     Link,
     Node,
+    OverflowMenu,
     Panel,
     PremiumButton,
     RoutedButton,
@@ -50,6 +51,7 @@ SCHEMA = SceneSchema[ComponentsV2 | ClassicMessage](
         (m.EntitySelect, m.EntitySelect.KIND, m.EntitySelect.KIND),
         (m.RoutedButton, m.RoutedButton.KIND, m.RoutedButton.KIND),
         (m.PremiumButton, m.PremiumButton.KIND, m.PremiumButton.KIND),
+        (m.OverflowMenu, m.OverflowMenu.KIND, m.OverflowMenu.KIND),
         (m.Thumbnail, m.Thumbnail.KIND, m.Thumbnail.KIND),
         (m.Gallery, m.Gallery.KIND, m.Gallery.KIND),
         (m.Section, m.Section.KIND, m.Section.KIND),
@@ -83,6 +85,7 @@ SCHEMA = SceneSchema[ComponentsV2 | ClassicMessage](
             m.EntitySelect,
             m.RoutedButton,
             m.PremiumButton,
+            m.OverflowMenu,
             m.Thumbnail,
             m.Gallery,
             m.Section,
@@ -111,6 +114,9 @@ _classic_row_adapter = TypeAdapter(ClassicRow)
 
 
 _row_adapter = TypeAdapter(Row)
+
+
+_overflow_adapter = TypeAdapter(OverflowMenu)
 
 
 _section_adapter = TypeAdapter(Section)
@@ -169,6 +175,20 @@ def _node_to_dict(node: Node | Link | PremiumButton | Button | RoutedButton) -> 
             return {"kind": node.KIND, **_leaf_adapters[node.KIND].dump_python(node, mode="json")}
         case Row(items=items):
             return {"kind": Row.KIND, "items": [_node_to_dict(item) for item in items]}
+        case OverflowMenu(groups=groups):
+            return {
+                "kind": OverflowMenu.KIND,
+                "groups": [
+                    {
+                        "items": [
+                            {"control": _node_to_dict(item.control), "description": item.description}
+                            for item in group.items
+                        ],
+                        "label": group.label,
+                    }
+                    for group in groups
+                ],
+            }
         case Section(texts=texts, accessory=accessory):
             return {
                 "kind": Section.KIND,
@@ -228,6 +248,19 @@ def _node_from_dict(
             payload = {key: value for key, value in raw.items() if key != "kind"}
             payload["items"] = tuple(_node_from_dict(_json.require_object(item)) for item in _json.array(raw, "items"))
             return _json.validate(_row_adapter, payload)
+        case OverflowMenu.KIND:
+            payload = {key: value for key, value in raw.items() if key != "kind"}
+            payload["groups"] = tuple(
+                {
+                    **group,
+                    "items": tuple(
+                        {**item, "control": _node_from_dict(_json.require_object(item.get("control")))}
+                        for item in map(_json.require_object, _json.array(group, "items"))
+                    ),
+                }
+                for group in map(_json.require_object, _json.array(raw, "groups"))
+            )
+            return _json.validate(_overflow_adapter, payload)
         case Thumbnail.KIND | Gallery.KIND:
             return _leaf_node_from_dict(kind, raw)
         case Section.KIND:

@@ -190,7 +190,40 @@ class Row(SceneNode):
 
     KIND: ClassVar[str] = "row"
 
-    items: tuple[Link | PremiumButton | Button | RoutedButton | Extension, ...]
+    items: tuple[RowItem, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class OverflowItem(SceneNode):
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("control",)
+
+    control: Button | RoutedButton | Link
+    description: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class OverflowGroup(SceneNode):
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("items",)
+
+    items: tuple[OverflowItem, ...]
+    label: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class OverflowMenu(SceneNode):
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("groups",)
+
+    KIND: ClassVar[str] = "overflow_menu"
+
+    groups: tuple[OverflowGroup, ...]
+
+    @property
+    def outline(self) -> tuple[tuple[str | None, tuple[tuple[str | None, str | None], ...]], ...]:
+        """The text `V2Limits.overflow_problems` checks."""
+        return tuple(
+            (group.label, tuple((item.control.label, item.description) for item in group.items))
+            for group in self.groups
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -227,7 +260,7 @@ class Section(SceneNode):
     KIND: ClassVar[str] = "section"
 
     texts: tuple[Text, ...]
-    accessory: Thumbnail | Link | PremiumButton | Button | RoutedButton | Extension
+    accessory: Thumbnail | RowItem
 
 
 @dataclass(frozen=True, slots=True)
@@ -271,6 +304,10 @@ class Extension(SceneNode):
     payload: Mapping[str, JsonValue]
 
 
+RowItem = Link | PremiumButton | Button | RoutedButton | OverflowMenu | Extension
+"""What a row holds. A plain union, so it also works with `isinstance`."""
+
+
 type Node = (
     Text
     | Time
@@ -285,6 +322,7 @@ type Node = (
     | EntitySelect
     | RoutedButton
     | PremiumButton
+    | OverflowMenu
     | Thumbnail
     | Gallery
     | Section

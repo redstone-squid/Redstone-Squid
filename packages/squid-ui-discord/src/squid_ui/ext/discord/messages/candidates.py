@@ -98,6 +98,10 @@ class _MessagePlan[BodyT = scene.Body]:
                 case scene.Row(items=children) | scene.Panel(children=children):
                     for child in children:
                         collect(child)
+                case scene.OverflowMenu(groups=groups):
+                    for group in groups:
+                        for item in group.items:
+                            collect(item.control)
                 case scene.Collapsible(items=items):
                     for item in items:
                         for child in item.children:

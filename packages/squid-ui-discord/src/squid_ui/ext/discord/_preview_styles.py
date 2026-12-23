@@ -133,6 +133,16 @@ PREVIEW_CSS = """
     max-height: 40px;
 }
 
+.squid-overflow>summary {
+    list-style: none;
+}
+
+.squid-overflow__group {
+    display: grid;
+    gap: 4px;
+    margin-top: 4px;
+}
+
 .squid-collapsible {
     display: grid;
     gap: 8px;

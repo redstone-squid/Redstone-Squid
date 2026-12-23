@@ -77,7 +77,7 @@ class DiscordPreviewRenderer:
 
     def _node(
         self,
-        node: scene.Node | scene.Link | scene.PremiumButton | scene.Button | scene.RoutedButton,
+        node: scene.Node,
         assets: AssetUrls,
     ) -> h.Node:
         match node:
@@ -103,6 +103,8 @@ class DiscordPreviewRenderer:
                 return controls.button(node)
             case scene.Link():
                 return controls.link(node)
+            case scene.OverflowMenu():
+                return controls.overflow_menu(node)
             case scene.Select() | scene.RoutedSelect() | scene.EntitySelect():
                 return controls.select(node)
             case scene.Thumbnail():

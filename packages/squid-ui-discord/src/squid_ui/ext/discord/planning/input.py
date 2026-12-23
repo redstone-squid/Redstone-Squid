@@ -27,6 +27,7 @@ class DiscordInput(NativeInput):
             case (
                 primitive.Panel()
                 | primitive.Collapsible()
+                | primitive.OverflowMenu()
                 | primitive.Section()
                 | primitive.Thumbnail()
                 | primitive.Sep()
@@ -52,6 +53,13 @@ class DiscordInput(NativeInput):
                             for item in node.items
                         ),
                     )
+                if isinstance(node, primitive.OverflowMenu):
+                    for item in node.items:
+                        if not isinstance(
+                            item.control, primitive.Button | primitive.RoutedButton | primitive.LinkButton
+                        ):
+                            raise UnsupportedSemanticError(type(item.control).__name__)
+                    return node
                 if isinstance(node, primitive.Section):
                     return replace(
                         node,
@@ -64,6 +72,7 @@ class DiscordInput(NativeInput):
                             | primitive.RoutedButton
                             | primitive.LinkButton
                             | primitive.PremiumButton
+                            | primitive.OverflowMenu
                             | primitive.RawItem
                             | primitive.Thumbnail,
                             context.visit(node.accessory),
@@ -115,7 +124,7 @@ class DiscordInput(NativeInput):
                     msg = "Discord native controls on a non-Discord target"
                     raise UnsupportedSemanticError(msg)
                 for item in node.items:
-                    if isinstance(item, primitive.RawItem):
+                    if isinstance(item, primitive.RawItem | primitive.OverflowMenu):
                         context.visit(item)
                         continue
                     if not isinstance(

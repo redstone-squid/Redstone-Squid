@@ -59,6 +59,10 @@ class DiscordSemantics:
                 boundary = (len(value.items),)
             case p.Panel():
                 boundary = (value.accent, value.spoiler)
+            case p.OverflowMenu():
+                boundary = tuple(
+                    (group.label, tuple(item.description for item in group.items)) for group in value.groups
+                )
             case p.Collapsible():
                 boundary = ()
             case p.CollapsibleItem():
@@ -100,12 +104,24 @@ class DiscordSemantics:
         return navigation_candidate(value, occurrence, context)
 
     def namespace(self, value: NativeValue, prefix: str) -> NativeValue:
-        def item(node):
+        def item(node: Any) -> Any:
+            if isinstance(node, p.OverflowMenu):
+                return self.namespace(node, prefix)
             return replace(node, key=f"{prefix}.{node.key}") if isinstance(node, p.Button) else node
 
         match value:
             case p.Row() | p.ControlGroup():
                 return replace(value, items=tuple(item(node) for node in value.items))
+            case p.OverflowMenu():
+                return replace(
+                    value,
+                    groups=tuple(
+                        replace(
+                            group, items=tuple(replace(entry, control=item(entry.control)) for entry in group.items)
+                        )
+                        for group in value.groups
+                    ),
+                )
             case p.Section():
                 return replace(
                     value,

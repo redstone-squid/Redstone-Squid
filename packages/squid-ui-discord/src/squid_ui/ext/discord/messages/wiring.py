@@ -23,6 +23,7 @@ from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.ext.discord.emoji import discord_emoji
 from squid_ui.ext.discord.entities import CONVERSATION_TYPES, default_value, entity_ref
+from squid_ui.ext.discord.native_items import OverflowItem
 from squid_ui.ext.discord.rendering.controls import select_option
 from squid_ui.interactions import ActionBinding, ActionMode
 
@@ -327,7 +328,7 @@ def _disable_controls(view: discord.ui.LayoutView | discord.ui.View) -> None:
     children = view.walk_children() if isinstance(view, discord.ui.LayoutView) else view.children
     for item in children:
         target = item.item if isinstance(item, discord.ui.DynamicItem) else item
-        if isinstance(target, discord.ui.Button) and target.url is not None:
+        if isinstance(target, discord.ui.Button | OverflowItem) and target.url is not None:
             continue
         if isinstance(target, discord.ui.Button | discord.ui.Select) or hasattr(target, "disabled"):
             # Guarded by `hasattr`, which neither checker narrows through.

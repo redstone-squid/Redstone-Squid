@@ -7,7 +7,7 @@ from squid_i18n import tree
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.content.assets import Asset
-from squid_ui.content.text import resolve_text
+from squid_ui.content.text import TextLike, resolve_text
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import DiscordAxis
 from squid_ui.ext.discord.planning.native import CardSlot
@@ -22,6 +22,7 @@ from squid_ui.ext.discord.planning.realizations import (
     GalleryRealization,
     NativeSectionRealization,
     OpaqueRealization,
+    OverflowRealization,
     SeparatorRealization,
     ThumbnailRealization,
 )
@@ -225,6 +226,7 @@ def _primitive_container_offers[RenderTargetT](
     | primitive.Panel[Any]
     | primitive.Collapsible[Any]
     | primitive.CollapsibleItem[Any]
+    | primitive.OverflowMenu[Any]
     | primitive.Card
     | primitive.Content,
 ) -> Offers[RenderTargetT]:
@@ -233,7 +235,14 @@ def _primitive_container_offers[RenderTargetT](
     if isinstance(value, primitive.Card | primitive.Content) and scope.policy.embed_limits is None:
         return ()
     if not scope.policy.native_controls or (
-        isinstance(value, primitive.Section | primitive.Panel | primitive.Collapsible | primitive.CollapsibleItem)
+        isinstance(
+            value,
+            primitive.Section
+            | primitive.Panel
+            | primitive.Collapsible
+            | primitive.CollapsibleItem
+            | primitive.OverflowMenu,
+        )
         and not scope.policy.native_v2
     ):
         return ()
@@ -282,6 +291,16 @@ def _primitive_container_offers[RenderTargetT](
         payload = ActionsRealization()
     elif isinstance(value, primitive.Section):
         payload = NativeSectionRealization()
+    elif isinstance(value, primitive.OverflowMenu):
+
+        def plain(text: TextLike | None) -> str | None:
+            return None if text is None else resolve_text(text, context.localization).plain()
+
+        payload = OverflowRealization(
+            tuple(
+                (plain(group.label), tuple(plain(item.description) for item in group.items)) for group in value.groups
+            )
+        )
     elif isinstance(value, primitive.Collapsible):
         payload = CollapsibleRealization()
     elif isinstance(value, primitive.CollapsibleItem):
@@ -419,6 +438,7 @@ def native_offers[RenderTargetT](value: NativeValue, scope: DiscordOfferScope[Re
             | primitive.Panel()
             | primitive.Collapsible()
             | primitive.CollapsibleItem()
+            | primitive.OverflowMenu()
             | primitive.Card()
             | primitive.Content()
         ):

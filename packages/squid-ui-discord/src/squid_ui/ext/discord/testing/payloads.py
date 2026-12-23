@@ -24,6 +24,9 @@ def _payload_children(node: object) -> Iterator[tuple[str, object]]:
     if node.get("type") == 24:
         for index, item in enumerate(node["items"]):
             yield from ((f"items.{index}.components.{at}", child) for at, child in enumerate(item["components"]))
+    if node.get("type") == 25:
+        for index, group in enumerate(node["groups"]):
+            yield from ((f"groups.{index}.components.{at}", child) for at, child in enumerate(group["components"]))
     for name in ("accessory", "component"):
         if (nested := node.get(name)) is not None:
             yield name, nested
@@ -62,6 +65,11 @@ def _control_problems(components: list[ComponentPayload], limits: ComponentLimit
                     problems.append("interactive button is missing its custom id")
                 if component.get("style") == 5 and (problem := limits.link_problem(component.get("url"))):
                     problems.append(problem)
+                for name, used, cap in limits.button_overflows(component.get("label"), component.get("url")):
+                    problems.append(f"{name} is {used} chars (limit {cap})")
+            case 26:
+                if (component.get("style") == 3) == ("custom_id" in component):
+                    problems.append("overflow item needs either a custom id or a link")
                 for name, used, cap in limits.button_overflows(component.get("label"), component.get("url")):
                     problems.append(f"{name} is {used} chars (limit {cap})")
             case 3 | 5 | 6 | 7 | 8 | 21 | 22:
@@ -129,6 +137,12 @@ def payload_problems(components: list[ComponentPayload], *, limits: V2Limits = L
                     problems.append(f"{len(items)} gallery items (limit {limits.gallery_items})")
                 for item in items:
                     _check_string(problems, item, "description", limits.gallery_item_description, "gallery item")
+            case 25:
+                outline = [
+                    (group.get("label"), [(item.get("label"), item.get("description")) for item in group["components"]])
+                    for group in component["groups"]
+                ]
+                problems.extend(limits.overflow_problems(outline))
             case 24:
                 items = component["items"]
                 if not 1 <= len(items) <= limits.collapsible_items:

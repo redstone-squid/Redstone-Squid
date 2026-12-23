@@ -91,13 +91,7 @@ def validate_scene(
                     raise DrawInvariantError(message)
             case scene.Section(texts=children, accessory=accessory):
                 if not 1 <= len(children) <= limits.section_texts or not isinstance(
-                    accessory,
-                    scene.Thumbnail
-                    | scene.Button
-                    | scene.RoutedButton
-                    | scene.Link
-                    | scene.PremiumButton
-                    | scene.Extension,
+                    accessory, scene.Thumbnail | scene.RowItem
                 ):
                     message = "built thumbnail section violates its structure"
                     raise DrawInvariantError(message)
@@ -114,6 +108,13 @@ def validate_scene(
                     raise DrawInvariantError(message)
             case scene.Separator():
                 pass
+            case scene.OverflowMenu(groups=groups):
+                if problem := next(limits.overflow_problems(node.outline), None):
+                    message = f"built overflow menu violates its structure: {problem}"
+                    raise DrawInvariantError(message)
+                for group in groups:
+                    for item in group.items:
+                        visit(item.control, in_panel=in_panel, slot="row")
             case scene.Collapsible(items=items):
                 if errors := collapsible_violations(node, limits, OccurrenceId(("root",))):
                     message = f"built collapsible violates its structure: {errors[0]}"

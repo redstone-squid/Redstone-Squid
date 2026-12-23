@@ -18,6 +18,13 @@ class NativeSectionRealization(NativeRealization):
 
 
 @dataclass(frozen=True, slots=True)
+class OverflowRealization(NativeRealization):
+    """A menu's own text: each group's label and its items' descriptions. The items' controls are its children."""
+
+    groups: tuple[tuple[str | None, tuple[str | None, ...]], ...]
+
+
+@dataclass(frozen=True, slots=True)
 class CollapsibleRealization(NativeRealization):
     pass
 

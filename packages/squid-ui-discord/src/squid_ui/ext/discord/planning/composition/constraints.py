@@ -95,18 +95,6 @@ def button_violations(
     return tuple(errors)
 
 
-def _routed(node: scene.Node) -> bool:
-    match node:
-        case scene.RoutedButton() | scene.RoutedSelect():
-            return True
-        case scene.Row(items=items):
-            return any(map(_routed, items))
-        case scene.Section(accessory=accessory):
-            return _routed(accessory)
-        case _:
-            return False
-
-
 def collapsible_violations(
     node: scene.Collapsible, limits: V2Limits, occurrence: OccurrenceId
 ) -> tuple[CandidateViolation, ...]:
@@ -127,10 +115,6 @@ def collapsible_violations(
             errors.append(ConstraintViolation(occurrence, "collapsible item needs content"))
         if any(isinstance(child, scene.Panel | scene.Collapsible) for child in item.children):
             errors.append(ConstraintViolation(occurrence, "collapsible item cannot hold a panel or collapsible"))
-        if any(map(_routed, item.children)):
-            errors.append(
-                ConstraintViolation(occurrence, "discord.py cannot dispatch routed controls in a collapsible")
-            )
     return tuple(errors)
 
 

@@ -430,6 +430,10 @@ class Router[BotT: discord.Client]:
             acknowledgement_timeout=self.acknowledgement_timeout,
         )
 
+    def owns(self, custom_id: str, *, component: RouteComponent = RouteComponent.BUTTON) -> bool:
+        """Whether this router would handle ``custom_id``, including retired IDs in its namespace."""
+        return self.resolve(custom_id, component=component) is not None or self._in_namespace(custom_id)
+
     def _in_namespace(self, custom_id: str) -> bool:
         """Whether ``custom_id`` belongs to this router's reserved namespace."""
         return self.namespace is not None and custom_id.startswith(f"{self.namespace}:")

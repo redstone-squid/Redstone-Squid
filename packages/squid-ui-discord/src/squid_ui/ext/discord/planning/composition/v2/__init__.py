@@ -26,6 +26,7 @@ from squid_ui.ext.discord.planning.realizations import (
     CollapsibleRealization,
     FileRealization,
     NativeSectionRealization,
+    OverflowRealization,
     PremiumRealization,
     SeparatorRealization,
     ThumbnailRealization,
@@ -229,6 +230,7 @@ class V2CompositionRules[RenderTargetT]:
                     | primitive.RoutedButton
                     | primitive.LinkButton
                     | primitive.PremiumButton
+                    | primitive.OverflowMenu
                     | primitive.Thumbnail,
                 )
                 return replace(
@@ -244,6 +246,7 @@ class V2CompositionRules[RenderTargetT]:
                 | ImageRealization()
                 | DownloadRealization()
                 | CollapsibleRealization()
+                | OverflowRealization()
             ):
                 count = 1
             case SelectRealization() | EntityRealization():
@@ -265,7 +268,8 @@ class V2CompositionRules[RenderTargetT]:
                             | primitive.Button
                             | primitive.RoutedButton
                             | primitive.LinkButton
-                            | primitive.PremiumButton,
+                            | primitive.PremiumButton
+                            | primitive.OverflowMenu,
                         )
                         for child in offer.children
                     )

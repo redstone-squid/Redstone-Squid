@@ -5,7 +5,7 @@ from typing import Any, overload
 
 import discord
 from squid_ui.content.text import NEUTRAL, Localization
-from squid_ui.ext.discord.native_items import Collapsible
+from squid_ui.ext.discord.native_items import Collapsible, OverflowItem, OverflowMenu
 from squid_ui.selectors import Match, Query, Selector, TreeIndex, parse
 from squid_ui.selectors import index_tree as capture_index
 from squid_ui.selectors import query as query_tree
@@ -17,7 +17,11 @@ _DISCORD_TYPES: dict[str, type] = {
     and issubclass(value, discord.ui.Item | discord.ui.View | discord.ui.LayoutView | discord.ui.Modal)
 }
 _DISCORD_TYPES.update(
-    Collapsible=Collapsible, SelectOption=discord.SelectOption, MediaGalleryItem=discord.MediaGalleryItem
+    Collapsible=Collapsible,
+    OverflowMenu=OverflowMenu,
+    OverflowItem=OverflowItem,
+    SelectOption=discord.SelectOption,
+    MediaGalleryItem=discord.MediaGalleryItem,
 )
 
 
@@ -29,7 +33,8 @@ def _children(node: object) -> Iterator[tuple[str, object]]:
         | discord.ui.Modal
         | discord.ui.ActionRow
         | discord.ui.Container
-        | Collapsible,
+        | Collapsible
+        | OverflowMenu,
     ):
         yield from ((f"children.{index}", child) for index, child in enumerate(node.children))
     elif isinstance(node, discord.ui.Section):
