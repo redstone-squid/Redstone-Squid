@@ -1,5 +1,7 @@
 """Atomic build, artifact-reference, receipt, and database-event submission writes."""
 
+import logging
+from collections.abc import Sequence
 from typing import Protocol
 from uuid import UUID
 
@@ -7,6 +9,7 @@ from whenever import Instant
 
 from squid.core.actors import Actor, UserActor
 from squid.core.builds.application.ports import BuildUnitOfWork
+from squid.core.builds.domain.models import SchematicDuplicateInfo
 from squid.core.builds.models import Build
 from squid.core.errors import InvalidStateError
 from squid.core.permissions.errors import PermissionDeniedError
@@ -23,11 +26,19 @@ from squid.core.submissions.domain import (
 from squid.core.submissions.errors import DraftAccessDeniedError
 from squid.core.unit_of_work import UnitOfWorkFactory
 
+logger = logging.getLogger(__name__)
+
 
 class SubmissionBuildPreparer(Protocol):
     """Resolve application-owned build facts before acquiring persistence locks."""
 
     async def prepare(self, submission: NormalizedSubmission) -> Build | BuildSubmissionRejected: ...
+
+
+class SubmissionDuplicates(Protocol):
+    """Find existing builds that resemble a draft's schematics."""
+
+    async def duplicates(self, draft_id: UUID) -> Sequence[SchematicDuplicateInfo]: ...
 
 
 class BuildSubmissionExecutor:
@@ -36,9 +47,10 @@ class BuildSubmissionExecutor:
     The receipt links a finalization attempt to its created build. Saving both
     together lets a retry discover the result without creating another build.
 
-    Prepare the candidate before locking the draft, keeping slow preparation
-    outside the write transaction. Under the lock, recheck permission, claim
-    ownership, draft revision, and attached media before saving.
+    Prepare the candidate and look for duplicate schematics before locking the
+    draft, keeping slow work outside the write transaction. Under the lock,
+    recheck permission, claim ownership, draft revision, and attached media
+    before saving.
     """
 
     def __init__(
@@ -46,6 +58,7 @@ class BuildSubmissionExecutor:
         preparation: SubmissionBuildPreparer,
         drafts: SubmissionDraftService | None = None,
         *,
+        schematics: SubmissionDuplicates | None = None,
         uow_factory: UnitOfWorkFactory[SubmissionCommitUnitOfWork],
         actor: Actor,
     ) -> None:
@@ -53,6 +66,7 @@ class BuildSubmissionExecutor:
         self._uow_factory = uow_factory
         self._preparation = preparation
         self._drafts = drafts
+        self._schematics = schematics
 
     async def execute(
         self, job: ClaimedFinalizationJob, *, now: Instant
@@ -78,6 +92,15 @@ class BuildSubmissionExecutor:
         ):
             message = "Prepared build does not match its submission origin."
             raise InvalidStateError(message)
+        # A retry can find the build already saved, with its evidence.
+        is_new = candidate.id is None  # pyright: ignore[reportUnnecessaryComparison]
+        if is_new and self._schematics is not None:
+            try:
+                if duplicates := await self._schematics.duplicates(job.draft_id):
+                    candidate.extra_info["schematic_duplicates"] = list(duplicates)
+            except Exception:
+                # Reviewers lose a warning; the submitter should not lose the submission.
+                logger.exception("Could not check draft %s for duplicate schematics", job.draft_id)
         async with (
             self._uow_factory() as uow,
             uow.builds.editing(

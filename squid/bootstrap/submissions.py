@@ -172,6 +172,7 @@ class SubmissionServices:
             BuildSubmissionExecutor(
                 SubmissionBuildPreparation(self.builds, self.tags, self.versions),
                 drafts=self.drafts,
+                schematics=self.draft_schematics,
                 uow_factory=self.uow_factory,
                 actor=self.context.effective,
             ),

@@ -20,6 +20,7 @@ from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.builds.form import CheckedInFormManifestRegistry
 from squid.core.permissions.application import PermissionService
 from squid.core.schematics.application import IngestedSchematic, IngestRequest
+from squid.core.schematics.application.duplicates import DuplicateCandidate
 from squid.core.schematics.application.jobs import SchematicJobService
 from squid.core.schematics.application.storage import SchematicStorageService
 from squid.core.schematics.errors import InvalidSchematicError
@@ -173,6 +174,11 @@ async def test_original_upload_reaches_build_and_preview_queue(
         assert (await session.scalars(select(SchematicRenderQueueItem.build_id))).all() == [attachment.build_id]
     # Replayed claims cannot create duplicate attachments or receipts.
     assert await executor.execute(claim, now=now) is None
+    # The same file is now recognized as a duplicate of the build it created.
+    worker = uploads(actor=WorkerActor(worker_name="test-worker"))
+    assert [(match["build_id"], match["tier"]) for match in await worker.duplicates(draft.snapshot.id)] == [
+        (attachment.build_id, "identical")
+    ]
 
 
 class ControlledIngestor:
@@ -188,6 +194,11 @@ class ControlledIngestor:
             raise self.failure
         digest = hashlib.sha256(request.data).hexdigest()
         return IngestedSchematic(digest, make_analysis(sha256=digest))
+
+    async def find_duplicates(
+        self, ingested: IngestedSchematic, *, exclude_build_id: int | None = None
+    ) -> list[DuplicateCandidate]:
+        return []
 
 
 @pytest.mark.parametrize("invalid", [False, True])

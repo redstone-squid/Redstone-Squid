@@ -627,9 +627,6 @@ def _log_fields(stored: StoredSchematic, operation: str) -> dict[str, str | int]
     }
 
 
-_DUPLICATE_TIER_ORDER: dict[DuplicateTier, int] = {"identical": 0, "structural-match": 1, "near": 2}
-
-
 def _duplicate_candidate(
     stored: StoredSchematic,
     *,
@@ -648,22 +645,12 @@ def _duplicate_candidate(
 
 def _retain_better(found: dict[int, DuplicateCandidate], candidate: DuplicateCandidate) -> None:
     existing = found.get(candidate.build_id)
-    if existing is None or (_DUPLICATE_TIER_ORDER[candidate.tier], candidate.footprint_distance) < (
-        _DUPLICATE_TIER_ORDER[existing.tier],
-        existing.footprint_distance,
-    ):
+    if existing is None or candidate.rank < existing.rank:
         found[candidate.build_id] = candidate
 
 
 def _rank_duplicates(candidates: Iterable[DuplicateCandidate], limit: int) -> list[DuplicateCandidate]:
-    return sorted(
-        candidates,
-        key=lambda candidate: (
-            _DUPLICATE_TIER_ORDER[candidate.tier],
-            candidate.footprint_distance,
-            candidate.build_id,
-        ),
-    )[:limit]
+    return sorted(candidates, key=lambda candidate: (candidate.rank, candidate.build_id))[:limit]
 
 
 def _metric_distance(current: SchematicAnalysis, stored: StoredSchematic) -> float:

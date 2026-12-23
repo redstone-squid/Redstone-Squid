@@ -7,6 +7,7 @@ persisted analysis and the original content-addressed file.
 
 import hashlib
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID, uuid4
@@ -15,8 +16,11 @@ import anyio
 
 from squid.core.actors import Actor, WorkerActor
 from squid.core.artifacts import ArtifactStore
+from squid.core.builds.application.ports import BuildUnitOfWork
+from squid.core.builds.domain.models import SchematicDuplicateInfo, SchematicDuplicateSource
 from squid.core.errors import DataIntegrityError, InvalidStateError, NotFoundError, ValidationError
 from squid.core.schematics.application import IngestedSchematic, IngestRequest
+from squid.core.schematics.application.duplicates import DuplicateCandidate
 from squid.core.schematics.domain.components import ComponentEvidence
 from squid.core.schematics.domain.models import SCHEMATIC_FILE_SCHEMA_MAX_BYTES, SchematicAnalysis, SchematicMetrics
 from squid.core.schematics.errors import InvalidSchematicError, SchematicTooLargeError, SchematicWorkerCrashedError
@@ -36,6 +40,9 @@ from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.unit_of_work import UnitOfWorkFactory
 
 logger = logging.getLogger(__name__)
+
+# Finalization waits for this check, and its claim lasts five minutes.
+_DUPLICATE_CHECK_SECONDS = 60
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,7 +82,13 @@ class DraftEvidence:
 
 
 class DraftSchematicIngestor(Protocol):
+    """Analyze supplied files and compare them with the schematics of existing builds."""
+
     async def ingest(self, request: IngestRequest) -> IngestedSchematic: ...
+
+    async def find_duplicates(
+        self, ingested: IngestedSchematic, *, exclude_build_id: int | None = None
+    ) -> list[DuplicateCandidate]: ...
 
 
 class DraftSchematicRepository(Protocol):
@@ -219,6 +232,62 @@ class DraftSchematicService:
                 return DraftEvidence.assess(draft, analysis.metrics, matches)
             return DraftEvidence.assess(draft, None, ())
 
+    async def duplicates(self, draft_id: UUID) -> Sequence[SchematicDuplicateInfo]:
+        """Find builds whose schematics resemble the draft's files, closest first.
+
+        The result can name unpublished builds, so only workers may ask. Files not checked
+        within the time limit are left out, as is the build this draft iterates on.
+        """
+        self._actor.require_worker()
+        if self._ingestor is None:
+            return []
+        async with self._uow_factory() as uow:
+            draft = await uow.submission_drafts.get(draft_id)
+            files = [
+                (source, IngestedSchematic(source.sha256, analysis))
+                for source in await uow.draft_schematics.list(draft_id)
+                if source.sha256 is not None
+                and (analysis := await uow.draft_schematics.analysis_for_draft(draft_id, source.id)) is not None
+            ]
+        predecessor_id = draft.predecessor_id if draft is not None else None
+
+        matches: list[tuple[DraftSchematic, DuplicateCandidate]] = []
+        with anyio.move_on_after(_DUPLICATE_CHECK_SECONDS) as budget:
+            for source, ingested in files:
+                found = await self._ingestor.find_duplicates(ingested, exclude_build_id=predecessor_id)
+                matches.extend((source, candidate) for candidate in found)
+        if budget.cancelled_caught:
+            logger.warning("Ran out of time checking draft %s for duplicate schematics", draft_id)
+        if not matches:
+            return []
+
+        async with self._uow_factory() as uow:
+            builds = await uow.builds.get_many(list({candidate.build_id for _, candidate in matches}))
+            titles = {
+                build.id: build.catalogue_name.distinct(build.display_name) or build.catalogue_name.inline
+                for build in builds
+            }
+        matches.sort(key=lambda match: (match[1].rank, match[1].build_id))
+        sources: dict[int, list[SchematicDuplicateSource]] = {}
+        evidence: list[SchematicDuplicateInfo] = []
+        for source, candidate in matches:
+            build_id = candidate.build_id
+            if build_id not in titles:
+                continue  # Deleted since the comparison.
+            if build_id not in sources:
+                sources[build_id] = []
+                evidence.append(
+                    {
+                        "build_id": build_id,
+                        "title": titles[build_id],
+                        "tier": candidate.tier,
+                        "footprint_distance": candidate.footprint_distance,
+                        "source_attachments": sources[build_id],
+                    }
+                )
+            sources[build_id].append({"attachment_id": str(source.id), "filename": source.filename})
+        return evidence
+
     async def suggestions(
         self, draft_id: UUID, upload_id: UUID, *, empty_only: bool = False
     ) -> SchematicSubmissionSuggestions:
@@ -332,6 +401,6 @@ class DraftSchematicService:
             return await uow.draft_schematics.read_for_draft(draft_id)
 
 
-class DraftSchematicUnitOfWork(DraftUnitOfWork, Protocol):
+class DraftSchematicUnitOfWork(BuildUnitOfWork, DraftUnitOfWork, Protocol):
     @property
     def draft_schematics(self) -> DraftSchematicRepository: ...

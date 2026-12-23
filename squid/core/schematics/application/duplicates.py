@@ -5,6 +5,8 @@ from typing import Literal
 
 type DuplicateTier = Literal["identical", "structural-match", "near"]
 
+_TIER_ORDER: dict[DuplicateTier, int] = {"identical": 0, "structural-match": 1, "near": 2}
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class DuplicateDetectionPolicy:
@@ -24,3 +26,8 @@ class DuplicateCandidate:
     tier: DuplicateTier
     footprint_distance: float
     detail: str | None = None
+
+    @property
+    def rank(self) -> tuple[int, float]:
+        """Sorts the closest resemblance first."""
+        return _TIER_ORDER[self.tier], self.footprint_distance
