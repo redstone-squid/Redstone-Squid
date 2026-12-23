@@ -1,7 +1,11 @@
 """Open the catalogue or mixed search results for a user-selected search target."""
 
+from collections.abc import Mapping
 from enum import StrEnum
 from functools import partial
+from typing import Any
+
+import discord
 
 from squid.bot.catalogue import CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.browse import BuildBrowseScreen
@@ -31,6 +35,12 @@ _SEARCH_TARGETS: dict[SearchTarget, tuple[SearchScope, str | None]] = {
     SearchTarget.restrictions: (SearchScope.METADATA, "kind:restriction"),
     SearchTarget.everything: (SearchScope.ALL, None),
 }
+
+
+def search_scope(interaction: discord.Interaction[Any]) -> Mapping[str, str]:
+    """Limit autocomplete to the scope already chosen in `/search`, if any."""
+    target = getattr(interaction.namespace, "scope", None)
+    return {} if target not in SearchTarget else {"scope": _SEARCH_TARGETS[SearchTarget(target)][0]}
 
 
 def _targeted(target: SearchTarget, query: str) -> tuple[SearchScope, str]:

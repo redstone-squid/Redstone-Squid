@@ -17,7 +17,7 @@ from squid.bot.catalogue.build_records import BuildRecordsScreen, HistoryScreen
 from squid.bot.catalogue.discovery import similar_builds
 from squid.bot.catalogue.library import LibraryScreen, SaveBuildScreen
 from squid.bot.catalogue.report_inbox import ReportInboxScreen
-from squid.bot.catalogue.search.entry import SearchTarget, open_search
+from squid.bot.catalogue.search.entry import SearchTarget, open_search, search_scope
 from squid.bot.catalogue.search.results import SearchScreen
 from squid.bot.i18n import to_locale_str
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
@@ -38,7 +38,7 @@ from squid.bot.submission.ui.source_preview import preview_build_source
 from squid.bot.utils.autocomplete import suggests
 from squid.core.builds.domain import DoorOrientationLiteral
 from squid.core.builds.domain.models import BuildCategoryLiteral
-from squid.core.search.domain import SearchMode
+from squid.core.search.domain import SearchMode, SearchScope
 from squid_i18n import md_tr, tr
 from squid_ui.ext.discord import Choice, Cog, CommandResult, Option, Request
 
@@ -116,7 +116,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             "sort": Option(
                 name=tr(t"command-search-sort-name = sort"),
                 description=tr(t"build-search-sort-help = Order results by a field, ascending or descending."),
-                autocomplete=suggests("search_sorts"),
+                autocomplete=suggests("search_sorts", context=search_scope),
             ),
             "mode": Option(
                 name=tr(t"command-search-mode-name = mode"),
@@ -131,7 +131,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             "query": Option(
                 name=tr(t"command-search-query-name = query"),
                 description=md_tr(t"build-search-query-help = Search text and filters, e.g. `width:5`."),
-                autocomplete=suggests("search_query"),
+                autocomplete=suggests("search_query", context=search_scope),
             ),
         },
     )
@@ -176,7 +176,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             "query": Option(
                 name=tr(t"command-search-query-name = query"),
                 description=tr(t"command-random-query = Limit the draw with search filters"),
-                autocomplete=suggests("search_query"),
+                autocomplete=suggests("search_query", context=lambda _: {"scope": SearchScope.BUILDS}),
             )
         },
         defer="private",
@@ -255,7 +255,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 description=tr(
                     t"record-search-query-help = Name, keywords, or filters, e.g. kind:door criterion:smallest."
                 ),
-                autocomplete=suggests("search_query"),
+                autocomplete=suggests("search_query", context=lambda _: {"scope": SearchScope.RECORDS}),
             )
         },
     )
@@ -275,7 +275,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             "query": Option(
                 name=tr(t"command-records-query-name = query"),
                 description=tr(t"command-fastest-query-help = Search text or filters, e.g. observerless 3x3."),
-                autocomplete=suggests("search_query"),
+                autocomplete=suggests("search_query", context=lambda _: {"scope": SearchScope.RECORDS}),
             ),
         },
     )
@@ -292,7 +292,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             "query": Option(
                 name=tr(t"command-records-query-name = query"),
                 description=tr(t"command-smallest-query-help = Search text or filters, e.g. observerless 3x3."),
-                autocomplete=suggests("search_query"),
+                autocomplete=suggests("search_query", context=lambda _: {"scope": SearchScope.RECORDS}),
             ),
         },
     )
