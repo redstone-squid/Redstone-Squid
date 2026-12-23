@@ -56,7 +56,7 @@ class SchematicRenderJobService:
         self._uow_factory = uow_factory
         self._max_attempts = max_attempts
 
-    async def claim(self, *, limit: int = 8) -> Sequence[ClaimedRenderJob]:
+    async def claim(self, *, limit: int) -> Sequence[ClaimedRenderJob]:
         """Commit and return up to limit leases for preview publication."""
         self._actor.require_worker()
         async with self._uow_factory() as uow:
