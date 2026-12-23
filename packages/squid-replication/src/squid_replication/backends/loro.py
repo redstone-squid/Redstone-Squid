@@ -1169,6 +1169,11 @@ class _UndoIndex:
         self.doc = doc
         self._maps: dict[str, dict[str, LoroValue]] = {}
         self._lists: dict[str, dict[str, str]] = {}
+        # Targets whose newest write in this action has been checked. The action's
+        # earlier writes to them were superseded by itself, not by someone else.
+        self._owned: set[tuple[str, str]] = set()
+        # Moving an item claims it without writing its value, so values are checked separately.
+        self._owned_values: set[tuple[str, str]] = set()
         self._trees: dict[str, dict[str, TreeID]] = {}
 
     def entries(self, root: str) -> dict[str, LoroValue]:
@@ -1193,14 +1198,15 @@ class _UndoIndex:
         *,
         present: bool,
     ) -> ConflictDetail | None:
+        """Check that this action made the last write to each item, visiting its newest operation first."""
         path = operation.path
         kind = operation.kind.partition("_")[0]
         authority = self.entries(_authority_root(kind, path))
+        root = _root_name(kind, path)
         visible: Mapping[str, object]
         if kind == "tree":
             visible = self.tree_nodes(path)
         else:
-            root = _root_name(kind, path)
             if root not in self._lists:
                 container = self.doc.get_list(root) if kind == "list" else self.doc.get_movable_list(root)
                 values = container.get_deep_value()
@@ -1216,10 +1222,40 @@ class _UndoIndex:
             visible = self._lists[root]
         check_value = present and kind == "movable" and operation.kind not in {"movable_move", "movable_move_between"}
         for item_id in item_ids:
+            target = root, item_id
             actual = _authority_of(authority, item_id)
-            exists = visible.get(item_id) == operation.identity if check_value else item_id in visible
-            if actual != operation.identity or exists != present:
+            lost = target not in self._owned and (actual != operation.identity or (item_id in visible) != present)
+            if check_value and target not in self._owned_values:
+                lost = lost or visible.get(item_id) != operation.identity
+            if lost:
                 return ConflictDetail(f"replicated:{path}:{item_id}", _lineage(operation.identity), _lineage(actual))
+            self._owned.add(target)
+            if check_value or not present:
+                self._owned_values.add(target)
+        return None
+
+    def own_deleted(self, operation: LoroOperation) -> None:
+        """Skip checks on what this action did inside a subtree before deleting it. Restoring brings it all back."""
+        root = _root_name("tree", operation.path)
+        pending = [operation.data["subtree"]]
+        while pending:
+            node = pending.pop()
+            self._owned.add((root, node["node_id"]))
+            self._owned.update((root, f"{node['node_id']}:{key}") for key in node["metadata"])
+            pending.extend(node["children"])
+
+    def register_conflict(
+        self, operation: LoroOperation, root: str, value: LoroValue, label: str
+    ) -> ConflictDetail | None:
+        """Check that this action made the last write to a map key or tree metadata key."""
+        target = root, label
+        current = _decode_register(value)
+        actual = None if current is None else current[0]
+        if target not in self._owned and actual != operation.identity:
+            return ConflictDetail(
+                f"replicated:{operation.path}:{label}", _lineage(operation.identity), _lineage(actual)
+            )
+        self._owned.add(target)
         return None
 
 
@@ -1578,14 +1614,10 @@ class LoroEngine:
                     )
                 )
             elif operation.kind in {"map_set", "map_delete", "map_restore"}:
-                current = _decode_register(index.entries(_root_name("map", operation.path)).get(data["key"]))
-                actual = None if current is None else current[0]
-                if actual != operation.identity:
-                    return ConflictDetail(
-                        f"replicated:{operation.path}:{data['key']}",
-                        _lineage(operation.identity),
-                        _lineage(actual),
-                    )
+                root = _root_name("map", operation.path)
+                conflict = index.register_conflict(operation, root, index.entries(root).get(data["key"]), data["key"])
+                if conflict is not None:
+                    return conflict
                 inverse.append(
                     LoroOperation.create(
                         "map_restore",
@@ -1614,20 +1646,16 @@ class LoroEngine:
                     )
                 )
             elif operation.kind in {"tree_metadata", "tree_metadata_restore"}:
-                tree = self.doc.get_tree(_root_name("tree", operation.path))
+                root = _root_name("tree", operation.path)
                 target = index.tree_nodes(operation.path).get(data["node_id"])
                 current = (
                     None
                     if target is None
-                    else _decode_register(_map_contents(tree.get_meta(target).get_value()).get(data["key"]))
+                    else _map_contents(self.doc.get_tree(root).get_meta(target).get_value()).get(data["key"])
                 )
-                actual = None if current is None else current[0]
-                if actual != operation.identity:
-                    return ConflictDetail(
-                        f"replicated:{operation.path}:{data['node_id']}:{data['key']}",
-                        _lineage(operation.identity),
-                        _lineage(actual),
-                    )
+                conflict = index.register_conflict(operation, root, current, f"{data['node_id']}:{data['key']}")
+                if conflict is not None:
+                    return conflict
                 inverse.append(
                     LoroOperation.create(
                         "tree_metadata_restore",
@@ -1642,6 +1670,7 @@ class LoroEngine:
                 conflict = index.conflict(operation, [data["node_id"]], present=False)
                 if conflict is not None:
                     return conflict
+                index.own_deleted(operation)
                 inverse.append(
                     LoroOperation.create(
                         "tree_restore",
@@ -1708,10 +1737,16 @@ class LoroEngine:
                 previous = original.get_tree(root)
                 current = self.doc.get_tree(root)
                 target = index.tree_nodes(path).get(node_id)
-                if target is None or not previous.contains(target) or previous.is_node_deleted(target):
-                    return conflict
-                # Siblings outside the subtree may have changed its position.
-                if _tree_subtree(previous, target, 0) != _tree_subtree(current, target, 0):
+                if target is None:
+                    # This action also deleted the node, so an earlier inverse must have restored it.
+                    if _tree_lookup(preview.doc.get_tree(root), node_id) is None:
+                        return conflict
+                elif (
+                    not previous.contains(target)
+                    or previous.is_node_deleted(target)
+                    # Siblings outside the subtree may have changed its position.
+                    or _tree_subtree(previous, target, 0) != _tree_subtree(current, target, 0)
+                ):
                     return conflict
             # A restore or move can depend on a parent restored by an earlier
             # inverse. Resolve those references in order on a disposable branch.
