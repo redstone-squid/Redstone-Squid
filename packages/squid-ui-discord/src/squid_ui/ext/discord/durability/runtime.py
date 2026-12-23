@@ -103,6 +103,8 @@ class _ActiveSession:
     session: DurableSession
     token: ClaimToken
     expires_at: float | None
+    lease_until: float
+    """Monotonic time at which the claim lapses unless it is renewed."""
     roots: dict[MessageRoot, _DurableRoot]
     health: DurabilityHealth = DurabilityHealth.HEALTHY
     # Capture and save together, so a slower writer cannot land its older snapshot after a
@@ -559,7 +561,7 @@ class DurableSessionRuntime:
         expires_at: float | None,
         roots: dict[MessageRoot, _DurableRoot],
     ) -> _ActiveSession:
-        active = _ActiveSession(session, token, expires_at, roots)
+        active = _ActiveSession(session, token, expires_at, time.monotonic() + self.lease_seconds, roots)
         self._active[token.key] = active
         self._by_session[session] = active
         session._durable_runtime = self
@@ -601,11 +603,15 @@ class DurableSessionRuntime:
                 if active.expires_at is not None and active.expires_at <= self.clock():
                     await active.session.finish()
                     continue
+                started = time.monotonic()
                 try:
                     renewed = await self.store.renew(active.token, self.lease_seconds)
                 except Exception:
                     logger.exception("could not renew durable session claim %s", record_id)
-                    renewed = False
+                    # The store never answered, so the claim holds until its lease runs out.
+                    renewed = time.monotonic() < active.lease_until
+                else:
+                    active.lease_until = started + self.lease_seconds
                 if not renewed:
                     await self._lose_claim(active)
             for record_id in tuple(sorted(self._dirty)):
