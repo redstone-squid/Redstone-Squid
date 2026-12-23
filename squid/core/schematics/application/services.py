@@ -44,7 +44,6 @@ from squid.core.schematics.domain.doors.detection import MAX_WORLD_VOLUME, DoorD
 from squid.core.schematics.domain.formats import inflated_size_at_most, sniff_schematic_format
 from squid.core.schematics.domain.models import (
     AnalyzerCapabilities,
-    AutostackLattice,
     FingerprintPreset,
     SchematicAnalysis,
     SchematicComparison,
@@ -539,6 +538,7 @@ class SchematicService:
         is_uploader = actor.linked_account_id is not None and actor.linked_account_id == stored.uploaded_by_account_id
         if not stored.publication.is_public_downloadable and not is_uploader and not isinstance(actor, WorkerActor):
             await self._permissions.require(actor, BUILD_SCHEMATIC_DOWNLOAD_PRIVATE)
+        self._refuse_poisoned(stored.file_sha256)
         data = await self._store.get_file(stored.file_sha256)
         if data is None:
             msg = "The stored schematic file is missing."
@@ -557,15 +557,8 @@ class SchematicService:
                     end_user_action="Pick a Java version the bot knows, or give a data version directly.",
                 )
 
-        return await self._analyzer.convert(data, target=request.target_format, data_version=data_version)
-
-    async def detect_lattice(self, build_id: int) -> AutostackLattice | None:
-        """Return stored lattice evidence for the featured schematic without reanalyzing it."""
-        self._require_available()
-        stored = await self._store.get_featured(build_id)
-        if stored is None:
-            raise SchematicNotFoundError(context={"build_id": build_id}, public_context={"build_id": build_id})
-        return stored.analysis.lattice
+        with self._quarantining(stored.file_sha256, operation="convert", stored=stored):
+            return await self._analyzer.convert(data, target=request.target_format, data_version=data_version)
 
     async def measure_timing(
         self, build_id: int, *, input_position: Vector3 | None = None, max_ticks: int = 200
