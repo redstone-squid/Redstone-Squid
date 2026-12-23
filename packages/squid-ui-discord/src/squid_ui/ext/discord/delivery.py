@@ -680,7 +680,9 @@ def edit_to(
                 detail = "the bot no longer has authority to edit this message"
                 raise StaleHandleError(detail) from error
             raise
-        return DeliveryResult(edited, handle_for(edited, mode=payload.mode))
+        # A channel message beside an ephemeral one would expose it.
+        beside = None if _message_ephemeral(edited) else send_to(edited.channel, allowed_mentions=allowed_mentions)
+        return DeliveryResult(edited, handle_for(edited, mode=payload.mode), follow_up=beside)
 
     return send
 

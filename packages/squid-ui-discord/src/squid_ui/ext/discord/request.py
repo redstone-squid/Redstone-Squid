@@ -367,7 +367,11 @@ class Request(Generic[OwnerT, ClientT]):
                 mention_author=False,
                 **payload._send_fields(),
             )
-            return DeliveryResult(delivered, handle_for(delivered, mode=payload.mode))
+            return DeliveryResult(
+                delivered,
+                handle_for(delivered, mode=payload.mode),
+                follow_up=send_to(message.channel, allowed_mentions=allowed_mentions),
+            )
 
         return reply
 
