@@ -24,6 +24,7 @@ import { errorMessage } from "@/api-client/mutation";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
+import { PostedForm } from "@/server/posted-form";
 import { requireSession, writeHeaders } from "@/server/session";
 
 // The submitter and reviewers read the submission here. An edit shows what it changes. A new
@@ -50,19 +51,15 @@ const refused = (caught: unknown): string => {
 if (Astro.request.method === "POST") {
   const writes = writeHeaders(Astro);
   if (!writes) throw new ApiError(403);
-  const form = await Astro.request.formData();
-  const text = (name: string) => {
-    const value = form.get(name);
-    return typeof value === "string" ? value : "";
-  };
-  const decision = form.get("decision");
+  const form = await PostedForm.read(Astro.request);
+  const decision = form.data.get("decision");
   const back = submissionRoute({ id: row.id }).href();
   if (decision === "approve" || decision === "reject" || decision === "request_changes") {
-    const reasons = form.getAll("reasons").filter((code) => typeof code === "string");
+    const reasons = form.data.getAll("reasons").filter((code) => typeof code === "string");
     const fields = Object.fromEntries(
       reasons.map((code) => [
         code,
-        form.getAll(`fields.${code}`).filter((field) => typeof field === "string"),
+        form.data.getAll(`fields.${code}`).filter((field) => typeof field === "string"),
       ]),
     );
     try {
@@ -73,11 +70,11 @@ if (Astro.request.method === "POST") {
           path: { submission_id: row.id },
           body: {
             decision,
-            revision: Number(form.get("revision")),
+            revision: Number(form.text("revision")),
             reasons: reasons.map((code) =>
               fields[code]?.length ? { code, fields: fields[code] } : { code },
             ),
-            message: text("message").trim() || null,
+            message: form.optional("message"),
           },
         }),
       );
@@ -88,12 +85,12 @@ if (Astro.request.method === "POST") {
         decision,
         reasons,
         fields,
-        text: text("message"),
+        text: form.text("message"),
       };
     }
-  } else if (text("action") === "converse") {
-    const kind = text("kind") === "note" ? "note" : "message";
-    const signed = text("signed") === "true";
+  } else if (form.text("action") === "converse") {
+    const kind = form.text("kind") === "note" ? "note" : "message";
+    const signed = form.text("signed") === "true";
     try {
       await load(
         submissionsConverse({
@@ -102,19 +99,19 @@ if (Astro.request.method === "POST") {
           path: { submission_id: row.id },
           body: {
             kind,
-            body: text("body"),
+            body: form.text("body"),
             signed_as_staff: kind === "message" && signed,
           },
         }),
       );
       return Astro.redirect(back, 303);
     } catch (caught) {
-      failure.conversation = { message: refused(caught), kind, signed, text: text("body") };
+      failure.conversation = { message: refused(caught), kind, signed, text: form.text("body") };
     }
   } else {
-    if (!votePath || Number(form.get("vote_session_id")) !== detail.vote_session_id)
+    if (!votePath || Number(form.text("vote_session_id")) !== detail.vote_session_id)
       throw new ApiError(409);
-    const option = form.get("option");
+    const option = form.data.get("option");
     if (typeof option !== "string") throw new ApiError(400);
     if (option)
       await load(
