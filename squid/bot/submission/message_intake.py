@@ -48,7 +48,7 @@ class BuildMessageIntake[BotT: squid.bot.app.RedstoneSquid]:
         """Check the shared author/channel eligibility rule for ingestion and recalculation."""
         if message.author.bot or not isinstance(message.channel, discord.TextChannel):
             return False
-        settings = await self.bot.current_application().settings.get_runtime()
+        settings = await self.bot.recent_runtime_settings()
         return message.channel.id in settings.build_log_channel_ids
 
     async def infer_build_from_message(self, message: discord.Message) -> None:

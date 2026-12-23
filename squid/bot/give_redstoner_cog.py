@@ -209,7 +209,7 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         """Give the redstoner role to a user based on a Starboard message."""
         if message.guild is None or message.guild.id != self.bot.owner_server_id:
             return
-        community = await self.bot.current_application().settings.get_runtime()
+        community = await self.bot.recent_runtime_settings()
         if not community.redstoner_enabled:
             return
         service = RedstonerService(

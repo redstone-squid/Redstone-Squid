@@ -27,7 +27,7 @@ class VersionTracker[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="Version
             return
         if message.author == self.bot.user:
             return
-        settings = await self.bot.current_application().settings.get_runtime()
+        settings = await self.bot.recent_runtime_settings()
         if message.channel.id != settings.version_tracker_channel_id:
             return
         try:

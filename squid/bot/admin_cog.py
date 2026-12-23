@@ -307,6 +307,7 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             )
         except (json.JSONDecodeError, ValidationError) as exc:
             return text_node(tr(t"runtime-settings-invalid = Invalid setting: {exc!s}"))
+        self.bot.runtime_settings_cache.invalidate()
         assert result.receipt is not None
         saved = json.dumps(result.receipt.after.unpack()[setting])
         new_revision = result.outcome.revisions[0].value

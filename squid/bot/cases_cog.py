@@ -311,7 +311,7 @@ class CaseCog(Cog):
         """Whether `channel` is a post in the case forum."""
         if not isinstance(channel, discord.Thread):
             return False
-        settings = await self.bot.current_application().settings.get_runtime()
+        settings = await self.bot.recent_runtime_settings()
         return channel.parent_id in settings.case_forum_channel_ids
 
     async def _staff(self, application: BotApplication) -> tuple[int, frozenset[int]]:

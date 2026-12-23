@@ -50,6 +50,7 @@ from squid.core.errors import RateLimitedError
 from squid.core.observability import TraceSurface, correlation_scope, trace_span
 from squid.core.posts.domain import ResourceKind
 from squid.core.posts.topics import TopicPublisher, resource_topic
+from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.health import ProcessHealthServer
 from squid.logging_config import configure_bot_logging
 from squid.observability import configure_observability
@@ -195,6 +196,7 @@ class RedstoneSquid(Bot):
         # Permission checks resolve a Discord id to an account on every command,
         # and must never create one, so the lookup is cached rather than avoided.
         self.guild_locales = TtlCache[int, str | None]()
+        self.runtime_settings_cache = TtlCache[None, RuntimeSettings](ttl_seconds=15)
         self.account_ids = AccountIdCache()
         self.actors = DiscordActorResolver(self)
         self.members = DiscordMembers(self)
@@ -465,6 +467,14 @@ class RedstoneSquid(Bot):
             self.background_tasks.start(self.topic_bridge.run(), name=RuntimeJob.TOPIC_BRIDGE)
 
         await self.extension_manager.start(super().load_extension, super().unload_extension)
+
+    async def recent_runtime_settings(self) -> RuntimeSettings:
+        """Read the runtime settings for a gateway listener, at most 15 seconds old.
+
+        Listeners check nearly every message against them. Commands and jobs should read the
+        current settings from the settings service instead.
+        """
+        return await self.runtime_settings_cache.get(None, self.current_application().settings.get_runtime)
 
     async def get_or_fetch_messageable_channel(
         self, channel_id: int, *, raise_if_forbidden: bool = False

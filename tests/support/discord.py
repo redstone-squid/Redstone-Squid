@@ -392,6 +392,9 @@ class FakeClient:
         bind_actor(application, actor)
         return application
 
+    async def recent_runtime_settings(self) -> Any:
+        return await self.current_application().settings.get_runtime()
+
     def get_guild(self, guild_id: int) -> None:
         """See no guild unless a test passes its own `get_guild`."""
         del guild_id
