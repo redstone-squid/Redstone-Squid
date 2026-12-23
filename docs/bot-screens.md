@@ -92,7 +92,8 @@ and opens the fields when pressed.
 
 Use `actions(..., overflow="wrap")` for more than one row or
 `actions(..., overflow="menu")` to let eligible commands fold into a select menu.
-Pass less common commands as `more=(...)` to keep them behind a "…" button at the end of the row.
+Pass less common commands as `more=(...)` to keep them behind a "…" button at the end of the row,
+and wrap related ones in `ui.action_group(...)` to separate them in the menu.
 The menu costs as many components as the buttons, so it tidies a screen but does not help it fit.
 
 - End a screen with one row of controls. Put the main action first, then secondary actions such

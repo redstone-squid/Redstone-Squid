@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Literal, cast
 from squid_i18n import Text, TextLike
 from squid_ui.authoring.semantic import (
     Action,
+    ActionGroup,
     ActionRow,
     Actions,
     Choice,
@@ -20,6 +21,7 @@ from squid_ui.authoring.semantic import (
     Flexibility,
     FormTrigger,
     Link,
+    MoreGroup,
     Navigation,
     NavigationDisplay,
     NavOption,
@@ -269,12 +271,24 @@ def action_row[ContextT = object](
     return ActionRow(key, _collect(entries, (Action, Link, RoutedAction, Toggle, FormTrigger)))
 
 
+def action_group[ContextT](
+    *entries: Conditional[Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT]],
+    label: TextLike | None = None,
+) -> ActionGroup[ContextT]:
+    """Set some secondary commands of `actions` apart. The label only shows inside an overflow menu."""
+    return ActionGroup(_collect(entries, (Action, Link, RoutedAction, Toggle, FormTrigger)), label)
+
+
 def actions[ContextT](
     *entries: Conditional[Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT]],
     key: str,
     overflow: Literal["wrap", "menu", "menu_first"] | ControlOverflow,
     flexibility: Flexibility = Flexibility.NORMAL,
-    more: Iterable[Conditional[Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT]]] = (),
+    more: Iterable[
+        Conditional[
+            Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT] | ActionGroup[ContextT]
+        ]
+    ] = (),
 ) -> Actions[ContextT]:
     """Lay out a set of commands that can use more than one row.
 
@@ -284,15 +298,26 @@ def actions[ContextT](
 
     Put less common commands of any kind in ``more``. Discord Components V2 shows two to
     eight of them behind a "\N{HORIZONTAL ELLIPSIS}" button; elsewhere they follow the others as buttons.
+    Use `action_group` to set some of them apart in the menu.
     """
     kinds = (Action, Link, RoutedAction, Toggle, FormTrigger)
-    secondary = _collect(tuple(more), kinds)
+    groups: list[ActionGroup[ContextT]] = []
+    joins_previous = False
+    for entry in _collect(tuple(more), (*kinds, ActionGroup)):
+        if isinstance(entry, ActionGroup):
+            groups.append(entry)
+            joins_previous = False
+        elif joins_previous:
+            groups[-1] = ActionGroup((*groups[-1].controls, entry))
+        else:
+            groups.append(ActionGroup((entry,)))
+            joins_previous = True
     return Actions(
-        (*_collect(entries, kinds), *secondary),
+        (*_collect(entries, kinds), *(control for group in groups for control in group.controls)),
         key,
         ControlOverflow(overflow),
         flexibility,
-        len(secondary),
+        tuple(MoreGroup(len(group.controls), group.label) for group in groups),
     )
 
 

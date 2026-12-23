@@ -393,7 +393,7 @@ class CandidateEvaluator[RenderTargetT]:
     def action_rows(
         self,
         part: CandidateComposition[RenderTargetT, Realization],
-        more: frozenset[SemanticRef],
+        more: tuple[tuple[str | None, frozenset[SemanticRef]], ...],
         *,
         in_panel: bool,
     ) -> tuple[scene.Node, ...]:
@@ -404,22 +404,31 @@ class CandidateEvaluator[RenderTargetT]:
             self.components += 1
 
         packed = ButtonRows(self.limits.components.row_buttons, emit)
-        folded: list[scene.OverflowItem] = []
+        folded: list[list[scene.OverflowItem]] = [[] for _ in more]
         for child in part.children:
+            reference = child.offer.occurrence.reference
+            group = next(
+                (items for items, (_, members) in zip(folded, more, strict=True) if reference in members), None
+            )
             if isinstance(child.offer.payload, ActionsRealization):
                 packed.flush()
             for item in self.visit(child, in_panel=in_panel, in_row=True):
-                if child.offer.occurrence.reference in more and isinstance(
-                    item, scene.Button | scene.RoutedButton | scene.Link
-                ):
-                    folded.append(scene.OverflowItem(item))
+                if group is not None and isinstance(item, scene.Button | scene.RoutedButton | scene.Link):
+                    group.append(scene.OverflowItem(item))
                 elif isinstance(item, scene.RowItem):
                     packed.append(item)
                 else:
                     packed.flush()
                     output.append(item)
-        if folded:
-            menu = scene.OverflowMenu((scene.OverflowGroup(tuple(folded)),))
+        if any(folded):
+            # A page may hold only some of the groups.
+            menu = scene.OverflowMenu(
+                tuple(
+                    scene.OverflowGroup(tuple(items), label)
+                    for items, (label, _) in zip(folded, more, strict=True)
+                    if items
+                )
+            )
             self.components += 1
             self.check_overflow(menu, part.offer.occurrence.identity)
             packed.append(menu)

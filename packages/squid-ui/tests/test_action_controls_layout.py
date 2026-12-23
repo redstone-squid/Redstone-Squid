@@ -134,3 +134,26 @@ def test_secondary_actions_fold_into_a_menu_that_fits(count: int, folds: bool) -
         assert [label for _, items in menu.outline for label, _ in items] == [f"More {n}" for n in range(count)]
     else:
         assert _labels(tuple(rest)) == [f"More {n}" for n in range(count)]
+
+
+def test_secondary_groups_keep_their_titles_and_order() -> None:
+    def link(name: str) -> ui.semantic.Link:
+        return ui.link(name, "https://example.invalid", key=name)
+
+    node = ui.actions(
+        key="actions",
+        overflow="wrap",
+        more=(link("a"), link("b"), ui.action_group(), ui.action_group(link("c"), label="Danger"), link("d")),
+    )
+
+    body = ui.planning.plan(node, target=V2).scene.body
+    assert isinstance(body, discord_scene.ComponentsV2)
+    [row] = body.children
+    assert isinstance(row, discord_scene.Row)
+    [menu] = row.items
+    assert isinstance(menu, discord_scene.OverflowMenu)
+    assert [(label, [name for name, _ in items]) for label, items in menu.outline] == [
+        (None, ["a", "b"]),
+        ("Danger", ["c"]),
+        (None, ["d"]),
+    ]
