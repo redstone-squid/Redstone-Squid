@@ -102,9 +102,12 @@
       await send();
     } catch (caught) {
       failure = errorMessage(ApiError.from(caught));
+    }
+    // `toggle` compares with the list, so the boxes stay disabled until it is current.
+    try {
+      await pageQueryClient().invalidateQueries({ queryKey });
     } finally {
       pending = false;
-      await pageQueryClient().invalidateQueries({ queryKey });
     }
   }
 
