@@ -336,11 +336,17 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     async def sync(self, request: Request[Self, BotT], guilds: Greedy[discord.Object], spec: Literal["~", "*", "^"] | None = None) -> CommandResult:  # fmt: skip
         """Sync application commands; see docs/operator-commands.md for scope flags."""
         tree = self.bot.tree
+        # discord.py reads a missing guild as the global tree, so "^" in a DM would clear every command.
+        if not guilds and spec is not None and request.guild is None:
+            return text_node(
+                md_tr(t"admin-sync-needs-server = `{spec}` changes one server's commands. Run it in that server.")
+            )
         if not guilds:
             if spec == "~":
                 synced = await tree.sync(guild=request.guild)
             elif spec == "*":
-                tree.copy_global_to(guild=request.guild)  # type: ignore
+                assert request.guild is not None
+                tree.copy_global_to(guild=request.guild)
                 synced = await tree.sync(guild=request.guild)
             elif spec == "^":
                 tree.clear_commands(guild=request.guild)

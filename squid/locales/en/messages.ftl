@@ -696,6 +696,8 @@ admin-paste-source-hidden = You no longer have access to the source message.
 
 admin-paste-source-unavailable = The source channel is unavailable.
 
+admin-sync-needs-server = `{ $spec }` changes one server's commands. Run it in that server.
+
 admin-synced-commands =
     { $scope ->
         [guild] Synced { $count } commands to the current guild.
