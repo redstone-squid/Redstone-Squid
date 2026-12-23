@@ -803,7 +803,10 @@ def container_offers[RenderTargetT](
     elif isinstance(value, sem.ActionRow) and children:
         payload = RowRealization()
     elif isinstance(value, sem.Actions):
-        payload = ActionsRealization()
+        capacity = scope.policy.overflow_items or 0
+        authored = occurrence.graph.children.get(occurrence.reference, ())
+        secondary = frozenset(authored[len(authored) - value.more :]).intersection(refs)
+        payload = ActionsRealization(more=secondary if 1 < len(secondary) <= capacity else frozenset())
     elif isinstance(value, sem.Fields):
         payload = FieldsRealization()
     elif isinstance(value, sem.Figure):

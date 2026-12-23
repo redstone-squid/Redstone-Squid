@@ -170,10 +170,7 @@ class CandidateEvaluator[RenderTargetT]:
                         for label, descriptions in groups
                     )
                 )
-                self.violations.extend(
-                    ConstraintViolation(part.offer.occurrence.identity, problem)
-                    for problem in self.limits.overflow_problems(menu.outline)
-                )
+                self.check_overflow(menu, part.offer.occurrence.identity)
                 return (menu,) if in_row else (scene.Row((menu,)),)
             case CollapsibleRealization():
                 self.components += 1
@@ -212,8 +209,8 @@ class CandidateEvaluator[RenderTargetT]:
                 self.components += 1 if in_row else 2
                 button = self.projection.button(control, part.offer.occurrence.identity)
                 return (button,) if in_row else (scene.Row((button,)),)
-            case ActionsRealization():
-                return self.action_rows(part, in_panel=in_panel)
+            case ActionsRealization(more=more):
+                return self.action_rows(part, more, in_panel=in_panel)
             case RowRealization():
                 return self.button_row(part, in_panel=in_panel, in_accessory=in_accessory)
             case (EntityRealization() | SelectRealization()) as menu:
@@ -388,8 +385,17 @@ class CandidateEvaluator[RenderTargetT]:
                 )
                 return ()
 
+    def check_overflow(self, menu: scene.OverflowMenu, identity: OccurrenceId) -> None:
+        self.violations.extend(
+            ConstraintViolation(identity, problem) for problem in self.limits.overflow_problems(menu.outline)
+        )
+
     def action_rows(
-        self, part: CandidateComposition[RenderTargetT, Realization], *, in_panel: bool
+        self,
+        part: CandidateComposition[RenderTargetT, Realization],
+        more: frozenset[SemanticRef],
+        *,
+        in_panel: bool,
     ) -> tuple[scene.Node, ...]:
         output: list[scene.Node] = []
 
@@ -398,15 +404,25 @@ class CandidateEvaluator[RenderTargetT]:
             self.components += 1
 
         packed = ButtonRows(self.limits.components.row_buttons, emit)
+        folded: list[scene.OverflowItem] = []
         for child in part.children:
             if isinstance(child.offer.payload, ActionsRealization):
                 packed.flush()
             for item in self.visit(child, in_panel=in_panel, in_row=True):
-                if isinstance(item, scene.RowItem):
+                if child.offer.occurrence.reference in more and isinstance(
+                    item, scene.Button | scene.RoutedButton | scene.Link
+                ):
+                    folded.append(scene.OverflowItem(item))
+                elif isinstance(item, scene.RowItem):
                     packed.append(item)
                 else:
                     packed.flush()
                     output.append(item)
+        if folded:
+            menu = scene.OverflowMenu((scene.OverflowGroup(tuple(folded)),))
+            self.components += 1
+            self.check_overflow(menu, part.offer.occurrence.identity)
+            packed.append(menu)
         packed.flush()
         return tuple(output)
 

@@ -59,6 +59,7 @@ class OfferPolicy:
         heading_limit: Further caps the text of a shortened heading.
         row_controls: Buttons one row may hold.
         select_options_per_page: Options one fragment of a paged select can contain.
+        overflow_items: Controls one overflow menu may hold, or None if the target has no such menu.
     """
 
     table_forms: tuple[TableForm, ...]
@@ -71,6 +72,7 @@ class OfferPolicy:
     heading_limit: int | None = None
     row_controls: int | None = None
     select_options_per_page: int | None = None
+    overflow_items: int | None = None
     code_fence_chars: int | None = None
 
 

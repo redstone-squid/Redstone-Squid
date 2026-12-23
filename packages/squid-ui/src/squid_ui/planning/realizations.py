@@ -236,6 +236,8 @@ class ActionsRealization:
     """Ordered buttons that may occupy multiple target action rows."""
 
     navigation: bool = False
+    more: frozenset[SemanticRef] = frozenset()
+    """Children to draw inside an overflow menu, set only for a target that has one."""
 
 
 @dataclass(frozen=True, slots=True)

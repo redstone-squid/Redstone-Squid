@@ -105,6 +105,7 @@ class V2CompositionRules[RenderTargetT]:
             native_v2=True,
             row_controls=self.limits.components.row_buttons,
             select_options_per_page=self.limits.components.select_options or None,
+            overflow_items=self.limits.overflow_items,
         )
 
     def text_flow_cost(

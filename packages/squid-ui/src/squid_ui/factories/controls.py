@@ -1,6 +1,6 @@
 """Build actions, forms, selection controls, and their ownership bindings."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import TYPE_CHECKING, Literal, cast
 
 from squid_i18n import Text, TextLike
@@ -274,18 +274,25 @@ def actions[ContextT](
     key: str,
     overflow: Literal["wrap", "menu", "menu_first"] | ControlOverflow,
     flexibility: Flexibility = Flexibility.NORMAL,
+    more: Iterable[Conditional[Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT]]] = (),
 ) -> Actions[ContextT]:
     """Lay out a set of commands that can use more than one row.
 
     Use "wrap" to keep each command visible, or "menu" to let eligible actions
     move into a menu when space is tight. "menu_first" prefers a menu when one
     is available. Forms, toggles, and links keep their own controls.
+
+    Put less common commands of any kind in ``more``. Discord Components V2 shows two to
+    eight of them behind a "\N{HORIZONTAL ELLIPSIS}" button; elsewhere they follow the others as buttons.
     """
+    kinds = (Action, Link, RoutedAction, Toggle, FormTrigger)
+    secondary = _collect(tuple(more), kinds)
     return Actions(
-        _collect(entries, (Action, Link, RoutedAction, Toggle, FormTrigger)),
+        (*_collect(entries, kinds), *secondary),
         key,
         ControlOverflow(overflow),
         flexibility,
+        len(secondary),
     )
 
 

@@ -746,6 +746,8 @@ class Actions[ContextT = object](Adaptable[RenderTarget, ContextT]):
     key: str
     overflow: ControlOverflow = ControlOverflow.MENU
     flexibility: Flexibility = Flexibility.NORMAL
+    more: int = 0
+    """How many of the last items are secondary. Targets with an overflow menu keep them behind one button."""
 
 
 @dataclass(frozen=True, slots=True)
