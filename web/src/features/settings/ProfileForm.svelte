@@ -33,7 +33,10 @@
    * and removed in place, and leaving with unsaved changes asks first.
    */
   type Props = {
-    values: ProfileValues;
+    /** The saved profile. */
+    saved: ProfileValues;
+    /** What the form starts with, when a submit failed. */
+    typed?: ProfileValues | null;
     identities: IdentityDetail[];
     /** The saved picture, shown beside the choice. */
     avatarUrl: string | null;
@@ -44,12 +47,21 @@
     /** Messages for the fields the API rejected, keyed by its field id. */
     fields?: Record<string, string>;
   };
-  let { values, identities, avatarUrl, name, etag, error = null, fields = {} }: Props = $props();
+  let {
+    saved,
+    typed = null,
+    identities,
+    avatarUrl,
+    name,
+    etag,
+    error = null,
+    fields = {},
+  }: Props = $props();
 
   const MAX_LINKS = 10;
   // The form starts from the server's values and then belongs to the visitor.
   // svelte-ignore state_referenced_locally
-  const { links: initialLinks, ...initial } = values;
+  const { links: initialLinks, ...initial } = typed ?? saved;
   const current = $state({ ...initial });
   let links = $state<Link[]>([
     ...initialLinks.map((link) => ({ ...link })),
@@ -62,10 +74,16 @@
     return { label: "", url: "" };
   }
   const filled = (link: Link) => link.label.trim() !== "" || link.url.trim() !== "";
-  const saved = JSON.stringify({ ...initial, links: initialLinks });
-  const dirty = $derived(
-    hydrated && JSON.stringify({ ...current, links: links.filter(filled) }) !== saved,
-  );
+  // Named one by one, so both sides list the fields in the same order.
+  const snapshot = (profile: ProfileValues) =>
+    JSON.stringify([
+      profile.display_name,
+      profile.pronouns,
+      profile.bio,
+      profile.avatar,
+      profile.links.filter(filled).map((link) => [link.label, link.url]),
+    ]);
+  const dirty = $derived(hydrated && snapshot({ ...current, links }) !== snapshot(saved));
 
   onMount(() => {
     // Hydrated, the add button makes rows, so the spare blank row would only be clutter.
@@ -121,7 +139,7 @@
     {#if error !== null}<Notice tone="danger" role="alert">{error}</Notice>{/if}
     <Layout pattern="cluster" gap="md" align="end" wrap={false}>
       <Avatar
-        src={current.avatar === initial.avatar ? avatarUrl : null}
+        src={current.avatar === saved.avatar ? avatarUrl : null}
         name={current.display_name === "" ? name : current.display_name}
         size="lg"
       />

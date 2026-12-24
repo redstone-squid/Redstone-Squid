@@ -65,7 +65,7 @@ const { failure } = result;
 const profileFailure = failure?.intent === "profile" ? failure : null;
 // A profile changed elsewhere meanwhile shows its current values; other failures keep what
 // the visitor typed so they can fix it.
-const values: ProfileValues =
+const typed: ProfileValues | null =
   profileFailure !== null && profileFailure.code !== "REVISION_CONFLICT"
     ? {
         display_name: profileFailure.form.text("display_name"),
@@ -74,13 +74,14 @@ const values: ProfileValues =
         links: submittedLinks(profileFailure.form),
         avatar: profileFailure.form.text("avatar"),
       }
-    : {
-        display_name: profile.display_name ?? "",
-        pronouns: profile.pronouns ?? "",
-        bio: profile.bio ?? "",
-        links: profile.links,
-        avatar: profile.avatar === null ? "" : String(profile.avatar.identity_id),
-      };
+    : null;
+const saved: ProfileValues = {
+  display_name: profile.display_name ?? "",
+  pronouns: profile.pronouns ?? "",
+  bio: profile.bio ?? "",
+  links: profile.links,
+  avatar: profile.avatar === null ? "" : String(profile.avatar.identity_id),
+};
 const name = Astro.locals.session?.user?.name ?? "";
 ---
 
@@ -104,7 +105,8 @@ const name = Astro.locals.session?.user?.name ?? "";
     </Button>
     <ProfileForm
       client:load
-      {values}
+      {saved}
+      {typed}
       identities={account.identities}
       avatarUrl={profile.avatar?.url ?? null}
       {name}
