@@ -403,8 +403,8 @@ class DurableSessionRuntime:
     ) -> None:
         """Supervise recovery, claim renewal, and checkpoints until cancelled.
 
-        Times and lease deadlines use epoch seconds from ``clock``. Shutdown stops supervision
-        and attempts to release claims; it does not finish the live message roots. The host
+        Times and lease deadlines use epoch seconds from ``clock``. Shutdown stops supervision,
+        saves pending changes, and releases claims; it does not finish the live message roots. The host
         must close its sessions and UI execution runtime as part of its own shutdown.
         """
         if self._running:
@@ -437,6 +437,9 @@ class DurableSessionRuntime:
 
     async def _release_sessions(self) -> None:
         for active in tuple(self._active.values()):
+            # Cancelling maintenance can interrupt the save of the latest change.
+            if active.token.key in self._dirty and not active.session.root.finished:
+                await self._checkpoint(active)
             try:
                 await self.store.release(active.token)
             except Exception:
