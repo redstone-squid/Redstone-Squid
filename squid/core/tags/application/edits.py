@@ -21,6 +21,7 @@ from squid.core.permissions.domain.catalogue import (
     TAG_PROPOSAL_ARCHIVE,
     TAG_PROPOSAL_REJECT,
 )
+from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
 from squid.core.tags.application.services import (
     TagDefinitionRepository,
     normalize_proposal,
@@ -33,6 +34,7 @@ from squid.core.tags.domain import (
 )
 from squid.core.tags.models import TagDefinition
 from squid.core.versions.domain import Edition
+from squid_i18n import md_tr
 
 
 class TagEditRepository(TagDefinitionRepository, Protocol):
@@ -225,6 +227,11 @@ class TagProposalEdit(FieldCommand[TagEditUnitOfWork, ProposalRoot, ProposalValu
             and not await uow.tags.query_name_available(after.query_name, root.identity)
         ):
             raise ConflictError
+        if root.definition is None and (field := DEFAULT_FIELD_REGISTRY.resolve(after.query_name or "")):
+            name = field.name
+            raise ConflictError(
+                md_tr(t"tags-query-name-built-in = Search already has a {name} field. Choose another query field.")
+            )
         return after
 
     @override

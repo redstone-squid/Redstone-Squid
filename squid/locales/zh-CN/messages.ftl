@@ -2777,6 +2777,8 @@ widgets-multi-choice-too-many =
     }
 widgets-multi-choice-unavailable = 一个或多个选定的选项已无法使用。
 
+tags-query-name-built-in = 搜索已有 { $name } 字段。请选择其他查询字段。
+
 feedback-context-dm = 通过私信提交。
 feedback-context-server =
     服务器：{ $server }

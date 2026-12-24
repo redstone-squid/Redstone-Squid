@@ -24,7 +24,10 @@ class PostgresFieldRegistryProvider:
         self._active_session = active_session
 
     async def registry(self) -> FieldRegistry:
-        """Add approved tags with query names and typed values to the built-in fields."""
+        """Add approved tags with query names and typed values to the built-in fields.
+
+        A built-in field keeps its name when a tag was approved under the same one.
+        """
         session = self._active_session()
         definitions = tuple(
             (
@@ -42,7 +45,11 @@ class PostgresFieldRegistryProvider:
         units = {}
         if any(definition.canonical_unit is not None for definition in definitions):
             units = {unit.key: unit for unit in await session.scalars(select(UnitDefinition))}
-        dynamic = tuple(_field_definition(definition, units) for definition in definitions)
+        dynamic = tuple(
+            _field_definition(definition, units)
+            for definition in definitions
+            if definition.query_name is not None and DEFAULT_FIELD_REGISTRY.resolve(definition.query_name) is None
+        )
         return DEFAULT_FIELD_REGISTRY.extended(dynamic)
 
 

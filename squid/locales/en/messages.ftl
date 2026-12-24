@@ -5858,6 +5858,8 @@ tags-no-proposals-awaiting-review = No tag proposals are awaiting review.
 
 tags-public-catalogue-warning = This changes the public tag catalogue and cannot be undone here.
 
+tags-query-name-built-in = Search already has a { $name } field. Choose another query field.
+
 tags-requires-value = { $display_name } requires a { $value_type } value.
 
 tags-tag-name-length = Tag names must contain between 1 and 80 characters.
