@@ -433,7 +433,7 @@ impl<'a> PromptRenderer<'a> {
     /// Prompt for one field and return a validated answer, or `None` when it is skipped.
     ///
     /// Non-interactive mode fails before reading or writing. Blank input skips an optional
-    /// field; repeatable fields also require their minimum item count to permit an empty list.
+    /// field, whatever minimum an answer to it would have.
     /// `None` leaves the caller to decide whether to preserve or unset an existing answer.
     /// Invalid input returns an error without retrying. Multiline editing starts an empty file.
     ///
@@ -562,7 +562,7 @@ fn read_repeatable_answers(
             break;
         }
     }
-    if values.is_empty() && !required && minimum_items.unwrap_or(0) == 0 {
+    if values.is_empty() && !required {
         return Ok(None);
     }
     if values.is_empty()
@@ -644,7 +644,7 @@ pub(crate) fn parse_repeatable_answer(
     minimum_characters: Option<usize>,
     maximum_characters: Option<usize>,
 ) -> Result<Option<FormAnswer>, FormError> {
-    if value.is_empty() && !required && minimum_items.unwrap_or(0) == 0 {
+    if value.is_empty() && !required {
         return Ok(None);
     }
     let values = value.split('\n').map(String::from).collect::<Vec<_>>();

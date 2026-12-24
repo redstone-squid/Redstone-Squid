@@ -344,15 +344,15 @@ impl TuiFieldState {
             }
             KeyCode::Enter => {
                 let count = self.selected.len();
-                if (field.required && count == 0)
+                if !field.required && count == 0 {
+                    return Ok(TuiAction::Submit(None));
+                }
+                if count == 0
                     || minimum.is_some_and(|minimum| count < minimum)
                     || maximum.is_some_and(|maximum| count > maximum)
                 {
                     self.validation_error = true;
                     return Ok(TuiAction::Continue);
-                }
-                if count == 0 {
-                    return Ok(TuiAction::Submit(None));
                 }
                 let answers = self
                     .selected
