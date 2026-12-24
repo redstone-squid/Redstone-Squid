@@ -254,7 +254,9 @@ public class MinecraftSubmissionWorkflow(
         // An expired grant throws before the request is sent.
         val deletion = runCatching { draftClient(playerId, locale).deleteDraft(UUID.fromString(draft.id)) }
             .getOrElse { error -> CompletableFuture.failedFuture(error) }
-        deletion.whenComplete { _, failure ->
+        deletion.whenComplete { _, error ->
+            // The draft may already be gone if an earlier deletion lost its response.
+            val failure = error?.takeUnless { (unwrap(it) as? BackendApiException)?.statusCode == 404 }
             dispatch {
                 synchronized(session) {
                     session.busy = false

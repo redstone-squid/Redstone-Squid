@@ -280,7 +280,6 @@ public class SubmissionDraftClient(
         authenticatedRequest(
             BackendHttpMethod.DELETE,
             SubmissionApiPaths.DRAFT_TEMPLATE.replace("{id}", draftId.toString()),
-            extraHeaders = mapOf("Idempotency-Key" to "$clientInstanceId:delete:$draftId"),
         ),
         expectedStatus = 204,
     )
