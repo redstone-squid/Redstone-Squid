@@ -24,6 +24,7 @@ from squid.api.pagination import (
 from squid.api.private_responses import private_response
 from squid.api.security import requires
 from squid.api.v1.schemas.diagnostics import ErrorReportDetail, ErrorReportStats, ErrorReportSummary
+from squid.api.validation import request_instant
 from squid.core.diagnostics.domain import MAX_REFERENCE_LENGTH, ErrorReportFilters
 from squid.core.errors import ErrorCode
 from squid.core.pagination import ChronologicalSort
@@ -108,7 +109,7 @@ async def list_error_reports(
 
 
 def _instant(value: datetime) -> Instant:
-    return Instant(value if value.tzinfo is not None else value.replace(tzinfo=UTC))
+    return request_instant(value if value.tzinfo is not None else value.replace(tzinfo=UTC))
 
 
 @get(

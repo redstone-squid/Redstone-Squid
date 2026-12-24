@@ -39,6 +39,7 @@ from squid.api.v1.schemas.permissions import (
     RoleRankRequest,
     SubjectRequest,
 )
+from squid.api.validation import request_instant
 from squid.core.errors import ValidationError
 from squid.core.pagination import ChronologicalSort
 from squid.core.permissions.domain import CATALOGUE, Effect
@@ -149,7 +150,7 @@ def _int(value: str | None) -> int | None:
 
 
 def _instant(value: datetime | None) -> Instant | None:
-    return None if value is None else Instant(value)
+    return None if value is None else request_instant(value)
 
 
 async def _subject(application: Application, caller: Caller, subject: SubjectRequest) -> GrantSubject:

@@ -40,6 +40,7 @@ from squid.api.security import requires
 from squid.api.v1.browser_views import BrowserViews, RecordView
 from squid.api.v1.catalogue_parameters import Measurements, measurement_bounds
 from squid.api.v1.schemas.builds import DoorOpening, door_opening_filter
+from squid.api.validation import request_instant
 from squid.core.builds.domain import DoorOrientationLiteral, ExtenderDirectionLiteral
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, DoorRangeResult
 from squid.core.door_ranges.application.points import PublishedDoorPoint
@@ -412,8 +413,11 @@ async def set_record_version_alias(
 def _check_moments(at: datetime | None, as_published_at: datetime | None) -> None:
     if at is not None and as_published_at is not None:
         raise ValidationError(context={"reason": "result_lookup_accepts_one_timestamp"})
-    if any(moment is not None and moment.utcoffset() is None for moment in (at, as_published_at)):
-        raise ValidationError(context={"reason": "result_lookup_requires_timezone"})
+    for moment in (at, as_published_at):
+        if moment is not None:
+            if moment.utcoffset() is None:
+                raise ValidationError(context={"reason": "result_lookup_requires_timezone"})
+            request_instant(moment)
 
 
 class LiveRecordLookup(RootModel[DoorPointQuery | DoorRangeQuery]):
