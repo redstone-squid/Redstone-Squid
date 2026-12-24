@@ -17,7 +17,7 @@ from squid.bot.lookup import suggestion_picker
 from squid.bot.routes import AppNode, AppRequest
 from squid.bot.ui import tr
 from squid.core.search.application.fields import FieldRegistry
-from squid.core.search.application.parser import SearchQueryParser
+from squid.core.search.application.parser import QuerySyntaxError, SearchQueryParser
 from squid.core.search.domain import SearchMode
 from squid.core.search.domain.fields import FieldDefinition, FieldType
 from squid.core.search.domain.query import (
@@ -389,8 +389,18 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
         elif isinstance(item, FieldExpression):
             replacement = self._field_expression(item.field, event)
         else:
-            replacement = TextExpression(str(event.values["value"]), phrase=True)
+            assert isinstance(item, TextExpression)
+            replacement = self._keywords(str(event.values["value"]), phrase=item.phrase)
         await self._replace(index, NotExpression(replacement) if event.values.get("negated") else replacement)
+
+    def _keywords(self, value: str, *, phrase: bool) -> TextExpression:
+        """Keep loose words loose. Quote text that the query syntax would read as something else."""
+        words = TextExpression(" ".join(value.split()))
+        try:
+            loose = not phrase and self.parser.parse(words.value).expression == words
+        except QuerySyntaxError:
+            loose = False
+        return words if loose else TextExpression(value, phrase=True)
 
     def close_panels(self) -> None:
         self._close_field()
