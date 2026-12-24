@@ -6,6 +6,7 @@ revision-checked edit swaps both memberships.
 """
 
 import tempfile
+from http import HTTPStatus
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
@@ -14,6 +15,7 @@ import anyio
 from litestar import Request, Response, Router, delete, get, put
 from litestar.di import NamedDependency, Provide
 from litestar.dto import DataclassDTO, DTOConfig
+from litestar.exceptions import HTTPException
 from litestar.params import FromPath, FromQuery, QueryParameter, SkipValidation
 
 from squid.api.attachment_edits import AttachmentEdit, attachment_edit_request
@@ -109,13 +111,17 @@ async def upload_file(
 async def _receive(request: Request, path: Path, *, max_bytes: int) -> None:
     """Stream a supplied file to disk within the size limit and a 60-second timeout."""
     size = 0
-    with anyio.fail_after(60), path.open("wb") as output:
-        async for chunk in request.stream():
-            size += len(chunk)
-            if size > max_bytes:
-                message = f"This file exceeds the upload limit of {max_bytes} bytes."
-                raise ValidationError(message)
-            output.write(chunk)
+    try:
+        with anyio.fail_after(60), path.open("wb") as output:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > max_bytes:
+                    message = f"This file exceeds the upload limit of {max_bytes} bytes."
+                    raise ValidationError(message)
+                output.write(chunk)
+    except TimeoutError as error:
+        msg = "The upload took too long."
+        raise HTTPException(msg, status_code=HTTPStatus.REQUEST_TIMEOUT) from error
 
 
 @delete(
