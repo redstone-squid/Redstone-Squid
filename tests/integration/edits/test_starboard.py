@@ -41,8 +41,7 @@ async def test_configuration_children_share_revision_and_undo_checks_current_aut
     service = StarboardService(uow_factory=factory, actor=AnonymousActor())
     executor = edit_executor(factory, {STARBOARD_EDIT: StarboardEdit(PermissionService(uow_factory=factory))})
     row = await create_starboard(factory, 10, 20)
-    snapshot = await service.snapshot(row.id)
-    assert snapshot is not None
+    [snapshot] = await service.snapshots(10)
     expected = (Revision(starboard_target(row.id), snapshot.revision),)
     results: list[EditResult | RevisionConflictError] = []
 
@@ -65,8 +64,7 @@ async def test_configuration_children_share_revision_and_undo_checks_current_aut
         )
     undone = await executor(actor=ACTOR).execute(saved.receipt.undo(saved.outcome.revisions))
     assert undone.receipt is not None
-    current = await service.snapshot(row.id)
-    assert current is not None
+    [current] = await service.snapshots(10)
     values = BoardValues.capture(current).model_copy(
         update={"emojis": (EmojiValues(emoji="✅", direction="up", position=0, multiplier=1.0),)}
     )

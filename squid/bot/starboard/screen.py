@@ -86,11 +86,7 @@ class StarboardScreen(Screen):
 
     async def _refresh(self) -> None:
         starboards = (await self.edits.application()).starboards
-        snapshots = {}
-        for board in await starboards.list_for_guild(self._guild_id):
-            snapshot = await starboards.snapshot(board.id)
-            if snapshot is not None:
-                snapshots[snapshot.id] = snapshot
+        snapshots = {snapshot.id: snapshot for snapshot in await starboards.snapshots(self._guild_id)}
         self._snapshots = snapshots
         source = ui.sources.ListSource(tuple(snapshot.config() for snapshot in snapshots.values()))
         if self._browser is not None:

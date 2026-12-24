@@ -17,6 +17,7 @@ from squid.core.messages.models import Message
 from squid.core.scores import round_score
 from squid.core.settings.infrastructure.repository import ensure_server_settings
 from squid.core.starboard.application.ports import EntryKey, EntryState, PendingVote
+from squid.core.starboard.application.snapshots import StarboardSnapshot
 from squid.core.starboard.models import (
     OriginMessage,
     StarboardConfig,
@@ -370,6 +371,20 @@ class PostgresStarboardRepository:
             )
         ).all()
         return await self._configs(session, rows)
+
+    async def snapshots(self, guild_id: int) -> Sequence[StarboardSnapshot]:
+        boards = await self.list_for_guild(guild_id)
+        # Read after the boards: if an edit lands in between, its weights come with the old
+        # revision, so saving over them is refused as a conflict.
+        rows = await self._active_session().scalars(
+            select(StarboardRoleMultiplier).where(
+                StarboardRoleMultiplier.starboard_id.in_([board.id for board in boards])
+            )
+        )
+        weights: dict[int, dict[int, float]] = {}
+        for row in rows:
+            weights.setdefault(row.starboard_id, {})[row.role_id] = row.multiplier
+        return tuple(StarboardSnapshot.capture(board, weights.get(board.id, {})) for board in boards)
 
     async def get_by_name(self, guild_id: int, name: str, *, for_update: bool = False) -> StarboardConfig | None:
         session = self._active_session()

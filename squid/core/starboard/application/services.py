@@ -168,12 +168,10 @@ class StarboardService:
                 await uow.commit()
         return tuple(result)
 
-    async def snapshot(self, starboard_id: int) -> StarboardSnapshot | None:
+    async def snapshots(self, guild_id: int) -> tuple[StarboardSnapshot, ...]:
+        """Return the guild's boards with their role weights, for an editor to show and save against."""
         async with self._uow_factory() as uow:
-            config = await uow.starboards.get(starboard_id, for_update=True)
-            if config is None:
-                return None
-            return StarboardSnapshot.capture(config, dict(await uow.starboards.role_multipliers(starboard_id)))
+            return tuple(await uow.starboards.snapshots(guild_id))
 
     async def reserve_id(self) -> int:
         """Allocate an unused identity before issuing a creation command."""

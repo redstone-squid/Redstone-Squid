@@ -6,6 +6,7 @@ from typing import Protocol
 
 from squid.core.edits.domain import Revision
 from squid.core.permissions.application.ports import PermissionUnitOfWork
+from squid.core.starboard.application.snapshots import StarboardSnapshot
 from squid.core.starboard.domain import StarboardDirection
 from squid.core.starboard.models import OriginMessage, StarboardConfig, StarboardEmoji, StarboardEntry
 
@@ -89,6 +90,8 @@ class StarboardRepository(Protocol):
     async def delete(self, guild_id: int, name: str) -> bool: ...
 
     async def list_for_guild(self, guild_id: int) -> Sequence[StarboardConfig]: ...
+
+    async def snapshots(self, guild_id: int) -> Sequence[StarboardSnapshot]: ...
 
     async def get_by_name(self, guild_id: int, name: str, *, for_update: bool = False) -> StarboardConfig | None: ...
 
