@@ -1,8 +1,11 @@
 # Draft editor
 
-Follow-up to the [submission form redesign](submission-form-redesign.md). This plan covers
-new submissions and edits to existing builds. Keep layout in the web client and shared
-rules in core. Each section can ship separately.
+Follow-up to the [submission form redesign](submission-form-redesign.md). It covers new
+submissions and edits to existing builds. Layout lives in the web client and shared rules
+in core.
+
+The six sections below were finished on 2026-12-24. The four decisions near the end are still
+open, and nothing that depends on them has been built.
 
 ## Form order
 
@@ -107,7 +110,7 @@ Show the edit summary and submission issues after these cards when relevant.
 - Use Completion date with a calendar, Today and support for year-only and month-only
   entries. Rename “How you know” to Completion evidence.
 
-## Decisions before implementation of the affected fields
+## Open decisions
 
 - Which patterns can name an Entrance or Utility on their own? Classify category-specific
   tags and agree on examples before changing shared catalogue titles.
