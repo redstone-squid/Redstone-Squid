@@ -107,6 +107,8 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             rules if isinstance(rules, TextFlowRules) else None,
         )
         self.text_flow_widths: tuple[int, ...] = ()
+        self.turn_limits: dict[int, int] = {}
+        """The page turns that an assignment's remaining partitions must not exceed. -1 rules them all out."""
         self.packed: set[int] = set()
         """Assignments whose one region has been filled page by page."""
         self.generated = 0
@@ -118,7 +120,6 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
 
     def run(self) -> CompositionSearchResult[OutputT]:
         tried_flow = False
-        satisfied_turns: dict[int, int] = {}
         try:
             self._push(AssignmentTask(Pending((self.root,))))
             while self.queue:
@@ -138,25 +139,26 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                     continue
                 # Cuts only add turns. Once this assignment meets every goal, a
                 # partition with more turns cannot win, even with perfect breaks.
-                best = satisfied_turns.get(task.assignment)
-                if best is not None and turns > best:
+                if turns > self.turn_limits.get(task.assignment, turns):
                     continue
-                can_split = best is None or turns < best
+                can_split = self._can_split(task, turns)
                 if (oversized := self.partitions.oversized_page(task)) is not None:
-                    if can_split:
-                        if (ideal := self.partitions.preferred_partition(task, oversized)) is not None:
-                            self.generated += 1
-                            _, satisfied = self._certify(ideal)
-                            if self.unavoidable_overflow:
-                                break
-                            if satisfied:
-                                satisfied_turns[task.assignment] = len(ideal.cuts[0]) - 1
-                                continue
-                        if self._pack_pages(task):
-                            satisfied_turns[task.assignment] = -1
+                    if not can_split:
+                        continue
+                    if (ideal := self.partitions.preferred_partition(task, oversized)) is not None:
+                        self.generated += 1
+                        _, satisfied = self._certify(ideal)
+                        if self.unavoidable_overflow:
+                            break
+                        if satisfied:
+                            self.turn_limits[task.assignment] = len(ideal.cuts[0]) - 1
                             continue
+                    if self._pack_pages(task):
+                        continue
+                    if can_split := self._can_split(task, turns):
                         self._enqueue(self.partitions.refine_oversized(task, oversized))
-                    continue
+                        continue
+                    # No cuts fit. Certifying this one records the reason and leads to other forms.
                 if task.expand_only:
                     if can_split:
                         self._enqueue(self.partitions.expand(task))
@@ -169,15 +171,15 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                     if self._solve_text_flow(task):
                         break
                     self._enqueue(self.offers.delivered_probe(task.choices))
-                if rejection is not None and can_split and self._pack_pages(task):
-                    # Every remaining cut of this assignment has more turns or emptier early pages.
-                    satisfied_turns[task.assignment] = -1
-                    continue
+                if rejection is not None and can_split:
+                    if self._pack_pages(task):
+                        continue
+                    can_split = self._can_split(task, turns)
                 if rejection is not None and (task.repair or not self.offers.repair_started):
                     self._enqueue(self.offers.repair(task.choices))
                 if satisfied:
                     if task.regions:
-                        satisfied_turns[task.assignment] = turns
+                        self.turn_limits[task.assignment] = turns
                     continue
                 if rejection is not None and not self.offers.degradation_probed:
                     self._enqueue(self.offers.degradation_probes(task.choices, has_regions=bool(task.regions)))
@@ -223,11 +225,16 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                     raise LayoutInvariantError(message)
         return True
 
+    def _can_split(self, task: PartitionTask[RenderTargetT, PayloadT], turns: int) -> bool:
+        limit = self.turn_limits.get(task.assignment)
+        return limit is None or turns < limit
+
     def _pack_pages(self, task: PartitionTask[RenderTargetT, PayloadT]) -> bool:
         """Fill one region's pages by measuring them, once per assignment.
 
         Return whether the packing is this assignment's best partition. One that is not proven
-        best is still retained, and ordinary cuts can improve on it.
+        best is still retained, and ordinary cuts can improve on it. The assignment's other
+        partitions are ruled out once the packing is best or no cuts can fit.
         """
         if (
             task.assignment in self.packed
@@ -243,17 +250,25 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         if not contract.chrome.counts_only:
             return False
         self.packed.add(task.assignment)
-        # Leave room for ordinary cuts in case no page can hold some unit.
+        flow = PageFlow(task, self.certifier, self.context)
+        # Leave room for ordinary cuts in case neither the packing nor its failure is conclusive.
         try:
             with self.context.work.allowance(self.context.work.remaining // 2):
-                packing = PageFlow(task, self.certifier, self.context).pack()
+                packing = flow.pack()
+            if packing is None:
+                with self.context.work.allowance(self.context.work.remaining // 8):
+                    if flow.impossible():
+                        self.turn_limits[task.assignment] = -1
+                return False
         except LayoutSearchExhaustedError:
-            return False
-        if packing is None:
             return False
         self.generated += 1
         rejection, satisfied = self._certify(replace(task, cuts=(packing.cuts,), probe=False))
-        return rejection is None and satisfied and packing.fewest
+        best = rejection is None and satisfied and packing.fewest
+        if best:
+            # Every remaining cut has more turns or emptier early pages.
+            self.turn_limits[task.assignment] = -1
+        return best
 
     def _enqueue(
         self,

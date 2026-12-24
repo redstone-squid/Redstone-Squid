@@ -39,6 +39,8 @@ class PageFlow[R, P]:
         self.whole = PageFamily.from_cuts(task.candidate, task.regions, ((self.size,),), context)
         self.ends: dict[int, int] = {}
         """Where the page from each start last ended, as the first guess for another count."""
+        self.stuck = 0
+        """The legal end that the last failed packing could not reach."""
 
     def _fits(self, start: int, end: int, page: int, count: int) -> bool:
         fragment = slice_fragment(self.node, start, end, self.context)
@@ -81,6 +83,7 @@ class PageFlow[R, P]:
                 step *= 2
                 probe = target if low < target < high else (low + high) // 2
             if low < first:
+                self.stuck = first
                 return None
             previous, start = start, legal[low]
             self.ends[previous] = start
@@ -97,6 +100,21 @@ class PageFlow[R, P]:
         return not any(
             self._fits(start, legal[bisect_right(legal, end)], page, count)
             for page, (start, end) in enumerate(pairwise((0, *cuts[:count])))
+        )
+
+    def impossible(self) -> bool:
+        """Show that no cuts fit, because the content where packing stopped fits on no page.
+
+        Call this after `pack` returns None. The first page must also hold everything before that
+        content, and the last page everything after it. A false result proves nothing.
+        """
+        legal, index = self.node.legal_ends, self.stuck
+        start, end = legal[index - 1] if index else 0, legal[index]
+        return not any(
+            self._fits(start if before else 0, end if after else self.size, before, before + 1 + after)
+            for before in range(index + 1)
+            for after in range(len(legal) - index)
+            if before or after
         )
 
     def pack(self) -> Packing | None:
