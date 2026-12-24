@@ -53,22 +53,10 @@ class JsonReader:
             raise self.error(msg)
         return value
 
-    def array_value(self, value: object, message: str) -> JsonArray:
-        if not isinstance(value, list):
-            raise self.error(message)
-        return value
-
     def string(self, raw: JsonObject, key: str) -> str:
         value = raw.get(key)
         if not isinstance(value, str):
             msg = f"{key} must be a string"
-            raise self.error(msg)
-        return value
-
-    def optional_string(self, raw: JsonObject, key: str) -> str | None:
-        value = raw.get(key)
-        if value is not None and not isinstance(value, str):
-            msg = f"{key} must be a string or null"
             raise self.error(msg)
         return value
 
@@ -78,33 +66,6 @@ class JsonReader:
             msg = f"{key} must be an integer"
             raise self.error(msg)
         return value
-
-    def optional_integer(self, raw: JsonObject, key: str) -> int | None:
-        value = raw.get(key)
-        if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
-            msg = f"{key} must be an integer or null"
-            raise self.error(msg)
-        return value
-
-    def boolean(self, raw: JsonObject, key: str, *, default: bool | None = None) -> bool:
-        value = raw.get(key, default)
-        if not isinstance(value, bool):
-            msg = f"{key} must be a boolean"
-            raise self.error(msg)
-        return value
-
-    def string_array(self, raw: JsonObject, key: str) -> list[str]:
-        value = raw.get(key)
-        if not isinstance(value, list):
-            msg = f"{key} must be an array of strings"
-            raise self.error(msg)
-        strings: list[str] = []
-        for item in value:
-            if not isinstance(item, str):
-                msg = f"{key} must be an array of strings"
-                raise self.error(msg)
-            strings.append(item)
-        return strings
 
 
 @dataclass(frozen=True, slots=True)
