@@ -13,7 +13,8 @@
   type PanelTab = { id: string; label: string; count?: string; disabled?: boolean };
 
   /**
-   * Switches between views. Scrolls sideways when tabs overflow.
+   * Switches between views. Scrolls sideways when tabs overflow, starting at a current link where
+   * the browser supports `scroll-initial-target`.
    *
    * In `link` mode (the default) each tab is a link, for listings whose view lives in the URL,
    * such as search scopes; it works without JavaScript and Back returns to the previous view.
@@ -91,6 +92,10 @@
 {/if}
 
 <style>
+  a[aria-current] {
+    scroll-initial-target: nearest;
+  }
+
   /*
    * In panel mode the accent line under the selected tab slides to the next one. The list
    * draws it, anchored to the selected tab; `anchor-scope` keeps each list's anchor its own.
