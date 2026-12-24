@@ -303,18 +303,23 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         if not isinstance(self.rules, SeparableRegionRules):
             return None
         best = True
-        with self.context.work.allowance(self.context.work.remaining // 2):
+        try:
+            packer = RegionPacker(task, self.certifier, self.rules)
             try:
-                packer = RegionPacker(task, self.certifier, self.rules)
-                try:
-                    cuts = packer.pack()
-                except OnlyShortPagesError:
-                    # Retain a layout that fits, and leave ordinary cuts to find better breaks.
-                    best = False
-                    packer.allow_short_pages()
-                    cuts = packer.pack()
-            except NotSeparableError:
-                return None
+                with self.context.work.allowance(self.context.work.remaining // 2):
+                    try:
+                        cuts = packer.pack()
+                    except OnlyShortPagesError:
+                        # Retain a layout that fits, and leave ordinary cuts to find better breaks.
+                        best = False
+                        packer.allow_short_pages()
+                        cuts = packer.pack()
+            except LayoutSearchExhaustedError:
+                # Long content has too many ways to share the message. Any layout is better than none.
+                even = packer.split_evenly()
+                return None if even is None else (even, False)
+        except NotSeparableError:
+            return None
         if cuts is None:
             self.turn_limits[task.assignment] = -1
             return None

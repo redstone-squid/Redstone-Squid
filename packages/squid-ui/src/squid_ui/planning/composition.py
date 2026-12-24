@@ -151,7 +151,7 @@ class RegionContract[RenderTargetT, PayloadT]:
     owner: PageOwnership = FIRST_PAGE
     cursor_key: str | None = None
     per: int | None = None
-    """Most units per page. Units that must stay together can pass it."""
+    """Most items per page. Items that must stay together can pass it, and a long one can continue on more pages."""
     required_ends: tuple[int, ...] = ()
     max_units: int | None = None
     """Hard maximum source units per page, independent of page contents and chrome."""
@@ -442,6 +442,11 @@ class PlanningContext:
     certificate_scope: CertificateScope = CertificateScope.FAMILY
     page_overrides: Mapping[OccurrenceId, int] = field(default_factory=dict)
     positions: Mapping[str, PagePosition] = field(default_factory=dict)
+    delivered_cuts: Mapping[str, tuple[int, ...]] = field(default_factory=dict)
+    """Page ends on the delivered display by cursor key, so that a turned page starts where the last one ended.
+
+    Only a view certificate needs them. A family keeps its cuts for every page.
+    """
     preserve_content: bool = False
     """Reject omissions and shortenings while still allowing other fidelity effects."""
 

@@ -244,7 +244,7 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
         retained.update(self._hidden_cursors(request.presentation))
         updates.append(ActivePagers(active.keys | retained))
         layout = RegionLayoutState(
-            self.fingerprint,
+            (self.fingerprint,),
             tuple(
                 RegionAllocation(
                     region.cursor_key,

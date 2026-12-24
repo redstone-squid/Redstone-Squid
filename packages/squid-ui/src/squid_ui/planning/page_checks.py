@@ -88,7 +88,8 @@ def allocation_checks[RenderTargetT, PayloadT, ResourceT, PreparationT](
                     )
             if (
                 contract.per is not None
-                and coverage.end - coverage.start > contract.per
+                and coverage.end > coverage.start
+                and node.items[coverage.end - 1] - node.items[coverage.start] >= contract.per
                 # Units kept together stay on one page even past the limit.
                 and any(coverage.start < end < coverage.end for end in node.legal_ends)
             ):

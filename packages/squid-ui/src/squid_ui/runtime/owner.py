@@ -152,6 +152,11 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             raise RuntimeError(message)
 
     @property
+    def staged(self) -> RenderCandidate[RenderTargetT] | None:
+        """The latest prepared candidate, until it is committed or discarded."""
+        return self._staged
+
+    @property
     def context(self) -> Mapping[ContextKey[Any], object]:
         """Live read-only root bindings. Use ``set_context`` to replace a value and invalidate."""
         return self._context_view

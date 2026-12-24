@@ -45,18 +45,6 @@ class TestResourceCost:
     def test_an_unbudgeted_axis_is_unconstrained_rather_than_zero_capacity(self) -> None:
         assert ResourceCost({DiscordAxis.EMBED_TEXT: 9000}).within({Axis.COMPONENTS: 40})
 
-    def test_cheaper_anywhere_is_per_axis_and_never_trades_one_for_another(self) -> None:
-        components = ResourceCost({Axis.COMPONENTS: 1, Axis.DISPLAY_TEXT: 100})
-        text = ResourceCost({Axis.COMPONENTS: 10, Axis.DISPLAY_TEXT: 5})
-
-        # Neither dominates: one is blocked on components, the other on text, and the steps
-        # that free each are different steps.
-        assert components.cheaper_anywhere(text)
-        assert text.cheaper_anywhere(components)
-
-    def test_a_strictly_worse_cost_is_cheaper_nowhere(self) -> None:
-        assert not ResourceCost({Axis.COMPONENTS: 10}).cheaper_anywhere(ResourceCost({Axis.COMPONENTS: 5}))
-
 
 class TestTargetCapacities:
     def test_a_target_reads_its_budgets_from_its_limits(self) -> None:
@@ -95,14 +83,6 @@ class TestPlannedCost:
 
 
 class TestParetoSearch:
-    def test_a_candidate_cheaper_on_one_axis_is_not_pruned_by_one_cheaper_on_another(self) -> None:
-        """Check strict dominance: the second cost is lower on both constrained axes."""
-        components = ResourceCost({Axis.COMPONENTS: 39, Axis.DISPLAY_TEXT: 3999})
-        text = ResourceCost({Axis.COMPONENTS: 5, Axis.DISPLAY_TEXT: 10})
-
-        assert components.cheaper_anywhere(text) is False
-        assert text.cheaper_anywhere(components) is True
-
     def test_the_search_still_finds_a_fit_when_ladders_trade_different_axes(self) -> None:
         """One ladder frees components, the other frees text, and neither dominates.
 

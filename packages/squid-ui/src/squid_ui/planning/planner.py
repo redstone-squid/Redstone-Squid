@@ -4,6 +4,7 @@ import logging
 from collections.abc import Mapping
 from contextlib import nullcontext
 from dataclasses import replace
+from itertools import accumulate
 from typing import Any
 
 from squid_ui import scene
@@ -318,8 +319,25 @@ class _Planner[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
             if scope is CertificateScope.VIEW or error.diagnostics.unavoidable_overflow:
                 raise
         request = replace(request, certificate_scope=CertificateScope.VIEW, inspect_layout=True)
+        if cuts := _delivered_cuts(document, request):
+            try:
+                with work.allowance(phase) if phase is not None else nullcontext():
+                    return _plan_once(document, request, self.rules, options, work=work, delivered_cuts=cuts)
+            except CompositionInfeasibleError:
+                # What follows the last page does not fit. Later content still might.
+                pass
         with work.allowance(phase) if phase is not None else nullcontext():
             return _plan_once(document, request, self.rules, options, work=work)
+
+
+def _delivered_cuts(document: Document[Any], request: PlanRequest[Any, Any, Any]) -> Mapping[str, tuple[int, ...]]:
+    """The delivered display's page ends by cursor key, if it shows this same document."""
+    layout = request.presentation.region_layout
+    if layout is None or not any(len(region.page_sizes) > 1 for region in layout.allocations):
+        return {}
+    if stable_fingerprint((document,), cache=request.fingerprints) not in layout.fingerprints:
+        return {}
+    return {region.key: tuple(accumulate(region.page_sizes)) for region in layout.allocations}
 
 
 def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, PreparationT](
@@ -329,10 +347,11 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
     options: CompositionOptions,
     *,
     work: WorkBudget,
+    delivered_cuts: Mapping[str, tuple[int, ...]] | None = None,
 ) -> PlanResult[BodyT]:
     automatic = options.automatic
     selections = options.selections
-    context = planning_context(request, options, work, document.assets)
+    context = replace(planning_context(request, options, work, document.assets), delivered_cuts=delivered_cuts or {})
     if not automatic and (document.assets or request.positions or request.nav is not None):
         violation = UnsupportedCapability(
             OccurrenceId(("root",)),

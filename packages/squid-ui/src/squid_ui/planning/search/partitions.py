@@ -5,7 +5,7 @@ tracks the regions reached by assignments, and yields initial and refined
 partition tasks. The coordinator decides when to certify or enqueue them.
 """
 
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, replace
 from itertools import count, pairwise
@@ -28,6 +28,7 @@ from squid_ui.planning.composition import (
     TextFlowRules,
 )
 from squid_ui.planning.fragments import FragmentTree, fragment_tree
+from squid_ui.planning.pagination.cursors import CursorCoordinator, MaterializedCursorRequest
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost, ResourceIdentity
 from squid_ui.target_types import Axis
 
@@ -135,6 +136,32 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
         for (_, axis), used in shared.items():
             costs[axis] = costs.get(axis, 0) + used
         return tuple(found), ResourceCost(costs) if costs else EMPTY_COST
+
+    def _delivered_ends(self, node: FragmentTree[RenderTargetT, PayloadT]) -> tuple[int, ...]:
+        """The ends of the delivered pages before the one to show, which must still start where they stopped."""
+        contract = node.candidate.offer.region
+        assert contract is not None
+        key = contract.cursor_key or contract.key
+        identity = node.candidate.offer.occurrence.identity
+        ends = self.context.delivered_cuts.get(key, ())
+        # Another form of the same content can have other units.
+        if not ends or ends[-1] != len(node.units) or not set(ends) <= set(node.legal_ends):
+            return ()
+        shown = CursorCoordinator(self.context.presentation, self.context.positions).grant(
+            MaterializedCursorRequest(key, len(ends), owner=contract.owner),
+            page=self.context.page_overrides.get(identity),
+        )
+        return ends[: shown.page]
+
+    def _keep_delivered(self, node: FragmentTree[RenderTargetT, PayloadT]) -> FragmentTree[RenderTargetT, PayloadT]:
+        ends = self._delivered_ends(node)
+        if not ends:
+            return node
+        offer = node.candidate.offer
+        assert offer.region is not None
+        required = (*ends, *(end for end in offer.region.required_ends if end > ends[-1]))
+        region = replace(offer.region, required_ends=required)
+        return replace(node, candidate=replace(node.candidate, offer=replace(offer, region=region)))
 
     def expand(self, task: PartitionTask[RenderTargetT, PayloadT]) -> Iterator[PartitionTask[RenderTargetT, PayloadT]]:
         """Queue every partition that adds one more legal cut to one region."""
@@ -287,6 +314,7 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
             for offer in selected.values()
         ):
             regions, minimum = self._inspect_tree(fragment_tree(candidate, self.context))
+            regions = tuple(self._keep_delivered(node) for node in regions)
         self.seen_regions.update(node.candidate.offer.occurrence.identity for node in regions)
         if self.fixed_cuts.keys() - {node.candidate.offer.occurrence.identity for node in regions}:
             return
@@ -320,12 +348,14 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
             contract = node.candidate.offer.region
             assert contract is not None
             required = tuple(end for end in contract.required_ends if end < len(node.units))
-            if contract.per and not required:
-                cuts: list[int] = []
-                start = 0
-                while len(node.units) - start > contract.per and node.legal_ends:
+            if contract.per:
+                cuts = list(required)
+                start = cuts[-1] if cuts else 0
+                items = node.items
+                while start < len(node.units) and items[-1] - items[start] >= contract.per:
                     # Break at the last legal end within the limit, or after a longer kept group.
-                    index = bisect_right(node.legal_ends, start + contract.per) - 1
+                    limit = bisect_left(items, items[start] + contract.per)
+                    index = bisect_right(node.legal_ends, limit) - 1
                     if index < 0 or node.legal_ends[index] <= start:
                         index += 1
                     start = node.legal_ends[index]

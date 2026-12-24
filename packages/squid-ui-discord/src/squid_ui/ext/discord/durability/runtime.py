@@ -260,7 +260,7 @@ class DurableSessionRuntime:
 
         Save failures are logged and leave sessions at CHECKPOINT_PENDING for a later retry.
         A normal return is not proof that every snapshot was saved; inspect session health.
-        Claim loss can finish affected local sessions. Other maintenance failures may propagate.
+        Sessions that expired or lost their claim start closing. Other maintenance failures may propagate.
         """
         self._require_running()
         await self._maintain()
@@ -403,8 +403,8 @@ class DurableSessionRuntime:
     ) -> None:
         """Supervise recovery, claim renewal, and checkpoints until cancelled.
 
-        Times and lease deadlines use epoch seconds from ``clock``. Shutdown stops supervision
-        and attempts to release claims; it does not finish the live message roots. The host
+        Times and lease deadlines use epoch seconds from ``clock``. Shutdown stops supervision,
+        saves pending changes, and releases claims; it does not finish the live message roots. The host
         must close its sessions and UI execution runtime as part of its own shutdown.
         """
         if self._running:
@@ -437,6 +437,9 @@ class DurableSessionRuntime:
 
     async def _release_sessions(self) -> None:
         for active in tuple(self._active.values()):
+            # Cancelling maintenance can interrupt the save of the latest change.
+            if active.token.key in self._dirty and not active.session.root.finished:
+                await self._checkpoint(active)
             try:
                 await self.store.release(active.token)
             except Exception:
@@ -601,8 +604,8 @@ class DurableSessionRuntime:
                     logger.exception("could not renew recovering session claim %s", token.key)
             for record_id, active in tuple(self._active.items()):
                 if active.expires_at is not None and active.expires_at <= self.clock():
-                    await active.session.finish()
-                    continue
+                    # Cleanup can be slow or fail, and the other claims still need renewing.
+                    await active.session.finish(wait=False)
                 started = time.monotonic()
                 try:
                     renewed = await self.store.renew(active.token, self.lease_seconds)
@@ -700,7 +703,7 @@ class DurableSessionRuntime:
     async def _lose_claim(self, active: _ActiveSession) -> None:
         if self._detach(active):
             active.health = DurabilityHealth.CLAIM_LOST
-            await active.session.finish()
+            await active.session.finish(wait=False)
 
     def _active_for(self, session: DurableSession) -> _ActiveSession:
         active = self._by_session.get(session)

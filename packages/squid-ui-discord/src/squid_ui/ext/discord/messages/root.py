@@ -27,7 +27,6 @@ from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.ext.discord.adapter import require_discord_py_target
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
 from squid_ui.ext.discord.lifetime import CloseReason, DiscordUIRuntimeMissing, Lifetime
-from squid_ui.ext.discord.messages.attachments import files_for
 from squid_ui.ext.discord.messages.candidates import _Candidate, _SubmitBinding
 from squid_ui.ext.discord.messages.contracts import (
     DEFAULT_MESSAGE_ROOT_CONFIG,
@@ -55,7 +54,6 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordPy27Ada
 from squid_ui.interactions import ActionEvent, ActionMode
 from squid_ui.interactions.forms import FormSpec, SubmitHandler
 from squid_ui.interactions.guards import GuardLedger
-from squid_ui.palette import Palette
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AnyTarget, Target
 from squid_ui.presentation_state import PresentationState
@@ -511,26 +509,10 @@ class MessageRoot[
         """Change the locale used by the next render of this live message root."""
         self.runtime.set_context(chrome.localization, localization)
 
-    def use_palette(self, palette: Palette) -> None:
-        """Change the presentation colours used by the next render."""
-        if palette == self.palette:
-            return
-        self.palette = palette
-        self.invalidate()
-
     def reset_cursor(self, key: str | None = None) -> None:
         """Forget one cursor position, or every position when key is omitted."""
         self.presentation.reset_cursor(key)
         self.invalidate()
-
-    def attachment_files(self) -> list[discord.File]:
-        """Materialize a fresh Discord file set from the current declarative assets.
-
-        A staged render's assets win, so files fetched alongside a staged view belong to
-        that render rather than to the generation it will replace.
-        """
-        publication = self._presenter.publication
-        return files_for(publication.pending.assets if publication.pending is not None else publication.assets)
 
     # --- Delivery and dispatch -------------------------------------------------------
 

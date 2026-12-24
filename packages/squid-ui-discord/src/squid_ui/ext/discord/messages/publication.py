@@ -213,6 +213,8 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         self.dirty = False
         self.suppressed = 0
         self._behind = False
+        self._missed_by: RenderCandidate[RenderTargetT] | None = None
+        """The render already staged when the last action committed, which lacks its changes."""
 
     @property
     def first(self) -> _Message:
@@ -260,6 +262,14 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         if self._adopted is None or self.status is MessageRootStatus.RENEWAL_ARMED:
             return {}
         return self._adopted.planned.form_bindings
+
+    def form_plan(self, key: str) -> object | None:
+        """The modal prepared with the message that shows this form's trigger."""
+        if key not in self.form_bindings or self._adopted is None:
+            return None
+        return next(
+            (plan for message in self._adopted.planned.messages if (plan := message.plan.form_plans.get(key))), None
+        )
 
     @property
     def assets(self) -> tuple[Asset, ...]:
@@ -366,6 +376,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         """Record an action commit whose state has yet to reach publication."""
         self.mark_dirty()
         self._behind = True
+        self._missed_by = self._runtime.staged
 
     def stage_only(self, candidate: _Candidate[RenderTargetT]) -> None:
         """Retain a synchronous test render until it is committed or superseded."""
@@ -397,7 +408,6 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         self._settle(candidate, "commit")
         planned = candidate.planned
         assert planned.render is not None
-        self._behind = False
         presentation = self._runtime.presentation
         presentation.apply_updates(planned.session_updates)
         self.plan_cache.commit(planned.plan, presentation)
@@ -410,6 +420,8 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         errors = self._runtime.commit(planned.render, visible=visible, document=planned.plan.query_document)
         self._adopted = _AdoptedPlan(replace(planned, session_updates=()), self._environment())
         self.dirty = self._runtime.dirty
+        self._behind = self._behind and self.dirty and self._missed_by is planned.render
+        self._missed_by = None
         return errors
 
     def commit(self, candidate: _Candidate[RenderTargetT], delivery: _DeliveryReport) -> None:
