@@ -702,6 +702,8 @@ admin-paste-same-channel = Run { $paste } in a different channel to move this me
 
 admin-paste-server-only = Use /paste in a server channel.
 
+admin-paste-source-deleted = The selected message has been deleted.
+
 admin-paste-source-hidden = You no longer have access to the source message.
 
 admin-paste-source-unavailable = The source channel is unavailable.

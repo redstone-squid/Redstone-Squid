@@ -1,6 +1,7 @@
 """Various admin commands for the bot."""
 
 import asyncio
+import io
 import json
 import logging
 import re
@@ -39,6 +40,7 @@ from squid.core.settings.application.edits import RUNTIME_EDIT, RUNTIME_TARGET
 from squid_i18n import Text, TextLike, md_tr
 from squid_ui.ext.discord import Cog, CommandResult, Option, Request
 from squid_ui.ext.discord.commands import to_locale_str
+from squid_ui.ext.discord.limits import CLASSIC_LIMITS
 
 if TYPE_CHECKING:
     import squid.bot.app
@@ -139,7 +141,12 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 return text_node(
                     tr(t"admin-paste-same-channel = Run {paste} in a different channel to move this message.")
                 )
-            current = await message.channel.fetch_message(message.id)
+            try:
+                current = await message.channel.fetch_message(message.id)
+            except discord.NotFound:
+                if self._pending_archives.get(key) is message:
+                    del self._pending_archives[key]
+                return text_node(tr(t"admin-paste-source-deleted = The selected message has been deleted."))
             assert request.interaction is not None
             await self._archive_message(current, request.interaction)
             if self._pending_archives.get(key) is message:
@@ -148,28 +155,27 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 
     async def _archive_message(self, message: discord.Message, interaction: discord.Interaction) -> None:
         """Complete the public command response with the copy, then remove the original."""
-        if isinstance(message.author, discord.User):
-            user = message.author
-        else:
-            user = self.bot.get_user(message.author.id)
-        username_description = f" ({user.name} `<@{user.id}>`)" if user else ""
-        reactions = message.reactions
-        has_reactions = len(reactions) != 0
-
-        content = f"{message.author.mention}{username_description} wrote:\n```\n{message.clean_content}```"
-        if has_reactions:
-            content += "\n" + " ".join(f"{reaction.emoji}:{reaction.count}" for reaction in reactions)
-        content += "\nIf you are the author, you may delete this message by reacting with ❌."
+        author = message.author
+        header = f"{author.mention} ({author.name} `<@{author.id}>`) wrote:"
+        footer = ""
+        if message.reactions:
+            footer += "\n" + " ".join(f"{reaction.emoji}:{reaction.count}" for reaction in message.reactions)
+        footer += "\nIf you are the author, you may delete this message by reacting with ❌."
         # Interaction responses cannot carry native stickers; retain their CDN links.
         if message.stickers:
-            content += "\n" + "\n".join(sticker.url for sticker in message.stickers)
+            footer += "\n" + "\n".join(sticker.url for sticker in message.stickers)
+        text = message.clean_content
+        content = f"{header}\n```\n{text}```{footer}"
+        attachments = [await attachment.to_file() for attachment in message.attachments]
+        # A long message leaves no room for what the copy adds, and a code fence would end the copy's own.
+        if len(content) > CLASSIC_LIMITS.content or "```" in text:
+            content = f"{header} (see message.txt){footer}"
+            attachments.insert(0, discord.File(io.BytesIO(text.encode()), filename="message.txt"))
         sent_message = await interaction.edit_original_response(
             content=content,
             embeds=message.embeds,
-            attachments=[await attachment.to_file() for attachment in message.attachments],
-            allowed_mentions=discord.AllowedMentions(
-                everyone=False, users=(message.author,), roles=False, replied_user=False
-            ),
+            attachments=attachments,
+            allowed_mentions=discord.AllowedMentions(everyone=False, users=(author,), roles=False, replied_user=False),
         )
         # The copy is public now, so a later failure must not make the moderator paste it again.
         try:

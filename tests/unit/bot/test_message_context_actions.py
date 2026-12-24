@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import cast
 from unittest.mock import Mock
 
 import discord
@@ -30,6 +30,7 @@ class Channel:
 @dataclass(frozen=True)
 class Author:
     id: int
+    name: str
     mention: str
 
 
@@ -56,22 +57,10 @@ class Message:
     delete: AsyncCallRecorder = field(default_factory=AsyncCallRecorder)
 
 
-@dataclass(frozen=True)
-class User:
-    id: int
-    name: str
-
-
-class Bot:
-    def get_user(self, user_id: int) -> User:
-        assert user_id == 7
-        return User(7, "builder")
-
-
 async def test_archive_copies_attachments_and_deletes_the_original() -> None:
     archived = ArchivedMessage()
     channel = Channel(send=AsyncCallRecorder(result=archived))
-    author = Author(id=7, mention="<@7>")
+    author = Author(id=7, name="builder", mention="<@7>")
     attachment = Attachment()
     message = Message(
         author=author,
@@ -83,7 +72,6 @@ async def test_archive_copies_attachments_and_deletes_the_original() -> None:
         stickers=(cast(discord.StickerItem, SimpleNamespace(url="https://cdn.discordapp.com/stickers/123.png")),),
     )
     cog = Admin.__new__(Admin)
-    cog.bot = cast(Any, Bot())
 
     interaction = Mock(spec=discord.Interaction)
     interaction.edit_original_response = AsyncCallRecorder(result=archived)
