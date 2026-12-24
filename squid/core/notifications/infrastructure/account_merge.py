@@ -11,6 +11,8 @@ them. All changes remain in the caller's account-merge transaction.
 """
 
 import uuid
+from itertools import chain
+from typing import cast
 
 from sqlalchemy import Select, and_, case, delete, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import Insert, insert
@@ -19,7 +21,7 @@ from sqlalchemy.orm import aliased
 from whenever import Instant
 
 from squid.core.errors import DataIntegrityError
-from squid.core.notifications.domain import NotificationSource
+from squid.core.notifications.domain import NotificationKind, NotificationSource
 from squid.core.notifications.models import (
     InboxNotification,
     NotificationDeliveryRecord,
@@ -207,6 +209,16 @@ async def _canonicalize_notifications(
             continue
 
         if (
+            survivor_notification.event_id == absorbed_notification.event_id
+            and survivor_notification.kind is absorbed_notification.kind is NotificationKind.RECORD_RETIRED
+        ):
+            # Each recipient was told only of the retired records they followed.
+            lists = (survivor_notification.payload["records"], absorbed_notification.payload["records"])
+            records = chain.from_iterable(cast(tuple[list[dict[str, object]], ...], lists))
+            survivor_notification.payload = {
+                "records": list({record["title_id"]: record for record in records}.values())
+            }
+        elif (
             survivor_notification.event_id != absorbed_notification.event_id
             or survivor_notification.kind != absorbed_notification.kind
             or survivor_notification.payload != absorbed_notification.payload

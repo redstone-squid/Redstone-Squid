@@ -2424,7 +2424,6 @@ submissions-draft-owner-required = 只有拥有这个草案的账户才能执行
 submissions-draft-page-size = 草案页数必须在1至50之间。
 submissions-draft-retention-positive = 保留草案必须是正面的
 submissions-draft-staff-unconfigured = 工作人员无法为此项服务配置提交草稿。请联系服务操作员。
-submissions-draft-transition = 草稿不能从{ $current }转换为{ $next_status }
 submissions-earlier-version = 较早版本
 submissions-earlier-version-help = 出版的这本书有改进之处，如果有的话。
 submissions-enter-game-ticks = 包含一个单位:30gt,15rt,或1.5s.

@@ -45,6 +45,7 @@ from squid.core.errors import (
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_APPROVE, BUILD_SUBMISSION_REJECT
+from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.settings.application.ports import SettingsUnitOfWork
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.submissions.domain.build_edit import DraftFileEdit
@@ -228,7 +229,16 @@ class BuildReviewVotes(Protocol):
     async def decide_build_review(self, build_id: int, result: VoteSessionResult) -> None: ...
 
 
+class BuildReportCloser(Protocol):
+    async def resolve_build(
+        self, build_id: int, kind: ReportKind | None, status: ReportStatus, reviewer_id: int
+    ) -> object: ...
+
+
 class BuildReviewUnitOfWork(BuildEditUnitOfWork, Protocol):
+    @property
+    def catalogue_reports(self) -> BuildReportCloser: ...
+
     @property
     def conversations(self) -> ConversationRepository: ...
 
@@ -239,6 +249,7 @@ class BuildReviewUnitOfWork(BuildEditUnitOfWork, Protocol):
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PreparedStatusEdit(PreparedBuildEdit):
     event: EventKind
+    take_down: bool = False
     reasons: tuple[ReasonChoice, ...] = ()
     message: str | None = None
 
@@ -249,9 +260,9 @@ class BuildStatusEdit:
     Values are `submission_status`, and optionally `reasons` (a list of `ReasonChoice`) and a
     `message` for the build's maintainers. Only rejections and take-downs give reasons.
     `take_down` says that a rejection means a published build, so a late review never unpublishes
-    one. A build in any other status raises SubmissionNotPendingError or BuildNotPublishedError. The
-    decision is written to the build's conversation. Undoing a review or a take-down returns the
-    build to pending, so it is reviewed again.
+    one, and closes the build's open reports as actioned. A build in any other status raises
+    SubmissionNotPendingError or BuildNotPublishedError. The decision is written to the build's
+    conversation. Undoing a review or a take-down returns the build to pending, so it is reviewed again.
     """
 
     def __init__(self, permissions: PermissionService) -> None:
@@ -311,6 +322,7 @@ class BuildStatusEdit:
             revisions=(expected,),
             build=build,
             event=event,
+            take_down=bool(take_down),
             reasons=reasons,
             message=message,
         )
@@ -336,6 +348,10 @@ class BuildStatusEdit:
                     VoteSessionResult.APPROVED if status is BuildStatus.APPROVED else VoteSessionResult.DENIED,
                 )
             await uow.builds.set_status(prepared.build, status)
+        if prepared.take_down:
+            await uow.catalogue_reports.resolve_build(
+                prepared.build.id, None, ReportStatus.ACTIONED, actor.linked_account_id
+            )
         await uow.conversations.append(
             Subject(prepared.build.id),
             NewEntry(

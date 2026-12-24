@@ -889,7 +889,7 @@ class PostgresNotificationRepository:
                     ),
                     payload={
                         "build_id": build.id,
-                        "build_snapshot": snapshot,
+                        **snapshot,
                         "account_ids": [str(value) for value in public_account_ids],
                     },
                     subscription_ids=tuple(sorted(follows)),

@@ -32,10 +32,8 @@ from squid.core.errors import DataIntegrityError
 from squid.core.events.models import DomainEvent
 from squid.core.minecraft_auth.domain.models import MinecraftClientOrigin
 from squid.core.minecraft_auth.models import PaperInstallation, PlayerAuthorizationChallenge, PlayerGrant
-from squid.core.notifications.models import (
-    InboxNotification,
-    NotificationProfile,
-)
+from squid.core.notifications.domain import NotificationKind, NotificationMessage, SubscriptionKind
+from squid.core.notifications.models import InboxNotification, NotificationProfile, NotificationSubscription
 from squid.core.pagination import FIRST_PAGE, PageSelector
 from squid.core.permissions.domain import BuiltinRoleKeys
 from squid.core.permissions.models import (
@@ -638,6 +636,28 @@ async def test_review_outcome_notifies_every_maintainer(
         assert not (
             await session.scalars(select(InboxNotification).where(InboxNotification.event_id == withdrawn.id))
         ).all()
+
+    # Followers of a credited creator hear when the build is first confirmed.
+    async with build_edit_session(migrated_session_factory) as session:
+        creator_uuid = await session.scalar(select(Account.public_account_id).where(Account.id == creator_id))
+        await session.execute(
+            update(BuildSubmission).where(BuildSubmission.build_id == build.id).values(decision="approved")
+        )
+        await session.execute(update(Build).where(Build.id == build.id).values(submission_status=BuildStatus.APPROVED))
+        session.add(
+            NotificationSubscription(account_id=designer.id, kind=SubscriptionKind.CREATOR, creator_id=creator_uuid)
+        )
+        confirmed = await session.scalar(select(DomainEvent).where(DomainEvent.event_type == "build.confirmed"))
+        assert confirmed is not None
+    await transact(notifications, lambda uow: uow.notifications.materialize(confirmed), commit=True)
+    async with migrated_session_factory() as session:
+        item = await session.scalar(
+            select(InboxNotification).where(InboxNotification.kind == NotificationKind.CREATOR_BUILD_CONFIRMED)
+        )
+    assert item is not None
+    message = NotificationMessage.from_payload(item.kind, item.payload)
+    assert message.build is not None
+    assert (item.account_id, message.build.id, creator_uuid in message.account_ids) == (designer.id, build.id, True)
 
 
 async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
