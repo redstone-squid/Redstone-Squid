@@ -1,10 +1,13 @@
 """Permission-specific conflict policy inside the account merge transaction."""
 
-from sqlalchemy import Delete, Update, and_, column, delete, func, select, table, update
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
-from sqlalchemy.sql.selectable import ScalarSelect
+from collections import defaultdict
+from collections.abc import Callable, Sequence
 
+from sqlalchemy import column, select, table, update
+from sqlalchemy.ext.asyncio import AsyncSession
+from whenever import Instant
+
+from squid.core.permissions.domain import Effect
 from squid.core.permissions.models import PermissionGrant, PermissionRoleAssignment
 from squid.core.persistence.account_merge import AccountMergeContext, AccountReference, move_account_references
 
@@ -18,81 +21,83 @@ PERMISSION_PROVENANCE_REFERENCES = (
 )
 
 
-def _absorbed_permission_effect(context: AccountMergeContext) -> ScalarSelect[int]:
-    absorbed = aliased(PermissionGrant, name="absorbed_grant")
-    return (
-        select(absorbed.effect)
-        .where(
-            absorbed.subject_account_id == context.absorbed,
-            absorbed.pattern == PermissionGrant.pattern,
-            absorbed.scope_guild_id.is_not_distinct_from(PermissionGrant.scope_guild_id),
-        )
-        .correlate(PermissionGrant)
-        .scalar_subquery()
+def _expiry(row: PermissionGrant | PermissionRoleAssignment) -> Instant:
+    return row.expires_at or Instant.MAX
+
+
+def _strictest_grant(grants: Sequence[PermissionGrant]) -> PermissionGrant:
+    """Pick the most restrictive grant, lasting as long as any of them denies."""
+    strictest = min(grants, key=lambda grant: grant.effect)
+    if strictest.effect != Effect.ALLOW:
+        grants = [grant for grant in grants if grant.effect != Effect.ALLOW]
+    strictest.expires_at = max(grants, key=_expiry).expires_at
+    return strictest
+
+
+def _longest_assignment(assignments: Sequence[PermissionRoleAssignment]) -> PermissionRoleAssignment:
+    return max(assignments, key=_expiry)
+
+
+async def _merge_rows[Row: (PermissionGrant, PermissionRoleAssignment)](
+    session: AsyncSession,
+    model: type[Row],
+    context: AccountMergeContext,
+    *,
+    key: Callable[[Row], object],
+    choose: Callable[[Sequence[Row]], Row],
+) -> None:
+    """Move the absorbed account's rows, keeping the chosen one where both accounts have the same `key`.
+
+    `choose` sees the survivor's row first, and never a row that expired beside one still in force.
+    """
+    rows = await session.scalars(
+        select(model)
+        .where(model.subject_account_id.in_((context.survivor, context.absorbed)))
+        .order_by(model.subject_account_id != context.survivor)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
-
-
-def _merge_permission_effects_statement(context: AccountMergeContext) -> Update:
-    absorbed_effect = _absorbed_permission_effect(context)
-    return (
-        update(PermissionGrant)
-        .where(PermissionGrant.subject_account_id == context.survivor, absorbed_effect.is_not(None))
-        .values(effect=func.least(PermissionGrant.effect, absorbed_effect))
-    )
-
-
-def _collapse_permission_grants_statement(context: AccountMergeContext) -> Delete:
-    absorbed = aliased(PermissionGrant, name="absorbed_grant")
-    survivor = aliased(PermissionGrant, name="survivor_grant")
-    duplicate_ids = (
-        select(absorbed.id)
-        .join(
-            survivor,
-            and_(
-                survivor.subject_account_id == context.survivor,
-                survivor.pattern == absorbed.pattern,
-                survivor.scope_guild_id.is_not_distinct_from(absorbed.scope_guild_id),
-            ),
-        )
-        .where(absorbed.subject_account_id == context.absorbed)
-    )
-    return delete(PermissionGrant).where(PermissionGrant.id.in_(duplicate_ids))
-
-
-def _collapse_permission_role_assignments_statement(context: AccountMergeContext) -> Delete:
-    absorbed = aliased(PermissionRoleAssignment, name="absorbed_assignment")
-    survivor = aliased(PermissionRoleAssignment, name="survivor_assignment")
-    duplicate_ids = (
-        select(absorbed.id)
-        .join(
-            survivor,
-            and_(
-                survivor.subject_account_id == context.survivor,
-                survivor.role_id == absorbed.role_id,
-                survivor.scope_guild_id.is_not_distinct_from(absorbed.scope_guild_id),
-            ),
-        )
-        .where(absorbed.subject_account_id == context.absorbed)
-    )
-    return delete(PermissionRoleAssignment).where(PermissionRoleAssignment.id.in_(duplicate_ids))
+    matching: dict[object, list[Row]] = defaultdict(list)
+    for row in rows:
+        matching[key(row)].append(row)
+    now = Instant.now()
+    kept = []
+    for group in matching.values():
+        chosen = choose([row for row in group if _expiry(row) > now] or group)
+        kept.append(chosen)
+        for row in group:
+            if row is not chosen:
+                await session.delete(row)
+    # The unique index allows the survivor one row per key, so delete before moving.
+    await session.flush()
+    for row in kept:
+        row.subject_account_id = context.survivor
+    await session.flush()
 
 
 async def merge_permissions(session: AsyncSession, context: AccountMergeContext) -> None:
-    """Move account references and collapse duplicate grants and role assignments.
+    """Move account references and combine duplicate grants and role assignments.
 
-    For the same pattern and scope, the more restrictive effect wins:
-    forbid, then deny, then allow. Other grant fields and duplicate assignment
-    fields come from the surviving account. The caller owns the transaction.
+    Rows that expired give way to rows in force. Between grants for the same pattern
+    and scope, the more restrictive effect wins (forbid, then deny, then allow) and
+    lasts until the later expiry among the restrictive grants, so merging cannot
+    shorten a restriction. Between assignments of the same role, the longer one wins.
+    The caller owns the transaction.
     """
     await move_account_references(session, PERMISSION_PROVENANCE_REFERENCES, context)
-    await session.execute(_merge_permission_effects_statement(context))
-    await session.execute(_collapse_permission_grants_statement(context))
-    await move_account_references(session, (AccountReference("permission_grants", "subject_account_id"),), context)
-    await session.execute(_collapse_permission_role_assignments_statement(context))
-    await move_account_references(
+    await _merge_rows(
         session,
-        (AccountReference("permission_role_assignments", "subject_account_id"),),
+        PermissionGrant,
         context,
+        key=lambda grant: (grant.pattern, grant.scope_guild_id),
+        choose=_strictest_grant,
+    )
+    await _merge_rows(
+        session,
+        PermissionRoleAssignment,
+        context,
+        key=lambda assignment: (assignment.role_id, assignment.scope_guild_id),
+        choose=_longest_assignment,
     )
     audit = table("permission_audit_log", column("subject_kind"), column("subject_id"))
     await session.execute(
