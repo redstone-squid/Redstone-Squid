@@ -739,7 +739,7 @@ impl<'a> SubmissionApi<'a> {
         self.client.send_json(
             ApiRequest::new(
                 ApiMethod::Post,
-                format!("/v1/submissions/drafts/{draft_id}/submission"),
+                format!("/v1/submissions/drafts/{draft_id}/attempts"),
             )
             .with_idempotency_key(idempotency_key),
             Some(token),
@@ -754,7 +754,7 @@ impl<'a> SubmissionApi<'a> {
         self.client.send_json(
             ApiRequest::new(
                 ApiMethod::Get,
-                format!("/v1/submissions/drafts/{draft_id}/submission"),
+                format!("/v1/submissions/drafts/{draft_id}/status"),
             ),
             Some(token),
         )

@@ -1424,7 +1424,12 @@ fn validate_finalization(
     if finalization.draft_id != expected_draft_id
         || !matches!(
             finalization.status.as_str(),
-            "pending" | "claimed" | "needs_attention" | "completed" | "dead"
+            "waiting_for_artifacts"
+                | "pending"
+                | "claimed"
+                | "needs_attention"
+                | "completed"
+                | "dead"
         )
     {
         return Err(invalid_form_contract("submission_finalization").into());
