@@ -23,7 +23,10 @@ _URL_ENCODING = str.maketrans({char: f"%{ord(char):02X}" for char in "*|~`\\[]@"
 
 @dataclass(frozen=True, slots=True)
 class Node:
-    """A literal, inline style, or block with independently composed children."""
+    """A literal, inline style, or block with independently composed children.
+
+    A hidden paragraph belongs to a list whose items have no blank lines between them.
+    """
 
     kind: str
     content: str = ""
@@ -33,6 +36,7 @@ class Node:
     markup: str = ""
     info: str = ""
     block: bool = False
+    hidden: bool = False
 
 
 def literal(content: str) -> Node:
@@ -98,6 +102,7 @@ def _parse(parts: tuple[str | Node, ...]) -> tuple[Node, ...]:
                         attrs=tuple((key, str(value)) for key, value in opening.attrs.items()),
                         markup=opening.markup,
                         block=opening.block,
+                        hidden=opening.hidden,
                     )
                 )
                 roots = parent
@@ -133,7 +138,7 @@ def _parse(parts: tuple[str | Node, ...]) -> tuple[Node, ...]:
     return nodes
 
 
-_LINE_BLOCKS = frozenset({"paragraph", "heading", "list_item"})
+_LINE_BLOCKS = frozenset({"paragraph", "heading"})
 
 
 def plain(node: Node) -> str:
@@ -358,6 +363,10 @@ def tokens(nodes: Sequence[Node]) -> list[Token]:
         token.markup = node.markup
         token.info = node.info
         token.block = node.block
+        token.hidden = node.hidden
+        if "start" in token.attrs:
+            # mdformat counts from an ordered list's first number.
+            token.attrs["start"] = int(token.attrs["start"])
         if node.kind in {"inline", "image"}:
             token.children = tokens(node.children)
         result.append(token)
