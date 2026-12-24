@@ -9,8 +9,10 @@ apply POSIX resource limits; unsupported or rejected limits do not prevent start
 
 import faulthandler
 import logging
+import math
 import os
 import sys
+import time
 from collections.abc import Mapping
 from pathlib import Path
 from typing import IO, Any, override
@@ -70,8 +72,8 @@ _RESOURCE_PACK: VerifiedResourcePack | None = None
 def apply_guardrails(limits: Mapping[str, int]) -> None:
     """Enable crash tracebacks and attempt resource limits before importing the engine.
 
-    On POSIX, cap address space above the startup baseline, total process CPU time, and individual
-    file size. Failed limit changes are logged; platforms without resource support rely on the
+    On POSIX, cap address space above the startup baseline and individual file size. `serve` limits
+    CPU time per request. Failed limit changes are logged; platforms without resource support rely on the
     supervisor's deadlines.
 
     RLIMIT_NPROC is omitted because it counts processes and threads per real UID, which can block
@@ -83,12 +85,18 @@ def apply_guardrails(limits: Mapping[str, int]) -> None:
         return
 
     _set_limit(resource.RLIMIT_AS, limits["memory_bytes"] + _current_address_space_bytes())  # pyrefly: ignore[missing-attribute]
-    _set_limit(resource.RLIMIT_CPU, limits["cpu_seconds"])  # pyrefly: ignore[missing-attribute]
     _set_limit(resource.RLIMIT_FSIZE, limits["file_size_bytes"])  # pyrefly: ignore[missing-attribute]
     try:
         os.nice(5)  # pyrefly: ignore[missing-attribute]
     except OSError:  # pragma: no cover - permitted to fail in restricted sandboxes
         logger.debug("Could not lower worker priority.", exc_info=True)
+
+
+def _renew_cpu_limit(cpu_seconds: int) -> None:
+    """Allow this much CPU time from now on; the kernel counts all that the process ever used."""
+    if resource is None:  # pragma: no cover - Windows
+        return
+    _set_limit(resource.RLIMIT_CPU, math.ceil(time.process_time()) + cpu_seconds)  # pyrefly: ignore[missing-attribute]
 
 
 def _current_address_space_bytes(statm_path: Path = STATM_PATH) -> int:
@@ -231,8 +239,8 @@ def _error_payload(exc: Exception) -> Mapping[str, Any]:
     return {"kind": kind, "message": str(exc), "context": context}
 
 
-def serve(stdin: IO[bytes], stdout: IO[bytes]) -> None:
-    """Handle framed requests until the supervisor closes stdin.
+def serve(stdin: IO[bytes], stdout: IO[bytes], *, cpu_seconds: int) -> None:
+    """Handle framed requests until the supervisor closes stdin, each within `cpu_seconds` of CPU time.
 
     One request at a time, matching the supervisor's per-worker lock. Concurrency comes from
     running several workers, not from interleaving inside one.
@@ -241,6 +249,7 @@ def serve(stdin: IO[bytes], stdout: IO[bytes]) -> None:
         frame = wire.read_frame_sync(stdin)
         if frame is None:
             return
+        _renew_cpu_limit(cpu_seconds)
         request = wire.WorkerRequest.from_frame(frame)
         header = frame.header
         request_id = request.request_id
@@ -311,7 +320,7 @@ def main() -> None:
         load_worker_observability_config(dotenv_path=dotenv_path), service_name="schematic-worker"
     )
     try:
-        serve(sys.stdin.buffer, sys.stdout.buffer)
+        serve(sys.stdin.buffer, sys.stdout.buffer, cpu_seconds=limits.cpu_seconds)
     finally:
         observability.shutdown()
 

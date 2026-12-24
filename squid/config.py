@@ -757,10 +757,9 @@ class SchematicConfig(_FrozenModel):
     worker_memory_limit_bytes: int = Field(default=4 * 1024 * 1024 * 1024, ge=1)
     """Additional virtual address space above the child's startup baseline, enforced by RLIMIT_AS."""
     worker_cpu_seconds: int = Field(default=900, ge=1)
-    """Cumulative CPU-time limit for one worker process.
+    """CPU-time limit for one request to a worker. Exceeding it kills the worker, and the pool starts another.
 
-    Reaching it recycles the worker. Per-operation deadlines separately limit
-    individual requests.
+    Per-operation deadlines separately limit wall-clock time.
     """
     worker_file_size_limit_bytes: int = Field(default=256 * 1024 * 1024, ge=1)
     """Maximum file size, including the Vulkan driver's memory-backed files, enforced by RLIMIT_FSIZE."""
