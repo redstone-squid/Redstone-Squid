@@ -153,7 +153,7 @@ class FeedbackCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 
     async def _dm_owner(self, request: Request[Self, BotT], owner_id: int, content: Text) -> bool:
         try:
-            owner = self.bot.get_user(owner_id) or await self.bot.fetch_user(owner_id)
+            owner = await self.bot.create_dm(discord.Object(owner_id))
             await sd.delivery.send_to(owner, allowed_mentions=discord.AllowedMentions.none())(
                 render_payload([text_node(content)], localization=request.localization)
             )

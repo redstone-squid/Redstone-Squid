@@ -78,12 +78,12 @@ class NotificationCog(Cog["squid.bot.app.RedstoneSquid"]):
             with worker_execution("notification-deliveries", delivery.claim_token) as attempt:
                 try:
                     with anyio.fail_after(DELIVERY_TIMEOUT_SECONDS):
-                        user = self.bot.get_user(delivery.discord_id) or await self.bot.fetch_user(delivery.discord_id)
+                        dm = await self.bot.create_dm(discord.Object(delivery.discord_id))
                         action = notification_action(delivery.message)
                         content = render_delivery(delivery, self.bot.notification_site_url, commands=self.bot.tree)
                         nonce = str(delivery.nonce.int & ((1 << 63) - 1))
                         if action is None:
-                            await user.send(content, allowed_mentions=discord.AllowedMentions.none(), nonce=nonce)
+                            await dm.send(content, allowed_mentions=discord.AllowedMentions.none(), nonce=nonce)
                         else:
                             view = discord.ui.LayoutView(timeout=None)
                             view.add_item(discord.ui.TextDisplay(content))
@@ -95,7 +95,7 @@ class NotificationCog(Cog["squid.bot.app.RedstoneSquid"]):
                                     )
                                 )
                             )
-                            await user.send(
+                            await dm.send(
                                 view=view,
                                 allowed_mentions=discord.AllowedMentions.none(),
                                 nonce=nonce,
