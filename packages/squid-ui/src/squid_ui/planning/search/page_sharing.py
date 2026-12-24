@@ -97,7 +97,7 @@ class _Region[R, P]:
 
     def _navigation(self, page: int, count: int) -> _Cost | None:
         measured = self.costs.page(self.identity, 0, self.ends[0], page, count)
-        if measured is None or isinstance(measured, tuple):
+        if isinstance(measured, tuple):
             return None
         return _minus(self._vector(measured.cost), self._plain)
 
@@ -185,7 +185,11 @@ class PageSharing[R, P]:
         self._shared: dict[tuple[int, int], tuple[_Cost, ...]] = {}
 
     def solve(self) -> tuple[tuple[int, ...], ...] | None:
-        """Return cuts in the original region order, or None when no cuts fit."""
+        """Return cuts in the original region order, or None when no cuts fit.
+
+        Raises:
+            SharedPageError: If a page's cost depends on the other regions.
+        """
         smallest: list[_Cost] = []
         for region in self.order:
             if (cost := region.smallest()) is None:

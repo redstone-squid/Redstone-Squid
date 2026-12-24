@@ -30,7 +30,7 @@ from squid_ui.planning.fragments import FragmentTree
 from squid_ui.planning.layout_snapshot import FamilyLayout
 from squid_ui.planning.page_checks import allocation_checks
 from squid_ui.planning.pagination.cursors import CursorCoordinator, MaterializedCursorRequest
-from squid_ui.planning.region_costs import RegionCosts, RegionPageCost
+from squid_ui.planning.region_costs import RegionCosts, RegionPageCost, SharedPageError
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.reveals import PendingReveals
 from squid_ui.target_types import Axis
@@ -240,8 +240,9 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
             pages: list[RegionPageCost] = []
             for index, (start, end) in enumerate(pairwise((0, *region.cuts))):
                 self.context.work.consume()
-                page = costs.page(identity, start, end, index, len(region.cuts))
-                if page is None:
+                try:
+                    page = costs.page(identity, start, end, index, len(region.cuts))
+                except SharedPageError:
                     return None
                 if isinstance(page, tuple):
                     return FamilyRejection(page)

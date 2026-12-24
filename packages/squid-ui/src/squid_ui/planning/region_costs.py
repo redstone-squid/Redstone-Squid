@@ -38,8 +38,15 @@ class RegionPageCost:
     """The binding and form keys visible on the page."""
 
 
+class SharedPageError(Exception):
+    """A page uses a shared resource, so its cost depends on the rest of the message."""
+
+
 class RegionCosts[RenderTargetT, PayloadT]:
-    """Page costs for one assignment of forms. Use `of`, which checks that they add up."""
+    """Page costs for one assignment of forms. Use `of`, which checks that they add up.
+
+    Only the first pages are measured in advance. Measuring a later one can still raise SharedPageError.
+    """
 
     def __init__(
         self,
@@ -137,17 +144,16 @@ class RegionCosts[RenderTargetT, PayloadT]:
 
     def page(
         self, identity: OccurrenceId, start: int, end: int, page: int, count: int
-    ) -> RegionPageCost | tuple[CandidateViolation, ...] | None:
+    ) -> RegionPageCost | tuple[CandidateViolation, ...]:
         """Measure units `start` to `end` as page `page` of `count`, with its navigation.
 
-        Return the violations of any limit other than the message's own capacities, or None when
-        the page shares a resource, so its cost depends on the rest of the message.
+        Return the violations of any limit other than the message's own capacities.
         """
         return self._measure(identity, start, end, page, count)
 
     def _measure(
         self, identity: OccurrenceId, start: int, end: int, page: int | None, count: int
-    ) -> RegionPageCost | tuple[CandidateViolation, ...] | None:
+    ) -> RegionPageCost | tuple[CandidateViolation, ...]:
         key = (identity, start, end, page, count)
         if (known := self._pages.get(key)) is not None:
             return known
@@ -166,7 +172,7 @@ class RegionCosts[RenderTargetT, PayloadT]:
             return measured
         occurrence = fragment.offer.occurrence.identity
         if measured.evaluation.scoped_resources.get(occurrence):
-            return None
+            raise SharedPageError
         result = self._pages[key] = RegionPageCost(
             measured.evaluation.scoped_costs[occurrence],
             measured.costs[identity],

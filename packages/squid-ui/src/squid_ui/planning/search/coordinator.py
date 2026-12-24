@@ -42,6 +42,7 @@ from squid_ui.planning.errors import (
     CompositionSearchExhaustedError,
     CompositionUnsupportedError,
 )
+from squid_ui.planning.region_costs import SharedPageError
 from squid_ui.planning.search.offers import AssignmentTask, OfferExplorer, Pending
 from squid_ui.planning.search.page_flow import PageFlow
 from squid_ui.planning.search.page_sharing import PageSharing
@@ -305,7 +306,10 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             costs = self.certifier.region_costs(task.candidate, nodes)
             if costs is None:
                 return None
-            cuts = PageSharing(task.regions, costs, self.context).solve()
+            try:
+                cuts = PageSharing(task.regions, costs, self.context).solve()
+            except SharedPageError:
+                return None
         if cuts is None:
             self.turn_limits[task.assignment] = -1
             return None
