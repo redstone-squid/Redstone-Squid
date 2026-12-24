@@ -500,6 +500,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
             )
         controls = self.session.controls(key="inbox-pages", chronology=ui.sources.Chronology.NEWEST_FIRST)
         visible = {str(item.id) for item in entries}
+        selected = tuple(item for item in self.selected_inbox_ids if item in visible)
         return (
             ui.section(
                 ui.note(
@@ -522,7 +523,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
                         for notification in entries
                     ),
                     key="inbox",
-                    selection=tuple(selected for selected in self.selected_inbox_ids if selected in visible),
+                    selection=selected,
                     on_change=self._inbox_selection_changed,
                     minimum=0,
                     maximum=len(entries),
@@ -535,13 +536,13 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
                     tr(t"bot-notifications-view-mark-selected-read = Mark selected read"),
                     self._mark_selected_read,
                     key="mark_selected_read",
-                    available=bool(self.selected_inbox_ids),
+                    available=bool(selected),
                 ),
                 ui.action(
                     tr(t"bot-notifications-view-mark-selected-unread = Mark selected unread"),
                     self._mark_selected_unread,
                     key="mark_selected_unread",
-                    available=bool(self.selected_inbox_ids),
+                    available=bool(selected),
                 ),
                 key="inbox-actions",
                 overflow="menu",
