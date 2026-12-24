@@ -20,6 +20,7 @@
   const saved = $derived(typeof value === "string" ? value : "");
   const precisionOf = (text: string) =>
     text.length === 4 ? "year" : text.length === 7 ? "month" : "day";
+  let day = $state<HTMLInputElement>();
   let precision = $state(untrack(() => precisionOf(saved)));
   let text = $state(untrack(() => saved));
   $effect(() => {
@@ -57,6 +58,8 @@
         String(now.getDate()).padStart(2, "0"),
       ].join("-"),
     );
+    // The button is about to go.
+    day?.focus();
   }
 </script>
 
@@ -76,6 +79,7 @@
   {#if precision === "day"}
     <TextField
       type="date"
+      bind:input={day}
       {label}
       labelVisibility="hidden"
       {disabled}

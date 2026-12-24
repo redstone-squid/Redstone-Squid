@@ -21,6 +21,7 @@
   let pending = $state(false);
   let error = $state<string>();
   let account = $state("");
+  let accountInput = $state<HTMLInputElement>();
   let link = $state("");
 
   async function update(action: "invite" | "remove" | "list", id = "") {
@@ -47,6 +48,8 @@
         );
         editors = data.editors;
         if (action === "invite") account = "";
+        // The pressed button is now gone or disabled.
+        accountInput?.focus();
       }
     } catch (caught) {
       error = errorMessage(ApiError.from(caught));
@@ -73,7 +76,13 @@
       }}
     >
       <Layout pattern="cluster" gap="xs" align="end" wrap={false}>
-        <TextField class="flex-1" label={m.settingsAccountId()} bind:value={account} required />
+        <TextField
+          class="flex-1"
+          label={m.settingsAccountId()}
+          bind:value={account}
+          bind:input={accountInput}
+          required
+        />
         <Button type="submit" variant="primary" disabled={pending || account.trim() === ""}
           >{m.draftInvite()}</Button
         >

@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import DraftAttachments from "@/features/submissions/DraftAttachments.svelte";
 import BuildPickerField from "@/features/submissions/BuildPickerField.svelte";
 import CreditsField from "@/features/submissions/CreditsField.svelte";
+import PartialDateField from "@/features/submissions/PartialDateField.svelte";
 import DraftEditor from "@/features/submissions/DraftEditor.svelte";
 import DraftField from "@/features/submissions/DraftField.svelte";
 import TagsField from "@/features/submissions/TagsField.svelte";
@@ -300,11 +301,13 @@ describe("DraftEditor", () => {
     expect(screen.queryByText("Must be at most 512.")).toBeNull();
   });
 
-  it("shows the issues that stopped a submission on their fields", async () => {
+  it("shows the issues that stopped a submission on their fields, and lets it be tried again", async () => {
     const draft = { ...scenarios.submission.draft, progress: { sections: [], missing: [] } };
+    let attempts = 0;
     server.use(
-      http.post(`${drafts}/attempts`, () =>
-        HttpResponse.json(
+      http.post(`${drafts}/attempts`, () => {
+        attempts += 1;
+        return HttpResponse.json(
           {
             draft_id: draft.id,
             draft_revision: 3,
@@ -315,8 +318,8 @@ describe("DraftEditor", () => {
             ],
           },
           { status: 202 },
-        ),
-      ),
+        );
+      }),
     );
     render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission, draft });
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
@@ -328,6 +331,8 @@ describe("DraftEditor", () => {
       "href",
       "#draft-files",
     );
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await vi.waitFor(() => expect(attempts).toBe(2));
   });
 
   it("shows an edit's changes against the published build", () => {
@@ -734,7 +739,9 @@ describe("draft fields", () => {
 });
 
 describe("DraftEditor states", () => {
-  it("fills empty answers from an added schematic, and undoes it", async () => {
+  it("fills empty answers from an added schematic, and undoes it for good", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const sent = acceptChanges(scenarios.submission.draft);
     const files = scenarios.submission.files;
     server.use(
@@ -742,7 +749,13 @@ describe("DraftEditor states", () => {
       http.get(`${drafts}/schematics`, () =>
         HttpResponse.json([{ ...given(files.schematics[0]), primary: true }]),
       ),
-      http.get(`${drafts}/media`, () => HttpResponse.json(files.media)),
+      http.get(`${drafts}/media`, () =>
+        // Still processing, so the page keeps reloading the files.
+        HttpResponse.json({
+          ...files.media,
+          media: [{ ...given(files.media.media[0]), status: "processing" }],
+        }),
+      ),
       http.get(`${drafts}/schematics/door/suggestions`, () =>
         HttpResponse.json({
           upload_id: "door",
@@ -762,7 +775,7 @@ describe("DraftEditor states", () => {
       ...scenarios.submission,
       files: { ...files, schematics: [] },
     });
-    await userEvent.upload(
+    await user.upload(
       screen.getByLabelText("Schematic, images and videos"),
       new File(["s"], "door.schem"),
     );
@@ -771,7 +784,8 @@ describe("DraftEditor states", () => {
     ).getByRole("textbox");
     await vi.waitFor(() => expect(width).toHaveValue("9"));
     expect(screen.getByText("Filled in from your schematic")).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(width).toHaveValue("");
     await vi.waitFor(() =>
       expect(sent.flatMap((change) => change.operations).at(-1)).toMatchObject({
@@ -782,6 +796,44 @@ describe("DraftEditor states", () => {
     expect(sent.flatMap((c) => c.operations).some((op) => op.field_id === "opening_width")).toBe(
       false,
     );
+  });
+
+  it("submits the revision that choosing another main schematic made", async () => {
+    const { files } = scenarios.submission;
+    const draft = { ...scenarios.submission.draft, progress: { sections: [], missing: [] } };
+    const pair = (main: string) =>
+      ["a", "b"].map((id) => ({
+        ...given(files.schematics[0]),
+        id,
+        filename: `${id}.schem`,
+        state: "ready" as const,
+        primary: id === main,
+      }));
+    let main = "a";
+    let submitted: unknown;
+    server.use(
+      http.post(`${drafts}/schematics/b/primary`, () => ((main = "b"), HttpResponse.json({}))),
+      http.get(`${drafts}/schematics`, () => HttpResponse.json(pair(main))),
+      http.get(`${drafts}/media`, () => HttpResponse.json(files.media)),
+      http.get(drafts, () => HttpResponse.json({ ...draft, revision: draft.revision + 1 })),
+      http.post(`${drafts}/attempts`, async ({ request }) => {
+        submitted = await request.json();
+        return HttpResponse.json({ status: "needs_attention", issues: [] }, { status: 202 });
+      }),
+    );
+    render(DraftEditor, {
+      baseUrl,
+      categoryLabel: "Door",
+      ...scenarios.submission,
+      draft,
+      files: { ...files, schematics: pair("a") },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Make b.schem the main schematic" }));
+    await screen.findByRole("button", { name: "Make a.schem the main schematic" });
+    await vi.waitFor(async () => {
+      await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+      expect(submitted).toEqual({ base_revision: draft.revision + 1 });
+    });
   });
 
   it("explains a draft the bot filled in from Discord", () => {
@@ -831,8 +883,9 @@ describe("DraftEditor states", () => {
     expect(screen.getByRole("textbox", { name: /How you know/ })).toHaveValue("Shown in a video");
   });
 
-  it("offers to bring a stale edit up to date", async () => {
+  it("offers to bring a stale edit up to date, with its last answer and comment", async () => {
     let rebasedFrom: unknown;
+    acceptChanges(scenarios.edit.draft);
     server.use(
       http.post(`${drafts}/attempts`, () =>
         HttpResponse.json(
@@ -846,12 +899,60 @@ describe("DraftEditor states", () => {
       }),
     );
     const draft = { ...scenarios.edit.draft, progress: { sections: [], missing: [] } };
-    render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.edit, draft });
+    const props = { baseUrl, categoryLabel: "Door", ...scenarios.edit, draft };
+    const { unmount } = render(DraftEditor, props);
+    const comment = () => screen.getByRole("textbox", { name: "Public edit comment" });
+    await userEvent.type(comment(), "Fixed the timing");
     await userEvent.click(screen.getByRole("button", { name: "Submit changes for review" }));
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Update to the latest version" }),
+    await screen.findByRole("button", { name: "Update to the latest version" });
+    const width = screen.getByRole("textbox", { name: "Door width" });
+    await userEvent.clear(width);
+    await userEvent.type(width, "9");
+    await userEvent.click(screen.getByRole("button", { name: "Update to the latest version" }));
+    await vi.waitFor(() => expect(rebasedFrom).toEqual({ base_revision: 4 }));
+    unmount();
+    render(DraftEditor, props);
+    expect(comment()).toHaveValue("Fixed the timing");
+  });
+
+  it("shares a draft by account, keeping focus in the dialog and the list after a refusal", async () => {
+    let editors = ["111"];
+    server.use(
+      http.get(`${drafts}/editors`, () => HttpResponse.json({ editors })),
+      http.post(`${drafts}/editors`, async ({ request }) => {
+        const { account_id } = (await request.json()) as { account_id: string };
+        if (account_id === "0")
+          return HttpResponse.json(
+            { title: "Not found", status: 404, code: "NOT_FOUND" },
+            { status: 404, headers: { "Content-Type": "application/problem+json" } },
+          );
+        editors = [...editors, account_id];
+        return HttpResponse.json({ editors });
+      }),
+      http.delete(`${drafts}/editors/:id`, ({ params }) => {
+        editors = editors.filter((id) => id !== params.id);
+        return HttpResponse.json({ editors });
+      }),
     );
-    await vi.waitFor(() => expect(rebasedFrom).toEqual({ base_revision: 3 }));
+    render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission });
+    await userEvent.click(screen.getByRole("button", { name: "Share draft" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Share draft" }));
+    const account = dialog.getByRole("textbox");
+    await dialog.findByText("111");
+
+    await userEvent.type(account, "0{Enter}");
+    expect(await dialog.findByRole("alert")).toBeVisible();
+    expect(account).toHaveValue("0");
+    expect(dialog.getByText("111")).toBeVisible();
+
+    await userEvent.clear(account);
+    await userEvent.type(account, "222{Enter}");
+    await dialog.findByText("222");
+    expect(account).toHaveValue("");
+
+    await userEvent.click(dialog.getByRole("button", { name: "Remove 111" }));
+    await waitFor(() => expect(dialog.queryByText("111")).toBeNull());
+    expect(account).toHaveFocus();
   });
 
   it("discards the draft after confirming", async () => {
@@ -1081,6 +1182,23 @@ it("saves each kind of tag from the one picker to its own answer", async () => {
   expect(community).toHaveBeenLastCalledWith([], "now");
 });
 
+it("keeps the part of a date that a coarser precision still states", async () => {
+  const onedit = vi.fn();
+  render(PartialDateField, { label: "Built on", value: "2024-03-09", onedit });
+  const precision = given(screen.getAllByRole("combobox")[0]);
+  await userEvent.selectOptions(precision, "month");
+  expect(onedit).toHaveBeenLastCalledWith("2024-03", "now");
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Month" }), "");
+  expect(onedit).toHaveBeenLastCalledWith("2024", "now");
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Month" }), "12");
+  const year = screen.getByRole("textbox", { name: "Year" });
+  await userEvent.clear(year);
+  await userEvent.type(year, "2023");
+  expect(onedit).toHaveBeenLastCalledWith("2023-12", "idle");
+  await userEvent.selectOptions(precision, "year");
+  expect(onedit).toHaveBeenLastCalledWith("2023", "now");
+});
+
 it("names the linked earlier version, links another found by search, and unlinks it", async () => {
   const onedit = vi.fn();
   const search = vi.fn(() => Promise.resolve([{ value: "12", label: "Copper Bolt (#12)" }]));
@@ -1107,4 +1225,6 @@ it("names the linked earlier version, links another found by search, and unlinks
   expect(onedit).toHaveBeenLastCalledWith(null);
   await rerender({ value: null });
   expect(input).toHaveValue("");
+  // The pressed button is gone, so focus goes back to the search.
+  expect(input).toHaveFocus();
 });

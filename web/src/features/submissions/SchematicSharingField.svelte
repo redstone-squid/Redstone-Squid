@@ -19,17 +19,9 @@
     licenses: SelectOption[];
     rightsLabel: string;
     disabled?: boolean;
-    error?: string;
     plan: SharingPlan;
   };
-  let {
-    schematic,
-    licenses,
-    rightsLabel,
-    disabled = false,
-    error,
-    plan = $bindable(),
-  }: Props = $props();
+  let { schematic, licenses, rightsLabel, disabled = false, plan = $bindable() }: Props = $props();
 
   const name = $derived(m.draftSchematicNumber({ id: schematic.id }));
   const licenseName = $derived(
@@ -101,7 +93,6 @@
     <SelectField
       label={m.draftSchematicLicense({ name })}
       {disabled}
-      {error}
       options={licenses}
       placeholder={m.draftSchematicLicensePlaceholder()}
       value={plan.license ?? ""}

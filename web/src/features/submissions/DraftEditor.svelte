@@ -259,7 +259,7 @@
   const { selectedEditions, compatibilityIssues, reportConflicts, corrections } = $derived(
     compatibilityConflicts(form, values, visibleFields, edit?.testedReleases),
   );
-  const { blockers, fieldError } = $derived(
+  const { blockers, held, fieldError } = $derived(
     validateDraft({
       form,
       fields: shownFields,
@@ -437,8 +437,8 @@
     if (message === null) local.delete(field.id);
     else {
       local.set(field.id, message);
-      // A release under construction is separate from the last applied declaration.
-      if (field.control !== "compatibility") sync.revert(field.id);
+      // A door's sizes are several inputs; those that are valid still save.
+      if (field.control !== "door_expansion") sync.revert(field.id);
     }
   }
 
@@ -524,15 +524,52 @@
   /** Changes to the draft's files, which the preview shows but its revision doesn't count. */
   let fileChanges = $state(0);
 
-  let comment = $state("");
-  let removedMedia = $state<string[]>([]);
-  const plans = $state<Record<number, SharingPlan>>({});
-  let sharing = $state<SubmissionSchematicVisibility>("reviewer_only");
-  let license = $state<SubmissionSchematicLicense | null>(null);
-  let attested = $state(false);
+  /** What an edit asks for besides answers, which the server gets only with the submission. */
+  type Extras = {
+    comment: string;
+    removedMedia: string[];
+    plans: Record<number, SharingPlan>;
+    sharing: SubmissionSchematicVisibility;
+    license: SubmissionSchematicLicense | null;
+    attested: boolean;
+  };
+  const extras = $state<Extras>({
+    comment: "",
+    removedMedia: [],
+    plans: {},
+    sharing: "reviewer_only",
+    license: null,
+    attested: false,
+  });
+  // Changing the category and bringing the edit up to date reload the page, so the tab keeps
+  // the extras. Storage can throw when the visitor blocks site data; then they are lost.
+  const extrasKey = $derived(`squid:draft-extras:${draftId}`);
+  onMount(() => {
+    if (!edit) return;
+    try {
+      Object.assign(extras, JSON.parse(sessionStorage.getItem(extrasKey) ?? "{}"));
+    } catch {
+      return;
+    }
+    const published = new Set(edit.media?.map((item) => item.upload_id));
+    extras.removedMedia = extras.removedMedia.filter((id) => published.has(id));
+  });
+  $effect(() => {
+    if (!edit) return;
+    keepExtras(JSON.stringify(extras));
+  });
+  function keepExtras(text: string | null): void {
+    try {
+      if (text === null) sessionStorage.removeItem(extrasKey);
+      else sessionStorage.setItem(extrasKey, text);
+    } catch {
+      // See above.
+    }
+  }
   /** Uploads change what the preview shows and which answers are required. */
   function filesChanged(): void {
     fileChanges += 1;
+    attemptIssues = attemptIssues.filter((issue) => form.target(issue) !== FILES_ANCHOR);
     // A failed reload is made up for by the next save.
     void sync.refresh().catch(() => undefined);
   }
@@ -562,7 +599,7 @@
                           : (item.thumbnail_url ?? item.url),
                     }
                   : undefined,
-              status: removedMedia.includes(item.upload_id)
+              status: extras.removedMedia.includes(item.upload_id)
                 ? ("removed" as const)
                 : ("ready" as const),
               removable: owner,
@@ -577,9 +614,9 @@
   );
   const megabytes = (bytes: number) => Math.floor(bytes / (1024 * 1024));
   function togglePublished(id: string) {
-    removedMedia = removedMedia.includes(id)
-      ? removedMedia.filter((item) => item !== id)
-      : [...removedMedia, id];
+    extras.removedMedia = extras.removedMedia.includes(id)
+      ? extras.removedMedia.filter((item) => item !== id)
+      : [...extras.removedMedia, id];
     if (!saved)
       void sync.save().catch((error: unknown) => {
         failure = errorMessage(ApiError.from(error));
@@ -587,7 +624,7 @@
   }
   const planned = $derived(
     (edit?.schematics ?? []).flatMap((item) => {
-      const plan = plans[item.id] ?? KEEP;
+      const plan = extras.plans[item.id] ?? KEEP;
       return plan.action === "keep" ? [] : [{ item, plan }];
     }),
   );
@@ -613,7 +650,7 @@
         return;
       }
       await finishRemovals();
-      if (blockers.length > 0) {
+      if (held) {
         summaryKey += 1;
         return;
       }
@@ -626,11 +663,11 @@
       const body: DraftSubmitRequest = { base_revision: sync.revision };
       if (edit) {
         const selection = editFileSelection({
-          removedMedia,
+          removedMedia: extras.removedMedia,
           planned,
-          publish: newSchematics && sharing === "public_download",
-          license,
-          attested,
+          publish: newSchematics && extras.sharing === "public_download",
+          license: extras.license,
+          attested: extras.attested,
           licenseLabel: licenseField?.label,
           rightsLabel: rightsField?.label,
         });
@@ -639,7 +676,7 @@
           return;
         }
         body.files = selection;
-        body.comment = present(comment) ?? null;
+        body.comment = present(extras.comment) ?? null;
       }
       const { data } = await api.mutate(
         (headers) =>
@@ -653,6 +690,7 @@
       );
       const path = finalizedPath(data);
       if (path !== null) {
+        keepExtras(null);
         location.assign(path);
         leaving = true;
         return;
@@ -681,6 +719,11 @@
 
   async function rebase(): Promise<void> {
     try {
+      await sync.flush();
+      if (snapshot.status !== "saved") {
+        failure = m.draftCategoryUnsaved();
+        return;
+      }
       await finishRemovals();
       await api.mutate(
         (headers) =>
@@ -711,6 +754,7 @@
       throw caught;
     }
     sync.clear();
+    keepExtras(null);
     location.assign(myBuildsRoute.href({ query: { done: "deleted" } }));
   }
 
@@ -952,7 +996,7 @@
             {saved}
             shown={wide || view === "preview"}
             revision={snapshot.status === "saved" ? sync.revision : null}
-            removed={removedMedia}
+            removed={extras.removedMedia}
             files={fileChanges}>{@render preview?.()}</DraftPreview
           >
         </Layout>
@@ -994,7 +1038,9 @@
                 licenses={licenseField?.options ?? []}
                 rightsLabel={rightsField?.label ?? m.draftSchematic()}
                 disabled={readonly || !owner}
-                bind:plan={() => plans[item.id] ?? KEEP, (plan) => (plans[item.id] = plan)}
+                bind:plan={
+                  () => extras.plans[item.id] ?? KEEP, (plan) => (extras.plans[item.id] = plan)
+                }
               />
             {/each}
             {#if owner && newSchematics && visibilityField && licenseField && rightsField}
@@ -1003,17 +1049,21 @@
                 label={visibilityField.label}
                 hint={visibilityField.help_text ?? undefined}
                 options={visibilityField.options}
-                bind:value={sharing}
+                bind:value={extras.sharing}
               />
-              {#if sharing === "public_download"}
+              {#if extras.sharing === "public_download"}
                 <SelectField
                   disabled={readonly}
                   label={licenseField.label}
                   options={licenseField.options}
                   placeholder={licenseField.label}
-                  bind:value={license}
+                  bind:value={extras.license}
                 />
-                <CheckField disabled={readonly} label={rightsField.label} bind:checked={attested} />
+                <CheckField
+                  disabled={readonly}
+                  label={rightsField.label}
+                  bind:checked={extras.attested}
+                />
               {/if}
             {/if}
             <DraftAttachments
@@ -1071,11 +1121,11 @@
             name={edit.name}
             category={edit.category}
             answers={form.changes(draft.source_answers ?? {}, values)}
-            removed={publishedMedia.filter((item) => removedMedia.includes(item.id))}
+            removed={publishedMedia.filter((item) => extras.removedMedia.includes(item.id))}
             {additions}
             {planned}
             {licenseField}
-            bind:comment
+            bind:comment={extras.comment}
             canComment={owner && draft.viewer.can_edit}
             {readonly}
           />

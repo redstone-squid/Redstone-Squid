@@ -50,7 +50,7 @@
    * measurements go to `onmeasured`. Those that `describe` still finds missing or different are
    * offered, to use with `onapply`. Each upload first calls `save`, which an unsaved draft needs
    * to exist before it can hold files. `onfiles` is called when the draft gains or loses a
-   * schematic, or an image or video is ready.
+   * schematic, another becomes the main one, or an image or video is ready.
    */
   type Props = {
     baseUrl: string;
@@ -226,8 +226,9 @@
     return waiting.length > 0;
   }
 
-  const primary = $derived(
-    schematics.find((item) => item.primary && item.state === "ready" && !item.discarded),
+  // The ID alone, because every reload replaces the list's objects.
+  const primaryId = $derived(
+    schematics.find((item) => item.primary && item.state === "ready" && !item.discarded)?.id,
   );
   const offered = $derived(
     (analysis?.suggestions ?? []).flatMap((suggestion) => {
@@ -253,7 +254,9 @@
   });
 
   const settled = () => [
-    ...schematics.filter((item) => !item.discarded).map((item) => item.id),
+    ...schematics
+      .filter((item) => !item.discarded)
+      .map((item) => (item.primary ? `${item.id} main` : item.id)),
     ...media.media.filter((item) => item.status === "completed").map((item) => item.id),
   ];
 
@@ -282,10 +285,10 @@
   });
 
   // A schematic read before this visit may have had its measurements undone or cleared.
-  const openedWith = untrack(() => primary?.id);
+  const openedWith = untrack(() => primaryId);
   // Ask for the main schematic's measurements whenever a different one becomes ready.
   $effect(() => {
-    const id = primary?.id;
+    const id = primaryId;
     analysis = undefined;
     if (id === undefined) return;
     const controller = new AbortController();

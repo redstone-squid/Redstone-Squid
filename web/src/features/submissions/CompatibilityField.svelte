@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ChoiceOptionResponse } from "@/generated/types.gen";
-  import { untrack, type ComponentProps } from "svelte";
+  import { tick, untrack, type ComponentProps } from "svelte";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import X from "@lucide/svelte/icons/x";
@@ -51,6 +51,7 @@
     labels,
     onedit,
   }: Props = $props();
+  const id = $props.id();
   const entries = $derived(readCompatibility(value));
   /** The choice for a range without an end; the picker treats "" as nothing chosen. */
   const ONWARD = "onward";
@@ -86,6 +87,18 @@
     onedit({
       editions: entries.map((item) => (item.edition === edition ? { edition, claims } : item)),
     });
+
+  const fromId = (edition: Edition, index: number) => `${id}-${edition}-${index}`;
+
+  /** Remove a range, and focus the one now in its place, whose remove button may be gone. */
+  async function removeRange(edition: Edition, claims: ReleaseClaim[], index: number) {
+    replace(
+      edition,
+      claims.filter((_, n) => n !== index),
+    );
+    await tick();
+    document.getElementById(fromId(edition, index))?.focus();
+  }
 
   const saved = (rows: ReleaseClaim[]) => rows.filter((claim) => claim.first !== "");
 
@@ -176,6 +189,7 @@
               <Combobox
                 {labels}
                 {disabled}
+                id={fromId(edition, index)}
                 name="from"
                 label={m.draftCompatibilityFrom()}
                 labelVisibility="hidden"
@@ -243,11 +257,7 @@
                 size="sm"
                 label={m.draftCompatibilityRemoveRange()}
                 {disabled}
-                onclick={() =>
-                  replace(
-                    edition,
-                    claims.filter((_, n) => n !== index),
-                  )}
+                onclick={() => void removeRange(edition, claims, index)}
               />
             {/if}
           </Layout>
@@ -264,7 +274,11 @@
           variant="quiet"
           {disabled}
           label={m.draftRemoveOption({ label: preset?.label ?? m.draftServers() })}
-          onclick={() => server.onedit(null)}
+          onclick={() => {
+            server.onedit(null);
+            const [first] = entries;
+            if (first) document.getElementById(fromId(first.edition, 0))?.focus();
+          }}
         />
       </Layout>
     {/if}

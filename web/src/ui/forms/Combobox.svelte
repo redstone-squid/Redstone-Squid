@@ -25,6 +25,8 @@
    * native select and async ones as a text input, so the form still submits `name`.
    */
   type Props = FieldMessages & {
+    /** The input's ID, for a caller that moves focus to it. */
+    id?: string;
     name: string;
     options?: ComboboxOption[];
     load?: (query: string, signal: AbortSignal) => Promise<ComboboxOption[]>;
