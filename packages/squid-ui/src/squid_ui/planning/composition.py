@@ -442,6 +442,11 @@ class PlanningContext:
     certificate_scope: CertificateScope = CertificateScope.FAMILY
     page_overrides: Mapping[OccurrenceId, int] = field(default_factory=dict)
     positions: Mapping[str, PagePosition] = field(default_factory=dict)
+    delivered_cuts: Mapping[str, tuple[int, ...]] = field(default_factory=dict)
+    """Page ends on the delivered display by cursor key, so that a turned page starts where the last one ended.
+
+    Only a view certificate needs them. A family keeps its cuts for every page.
+    """
     preserve_content: bool = False
     """Reject omissions and shortenings while still allowing other fidelity effects."""
 
