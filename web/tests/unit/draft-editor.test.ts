@@ -882,8 +882,9 @@ describe("DraftEditor states", () => {
     expect(screen.getByRole("textbox", { name: /How you know/ })).toHaveValue("Shown in a video");
   });
 
-  it("offers to bring a stale edit up to date, keeping its comment through the reload", async () => {
+  it("offers to bring a stale edit up to date, with its last answer and comment", async () => {
     let rebasedFrom: unknown;
+    acceptChanges(scenarios.edit.draft);
     server.use(
       http.post(`${drafts}/attempts`, () =>
         HttpResponse.json(
@@ -902,10 +903,14 @@ describe("DraftEditor states", () => {
     const comment = () => screen.getByRole("textbox", { name: "Public edit comment" });
     await userEvent.type(comment(), "Fixed the timing");
     await userEvent.click(screen.getByRole("button", { name: "Submit changes for review" }));
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Update to the latest version" }),
+    await screen.findByRole("button", { name: "Update to the latest version" });
+    const width = within(given(document.getElementById("field-capture_width"))).getByRole(
+      "textbox",
     );
-    await vi.waitFor(() => expect(rebasedFrom).toEqual({ base_revision: 3 }));
+    await userEvent.clear(width);
+    await userEvent.type(width, "9");
+    await userEvent.click(screen.getByRole("button", { name: "Update to the latest version" }));
+    await vi.waitFor(() => expect(rebasedFrom).toEqual({ base_revision: 4 }));
     unmount();
     render(DraftEditor, props);
     expect(comment()).toHaveValue("Fixed the timing");

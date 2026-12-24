@@ -719,6 +719,11 @@
 
   async function rebase(): Promise<void> {
     try {
+      await sync.flush();
+      if (snapshot.status !== "saved") {
+        failure = m.draftCategoryUnsaved();
+        return;
+      }
       await finishRemovals();
       await api.mutate(
         (headers) =>
