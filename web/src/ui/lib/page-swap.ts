@@ -22,11 +22,6 @@ let shown = "";
 /** What a swap adds to `history.state` on the entry it leaves and the one it reaches. */
 type SwapState = { swapped?: boolean } | null;
 
-/** Discard an in-flight response when the user has already edited the next query. */
-export function cancelPageSwap(): void {
-  pending?.abort();
-}
-
 /** Only successful swaps in the same group share a history entry. */
 export async function swapPage(url: URL, group?: symbol | "popstate"): Promise<void> {
   pending?.abort();
@@ -123,7 +118,7 @@ if (!import.meta.env.SSR) {
   followHistory();
   addEventListener("popstate", () => {
     committedGroup = undefined;
-    cancelPageSwap();
+    pending?.abort();
     followHistory();
   });
 }

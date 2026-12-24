@@ -1,6 +1,6 @@
 <script lang="ts" generics="T">
   import { onMount, setContext, type Snippet } from "svelte";
-  import { cancelPageSwap, PAGE_SWAP, swapPage, type PageSwapDetail } from "@/ui/lib/page-swap";
+  import { PAGE_SWAP, swapPage, type PageSwapDetail } from "@/ui/lib/page-swap";
   import { LIVE_FILTERS, type LiveFilters } from "./live-filters";
 
   /**
@@ -13,7 +13,8 @@
    * its Apply button.
    *
    * `data` is whatever the bar needs from the server, such as the choices and their counts.
-   * After each swap, `onswap` receives the new URL and the new page's `data`.
+   * `onswap` receives a change's URL with the current `data` as it starts loading, so the next
+   * change builds on it, then the page's final URL and `data` once it is in place.
    */
   type Props = {
     /** Names the bar on its page, so a swap finds its new `data`. */
@@ -36,10 +37,8 @@
 
   function oninput(event: Event): void {
     const field = event.target;
-    if (field instanceof HTMLInputElement && field.type === "search" && field.name !== "") {
-      cancelPageSwap();
+    if (field instanceof HTMLInputElement && field.type === "search" && field.name !== "")
       edited = field;
-    }
   }
 
   function onfocusout(event: FocusEvent): void {
@@ -69,6 +68,7 @@
     const source = from.closest("[popover]");
     const group = panel?.element === source ? panel.group : undefined;
     if (close && source instanceof HTMLElement) source.hidePopover();
+    onswap(url, data);
     void swapPage(url, group);
   }
 
