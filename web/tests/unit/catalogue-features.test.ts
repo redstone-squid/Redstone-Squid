@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/svelte";
+import { render, screen, within, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import TagNameList from "@/features/catalogue/review/TagNameList.svelte";
@@ -882,6 +882,9 @@ it("reviews a measurement separately from a legacy label with the same name", as
   expect(await screen.findByRole("alert")).toHaveTextContent("Definition changed");
   await user.click(reject);
   expect(await screen.findByText(m.reviewTagDropped())).toBeVisible();
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: m.reviewTagApprove() })).toHaveFocus(),
+  );
   const body = fetch.mock.calls[1]?.[1]?.body;
   if (!(body instanceof FormData)) throw new TypeError("Missing decision");
   expect(Object.fromEntries(body)).toMatchObject({
