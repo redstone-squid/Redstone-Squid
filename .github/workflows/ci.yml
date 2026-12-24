@@ -67,7 +67,7 @@ jobs:
               - '.gitattributes'
               - 'Dockerfile'
               - 'compose.yml'
-              - 'docs/media-normalization.md'
+              - 'docs/media-processing.md'
             cli:
               - 'cli/**'
               - 'contracts/openapi.json'

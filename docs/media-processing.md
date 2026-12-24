@@ -13,15 +13,15 @@ back to `SQUID_SCHEMATIC_RENDER_PUBLIC_BASE_URL` when the media URL is unset.
 
 ## Worker image contract
 
-The normal application image has no media toolchain. Local Compose and the production release workflow select the
-`runtime-media` target, which installs both `/usr/bin/ffmpeg` and `/usr/bin/ffprobe`. Selecting that target only adds
-the executables; it does **not** set `SQUID_MEDIA_ENABLED`.
+The normal application image has no media toolchain. Local Compose and the production release workflow build the worker
+from the `runtime-video` target, which adds FFmpeg, software rendering, and the schematic video helper. `runtime-media`
+adds only FFmpeg. Neither target sets `SQUID_MEDIA_ENABLED`.
 
 The image pins all three inputs involved in installing FFmpeg:
 
 - the Python/Debian base image by manifest digest;
-- the Debian package universe to the `20260803T000000Z` snapshot; and
-- `ffmpeg` to Debian version `7:7.1.5-0+deb13u1`.
+- the Debian packages to the `DEBIAN_SNAPSHOT` date in the Dockerfile; and
+- `ffmpeg` to the Debian version in `FFMPEG_VERSION`.
 
 The build verifies the installed Debian version and runs both executables. Updating FFmpeg security fixes is therefore
 an explicit change to the base digest, snapshot date, and package version. The build still depends on the continued
@@ -59,18 +59,6 @@ Normalization workers heartbeat their queue claim while FFmpeg or object storage
 renewed with that heartbeat and retain a 48-hour crash-recovery envelope, covering all three sequential video objects
 under the maximum configured S3 retry and timeout bounds. Cleanup revokes an expired publisher before deleting its
 partial objects, and periodically reconciles any committed artifact rows missing lifecycle metadata.
-
-The first deployment containing migration `f4a5b6c7d8e9` is not a rolling worker upgrade: stop every older media
-processing worker before applying the migration, then start only lease-aware workers. Older binaries do not publish
-leases, so no database cleanup design can fence a put they resume after its bytes were deleted. Media is default-off
-until the migration and new worker are both deployed; the 48-hour backfill grace protects rows committed before the
-quiesced upgrade, but it is not a substitute for quiescing an old in-flight publisher.
-
-Migration `d2e8f1a6b9c3` begins a separate rolling rename of the durable video-preview role. It expands the database and
-new readers to accept both `poster` and `video_thumbnail`, but workers intentionally continue writing `poster` in this
-deployment. The public API already presents either value as `video_thumbnail`. Switch durable writers only after every
-older API and worker binary has drained; then backfill mutable rows and contract the check in later deployments.
-Content-addressed schema-1 reports retain their historical `poster` field and are never rewritten for this rename.
 
 With the local artifact backend, `/var/lib/app/objects` must be the same durable volume in the API and worker. With the
 S3 backend, both processes instead need the same bucket, prefix, endpoint, and credentials through the existing
