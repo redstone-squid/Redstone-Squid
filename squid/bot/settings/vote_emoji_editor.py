@@ -9,6 +9,7 @@ import discord
 import squid_ui as ui
 from squid.bot.ui import tr
 from squid.core.voting.domain import VoteAlias, VoteChoice, VoteKind, VoteMenu, VoteOption
+from squid_i18n import Text, emoji_text
 from squid_ui.ext.discord import PressEvent, Request, ResponseSpec, Screen, SessionSpec, SubmitEvent
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -60,22 +61,28 @@ class VoteEmojiEditor(Screen[VoteMenu]):
     def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         return (
             ui.heading(tr(t"vote-rows-title = Vote emojis")),
-            *(
-                ui.stack(
-                    ui.paragraph(f"{alias.emoji} — {option.label or option.choice.value}"),
-                    ui.actions(
-                        ui.form_trigger(
-                            tr(t"vote-row-edit = Edit"),
-                            self._form((option, alias)),
-                            key=f"edit-{index}",
-                            on_submit=partial(self._edit, index),
+            ui.paginated(
+                *(
+                    ui.stack(
+                        ui.paragraph(Text(t"{emoji_text(alias.emoji)} — {option.label or option.choice.value}")),
+                        ui.actions(
+                            ui.form_trigger(
+                                tr(t"vote-row-edit = Edit"),
+                                self._form((option, alias)),
+                                key=f"edit-{index}",
+                                on_submit=partial(self._edit, index),
+                            ),
+                            ui.action(
+                                tr(t"vote-row-remove = Remove"), partial(self._remove, index), key=f"remove-{index}"
+                            ),
+                            key=f"row-{index}",
+                            overflow="menu",
                         ),
-                        ui.action(tr(t"vote-row-remove = Remove"), partial(self._remove, index), key=f"remove-{index}"),
-                        key=f"row-{index}",
-                        overflow="menu",
-                    ),
-                )
-                for index, (option, alias) in enumerate(self.rows)
+                    ).unbreakable()
+                    for index, (option, alias) in enumerate(self.rows)
+                ),
+                key="rows",
+                title="",
             ),
             ui.actions(
                 ui.form_trigger(
@@ -106,6 +113,7 @@ class VoteEmojiEditor(Screen[VoteMenu]):
         row = (option, VoteAlias(option_id, emoji, self.guild.id))
         if index is None:
             self.rows = (*self.rows, row)
+            event.reveal(ui.element_ref(ui.semantic.FormTrigger, f"edit-{len(self.rows) - 1}"))
         else:
             self.rows = (*self.rows[:index], row, *self.rows[index + 1 :])
 
