@@ -59,10 +59,9 @@ def test_small_allocations_match_exhaustive_page_capacity_oracle(left: int, righ
     else:
         result = plan((region("left", left), region("right", right)), target=target(capacity), nav=default_nav)
         turns = sum(item.pages - 1 for item in result.report.regions)
-        assert turns >= min(feasible)
+        assert turns == min(feasible)
         assert result.report.search is not None
-        if result.report.search.optimal:
-            assert turns == min(feasible)
+        assert result.report.search.optimal
         assert result.cost.within(target(capacity).capacities)
 
 

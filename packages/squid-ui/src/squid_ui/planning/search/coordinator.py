@@ -44,6 +44,7 @@ from squid_ui.planning.errors import (
 )
 from squid_ui.planning.search.offers import AssignmentTask, OfferExplorer, Pending
 from squid_ui.planning.search.page_flow import PageFlow
+from squid_ui.planning.search.page_sharing import PageSharing
 from squid_ui.planning.search.partitions import PartitionExplorer, PartitionTask
 from squid_ui.planning.search.text_flow import TextFlow
 
@@ -53,6 +54,10 @@ class CompositionSearchResult[OutputT]:
     allocation: AllocationSnapshot[OutputT]
     diagnostics: SearchDiagnostics
     nondominated: tuple[AllocationQuality, ...]
+
+
+_SHARING_WORK = 250_000
+"""Most work spent dividing room between pagers, about a second. Longer lists get ordinary cuts."""
 
 
 class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, OutputT]:
@@ -112,7 +117,7 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         self.turn_limits: dict[int, int] = {}
         """The page turns that an assignment's remaining partitions must not exceed. -1 rules them all out."""
         self.packed: set[int] = set()
-        """Assignments whose one region has been filled page by page."""
+        """Assignments whose pages have been filled by measuring them."""
         self.generated = 0
         self.initial_evaluations = self.context.work.target_evaluations
         self.exhausted = False
@@ -242,7 +247,7 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         return limit is None or turns < limit
 
     def _pack_pages(self, task: PartitionTask[RenderTargetT, PayloadT]) -> bool:
-        """Fill one region's pages by measuring them, once per assignment.
+        """Fill pages by measuring them, once per assignment.
 
         Return whether the packing is this assignment's best partition. One that is not proven
         best is still retained, and ordinary cuts can improve on it. The assignment's other
@@ -250,37 +255,61 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         """
         if (
             task.assignment in self.packed
-            or len(task.regions) != 1
-            or len(task.regions[0].legal_ends) < 2
+            or not any(len(node.legal_ends) > 1 for node in task.regions)
             or self.policy
             or self.partitions.fixed_cuts
             or self.context.certificate_scope is CertificateScope.VIEW
         ):
             return False
-        contract = task.regions[0].candidate.offer.region
-        assert contract is not None
-        if not contract.chrome.counts_only:
-            return False
         self.packed.add(task.assignment)
-        flow = PageFlow(task, self.certifier, self.context)
         # Leave room for ordinary cuts in case neither the packing nor its failure is conclusive.
         try:
-            with self.context.work.allowance(self.context.work.remaining // 2):
-                packing = flow.pack()
-            if packing is None:
-                with self.context.work.allowance(self.context.work.remaining // 8):
-                    if flow.impossible():
-                        self.turn_limits[task.assignment] = -1
-                return False
+            packing = self._fill_pages(task) if len(task.regions) == 1 else self._share_pages(task)
         except LayoutSearchExhaustedError:
             return False
+        if packing is None:
+            return False
+        cuts, fewest = packing
         self.generated += 1
-        rejection, satisfied = self._certify(replace(task, cuts=(packing.cuts,), probe=False))
-        best = rejection is None and satisfied and packing.fewest
+        rejection, satisfied = self._certify(replace(task, cuts=cuts, probe=False))
+        best = rejection is None and satisfied and fewest
         if best:
             # Every remaining cut has more turns or emptier early pages.
             self.turn_limits[task.assignment] = -1
         return best
+
+    def _fill_pages(
+        self, task: PartitionTask[RenderTargetT, PayloadT]
+    ) -> tuple[tuple[tuple[int, ...], ...], bool] | None:
+        """Return one region's cuts, and whether they use the fewest pages."""
+        contract = task.regions[0].candidate.offer.region
+        assert contract is not None
+        if not contract.chrome.counts_only:
+            return None
+        flow = PageFlow(task, self.certifier, self.context)
+        with self.context.work.allowance(self.context.work.remaining // 2):
+            packing = flow.pack()
+        if packing is not None:
+            return (packing.cuts,), packing.fewest
+        with self.context.work.allowance(self.context.work.remaining // 8):
+            if flow.impossible():
+                self.turn_limits[task.assignment] = -1
+        return None
+
+    def _share_pages(
+        self, task: PartitionTask[RenderTargetT, PayloadT]
+    ) -> tuple[tuple[tuple[int, ...], ...], bool] | None:
+        """Return several regions' cuts, which use the fewest pages in total."""
+        nodes = {node.candidate.offer.occurrence.identity: node for node in task.regions}
+        with self.context.work.allowance(min(self.context.work.remaining // 2, _SHARING_WORK)):
+            costs = self.certifier.region_costs(task.candidate, nodes)
+            if costs is None:
+                return None
+            cuts = PageSharing(task.regions, costs, self.context).solve()
+        if cuts is None:
+            self.turn_limits[task.assignment] = -1
+            return None
+        return cuts, True
 
     def _enqueue(
         self,

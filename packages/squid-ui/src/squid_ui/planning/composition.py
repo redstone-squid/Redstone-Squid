@@ -616,26 +616,23 @@ class TextFlowRules[R, P](Protocol):
 
 
 @runtime_checkable
-class IndependentPageRules[RenderTargetT, PayloadT, BodyT](Protocol):
-    """Optional target rules for messages that are a sequence of independent parts.
+class SeparateRegionRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT](
+    TargetRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT], Protocol
+):
+    """Optional target rules for messages whose pagers add up.
 
-    With several pagers on one message, certifying every combination of their pages
-    is a product. Rules implementing this let certification check each top-level
-    part's pages once and bound every combination by summing per-part peaks. The
-    target promises that joining built parts adds no checks beyond additive costs.
-    Certification still falls back when a part's navigation is not portable text,
-    actions, and selects, or when parts declare forms, shared resources, or the
-    same binding.
+    With several pagers on one message, checking every combination of their pages is a
+    product. Rules implementing this let planning measure each region's pages once and
+    add their costs. Shared resources and budgets spanning regions still need every
+    combination, and planning detects those itself.
     """
 
-    def independent_page_parts(
-        self, root: CandidateComposition[RenderTargetT, PayloadT], context: PlanningContext
-    ) -> tuple[CandidateComposition[RenderTargetT, PayloadT], ...] | None:
-        """Split ``root`` into top-level parts, or return None when it cannot be split."""
-        ...
+    def separates_regions(self, container: PayloadT) -> bool:
+        """Promise that `container` costs the sum of its children, whatever pages they show.
 
-    def join_independent_pages(self, parts: tuple[BodyT, ...]) -> BodyT:
-        """Concatenate built parts into one message body."""
+        It must also accept any combination of pages that it accepts one at a time, apart
+        from the message's own capacities.
+        """
         ...
 
 

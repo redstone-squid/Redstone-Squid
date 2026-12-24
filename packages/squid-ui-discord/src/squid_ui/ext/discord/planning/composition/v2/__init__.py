@@ -32,7 +32,6 @@ from squid_ui.ext.discord.planning.realizations import (
     ThumbnailRealization,
 )
 from squid_ui.ext.discord.primitives import nodes as primitive
-from squid_ui.interactions.ownership import Uncontrolled
 from squid_ui.planning.composition import (
     CandidateComposition,
     CapacityExceeded,
@@ -47,9 +46,11 @@ from squid_ui.planning.offers import semantic_offers
 from squid_ui.planning.realizations import (
     ActionsRealization,
     ControlRealization,
+    DisclosureRealization,
     DividerRealization,
     DownloadRealization,
     EntityRealization,
+    FieldsRealization,
     FlowRealization,
     ImageRealization,
     PanelRealization,
@@ -61,7 +62,6 @@ from squid_ui.planning.realizations import (
     TextSequenceRealization,
 )
 from squid_ui.planning.resources import ResourceCost
-from squid_ui.planning.semantic_index import StructuralGroup
 from squid_ui.target_types import Axis
 
 
@@ -125,52 +125,14 @@ class V2CompositionRules[RenderTargetT]:
             return (len(rendered), int(bool(rendered)))
         return None
 
-    def independent_page_parts(
-        self, root: CandidateComposition[RenderTargetT, Realization], context: PlanningContext
-    ) -> tuple[CandidateComposition[RenderTargetT, Realization], ...] | None:
-        """Split a flow root into top-level text and uncontrolled pagers.
-
-        Transparent groups around them flatten away. Each part's V2 components and
-        characters then add up, so the joined message needs no further checks.
-        """
-        if (
-            context.assets
-            or context.capacities != self.limits.capacities
-            or type(root.offer.payload) is not FlowRealization
-        ):
-            return None
-
-        parts: list[CandidateComposition[RenderTargetT, Realization]] = []
-        pending = [(child, True) for child in reversed(root.children)]
-        while pending:
-            context.work.consume()
-            part, top_level = pending.pop()
-            offer = part.offer
-            value = offer.occurrence.graph.units[offer.occurrence.reference].value
-            if offer.effects or offer.atomic is not None or offer.binding is not None or offer.form is not None:
-                return None
-            if offer.region is not None:
-                if (
-                    not top_level
-                    or type(value) is not sem.Paginated
-                    or not isinstance(offer.region.owner, Uncontrolled)
-                ):
-                    return None
-            elif not isinstance(
-                value, sem.Group | sem.Stack | StructuralGroup | sem.Paragraph | sem.Heading | sem.Note
-            ):
-                return None
-            if type(offer.payload) not in (FlowRealization, TextRealization):
-                return None
-            standalone = offer.region is not None or isinstance(offer.payload, TextRealization)
-            if top_level and standalone:
-                parts.append(part)
-            pending.extend((child, top_level and not standalone) for child in reversed(part.children))
-
-        return tuple(parts)
-
-    def join_independent_pages(self, parts: tuple[scene.ComponentsV2, ...]) -> scene.ComponentsV2:
-        return scene.ComponentsV2(tuple(node for part in parts for node in part.children))
+    def separates_regions(self, container: Realization) -> bool:
+        # A subclass can evaluate its parts together. Other containers pack or count their children.
+        return type(self) is V2CompositionRules and type(container) in (
+            FlowRealization,
+            FieldsRealization,
+            DisclosureRealization,
+            PanelRealization,
+        )
 
     def offers(
         self, occurrence: SemanticOccurrence[RenderTargetT], context: PlanningContext

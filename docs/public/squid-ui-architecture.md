@@ -53,15 +53,19 @@ The search report records the number of surviving layouts in `text_flow_widths`.
 When one region needs pages and no page size is known in advance, the planner
 extends each page until the target rejects it. It then tries every smaller page
 count, so the result uses the fewest pages and fills the early ones first.
+With several regions, it works out how much room each needs for every page
+count, then divides the message to minimise their total page turns.
 
 The search stops once a layout with every first choice fits. Certification checks
 the chosen layout against target limits. A page family
 covers every reachable combination of region pages, so a page turn can select
-a certified view without searching again. For independent Discord V2 text
-regions, the planner checks each page once, adds the regions' worst costs,
-and assembles the requested view from those checked pages. A current-view
-result certifies only the selected pages and can replan on navigation. A
-valid result can still report `optimal=False` if the search ran out of work.
+a certified view without searching again. When a target says its regions add
+up, as Discord V2 does, the planner checks each page once, adds the regions'
+worst costs, and builds each view when a reader asks for it. Shared assets,
+custom footers and budgets around several regions need every combination
+checked. A current-view result certifies only the selected pages and can replan
+on navigation. A valid result can still report `optimal=False` if the search ran
+out of work.
 
 To ask why a screen looks the way it does, print `explain(document, request)`, or
 `staged.explain()` inside a `testing.stage` block. If the document doesn't fit one

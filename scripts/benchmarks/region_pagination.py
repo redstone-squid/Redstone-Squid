@@ -39,6 +39,14 @@ def main() -> None:
             ui.stack(ui.heading("Catalogue"), ui.paginated(*map(card, range(60)), key="r", title="Builds")),
             {},
         ),
+        (
+            "two-pagers",
+            ui.stack(
+                ui.paginated(*map(card, range(30)), key="r", title="Builds"),
+                ui.paginated(*map(card, range(30)), key="s", title="Records"),
+            ),
+            {},
+        ),
         ("long-text", ui.paginated(ui.paragraph("word " * 1500, key="text"), key="r", title="Text"), {}),
     )
     print("scenario,plan_ms,turn_ms,work,completion")

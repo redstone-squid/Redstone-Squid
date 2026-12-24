@@ -1,11 +1,11 @@
 """Prove that every reachable view of a proposed allocation fits."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
+from itertools import pairwise
 from math import prod
 
-from squid_ui.authoring.adaptations import Budgeted
-from squid_ui.interactions import ActionBinding
+from squid_ui.errors import LayoutInvariantError
 from squid_ui.layout import FactUnavailableError
 from squid_ui.planning.allocation import CertifiedPage, PageFamily
 from squid_ui.planning.allocation_policy import RegionPolicy
@@ -18,24 +18,21 @@ from squid_ui.planning.composition import (
     CertificateScope,
     ConstraintViolation,
     Evaluation,
-    IndependentPageRules,
     OccurrenceId,
-    Placement,
     PlanningContext,
     SharedResourceConflictError,
     TargetRules,
-    UnsupportedCapability,
     WorkBudget,
     construct_composition,
     evaluate_composition,
 )
 from squid_ui.planning.fragments import FragmentTree
 from squid_ui.planning.layout_snapshot import FamilyLayout
+from squid_ui.planning.page_checks import allocation_checks
 from squid_ui.planning.pagination.cursors import CursorCoordinator, MaterializedCursorRequest
-from squid_ui.planning.realizations import ActionsRealization, ControlRealization, SelectRealization, TextRealization
+from squid_ui.planning.region_costs import RegionCosts, RegionPageCost
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.reveals import PendingReveals
-from squid_ui.planning.semantic_correspondence import budget_floor
 from squid_ui.target_types import Axis
 
 
@@ -63,150 +60,6 @@ class _MeasuredPage[ResourceT, BodyT, PreparationT]:
     break_shortfalls: Mapping[tuple[OccurrenceId, int], int]
 
 
-@dataclass(frozen=True, slots=True)
-class _MeasuredPart[ResourceT, BodyT, PreparationT]:
-    """Every page of one independent top-level part, or its only form when it has no pager."""
-
-    variants: tuple[BuiltComposition[ResourceT, BodyT, PreparationT], ...]
-    bindings: frozenset[str]
-    maximum: ResourceCost
-    """The most any page spends on each axis."""
-    peak: ResourceCost
-    """The most any page's own content spends on each axis."""
-    shortfalls: Mapping[tuple[OccurrenceId, int], int]
-
-
-def _allocation_checks[RenderTargetT, PayloadT, ResourceT, PreparationT](
-    visible: CandidateComposition[RenderTargetT, PayloadT],
-    evaluation: Evaluation[ResourceT, PreparationT],
-    family: PageFamily[RenderTargetT, PayloadT],
-    regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
-    policies: Mapping[OccurrenceId, RegionPolicy],
-    context: PlanningContext,
-) -> tuple[tuple[CandidateViolation, ...], dict[OccurrenceId, ResourceCost], dict[tuple[OccurrenceId, int], int]]:
-    violations: list[CandidateViolation] = []
-    costs: dict[OccurrenceId, ResourceCost] = {}
-    break_shortfalls: dict[tuple[OccurrenceId, int], int] = {}
-    navigation_chars: dict[OccurrenceId, int] = {}
-
-    def visit(part: CandidateComposition[RenderTargetT, PayloadT]) -> ResourceCost:
-        context.work.consume()
-        extra = EMPTY_COST
-        for child in part.children:
-            extra += visit(child)
-        occurrence = part.offer.occurrence
-        coverage = occurrence.fragment
-        identity = coverage.logical if coverage is not None else occurrence.identity
-        cost = evaluation.scoped_costs.get(occurrence.identity, EMPTY_COST)
-        navigation_chars[occurrence.identity] = (
-            cost.get(Axis.DISPLAY_TEXT)
-            if occurrence.placement == Placement.NAVIGATION
-            else sum(navigation_chars[child.offer.occurrence.identity] for child in part.children)
-        )
-        if identity in regions and coverage is not None and occurrence.placement != Placement.NAVIGATION:
-            node = regions[identity]
-            contract = node.candidate.offer.region
-            assert contract is not None
-            # A character grant covers content and authored chrome. Navigation has
-            # its own exact cost in the enclosing composition.
-            navigation = sum(
-                evaluation.scoped_costs.get(child.offer.occurrence.identity, EMPTY_COST).get(Axis.DISPLAY_TEXT)
-                for child in part.children
-                if child.offer.occurrence.placement == Placement.NAVIGATION
-            )
-            body_cost = ResourceCost(
-                {**cost.values, Axis.DISPLAY_TEXT: max(0, cost.get(Axis.DISPLAY_TEXT) - navigation)}
-            )
-            costs[identity] = body_cost
-            if contract.chars is not None:
-                if Axis.DISPLAY_TEXT not in evaluation.resource_axes:
-                    violations.append(UnsupportedCapability(identity, "character page limit"))
-                elif body_cost.get(Axis.DISPLAY_TEXT) > contract.chars:
-                    violations.append(
-                        CapacityExceeded(identity, Axis.DISPLAY_TEXT, body_cost.get(Axis.DISPLAY_TEXT), contract.chars)
-                    )
-            if (
-                contract.per is not None
-                and coverage.end > coverage.start
-                and coverage.start // contract.per != (coverage.end - 1) // contract.per
-            ):
-                violations.append(ConstraintViolation(identity, "authored item page boundary"))
-            if any(coverage.start < boundary < coverage.end for boundary in contract.required_ends):
-                violations.append(ConstraintViolation(identity, "authored item page boundary"))
-            ends = family.regions[identity].cuts
-            if coverage.end == ends[-1]:
-                break_shortfalls[(identity, coverage.end)] = int(
-                    bool(node.units) and coverage.end - coverage.start < contract.widows
-                )
-            else:
-                break_shortfalls[(identity, coverage.end)] = int(body_cost.get(Axis.DISPLAY_TEXT) < contract.min_fill)
-            for goal in policies.get(identity, RegionPolicy()).goals:
-                context.work.consume()
-                if goal.axis not in evaluation.resource_axes:
-                    violations.append(UnsupportedCapability(identity, f"allocation goal: {goal.axis.value}"))
-                elif goal.hard:
-                    extra += ResourceCost(
-                        {goal.axis: max(0, goal.minimum - body_cost.get(goal.axis) - extra.get(goal.axis))}
-                    )
-            costs[identity] = body_cost + extra
-        semantic = occurrence.graph.units[occurrence.reference].value
-        budget = semantic if isinstance(semantic, Budgeted) else None
-        if budget is not None and (characters := budget.characters) is not None:
-            actual = cost.get(Axis.DISPLAY_TEXT) - navigation_chars[occurrence.identity]
-            extra += ResourceCost(
-                {
-                    Axis.DISPLAY_TEXT: max(
-                        0,
-                        budget_floor(occurrence.graph, occurrence.reference, occurrence.ancestors())
-                        - actual
-                        - extra.get(Axis.DISPLAY_TEXT),
-                    )
-                }
-            )
-            ceiling = characters.ceiling
-            if actual + extra.get(Axis.DISPLAY_TEXT) > ceiling:
-                violations.append(
-                    CapacityExceeded(
-                        occurrence.identity,
-                        Axis.DISPLAY_TEXT,
-                        actual + extra.get(Axis.DISPLAY_TEXT),
-                        ceiling,
-                    )
-                )
-        if budget is not None:
-            violations.extend(
-                CapacityExceeded(occurrence.identity, axis, used, cap)
-                for axis, used, cap in (cost + extra).over(budget.limits)
-            )
-        return extra
-
-    extra = visit(visible)
-    violations.extend(
-        CapacityExceeded(visible.offer.occurrence.identity, axis, used, cap)
-        for axis, used, cap in (evaluation.cost + extra).over(context.capacities)
-    )
-    return tuple(violations), costs, break_shortfalls
-
-
-def _portable_navigation[R, P](page: CandidateComposition[R, P]) -> bool:
-    """Whether every navigation offer on ``page`` is a portable paragraph, button group, or select.
-
-    Those realize to independent top-level components, so certifying them with one part
-    keeps holding once the parts are joined. Target-native navigation may not.
-    """
-    pending = [page]
-    while pending:
-        candidate = pending.pop()
-        offer = candidate.offer
-        if offer.occurrence.placement is Placement.NAVIGATION and type(offer.payload) not in _PORTABLE_NAVIGATION:
-            return False
-        pending.extend(candidate.children)
-    return True
-
-
-_PORTABLE_NAVIGATION = (TextRealization, ActionsRealization, ControlRealization, SelectRealization)
-
-
 class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, OutputT]:
     """Certify families within one search, retaining progress if its allowance expires."""
 
@@ -222,14 +75,20 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         self.policies = policies
         self.finalize = finalize
         self.certified_combinations = 0
-        self._parts: dict[
-            tuple[int, tuple[int, ...]],
-            tuple[
-                CandidateComposition[RenderTargetT, PayloadT],
-                _MeasuredPart[ResourceT, BodyT, PreparationT] | FamilyRejection | None,
-            ],
+        self._region_costs: dict[
+            int, tuple[CandidateComposition[RenderTargetT, PayloadT], RegionCosts[RenderTargetT, PayloadT] | None]
         ] = {}
-        """Measured parts by candidate identity and cuts. Each entry keeps its candidate alive."""
+        """Region costs by assignment root. Each entry keeps its root alive so the key stays unique."""
+
+    def region_costs(
+        self,
+        root: CandidateComposition[RenderTargetT, PayloadT],
+        regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
+    ) -> RegionCosts[RenderTargetT, PayloadT] | None:
+        """Return this assignment's page costs, or None when its regions cannot be measured separately."""
+        if id(root) not in self._region_costs:
+            self._region_costs[id(root)] = root, RegionCosts.of(root, regions, self.rules, self.context)
+        return self._region_costs[id(root)][1]
 
     def certify(
         self,
@@ -243,13 +102,8 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
             and sum(len(region.pages) > 1 for region in family.regions.values()) >= 2
             and not any(policy.goals for policy in self.policies.values())
         ):
-            rules = self.rules
-            if (
-                isinstance(rules, IndependentPageRules)
-                and (parts := rules.independent_page_parts(family.root, self.context)) is not None
-                and (certificate := self._certify_independent(family, regions, parts, rules.join_independent_pages))
-                is not None
-            ):
+            certificate = self._certify_separate(family, regions)
+            if certificate is not None:
                 return certificate
         peaks: dict[OccurrenceId, ResourceCost] = {}
         page_violations: dict[tuple[OccurrenceId, int], int] = {}
@@ -319,7 +173,7 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         admitted = self._admit_page(visible, regions)
         return (
             not isinstance(admitted, FamilyRejection)
-            and not (_allocation_checks(visible, admitted.evaluation, family, regions, self.policies, self.context)[0])
+            and not (allocation_checks(visible, admitted.evaluation, family, regions, self.policies, self.context)[0])
         )
 
     def _admit_page(
@@ -361,7 +215,7 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         # additionally need their local allocations checked before construction.
         if not regions and not admitted.has_budgets:
             return _MeasuredPage(construct_composition(admitted, self.rules, self.context), {}, {})
-        failures, costs, shortfalls = _allocation_checks(
+        failures, costs, shortfalls = allocation_checks(
             visible, admitted.evaluation, family, regions, self.policies, self.context
         )
         if failures:
@@ -369,38 +223,37 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
             return FamilyRejection(failures)
         return _MeasuredPage(construct_composition(admitted, self.rules, self.context), costs, shortfalls)
 
-    def _certify_independent(
+    def _certify_separate(
         self,
         family: PageFamily[RenderTargetT, PayloadT],
         regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
-        independent_parts: tuple[CandidateComposition[RenderTargetT, PayloadT], ...],
-        join: Callable[[tuple[BodyT, ...]], BodyT],
     ) -> FamilyCertificate[OutputT] | FamilyRejection | None:
-        """Check each top-level part once and bound every combination by summing peaks."""
+        """Check each region's pages once and bound every combination by summing the most expensive pages."""
+        costs = self.region_costs(family.root, regions)
+        if costs is None:
+            return None
         peaks: dict[OccurrenceId, ResourceCost] = {}
         shortfalls: dict[tuple[OccurrenceId, int], int] = {}
-        parts: list[tuple[OccurrenceId | None, tuple[BuiltComposition[ResourceT, BodyT, PreparationT], ...]]] = []
-        seen_bindings: set[str] = set()
-        maximum = EMPTY_COST
-        for child in independent_parts:
-            self.context.work.consume()
-            identity = child.offer.occurrence.identity
-            region = family.regions.get(identity)
-            # Other regions' cuts cannot affect this part, so most partitions repeat a measured one.
-            key = (id(child), region.cuts if region is not None else ())
-            if key not in self._parts:
-                self._parts[key] = child, self._measure_part(child, family, regions)
-            _, part = self._parts[key]
-            if part is None or isinstance(part, FamilyRejection):
-                return part
-            if not seen_bindings.isdisjoint(part.bindings):
+        controls: set[str] = set()
+        maximum = costs.fixed
+        for identity, region in family.regions.items():
+            pages: list[RegionPageCost] = []
+            for index, (start, end) in enumerate(pairwise((0, *region.cuts))):
+                self.context.work.consume()
+                page = costs.page(identity, start, end, index, len(region.cuts))
+                if page is None:
+                    return None
+                if isinstance(page, tuple):
+                    return FamilyRejection(page)
+                pages.append(page)
+                shortfalls[identity, end] = page.shortfall
+            visible = frozenset[str]().union(*(page.controls for page in pages))
+            if not controls.isdisjoint(visible):
+                # Two regions claim one control. Building their views reports the conflict.
                 return None
-            seen_bindings.update(part.bindings)
-            maximum += part.maximum
-            shortfalls.update(part.shortfalls)
-            if region is not None:
-                peaks[identity] = part.peak
-            parts.append((identity if region is not None else None, part.variants))
+            controls.update(visible)
+            maximum += _peak(page.cost for page in pages)
+            peaks[identity] = _peak(page.body for page in pages)
 
         # Each axis's maximum is attained by choosing its most expensive page in each region.
         violations = tuple(
@@ -410,71 +263,29 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         if violations:
             return FamilyRejection(violations)
 
-        context, finalize = self.context, self.finalize
+        rules, finalize = self.rules, self.finalize
+        context = self.context
         work_limit = context.work.limit
 
         def assemble_view(coordinates: Mapping[OccurrenceId, int]) -> OutputT:
-            selected = tuple(
-                variants[coordinates[identity] if identity is not None else 0] for identity, variants in parts
-            )
-            cost = EMPTY_COST
-            bindings: dict[str, ActionBinding] = {}
-            owners: dict[str, str] = {}
-            for part in selected:
-                cost += part.evaluation.cost
-                bindings.update(part.bindings)
-                owners.update(part.interaction_owners)
-            built = BuiltComposition[ResourceT, BodyT, PreparationT](
-                join(tuple(part.body for part in selected)),
-                Evaluation(
-                    additive_cost=cost,
-                    text=tuple(text for part in selected for text in part.evaluation.text),
-                ),
-                bindings,
-                interaction_owners=owners,
-            )
-            return finalize(built, replace(context, work=WorkBudget(work_limit)))
+            # The search's allowance may be spent by the time a reader turns a page.
+            view = replace(context, work=WorkBudget(work_limit))
+            ((_, visible),) = family.combinations(view, coordinates)
+            visible = family.contextualize(visible, FamilyLayout(family, view).for_view(coordinates), view)
+            admitted = evaluate_composition(visible, rules, view)
+            if isinstance(admitted, Evaluation):
+                message = "the target rejected a page combination that its region costs admit"
+                raise LayoutInvariantError(message)
+            return finalize(construct_composition(admitted, rules, view), view)
 
-        self.certified_combinations += prod(len(variants) for _, variants in parts)
+        self.certified_combinations += prod(len(region.cuts) for region in family.regions.values())
         return FamilyCertificate(peaks, shortfalls, (), assemble_view)
 
-    def _measure_part(
-        self,
-        child: CandidateComposition[RenderTargetT, PayloadT],
-        family: PageFamily[RenderTargetT, PayloadT],
-        regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
-    ) -> _MeasuredPart[ResourceT, BodyT, PreparationT] | FamilyRejection | None:
-        """Measure one part's pages, or return None if they need the rest of the message."""
-        identity = child.offer.occurrence.identity
-        region = family.regions.get(identity)
-        layout = FamilyLayout(PageFamily(family.root, {identity: region}), self.context) if region is not None else None
-        variants: list[BuiltComposition[ResourceT, BodyT, PreparationT]] = []
-        axes: dict[Axis, int] = {}
-        region_axes: dict[Axis, int] = {}
-        bindings: set[str] = set()
-        shortfalls: dict[tuple[OccurrenceId, int], int] = {}
-        for index, page in enumerate(region.pages if region is not None else (child,)):
-            self.context.work.consume()
-            if layout is not None:
-                try:
-                    page = family.contextualize(page, layout.for_view({identity: index}), self.context)
-                except FactUnavailableError:
-                    return None
-            if not _portable_navigation(page):
-                return None
-            measured = self._measure_page(page, family, regions)
-            if isinstance(measured, FamilyRejection):
-                return measured
-            built = measured.built
-            if built.evaluation.resources.uses or built.forms:
-                return None
-            bindings.update(built.bindings)
-            variants.append(built)
-            for axis, used in built.evaluation.cost.values.items():
-                axes[axis] = max(axes.get(axis, 0), used)
-            for axis, used in measured.costs.get(identity, EMPTY_COST).values.items():
-                region_axes[axis] = max(region_axes.get(axis, 0), used)
-            shortfalls.update(measured.break_shortfalls)
-        return _MeasuredPart(
-            tuple(variants), frozenset(bindings), ResourceCost(axes), ResourceCost(region_axes), shortfalls
-        )
+
+def _peak(costs: Iterable[ResourceCost]) -> ResourceCost:
+    """The most any one page spends on each axis."""
+    peak: dict[Axis, int] = {}
+    for cost in costs:
+        for axis, used in cost.values.items():
+            peak[axis] = max(peak.get(axis, 0), used)
+    return ResourceCost(peak)
