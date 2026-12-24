@@ -2728,6 +2728,7 @@ review-assigned = Attachment assigned
 review-measured = Measurements updated
 review-compatible = Works
 review-incompatible = Does not work
+review-submission-date = Inferred from submission date
 review-pattern = Pattern
 review-showcase = Showcase
 review-restriction = Restriction

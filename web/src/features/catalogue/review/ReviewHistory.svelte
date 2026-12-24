@@ -40,6 +40,7 @@
     ["attested", m.reviewCompatible],
     ["incompatible", m.reviewIncompatible],
     ["compatible", m.reviewCompatible],
+    ["submission_date", m.reviewSubmissionDate],
     ["dismissed", m.reviewDismissed],
     ["pattern", m.reviewPattern],
     ["showcase", m.reviewShowcase],
