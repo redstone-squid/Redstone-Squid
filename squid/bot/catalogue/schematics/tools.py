@@ -221,14 +221,7 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
         self._schematic_result = _describe(stored, render_skip=await schematics.explain_render_skip(stored))
 
     async def _schematic_download(self, event: ui.PressEvent) -> None:
-        request = cast(AppRequest, event.context)
-        request.client.command_limits.check(request.user.id, cost=4)
-        if await self._primary(event, BUILD_SCHEMATIC_DOWNLOAD_PRIVATE) is None:
-            return
-        data, _ = await self._client.current_application().schematics.convert(
-            self._build_id, ConvertRequest(target_format=SchematicFormat.LITEMATIC)
-        )
-        self._asset = self._schematic_asset(data, "litematic")
+        await self._convert_output(event, ConvertRequest(target_format=SchematicFormat.LITEMATIC))
 
     async def _schematic_render(self, event: ui.PressEvent) -> None:
         request = cast(AppRequest, event.context)
@@ -394,21 +387,18 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
         form = _ConversionMaintenanceForm.from_submission(event)
         await self._convert_output(event, ConvertRequest(target_format=form.format, target_version=form.data_version))
 
-    async def _convert_output(self, event: ui.SubmitEvent, request: ConvertRequest) -> None:
+    async def _convert_output(self, event: ui.PressEvent | ui.SubmitEvent, request: ConvertRequest) -> None:
         source = cast(AppRequest, event.context)
         source.client.command_limits.check(source.user.id, cost=4)
         if await self._primary(event, BUILD_SCHEMATIC_DOWNLOAD_PRIVATE) is None:
             return
         data, losses = await self._client.current_application().schematics.convert(self._build_id, request)
         file_format = request.target_format
-        self._asset = self._schematic_asset(data, WRITABLE_EXTENSIONS[file_format])
+        self._asset = ui.file(data, filename=f"build-{self._build_id}.{WRITABLE_EXTENSIONS[file_format]}")
         loss_summary = summarise_losses(losses)
         self._schematic_result = md_tr(
             t"bot-submission-build-browse-conversion-report = Conversion report: {loss_summary}"
         )
-
-    def _schematic_asset(self, data: bytes, extension: str) -> ui.assets.Asset:
-        return ui.file(data, filename=f"build-{self._build_id}.{extension}")
 
 
 class _ConvertForm(ui.forms.Form):
