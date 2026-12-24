@@ -65,6 +65,14 @@ def _html_nodes(node: tree.Node, *, in_link: bool, fallback: Iterator[str] | Non
         case "inline" | "sequence" | "link":
             # A nested anchor would close the enclosing link in the browser.
             return children
+        case "text" if "\n" in node.content:
+            # HTML shows a bare newline as a space. Keep it after the <br>, where it is
+            # invisible, so character budgets still count it.
+            first, *rest = node.content.split("\n")
+            lines = (
+                part for line in rest for part in (scene.HtmlElement(scene.HtmlTag.BR), scene.HtmlText("\n" + line))
+            )
+            return (scene.HtmlText(first), *lines)
         case "text" | "mention" | "emoji" | "discord_markup" | "timestamp":
             return (scene.HtmlText(tree.plain(node)),)
         case "softbreak":

@@ -210,6 +210,11 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
             else scene.SlackSection(scene.SlackText(plain, scene.SlackTextKind.PLAIN, emoji=False)),
         )
 
+    def _image(self, identity: OccurrenceId, url: str, description: str) -> None:
+        # Slack requires alternative text on every image.
+        alt = description.strip() or resolve_text(self.context.chrome.image, self.context.localization).plain()
+        self._emit(identity, scene.SlackImage(url, alt))
+
     def _sections(self, identity: OccurrenceId, sequence: TextSequenceRealization) -> None:
         pending = [sequence]
         while pending:
@@ -363,12 +368,12 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                 if not value:
                     return
                 plain = unstyled(value)
-                if payload.role == "heading" and plain is not None:
+                if payload.role == "heading" and plain is not None and len(plain) <= self.limits.components.header_text:
                     self._emit(
                         identity, scene.SlackHeader(scene.SlackText(plain, scene.SlackTextKind.PLAIN, emoji=False))
                     )
                 elif payload.role == "heading":
-                    # A header block takes only plain text.
+                    # A header block takes only short plain text.
                     self._prose(identity, tuple(replace(span, bold=True) for span in value))
                 elif payload.role == "quote":
                     self._emit(identity, scene.SlackRichText(value, scene.SlackRichTextShape.QUOTE))
@@ -473,14 +478,14 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                         UnsupportedCapability(identity, "Slack images require public URLs and cannot hide spoilers")
                     )
                 else:
-                    self._emit(identity, scene.SlackImage(media.source, media.description))
+                    self._image(identity, media.source, media.description)
             case PanelRealization() as panel:
                 if panel.framed:
                     self.violations.append(UnsupportedCapability(identity, "Slack panel framing"))
                 for index, child in enumerate(part.children):
                     self._visit(child)
                     if index == 0 and panel.thumbnail is not None:
-                        self._emit(identity, scene.SlackImage(panel.thumbnail, panel.heading))
+                        self._image(identity, panel.thumbnail, panel.heading)
             case FieldsRealization(notice=notice):
                 self._visit_all(part.children)
                 if notice:

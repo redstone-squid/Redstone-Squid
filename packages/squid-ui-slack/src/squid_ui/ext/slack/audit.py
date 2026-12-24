@@ -261,7 +261,7 @@ class BlockAudit:
                     self.shape("Slack table cells cannot be empty")
                 self.count("table.rows", len(rows), components.table_rows)
                 self.count("table.columns", max((len(row) for row in rows), default=0), components.table_columns)
-                self.count("table.text", sum(len(cell.content) for row in rows for cell in row), components.table_text)
+                self.count("table.text", value.text_length, components.table_text)
             case scene.SlackCard(title=title, description=description, actions=actions, image_url=url):
                 if url is not None:
                     self.length("card.image.url", url, components.url)

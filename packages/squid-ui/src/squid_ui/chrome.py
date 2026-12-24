@@ -221,6 +221,8 @@ class Chrome:
     on: TextLike = "On"
     off: TextLike = "Off"
     download: TextLike = "Download"
+    image: TextLike = "Image"
+    """Alternative text for an undescribed image where the frontend requires some."""
     spoiler: TextLike = "Spoiler"
     confirm: TextLike = "Confirm"
     cancel: TextLike = "Cancel"

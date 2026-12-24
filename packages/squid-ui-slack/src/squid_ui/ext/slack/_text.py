@@ -1,5 +1,6 @@
 """Lower resolved text structure into Slack text."""
 
+import re
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from html import escape
@@ -9,6 +10,7 @@ from squid_ui.content.assets import http_url
 from squid_ui.ext.slack import scene
 
 _LITERAL = frozenset({"text", "mention", "emoji", "discord_markup", "timestamp", "softbreak", "hardbreak"})
+_EMOJI_CODE = re.compile(r":[a-z0-9_+'-]+:")
 _UNSTYLED = scene.SlackSpan("")
 _STYLES = {
     "strong": replace(_UNSTYLED, bold=True),
@@ -45,7 +47,11 @@ def spans(nodes: Sequence[tree.Node]) -> tuple[scene.SlackSpan, ...] | None:
                 strike=style.strike or added.strike,
             )
         elif node.kind == "link":
-            style = replace(style, url=dict(node.attrs).get("href", ""))
+            attrs = dict(node.attrs)
+            style = replace(style, url=attrs["href"])
+            if not tree.plain(node).strip():
+                # Slack drops an empty link, and nobody can see a blank one.
+                return visit(tree.literal((attrs.get("title") or "").strip() or attrs["href"]), style)
         elif node.kind not in ("inline", "sequence", "subtext"):
             return False
         return all(visit(child, style) for child in node.children)
@@ -65,13 +71,15 @@ def unstyled(value: Sequence[scene.SlackSpan]) -> str | None:
 def mrkdwn(value: Sequence[scene.SlackSpan]) -> str | None:
     """Encode text for a block that takes only mrkdwn.
 
-    mrkdwn cannot escape its own markers and ignores them inside a word, beside a
-    space or across lines. Return None when the reader would see different text.
+    mrkdwn cannot escape its own markers or emoji codes such as :door:, and ignores
+    markers inside a word, beside a space or across lines. Return None when the reader would see different text.
     """
     parts: list[str] = []
     for index, span in enumerate(value):
         content = escape(span.content, quote=False)
         if span.underline or any(marker in content for marker in ("`" if span.code else "*_~`")):
+            return None
+        if not span.code and _EMOJI_CODE.search(content):
             return None
         marks = "*" * span.bold + "_" * span.italic + "~" * span.strike + "`" * span.code
         if marks:

@@ -364,6 +364,10 @@ class SlackTable(SceneNode):
 
     rows: Annotated[tuple[Annotated[tuple[SlackText, ...], Field(max_length=20)], ...], Field(max_length=100)]
 
+    @property
+    def text_length(self) -> int:
+        return sum(len(cell.content) for row in self.rows for cell in row)
+
 
 @dataclass(frozen=True, slots=True)
 class SlackCard(SceneNode):

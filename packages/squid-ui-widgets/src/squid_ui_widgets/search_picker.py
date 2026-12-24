@@ -147,7 +147,9 @@ class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
         chrome = ui.use(ui.chrome.current, default=ui.chrome.default)
         search = self.search_form(chrome)
         snapshot = session.snapshot if session is not None else None
-        paged = snapshot is not None and (snapshot.loaded.batch.has_previous or snapshot.loaded.batch.has_next)
+        batch = snapshot.loaded.batch if snapshot is not None else None
+        # An empty batch draws no page navigation, even if its source still offers another page.
+        paged = batch is not None and bool(batch.items) and (batch.has_previous or batch.has_next)
         base = self.controls or ui.use(nav.factory, default=nav.auto)
         ui.provide(nav.factory, partial(_beside_steps, base, search) if paged and search is not None else base)
         bindings = session.controls(key=self.key) if session is not None else None

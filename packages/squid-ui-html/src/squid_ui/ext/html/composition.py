@@ -8,6 +8,7 @@ from squid_i18n import tree
 from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
 from squid_ui.authoring.semantic import Media, MediaDisplay
 from squid_ui.content.assets import Asset
+from squid_ui.content.entity import EntityType
 from squid_ui.content.text import resolve_text
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.html import scene
@@ -534,8 +535,13 @@ def _picker(realization: EntityRealization | SelectRealization, context: Plannin
     attr = scene.HtmlAttributeName
     control = realization.node
     extra: tuple[scene.HtmlAttribute, ...] = ()
+    prompt = context.chrome.select_item
     if isinstance(realization, EntityRealization):
         entity = realization.node
+        if entity.entity_type is EntityType.USER:
+            prompt = context.chrome.select_users
+        elif entity.entity_type is EntityType.CONVERSATION:
+            prompt = context.chrome.select_conversations
         options = realization.choices
         name = entity.action
         action, route = scene.HtmlActionRef(name, entity.mode), None
@@ -576,7 +582,7 @@ def _picker(realization: EntityRealization | SelectRealization, context: Plannin
             (attr.REQUIRED, True if control.min_values and not disabled else None),
             (attr.SELECTION_MIN, control.min_values),
             (attr.SELECTION_MAX, control.max_values),
-            (attr.ARIA_LABEL, control.placeholder or name),
+            (attr.ARIA_LABEL, control.placeholder or resolve_text(prompt, context.localization).plain()),
         )
         + extra,
         action=action,
