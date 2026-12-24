@@ -620,6 +620,9 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     # Changes nobody answers in time reject the build, which settles its submission. The clock
     # runs only while the author owes the answer.
     await reviews.decide(submission_id, revision.value, "request_changes", uuid4(), reasons=asked)
+    # An edit staff had already seen when they asked again does not answer them, however late its event arrives.
+    await conversations(WorkerActor(worker_name="conversations")).note_resubmission(build.id, revision.value)
+    assert (await conversations(owner).timeline(submission_id)).awaiting is Awaiting.AUTHOR
     timeout = SubmissionReviews(
         ViewerQueries(factory, permissions, actor=staff),
         edit_executor(factory, {})(actor=staff),

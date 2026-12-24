@@ -276,10 +276,14 @@ class PostgresConversations:
         )
         return decision == SubmissionStatus.CHANGES_REQUESTED
 
-    async def awaits_resubmission(self, subject: Subject) -> bool:
-        """Whether staff's latest event asked for changes, so the author's next revision answers it."""
+    async def awaits_resubmission(self, subject: Subject, revision: int) -> bool:
+        """Whether staff's latest event asked for changes to an earlier revision, so this one answers it."""
         latest = await self.latest_event(subject)
-        return latest is not None and latest.event is EventKind.CHANGES_REQUESTED
+        return (
+            latest is not None
+            and latest.event is EventKind.CHANGES_REQUESTED
+            and (latest.revision is None or latest.revision < revision)
+        )
 
     async def requested_changes(self, subject: Subject, *, staff: bool) -> TimelineEntry | None:
         """The latest request for changes, while it is the decision in force."""
