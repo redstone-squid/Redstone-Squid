@@ -118,6 +118,7 @@
       }
       case "note": {
         const note = text("note");
+        if (note === (collection.entries.find(({ id }) => id === entry_id)?.note ?? "")) return;
         await send((headers) =>
           collectionsEntriesNote({
             client,
@@ -209,11 +210,11 @@
     run(() => apply(data));
   }
 
-  // A note saves when its field loses focus, if it changed.
+  // A note saves when its field loses focus.
   function onfocusout(event: FocusEvent) {
     const field = event.target;
     if (!live || !(field instanceof HTMLTextAreaElement) || field.name !== "note") return;
-    if (field.value.trim() !== field.defaultValue.trim()) field.form?.requestSubmit();
+    field.form?.requestSubmit();
   }
 
   let dragged = $state<string | null>(null);

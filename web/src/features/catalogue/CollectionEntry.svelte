@@ -47,6 +47,11 @@
   };
   let { entry, edit }: Props = $props();
 
+  // The field keeps its own text: a save that finishes while the owner types on answers with
+  // the older note.
+  // svelte-ignore state_referenced_locally
+  let note = $state(entry.note ?? "");
+
   const target = $derived(entry.target);
   const build = $derived(target?.kind === "build" ? (entry.card as PublicBuildSummary) : null);
   const record = $derived(target?.kind === "record" ? (entry.card as CollectionRecord) : null);
@@ -142,7 +147,7 @@
           <TextareaField
             name="note"
             label={m.collectionNote()}
-            value={entry.note ?? ""}
+            bind:value={note}
             maxlength={4000}
             autosize
           />
