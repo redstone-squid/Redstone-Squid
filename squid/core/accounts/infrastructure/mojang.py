@@ -77,11 +77,13 @@ async def _read_bounded(response: aiohttp.ClientResponse, max_bytes: int) -> byt
     if response.content_length is not None and response.content_length > max_bytes:
         msg = "The Mojang profile response exceeded its size limit."
         raise MinecraftServiceUnavailableError(msg)
-    payload = await response.content.read(max_bytes + 1)
-    if len(payload) > max_bytes:
-        msg = "The Mojang profile response exceeded its size limit."
-        raise MinecraftServiceUnavailableError(msg)
-    return payload
+    payload = bytearray()
+    async for chunk in response.content.iter_any():
+        payload += chunk
+        if len(payload) > max_bytes:
+            msg = "The Mojang profile response exceeded its size limit."
+            raise MinecraftServiceUnavailableError(msg)
+    return bytes(payload)
 
 
 def _service_error(minecraft_uuid: UUID, status: int | None) -> MinecraftServiceUnavailableError:

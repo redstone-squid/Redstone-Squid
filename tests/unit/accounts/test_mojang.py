@@ -1,5 +1,6 @@
 """Mojang account adapter validation tests."""
 
+from collections.abc import AsyncIterator
 from typing import Any, cast
 from unittest.mock import Mock
 from uuid import UUID
@@ -12,13 +13,15 @@ from squid.core.accounts.infrastructure.mojang import MojangClient
 
 
 class FakeContent:
-    """Return the full payload on each read; byte limits are not modeled by this fake."""
+    """Deliver the payload in two chunks, as a slow connection can."""
 
     def __init__(self, payload: bytes) -> None:
         self._payload = payload
 
-    async def read(self, _limit: int) -> bytes:
-        return self._payload
+    async def iter_any(self) -> AsyncIterator[bytes]:
+        middle = len(self._payload) // 2
+        yield self._payload[:middle]
+        yield self._payload[middle:]
 
 
 class FakeResponse:
