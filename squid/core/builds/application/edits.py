@@ -20,7 +20,7 @@ from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.edit_policy import BuildEditDecision
-from squid.core.builds.errors import BuildNotFoundError
+from squid.core.builds.errors import BuildNotFoundError, BuildNotPublishedError
 from squid.core.builds.models import Build
 from squid.core.conversations.application import ConversationRepository, message_body
 from squid.core.conversations.domain import EntryKind, EventKind, NewEntry, Subject
@@ -48,6 +48,7 @@ from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_APPROVE, BU
 from squid.core.settings.application.ports import SettingsUnitOfWork
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.submissions.domain.build_edit import DraftFileEdit
+from squid.core.submissions.errors import SubmissionNotPendingError
 from squid.core.voting.domain import BuildEditVoteTarget, Thresholds, VoteSessionResult
 
 BUILD_STATUS_EDIT = "build.status"
@@ -246,7 +247,9 @@ class BuildStatusEdit:
     """Review a pending build, take a published one down, or reverse a review at its recorded revision.
 
     Values are `submission_status`, and optionally `reasons` (a list of `ReasonChoice`) and a
-    `message` for the build's maintainers. Only rejections and take-downs give reasons. The
+    `message` for the build's maintainers. Only rejections and take-downs give reasons.
+    `take_down` says that a rejection means a published build, so a late review never unpublishes
+    one. A build in any other status raises SubmissionNotPendingError or BuildNotPublishedError. The
     decision is written to the build's conversation. Undoing a review or a take-down returns the
     build to pending, so it is reviewed again.
     """
@@ -263,6 +266,7 @@ class BuildStatusEdit:
         values = command.values.unpack()
         raw_reasons = values.pop("reasons", [])
         message = values.pop("message", None)
+        take_down = values.pop("take_down", False)
         if values.keys() != {"submission_status"} or not isinstance(raw_reasons, list):
             raise ValidationError
         if message is not None and not isinstance(message, str):
@@ -285,13 +289,14 @@ class BuildStatusEdit:
             decision, event = previous, EventKind.REOPENED
         else:
             reviewing = previous is BuildStatus.PENDING and status in (BuildStatus.APPROVED, BuildStatus.REJECTED)
-            taking_down = previous is BuildStatus.APPROVED and status is BuildStatus.REJECTED
-            if not (reviewing or taking_down):
-                raise InvalidStateError
+            if take_down and (previous is not BuildStatus.APPROVED or status is not BuildStatus.REJECTED):
+                raise BuildNotPublishedError(build_id)
+            if not take_down and not reviewing:
+                raise SubmissionNotPendingError
             decision = status
             event = EventKind.APPROVED if status is BuildStatus.APPROVED else EventKind.REJECTED
         if event is EventKind.REJECTED:
-            use = ReasonUse.TAKE_DOWN if previous is BuildStatus.APPROVED else ReasonUse.REJECT
+            use = ReasonUse.TAKE_DOWN if take_down else ReasonUse.REJECT
             reasons = check_reasons(choices, use, message, category=build.category)
         elif choices or (event is EventKind.REOPENED and message):
             raise ValidationError
