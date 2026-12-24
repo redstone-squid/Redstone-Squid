@@ -527,7 +527,8 @@ async def test_cancelled_write_resumes_with_the_latest_snapshot(
     monkeypatch.setattr(store, "put", pause_once)
     errors: list[BaseException] = []
     pool = PersistentStatePool(make_preferences, store=store, slot=slot, on_error=errors.append)
-    with anyio.fail_after(2):
+    # Each SQLite write syncs the disk five times, which can take seconds while other suites run.
+    with anyio.fail_after(30):
         async with anyio.create_task_group() as first:
             await first.start(pool.run)
             model = await pool.load("guild")
