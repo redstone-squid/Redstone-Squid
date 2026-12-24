@@ -264,14 +264,15 @@ class SectionEditorScreen(Screen[None]):
             children.append(ui.status(ws.notice, tone=ui.Tone.WARNING))
         # Follow the form's field order: a picker where its field is, and each modal group where it starts.
         chunks = {chunk.fields[0].id: chunk for chunk in modal_chunks(section)}
+        groups: list[ScreenNode] = []
         for field in section.fields:
             if field.value_kind is ValueKind.COMPATIBILITY:
-                children.extend(CompatibilityEditor(ws).render())
+                groups.append(ui.stack(*CompatibilityEditor(ws).render()).unbreakable())
             elif field.value_kind is ValueKind.DOOR_EXPANSION:
                 expansion = read_expansion(answers.get(field.id))
                 header = Text.join(" ", (md(t"**{field.label}:**"), expansion_summary(expansion)))
                 lines = [header, *(review_lines(ws, expansion) if expansion is not None else ())]
-                children.append(
+                groups.append(
                     ui.cluster(
                         ui.paragraph(Text.join("\n", lines)),
                         ui.action_row(
@@ -291,11 +292,13 @@ class SectionEditorScreen(Screen[None]):
                     )
                 ):
                     continue
-                children.extend(self._picker(section_answers, field, self.showcase_tags.get(field.id)))
+                groups.append(
+                    ui.stack(*self._picker(section_answers, field, self.showcase_tags.get(field.id))).unbreakable()
+                )
             elif field.value_kind is ValueKind.COMMUNITY_TAG_LIST:
                 tags = CommunityTag.read(answers.get(field.id, []))
                 for index, tag in enumerate(tags):
-                    children.append(
+                    groups.append(
                         ui.cluster(
                             ui.paragraph(md(t"**{tag.name}** · {tag.description}")),
                             ui.action_row(
@@ -308,7 +311,7 @@ class SectionEditorScreen(Screen[None]):
                         ).unbreakable()
                     )
                 if len(tags) < 5:
-                    children.append(
+                    groups.append(
                         ui.action_row(
                             ui.form_trigger(
                                 tr(t"community-create = Create tag"),
@@ -332,10 +335,10 @@ class SectionEditorScreen(Screen[None]):
                     )
             elif field.value_kind is ValueKind.CREDIT_LIST:
                 credited = not is_empty(answers.get(field.id))
-                children.append(ui.paragraph(md(t"**{field.label}**") if credited else section_answers.line(field)))
-                children.append(self.credits[field.id])
+                groups.append(ui.paragraph(md(t"**{field.label}**") if credited else section_answers.line(field)))
+                groups.append(self.credits[field.id])
             elif (chunk := chunks.get(field.id)) is not None:
-                children.append(
+                groups.append(
                     ui.cluster(
                         ui.paragraph(Text.join("\n", section_answers.lines(chunk.fields, show_empty=True))),
                         ui.action_row(
@@ -348,6 +351,11 @@ class SectionEditorScreen(Screen[None]):
                         key=f"chunk_{chunk.id}",
                     ).unbreakable()
                 )
+        if self.credits:
+            # The credit list already pages to fit the space its section leaves.
+            children.extend(groups)
+        else:
+            children.append(ui.paginated(*groups, key="fields", title=""))
         if measures_volume(ws, section):
             children.append(
                 ui.action_row(ui.action(tr(t"volume-action = Measure volume"), self._measure, key="volume"))
@@ -472,6 +480,8 @@ class SectionEditorScreen(Screen[None]):
             {"name": str(event.values["name"]).strip(), "description": str(event.values["description"]).strip()}
         )
         await self.workspace.save_values(event.transaction, {"new_community_tags": values}, base_revision=revision)
+        if not self.workspace.notice:
+            event.reveal(ui.element_ref(ui.semantic.Action, f"remove-tag-{len(tags)}"))
 
     async def _remove_tag(self, tags: tuple[CommunityTag, ...], index: int, revision: int, event: PressEvent) -> None:
         await self.workspace.save_values(
