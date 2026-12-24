@@ -94,7 +94,7 @@ const { done, confirm } = myBuildsRoute.read(Astro.url);
         {m.requestsTitle()}
       </Button>
     </PageHeader>
-    {done === "deleted" && <Notice>{m.draftDeleted()}</Notice>}
+    {done === "deleted" && failure === null && <Notice>{m.draftDeleted()}</Notice>}
     {failure && (
       <Notice tone="danger" role="alert">
         {failure}

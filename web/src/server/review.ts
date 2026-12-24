@@ -135,7 +135,10 @@ export async function loadReviewQueue(context: Context) {
       const failed = await decide(action, form, writes);
       if (action === "assign" && failed > 0) {
         if (inPlace) return new Response(null, { status: 202 });
-        return context.redirect(navigation.update({ tab: "issues", done: "processing" }), 303);
+        return context.redirect(
+          navigation.update({ tab: "issues", done: "processing", mapped: null, failed: null }),
+          303,
+        );
       }
       if (inPlace) {
         // The name stays queued while some of its builds still hold it.
@@ -205,7 +208,8 @@ export async function loadReviewQueue(context: Context) {
     range: links.range,
   };
 
-  const { done = "", failed = 0, mapped } = reviewRoute.read(context.url);
+  // A failed decision posts to the address of the one before it, whose outcome is old news.
+  const { done = "", failed = 0, mapped } = failure === null ? reviewRoute.read(context.url) : {};
   const target =
     done === "tag-map" && choices
       ? Object.values(choices)

@@ -20,7 +20,8 @@ import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
  */
 type Props = { notices?: Record<string, () => string>; error?: string | null };
 const { notices = {}, error = null } = Astro.props;
-const { done } = settingRoute.read(Astro.url);
+// A form posts to the address of the last one's notice, so only a page load may show it.
+const done = Astro.request.method === "POST" ? undefined : settingRoute.read(Astro.url).done;
 const notice = done !== undefined && Object.hasOwn(notices, done) ? notices[done]?.() : undefined;
 const section = SETTINGS_SECTIONS.find(
   (entry) => Astro.url.pathname === settingRoute({ section: entry.id }).path,
