@@ -223,7 +223,8 @@ class OperationalInspector(ui.Component):
         )
 
     def _component(self, inspection: RootInspection, path: str) -> Sequence[ui.Conditional[ui.LayoutNode]]:
-        controls = inspection.controls().get(path, [])
+        all_controls = inspection.controls()
+        controls = all_controls.get(path, [])
         loading = inspection.loading(path)
         children = inspection.children(path)
         parent = inspection.parent(path)
@@ -248,7 +249,7 @@ class OperationalInspector(ui.Component):
             bool(children)
             and ui.section(
                 self._picker(
-                    [inspection.tree_row(child, inspection.controls()) for child in children],
+                    [inspection.tree_row(child, all_controls) for child in children],
                     [ui.choice(inspection.name(child)[:100], key=child, description=child[:100]) for child in children],
                     key="children",
                     on_change=self._open_component,
