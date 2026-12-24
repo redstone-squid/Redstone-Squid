@@ -32,11 +32,8 @@ from squid.core.voting.domain import (
     DEFAULT_VOTE_MENU,
     EmojiPreset,
     RoleWeight,
-    VoteAlias,
-    VoteChoice,
     VoteKind,
     VoteMenu,
-    VoteOption,
 )
 from squid.core.voting.domain.models import VoteConfiguration
 from squid.core.voting.errors import InvalidVoteConfigurationError
@@ -454,15 +451,6 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
         children.append(ui.actions(*actions, key="voting-actions", overflow="menu"))
         return children
 
-    def emoji_preset_text(self) -> str:
-        return (
-            "\n".join(
-                f"{option.choice.value} | {alias.emoji}" for option, alias in self.configuration.preset.menu.rows()
-            )
-            if self.configuration.preset
-            else ""
-        )
-
     def weight_for(self, role_id: int) -> float | None:
         return next((weight.multiplier for weight in self.configuration.weights if weight.role_id == role_id), None)
 
@@ -536,49 +524,6 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
             )
 
     @requires_grant(SETTINGS_VOTING_EDIT)
-    async def _emoji_form_submitted(self, event: ui.SubmitEvent) -> None:
-        form = _VoteEmojisForm.from_submission(event)
-        text = form.aliases
-        rows: list[tuple[VoteOption, VoteAlias]] = []
-        for position, line in enumerate(filter(None, (line.strip() for line in text.splitlines()))):
-            parts = [part.strip() for part in line.split("|", 1)]
-            if len(parts) != 2:
-                await event.notice(md_tr(t"settings-emoji-format-error = Each line must read `choice | emoji`."))
-                return
-            choice_text, emoji = parts
-            try:
-                choice = VoteChoice.GENERIC if self.kind is VoteKind.GENERIC else VoteChoice(choice_text)
-            except ValueError:
-                await event.notice(
-                    md_tr(
-                        t"bot-settings-view-is-not-a-vote-choice = `{choice_text}` is not a vote choice.",
-                    )
-                )
-                return
-            parsed = discord.PartialEmoji.from_str(emoji)
-            if parsed.is_custom_emoji():
-                custom = self._guild.get_emoji(parsed.id or 0)
-                if custom is None or not custom.is_usable():
-                    await event.notice(
-                        md_tr(
-                            t"settings-custom-emoji-unavailable = The custom emoji {emoji} is inaccessible.",
-                        )
-                    )
-                    return
-            generic = self.kind is VoteKind.GENERIC
-            option_id = str(position + 1) if generic else choice.value
-            rows.append(
-                (
-                    VoteOption(option_id, choice, label=f"Option {position + 1}" if generic else None),
-                    VoteAlias(option_id, emoji, self._guild.id),
-                )
-            )
-        try:
-            await self.set_emojis(VoteMenu.of(rows))
-        except InvalidVoteConfigurationError as error:
-            await event.notice(str(error))
-
-    @requires_grant(SETTINGS_VOTING_EDIT)
     async def _reset(self, event: ui.PressEvent) -> None:
         if self.confirming_reset:
             await self.reset_voting()
@@ -594,15 +539,6 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
         if multiplier is not None:
             weights += (RoleWeight(self._guild.id, self.kind, role_id, multiplier),)
         await self._save_voting(replace(before, weights=tuple(sorted(weights, key=lambda weight: weight.role_id))))
-
-    async def set_emojis(self, menu: VoteMenu) -> None:
-        if self._settings.snapshot is None:
-            await self._settings.refresh()
-        assert self._settings.snapshot is not None
-        before = self._settings.snapshot.voting[self.kind]
-        await self._save_voting(
-            replace(before, preset=EmojiPreset(self._guild.id, self.kind, menu.validated(self.kind)))
-        )
 
     async def _save_voting(self, after: VoteConfiguration) -> None:
         assert self._settings.snapshot is not None
@@ -677,13 +613,4 @@ class _VoteWeightForm(ui.forms.Form[Request[Any, Any]]):
         placeholder="1.5",
         required=False,
         maximum=16,
-    )
-
-
-class _VoteEmojisForm(ui.forms.Form[Request[Any, Any]]):
-    aliases = ui.forms.TextAreaField(
-        label=md_tr(t"bot-settings-view-one-choice-emoji-per-line = One `choice | emoji` per line"),
-        placeholder="approve | ✅\ndeny | ❌",
-        minimum=1,
-        maximum=1000,
     )

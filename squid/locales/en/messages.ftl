@@ -920,15 +920,11 @@ bot-settings-view-first-of-a-kind-builds = First-of-a-kind builds
 
 bot-settings-view-follow-discord = Follow Discord
 
-bot-settings-view-is-not-a-vote-choice = `{ $choice_text }` is not a vote choice.
-
 bot-settings-view-none = _None_
 
 bot-settings-view-not-found = _Not found_ ({ $channel_id })
 
 bot-settings-view-not-set = _Not set_
-
-bot-settings-view-one-choice-emoji-per-line = One `choice | emoji` per line
 
 bot-settings-view-polls = Polls
 
@@ -5324,11 +5320,7 @@ server-settings-unavailable = Open server settings in a server where Squid is in
 
 settings-channel-invalid = That channel selection is invalid.
 
-settings-custom-emoji-unavailable = The custom emoji { $emoji } is inaccessible.
-
 settings-discord-unavailable = Discord is unavailable, so names cannot be looked up.
-
-settings-emoji-format-error = Each line must read `choice | emoji`.
 
 settings-follow-server-language = Following this server's Discord language
 
