@@ -269,7 +269,7 @@ describe("DraftEditor", () => {
     let started = false;
     server.use(http.post(`${drafts}/attempts`, () => ((started = true), HttpResponse.json({}))));
     render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission });
-    await userEvent.click(screen.getByRole("button", { name: "Submit for review" }));
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
     const summary = await screen.findByRole("alert");
     expect(within(summary).getByRole("link", { name: "Works in: Required." })).toHaveAttribute(
       "href",
@@ -320,7 +320,7 @@ describe("DraftEditor", () => {
       ),
     );
     render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission, draft });
-    await userEvent.click(screen.getByRole("button", { name: "Submit for review" }));
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
     const summary = await screen.findByRole("alert");
     expect(
       within(summary).getByRole("link", { name: "Clear opening width: Must be at most 512." }),
@@ -477,7 +477,7 @@ describe("DraftEditor", () => {
       viewer: { role: "editor" as const, can_edit: true, can_discard: false },
     };
     render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission, draft });
-    expect(screen.queryByRole("button", { name: "Submit for review" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
     expect(screen.getByText("Only the person who started this draft can submit it.")).toBeVisible();
   });
 });

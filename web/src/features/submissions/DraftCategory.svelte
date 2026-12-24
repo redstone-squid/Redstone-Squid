@@ -56,6 +56,7 @@
       throw new Error("The draft has unsaved answers.");
     }
     try {
+      await sync.save();
       await api.mutate(
         (headers) =>
           submissionDraftChangeCategory({
@@ -83,6 +84,7 @@
 {#if categories.length > 1}
   <SelectField
     label={m.draftCategory()}
+    labelVisibility="hidden"
     width="sm"
     options={categories}
     {disabled}

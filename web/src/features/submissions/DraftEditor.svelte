@@ -1,5 +1,10 @@
 <script lang="ts">
   import { draftRoute, myBuildsRoute } from "@/navigation/builds";
+  import Trash from "@lucide/svelte/icons/trash-2";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import Popover from "@/ui/overlays/Popover.svelte";
+  import DraftSharing from "./DraftSharing.svelte";
   import Eye from "@lucide/svelte/icons/eye";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Minus from "@lucide/svelte/icons/minus";
@@ -237,6 +242,17 @@
       .getElementById(fieldAnchor(field.id))
       ?.querySelector<HTMLElement>("input, select, textarea, button")
       ?.focus();
+  }
+  async function focusField(id: string) {
+    view = "edit";
+    const field = shownFields.find((item) => fieldAnchor(item.id) === id);
+    if (field?.detail) openDetails.add(field.id);
+    await tick();
+    const target = document.getElementById(id);
+    target?.scrollIntoView({ block: "center" });
+    (target?.querySelector<HTMLElement>("input, select, textarea, button") ?? target)?.focus({
+      preventScroll: true,
+    });
   }
   const unresolved = draft.unresolved_fields ?? [];
   const { selectedEditions, compatibilityIssues, reportConflicts, corrections } = $derived(
@@ -659,7 +675,10 @@
   const eyebrow = $derived.by(() => {
     const above =
       !edit && name !== undefined && generated !== undefined ? generated : categoryLabel;
-    return above === title ? undefined : above;
+    return above === title ||
+      (above === categoryLabel && draft.predecessor_id == null && manifest.categories.length > 1)
+      ? undefined
+      : above;
   });
   const expiresAt = $derived(draft.expires_at);
   const expiresSoon = $derived(
@@ -670,16 +689,38 @@
 <!-- The page measures itself, so the preview's place follows the space the editor has. -->
 <div class="@container" bind:clientWidth={width}>
   <Layout pattern="stack" gap="xl">
-    <PageHeader {title} {eyebrow}>
+    <PageHeader {title} {eyebrow} pinActions>
       {#snippet meta()}
         <Layout pattern="cluster">
+          {#if draft.predecessor_id == null && draft.viewer.can_edit}
+            <DraftCategory
+              {api}
+              {draft}
+              {manifest}
+              {options}
+              {form}
+              {values}
+              {sync}
+              disabled={readonly}
+            />
+          {/if}
           {#if draft.origin !== "web"}<Badge>{submissionOriginLabel(draft.origin)}</Badge>{/if}
           {#if draft.viewer.role === "editor"}<Badge tone="info">{m.draftSharedWithYou()}</Badge
             >{/if}
         </Layout>
       {/snippet}
       {#snippet actions()}
-        {#if edit}<Button href={edit.href} variant="quiet">{m.draftViewBuild()}</Button>{/if}
+        {#if edit}
+          <Button
+            href={edit.href}
+            icon={ExternalLink}
+            variant="quiet"
+            label={m.draftViewBuild()}
+            iconOnly
+          />
+        {:else if saved && draft.viewer.role === "owner" && draft.viewer.can_edit}
+          <DraftSharing {api} {draftId} />
+        {/if}
         {#if saved && draft.viewer.can_discard}
           <ConfirmDialog
             title={m.draftDeleteNamed({ name: edit?.name ?? title })}
@@ -694,7 +735,7 @@
             closeLabel={m.draftClose()}
             pendingLabel={m.draftDiscarding()}
             error={discardError}
-            trigger={{ label: m.draftDelete(), variant: "quiet" }}
+            trigger={{ label: m.draftDelete(), icon: Trash, iconOnly: true, variant: "quiet" }}
             onConfirm={discard}
           />
         {/if}
@@ -734,10 +775,11 @@
     {/if}
 
     <!-- Stays in view, so saving, progress and submitting are never a scroll away. -->
-    <StickyBar>
+    <StickyBar fullBleed>
       {#snippet start()}
         <div class="@5xl:hidden">
           <SegmentedControl
+            compact
             mode="radio"
             name="draft-view"
             label={m.draftView()}
@@ -753,11 +795,12 @@
         </div>
       {/snippet}
       {#snippet end()}
-        {#if draft.viewer.can_edit}
+        {#if draft.viewer.can_edit && (saved || saveState !== "idle")}
           <SaveStatus
-            state={saveState}
+            compact
+            state={saveState === "idle" ? "saved" : saveState}
             labels={{
-              idle: saved ? m.draftSaveIdle() : m.draftSaveUnchanged(),
+              idle: m.draftSaveSaved(),
               dirty: m.draftSaveDirty(),
               saving: m.draftSaveSaving(),
               saved: m.draftSaveSaved(),
@@ -769,10 +812,36 @@
             onRetry={() => void sync.flush()}
           />
         {/if}
-        {#if required.required > 0}
-          <Text size="sm" tone="muted">
-            {m.draftRequiredProgress({ filled: required.filled, required: required.required })}
-          </Text>
+        {#if required.required > 0 || blockers.length > 0}
+          {@const label = m.draftRequiredProgress({
+            filled: required.filled,
+            required: required.required,
+          })}
+          <Popover
+            panel="compact"
+            align="end"
+            trigger={{
+              label: required.required ? m.draftProgressShort(required) : m.draftChecklistTitle(),
+              name: required.required ? label : undefined,
+              icon: ChevronDown,
+              size: "sm",
+              variant: "quiet",
+            }}
+          >
+            <div class="grid gap-1 p-1">
+              {#if required.required}<Text weight="semibold">{label}</Text>{/if}
+              {#each blockers as blocker, i (i)}
+                <Link
+                  href={`#${blocker.fieldId}`}
+                  onclick={(event) => {
+                    event.preventDefault();
+                    event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
+                    void focusField(blocker.fieldId);
+                  }}>{blocker.checklist ?? blocker.message}</Link
+                >
+              {/each}
+            </div>
+          </Popover>
         {/if}
         {#if owner && draft.viewer.can_edit}
           <Button variant="primary" size="sm" pending={submitting} onclick={() => void submit()}>
@@ -804,19 +873,6 @@
         </Layout>
       {/snippet}
       <Layout pattern="stack" gap="xl">
-        <!-- A draft based on a published build keeps that build's category. -->
-        {#if !edit && draft.predecessor_id == null}
-          <DraftCategory
-            {api}
-            {draft}
-            {manifest}
-            {options}
-            {form}
-            {values}
-            {sync}
-            disabled={readonly}
-          />
-        {/if}
         {#if files}
           <Section id={FILES_ANCHOR} title={m.draftFilesTitle()} surface>
             {#each publishedMedia as item (item.id)}
@@ -917,7 +973,6 @@
         <DraftChecklist
           viewer={draft.viewer}
           mode={edit?.mode}
-          {required}
           {blockers}
           {attempted}
           {summaryKey}

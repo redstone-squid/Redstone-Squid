@@ -23,7 +23,7 @@
    * In `submit` mode each segment is a submit button named `name`, pressed when it is `value`,
    * for a preference saved as soon as it is picked, such as the theme.
    */
-  type Props = { label: string; size?: "sm" | "md"; class?: string } & (
+  type Props = { label: string; size?: "sm" | "md"; compact?: boolean; class?: string } & (
     | { mode?: "link"; items: LinkSegment[] }
     | {
         mode: "radio";
@@ -38,6 +38,7 @@
   let {
     label,
     size = "sm",
+    compact = false,
     class: className,
     value = $bindable(),
     ...props
@@ -46,6 +47,7 @@
   const segmentClass = $derived(
     cn(
       "relative flex items-center gap-2 rounded-xs px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline hover:text-fg",
+      compact && "@max-sm:px-2",
       // The track's 2px padding and 1px border make it exactly a control's height.
       size === "sm" ? "min-h-7.5 pointer-coarse:hit-area" : "min-h-9.5",
     ),
@@ -55,7 +57,9 @@
 </script>
 
 {#snippet segment(item: LinkSegment | RadioSegment)}
-  {#if item.icon}<item.icon class="size-4" aria-hidden="true" />{/if}{item.label}
+  {#if item.icon}<item.icon class="size-4" aria-hidden="true" />{/if}<span
+    class={cn(compact && item.icon && "@max-sm:sr-only")}>{item.label}</span
+  >
 {/snippet}
 
 {#if props.mode === "radio"}

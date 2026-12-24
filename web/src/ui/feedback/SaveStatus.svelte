@@ -22,6 +22,7 @@
   type Props = {
     state: SaveState;
     labels: Record<SaveState, string> & { retry?: string };
+    compact?: boolean;
     savedAt?: { datetime: string; label: string };
     onRetry?: () => void;
     class?: string;
@@ -77,7 +78,13 @@
           class="size-4 shrink-0"
           aria-hidden="true"
         />{/if}
-      <span class={saveState === "error" || saveState === "conflict" ? "text-fg" : "text-fg-muted"}
+      <span
+        class={cn(
+          saveState === "error" || saveState === "conflict" ? "text-fg" : "text-fg-muted",
+          compact &&
+            (saveState === "saved" || saveState === "saving" || saveState === "dirty") &&
+            "@max-md:sr-only",
+        )}
         >{labels[saveState]}{#if saveState === "saved" && savedAt}
           <span class="ms-1">· <Timestamp datetime={savedAt.datetime} label={savedAt.label} /></span
           >{/if}</span

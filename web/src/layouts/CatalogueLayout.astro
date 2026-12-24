@@ -24,7 +24,7 @@ import SkipLink from "@/ui/content/SkipLink.svelte";
 import Announcer from "@/ui/feedback/Announcer.svelte";
 import Container from "@/ui/layout/Container.svelte";
 import NavBar from "@/ui/patterns/NavBar.svelte";
-type Props = ComponentProps<typeof DocumentHead>;
+type Props = ComponentProps<typeof DocumentHead> & { wide?: boolean };
 const { config } = Astro.locals;
 // Islands call the API at `apiBaseUrl`. Production serves it from the site's own origin, which
 // the policy already allows; tests run it on another one.
@@ -109,7 +109,12 @@ const palette = {
     </header>
     <!-- An explicit track keeps long pages from measuring all their content's intrinsic width
          on every phone-width layout, as an implicit auto column does. -->
-    <Container as="main" id="main-content" class="grid grid-cols-1 content-start gap-8 py-12">
+    <Container
+      width={Astro.props.wide ? "wide" : "content"}
+      as="main"
+      id="main-content"
+      class="grid grid-cols-1 content-start gap-8 py-12"
+    >
       <slot />
     </Container>
     <footer class="border-t border-line print:hidden">
