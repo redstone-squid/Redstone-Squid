@@ -114,7 +114,6 @@ def _ordered(entries: Sequence[TagEntry]) -> list[TagEntry]:
 
     The order decides the content revision an enumerable source publishes, and a revision that
     moves because a server's collation differs would look to clients like the option set changed.
-    This is the same key `ApprovedSubmissionOptionCatalog` uses, so both catalogues agree.
     """
     return sorted(entries, key=lambda entry: (entry.display_name.casefold(), entry.stable_key))
 

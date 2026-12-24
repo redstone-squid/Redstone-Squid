@@ -1,4 +1,4 @@
-"""Approved catalogue values and revisions, including exact manifest lookup."""
+"""Form option revisions and edition filtering, and exact manifest lookup."""
 
 import pytest
 
@@ -6,82 +6,6 @@ from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.form import CheckedInFormManifestRegistry, ChoiceOption
 from squid.core.option_revision import content_revision
 from squid.core.submissions.application import FormOptionSet
-from squid.core.submissions.infrastructure.options import ApprovedSubmissionOptionCatalog
-from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
-from squid.core.tags.models import TagDefinition
-from squid.core.versions.domain import MinecraftVersion, VersionEntry
-
-
-class FakeTags:
-    async def public_definitions(self) -> tuple[TagDefinition, ...]:
-        return (
-            _tag(1, "seamless", "Seamless", TagSemanticKind.PATTERN),
-            _tag(2, "locational", "Locational", TagSemanticKind.RESTRICTION, restriction_type="door"),
-            _tag(3, "directional", "Directional", TagSemanticKind.RESTRICTION, restriction_type="component"),
-            _tag(4, "showcase_fast", "Fast", TagSemanticKind.SHOWCASE),
-        )
-
-
-class FakeVersions:
-    def __init__(self) -> None:
-        self.versions: tuple[MinecraftVersion, ...] = (
-            MinecraftVersion("Java", 1, 21, 5),
-            MinecraftVersion("Java", 1, 21, 4),
-            MinecraftVersion("Bedrock", 1, 21, 50),
-        )
-
-    async def list_all(self) -> tuple[VersionEntry, ...]:
-        return tuple(VersionEntry(index, version) for index, version in enumerate(self.versions))
-
-
-def _tag(
-    tag_id: int,
-    key: str,
-    name: str,
-    kind: TagSemanticKind,
-    *,
-    restriction_type: str | None = None,
-) -> TagDefinition:
-    return TagDefinition(
-        id=tag_id,
-        stable_key=key,
-        display_name=name,
-        authority=TagAuthority.OFFICIAL,
-        semantic_kind=kind,
-        value_type=TagValueType.NONE,
-        moderation_status=TagModerationStatus.APPROVED,
-        restriction_type=restriction_type,
-    )
-
-
-@pytest.mark.asyncio
-async def test_option_catalog_uses_stable_keys_and_locale_independent_revision() -> None:
-    catalog = ApprovedSubmissionOptionCatalog(FakeTags(), FakeVersions())
-
-    door = await catalog.options("approved_restrictions", "door", locale="en")
-    other = await catalog.options("approved_restrictions", "other", locale="en")
-
-    assert [option.value for option in door.options] == ["directional", "locational"]
-    assert [option.value for option in other.options] == ["directional", "locational"]
-    assert door.revision > 0
-    assert door.revision == (await catalog.options("approved_restrictions", "door", locale="de")).revision
-
-
-@pytest.mark.asyncio
-async def test_option_catalog_publishes_revisioned_canonical_source_versions() -> None:
-    versions = FakeVersions()
-    catalog = ApprovedSubmissionOptionCatalog(FakeTags(), versions)
-
-    first = await catalog.options("approved_source_versions", "other", locale="en")
-    versions.versions = (*versions.versions, MinecraftVersion("Java", 1, 21, 6))
-    updated = await catalog.options("approved_source_versions", "other", locale="en")
-
-    assert [option.value for option in first.options] == [
-        "Java 1.21.5",
-        "Java 1.21.4",
-        "Bedrock 1.21.50",
-    ]
-    assert first.revision != updated.revision
 
 
 @pytest.mark.asyncio
@@ -91,12 +15,6 @@ async def test_checked_in_registry_resolves_only_exact_revision() -> None:
 
     assert await registry.get(current.schema_id, current.revision, locale="en") == current
     assert await registry.get(current.schema_id, current.revision - 1, locale="en") is None
-
-
-@pytest.mark.asyncio
-async def test_unknown_option_source_is_rejected() -> None:
-    with pytest.raises(ValueError, match="unknown submission option source"):
-        await ApprovedSubmissionOptionCatalog(FakeTags(), FakeVersions()).options("untrusted", "door", locale="en")
 
 
 def test_option_revision_preserves_field_and_item_boundaries() -> None:
