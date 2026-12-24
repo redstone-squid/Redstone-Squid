@@ -23,6 +23,7 @@ from discord.ext import commands
 from squid_ui.content.text import plain
 from squid_ui.ext.discord import live
 from squid_ui.ext.discord.access import AccessPolicy
+from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.ext.discord.challenges import ChallengeRunner, DialogPresenter
 from squid_ui.ext.discord.config import Config
 from squid_ui.ext.discord.contracts import LocalizationResolver
@@ -386,13 +387,11 @@ class AddressControl(discord.ui.DynamicItem[discord.ui.Item[Any]], template=r"ui
         except InvalidAddress:
             await context.respond(paragraph(plain("This control is no longer available.")), audience="personal")
             return
-        with (runtime.config.profiler or _NOOP_PROFILER).operation(
-            OperationKind.ROUTE_DISPATCH, name=match.endpoint.path
-        ) as profile:
+        profiler = runtime.config.profiler or _NOOP_PROFILER
+        with profiler.operation(OperationKind.ROUTE_DISPATCH, name=match.endpoint.path) as profile:
             try:
-                await router.dispatch(context, match)
-                if not interaction.response.is_done():
-                    await context.defer()
+                async with watch_acknowledgement(interaction):
+                    await router.dispatch(context, match)
             except Exception as error:
                 profile.set_result(TraceResult(TraceStatus.FAILED, type(error).__qualname__))
                 await runtime.handle_request_error(context, error, f"ui:{match.endpoint.path}")
