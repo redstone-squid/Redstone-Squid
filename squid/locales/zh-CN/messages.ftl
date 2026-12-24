@@ -2253,7 +2253,7 @@ search-reference-example-description = **{ $title }** — `{ $query }`
 search-reference-example-reset = 运行示例可以替换您的当前查询，键和排序。
 search-reference-examples = 实例
 search-reference-fields = 你可以搜索的东西
-search-reference-holder-measurements = `volume<=100 opening_time<=10gt`在一个持有者满足两个限制时匹配. 使用`gt`游戏勾选或`s`秒。
+search-reference-holder-measurements = 当同一个纪录保持者同时满足两个条件时，`volume<=100 opening_time<=10gt` 会匹配。时间可以使用 `gt`（游戏刻）、`rt`（红石刻）或 `s`（秒）。
 search-reference-intro = 键入单词以匹配标题和描述。添加过滤器列出每个字段及其已知值，或输入过滤器本身，如`width<=5`。
 search-reference-kind = `kind:` { $kinds }
 search-reference-label-category-features = 类别特性

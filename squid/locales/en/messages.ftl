@@ -5274,7 +5274,7 @@ search-reference-examples = Examples
 
 search-reference-fields = What you can search
 
-search-reference-holder-measurements = `volume<=100 opening_time<=10gt` matches when one holder meets both limits. Use `gt` for game ticks or `s` for seconds.
+search-reference-holder-measurements = `volume<=100 opening_time<=10gt` matches when one holder meets both limits. Times can use `gt` (game ticks), `rt` (redstone ticks) or `s` (seconds).
 
 search-reference-intro = Type words to match titles and descriptions. Add filter lists every field and its known values, or type filters yourself, like `width<=5`.
 

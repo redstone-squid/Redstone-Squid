@@ -264,7 +264,7 @@ def _written_scalar(value: ScalarValue) -> str:
     return str(value).lower() if isinstance(value, bool) else str(value)
 
 
-_GAME_TICK_UNITS = (("gt", Decimal(1)), ("s", Decimal(20)))
+_GAME_TICK_UNITS = (("gt", Decimal(1)), ("rt", Decimal(2)), ("s", Decimal(20)))
 
 
 def _timing(name: str, *, sortable: bool = False) -> FieldDefinition:

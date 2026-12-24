@@ -90,7 +90,7 @@ def search_help(
                 tr(t"search-reference-label-holder-measurements = Record-holding build measurements"),
                 md_tr(
                     t"search-reference-holder-measurements = `volume<=100 opening_time<=10gt` matches when one "
-                    t"holder meets both limits. Use `gt` for game ticks or `s` for seconds."
+                    t"holder meets both limits. Times can use `gt` (game ticks), `rt` (redstone ticks) or `s` (seconds)."
                 ),
             ),
             _entry(
