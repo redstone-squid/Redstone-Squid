@@ -625,7 +625,10 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
         emojis = (
             Text.join(
                 "\n",
-                (Text(t"{emoji_text(alias.emoji)} — {option.choice.value}") for option, alias in preset.menu.rows()),
+                (
+                    Text(t"{emoji_text(alias.emoji)} — {option.label or option.choice.value}")
+                    for option, alias in preset.menu.rows()
+                ),
             )
             if preset is not None and preset.menu.aliases
             else md_tr(t"bot-settings-view-none = _None_")
