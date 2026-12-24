@@ -611,7 +611,7 @@ class Build(Base, kw_only=True):
         if spec.completion_time != current.completion_time:
             # Saving falls back to the submission time when nothing gives a date.
             known = CompletionDate.parse(spec.completion_time)
-            self.completion_at = known.start() if known is not None else None
+            self.completion_at = known.latest() if known is not None else None
         for name in _DIRECT_SPEC_FIELDS:
             if getattr(spec, name) != getattr(current, name):
                 setattr(self, name, getattr(spec, name))
