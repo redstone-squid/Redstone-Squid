@@ -129,16 +129,25 @@ async def test_an_offer_is_redeemable_only_by_its_recipient_and_never_as_a_code(
         commit=True,
     )
 
-    # The offer replaces the absorbed account's code ticket, so the older code stops working.
+    async def offer() -> None:
+        await transact(
+            repository,
+            lambda uow: uow.accounts.offer_merge(
+                surviving_account_id=survivor.id, absorbed_account_id=absorbed.id, ttl_seconds=MERGE_TICKET_TTL_SECONDS
+            ),
+            commit=True,
+        )
+
+    # An account holds one ticket, so an offer and a code replace each other.
+    await offer()
+    assert await transact(repository, lambda uow: uow.accounts.peek_merge_ticket("CODE1234")) is None
     await transact(
         repository,
-        lambda uow: uow.accounts.offer_merge(
-            surviving_account_id=survivor.id, absorbed_account_id=absorbed.id, ttl_seconds=MERGE_TICKET_TTL_SECONDS
-        ),
+        lambda uow: uow.accounts.replace_merge_ticket(absorbed.id, "CODE5678", MERGE_TICKET_TTL_SECONDS),
         commit=True,
     )
-
-    assert await transact(repository, lambda uow: uow.accounts.peek_merge_ticket("CODE1234")) is None
+    assert await transact(repository, lambda uow: uow.accounts.peek_merge_ticket("CODE5678")) is not None
+    await offer()
     assert (
         await transact(
             repository,
@@ -148,13 +157,13 @@ async def test_an_offer_is_redeemable_only_by_its_recipient_and_never_as_a_code(
         )
         is None
     )
-    offer = await transact(
+    spent = await transact(
         repository,
         lambda uow: uow.accounts.consume_merge_offer(surviving_account_id=survivor.id, absorbed_account_id=absorbed.id),
         commit=True,
     )
-    assert offer is not None
-    assert offer.offered_to_account_id == survivor.id
+    assert spent is not None
+    assert spent.offered_to_account_id == survivor.id
     assert (
         await transact(
             repository,

@@ -464,7 +464,12 @@ class PostgresAccountRepository:
             .values(account_id=account_id, code_digest=digest, created_at=timestamp, expires_at=expires_at)
             .on_conflict_do_update(
                 index_elements=[MergeTicket.account_id],
-                set_={"code_digest": digest, "created_at": timestamp, "expires_at": expires_at},
+                set_={
+                    "code_digest": digest,
+                    "offered_to_account_id": None,
+                    "created_at": timestamp,
+                    "expires_at": expires_at,
+                },
             )
         )
         return MergeTicket(account_id=account_id, created_at=timestamp, expires_at=expires_at)
