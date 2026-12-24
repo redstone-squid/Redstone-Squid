@@ -13,6 +13,7 @@ from squid.bot.submission.ui.sections import AnswerWorkspace
 from squid.bot.utils.autocomplete import AUTOCOMPLETE_CHOICE_LIMIT, RESPONSE_BUDGET_SECONDS, BotInteraction, suggest
 from squid.core.builds.domain.credits import Credit, CreditedName, CreditRole, read_credits
 from squid.core.builds.form import FormField, ValueKind
+from squid.core.concurrency import task_group
 from squid.core.i18n import tr
 from squid.core.suggestions.application import Candidate, rank
 from squid_i18n import resolve_text
@@ -47,12 +48,18 @@ class EditorAdditions:
         ]
 
     async def suggest(self, interaction: BotInteraction, query: str) -> list[tuple[str, Addition]]:
-        groups: list[list[tuple[str, Addition]]] = []
+        fields = self.fields()
+        groups: list[list[tuple[str, Addition]]] = [[] for _ in fields]
+
+        async def look_up(index: int, field: FormField) -> None:
+            lookup = self._credits if field.value_kind is ValueKind.CREDIT_LIST else self._options
+            groups[index] = await lookup(interaction, field, query)
+
         # Autocomplete must answer in time; fields that took too long are left out.
         with anyio.move_on_after(RESPONSE_BUDGET_SECONDS):
-            for field in self.fields():
-                lookup = self._credits if field.value_kind is ValueKind.CREDIT_LIST else self._options
-                groups.append(await lookup(interaction, field, query))
+            async with task_group() as tasks:
+                for index, field in enumerate(fields):
+                    tasks.start_soon(look_up, index, field)
         # Alternate between fields so each shows its best matches.
         merged = [item for row in zip_longest(*groups) for item in row if item is not None]
         return merged[:AUTOCOMPLETE_CHOICE_LIMIT]
