@@ -232,11 +232,17 @@
     ...media.media.filter((item) => item.status === "completed").map((item) => item.id),
   ];
 
+  let asked = 0;
+  let answered = 0;
   async function refresh(): Promise<void> {
+    const request = ++asked;
     const [nextSchematics, nextMedia] = await Promise.all([
       submissionSchematicList({ client: api.client, path }).then(unwrap),
       submissionMediaList({ client: api.client, path }).then(unwrap),
     ]);
+    // A slow poll must not bring back a file removed since it was sent.
+    if (request < answered) return;
+    answered = request;
     const before = settled();
     schematics = nextSchematics;
     media = nextMedia;
