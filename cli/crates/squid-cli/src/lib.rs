@@ -2873,11 +2873,14 @@ fn transport_failure(error: TransportError) -> CommandFailure {
                 TransportError::CrossOriginResponse
                     | TransportError::InvalidBearerToken
                     | TransportError::InvalidContentType
+                    | TransportError::InvalidJson(_)
+                    | TransportError::UnexpectedResponseBody
             ) {
                 ExitStatus::Security
             } else if matches!(
                 &error,
                 TransportError::Request(_)
+                    | TransportError::ResponseInterrupted(_)
                     | TransportError::BuildClient(_)
                     | TransportError::ResponseTooLarge
             ) {

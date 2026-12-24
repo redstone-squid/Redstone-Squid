@@ -419,8 +419,8 @@ impl ApiClient {
 
     /// Send once and decode a successful JSON response of at most eight MiB.
     ///
-    /// Nonempty responses must declare JSON or problem+JSON. Non-success statuses return an
-    /// HTTP error with parsed problem details when available, including redirect statuses.
+    /// Nonempty successful responses must declare JSON. Non-success statuses return an HTTP
+    /// error with parsed problem details when available, including redirect statuses.
     pub fn send_json<T: DeserializeOwned>(
         &self,
         request: ApiRequest,
@@ -553,17 +553,23 @@ impl ApiClient {
             .and_then(|value| value.to_str().ok())
             .map(String::from);
         let body = read_bounded(response)?;
-        if !body.is_empty() && !content_type.as_deref().is_some_and(is_json_content_type) {
-            return Err(TransportError::InvalidContentType);
-        }
+        let is_json = content_type.as_deref().is_some_and(is_json_content_type);
         if !status.is_success() {
-            let (problem, problem_request_id) = decode_problem(&body);
+            // A proxy in front of the API answers with its own HTML or text.
+            let (problem, problem_request_id) = if is_json {
+                decode_problem(&body)
+            } else {
+                (None, None)
+            };
             return Err(TransportError::Http {
                 status: status.as_u16(),
                 problem,
                 request_id: problem_request_id.or(request_id),
                 retry_after,
             });
+        }
+        if !body.is_empty() && !is_json {
+            return Err(TransportError::InvalidContentType);
         }
         Ok(RawApiResponse {
             status: status.as_u16(),
@@ -685,7 +691,7 @@ fn read_bounded(response: Response) -> Result<Vec<u8>, TransportError> {
     response
         .take(MAXIMUM_RESPONSE_BYTES + 1)
         .read_to_end(&mut body)
-        .map_err(TransportError::Io)?;
+        .map_err(TransportError::ResponseInterrupted)?;
     if body.len() as u64 > MAXIMUM_RESPONSE_BYTES {
         return Err(TransportError::ResponseTooLarge);
     }
@@ -727,6 +733,8 @@ pub enum TransportError {
     BuildClient(#[source] reqwest::Error),
     #[error("HTTP request failed: {0}")]
     Request(#[source] reqwest::Error),
+    #[error("HTTP response ended early: {0}")]
+    ResponseInterrupted(#[source] io::Error),
     #[error("HTTP response came from a different origin")]
     CrossOriginResponse,
     #[error("HTTP response exceeded eight MiB")]
@@ -757,10 +765,10 @@ impl TransportError {
         matches!(self, Self::Http { status: 401, .. })
     }
 
-    /// Whether sending the request failed, rather than receiving an HTTP rejection.
+    /// Whether the connection failed before a complete response arrived.
     #[must_use]
     pub fn is_network_failure(&self) -> bool {
-        matches!(self, Self::Request(_))
+        matches!(self, Self::Request(_) | Self::ResponseInterrupted(_))
     }
 }
 
