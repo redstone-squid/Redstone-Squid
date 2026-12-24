@@ -431,7 +431,9 @@ class _HtmlEvaluation[RenderTargetT]:
             case (ActionsRealization() | RowRealization()) as actions:
                 return (
                     scene.HtmlElement(
-                        scene.HtmlTag.NAV,
+                        scene.HtmlTag.NAV
+                        if isinstance(actions, ActionsRealization) and actions.navigation
+                        else scene.HtmlTag.DIV,
                         self._visit_all(part.children),
                         attributes=(
                             scene.HtmlAttribute(
