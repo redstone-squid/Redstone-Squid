@@ -10,7 +10,7 @@ import squid_ui_widgets as widgets
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import MAX_CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.build_label import build_count, build_label, build_subtitle
-from squid.bot.catalogue.build_records import history_action
+from squid.bot.catalogue.build_records import history_action, measurements_text
 from squid.bot.catalogue.record_display import BuildOpener, RecordResults, record_result_line
 from squid.bot.catalogue.rows import RECORD_MARKER, build_row, catalogue_row
 from squid.bot.catalogue.search.clauses import CatalogueQuery
@@ -277,7 +277,6 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
         return (node,)
 
     def _record_detail(self, record: RecordSearchHit) -> AppNode:
-        metrics = ", ".join(f"{key}: {value}" for key, value in record.metrics.items())
         return RecordResults(
             record.catalogue_name.formal,
             RecordCriterion(record.criterion),
@@ -287,7 +286,7 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
             render_line=lambda line: _highlighted(record.evidence.highlight(line, "title", "subtitle")),
             current_holder=int(self.hit.source_id),
             details=(
-                metrics and ui.paragraph(metrics),
+                bool(record.metrics) and ui.paragraph(measurements_text(record.metrics)),
                 ui.action_row(history_action(record.record_id, record.release)),
             ),
         )
@@ -711,7 +710,7 @@ def _detail_text(hit: SearchHit) -> ui.TextLike:
             """,
         )
         if hit.metrics:
-            metrics = ", ".join(f"{key}: {metric.display}" for key, metric in hit.metrics.items())
+            metrics = measurements_text(hit.metrics)
             fields = md_tr(
                 t"""
                 bot-submission-search-view-metrics =

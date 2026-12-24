@@ -1,5 +1,6 @@
 """Build comparisons and the holders of a title over time."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import partial
 from itertools import batched
@@ -33,6 +34,11 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 router = AppRoutes()
 type Node = ui.LayoutNode[ComponentsV2Target, AppRequest]
 HOLDER_LIMIT = 6
+
+
+def measurements_text(metrics: Mapping[str, RecordMetric]) -> Text:
+    """Name a record's measurements on one line, such as "Volume 48 blocks · Opening time 4 gt"."""
+    return Text.join(" · ", (Text(t"{SEARCH_FIELDS[key]} {metric.display}") for key, metric in metrics.items()))
 
 
 def history_action(record_id: int, release: RecordRelease | None) -> ui.semantic.RoutedAction:
@@ -103,13 +109,7 @@ class HistoryScreen(Screen[None, Any, Any]):
             metrics = period.metrics
         head: list[Node] = [ui.heading(dates, level=3)]
         if metrics and record.criterion != RecordCriterion.FRONTIER:
-            head.append(
-                ui.paragraph(
-                    Text.join(
-                        " · ", [Text(t"{SEARCH_FIELDS[key]} {metric.display}") for key, metric in metrics.items()]
-                    )
-                )
-            )
+            head.append(ui.paragraph(measurements_text(metrics)))
         if not holders:
             head.append(ui.note(tr(t"record-history-hidden = No public build is available for this period.")))
         units: list[Node] = []
