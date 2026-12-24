@@ -882,7 +882,7 @@ describe("DraftEditor states", () => {
     expect(screen.getByRole("textbox", { name: /How you know/ })).toHaveValue("Shown in a video");
   });
 
-  it("offers to bring a stale edit up to date", async () => {
+  it("offers to bring a stale edit up to date, keeping its comment through the reload", async () => {
     let rebasedFrom: unknown;
     server.use(
       http.post(`${drafts}/attempts`, () =>
@@ -897,12 +897,18 @@ describe("DraftEditor states", () => {
       }),
     );
     const draft = { ...scenarios.edit.draft, progress: { sections: [], missing: [] } };
-    render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.edit, draft });
+    const props = { baseUrl, categoryLabel: "Door", ...scenarios.edit, draft };
+    const { unmount } = render(DraftEditor, props);
+    const comment = () => screen.getByRole("textbox", { name: "Public edit comment" });
+    await userEvent.type(comment(), "Fixed the timing");
     await userEvent.click(screen.getByRole("button", { name: "Submit changes for review" }));
     await userEvent.click(
       await screen.findByRole("button", { name: "Update to the latest version" }),
     );
     await vi.waitFor(() => expect(rebasedFrom).toEqual({ base_revision: 3 }));
+    unmount();
+    render(DraftEditor, props);
+    expect(comment()).toHaveValue("Fixed the timing");
   });
 
   it("discards the draft after confirming", async () => {
