@@ -31,11 +31,9 @@ class RankedRows[EntryT]:
         self,
         label: Projector[EntryT] | None,
         value: Projector[EntryT] | None,
-        identity: Projector[EntryT] | None,
     ) -> None:
         self.label = label
         self.value = value
-        self.identity = identity
 
     @staticmethod
     def project(entry: EntryT, projector: Projector[EntryT]) -> object:
@@ -67,14 +65,6 @@ class RankedRows[EntryT]:
             message = "ranking needs label and value projectors for non-tuple entries"
             raise TypeError(message)
         return self.project(entry, self.label), self.project(entry, self.value)
-
-    def identity_of(self, entry: RankedEntry | EntryT) -> str:
-        """Return the entry identity used to anchor paging."""
-        if isinstance(entry, RankedEntry) and entry.key:
-            return entry.key
-        if self.identity is not None and not isinstance(entry, RankedEntry):
-            return str(self.project(entry, self.identity))
-        return repr(entry)
 
     def lines(self, entries: tuple[RankedEntry | EntryT, ...], offset: int) -> tuple[TextLike, ...]:
         """Format entries with ranks continuing after `offset`."""
@@ -150,7 +140,7 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
             message = "RankedList.top_n must be at least 1"
             raise ValueError(message)
         self.entries = tuple(entries)
-        self.rows = RankedRows(label, value, None)
+        self.rows = RankedRows(label, value)
         self.title = title
         self.page_size = page_size
         self.top_n = top_n
@@ -194,11 +184,12 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
         if not displayed:
             rows = controls.content(self.empty) if self.empty is not None else (paragraph(controls.chrome.no_entries),)
         else:
+            keys = [entry.key for entry in displayed if isinstance(entry, RankedEntry) and entry.key]
+            if len(keys) < len(displayed):
+                # Numbering only the keyless rows could repeat a key such as "1".
+                keys = [str(index) for index in range(len(displayed))]
             listing = List(
-                tuple(
-                    ListItem(entry.key if isinstance(entry, RankedEntry) and entry.key else str(index), lines[index])
-                    for index, entry in enumerate(displayed)
-                ),
+                tuple(ListItem(key, line) for key, line in zip(keys, lines, strict=True)),
                 key=self.key if self.page_size is not None else f"{self.key}.rows",
                 markers=False,
                 page_size=self.page_size,

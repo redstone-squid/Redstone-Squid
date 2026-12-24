@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, override
+from typing import Any, cast, override
 
 import squid_ui as ui
 from squid_ui import nav, pages
@@ -57,11 +57,19 @@ type SourceRankedListLayout[RenderTargetT: RenderTarget = RenderTarget, ContextT
 ]
 
 
+def _identity[EntryT](entry: RankedEntry | EntryT, projector: Projector[EntryT]) -> str:
+    if isinstance(entry, RankedEntry) and entry.key:
+        return entry.key
+    # A keyless RankedEntry goes through the projector like any other entry.
+    return str(RankedRows.project(cast(EntryT, entry), projector))
+
+
 class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
     SourcePage[RankedEntry | EntryT, RenderTargetT, ContextT]
 ):
     """Render source-ordered ranking batches, retaining the last page during reloads.
 
+    `identity` names each entry, except a RankedEntry that has its own key.
     The source's absolute offset determines row numbers. Each batch is one page. Use an
     adjustable pagination policy to let readers change the page size. Pass `layout` to put
     content around the rows.
@@ -85,13 +93,13 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
     ) -> None:
         title = None if title is None else Text(title)
         self.key = require_key(key, name="SourceRankedList.key")
-        self.rows = RankedRows(label, value, identity)
+        self.rows = RankedRows(label, value)
         self.title = title
         self.empty = None if empty is None else normalize_content(empty, name="SourceRankedList.empty")
         self.session = BrowseSession(
             source,
             pagination=pagination,
-            identity=self.rows.identity_of,
+            identity=lambda entry: _identity(entry, identity),
             initial_position=initial_position,
         )
         self.overflow = overflow
