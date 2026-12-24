@@ -870,7 +870,7 @@ mod tests {
                 &profile,
                 Locale::En,
                 ClientInstanceId::generate(),
-                &RendererCapabilities::prompt(false),
+                &RendererCapabilities::prompt(),
             ),
             Err(TransportError::InvalidProfile(_)),
         ));
@@ -902,7 +902,7 @@ mod tests {
             &profile,
             Locale::En,
             ClientInstanceId::generate(),
-            &RendererCapabilities::prompt(false),
+            &RendererCapabilities::prompt(),
         )?;
         let response = client.send_json::<ResponseBody>(
             ApiRequest::new(ApiMethod::Post, "/v1/submissions/media").with_file(
@@ -955,7 +955,7 @@ mod tests {
             &profile,
             Locale::En,
             ClientInstanceId::generate(),
-            &RendererCapabilities::prompt(false),
+            &RendererCapabilities::prompt(),
         )?;
         let response = client.send_json::<ResponseBody>(
             ApiRequest::new(ApiMethod::Get, "/v1/capabilities")
@@ -1003,7 +1003,7 @@ mod tests {
             &profile,
             Locale::En,
             ClientInstanceId::generate(),
-            &RendererCapabilities::prompt(false),
+            &RendererCapabilities::prompt(),
         )?;
         let result = client.send_json::<Value>(
             ApiRequest::new(ApiMethod::Post, "/v1/cli/auth/enrollments/exchange"),
@@ -1052,7 +1052,7 @@ mod tests {
             &profile,
             Locale::En,
             ClientInstanceId::generate(),
-            &RendererCapabilities::prompt(false),
+            &RendererCapabilities::prompt(),
         )?;
         let result =
             client.send_json::<Value>(ApiRequest::new(ApiMethod::Get, "/v1/capabilities"), None);

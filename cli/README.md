@@ -56,7 +56,7 @@ connected command keeps displaying a warning while that fallback is selected. `a
 the current server session before clearing its encrypted local bearer; `--local-only` is available
 for deliberate offline recovery.
 
-## Terminal forms and processes
+## Terminal forms
 
 The form core is deliberately independent of the unfinished API DTOs. An adapter can map a pinned
 server manifest into validated stable field codes, localized labels, constraints, and supported
@@ -64,13 +64,9 @@ controls. Required renderer capabilities fail closed and request web continuatio
 presentation hints are reported but may be ignored. Non-interactive invocations never open a prompt.
 
 Profiles can select either localized line prompts or a full-screen terminal editor. Both sanitize
-server-authored terminal text. The full-screen editor supports bounded text, multiline text,
+server-authored terminal text. The full-screen editor supports bounded text, lists of text,
 integers, booleans, single choice, and multiple choice, and restores raw/alternate-screen state on
 success, cancellation, or failure.
-
-External editor commands are tokenized without invoking a shell. Documents use bounded,
-owner-readable temporary files, symlink replacements are rejected, and timed-out child processes
-are terminated and reaped before the command returns.
 
 ## Drafts and submission
 

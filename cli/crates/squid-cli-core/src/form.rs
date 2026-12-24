@@ -7,13 +7,11 @@
 
 use std::collections::BTreeSet;
 use std::io::{self, BufRead, Write};
-use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::Value;
 use thiserror::Error;
 
-use crate::process::{EditorError, ExternalTextEditor};
 use crate::terminal::{sanitize_terminal_text, single_line_terminal_text};
 use crate::{locale::Locale, locale::MessageKey};
 
@@ -26,7 +24,6 @@ const MAXIMUM_PROMPT_BYTES: u64 = 1024 * 1024;
 const CAPABILITY_PROMPT: &str = "cli.prompt.v1";
 const CAPABILITY_TUI: &str = "cli.tui.v1";
 const CAPABILITY_TEXT: &str = "cli.control.text.v1";
-const CAPABILITY_MULTILINE: &str = "cli.control.multiline_text.v1";
 const CAPABILITY_INTEGER: &str = "cli.control.integer.v1";
 const CAPABILITY_BOOLEAN: &str = "cli.control.boolean.v1";
 const CAPABILITY_SINGLE_CHOICE: &str = "cli.control.single_choice.v1";
@@ -92,10 +89,6 @@ pub enum FormControl {
         minimum_characters: Option<usize>,
         maximum_characters: Option<usize>,
     },
-    MultilineText {
-        minimum_characters: Option<usize>,
-        maximum_characters: Option<usize>,
-    },
     RepeatableText {
         minimum_items: Option<usize>,
         maximum_items: Option<usize>,
@@ -115,20 +108,6 @@ pub enum FormControl {
         minimum_selections: Option<usize>,
         maximum_selections: Option<usize>,
     },
-}
-
-impl FormControl {
-    const fn capability(&self) -> &'static str {
-        match self {
-            Self::Text { .. } => CAPABILITY_TEXT,
-            Self::MultilineText { .. } => CAPABILITY_MULTILINE,
-            Self::RepeatableText { .. } => CAPABILITY_REPEATABLE_TEXT,
-            Self::Integer { .. } => CAPABILITY_INTEGER,
-            Self::Boolean => CAPABILITY_BOOLEAN,
-            Self::SingleChoice { .. } => CAPABILITY_SINGLE_CHOICE,
-            Self::MultipleChoice { .. } => CAPABILITY_MULTIPLE_CHOICE,
-        }
-    }
 }
 
 /// One localized field after an API adapter has applied manifest visibility rules.
@@ -154,10 +133,6 @@ impl FormField {
         }
         match &self.control {
             FormControl::Text {
-                minimum_characters,
-                maximum_characters,
-            }
-            | FormControl::MultilineText {
                 minimum_characters,
                 maximum_characters,
             } => validate_range(*minimum_characters, *maximum_characters),
@@ -264,10 +239,10 @@ pub struct CapabilityRequirement {
 pub struct RendererCapabilities(BTreeSet<&'static str>);
 
 impl RendererCapabilities {
-    /// Capabilities of the line-prompt renderer, optionally including external multiline editing.
+    /// Capabilities of the line-prompt renderer.
     #[must_use]
-    pub fn prompt(external_editor: bool) -> Self {
-        let mut values = BTreeSet::from([
+    pub fn prompt() -> Self {
+        Self(BTreeSet::from([
             CAPABILITY_PROMPT,
             CAPABILITY_TEXT,
             CAPABILITY_INTEGER,
@@ -277,20 +252,15 @@ impl RendererCapabilities {
             CAPABILITY_TYPED_CREDITS,
             CAPABILITY_RELEASE_CLAIMS,
             CAPABILITY_REPEATABLE_TEXT,
-        ]);
-        if external_editor {
-            values.insert(CAPABILITY_MULTILINE);
-        }
-        Self(values)
+        ]))
     }
 
-    /// Capabilities of the full-screen renderer, including inline multiline text editing.
+    /// Capabilities of the full-screen renderer.
     #[must_use]
     pub fn tui() -> Self {
         Self(BTreeSet::from([
             CAPABILITY_TUI,
             CAPABILITY_TEXT,
-            CAPABILITY_MULTILINE,
             CAPABILITY_INTEGER,
             CAPABILITY_BOOLEAN,
             CAPABILITY_SINGLE_CHOICE,
@@ -347,12 +317,6 @@ impl RendererCapabilities {
             ignored_optional: ignored_optional.into_iter().collect(),
         })
     }
-
-    /// Whether this invocation can render one validated internal control.
-    #[must_use]
-    pub fn supports(&self, control: &FormControl) -> bool {
-        self.0.contains(control.capability())
-    }
 }
 
 fn validate_capability_code(value: &str) -> Result<(), FormError> {
@@ -381,27 +345,23 @@ pub enum InteractionMode {
     NonInteractive,
 }
 
-/// Collect one field's answer through line prompts, optionally using an external text editor.
+/// Collect one field's answer through line prompts.
 ///
 /// Each call reads one attempt. The command layer retries invalid answers and saves accepted
 /// ones to the draft.
 #[derive(Debug)]
-pub struct PromptRenderer<'a> {
+pub struct PromptRenderer {
     mode: InteractionMode,
     locale: Locale,
-    external_editor: Option<&'a ExternalTextEditor>,
-    editor_timeout: Option<Duration>,
 }
 
-impl<'a> PromptRenderer<'a> {
+impl PromptRenderer {
     /// Construct a renderer that never silently prompts in a non-interactive invocation.
     #[must_use]
     pub const fn new(mode: InteractionMode) -> Self {
         Self {
             mode,
             locale: Locale::En,
-            external_editor: None,
-            editor_timeout: None,
         }
     }
 
@@ -412,30 +372,12 @@ impl<'a> PromptRenderer<'a> {
         self
     }
 
-    /// Enable external editing for multiline text fields.
-    #[must_use]
-    pub const fn with_external_editor(
-        mut self,
-        editor: &'a ExternalTextEditor,
-        timeout: Option<Duration>,
-    ) -> Self {
-        self.external_editor = Some(editor);
-        self.editor_timeout = timeout;
-        self
-    }
-
-    /// Return capabilities enabled by this renderer configuration.
-    #[must_use]
-    pub fn capabilities(&self) -> RendererCapabilities {
-        RendererCapabilities::prompt(self.external_editor.is_some())
-    }
-
     /// Prompt for one field and return a validated answer, or `None` when it is skipped.
     ///
     /// Non-interactive mode fails before reading or writing. Blank input skips an optional
     /// field, whatever minimum an answer to it would have.
     /// `None` leaves the caller to decide whether to preserve or unset an existing answer.
-    /// Invalid input returns an error without retrying. Multiline editing starts an empty file.
+    /// Invalid input returns an error without retrying.
     ///
     /// Choices accept stable codes or one-based numbers; multiple choices use commas and are
     /// returned sorted by code with duplicates removed. Repeatable text uses one line per item,
@@ -450,24 +392,8 @@ impl<'a> PromptRenderer<'a> {
             return Err(FormError::InteractionRequired);
         }
         field.validate()?;
-        if !self.capabilities().supports(&field.control) {
-            return Err(FormError::UnsupportedControl);
-        }
         render_heading(field, output)?;
         match &field.control {
-            FormControl::MultilineText {
-                minimum_characters,
-                maximum_characters,
-            } => {
-                let editor = self.external_editor.ok_or(FormError::UnsupportedControl)?;
-                let value = editor.edit("", self.editor_timeout)?;
-                validate_text_answer(
-                    &value,
-                    field.required,
-                    *minimum_characters,
-                    *maximum_characters,
-                )
-            }
             FormControl::RepeatableText {
                 minimum_items,
                 maximum_items,
@@ -764,8 +690,6 @@ pub enum FormError {
     InvalidAnswer,
     #[error("terminal input or output failed: {0}")]
     Io(io::Error),
-    #[error(transparent)]
-    Editor(#[from] EditorError),
 }
 
 #[cfg(test)]
@@ -796,7 +720,7 @@ mod tests {
 
     #[test]
     fn capability_gate_requires_web_only_for_unknown_required_controls() {
-        let assessment = RendererCapabilities::prompt(false).assess(&[
+        let assessment = RendererCapabilities::prompt().assess(&[
             CapabilityRequirement {
                 code: String::from("cli.presentation.sparkles.v1"),
                 required: false,
@@ -832,7 +756,7 @@ mod tests {
             ],
         );
         assert_eq!(
-            RendererCapabilities::prompt(false).submission_capabilities(),
+            RendererCapabilities::prompt().submission_capabilities(),
             [
                 String::from("release_claims"),
                 String::from("repeatable_text"),

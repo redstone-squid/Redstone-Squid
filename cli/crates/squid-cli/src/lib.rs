@@ -529,7 +529,7 @@ impl ConnectedSession {
             .ok_or_else(authentication_required)?;
         let capabilities = match profile.editor {
             EditorPreference::Tui => RendererCapabilities::tui(),
-            EditorPreference::Prompt => RendererCapabilities::prompt(false),
+            EditorPreference::Prompt => RendererCapabilities::prompt(),
         };
         let client =
             ApiClient::for_profile(&profile, locale, state.client_instance_id(), &capabilities)
@@ -593,7 +593,7 @@ impl ConnectedSession {
     fn renderer_capabilities(&self) -> RendererCapabilities {
         match self.profile.editor {
             EditorPreference::Tui => RendererCapabilities::tui(),
-            EditorPreference::Prompt => RendererCapabilities::prompt(false),
+            EditorPreference::Prompt => RendererCapabilities::prompt(),
         }
     }
 }
@@ -1965,7 +1965,7 @@ fn run_auth(
                 &profile,
                 locale,
                 state.client_instance_id(),
-                &RendererCapabilities::prompt(false),
+                &RendererCapabilities::prompt(),
             )
             .map_err(transport_failure)?;
             let api = CliAuthApi::new(&client);
@@ -2082,7 +2082,7 @@ fn run_auth(
                     &profile,
                     locale,
                     state.client_instance_id(),
-                    &RendererCapabilities::prompt(false),
+                    &RendererCapabilities::prompt(),
                 )
                 .map_err(transport_failure)?;
                 let idempotency_key = Uuid::new_v4();

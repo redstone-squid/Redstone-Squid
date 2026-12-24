@@ -610,7 +610,7 @@ mod tests {
             &profile,
             Locale::En,
             instance,
-            &RendererCapabilities::prompt(false),
+            &RendererCapabilities::prompt(),
         )?;
         let identity = DeviceIdentity::from_secret(&SecretBytes::new(vec![7; 32]))?;
         let api = CliAuthApi::new(&client);

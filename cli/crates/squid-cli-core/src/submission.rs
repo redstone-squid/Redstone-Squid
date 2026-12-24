@@ -952,10 +952,7 @@ mod tests {
         credits.value_kind = super::ValueKind::CreditList;
         credits.repeatable = false;
         credits.required_capability = Some("typed_credits".to_owned());
-        for renderer in [
-            RendererCapabilities::prompt(false),
-            RendererCapabilities::tui(),
-        ] {
+        for renderer in [RendererCapabilities::prompt(), RendererCapabilities::tui()] {
             assert!(
                 renderer
                     .submission_capabilities()
@@ -1002,7 +999,7 @@ mod tests {
         let assessment = manifest.assess_capabilities(
             "door",
             &BTreeMap::new(),
-            &RendererCapabilities::prompt(false),
+            &RendererCapabilities::prompt(),
         )?;
         assert!(assessment.web_continuation_required);
         manifest.minimum_protocol = 2;

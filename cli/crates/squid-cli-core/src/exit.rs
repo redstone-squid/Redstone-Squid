@@ -24,8 +24,6 @@ pub enum ExitStatus {
     RateLimited = 8,
     /// The server or network was unavailable.
     Unavailable = 9,
-    /// A required locally supervised child exited.
-    ChildFailure = 10,
     /// Waiting ended while server work continued.
     WaitTimeout = 11,
     /// A cryptographic, trust, or integrity check failed.
@@ -56,7 +54,6 @@ mod tests {
             (ExitStatus::Conflict, 7),
             (ExitStatus::RateLimited, 8),
             (ExitStatus::Unavailable, 9),
-            (ExitStatus::ChildFailure, 10),
             (ExitStatus::WaitTimeout, 11),
             (ExitStatus::Security, 12),
             (ExitStatus::Interrupted, 130),

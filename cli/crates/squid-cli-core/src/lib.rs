@@ -10,7 +10,6 @@ pub mod locale;
 pub mod media;
 pub mod origin;
 pub mod output;
-pub mod process;
 pub mod profile;
 pub mod submission;
 pub mod terminal;

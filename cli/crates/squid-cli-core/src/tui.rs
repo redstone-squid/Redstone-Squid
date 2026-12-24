@@ -113,7 +113,6 @@ impl TuiFieldState {
         self.validation_error = false;
         match &field.control {
             FormControl::Text { .. }
-            | FormControl::MultilineText { .. }
             | FormControl::RepeatableText { .. }
             | FormControl::Integer { .. } => self.handle_text_key(field, key),
             FormControl::Boolean => self.handle_boolean_key(field, key),
@@ -141,12 +140,10 @@ impl TuiFieldState {
     ) -> Result<TuiAction, FormError> {
         match key.code {
             KeyCode::Enter
-                if matches!(
-                    field.control,
-                    FormControl::MultilineText { .. } | FormControl::RepeatableText { .. }
-                ) && key
-                    .modifiers
-                    .intersects(KeyModifiers::SHIFT | KeyModifiers::ALT) =>
+                if matches!(field.control, FormControl::RepeatableText { .. })
+                    && key
+                        .modifiers
+                        .intersects(KeyModifiers::SHIFT | KeyModifiers::ALT) =>
             {
                 self.insert_text(field, "\n");
                 Ok(TuiAction::Continue)
@@ -171,10 +168,6 @@ impl TuiFieldState {
     fn submit_text(&mut self, field: &FormField) -> Result<TuiAction, FormError> {
         let answer = match &field.control {
             FormControl::Text {
-                minimum_characters,
-                maximum_characters,
-            }
-            | FormControl::MultilineText {
                 minimum_characters,
                 maximum_characters,
             } => validate_text_answer(
@@ -208,10 +201,7 @@ impl TuiFieldState {
     fn paste(&mut self, field: &FormField, value: &str) {
         let value = value.replace("\r\n", "\n").replace('\r', "\n");
         let value = value.trim_end_matches('\n');
-        if matches!(
-            field.control,
-            FormControl::MultilineText { .. } | FormControl::RepeatableText { .. }
-        ) {
+        if matches!(field.control, FormControl::RepeatableText { .. }) {
             self.insert_text(field, value);
         } else {
             self.insert_text(field, &single_line_terminal_text(value));
@@ -222,9 +212,6 @@ impl TuiFieldState {
     fn insert_text(&mut self, field: &FormField, value: &str) {
         let maximum = match field.control {
             FormControl::Text {
-                maximum_characters, ..
-            }
-            | FormControl::MultilineText {
                 maximum_characters, ..
             } => maximum_characters.unwrap_or(MAXIMUM_TUI_INPUT_CHARACTERS),
             FormControl::RepeatableText {
@@ -248,8 +235,7 @@ impl TuiFieldState {
             .chars()
             .filter(|character| {
                 !character.is_control()
-                    || (matches!(field.control, FormControl::MultilineText { .. })
-                        || matches!(field.control, FormControl::RepeatableText { .. }))
+                    || matches!(field.control, FormControl::RepeatableText { .. })
                         && *character == '\n'
             })
             .take(remaining)
@@ -454,7 +440,6 @@ fn draw_control(
 ) {
     match &field.control {
         FormControl::Text { .. }
-        | FormControl::MultilineText { .. }
         | FormControl::RepeatableText { .. }
         | FormControl::Integer { .. } => {
             let answer = Paragraph::new(Text::from(sanitize_terminal_text(&state.input)))
@@ -546,7 +531,6 @@ fn footer(field: &FormField, locale: Locale) -> &'static str {
         FormControl::Text { .. } | FormControl::Integer { .. } => {
             locale.message(MessageKey::TuiFooterText)
         }
-        FormControl::MultilineText { .. } => locale.message(MessageKey::TuiFooterMultiline),
         FormControl::RepeatableText { .. } => locale.message(MessageKey::TuiFooterMultiline),
         FormControl::Boolean => locale.message(MessageKey::TuiFooterBoolean),
         FormControl::SingleChoice { .. } => locale.message(MessageKey::TuiFooterSingleChoice),
