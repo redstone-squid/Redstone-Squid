@@ -91,6 +91,8 @@ class _TransactionEngine:
     resource_views: dict[Resource[Any], _ResourceView[Any]] = field(default_factory=dict)
     """Private loads and dependency checks, including in read-only transactions."""
     writes: dict[_Cell[Any], _Staged[Any]] = field(default_factory=dict)
+    source_versions: dict[_Cell[Any], _WriteVersion] = field(default_factory=dict)
+    """Versions of state that participants hold themselves and have staged changes to."""
     participant_writes: set[_Cell[Any]] = field(default_factory=set)
     """Version cells written by participants, checked like ordinary field writes."""
     observed: dict[_Cell[Any], int] = field(default_factory=dict)
@@ -267,6 +269,7 @@ class _TransactionEngine:
     def release(self) -> None:
         """Forget the finished work. A child task's context can keep this engine alive much longer."""
         self.writes.clear()
+        self.source_versions.clear()
         self.participant_writes.clear()
         self.observed.clear()
         self.strong.clear()

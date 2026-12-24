@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Final, override
 
 from squid_reactivity._access import _READ_CONSISTENCY, SubscriptionSource, _active, _ReadConsistency
 from squid_reactivity._runtime import _runtime
-from squid_reactivity._tracking import FRAME, _ReactiveSource, _Revision
+from squid_reactivity._tracking import FRAME, _ReactiveSource, _Revision, _WriteVersion
 
 if TYPE_CHECKING:
     from squid_reactivity.topics import DependencyAddress
@@ -202,11 +202,27 @@ class _Cell[ValueT](_ReactiveSource):
         return self.revision
 
 
+class _SourceCell(_Cell[None]):
+    """Version of state held elsewhere, which a transaction can stage without staging a value."""
+
+    __slots__ = ()
+
+    @override
+    def track(self, version: _Revision) -> None:
+        super().track(self.validated_version())
+
+    @override
+    def validated_version(self) -> _Revision:
+        current = _active()
+        staged = None if current is None else current.source_versions.get(self)
+        return self.revision if staged is None else staged
+
+
 class VersionSource(SubscriptionSource):
     """Base for transaction participants that store their own state.
 
-    Call _track_version() on reads, _advance_version() when applying a change,
-    and _publish_version() during finalization. Readers subscribe to the owner's
+    Call _track_version() on reads, _stage_version() after staging a change,
+    _advance_version() when applying it, and _publish_version() during finalization. Readers subscribe to the owner's
     "version" address. Strong reads require that version to hold through commit.
     """
 
@@ -214,10 +230,18 @@ class VersionSource(SubscriptionSource):
 
     def __init__(self) -> None:
         self._reactive_subscribers: SubscriberRegistry = {}
-        self._version_cell = _Cell[None](address=CellAddress(self, "version"))
+        self._version_cell = _SourceCell(address=CellAddress(self, "version"))
 
     def _track_version(self) -> None:
         self._version_cell.read()
+
+    def _stage_version(self) -> None:
+        """Make readers in this transaction look again, leaving other readers undisturbed."""
+        current = _active()
+        assert current is not None
+        number = int(self._version_cell.validated_version()) + 1
+        current.source_versions[self._version_cell] = _WriteVersion(number)
+        _runtime.bump_epoch()
 
     def _advance_version(self) -> None:
         self._version_cell.touch()

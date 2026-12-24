@@ -180,7 +180,7 @@ class ReplicationChangeToken(RetainsHistory):
         if current != inverse.version or transaction_participant(document) is not None:
             detail = ConflictDetail(document.identity, hash(inverse.version), hash(current))
             raise ReactiveConflictError(detail, "replicated document changed after inverse planning")
-        document._branch(history_revision=inverse.history_revision).stage_inverse(inverse.payload)
+        document._edit(lambda branch: branch.stage_inverse(inverse.payload), history_revision=inverse.history_revision)
 
     @override
     def retain(self) -> ReplicationHistoryLease:
@@ -236,6 +236,7 @@ class _ReplicationParticipant:
     ) -> None:
         self.document = document
         self.branch = document.engine.branch() if remote_payload is None else None
+        self.staged_snapshot: ReplicatedSnapshot | None = None
         self.history_revision = history_revision
         self.remote_payload = remote_payload
         self.remote_update_id = remote_update_id
@@ -370,7 +371,9 @@ class ReplicatedDocument(VersionSource):
         self._track_version()
         participant = transaction_participant(self)
         if isinstance(participant, _ReplicationParticipant) and participant.branch is not None:
-            return participant.branch.snapshot()
+            if participant.staged_snapshot is None:
+                participant.staged_snapshot = participant.branch.snapshot()
+            return participant.staged_snapshot
         if self._snapshot is None:
             self._snapshot = self.engine.snapshot()
         return self._snapshot
@@ -587,7 +590,8 @@ class ReplicatedDocument(VersionSource):
         self._seen_update_ids.clear()
         self._acknowledged_sequence = self._outbound_sequence
 
-    def _branch(self, *, history_revision: int | None = None) -> ReplicaBranch[Any]:
+    def _edit(self, change: Callable[[ReplicaBranch[Any]], None], *, history_revision: int | None = None) -> None:
+        """Stage one change on this transaction's branch and make its readers look again."""
         self._ensure_open()
         participant = enlist(self, lambda: _ReplicationParticipant(self, history_revision=history_revision))
         if participant is None:
@@ -596,7 +600,9 @@ class ReplicatedDocument(VersionSource):
         if participant.branch is None:
             message = "local edits cannot share a document with a remote import in one transaction"
             raise RuntimeError(message)
-        return participant.branch
+        change(participant.branch)
+        participant.staged_snapshot = None
+        self._stage_version()
 
     def _queue_update(self, update: ReplicationUpdate) -> None:
         # Publish in apply order. A subscriber or another participant's

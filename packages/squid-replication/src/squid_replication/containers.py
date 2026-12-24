@@ -29,7 +29,7 @@ class _Container:
                 message = f"{name} must be a nonnegative integer"
                 raise ValueError(message)
             data[name] = offset
-        self.document._branch().stage(kind, self.path, **data)
+        self.document._edit(lambda branch: branch.stage(kind, self.path, **data))
 
 
 @dataclass(frozen=True, slots=True)
