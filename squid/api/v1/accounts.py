@@ -77,6 +77,7 @@ from squid.core.accounts.application.edits import (
 )
 from squid.core.accounts.domain import (
     AccountMerge,
+    CreditedAlias,
     CreditRetention,
     MergePreview,
     PrivacyNoticeReceipt,
@@ -800,6 +801,18 @@ async def account_creator_stats(
 
 
 @get(
+    "/me/credited-names",
+    operation_id="account_credited_names",
+    security=[WEB, DEVICE],
+    guards=[requires(ACCOUNT_SELF_READ)],
+    opt=contract(cli=transport_only()),
+)
+async def credited_names(accounts: Accounts, caller: CurrentCaller) -> list[CreditedAlias]:
+    """Return names currently credited to this account on published builds."""
+    return list(await accounts.credited_names())
+
+
+@get(
     "/me/claims",
     operation_id="account_credit_claims",
     security=[WEB, DEVICE],
@@ -810,14 +823,19 @@ async def account_creator_stats(
 async def own_credit_claims(
     accounts: Accounts,
     caller: CurrentCaller,
+    history: FromQuery[bool] = False,
+    claim_id: FromQuery[int | None] = None,
     offset: OffsetParam = None,
     sort: FromQuery[ChronologicalSort] = ChronologicalSort.NEWEST,
     cursor: CursorParam = None,
     page_size: PageSizeParam = 20,
 ) -> Page[CreditClaimDetail]:
-    """Return the caller's credit claims and their outcomes."""
+    """Return pending claims, or resolved claims when history is requested."""
     page = await accounts.credit_claim_page(
-        selector=resolve_selector(offset=offset, cursor=cursor, sort=sort), page_size=page_size
+        history=history,
+        claim_id=claim_id,
+        selector=resolve_selector(offset=offset, cursor=cursor, sort=sort),
+        page_size=page_size,
     )
     return Page.from_domain(page, CreditClaimDetail.from_claim)
 
@@ -1020,6 +1038,7 @@ router = Router(
         get_me,
         delete_me,
         export_me,
+        credited_names,
         own_credit_claims,
         account_creator_stats,
         set_build_indexing,

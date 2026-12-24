@@ -536,6 +536,7 @@ class DraftListResponse(StrictSchema):
 
     limit: int
     can_create: bool
+    total: int
     drafts: list[DraftSummaryResponse] = Field(max_length=10)
 
 

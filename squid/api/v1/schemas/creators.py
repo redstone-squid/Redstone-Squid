@@ -38,6 +38,8 @@ class ClaimSelection(BaseModel):
 class CreditClaimDetail(BaseModel):
     id: int
     name: str
+    created_at: datetime
+    resolved_at: datetime | None
     status: ClaimStatus
     credits: list[ClaimSelection]
     approved_credit_ids: list[UUID]
@@ -49,6 +51,8 @@ class CreditClaimDetail(BaseModel):
             id=claim.id,
             name=claim.alias_name,
             claimant_id=claim.claimant.public_account_id if claim.claimant else None,
+            created_at=claim.created_at.to_stdlib(),
+            resolved_at=claim.resolved_at.to_stdlib() if claim.resolved_at else None,
             status=claim.status,
             credits=[
                 ClaimSelection(credit_id=UUID(key), build_id=item["build_id"])

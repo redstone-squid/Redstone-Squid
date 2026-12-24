@@ -719,11 +719,18 @@ class AccountService:
             await self._permissions.require(self._actor, ACCOUNT_SELF_READ, uow=uow)
             return await uow.accounts.credited_aliases(self._actor.require_account_id())
 
-    async def credit_claim_page(self, *, selector: PageSelector, page_size: int) -> Page[AliasClaim]:
-        """Page the caller's own claims newest first."""
+    async def credit_claim_page(
+        self, *, selector: PageSelector, page_size: int, history: bool = False, claim_id: int | None = None
+    ) -> Page[AliasClaim]:
+        """Page the caller's pending claims by filing date or decisions by resolution date."""
         async with self._uow_factory() as uow:
+            await self._permissions.require(self._actor, ACCOUNT_SELF_READ, uow=uow)
             return await uow.accounts.claim_page(
-                account_id=self._actor.require_account_id(), selector=selector, page_size=page_size
+                account_id=self._actor.require_account_id(),
+                selector=selector,
+                page_size=page_size,
+                history=history,
+                claim_id=claim_id,
             )
 
     async def claim_review_page(self, *, selector: PageSelector, page_size: int) -> Page[ClaimReview]:

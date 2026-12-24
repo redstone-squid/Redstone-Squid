@@ -105,6 +105,8 @@ from squid.core.submissions.application.decisions import Decision
 from squid.core.submissions.application.edits import change_command, draft_target
 from squid.core.submissions.application.finalization import DraftEditor
 from squid.core.submissions.application.reviews import (
+    ACTIVE_SUBMISSIONS,
+    COMPLETED_SUBMISSIONS,
     SubmissionDetail,
     SubmissionListFilters,
     SubmissionStatus,
@@ -377,12 +379,13 @@ async def list_correction_inbox(
     },
 )
 @private_response
-async def list_drafts(drafts: Drafts, context: SubmissionContext) -> DraftListResponse:
+async def list_drafts(drafts: Drafts, context: SubmissionContext, offset: OffsetParam = None) -> DraftListResponse:
     """Return at most ten compact active drafts the signed-in account owns or edits."""
-    active = await drafts.list_active(page_size=10)
+    active = await drafts.list_active(selector=resolve_selector(offset=offset, cursor=None), page_size=10)
     account_id = context.effective.require_account_id()
     limit, can_create = await drafts.capacity()
     return DraftListResponse(
+        total=active.total,
         limit=limit,
         can_create=can_create,
         drafts=[
@@ -1047,16 +1050,20 @@ async def list_submissions(
     application: Application,
     context: SubmissionContext,
     status: FromQuery[list[SubmissionStatus] | None] = None,
+    history: FromQuery[bool | None] = None,
     offset: OffsetParam = None,
     sort: FromQuery[ChronologicalSort] = ChronologicalSort.NEWEST,
     cursor: CursorParam = None,
     page_size: PageSizeParam = 20,
 ) -> Page[SubmissionSummary]:
     """List the signed-in account's submissions, newest first."""
+    filters = SubmissionListFilters(tuple(status or ()))
+    if history is not None:
+        filters = COMPLETED_SUBMISSIONS if history else ACTIVE_SUBMISSIONS
     page = await application.viewer_queries.submissions(
         resolve_selector(offset=offset, cursor=cursor, sort=sort),
         page_size,
-        filters=SubmissionListFilters(tuple(status or ())),
+        filters=filters,
     )
     return Page.from_domain(page)
 

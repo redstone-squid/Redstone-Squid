@@ -154,6 +154,10 @@ class SubmissionListFilters:
 
 
 ALL_SUBMISSIONS = SubmissionListFilters()
+ACTIVE_SUBMISSIONS = SubmissionListFilters((SubmissionStatus.CHANGES_REQUESTED, SubmissionStatus.PENDING))
+COMPLETED_SUBMISSIONS = SubmissionListFilters(
+    tuple(s for s in SubmissionStatus if s not in ACTIVE_SUBMISSIONS.statuses)
+)
 
 
 class SubmissionReviewRepository(Protocol):
