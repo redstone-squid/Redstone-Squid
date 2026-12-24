@@ -134,6 +134,7 @@
           action={inbox}
           {returnTo}
           compact
+          onemptied={load}
         />
       {/key}
     {:else if hydrated && failure === null}

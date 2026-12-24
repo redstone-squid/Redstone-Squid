@@ -2,7 +2,7 @@
   import Check from "@lucide/svelte/icons/check";
   import CircleDot from "@lucide/svelte/icons/circle-dot";
   import X from "@lucide/svelte/icons/x";
-  import { onMount } from "svelte";
+  import { flushSync, onMount } from "svelte";
   import type { Attachment } from "svelte/attachments";
   import { postInPlace } from "@/api-client/post-in-place";
   import type { InboxNotificationDetail } from "@/generated/types.gen";
@@ -15,6 +15,7 @@
   import List from "@/ui/data/List.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import { announce } from "@/ui/feedback/announcer";
+  import { focusAfterRemoval } from "@/ui/lib/focus";
   import Tooltip from "@/ui/overlays/Tooltip.svelte";
   import {
     notificationHref,
@@ -29,7 +30,8 @@
    * read. Each row posts `read`, `unread` or `dismiss` with its `id` to `action`, the inbox,
    * and returns to `returnTo`. Hydrated, those apply in place, opening a row marks it read here
    * too, and each change reports the new count to the bell. `unread` counts the whole inbox
-   * when `items` were loaded. `compact` is the bell's panel: tighter rows on no surface.
+   * when `items` were loaded. Once every row is dismissed `onemptied` loads what follows them,
+   * by default by reloading the page. `compact` is the bell's panel: tighter rows on no surface.
    */
   type Props = {
     items: InboxNotificationDetail[];
@@ -39,10 +41,21 @@
     action?: string;
     returnTo: string;
     compact?: boolean;
+    onemptied?: () => void;
   };
-  let { items, label, empty, unread, action, returnTo, compact = false }: Props = $props();
+  let {
+    items,
+    label,
+    empty,
+    unread,
+    action,
+    returnTo,
+    compact = false,
+    onemptied = () => location.reload(),
+  }: Props = $props();
 
   type Change = { read?: boolean; dismissed?: boolean; pending?: boolean; error?: string };
+  let root = $state<HTMLElement>();
   const changes = $state<Record<number, Change>>({});
   let hydrated = $state(false);
   onMount(() => (hydrated = true));
@@ -65,9 +78,20 @@
     if (!hydrated) return;
     event.preventDefault();
     const before = changes[item.id] ?? {};
+    const index = shown.indexOf(item);
+    // The form is read here, before the change below updates or removes it.
+    const saved = postInPlace(event.currentTarget as HTMLFormElement);
     changes[item.id] = { ...before, ...next, pending: true, error: undefined };
+    if (next.dismissed === true) {
+      flushSync();
+      focusAfterRemoval(
+        [...(root?.querySelectorAll<HTMLElement>("a[data-row-link]") ?? [])],
+        index,
+        root,
+      );
+    }
     try {
-      await postInPlace(event.currentTarget as HTMLFormElement);
+      await saved;
       changes[item.id] = { ...changes[item.id], pending: false };
       announce(
         next.dismissed
@@ -76,6 +100,7 @@
             ? m.notificationsMarkedRead()
             : m.notificationsMarkedUnread(),
       );
+      if (shown.length === 0 && items.every(({ id }) => changes[id]?.pending !== true)) onemptied();
     } catch (caught) {
       const error = (caught as Error).message;
       changes[item.id] = { ...before, pending: false, error };
@@ -135,10 +160,10 @@
   </form>
 {/snippet}
 
-{#if shown.length === 0}
-  {#if compact}<Text size="sm" tone="muted">{empty}</Text>{:else}<EmptyState title={empty} />{/if}
-{:else}
-  <div {@attach trackOpens}>
+<div bind:this={root} {@attach trackOpens}>
+  {#if shown.length === 0}
+    {#if compact}<Text size="sm" tone="muted">{empty}</Text>{:else}<EmptyState title={empty} />{/if}
+  {:else}
     <List {label} surface={!compact}>
       {#each shown as item (item.id)}
         {@const text = notificationText(item)}
@@ -162,16 +187,13 @@
             >{/snippet}
           {#snippet meta()}<Timestamp {...notificationTime(item)} />{/snippet}
           {#snippet trailing()}
-            {#if read}
-              {@render rowAction(item, "unread", { read: false })}
-            {:else}
-              {@render rowAction(item, "read", { read: true })}
-            {/if}
+            <!-- One button for both, so it keeps focus as it changes. -->
+            {@render rowAction(item, read ? "unread" : "read", { read: !read })}
             {@render rowAction(item, "dismiss", { dismissed: true })}
           {/snippet}
           {#if error}<Text size="sm" tone="danger" as="span">{error}</Text>{/if}
         </ListItem>
       {/each}
     </List>
-  </div>
-{/if}
+  {/if}
+</div>
