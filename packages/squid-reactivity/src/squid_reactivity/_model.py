@@ -160,15 +160,17 @@ class _State[ValueT]:
         if instance is None:
             return self
         cell: _Cell[ValueT] | None = instance.__dict__.get(self._name)
+        if cell is None:
+            # Even a failed read must be tracked, so the first assignment reaches its reader.
+            cell = self.cell(instance)
         # `read()` answers with this transaction's staged value wherever it has one, so a slot the
         # transaction emptied reads as empty rather than handing back the sentinel that spells it.
-        held = _MISSING if cell is None else cell.read()
+        held = cell.read()
         if held is not _MISSING:
             return held
         if not self.has_initial:
             message = f"{type(instance).__name__}.{self.public_name} was never assigned"
             raise AttributeError(message)
-        cell = self.cell(instance)
         current = _active()
         emptied = None if current is None else current.staged(cell)
         if emptied is None:
