@@ -93,6 +93,7 @@ if (Astro.request.method === "POST") {
     }
   } else if (text("action") === "converse") {
     const kind = text("kind") === "note" ? "note" : "message";
+    const signed = text("signed") === "true";
     try {
       await load(
         submissionsConverse({
@@ -102,13 +103,13 @@ if (Astro.request.method === "POST") {
           body: {
             kind,
             body: text("body"),
-            signed_as_staff: kind === "message" && text("signed") === "true",
+            signed_as_staff: kind === "message" && signed,
           },
         }),
       );
       return Astro.redirect(back, 303);
     } catch (caught) {
-      failure.conversation = { message: refused(caught), text: text("body") };
+      failure.conversation = { message: refused(caught), kind, text: text("body"), signed };
     }
   } else {
     if (!votePath || Number(form.get("vote_session_id")) !== detail.vote_session_id)

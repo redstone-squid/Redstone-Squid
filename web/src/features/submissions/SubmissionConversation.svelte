@@ -25,7 +25,7 @@
    */
   type Props = {
     detail: SubmissionView;
-    /** Why the last message was refused, with its text so it is not lost. */
+    /** Why the last message was refused, with what was entered so it is not lost. */
     failure?: SubmissionFailure["conversation"];
   };
   let { detail, failure }: Props = $props();
@@ -130,7 +130,7 @@
               name="kind"
               label={m.conversationKind()}
               variant="inline"
-              value="note"
+              value={failure?.kind ?? "note"}
               options={[
                 {
                   value: "note",
@@ -161,6 +161,7 @@
               value="true"
               label={m.conversationSign()}
               hint={m.conversationSignHint()}
+              checked={failure?.signed ?? false}
             />
           {/if}
           <Layout pattern="cluster" gap="xs">

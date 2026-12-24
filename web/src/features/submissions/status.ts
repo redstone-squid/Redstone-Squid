@@ -152,5 +152,5 @@ export type SubmissionFailure = {
     fields: Record<string, string[]>;
     text: string;
   };
-  conversation?: { message: string; text: string };
+  conversation?: { message: string; kind: "note" | "message"; text: string; signed: boolean };
 };
