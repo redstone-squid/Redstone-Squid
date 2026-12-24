@@ -8,7 +8,7 @@ their parent instead of waiting for the parent to release it.
 
 import time
 from collections.abc import AsyncGenerator, Collection, Mapping
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Protocol
@@ -167,9 +167,16 @@ class BuildLockService:
         if self._tracker.is_held_locally(build_id):
             return False
         token = uuid4()
-        async with self._uow_factory() as uow:
-            acquired = await uow.build_locks.acquire(build_id, token)
-            await uow.commit()
+        try:
+            async with self._uow_factory() as uow:
+                acquired = await uow.build_locks.acquire(build_id, token)
+                await uow.commit()
+        except anyio.get_cancelled_exc_class():
+            # The database may have committed the lease before the cancellation arrived, and
+            # nobody else knows its token to release it.
+            with anyio.move_on_after(5, shield=True), suppress(Exception):
+                await self._clear(build_id, token)
+            raise
         if acquired:
             self._tracker.record_acquired(build_id, token)
         return acquired
@@ -178,9 +185,12 @@ class BuildLockService:
         """Release one nesting level, clearing the database lease on the final release."""
         token = self._tracker.release(build_id)
         if token is not None:
-            async with self._uow_factory() as uow:
-                await uow.build_locks.release(build_id, token)
-                await uow.commit()
+            await self._clear(build_id, token)
+
+    async def _clear(self, build_id: int, token: UUID) -> None:
+        async with self._uow_factory() as uow:
+            await uow.build_locks.release(build_id, token)
+            await uow.commit()
 
     @asynccontextmanager
     async def locked(self, build_id: int, *, timeout: float = 30) -> AsyncGenerator[None]:
