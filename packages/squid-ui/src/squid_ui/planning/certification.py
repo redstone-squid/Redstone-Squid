@@ -63,6 +63,19 @@ class _MeasuredPage[ResourceT, BodyT, PreparationT]:
     break_shortfalls: Mapping[tuple[OccurrenceId, int], int]
 
 
+@dataclass(frozen=True, slots=True)
+class _MeasuredPart[ResourceT, BodyT, PreparationT]:
+    """Every page of one independent top-level part, or its only form when it has no pager."""
+
+    variants: tuple[BuiltComposition[ResourceT, BodyT, PreparationT], ...]
+    bindings: frozenset[str]
+    maximum: ResourceCost
+    """The most any page spends on each axis."""
+    peak: ResourceCost
+    """The most any page's own content spends on each axis."""
+    shortfalls: Mapping[tuple[OccurrenceId, int], int]
+
+
 def _allocation_checks[RenderTargetT, PayloadT, ResourceT, PreparationT](
     visible: CandidateComposition[RenderTargetT, PayloadT],
     evaluation: Evaluation[ResourceT, PreparationT],
@@ -209,6 +222,14 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         self.policies = policies
         self.finalize = finalize
         self.certified_combinations = 0
+        self._parts: dict[
+            tuple[int, tuple[int, ...]],
+            tuple[
+                CandidateComposition[RenderTargetT, PayloadT],
+                _MeasuredPart[ResourceT, BodyT, PreparationT] | FamilyRejection | None,
+            ],
+        ] = {}
+        """Measured parts by candidate identity and cuts. Each entry keeps its candidate alive."""
 
     def certify(
         self,
@@ -362,42 +383,24 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         seen_bindings: set[str] = set()
         maximum = EMPTY_COST
         for child in independent_parts:
+            self.context.work.consume()
             identity = child.offer.occurrence.identity
             region = family.regions.get(identity)
-            layout = (
-                FamilyLayout(PageFamily(family.root, {identity: region}), self.context) if region is not None else None
-            )
-            variants: list[BuiltComposition[ResourceT, BodyT, PreparationT]] = []
-            axes: dict[Axis, int] = {}
-            region_axes: dict[Axis, int] = {}
-            keys: set[str] = set()
-            for index, page in enumerate(region.pages if region is not None else (child,)):
-                self.context.work.consume()
-                if layout is not None:
-                    try:
-                        page = family.contextualize(page, layout.for_view({identity: index}), self.context)
-                    except FactUnavailableError:
-                        return None
-                if not _portable_navigation(page):
-                    return None
-                measured = self._measure_page(page, family, regions)
-                if isinstance(measured, FamilyRejection):
-                    return measured
-                built = measured.built
-                if built.evaluation.resources.uses or built.forms or seen_bindings.intersection(built.bindings):
-                    return None
-                keys.update(built.bindings)
-                variants.append(built)
-                for axis, used in built.evaluation.cost.values.items():
-                    axes[axis] = max(axes.get(axis, 0), used)
-                for axis, used in measured.costs.get(identity, EMPTY_COST).values.items():
-                    region_axes[axis] = max(region_axes.get(axis, 0), used)
-                shortfalls.update(measured.break_shortfalls)
-            seen_bindings.update(keys)
-            maximum += ResourceCost(axes)
+            # Other regions' cuts cannot affect this part, so most partitions repeat a measured one.
+            key = (id(child), region.cuts if region is not None else ())
+            if key not in self._parts:
+                self._parts[key] = child, self._measure_part(child, family, regions)
+            _, part = self._parts[key]
+            if part is None or isinstance(part, FamilyRejection):
+                return part
+            if not seen_bindings.isdisjoint(part.bindings):
+                return None
+            seen_bindings.update(part.bindings)
+            maximum += part.maximum
+            shortfalls.update(part.shortfalls)
             if region is not None:
-                peaks[identity] = ResourceCost(region_axes)
-            parts.append((identity if region is not None else None, tuple(variants)))
+                peaks[identity] = part.peak
+            parts.append((identity if region is not None else None, part.variants))
 
         # Each axis's maximum is attained by choosing its most expensive page in each region.
         violations = tuple(
@@ -434,3 +437,44 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
 
         self.certified_combinations += prod(len(variants) for _, variants in parts)
         return FamilyCertificate(peaks, shortfalls, (), assemble_view)
+
+    def _measure_part(
+        self,
+        child: CandidateComposition[RenderTargetT, PayloadT],
+        family: PageFamily[RenderTargetT, PayloadT],
+        regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
+    ) -> _MeasuredPart[ResourceT, BodyT, PreparationT] | FamilyRejection | None:
+        """Measure one part's pages, or return None if they need the rest of the message."""
+        identity = child.offer.occurrence.identity
+        region = family.regions.get(identity)
+        layout = FamilyLayout(PageFamily(family.root, {identity: region}), self.context) if region is not None else None
+        variants: list[BuiltComposition[ResourceT, BodyT, PreparationT]] = []
+        axes: dict[Axis, int] = {}
+        region_axes: dict[Axis, int] = {}
+        bindings: set[str] = set()
+        shortfalls: dict[tuple[OccurrenceId, int], int] = {}
+        for index, page in enumerate(region.pages if region is not None else (child,)):
+            self.context.work.consume()
+            if layout is not None:
+                try:
+                    page = family.contextualize(page, layout.for_view({identity: index}), self.context)
+                except FactUnavailableError:
+                    return None
+            if not _portable_navigation(page):
+                return None
+            measured = self._measure_page(page, family, regions)
+            if isinstance(measured, FamilyRejection):
+                return measured
+            built = measured.built
+            if built.evaluation.resources.uses or built.forms:
+                return None
+            bindings.update(built.bindings)
+            variants.append(built)
+            for axis, used in built.evaluation.cost.values.items():
+                axes[axis] = max(axes.get(axis, 0), used)
+            for axis, used in measured.costs.get(identity, EMPTY_COST).values.items():
+                region_axes[axis] = max(region_axes.get(axis, 0), used)
+            shortfalls.update(measured.break_shortfalls)
+        return _MeasuredPart(
+            tuple(variants), frozenset(bindings), ResourceCost(axes), ResourceCost(region_axes), shortfalls
+        )
