@@ -288,6 +288,18 @@ impl Locale {
             (Self::ZhCn, MessageKey::DraftDeletionCancelled) => "已保留草稿 {draft_id}",
             (Self::En, MessageKey::DraftSubmitted) => "draft {draft_id} finalization is {status}",
             (Self::ZhCn, MessageKey::DraftSubmitted) => "草稿 {draft_id} 的最终处理状态为 {status}",
+            (Self::En, MessageKey::EditPublished) => {
+                "build {build_id} has the changes from draft {draft_id}"
+            }
+            (Self::ZhCn, MessageKey::EditPublished) => {
+                "草稿 {draft_id} 的更改已应用到作品 {build_id}"
+            }
+            (Self::En, MessageKey::EditProposed) => {
+                "changes to build {build_id} from draft {draft_id} are waiting for review"
+            }
+            (Self::ZhCn, MessageKey::EditProposed) => {
+                "草稿 {draft_id} 对作品 {build_id} 的更改正在等待审核"
+            }
             (Self::En, MessageKey::DraftConfirmationRequired) => {
                 "draft deletion requires interactive confirmation"
             }
@@ -540,6 +552,8 @@ pub enum MessageKey {
     DraftDeleted,
     DraftDeletionCancelled,
     DraftSubmitted,
+    EditPublished,
+    EditProposed,
     DraftConfirmationRequired,
     ConfirmDraftDeletion,
     SuggestedUseDraftYes,

@@ -590,6 +590,39 @@ pub struct SubmissionFinalization {
     pub build_id: Option<i64>,
 }
 
+/// What submitting a draft of changes to a published build did.
+///
+/// The changes wait for review when a vote or submission is named; otherwise the build has them.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct DraftEditResult {
+    pub build_id: i64,
+    pub revision: u64,
+    pub review_vote_id: Option<i64>,
+    pub submission_id: Option<Uuid>,
+}
+
+/// What submitting a draft, or asking after it, returns: an edit finishes at once, a new build
+/// goes through finalization.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(untagged)]
+pub enum SubmissionOutcome {
+    Finalization(SubmissionFinalization),
+    Edit(DraftEditResult),
+}
+
+impl SubmissionOutcome {
+    #[must_use]
+    pub fn is_terminal(&self) -> bool {
+        match self {
+            Self::Finalization(finalization) => matches!(
+                finalization.status.as_str(),
+                "needs_attention" | "completed" | "dead"
+            ),
+            Self::Edit(_) => true,
+        }
+    }
+}
+
 /// Submission operations through an origin-bound HTTP client.
 ///
 /// Methods deserialize responses but do not validate manifests, draft lists, or returned IDs.
@@ -737,7 +770,7 @@ impl<'a> SubmissionApi<'a> {
         draft_id: Uuid,
         token: &SecretBytes,
         idempotency_key: Uuid,
-    ) -> Result<ApiResponse<SubmissionFinalization>, TransportError> {
+    ) -> Result<ApiResponse<SubmissionOutcome>, TransportError> {
         self.client.send_json(
             ApiRequest::new(
                 ApiMethod::Post,
@@ -752,7 +785,7 @@ impl<'a> SubmissionApi<'a> {
         &self,
         draft_id: Uuid,
         token: &SecretBytes,
-    ) -> Result<ApiResponse<SubmissionFinalization>, TransportError> {
+    ) -> Result<ApiResponse<SubmissionOutcome>, TransportError> {
         self.client.send_json(
             ApiRequest::new(
                 ApiMethod::Get,
@@ -811,6 +844,15 @@ mod tests {
         );
         assert!(super::compatibility_answer("Bedrock 1.20.4", &releases).is_err());
         assert!(super::compatibility_answer("Bedrock; Bedrock", &releases).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn a_submitted_edit_is_not_a_finalization() -> Result<(), Box<dyn Error>> {
+        let outcome = serde_json::from_value(json!({
+            "build_id": 12, "revision": 3, "review_vote_id": 7, "submission_id": null
+        }))?;
+        assert!(matches!(outcome, super::SubmissionOutcome::Edit(edit) if edit.build_id == 12));
         Ok(())
     }
 

@@ -47,7 +47,7 @@ use squid_cli_core::profile::{
 use squid_cli_core::submission::{
     ControlKind, DraftChangeRequest, DraftList, DraftSummary, FieldOperation, FieldOperationKind,
     FormManifest, FormOptionSet, StoredDraft, SubmissionApi, SubmissionContractError,
-    SubmissionFinalization,
+    SubmissionOutcome,
 };
 use squid_cli_core::terminal::sanitize_terminal_text;
 use squid_cli_core::transport::{
@@ -722,18 +722,27 @@ fn run_draft(
             wait,
             timeout_seconds,
         } => {
-            let finalization = submit_connected_draft(session, draft_id, wait, timeout_seconds)?;
-            write_finalization_result("draft.submit", format, locale, &finalization, output)
+            let outcome = submit_connected_draft(session, draft_id, wait, timeout_seconds)?;
+            write_submission_outcome(
+                "draft.submit",
+                format,
+                locale,
+                draft_id,
+                &outcome,
+                None,
+                output,
+            )
         }
         DraftCommand::Status { draft_id } => {
             let response = session.request(|client, token| {
                 SubmissionApi::new(client).submission_status(draft_id, token)
             })?;
             validate_finalization(&response.data, draft_id)?;
-            write_finalization_result_with_request(
+            write_submission_outcome(
                 "draft.status",
                 format,
                 locale,
+                draft_id,
                 &response.data,
                 response.request_id,
                 output,
@@ -1109,8 +1118,8 @@ fn run_guided_submission(
     if let Err(error) = edit_draft_interactively(session, draft.id, locale) {
         return Err(attach_preserved_draft(error, draft.id));
     }
-    let finalization = submit_connected_draft(session, draft.id, wait, timeout_seconds)?;
-    write_finalization_result("submit", format, locale, &finalization, output)?;
+    let outcome = submit_connected_draft(session, draft.id, wait, timeout_seconds)?;
+    write_submission_outcome("submit", format, locale, draft.id, &outcome, None, output)?;
     write_credential_warning(format, locale, session.backend, output)?;
     Ok(())
 }
@@ -1372,13 +1381,13 @@ fn submit_connected_draft(
     draft_id: Uuid,
     wait: bool,
     timeout_seconds: u64,
-) -> Result<SubmissionFinalization, RunError> {
+) -> Result<SubmissionOutcome, RunError> {
     let idempotency_key = Uuid::new_v4();
     let response = session.request(|client, token| {
         SubmissionApi::new(client).submit_draft(draft_id, token, idempotency_key)
     })?;
     validate_finalization(&response.data, draft_id)?;
-    if wait && !finalization_is_terminal(&response.data) {
+    if wait && !response.data.is_terminal() {
         wait_for_finalization(session, draft_id, timeout_seconds)
     } else {
         Ok(response.data)
@@ -1391,7 +1400,7 @@ fn wait_for_finalization(
     session: &mut ConnectedSession,
     draft_id: Uuid,
     timeout_seconds: u64,
-) -> Result<SubmissionFinalization, RunError> {
+) -> Result<SubmissionOutcome, RunError> {
     let timeout = Duration::from_secs(timeout_seconds);
     let started = Instant::now();
     loop {
@@ -1411,16 +1420,19 @@ fn wait_for_finalization(
             SubmissionApi::new(client).submission_status(draft_id, token)
         })?;
         validate_finalization(&response.data, draft_id)?;
-        if finalization_is_terminal(&response.data) {
+        if response.data.is_terminal() {
             return Ok(response.data);
         }
     }
 }
 
 fn validate_finalization(
-    finalization: &SubmissionFinalization,
+    outcome: &SubmissionOutcome,
     expected_draft_id: Uuid,
 ) -> Result<(), RunError> {
+    let SubmissionOutcome::Finalization(finalization) = outcome else {
+        return Ok(());
+    };
     if finalization.draft_id != expected_draft_id
         || !matches!(
             finalization.status.as_str(),
@@ -1435,13 +1447,6 @@ fn validate_finalization(
         return Err(invalid_form_contract("submission_finalization").into());
     }
     Ok(())
-}
-
-fn finalization_is_terminal(finalization: &SubmissionFinalization) -> bool {
-    matches!(
-        finalization.status.as_str(),
-        "needs_attention" | "completed" | "dead"
-    )
 }
 
 /// Add the retained draft ID to command failures; raw I/O errors have no fields to amend.
@@ -1810,56 +1815,54 @@ fn write_changed_draft(
     )
 }
 
-fn write_finalization_result(
+fn write_submission_outcome(
     command: &'static str,
     format: OutputFormat,
     locale: Locale,
-    finalization: &SubmissionFinalization,
-    output: &mut impl Write,
-) -> Result<(), RunError> {
-    write_finalization_result_with_request(command, format, locale, finalization, None, output)
-}
-
-fn write_finalization_result_with_request(
-    command: &'static str,
-    format: OutputFormat,
-    locale: Locale,
-    finalization: &SubmissionFinalization,
+    draft_id: Uuid,
+    outcome: &SubmissionOutcome,
     request_id: Option<String>,
     output: &mut impl Write,
 ) -> Result<(), RunError> {
     match format {
         OutputFormat::Json => {
-            let mut envelope = SuccessEnvelope::new(command, finalization);
+            let mut envelope = SuccessEnvelope::new(command, outcome);
             envelope.request_id = request_id;
             write_json(&envelope, output)?;
         }
         OutputFormat::Human => {
-            writeln!(
-                output,
-                "{}",
-                finalization_message(finalization).render(locale)
-            )?;
-            for issue in &finalization.issues {
-                writeln!(
-                    output,
-                    "  {}: {}",
-                    sanitize_terminal_text(&issue.field_id),
-                    sanitize_terminal_text(&issue.reason),
-                )?;
-            }
-            if let Some(build_id) = finalization.build_id {
-                writeln!(output, "  build: {build_id}")?;
+            let message = match outcome {
+                SubmissionOutcome::Finalization(finalization) => {
+                    LocalizedMessage::new(MessageKey::DraftSubmitted)
+                        .with("status", sanitize_terminal_text(&finalization.status))
+                }
+                SubmissionOutcome::Edit(edit) => LocalizedMessage::new(
+                    if edit.review_vote_id.is_some() || edit.submission_id.is_some() {
+                        MessageKey::EditProposed
+                    } else {
+                        MessageKey::EditPublished
+                    },
+                )
+                .with("build_id", edit.build_id.to_string()),
+            };
+            let message = message.with("draft_id", draft_id.hyphenated().to_string());
+            writeln!(output, "{}", message.render(locale))?;
+            if let SubmissionOutcome::Finalization(finalization) = outcome {
+                for issue in &finalization.issues {
+                    writeln!(
+                        output,
+                        "  {}: {}",
+                        sanitize_terminal_text(&issue.field_id),
+                        sanitize_terminal_text(&issue.reason),
+                    )?;
+                }
+                if let Some(build_id) = finalization.build_id {
+                    writeln!(output, "  build: {build_id}")?;
+                }
             }
         }
     }
     Ok(())
-}
-
-fn finalization_message(finalization: &SubmissionFinalization) -> LocalizedMessage {
-    LocalizedMessage::new(MessageKey::DraftSubmitted)
-        .with("draft_id", finalization.draft_id.hyphenated().to_string())
-        .with("status", sanitize_terminal_text(&finalization.status))
 }
 
 fn write_connected_result<T: Serialize>(
