@@ -165,10 +165,12 @@ class _ComputedNode(_ReactiveSource):
         # be recomputed rather than holding a value nothing verified.
         cache.settled = False
         cache.epoch = -1
-        cache.inputs.sources = {}
         start = perf_counter_ns() if recording else 0
         try:
             with FRAME.get().computing(self, cache.inputs):
+                # Only after the cycle check. A re-entrant read must leave the outer run's inputs
+                # alone, as they are what can break the cycle.
+                cache.inputs.sources = {}
                 value = self._function(self.owner)
         except Exception as error:
             if recording:
