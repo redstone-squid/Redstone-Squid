@@ -544,6 +544,12 @@
     }),
   );
 
+  /** Remove the files that can still be undone, which submitting or reloading would bring back. */
+  async function finishRemovals(): Promise<void> {
+    // Without a removed file the draft may need other answers.
+    if ((await attachments?.finishRemovals()) === true) await sync.refresh();
+  }
+
   async function submit(): Promise<void> {
     if (submitting) return;
     submitting = true;
@@ -558,8 +564,7 @@
         failure = m.draftSubmitUnsaved();
         return;
       }
-      // Without a removed file the draft may need other answers.
-      if ((await attachments?.finishRemovals()) === true) await sync.refresh();
+      await finishRemovals();
       if (blockers.length > 0) {
         view = "edit";
         summaryKey += 1;
@@ -625,6 +630,7 @@
 
   async function rebase(): Promise<void> {
     try {
+      await finishRemovals();
       await api.mutate(
         (headers) =>
           submissionDraftRebase({
@@ -671,6 +677,7 @@
       throw new Error("The draft has unsaved answers.");
     }
     try {
+      await finishRemovals();
       await api.mutate(
         (headers) =>
           submissionDraftChangeCategory({
