@@ -70,6 +70,7 @@ jobs:
               - 'docs/media-normalization.md'
             cli:
               - 'cli/**'
+              - 'contracts/openapi.json'
               - '.github/workflows/ci.yml'
             web:
               - 'web/**'
