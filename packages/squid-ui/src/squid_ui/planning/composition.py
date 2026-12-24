@@ -624,7 +624,8 @@ class SeparateRegionRules[RenderTargetT, PayloadT, ResourceT, BodyT, Preparation
     With several pagers on one message, checking every combination of their pages is a
     product. Rules implementing this let planning measure each region's pages once and
     add their costs. Shared resources and budgets spanning regions still need every
-    combination, and planning detects those itself.
+    combination, and planning detects those itself. A pager's navigation must cost the
+    same whatever its page holds.
     """
 
     def separates_regions(self, container: PayloadT) -> bool:

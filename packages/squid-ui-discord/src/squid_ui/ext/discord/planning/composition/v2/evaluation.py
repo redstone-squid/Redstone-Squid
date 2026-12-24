@@ -40,6 +40,7 @@ from squid_ui.planning.composition import (
     Evaluation,
     LocalCapacityExceeded,
     OccurrenceId,
+    Placement,
     PlanningContext,
     ResourceIdentity,
     SharedResources,
@@ -405,7 +406,27 @@ class CandidateEvaluator[RenderTargetT]:
 
         packed = ButtonRows(self.limits.components.row_buttons, emit)
         folded: list[list[scene.OverflowItem]] = [[] for _ in more]
+
+        def pack_menu() -> None:
+            # A page may hold only some of the groups.
+            groups = tuple(
+                scene.OverflowGroup(tuple(items), label)
+                for items, (label, _) in zip(folded, more, strict=True)
+                if items
+            )
+            if not groups:
+                return
+            for items in folded:
+                items.clear()
+            menu = scene.OverflowMenu(groups)
+            self.components += 1
+            self.check_overflow(menu, part.offer.occurrence.identity)
+            packed.append(menu)
+
         for child in part.children:
+            if child.offer.occurrence.placement == Placement.NAVIGATION:
+                # The menu belongs with the actions, and page controls cost the same on every page.
+                pack_menu()
             reference = child.offer.occurrence.reference
             group = next(
                 (items for items, (_, members) in zip(folded, more, strict=True) if reference in members), None
@@ -420,18 +441,7 @@ class CandidateEvaluator[RenderTargetT]:
                 else:
                     packed.flush()
                     output.append(item)
-        if any(folded):
-            # A page may hold only some of the groups.
-            menu = scene.OverflowMenu(
-                tuple(
-                    scene.OverflowGroup(tuple(items), label)
-                    for items, (label, _) in zip(folded, more, strict=True)
-                    if items
-                )
-            )
-            self.components += 1
-            self.check_overflow(menu, part.offer.occurrence.identity)
-            packed.append(menu)
+        pack_menu()
         packed.flush()
         return tuple(output)
 
