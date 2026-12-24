@@ -56,6 +56,7 @@ from squid_ui.planning.realizations import (
     record_text,
 )
 from squid_ui.planning.resources import ResourceCost
+from squid_ui.planning.separable_regions import regions_are_separable
 from squid_ui.selectors.tree import scene_children
 from squid_ui.target_types import Capability
 
@@ -160,6 +161,9 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
         self, candidate: CandidateComposition[RenderTargetT, Realization], context: PlanningContext
     ) -> Evaluation[Asset, BodyT]:
         return _SlackEvaluation[RenderTargetT, BodyT](self.surface, context).evaluate(candidate)
+
+    def separates_regions(self, root: CandidateComposition[RenderTargetT, Realization]) -> bool:
+        return regions_are_separable(root)
 
     def build(self, preparation: BodyT, context: PlanningContext) -> BodyT:
         context.work.consume()
