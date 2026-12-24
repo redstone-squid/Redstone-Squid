@@ -15,7 +15,7 @@ from pydantic import ValidationError
 
 import squid_ui as ui
 import squid_ui.ext.discord as sd
-from squid.bot.actors import user_install_only
+from squid.bot.actors import installation_audience
 from squid.bot.cases_cog import CaseCog
 from squid.bot.reactions import ReactionEvent, ReactionFilter, reaction_handler
 from squid.bot.tags_view import TagsScreen
@@ -60,10 +60,10 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     @sd.command(
         name=tr(t"command-tags-name = tags"),
         description=tr(t"command-tags-help = Browse, propose, and moderate build tags"),
+        defer=installation_audience,
     )
     async def tags_workspace(self, request: Request[Self, BotT]) -> TagsScreen:
         """Open the tag library, with the moderation and alias tabs the user's grants allow."""
-        await request.defer("private" if user_install_only(request.interaction) else "public")
         nodes = (
             TAG_PROPOSAL_LIST,
             TAG_PROPOSAL_APPROVE,

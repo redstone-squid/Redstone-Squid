@@ -92,6 +92,15 @@ export function notificationText({ payload }: InboxNotificationDetail): {
         description: buildText(payload.build),
       };
     }
+    case "claim_resolved": {
+      return {
+        title: m.notificationsClaim({ name: payload.name }),
+        description:
+          payload.approved === 0
+            ? m.creatorClaimRejected()
+            : m.settingsClaimApprovedSome({ approved: payload.approved, count: payload.total }),
+      };
+    }
     case "draft_shared": {
       return {
         title:
@@ -132,6 +141,7 @@ const looks = {
   build_denied: { icon: CircleX, tone: "bg-danger-soft text-danger" },
   search_match: { icon: Search, tone: "bg-accent-soft text-accent" },
   creator_build_confirmed: { icon: UserRound, tone: "bg-accent-soft text-accent" },
+  claim_resolved: { icon: UserRound, tone: "bg-surface-muted text-fg-muted" },
   draft_shared: { icon: FilePen, tone: "bg-surface-muted text-fg-muted" },
   staff_build_submitted: { icon: ClipboardList, tone: "bg-warning-soft text-warning" },
   record_gained: { icon: Trophy, tone: "bg-accent-soft text-accent" },

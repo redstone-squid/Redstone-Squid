@@ -68,6 +68,7 @@ from squid.api.v1.schemas.submissions import (
     DraftChangeRequest,
     DraftChangeResponse,
     DraftCreateRequest,
+    DraftDuplicateRequest,
     DraftEditorRequest,
     DraftEditorsResponse,
     DraftListResponse,
@@ -104,7 +105,10 @@ from squid.core.submissions.application import (
 from squid.core.submissions.application.decisions import Decision
 from squid.core.submissions.application.edits import change_command, draft_target
 from squid.core.submissions.application.finalization import DraftEditor
+from squid.core.submissions.application.intake import SubmissionAttachmentIntake
 from squid.core.submissions.application.reviews import (
+    ACTIVE_SUBMISSIONS,
+    COMPLETED_SUBMISSIONS,
     SubmissionDetail,
     SubmissionListFilters,
     SubmissionStatus,
@@ -215,6 +219,10 @@ def get_submission_drafts(application: SubmissionApplication) -> SubmissionDraft
 
 def get_submission_finalization(application: SubmissionApplication) -> SubmissionFinalizationCommands:
     return application.submission_finalization
+
+
+def get_submission_intake(application: Application) -> SubmissionAttachmentIntake:
+    return application.submission_intake
 
 
 class SubmissionFinalizationNotFoundError(NotFoundError):
@@ -377,12 +385,13 @@ async def list_correction_inbox(
     },
 )
 @private_response
-async def list_drafts(drafts: Drafts, context: SubmissionContext) -> DraftListResponse:
+async def list_drafts(drafts: Drafts, context: SubmissionContext, offset: OffsetParam = None) -> DraftListResponse:
     """Return at most ten compact active drafts the signed-in account owns or edits."""
-    active = await drafts.list_active(page_size=10)
+    active = await drafts.list_active(selector=resolve_selector(offset=offset, cursor=None), page_size=10)
     account_id = context.effective.require_account_id()
     limit, can_create = await drafts.capacity()
     return DraftListResponse(
+        total=active.total,
         limit=limit,
         can_create=can_create,
         drafts=[
@@ -553,7 +562,9 @@ async def open_edit_draft(
         draft, await drafts.progress(draft), context.effective.require_account_id()
     )
     return EditDraftResponse(
-        draft=content, saved=saved, media_limits=DraftMediaLimitsResponse.from_domain(attachments.limits)
+        draft=content,
+        saved=saved,
+        media_limits=DraftMediaLimitsResponse.from_domain(attachments.limits, attachments.max_schematic_bytes),
     )
 
 
@@ -577,6 +588,7 @@ async def draft_build_preview(
     finalization: Finalization,
     attachments: DraftAttachments,
     context: SubmissionContext,
+    removed_media: FromQuery[list[UUID] | None] = None,
 ) -> BuildDetail:
     """Show the build page a draft would make, or for an edit draft, the edited build.
 
@@ -593,7 +605,9 @@ async def draft_build_preview(
         for snapshot in await attachments.list(draft_id)
         if (media := BuildMedia.from_draft(DraftMediaResponse.from_snapshot(snapshot))) is not None
     ]
-    return replace(detail, media=[*uploads, *detail.media])
+    removed = set(removed_media or ())
+    kept = [item for item in detail.media if item.upload_id not in removed]
+    return replace(detail, media=[*uploads, *kept])
 
 
 @get(
@@ -691,6 +705,7 @@ async def change_draft(
     dependencies={
         "_reservation": Provide(reserve_idempotent_request),
         "drafts": Provide(get_submission_drafts, sync_to_thread=False),
+        "finalization": Provide(get_submission_finalization, sync_to_thread=False),
         "context": Provide(authenticated_submission_context),
     },
 )
@@ -699,19 +714,66 @@ async def change_draft_category(
     draft_id: FromPath[UUID],
     data: JSONBody[DraftCategoryRequest],
     drafts: Drafts,
+    finalization: Finalization,
     context: SubmissionContext,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[StoredDraftResponse]:
     """Move a draft to another category, deleting the answers that category does not ask for.
 
-    A draft that edits or builds on a published build keeps its category.
+    Submitting an edit draft in another category moves its build, or proposes the move for review.
+    A draft for a new version of a published build keeps that build's category.
     """
-    draft = await drafts.change_category(draft_id, data.category, base_revision=data.base_revision)
+    changes = drafts
+    if (await drafts.get_accessible(draft_id)).edit_source is not None:
+        changes = finalization.editor
+        assert changes is not None
+    draft = await changes.change_category(draft_id, data.category, base_revision=data.base_revision)
     content = StoredDraftResponse.from_domain(
         draft, await drafts.progress(draft), context.effective.require_account_id()
     )
     return Response(content, headers={"ETag": revision_etag(Revision(draft_target(content.id), content.revision))})
+
+
+@post(
+    "/drafts/{draft_id:uuid}/duplicate",
+    responses=responses(400, 401, 403, 404, 409, 422, 503),
+    response_headers=[EDIT_ETAG],
+    operation_id="submission_draft_duplicate",
+    security=[WEB_WRITE],
+    opt=contract(cli=transport_only()),
+    status_code=status.HTTP_201_CREATED,
+    dependencies={
+        "_reservation": Provide(reserve_idempotent_request),
+        "drafts": Provide(get_submission_drafts, sync_to_thread=False),
+        "intake": Provide(get_submission_intake, sync_to_thread=False),
+        "context": Provide(authenticated_submission_context),
+    },
+)
+@private_response
+async def duplicate_draft(
+    draft_id: FromPath[UUID],
+    data: JSONBody[DraftDuplicateRequest],
+    request: Request,
+    drafts: Drafts,
+    intake: NamedDependency[SkipValidation[SubmissionAttachmentIntake]],
+    context: SubmissionContext,
+    *,
+    _reservation: NamedDependency[SkipValidation[None]],
+) -> Response[StoredDraftResponse]:
+    """Copy an owned draft, sharing its files, as the start of another build.
+
+    The copy leaves out when the build was finished, the evidence for it, and the draft's editors. A draft that edits a published build cannot be copied.
+    """
+    draft = await intake.duplicate(
+        draft_id, client_capabilities=frozenset(data.client_capabilities), locale=locale_for_request(request)
+    )
+    content = StoredDraftResponse.from_domain(
+        draft, await drafts.progress(draft), context.effective.require_account_id()
+    )
+    return Response(
+        content, status_code=201, headers={"ETag": revision_etag(Revision(draft_target(content.id), content.revision))}
+    )
 
 
 @post(
@@ -1047,16 +1109,20 @@ async def list_submissions(
     application: Application,
     context: SubmissionContext,
     status: FromQuery[list[SubmissionStatus] | None] = None,
+    history: FromQuery[bool | None] = None,
     offset: OffsetParam = None,
     sort: FromQuery[ChronologicalSort] = ChronologicalSort.NEWEST,
     cursor: CursorParam = None,
     page_size: PageSizeParam = 20,
 ) -> Page[SubmissionSummary]:
     """List the signed-in account's submissions, newest first."""
+    filters = SubmissionListFilters(tuple(status or ()))
+    if history is not None:
+        filters = COMPLETED_SUBMISSIONS if history else ACTIVE_SUBMISSIONS
     page = await application.viewer_queries.submissions(
         resolve_selector(offset=offset, cursor=cursor, sort=sort),
         page_size,
-        filters=SubmissionListFilters(tuple(status or ())),
+        filters=filters,
     )
     return Page.from_domain(page)
 
@@ -1226,6 +1292,7 @@ router = Router(
         change_draft,
         rebase_draft,
         change_draft_category,
+        duplicate_draft,
         submit_draft,
         get_draft_submission,
         list_draft_attempts,

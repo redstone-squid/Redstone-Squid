@@ -17,7 +17,7 @@ from squid.bot.lookup import pick
 from squid.bot.routes import AppRequest
 from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
 from squid.bot.ui import tr
-from squid.core.accounts.domain import ClaimStatus, CreditedAlias
+from squid.core.accounts.domain import CreditedAlias
 from squid.core.accounts.models import AliasClaim
 from squid.core.actors import Actor
 from squid.core.auth.application.viewer import SessionCounts
@@ -25,8 +25,8 @@ from squid.core.builds.domain.credits import CreditRole
 from squid.core.concurrency import task_group
 from squid.core.pagination import ChronologicalSort, Page, PageSelector
 from squid.core.submissions.application.reviews import (
+    ACTIVE_SUBMISSIONS,
     PortfolioBuild,
-    SubmissionListFilters,
     SubmissionStatus,
     SubmissionSummary,
 )
@@ -39,14 +39,6 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 _SHOWN = 5
 """Newest items shown in each list; the catalogue and drafts screens page the rest."""
 _NEWEST = PageSelector(sort=ChronologicalSort.NEWEST)
-_IN_REVIEW = SubmissionListFilters(statuses=(SubmissionStatus.PENDING, SubmissionStatus.CHANGES_REQUESTED))
-
-_CLAIM_TONES = {
-    ClaimStatus.PENDING: ui.Tone.INFO,
-    ClaimStatus.APPROVED: ui.Tone.SUCCESS,
-    ClaimStatus.REJECTED: ui.Tone.DANGER,
-}
-
 type Node = ui.LayoutNode[ComponentsV2Target, AppRequest]
 
 
@@ -74,7 +66,7 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
         viewer = app.viewer_queries
         async with task_group() as tasks:
             session = tasks.start_soon(viewer.session)
-            in_review = tasks.start_soon(partial(viewer.submissions, _NEWEST, _SHOWN, filters=_IN_REVIEW))
+            in_review = tasks.start_soon(partial(viewer.submissions, _NEWEST, _SHOWN, filters=ACTIVE_SUBMISSIONS))
             published = tasks.start_soon(viewer.portfolio, _NEWEST, _SHOWN)
             names = tasks.start_soon(app.accounts.credited_names)
             claims = tasks.start_soon(partial(app.accounts.credit_claim_page, selector=_NEWEST, page_size=_SHOWN))
@@ -176,6 +168,12 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
                     key="claim",
                     on_submit=self._claim,
                 ),
+                bool(self._client.notification_site_url)
+                and ui.link(
+                    tr(t"account-my-requests = My requests"),
+                    f"{self._client.notification_site_url}/me/requests",
+                    key="my-requests",
+                ),
                 key="claim-actions",
                 overflow=ui.semantic.ControlOverflow.WRAP,
             ),
@@ -212,24 +210,9 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
 
 
 def _claim_line(claim: AliasClaim) -> Text:
-    """Mark the claim's outcome, then name it and say when it was filed."""
     name = claim.alias_name
     filed = timestamp_text(claim.created_at.to_stdlib(), style="R")
-    match claim.status:
-        case ClaimStatus.PENDING:
-            status = tr(t"account-claim-pending = Awaiting review")
-        case ClaimStatus.REJECTED:
-            status = tr(t"account-claim-rejected = Not approved")
-        case ClaimStatus.APPROVED:
-            approved = len(claim.approved_credit_ids)
-            count = len(claim.selected_credits)
-            status = (
-                tr(t"account-claim-approved = Approved")
-                if approved >= count
-                else tr(t"account-claim-approved-some = Approved {approved} of {count} credits")
-            )
-    line = md_tr(t"account-claim-line = **{name}** · {status} · filed {filed}")
-    return Text(_CLAIM_TONES[claim.status].status_marker) + line
+    return md_tr(t"account-pending-claim-line = **{name}** · Awaiting review · filed {filed}")
 
 
 def _more(page: Page[Any]) -> ui.LayoutNode[ComponentsV2Target, AppRequest] | None:
@@ -269,6 +252,8 @@ def _in_review_row(submission: SubmissionSummary) -> Text:
         if submission.kind == "new_build"
         else tr(t"account-builds-edit = Edit")
     )
+    if submission.status is SubmissionStatus.CHANGES_REQUESTED:
+        kind = tr(t"account-builds-changes-requested = Changes requested")
     return catalogue_row(title, md_tr(t"account-builds-submitted = {kind} · submitted {submitted}"))
 
 

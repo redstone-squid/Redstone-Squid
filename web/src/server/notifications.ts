@@ -13,6 +13,7 @@ import {
 import { notificationsRoute, openNotificationRoute } from "@/navigation/notifications";
 import { load } from "./api";
 import { cursorLinks } from "./pagination";
+import { PostedForm } from "./posted-form";
 import { requireSession, returnPath, writeHeaders } from "./session";
 
 /**
@@ -31,12 +32,12 @@ export async function loadInbox(context: Context) {
   // A failed write renders the inbox again with the reason, under the API's status.
   let failure: { message: string; status: number } | null = null;
   if (context.request.method === "POST") {
-    const form = await context.request.formData();
+    const form = await PostedForm.read(context.request);
     const inPlace = context.request.headers.get("Accept") === "application/json";
     try {
       await write(context, form);
       if (inPlace) return new Response(null, { status: 204 });
-      const back = form.get("return");
+      const back = form.data.get("return");
       return context.redirect(back === null ? navigation.update({}) : returnPath(back), 303);
     } catch (caught) {
       const error = ApiError.from(caught);
@@ -73,37 +74,32 @@ export async function loadInbox(context: Context) {
   };
 }
 
-async function write(context: Context, form: FormData): Promise<void> {
+async function write(context: Context, form: PostedForm): Promise<void> {
   const client = context.locals.api;
   const headers = writeHeaders(context);
   if (headers === undefined) throw new ApiError(401);
-  const id = (name: string) => {
-    const value = Number(form.get(name));
-    if (!Number.isSafeInteger(value) || value <= 0) throw new ApiError(400);
-    return value;
-  };
-  switch (form.get("intent")) {
+  switch (form.text("intent")) {
     case "read": {
       await load(
-        notificationInboxMarkRead({ client, headers, path: { notification_id: id("id") } }),
+        notificationInboxMarkRead({ client, headers, path: { notification_id: form.id("id") } }),
       );
       return;
     }
     case "unread": {
       await load(
-        notificationInboxMarkUnread({ client, headers, path: { notification_id: id("id") } }),
+        notificationInboxMarkUnread({ client, headers, path: { notification_id: form.id("id") } }),
       );
       return;
     }
     case "dismiss": {
       await load(
-        notificationInboxDismiss({ client, headers, path: { notification_id: id("id") } }),
+        notificationInboxDismiss({ client, headers, path: { notification_id: form.id("id") } }),
       );
       return;
     }
     case "read-all": {
       // Leave anything that arrived after the visitor's page loaded unread.
-      const through = (form.get("through_id") ?? "") === "" ? undefined : id("through_id");
+      const through = form.text("through_id") === "" ? undefined : form.id("through_id");
       await load(notificationInboxMarkAllRead({ client, headers, query: { through_id: through } }));
       return;
     }

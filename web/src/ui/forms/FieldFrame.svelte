@@ -28,6 +28,7 @@
   let {
     label,
     detail,
+    requiredLabel,
     hint,
     help,
     error,
@@ -49,7 +50,9 @@
   const besideWidths = { full: "flex-1", md: "w-field-md", sm: "w-field-sm", xs: "w-field-xs" };
 </script>
 
-{#snippet caption()}{label}{#if detail !== undefined}
+{#snippet caption()}{label}{#if requiredLabel}<span aria-hidden="true" class="ms-1 text-danger"
+      >*</span
+    ><span class="sr-only"> {requiredLabel}</span>{/if}{#if detail !== undefined}
     <span class="ms-1 font-normal text-fg-muted">({detail})</span>{/if}{/snippet}
 <div class={cn("grid min-w-0 content-start gap-1.5 text-sm", className)}>
   <!-- The "?" sits outside the label, so its name never joins the control's. -->

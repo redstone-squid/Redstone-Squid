@@ -499,7 +499,7 @@ class Build(Base, kw_only=True):
         elif isinstance(self, Extender):
             for name in EXTENDER_TIMINGS:
                 if (ticks := getattr(self, name)) is not None:
-                    yield TIMING_FIELDS[name], ticks, False
+                    yield TIMING_FIELDS[name], ticks, getattr(self, f"{name}_approximate")
 
     @property
     def catalogue_name(self) -> CatalogueName:
@@ -604,7 +604,7 @@ class Build(Base, kw_only=True):
         if spec.completion_time != current.completion_time:
             # Saving falls back to the submission time when nothing gives a date.
             known = CompletionDate.parse(spec.completion_time)
-            self.completion_at = known.start() if known is not None else None
+            self.completion_at = known.latest() if known is not None else None
         for name in _DIRECT_SPEC_FIELDS:
             if getattr(spec, name) != getattr(current, name):
                 setattr(self, name, getattr(spec, name))
@@ -661,6 +661,19 @@ class Build(Base, kw_only=True):
         copied.release_catalogue = self.release_catalogue
         copied.compatibility_evidence = self.compatibility_evidence
         copied.effective_version_names = self.effective_version_names
+        return copied
+
+    def recategorized(self, category: BuildCategory) -> Build:
+        """Create an unsaved copy in another category, keeping the facts both categories share."""
+        original = self.copy_for_edit()
+        shared = {item.name for item in fields(Build) if item.init and item.compare} - {"category"}
+        copied = BUILD_CLASS_BY_CATEGORY[category](**{name: getattr(original, name) for name in shared})
+        copied.credited_creator_account_ids = self.credited_creator_account_ids
+        copied.compatibility_attestation = self.compatibility_attestation
+        copied.release_catalogue = self.release_catalogue
+        copied.compatibility_evidence = self.compatibility_evidence
+        copied.effective_version_names = self.effective_version_names
+        copied.apply_spec(self.spec().with_category(category))
         return copied
 
     def diff[T: Any](self, other: Build, *, allow_different_id: bool = False) -> list[tuple[str, T, T]]:
@@ -895,6 +908,12 @@ class Extender(Build, kw_only=True):
     retraction_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
     extension_reset_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
     retraction_reset_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    extension_time_approximate: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    retraction_time_approximate: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    extension_reset_time_approximate: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    retraction_reset_time_approximate: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
 
     @override
     def _details_spec(self) -> ExtenderSpec:
@@ -906,6 +925,10 @@ class Extender(Build, kw_only=True):
             retraction_time=self.retraction_time,
             extension_reset_time=self.extension_reset_time,
             retraction_reset_time=self.retraction_reset_time,
+            extension_time_approximate=self.extension_time_approximate,
+            retraction_time_approximate=self.retraction_time_approximate,
+            extension_reset_time_approximate=self.extension_reset_time_approximate,
+            retraction_reset_time_approximate=self.retraction_reset_time_approximate,
         )
 
     @override
@@ -918,6 +941,10 @@ class Extender(Build, kw_only=True):
         self.retraction_time = details.retraction_time
         self.extension_reset_time = details.extension_reset_time
         self.retraction_reset_time = details.retraction_reset_time
+        self.extension_time_approximate = details.extension_time_approximate
+        self.retraction_time_approximate = details.retraction_time_approximate
+        self.extension_reset_time_approximate = details.extension_reset_time_approximate
+        self.retraction_reset_time_approximate = details.retraction_reset_time_approximate
 
 
 class Utility(Build, kw_only=True):
@@ -1122,6 +1149,9 @@ class BuildVersionReport(Base, kw_only=True):
         server_default=VersionResultStatus.CONFIRMED.value,
     )
     """Only confirmed reports decide which releases the build works in."""
+    settlement_id: Mapped[uuid.UUID | None] = mapped_column(UUID, default=None)
+    settled_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
+    settlement: Mapped[str | None] = mapped_column(Text, default=None)
     reviewer_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
     )

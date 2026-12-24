@@ -266,8 +266,8 @@ def test_manifest_wire_contract_changes_with_its_revision() -> None:
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
 
     assert (CURRENT_SUBMISSION_SCHEMA_REVISION, hashlib.sha256(canonical).hexdigest()) == (
-        25,
-        "c5b5d572b6989d91e053ec9f4488408a7bf0f719857f715b069194321455dc0c",
+        26,
+        "279dbe3dca6485684d3ca16905942660609354e7f47adabd4ac1331339c1565e",
     )
 
 
@@ -387,6 +387,7 @@ async def test_submission_routes_map_forms_and_owned_draft_operations() -> None:
     assert list_response.status_code == 200
     assert list_response.json() == {
         "limit": 10,
+        "total": 1,
         "can_create": True,
         "drafts": [
             {

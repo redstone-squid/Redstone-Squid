@@ -3,7 +3,6 @@
 from collections.abc import Callable
 from functools import partial
 from typing import Any, Self, override
-from uuid import UUID
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
@@ -19,6 +18,7 @@ from squid.core.concurrency import task_group
 from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.submissions.application import StoredDraft
+from squid.core.submissions.application.inference_runs import RunListing
 from squid.core.submissions.domain import (
     DraftStatus,
 )
@@ -42,7 +42,7 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
         *,
         inbox: bool,
         drafts: tuple[PageListing[StoredDraft], Page[StoredDraft]],
-        runs: tuple[PageListing[UUID], Page[UUID]],
+        runs: tuple[PageListing[RunListing], Page[RunListing]],
     ) -> None:
         """Each list is its listing and its first page. Only lists with items get a tab."""
         self.account_id = account_id
@@ -56,8 +56,11 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
             pagination=pagination,
             initial=page_batch(first_drafts),
         )
-        self.runs = widgets.BrowseSession[UUID](
-            PageSource(run_listing), identity=str, pagination=pagination, initial=page_batch(first_runs)
+        self.runs = widgets.BrowseSession[RunListing](
+            PageSource(run_listing),
+            identity=lambda run: str(run.id),
+            pagination=pagination,
+            initial=page_batch(first_runs),
         )
         tabs = (
             bool(first_drafts.items)
@@ -89,7 +92,7 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
         async def draft_page(selector: PageSelector, size: int) -> Page[StoredDraft]:
             return await list_drafts(selector=selector, page_size=size)
 
-        async def run_page(selector: PageSelector, size: int) -> Page[UUID]:
+        async def run_page(selector: PageSelector, size: int) -> Page[RunListing]:
             return await inference.list_active(inbox=inbox, selector=selector, page_size=size)
 
         async with task_group() as tasks:
@@ -150,19 +153,25 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
             ),
         ).unbreakable()
 
-    def _candidate(self, run_id: UUID) -> ScreenNode[RedstoneSquid]:
+    def _candidate(self, run: RunListing) -> ScreenNode[RedstoneSquid]:
+        if self.inbox:
+            title = md_tr(t"build-drafts-uncategorized = **Build-log post with a build that needs a build kind**")
+        elif run.completed:
+            title = md_tr(t"build-drafts-detected = **Builds found in your build-log posts**")
+        else:
+            title = md_tr(t"build-drafts-unread = **Build-log post that couldn't be read yet**")
         return ui.cluster(
-            ui.paragraph(
-                md_tr(t"build-drafts-uncategorized = **Build-log post with a build that needs a build kind**")
-                if self.inbox
-                else md_tr(t"build-drafts-detected = **Builds found in your build-log posts**")
-            ),
+            ui.paragraph(title),
             ui.action_row(
                 ui.routed_action(
                     tr(t"build-drafts-review = Review"),
-                    reopen_inference.custom_id(run_id=run_id),
-                    key=f"review-inference-{run_id}",
-                )
+                    reopen_inference.custom_id(run_id=run.id),
+                    key=f"review-inference-{run.id}",
+                ),
+                run.source_url is not None
+                and ui.link(
+                    tr(t"build-source-link = Original Discord message"), run.source_url, key=f"original-{run.id}"
+                ),
             ),
         ).unbreakable()
 

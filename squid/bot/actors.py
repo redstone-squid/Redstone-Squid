@@ -15,7 +15,7 @@ from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.errors import AuthorizationError, InvalidStateError
-from squid_ui.ext.discord import Request
+from squid_ui.ext.discord import Deferral, Request
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
@@ -71,6 +71,11 @@ def user_install_only(interaction: discord.Interaction[Any] | None) -> bool:
     if interaction.guild_id is not None:
         return not interaction.is_guild_integration()
     return interaction.context.private_channel or interaction.is_user_integration()
+
+
+def installation_audience(request: Request[Any, Any]) -> Deferral:
+    """Answer publicly where the server added the bot, and privately where only the user did."""
+    return "private" if user_install_only(request.interaction) else "public"
 
 
 def invocation_context() -> ActingContext:

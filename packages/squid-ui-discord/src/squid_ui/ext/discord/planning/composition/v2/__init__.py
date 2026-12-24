@@ -62,6 +62,7 @@ from squid_ui.planning.realizations import (
     TextSequenceRealization,
 )
 from squid_ui.planning.resources import ResourceCost
+from squid_ui.planning.separable_regions import regions_are_separable
 from squid_ui.target_types import Axis
 
 
@@ -125,7 +126,10 @@ class V2CompositionRules[RenderTargetT]:
             return (len(rendered), int(bool(rendered)))
         return None
 
-    def separates_regions(self, container: Realization) -> bool:
+    def separates_regions(self, root: CandidateComposition[RenderTargetT, Realization]) -> bool:
+        return regions_are_separable(root)
+
+    def adds_regions(self, container: Realization) -> bool:
         # A subclass can evaluate its parts together. Other containers pack or count their children.
         return type(self) is V2CompositionRules and type(container) in (
             FlowRealization,

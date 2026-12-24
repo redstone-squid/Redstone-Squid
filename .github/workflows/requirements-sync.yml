@@ -42,8 +42,8 @@ jobs:
       with:
         version: "0.13.7"
         python-version: "3.15"
-        enable-cache: true
-        cache-dependency-glob: "uv.lock"
+        # This job installs nothing, so a cache from it would only hide the ones worth saving.
+        enable-cache: false
 
     - name: Regenerate exported requirements
       run: |

@@ -145,6 +145,7 @@ from squid.core.records.application.doors.queries import DoorRecordQueryService
 from squid.core.records.application.preview import CandidateCache
 from squid.core.records.application.queries import RecordListingCache
 from squid.core.reports.application import CatalogueReports
+from squid.core.review_queues import ReviewHistory
 from squid.core.schematics.application import SchematicJobService, SchematicRenderJobService, SchematicService
 from squid.core.search.application import SearchEmbeddingService, SearchService
 from squid.core.search.application.projection import refresh_search_index
@@ -882,6 +883,7 @@ def create_api_applications(
             ),
             account_exports=AccountExports(services.snapshots, actor=context.effective),
             impersonation=services.impersonation,
+            review_history=ReviewHistory(services.uow_factory, services.permissions, context.effective),
             viewer_queries=services.viewer_queries,
             record_previews=services.records.previews,
             submission_reviews=services.submission_reviews,
@@ -1054,10 +1056,9 @@ def create_worker_runtime(config: RuntimeConfig, db: DatabaseEngine | None = Non
         services = infra.open(context)
         submissions = services.submissions
 
-        async def purge_mutation_outcomes() -> int:
-            removed = await services.idempotency.purge_expired()
+        async def purge_edit_outcomes() -> int:
             async with services.uow_factory() as uow:
-                await uow.edits.purge_expired(now=Instant.now())
+                removed = await uow.edits.purge_expired(now=Instant.now())
                 await uow.commit()
             return removed
 
@@ -1082,7 +1083,8 @@ def create_worker_runtime(config: RuntimeConfig, db: DatabaseEngine | None = Non
             embeddings=services.build_embeddings,
             search_embeddings=services.search_embeddings,
             refresh_search_index=partial(refresh_search_index, services.uow_factory, actor=context.effective),
-            purge_idempotency=purge_mutation_outcomes,
+            purge_idempotency=services.idempotency.purge_expired,
+            purge_edit_outcomes=purge_edit_outcomes,
             purge_work_activity=partial(purge_work_activity, services.uow_factory, actor=context.effective),
             purge_web_sessions=partial(purge_web_sessions, services.uow_factory, actor=context.effective),
             submission_drafts=submissions.drafts,

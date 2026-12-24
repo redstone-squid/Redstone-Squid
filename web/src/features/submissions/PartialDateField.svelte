@@ -7,11 +7,6 @@
   import TextField from "@/ui/forms/TextField.svelte";
   import type { FieldValue } from "./draft-form";
 
-  /**
-   * A date known to the year, the month or the day, saved as `2019`, `2019-03` or
-   * `2019-03-14`. Parts that don't make a date yet go to `onedit` as they are, such as
-   * `-03` for a month alone, so the form can say what is wrong.
-   */
   type Props = {
     label: string;
     detail?: string;
@@ -22,24 +17,25 @@
   };
   let { label, detail, error, disabled = false, value, onedit }: Props = $props();
 
-  const split = (saved: FieldValue) => {
-    const [year = "", month = "", day = ""] = typeof saved === "string" ? saved.split("-") : [];
-    return { year, month, day: day.replace(/^0/, "") };
-  };
-  let parts = $state(untrack(() => split(value)));
-  const text = $derived.by(() => {
-    const { year, month, day } = parts;
-    if (day !== "") return `${year}-${month}-${day.padStart(2, "0")}`;
-    return month === "" ? year : `${year}-${month}`;
-  });
-  // Follow a date saved elsewhere, but leave parts the reader is still filling in.
+  const saved = $derived(typeof value === "string" ? value : "");
+  const precisionOf = (text: string) =>
+    text.length === 4 ? "year" : text.length === 7 ? "month" : "day";
+  let precision = $state(untrack(() => precisionOf(saved)));
+  let text = $state(untrack(() => saved));
   $effect(() => {
-    const saved = typeof value === "string" ? value : "";
+    const next = saved;
     untrack(() => {
-      if (error === undefined && saved !== text) parts = split(saved);
+      if (error === undefined && text !== next) {
+        text = next;
+        precision = precisionOf(next);
+      }
     });
   });
-
+  const choices = [
+    { value: "day", label: m.draftDateDay() },
+    { value: "month", label: m.draftDateMonth() },
+    { value: "year", label: m.draftDateYear() },
+  ];
   const months = [
     { value: "", label: "—" },
     ...Array.from({ length: 12 }, (_, index) => ({
@@ -47,52 +43,71 @@
       label: m.draftDateMonthName({ date: new Date(2000, index, 15) }),
     })),
   ];
-
-  function change(part: Partial<typeof parts>, when: "idle" | "now"): void {
-    parts = { ...parts, ...part };
-    onedit(text === "" ? null : text, when);
+  function change(next: string, when: "now" | "idle" = "now") {
+    text = next;
+    onedit(next === "" ? null : next, when);
   }
-
-  function pickToday(): void {
+  function today() {
     const now = new Date();
+    precision = "day";
     change(
-      {
-        year: String(now.getFullYear()),
-        month: String(now.getMonth() + 1).padStart(2, "0"),
-        day: String(now.getDate()),
-      },
-      "now",
+      [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, "0"),
+        String(now.getDate()).padStart(2, "0"),
+      ].join("-"),
     );
   }
 </script>
 
-<FieldGroup {label} {detail} {error} layout="row">
-  <TextField
-    label={m.draftDateYear()}
-    width="xs"
-    inputmode="numeric"
-    maxlength={4}
-    {disabled}
-    value={parts.year}
-    oninput={(event) => change({ year: event.currentTarget.value.trim() }, "idle")}
-  />
+<FieldGroup {label} {detail} {error} layout="row" compound>
   <SelectField
-    label={m.draftDateMonth()}
-    options={months}
+    label={m.draftDatePrecision()}
+    labelVisibility="hidden"
+    options={choices}
     {disabled}
-    value={parts.month}
-    onchange={(event) => change({ month: event.currentTarget.value }, "now")}
+    value={precision}
+    onchange={(event) => {
+      precision = event.currentTarget.value;
+      if (precision === "year") change(text.slice(0, 4));
+      if (precision === "month") change(text.slice(0, 7));
+    }}
   />
-  <TextField
-    label={m.draftDateDay()}
-    width="xs"
-    inputmode="numeric"
-    maxlength={2}
-    {disabled}
-    value={parts.day}
-    oninput={(event) => change({ day: event.currentTarget.value.trim() }, "idle")}
-  />
-  {#if text === "" && !disabled}
-    <Button size="sm" variant="quiet" onclick={pickToday}>{m.draftDateToday()}</Button>
+  {#if precision === "day"}
+    <TextField
+      type="date"
+      {label}
+      labelVisibility="hidden"
+      {disabled}
+      value={text.length === 10 ? text : ""}
+      onchange={(event) => change(event.currentTarget.value)}
+    />
+    {#if !disabled && text.length !== 10}
+      <Button size="sm" variant="quiet" onclick={today}>{m.draftDateToday()}</Button>
+    {/if}
+  {:else}
+    <TextField
+      label={m.draftDateYear()}
+      labelVisibility="hidden"
+      width="xs"
+      inputmode="numeric"
+      maxlength={4}
+      {disabled}
+      placeholder={m.draftDateYear()}
+      value={text.split("-")[0] ?? ""}
+      oninput={(event) =>
+        change(String(event.currentTarget.value).trim() + text.replace(/^[^-]*/, ""), "idle")}
+    />
+    {#if precision === "month"}
+      <SelectField
+        label={m.draftDateMonth()}
+        labelVisibility="hidden"
+        options={months}
+        value={text.split("-")[1] ?? ""}
+        {disabled}
+        onchange={(event) =>
+          change([text.split("-")[0], event.currentTarget.value].join("-").replace(/-$/, ""))}
+      />
+    {/if}
   {/if}
 </FieldGroup>

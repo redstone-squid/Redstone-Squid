@@ -110,19 +110,7 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         pages: list[CertifiedPage[OutputT]] = []
         selected: dict[OccurrenceId, int] | None = None
         if self.context.certificate_scope is CertificateScope.VIEW:
-            # Certify only the view the reader will see, chosen as presentation will choose it.
-            reveals = PendingReveals.resolve(
-                family.root.offer.occurrence.graph, self.context.presentation, family.regions, self.context.work.consume
-            ).pages
-            coordinator = CursorCoordinator(self.context.presentation, self.context.positions)
-            selected = {
-                identity: coordinator.grant(
-                    MaterializedCursorRequest(region.cursor_key, len(region.pages), owner=region.owner),
-                    page=self.context.page_overrides.get(identity),
-                    reveal=reveals.get(identity),
-                ).page
-                for identity, region in family.regions.items()
-            }
+            selected = self.shown_pages(family)
         layout = FamilyLayout(family, self.context, selected) if family.regions or self.context.inspect_layout else None
         snapshot = layout.snapshot if layout is not None and self.context.inspect_layout else None
         for coordinates, visible in family.combinations(self.context, selected):
@@ -160,6 +148,21 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
             self.certified_combinations += 1
         return FamilyCertificate(peaks, page_violations, tuple(pages))
 
+    def shown_pages(self, family: PageFamily[RenderTargetT, PayloadT]) -> dict[OccurrenceId, int]:
+        """Return the page of each region that the reader will see, chosen as presentation will choose it."""
+        reveals = PendingReveals.resolve(
+            family.root.offer.occurrence.graph, self.context.presentation, family.regions, self.context.work.consume
+        ).pages
+        coordinator = CursorCoordinator(self.context.presentation, self.context.positions)
+        return {
+            identity: coordinator.grant(
+                MaterializedCursorRequest(region.cursor_key, len(region.pages), owner=region.owner),
+                page=self.context.page_overrides.get(identity),
+                reveal=reveals.get(identity),
+            ).page
+            for identity, region in family.regions.items()
+        }
+
     def page_fits(
         self,
         family: PageFamily[RenderTargetT, PayloadT],
@@ -173,7 +176,9 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         admitted = self._admit_page(visible, regions)
         return (
             not isinstance(admitted, FamilyRejection)
-            and not (allocation_checks(visible, admitted.evaluation, family, regions, self.policies, self.context)[0])
+            and not allocation_checks(
+                visible, admitted.evaluation, family, regions, self.policies, self.context
+            ).violations
         )
 
     def _admit_page(
@@ -215,13 +220,13 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         # additionally need their local allocations checked before construction.
         if not regions and not admitted.has_budgets:
             return _MeasuredPage(construct_composition(admitted, self.rules, self.context), {}, {})
-        failures, costs, shortfalls = allocation_checks(
-            visible, admitted.evaluation, family, regions, self.policies, self.context
+        checks = allocation_checks(visible, admitted.evaluation, family, regions, self.policies, self.context)
+        if checks.violations:
+            self.context.work.consume(len(checks.violations))
+            return FamilyRejection(checks.violations)
+        return _MeasuredPage(
+            construct_composition(admitted, self.rules, self.context), checks.costs, checks.break_shortfalls
         )
-        if failures:
-            self.context.work.consume(len(failures))
-            return FamilyRejection(failures)
-        return _MeasuredPage(construct_composition(admitted, self.rules, self.context), costs, shortfalls)
 
     def _certify_separate(
         self,

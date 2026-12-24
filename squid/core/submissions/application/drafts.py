@@ -409,14 +409,18 @@ class SubmissionDraftService:
         Saving one with the ID of a saved draft returns that draft, and saving an edit draft
         returns the owner's edit draft of the same build if they have one.
         """
-        owner = draft.snapshot.owner_account_id
-        limit = self._inferred_capacity if draft.inferred else await self._capacity.limit_for(owner)
         async with self._uow_factory() as uow:
-            if draft_actor_id(self._actor) != owner:
-                await self._require_staff(uow, self._actor)
-            result = await uow.submission_drafts.create(draft, capacity=limit)
+            result = await self.create_in(uow, draft)
             await uow.commit()
             return result
+
+    async def create_in(self, uow: DraftUnitOfWork, draft: StoredDraft) -> StoredDraft:
+        """Save a draft as `create` does, within the caller's transaction."""
+        owner = draft.snapshot.owner_account_id
+        limit = self._inferred_capacity if draft.inferred else await self._capacity.limit_for(owner)
+        if draft_actor_id(self._actor) != owner:
+            await self._require_staff(uow, self._actor)
+        return await uow.submission_drafts.create(draft, capacity=limit)
 
     async def capacity(self) -> tuple[int, bool]:
         account_id = self._actor.require_account_id()
@@ -443,6 +447,14 @@ class SubmissionDraftService:
             await self._require_staff(uow, actor)
             now = self._now()
             return await uow.submission_drafts.list_attention(selector=selector, page_size=page_size, now=now)
+
+    async def get_owned(self, draft_id: UUID) -> StoredDraft:
+        """Return one unexpired draft under strict owner authority."""
+        account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            draft = await self.get_accessible_in(uow, draft_id, self._actor)
+        self._require_owner(draft, account_id)
+        return draft
 
     async def get_accessible(
         self, draft_id: UUID, *, access: DraftAccess = DraftAccess.COLLABORATORS_OR_STAFF
@@ -621,7 +633,8 @@ class SubmissionDraftService:
         """Move a draft to another category, keeping the answers both categories ask for.
 
         The rest are deleted; `FormManifest.carried_answers` tells which beforehand. Moving a draft
-        to the category it already has changes nothing, so a retry is safe.
+        to the category it already has changes nothing, so a retry is safe. Edit drafts move with
+        `BuildDraftEditor.change_category`, which also knows the saved build.
         """
         async with self._uow_factory() as uow:
             current = await self.get_accessible_in(uow, draft_id, self._actor)

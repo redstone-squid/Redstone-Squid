@@ -61,6 +61,7 @@ class NotificationKind(StrEnum):
     BUILD_DENIED = "build_denied"
     SEARCH_MATCH = "search_match"
     CREATOR_BUILD_CONFIRMED = "creator_build_confirmed"
+    CLAIM_RESOLVED = "claim_resolved"
     DRAFT_SHARED = "draft_shared"
     RECORD_GAINED = "record_gained"
     RECORD_RETIRED = "record_retired"
@@ -107,6 +108,7 @@ class NotificationSource:
             NotificationKind.BUILD_DENIED: "owner",
             NotificationKind.CREATOR_BUILD_CONFIRMED: "creator",
             NotificationKind.SEARCH_MATCH: "search",
+            NotificationKind.CLAIM_RESOLVED: "claim",
             NotificationKind.DRAFT_SHARED: "draft-editor",
             NotificationKind.RECORD_RETIRED: "record-retired",
             NotificationKind.CASE_UPDATE: "case",
@@ -210,7 +212,16 @@ class _StoredRecord(BaseModel):
     version_id: int | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class NotifiedClaim:
+    id: int
+    name: str
+    approved: int
+    total: int
+
+
 class _StoredPayload(BaseModel):
+    claim: NotifiedClaim | None = None
     submission_id: UUID | None = None
     model_config = ConfigDict(extra="ignore", strict=False)
     build_id: PositiveInt | None = Field(default=None, strict=True)
@@ -227,7 +238,6 @@ class _StoredPayload(BaseModel):
 class NotificationMessage:
     """What one stored notification says, parsed from its persisted payload.
 
-    `DRAFT_SHARED` names a draft; every other kind except `RECORD_RETIRED` names a build.
     Record kinds list at least one record. A gain leaves out records implied by a broader one
     gained with them; see `headline_titles`. `account_ids` lists the followed creators of a
     `CREATOR_BUILD_CONFIRMED` build. Case kinds carry their entry, and an outcome carries the
@@ -239,6 +249,7 @@ class NotificationMessage:
     records: tuple[NotifiedRecord, ...] = ()
     account_ids: tuple[UUID, ...] = ()
     draft: NotifiedDraft | None = None
+    claim: NotifiedClaim | None = None
     entry: NotifiedEntry | None = None
 
     submission_id: UUID | None = None
@@ -254,11 +265,16 @@ class NotificationMessage:
             msg = "A stored notification payload is malformed."
             raise DataIntegrityError(msg, context={"kind": kind.value}) from error
         names_draft = kind is NotificationKind.DRAFT_SHARED
-        names_build = kind not in {NotificationKind.RECORD_RETIRED, NotificationKind.DRAFT_SHARED}
+        names_build = kind not in {
+            NotificationKind.RECORD_RETIRED,
+            NotificationKind.DRAFT_SHARED,
+            NotificationKind.CLAIM_RESOLVED,
+        }
         lists_records = kind in {NotificationKind.RECORD_GAINED, NotificationKind.RECORD_RETIRED}
         if (
             names_build != (stored.build_id is not None)
             or (stored.build_snapshot is not None and stored.build_snapshot.id != stored.build_id)
+            or (kind is NotificationKind.CLAIM_RESOLVED) != (stored.claim is not None)
             or names_draft != (stored.draft_id is not None)
             or lists_records != bool(stored.records)
             or any(record.catalogue_name is None and record.title is None for record in stored.records)
@@ -288,6 +304,7 @@ class NotificationMessage:
         return cls(
             kind,
             build=build,
+            claim=stored.claim,
             draft=None if stored.draft_id is None else NotifiedDraft(stored.draft_id, stored.draft_title),
             records=records,
             account_ids=tuple(stored.account_ids),
@@ -298,6 +315,8 @@ class NotificationMessage:
     @property
     def href(self) -> str | None:
         """The site path this message leads to: its draft, its build, or its only record."""
+        if self.claim is not None:
+            return f"/me/requests?tab=claims&claim={self.claim.id}"
         if self.draft is not None:
             return f"/drafts/{self.draft.id}"
         if self.submission_id is not None:

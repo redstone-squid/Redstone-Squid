@@ -92,6 +92,9 @@ class ReconciliationHarness:
         self.waiting_for_ready = anyio.Event()
         self.cog = ReconciliationCog(cast(RedstoneSquid, self))
 
+    def is_connected(self) -> bool:
+        return True
+
     async def wait_until_ready(self) -> None:
         self.waiting_for_ready.set()
         await self.ready.wait()

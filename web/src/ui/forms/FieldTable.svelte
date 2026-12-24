@@ -1,4 +1,6 @@
 <script lang="ts">
+  import FieldHelp from "./FieldHelp.svelte";
+  import type { FieldHelp as Help } from "./field";
   import type { Snippet } from "svelte";
 
   /**
@@ -13,7 +15,7 @@
   type Props = {
     label: string;
     columns: { id: string; label: string }[];
-    rows: { id: string; label: string; cells: string[] }[];
+    rows: { id: string; label: string; help?: Help; cells: string[] }[];
     cell: Snippet<[row: string, column: string]>;
   };
   let { label, columns, rows, cell }: Props = $props();
@@ -36,7 +38,7 @@
       {#each rows as row (row.id)}
         <tr class="@max-md:grid @max-md:gap-2">
           <th scope="row" class="py-1 text-start align-middle text-sm font-semibold text-fg"
-            >{row.label}</th
+            >{row.label} <FieldHelp help={row.help} /></th
           >
           {#each columns as column (column.id)}
             <td

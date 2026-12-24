@@ -1,6 +1,14 @@
 <script lang="ts" module>
+  /** The names of a draft's files, without removed ones. */
+  export type AttachmentSelection = {
+    media: string[];
+    schematics: string[];
+    /** The server lacks a change shown here: an upload in flight or failed, or a removal that can be undone. */
+    unsent: boolean;
+    /** A change is unsent, or a file is still processing or unreadable. */
+    unsettled: boolean;
+  };
   /** A schematic measurement as the form would show it. */
-  export type AttachmentSelection = { media: string[]; schematics: string[]; unsettled: boolean };
   export type Suggestion = { label: string; value: string };
 </script>
 
@@ -37,16 +45,19 @@
   /**
    * A draft's schematic and its images and videos, dropped in one place and told apart by
    * type. Files upload as soon as they are chosen, and the list refreshes while the server
-   * processes them; until the server has a thumbnail, an image shows the chosen file. Removing waits a few seconds so it
-   * can be undone. Once a schematic added here is read, its measurements go to `onmeasured`.
-   * Those that `describe` still finds missing or different are offered, to use with `onapply`. Each upload first calls `save`, which an
-   * unsaved draft needs to exist before it can hold files. `onfiles` is called when the
-   * draft gains or loses a schematic, or an image or video is ready.
+   * processes them; until the server has a thumbnail, an image shows the chosen file. Removing
+   * waits a few seconds so it can be undone. Once a schematic added here is read, its
+   * measurements go to `onmeasured`. Those that `describe` still finds missing or different are
+   * offered, to use with `onapply`. Each upload first calls `save`, which an unsaved draft needs
+   * to exist before it can hold files. `onfiles` is called when the draft gains or loses a
+   * schematic, or an image or video is ready.
    */
   type Props = {
     baseUrl: string;
     draftId: string;
     save?: () => Promise<void>;
+    published?: MediaItem[];
+    onpublished?: (id: string) => void;
     editable?: boolean;
     schematics: DraftSchematicResponse[];
     media: DraftMediaListResponse;
@@ -59,6 +70,8 @@
     baseUrl,
     draftId,
     save,
+    published = [],
+    onpublished,
     editable = true,
     schematics: initialSchematics,
     media: initialMedia,
@@ -117,6 +130,14 @@
               error: item.error,
               removable: item.status === "failed",
               thumb: localThumb(id),
+              preview: schematic
+                ? undefined
+                : {
+                    kind: item.file.type.startsWith("video/")
+                      ? ("video" as const)
+                      : ("image" as const),
+                    src: previews.get(id),
+                  },
             },
           ]
         : [],
@@ -145,10 +166,12 @@
       })),
     ...pendingFor(true),
   ]);
+  const source = (url: string) => (baseUrl === "" ? url : new URL(url, baseUrl).href);
   const mediaItems = $derived<MediaItem[]>([
     ...media.media
       .filter((item) => item.status !== "discarded")
       .map((item, index) => {
+        const output = item.artifacts.find((a) => a.role === "output");
         const preview =
           item.artifacts.find((a) => a.role === "video_thumbnail") ??
           item.artifacts.find((a) => a.role === "output" && a.content_type.startsWith("image/"));
@@ -160,9 +183,10 @@
               ? m.draftVideoName({ n: index + 1 })
               : m.draftImageName({ n: index + 1 })),
           status: live(MEDIA_STATUS[item.status], item.id),
+          preview: { kind: item.kind, src: output ? source(output.url) : previews.get(item.id) },
           thumb: preview
             ? {
-                src: baseUrl === "" ? preview.url : new URL(preview.url, baseUrl).href,
+                src: source(preview.url),
                 width: preview.width,
                 height: preview.height,
               }
@@ -178,16 +202,17 @@
       (item) => item.status === "uploading" || item.status === "processing",
     ),
   );
-  /** The files selected for this edit, with pending uploads and undoable removals settled before submit. */
+  /** The files the draft would be submitted with, and whether the server has caught up with them. */
   export function selection(): AttachmentSelection {
+    const unsent = removing.size > 0 || pendingFor(true).length > 0 || pendingFor(false).length > 0;
     return {
       media: mediaItems.filter((item) => item.status !== "removed").map((item) => item.name),
       schematics: schematicItems
         .filter((item) => item.status !== "removed")
         .map((item) => item.name),
+      unsent,
       unsettled:
-        removing.size > 0 ||
-        [...mediaItems, ...schematicItems].some((item) => item.status !== "ready"),
+        unsent || [...mediaItems, ...schematicItems].some((item) => item.status !== "ready"),
     };
   }
 
@@ -234,13 +259,13 @@
 
   let asked = 0;
   let answered = 0;
+  /** Reload the files. A poll can answer after a later reload, and must not undo what that showed. */
   async function refresh(): Promise<void> {
     const request = ++asked;
     const [nextSchematics, nextMedia] = await Promise.all([
       submissionSchematicList({ client: api.client, path }).then(unwrap),
       submissionMediaList({ client: api.client, path }).then(unwrap),
     ]);
-    // A slow poll must not bring back a file removed since it was sent.
     if (request < answered) return;
     answered = request;
     const before = settled();
@@ -314,11 +339,13 @@
             }),
           { idempotencyKey: id },
         );
-      local.set(id, { ...item, status: "processing" });
-      await refresh();
     } catch (caught) {
       local.set(id, { ...item, status: "failed", error: errorMessage(ApiError.from(caught)) });
+      return;
     }
+    local.set(id, { ...item, status: "processing" });
+    // The upload is safe on the server, and polling makes up for a failed reload.
+    await refresh().catch(() => undefined);
   }
 
   const SCHEMATIC_TYPES = ".litematic,.schem,.schematic,.nbt,.mcstructure";
@@ -328,29 +355,32 @@
   function choose(files: File[], rejected: File[]): void {
     const tooLarge = files.filter(
       (file) =>
-        !isSchematic(file) &&
         file.size >
-          (file.type.startsWith("video/")
+        (isSchematic(file)
+          ? media.limits.max_schematic_bytes
+          : file.type.startsWith("video/")
             ? media.limits.max_video_bytes
             : media.limits.max_image_bytes),
     );
     error =
       rejected.length + tooLarge.length > 0
         ? [...rejected, ...tooLarge].some(isSchematic)
-          ? m.draftSchematicRejected()
+          ? m.draftSchematicLimit({ size: megabytes(media.limits.max_schematic_bytes) })
           : m.draftMediaRejected()
         : "";
     for (const file of files) {
       if (tooLarge.includes(file)) continue;
       const id = crypto.randomUUID();
       const schematic = isSchematic(file);
-      if (file.type.startsWith("image/")) previews.set(id, URL.createObjectURL(file));
+      if (!schematic && typeof URL.createObjectURL === "function")
+        previews.set(id, URL.createObjectURL(file));
       local.set(id, { file, schematic, status: "queued" });
       void upload(id);
     }
   }
 
   function remove(id: string): void {
+    if (published.some((item) => item.id === id)) return onpublished?.(id);
     if (local.has(id) && !listed(id)) {
       local.delete(id);
       return;
@@ -394,6 +424,7 @@
   }
 
   function undo(id: string): void {
+    if (published.some((item) => item.id === id)) return onpublished?.(id);
     const removal = removing.get(id);
     // Too late: the file is already being removed.
     if (removal?.sent !== undefined) return;
@@ -443,16 +474,11 @@
   {#if error}<Notice tone="danger" role="alert">{error}</Notice>{/if}
   <MediaUploader
     label={m.draftFiles()}
-    limitsLabel={m.draftMediaLimits({
-      images: media.limits.max_images,
-      videos: media.limits.max_videos,
-      imageMegabytes: megabytes(media.limits.max_image_bytes),
-      videoMegabytes: megabytes(media.limits.max_video_bytes),
-      totalMegabytes: megabytes(media.limits.max_source_bytes),
-    })}
-    accept={`${SCHEMATIC_TYPES},image/*,video/*`}
+    gallery={{ close: m.draftClose() }}
+    hint={schematicItems.length === 0 ? m.draftPrefill() : undefined}
+    accept={`${SCHEMATIC_TYPES},image/png,image/apng,image/jpeg,image/gif,image/webp,video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-msvideo,video/mpeg`}
     disabled={!editable}
-    items={[...schematicItems, ...mediaItems]}
+    items={[...published, ...schematicItems, ...mediaItems]}
     {labels}
     onFiles={choose}
     onRetry={(id) => void upload(id)}

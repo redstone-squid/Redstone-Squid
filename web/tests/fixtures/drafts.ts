@@ -9,7 +9,7 @@ import type {
   RecordPreview,
   StoredDraftResponse,
 } from "@/generated/types.gen";
-import { doorManifest } from "@/workbench/submission-fixtures";
+import { doorManifest, doorOptions } from "@/workbench/submission-fixtures";
 
 /**
  * Submission drafts for the fixture API, kept per browser session so tests stay apart. Changes
@@ -18,6 +18,7 @@ import { doorManifest } from "@/workbench/submission-fixtures";
  */
 const drafts = new Map<string, Map<string, StoredDraftResponse>>();
 const manifest = doorManifest("en");
+const options: Record<string, FormOptionSetResponse["options"]> = doorOptions("en");
 const door = manifest.categories.find((category) => category.code === "door");
 const sections = [...manifest.common_sections, ...(door?.sections ?? [])];
 const fields = (door?.section_order ?? [])
@@ -110,13 +111,7 @@ export async function routeDrafts(
       source,
       category: url.searchParams.get("category") ?? "door",
       revision: 1,
-      options:
-        source === "measurements"
-          ? [{ value: "ticks", label: "Tick count", value_type: "numeric" }]
-          : [
-              { value: "java-1.21.4", label: "Java 1.21.4", value_type: null },
-              { value: "java-1.20.6", label: "Java 1.20.6", value_type: null },
-            ],
+      options: options[source] ?? [],
     } satisfies FormOptionSetResponse);
   if (!path.startsWith("/v1/submissions/drafts")) return undefined;
   if (session === null) return json({ status: 401, code: "UNAUTHORIZED", title: "Sign in" }, 401);
@@ -125,6 +120,7 @@ export async function routeDrafts(
 
   if (path === "/v1/submissions/drafts" && request.method === "GET")
     return json({
+      total: owned.size,
       limit: 10,
       can_create: owned.size < 10,
       drafts: owned.values().map(summary).toArray(),
@@ -191,6 +187,14 @@ export async function routeDrafts(
     owned.set(draft.id, next);
     return json({ draft: next, replayed: false });
   }
+  if (rest === "/duplicate") {
+    const answers = { ...draft.answers };
+    delete answers.completion_date;
+    delete answers.completion_evidence;
+    const copy = { ...draft, id: crypto.randomUUID(), revision: 1, answers };
+    owned.set(copy.id, copy);
+    return json(copy, 201);
+  }
   if (rest === "/category") {
     const { category } = (await request.json()) as DraftCategoryRequest;
     const form = manifest.categories.find((item) => item.code === category);
@@ -199,10 +203,19 @@ export async function routeDrafts(
         section.fields.map((field) => field.id),
       ),
     );
-    const answers = Object.fromEntries(
-      Object.entries(draft.answers).filter(([field]) => known.has(field)),
-    );
-    const next = { ...draft, category, answers, revision: draft.revision + 1 };
+    const source = draft.source_answers;
+    // An edit draft has every field of its form, so the ones the new category adds start empty.
+    const carry = (from: typeof draft.answers) => ({
+      ...(source == null ? {} : Object.fromEntries([...known].map((field) => [field, null]))),
+      ...Object.fromEntries(Object.entries(from).filter(([field]) => known.has(field))),
+    });
+    const next = {
+      ...draft,
+      category,
+      answers: carry(draft.answers),
+      ...(source == null ? {} : { source_answers: carry(source) }),
+      revision: draft.revision + 1,
+    };
     owned.set(draft.id, next);
     return json(next);
   }
@@ -213,6 +226,7 @@ export async function routeDrafts(
       limits: {
         max_image_bytes: 50_000_000,
         max_video_bytes: 50_000_000,
+        max_schematic_bytes: 16 * 1024 * 1024,
         max_source_bytes: 50_000_000,
         max_images: 8,
         max_videos: 2,

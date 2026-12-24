@@ -21,6 +21,7 @@ from squid_ui.planning.realizations import (
     Realization,
     TableForm,
 )
+from squid_ui.planning.separable_regions import regions_are_separable
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +53,9 @@ class ClassicCompositionRules[RenderTargetT]:
         self, candidate: CandidateComposition[RenderTargetT, Realization], context: PlanningContext
     ) -> Evaluation[Asset, scene.ClassicMessage]:
         return ClassicEvaluation[RenderTargetT](self.limits, candidate, context).evaluate()
+
+    def separates_regions(self, root: CandidateComposition[RenderTargetT, Realization]) -> bool:
+        return regions_are_separable(root, panels_have_limits=True)
 
     def build(self, preparation: scene.ClassicMessage, context: PlanningContext) -> scene.ClassicMessage:
         context.work.consume()

@@ -617,10 +617,10 @@ class TextFlowRules[R, P](Protocol):
 
 
 @runtime_checkable
-class SeparateRegionRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT](
+class AdditiveRegionRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT](
     TargetRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT], Protocol
 ):
-    """Optional target rules for messages whose pagers add up.
+    """Optional target rules for messages whose pagers add up exactly.
 
     With several pagers on one message, checking every combination of their pages is a
     product. Rules implementing this let planning measure each region's pages once and
@@ -629,11 +629,31 @@ class SeparateRegionRules[RenderTargetT, PayloadT, ResourceT, BodyT, Preparation
     same whatever its page holds.
     """
 
-    def separates_regions(self, container: PayloadT) -> bool:
+    def adds_regions(self, container: PayloadT) -> bool:
         """Promise that `container` costs the sum of its children, whatever pages they show.
 
         It must also accept any combination of pages that it accepts one at a time, apart
         from the message's own capacities.
+        """
+        ...
+
+
+@runtime_checkable
+class SeparableRegionRules[RenderTargetT, PayloadT](Protocol):
+    """Optional target rules for paged regions whose costs add up.
+
+    Pages of several regions can then be chosen from separate measurements. This promises
+    less than `AdditiveRegionRules`, so the chosen pages still have to be certified.
+    """
+
+    def separates_regions(self, root: CandidateComposition[RenderTargetT, PayloadT]) -> bool:
+        """Whether every region under `root` costs the same whatever its siblings show.
+
+        This also promises that regions only affect each other through whole-message
+        capacities, that a page never gets cheaper or more acceptable by holding more, and
+        that any page controls under `root` add to their page without rearranging it. Adding
+        costs up may come out too low, which certification catches, but never too high.
+        The planner checks for shared resources itself.
         """
         ...
 

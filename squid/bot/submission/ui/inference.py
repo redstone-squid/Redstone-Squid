@@ -31,6 +31,9 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
     category: str | None = ui.state(None)
     opened: str | None = ui.state(None)
     notice: ui.TextLike = ui.state("")
+    completed: bool = ui.state(True)
+    candidates: tuple[InferenceCandidate, ...] = ui.state(())
+    awaiting_review: bool = ui.state(False)
 
     def __init__(
         self,
@@ -38,22 +41,18 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
         candidates: tuple[InferenceCandidate, ...],
         *,
         awaiting_review: bool = False,
+        completed: bool = True,
     ) -> None:
         self.run_id = run_id
         self.candidates = candidates
         self.awaiting_review = awaiting_review
+        self.completed = completed
 
     @override
     def render(self) -> list[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]]:
         nodes: list[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]] = [
             ui.section(
-                ui.paragraph(
-                    self.notice
-                    or tr(
-                        t"inference-candidates-hint = Choose a candidate. Missing facts and file assignments "
-                        t"require review."
-                    )
-                ),
+                ui.paragraph(self.notice or self._hint()),
                 title=ui.heading(tr(t"inference-candidates-heading = Inferred candidates")),
             )
         ]
@@ -64,14 +63,6 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
             )
         nodes.append(ui.actions(*recovery, key="recovery", overflow="menu"))
         if not self.candidates:
-            nodes.append(
-                ui.note(
-                    tr(
-                        t"inference-candidates-empty = No retained candidates are available yet. "
-                        t"Reopen this run to refresh."
-                    )
-                )
-            )
             return nodes
         selected = self.selected
         nodes.append(
@@ -134,6 +125,19 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
             )
         return nodes
 
+    def _hint(self) -> ui.TextLike:
+        if not self.completed:
+            return tr(
+                t"inference-candidates-unread = This build-log post couldn't be read yet. "
+                t"Retry to read it again as you posted it."
+            )
+        if not self.candidates:
+            submit = self.mention("submit")
+            return tr(
+                t"inference-candidates-none = No builds were found in this post. Use {submit} to add one yourself."
+            )
+        return tr(t"inference-candidates-hint = Choose a candidate. Missing facts and file assignments require review.")
+
     async def _retry(self, event: PressEvent[RedstoneSquid]) -> None:
         event.context.client.command_limits.check(event.context.user.id, cost=4)
         await event.acknowledge()
@@ -143,9 +147,12 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
             candidates = await application.submission_inference.resume(self.run_id)
             if candidates is not None:
                 self.candidates = candidates
+                self.completed = True
                 await admit_candidates(application, candidates)
-                self.notice = tr(
-                    t"inference-candidates-recovered = Retained inference recovered. Open a candidate to continue."
+                self.notice = (
+                    tr(t"inference-candidates-recovered = Retained inference recovered. Open a candidate to continue.")
+                    if candidates
+                    else ""
                 )
         except SquidError as error:
             self.notice = error.public_text()
@@ -204,4 +211,6 @@ async def reopen_inference(request: AppRequest, run_id: UUID) -> InferenceCandid
     await ensure_account(request)
     actor = await request.client.actors.resolve(request)
     retained = await request.client.application_for(actor).submission_inference.get(run_id)
-    return InferenceCandidatesScreen(run_id, retained.candidates, awaiting_review=retained.awaiting_review)
+    return InferenceCandidatesScreen(
+        run_id, retained.candidates, awaiting_review=retained.awaiting_review, completed=retained.completed
+    )

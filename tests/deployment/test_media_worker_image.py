@@ -208,6 +208,7 @@ def test_documented_media_settings_and_resource_arithmetic_are_complete() -> Non
     for name in required_names:
         assert name in documentation
         assert name in example_environment
+    assert "2 GiB" in documentation
     assert "3 GiB" in documentation
     assert "disabled by default" in documentation
     assert "--target runtime-media" in documentation

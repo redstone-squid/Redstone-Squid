@@ -9,6 +9,9 @@ CREATE TABLE public.build_version_reports (
     server_only boolean DEFAULT false NOT NULL,
     status text DEFAULT 'confirmed'::text NOT NULL,
     reviewer_id bigint,
+    settlement_id uuid,
+    settlement text,
+    settled_at timestamp with time zone,
     CONSTRAINT build_version_reports_outcome_check CHECK ((outcome = ANY (ARRAY['attested'::text, 'incompatible'::text, 'submission_date'::text]))),
     CONSTRAINT build_version_reports_server_scope CHECK (((NOT server_only) OR (server_key IS NOT NULL))),
     CONSTRAINT build_version_reports_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'rejected'::text])))

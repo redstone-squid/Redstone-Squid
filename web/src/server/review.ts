@@ -12,6 +12,7 @@ import {
   creditClaimApprove,
   creditClaimQueue,
   creditClaimReject,
+  reviewQueueHistory,
   reviewQueueItems,
   submissionCorrectionInbox,
   submissionFormCurrent,
@@ -35,14 +36,17 @@ import type {
   RecalculationProposalResponse,
   ReportGroupView,
   ReportKind,
+  ReviewRecord,
   ReviewItem,
   ReviewedNameView,
   ReviewVoteSummary,
+  TagProposalDetail,
   TagSummary,
 } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import { load } from "./api";
 import { loadEveryPage, pageHref, pageLinks, readPageAddress } from "./pagination";
+import { PostedForm } from "./posted-form";
 import { requireSession, writeHeaders } from "./session";
 import { allTags } from "./tags";
 
@@ -73,7 +77,10 @@ type Page<T> = {
   prev: PageAnchor | null;
   next: PageAnchor | null;
 };
-export type ReviewListing = { [K in ReviewTab]: { tab: K } & Page<Items[K]> }[ReviewTab];
+export type ReviewListing =
+  | { [K in ReviewTab]: { tab: K } & Page<Items[K]> }[ReviewTab]
+  | ({ tab: "history" } & Page<ReviewRecord>)
+  | ({ tab: "proposals" } & Page<TagProposalDetail>);
 
 // Kinds whose reports name a build; better-build reports name a record and post `record_id`.
 const BUILD_REPORT_KINDS: readonly ReportKind[] = ["incorrect_data", "wrong_category", "invalid"];
@@ -111,15 +118,18 @@ export async function loadReviewQueue(context: Context) {
   const state = readReviewState(context.url.searchParams);
   const navigation = reviewRoute.at(context.url);
 
+  const { manage, build, view, item } = reviewRoute.read(context.url);
+  const history = view !== undefined;
+  if (history && context.request.method === "POST") throw new ApiError(405);
+
   // A failed decision renders the queue again with the reason, under the API's status.
   let failure: { message: string; status: number } | null = null;
   if (context.request.method === "POST") {
     const writes = writeHeaders(context);
     if (!writes) throw new ApiError(403);
-    const form = await context.request.formData();
-    const action = form.get("action");
-    if (typeof action !== "string" || !isDecision(action))
-      return new Response(null, { status: 400 });
+    const form = await PostedForm.read(context.request);
+    const action = form.text("action");
+    if (!isDecision(action)) return new Response(null, { status: 400 });
     const inPlace = context.request.headers.get("Accept") === "application/json";
     try {
       const failed = await decide(action, form, writes);
@@ -127,7 +137,6 @@ export async function loadReviewQueue(context: Context) {
         if (inPlace) return new Response(null, { status: 202 });
         return context.redirect(navigation.update({ tab: "issues", done: "processing" }), 303);
       }
-      const mapped = form.get("tag_key");
       if (inPlace) {
         // The name stays queued while some of its builds still hold it.
         return failed > 0
@@ -138,7 +147,7 @@ export async function loadReviewQueue(context: Context) {
       return context.redirect(
         navigation.update({
           done: action,
-          mapped: action === "tag-map" && typeof mapped === "string" ? mapped : null,
+          mapped: action === "tag-map" ? form.optional("tag_key") : null,
           tab: DONE[action].tab,
           failed: failed > 0 ? failed : null,
         }),
@@ -162,17 +171,23 @@ export async function loadReviewQueue(context: Context) {
     visible.find((key) => (counts[key] ?? 0) > 0) ??
     first;
 
-  const { manage, build } = reviewRoute.read(context.url);
-  const address = readPageAddress(context.url.searchParams, tab === "issues" ? 1 : 20);
-  if (tab === "issues" && build !== undefined) {
+  if (
+    history &&
+    (tab === "attention" ||
+      (view === "waiting" && tab !== "cases") ||
+      (view !== "waiting" && view !== "history" && tab !== "tags"))
+  )
+    throw new ApiError(404);
+  const address = readPageAddress(context.url.searchParams, tab === "issues" && !history ? 1 : 20);
+  if (!history && tab === "issues" && build !== undefined) {
     const issue = await load(catalogueIssue({ client, headers, path: { build_id: build } }));
     return context.redirect(navigation.update({ build: null, page: issue.position }), 303);
   }
   const [listing, manifest, choices, management] = await Promise.all([
-    list(tab, address, state.unvoted),
+    list(tab, address, !history && state.unvoted),
     tab === "attention" ? load(submissionFormCurrent({ client })) : null,
-    tab === "tags" ? tagChoices() : null,
-    tab === "tags" && manage !== undefined ? communityManagement(manage) : null,
+    !history && tab === "tags" ? tagChoices() : null,
+    !history && tab === "tags" && manage !== undefined ? communityManagement(manage) : null,
   ]);
   const links = pageLinks(context.url, address, listing);
   // Deciding the last item of the last page comes back to a page past the end.
@@ -208,7 +223,10 @@ export async function loadReviewQueue(context: Context) {
     })),
     listing,
     pagination,
-    unvoted: state.unvoted,
+    history,
+    view,
+    item,
+    unvoted: !history && state.unvoted,
     filterHref: (unvoted: boolean) =>
       navigation.update({ unvoted: unvoted ? "1" : null, page: null, done: null }),
     categories: Object.fromEntries(
@@ -293,6 +311,31 @@ export async function loadReviewQueue(context: Context) {
   }
 
   async function list(tab: ReviewTab, address: Address, unvoted = false): Promise<ReviewListing> {
+    if (tab === "tags" && view !== undefined && view !== "history" && view !== "waiting") {
+      return {
+        tab: "proposals",
+        ...(await load(
+          tagProposalsList({
+            client,
+            headers,
+            query: { ...address, status: view, sort: "newest" },
+          }),
+        )),
+      };
+    }
+    if (history && tab !== "builds" && tab !== "corrections") {
+      return {
+        tab: "history",
+        ...(await load(
+          reviewQueueHistory({
+            client,
+            headers,
+            path: { queue_key: tab },
+            query: { ...address, item, waiting: view === "waiting" },
+          }),
+        )),
+      };
+    }
     const query = { ...address, sort: "oldest" as const };
     switch (tab) {
       case "issues": {
@@ -318,7 +361,8 @@ export async function loadReviewQueue(context: Context) {
               headers,
               query: {
                 ...query,
-                status: ["open"],
+                sort: history ? "decided" : "oldest",
+                status: history ? ["closed"] : ["open"],
                 kind: ["build", "build_edit"],
                 not_voted_by_me: unvoted || undefined,
               },
@@ -333,7 +377,15 @@ export async function loadReviewQueue(context: Context) {
         return {
           tab,
           ...(await load(
-            submissionRevisionList({ client, headers, query: { ...query, status: ["pending"] } }),
+            submissionRevisionList({
+              client,
+              headers,
+              query: {
+                ...query,
+                sort: history ? "decided" : "oldest",
+                status: history ? ["applied", "expired"] : ["pending"],
+              },
+            }),
           )),
         };
       }
@@ -375,18 +427,9 @@ export async function loadReviewQueue(context: Context) {
   /** Make the decision; returns how many builds it couldn't change. */
   async function decide(
     action: Decision,
-    form: FormData,
+    form: PostedForm,
     writes: Record<string, string>,
   ): Promise<number> {
-    const text = (name: string) => {
-      const value = form.get(name);
-      return typeof value === "string" ? value.trim() : "";
-    };
-    const id = (name: string) => {
-      const value = Number(text(name));
-      if (!Number.isSafeInteger(value) || value <= 0) throw new ApiError(400);
-      return value;
-    };
     switch (action) {
       case "assign":
       case "resolve":
@@ -396,18 +439,18 @@ export async function loadReviewQueue(context: Context) {
           catalogueIssueDecide({
             client,
             headers: writes,
-            path: { build_id: id("build_id") },
+            path: { build_id: form.id("build_id") },
             body: {
               decision: action,
-              revision: Number(text("revision")),
-              index: Number(text("index")),
-              reason: text("reason"),
+              revision: Number(form.text("revision")),
+              index: Number(form.text("index")),
+              reason: form.text("reason"),
               ...(action === "measurements"
                 ? {
-                    width: id("width"),
-                    height: id("height"),
-                    depth: id("depth"),
-                    reported: text("reported") !== "" ? id("reported") : null,
+                    width: form.id("width"),
+                    height: form.id("height"),
+                    depth: form.id("depth"),
+                    reported: form.text("reported") !== "" ? form.id("reported") : null,
                   }
                 : {}),
             },
@@ -420,8 +463,8 @@ export async function loadReviewQueue(context: Context) {
           catalogueReportTakeDown({
             client,
             headers: writes,
-            path: { build_id: id("build_id") },
-            body: { message: text("reason") === "" ? null : text("reason") },
+            path: { build_id: form.id("build_id") },
+            body: { message: form.optional("reason") },
           }),
         );
         return 0;
@@ -429,24 +472,24 @@ export async function loadReviewQueue(context: Context) {
       case "report-fixed":
       case "report-dismissed": {
         const body = { outcome: action === "report-fixed" ? "actioned" : "dismissed" } as const;
-        if (form.has("record_id")) {
+        if (form.data.has("record_id")) {
           await load(
             catalogueReportResolveRecord({
               client,
               headers: writes,
-              path: { record_id: id("record_id") },
+              path: { record_id: form.id("record_id") },
               body,
             }),
           );
           return 0;
         }
-        const kind = BUILD_REPORT_KINDS.find((value) => value === text("kind"));
+        const kind = BUILD_REPORT_KINDS.find((value) => value === form.text("kind"));
         if (kind === undefined) throw new ApiError(400);
         await load(
           catalogueReportResolve({
             client,
             headers: writes,
-            path: { build_id: id("build_id"), kind },
+            path: { build_id: form.id("build_id"), kind },
             body,
           }),
         );
@@ -457,32 +500,32 @@ export async function loadReviewQueue(context: Context) {
           communityTagRevise({
             client,
             headers: writes,
-            path: { tag_id: id("tag_id") },
+            path: { tag_id: form.id("tag_id") },
             body: {
-              revision: id("revision"),
-              name: text("name"),
-              description: text("description"),
+              revision: form.id("revision"),
+              name: form.text("name"),
+              description: form.text("description"),
             },
           }),
         );
         return 0;
       }
       case "tag-reassign": {
-        const choices = form.getAll("build_id").flatMap((key) => {
+        const choices = form.data.getAll("build_id").flatMap((key) => {
           if (typeof key !== "string") throw new ApiError(400);
           const build_id = Number(key);
-          const tags = form.getAll(`targets-${key}`).map(Number);
-          if (form.has(`remove-${key}`) && tags.length > 0) throw new ApiError(400);
-          return tags.length > 0 || form.has(`remove-${key}`) ? [{ build_id, tags }] : [];
+          const tags = form.data.getAll(`targets-${key}`).map(Number);
+          if (form.data.has(`remove-${key}`) && tags.length > 0) throw new ApiError(400);
+          return tags.length > 0 || form.data.has(`remove-${key}`) ? [{ build_id, tags }] : [];
         });
         await load(
           tagReviewReassign({
             client,
             headers: writes,
-            query: { tag_id: id("tag_id") },
+            query: { tag_id: form.id("tag_id") },
             body: {
-              revision: id("revision"),
-              merge_into: text("merge_into") !== "" ? id("merge_into") : null,
+              revision: form.id("revision"),
+              merge_into: form.text("merge_into") !== "" ? form.id("merge_into") : null,
               choices,
             },
           }),
@@ -494,23 +537,29 @@ export async function loadReviewQueue(context: Context) {
           tagProposalReject({
             client,
             headers: writes,
-            path: { tag_id: id("tag_id") },
-            body: { revision: id("revision") },
+            path: { tag_id: form.id("tag_id") },
+            body: { revision: form.id("revision") },
           }),
         );
         return 0;
       }
       case "tag-approve": {
         const proposal =
-          text("tag_id") !== "" ? { id: id("tag_id"), revision: id("revision") } : null;
+          form.text("tag_id") !== ""
+            ? { id: form.id("tag_id"), revision: form.id("revision") }
+            : null;
         const result = await load(
-          tagReviewApprove({ client, headers: writes, body: { name: text("name"), proposal } }),
+          tagReviewApprove({
+            client,
+            headers: writes,
+            body: { name: form.text("name"), proposal },
+          }),
         );
         return result.failed.length;
       }
       case "tag-map":
       case "tag-drop": {
-        const kind = TAG_KINDS.find((value) => value === text("kind"));
+        const kind = TAG_KINDS.find((value) => value === form.text("kind"));
         if (kind === undefined) throw new ApiError(400);
         const result =
           action === "tag-map"
@@ -518,11 +567,11 @@ export async function loadReviewQueue(context: Context) {
                 tagReviewMap({
                   client,
                   headers: writes,
-                  body: { kind, name: text("name"), tag_key: text("tag_key") },
+                  body: { kind, name: form.text("name"), tag_key: form.text("tag_key") },
                 }),
               )
             : await load(
-                tagReviewDrop({ client, headers: writes, body: { kind, name: text("name") } }),
+                tagReviewDrop({ client, headers: writes, body: { kind, name: form.text("name") } }),
               );
         return result.failed.length;
       }
@@ -531,10 +580,10 @@ export async function loadReviewQueue(context: Context) {
           creditClaimApprove({
             client,
             headers: writes,
-            path: { claim_id: id("claim_id") },
+            path: { claim_id: form.id("claim_id") },
             body: {
-              credit_ids: form.getAll("credit_id").map(String),
-              reassign: form.get("reassign") === "on",
+              credit_ids: form.data.getAll("credit_id").map(String),
+              reassign: form.checked("reassign"),
             },
           }),
         );
@@ -542,7 +591,7 @@ export async function loadReviewQueue(context: Context) {
       }
       case "claim-reject": {
         await load(
-          creditClaimReject({ client, headers: writes, path: { claim_id: id("claim_id") } }),
+          creditClaimReject({ client, headers: writes, path: { claim_id: form.id("claim_id") } }),
         );
         return 0;
       }

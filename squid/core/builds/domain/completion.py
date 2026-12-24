@@ -1,6 +1,7 @@
 """When the creators finished a build."""
 
 import re
+from calendar import monthrange
 from dataclasses import dataclass
 from datetime import date
 from typing import override
@@ -40,6 +41,13 @@ class CompletionDate:
         parts = [f"{self.year:04}", *(f"{part:02}" for part in (self.month, self.day) if part is not None)]
         return "-".join(parts)
 
-    def start(self) -> Instant:
-        """The first moment the date covers, in UTC, which is how records compare completion dates."""
-        return Instant.from_utc(self.year, 1 if self.month is None else self.month, 1 if self.day is None else self.day)
+    def latest(self) -> Instant:
+        """When the build was provably finished, in UTC, which is how records compare completion dates.
+
+        A year or month counts from its last second, so a more specific date within it is earlier.
+        A day counts from its start.
+        """
+        if self.month is not None and self.day is not None:
+            return Instant.from_utc(self.year, self.month, self.day)
+        month = self.month or 12
+        return Instant.from_utc(self.year, month, monthrange(self.year, month)[1], hour=23, minute=59, second=59)

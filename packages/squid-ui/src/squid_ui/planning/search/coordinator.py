@@ -33,6 +33,7 @@ from squid_ui.planning.composition import (
     PlanningContext,
     RealizationOffer,
     SemanticOccurrence,
+    SeparableRegionRules,
     TargetRules,
     TextFlowRules,
     UnsupportedCapability,
@@ -42,11 +43,10 @@ from squid_ui.planning.errors import (
     CompositionSearchExhaustedError,
     CompositionUnsupportedError,
 )
-from squid_ui.planning.region_costs import SharedPageError
 from squid_ui.planning.search.offers import AssignmentTask, OfferExplorer, Pending
 from squid_ui.planning.search.page_flow import PageFlow
-from squid_ui.planning.search.page_sharing import PageSharing
 from squid_ui.planning.search.partitions import PartitionExplorer, PartitionTask
+from squid_ui.planning.search.region_packing import NotSeparableError, OnlyShortPagesError, RegionPacker
 from squid_ui.planning.search.text_flow import TextFlow
 
 
@@ -55,10 +55,6 @@ class CompositionSearchResult[OutputT]:
     allocation: AllocationSnapshot[OutputT]
     diagnostics: SearchDiagnostics
     nondominated: tuple[AllocationQuality, ...]
-
-
-_SHARING_WORK = 250_000
-"""Most work spent dividing room between pagers, about a second. Longer lists get ordinary cuts."""
 
 
 class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, OutputT]:
@@ -180,7 +176,7 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                     if self._solve_text_flow(task):
                         break
                     self._enqueue(self.offers.delivered_probe(task.choices))
-                if rejection is not None and can_split:
+                if not satisfied and can_split:
                     if self._pack_pages(task):
                         continue
                     can_split = self._can_split(task, turns)
@@ -259,13 +255,20 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             or not any(len(node.legal_ends) > 1 for node in task.regions)
             or self.policy
             or self.partitions.fixed_cuts
-            or self.context.certificate_scope is CertificateScope.VIEW
+            or any(
+                (region := node.candidate.offer.region) is None or not region.chrome.counts_only
+                for node in task.regions
+            )
         ):
             return False
         self.packed.add(task.assignment)
         # Leave room for ordinary cuts in case neither the packing nor its failure is conclusive.
         try:
-            packing = self._fill_pages(task) if len(task.regions) == 1 else self._share_pages(task)
+            packing = (
+                self._share_pages(task)
+                if len(task.regions) > 1 or self.context.certificate_scope is CertificateScope.VIEW
+                else self._fill_pages(task)
+            )
         except LayoutSearchExhaustedError:
             return False
         if packing is None:
@@ -283,10 +286,6 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         self, task: PartitionTask[RenderTargetT, PayloadT]
     ) -> tuple[tuple[tuple[int, ...], ...], bool] | None:
         """Return one region's cuts, and whether they use the fewest pages."""
-        contract = task.regions[0].candidate.offer.region
-        assert contract is not None
-        if not contract.chrome.counts_only:
-            return None
         flow = PageFlow(task, self.certifier, self.context)
         with self.context.work.allowance(self.context.work.remaining // 2):
             packing = flow.pack()
@@ -300,20 +299,26 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
     def _share_pages(
         self, task: PartitionTask[RenderTargetT, PayloadT]
     ) -> tuple[tuple[tuple[int, ...], ...], bool] | None:
-        """Return several regions' cuts, which use the fewest pages in total."""
-        nodes = {node.candidate.offer.occurrence.identity: node for node in task.regions}
-        with self.context.work.allowance(min(self.context.work.remaining // 2, _SHARING_WORK)):
-            costs = self.certifier.region_costs(task.candidate, nodes)
-            if costs is None:
-                return None
+        """Return all regions' cuts and whether they are the best, if the target promises that their costs add up."""
+        if not isinstance(self.rules, SeparableRegionRules):
+            return None
+        best = True
+        with self.context.work.allowance(self.context.work.remaining // 2):
             try:
-                cuts = PageSharing(task.regions, costs, self.context).solve()
-            except SharedPageError:
+                packer = RegionPacker(task, self.certifier, self.rules)
+                try:
+                    cuts = packer.pack()
+                except OnlyShortPagesError:
+                    # Retain a layout that fits, and leave ordinary cuts to find better breaks.
+                    best = False
+                    packer.allow_short_pages()
+                    cuts = packer.pack()
+            except NotSeparableError:
                 return None
         if cuts is None:
             self.turn_limits[task.assignment] = -1
             return None
-        return cuts, True
+        return cuts, best
 
     def _enqueue(
         self,

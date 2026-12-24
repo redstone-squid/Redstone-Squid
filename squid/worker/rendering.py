@@ -46,12 +46,20 @@ class SchematicPreviewWorker:
         self._enabled = enabled
         self._topics = topics
 
-    async def process_batch(self) -> None:
-        """Process one bounded batch and retain exhausted work as dead letters."""
+    async def process_batch(self, *, limit: int = 8) -> None:
+        """Process up to limit requests and retain exhausted work as dead letters.
+
+        Each request is claimed only when its turn comes, so its lease covers its own render
+        and stopping the worker leaves the rest unclaimed.
+        """
         self._actor.require_worker()
         if not self._enabled:
             return
-        for job in await self._jobs.claim():
+        for _ in range(limit):
+            claimed = await self._jobs.claim(limit=1)
+            if not claimed:
+                return
+            job = claimed[0]
             with worker_execution("schematic-renders", job.claim_token) as attempt:
                 worker = self._attempts(attempt)
                 try:

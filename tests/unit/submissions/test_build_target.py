@@ -33,7 +33,7 @@ from squid.core.submissions.domain import (
 )
 from squid.core.submissions.infrastructure.finalization_payloads import decode_submission, encode_submission
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
-from squid.core.tags.models import TagDefinition
+from squid.core.tags.models import TagApplicability, TagDefinition
 from squid.core.versions.domain import MinecraftVersion, VersionEntry
 from tests.support.expansion import expansion_document
 
@@ -115,6 +115,7 @@ def _definition(
         restriction_type=restriction_type,
         value_type=value_type,
         moderation_status=TagModerationStatus.APPROVED,
+        applicabilities=[TagApplicability(build_kind=BuildCategory.DOOR)],
     )
 
 

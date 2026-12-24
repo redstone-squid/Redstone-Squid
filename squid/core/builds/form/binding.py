@@ -27,7 +27,7 @@ from squid.core.builds.domain.credits import read_credits
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import LINK_KINDS
-from squid.core.builds.domain.timing import ENTRANCE_TIMINGS, TIMING_FIELDS, TimingConvention
+from squid.core.builds.domain.timing import TIMING_FIELDS, TimingConvention
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.versions.domain import MinecraftVersion
 
@@ -53,13 +53,13 @@ SPEC_FIELDS: Mapping[str, tuple[str, ...]] = {
 """The answers behind each spec field, other than `details`."""
 
 _NUMBERS = {**TIMING_FIELDS, "extension_length": "extension_length"}
-_APPROXIMATION_FIELDS = {f"{name}_approximate": f"{_NUMBERS[name]}_approximate" for name in ENTRANCE_TIMINGS}
+_APPROXIMATION_FIELDS = {f"{name}_approximate": f"{_NUMBERS[name]}_approximate" for name in TIMING_FIELDS}
 DETAIL_FIELDS: Mapping[str, tuple[str, ...]] = {
     "door_dimensions": ("opening_width", "opening_height", "opening_depth"),
     "orientation": ("door_orientation", "movement_orientation"),
     "parameterization": ("door_expansion",),
     **{name: (field_id,) for name, field_id in _NUMBERS.items()},
-    **{f"{name}_approximate": (f"{_NUMBERS[name]}_approximate", _NUMBERS[name]) for name in ENTRANCE_TIMINGS},
+    **{f"{name}_approximate": (f"{_NUMBERS[name]}_approximate", _NUMBERS[name]) for name in TIMING_FIELDS},
 }
 """The answers behind each field of `BuildSpec.details`."""
 
@@ -123,10 +123,14 @@ def answers_from_spec(spec: BuildSpec, *, releases: Iterable[MinecraftVersion] |
         answers["movement_orientation"] = _EXTENDER_DIRECTIONS.get(orientation, orientation) if orientation else None
     else:
         return answers
-    if (entrance := spec.entrance) is not None:
+    if spec.entrance is not None:
         answers["timing_convention"] = spec.timing_convention
-        answers |= {field_id: getattr(entrance, name) or None for name, field_id in _APPROXIMATION_FIELDS.items()}
     details = spec.details
+    answers |= {
+        field_id: getattr(details, name) or None
+        for name, field_id in _APPROXIMATION_FIELDS.items()
+        if hasattr(details, name)
+    }
     return answers | {field_id: getattr(details, name) for name, field_id in _NUMBERS.items() if hasattr(details, name)}
 
 

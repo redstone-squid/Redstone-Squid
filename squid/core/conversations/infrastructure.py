@@ -100,7 +100,7 @@ def _submission_of(
     )
 
 
-_SUBMISSION = _submission_of(Conversation.build_id, Conversation.edit_submission_id)
+CASE_SUBMISSION = _submission_of(Conversation.build_id, Conversation.edit_submission_id)
 _OPEN = (SubmissionStatus.PENDING, SubmissionStatus.CHANGES_REQUESTED)
 
 
@@ -126,7 +126,7 @@ class PostgresConversations:
         conversation, status = (
             await session.execute(
                 select(Conversation, BuildSubmission.decision)
-                .outerjoin(BuildSubmission, _SUBMISSION)
+                .outerjoin(BuildSubmission, CASE_SUBMISSION)
                 .where(Conversation.about(subject))
                 .with_for_update(of=Conversation)
             )
@@ -254,7 +254,7 @@ class PostgresConversations:
         last = func.max(ConversationEntry.created_at)
         rows = await session.execute(
             select(Conversation.build_id, Conversation.edit_submission_id)
-            .join(BuildSubmission, _SUBMISSION)
+            .join(BuildSubmission, CASE_SUBMISSION)
             .join(ConversationEntry, ConversationEntry.conversation_id == Conversation.id)
             .where(
                 Conversation.awaiting == Awaiting.AUTHOR,
@@ -271,7 +271,7 @@ class PostgresConversations:
     async def changes_requested(self, subject: Subject) -> bool:
         """Whether the subject's submission is waiting on its author for changes."""
         decision = await self._active_session().scalar(
-            select(BuildSubmission.decision).join(Conversation, _SUBMISSION).where(Conversation.about(subject))
+            select(BuildSubmission.decision).join(Conversation, CASE_SUBMISSION).where(Conversation.about(subject))
         )
         return decision == SubmissionStatus.CHANGES_REQUESTED
 
@@ -286,7 +286,7 @@ class PostgresConversations:
         row = await session.scalar(
             select(ConversationEntry)
             .join(Conversation, Conversation.id == ConversationEntry.conversation_id)
-            .join(BuildSubmission, _SUBMISSION)
+            .join(BuildSubmission, CASE_SUBMISSION)
             .where(
                 Conversation.about(subject),
                 BuildSubmission.decision == SubmissionStatus.CHANGES_REQUESTED,
@@ -303,7 +303,7 @@ class PostgresConversations:
             await self._active_session().execute(
                 select(BuildSubmission.id, ConversationEntry)
                 .join(Conversation, Conversation.id == ConversationEntry.conversation_id)
-                .join(BuildSubmission, _SUBMISSION)
+                .join(BuildSubmission, CASE_SUBMISSION)
                 .where(ConversationEntry.id == entry_id)
             )
         ).one_or_none()
@@ -372,7 +372,7 @@ class PostgresCaseForum:
             await session.execute(
                 select(ConversationEntry, Conversation, ConversationThread.thread_id, BuildSubmission.id)
                 .join(Conversation, Conversation.id == ConversationEntry.conversation_id)
-                .join(BuildSubmission, _SUBMISSION)
+                .join(BuildSubmission, CASE_SUBMISSION)
                 .outerjoin(ConversationThread, ConversationThread.conversation_id == Conversation.id)
                 .where(
                     ConversationEntry.created_at >= since,
@@ -482,7 +482,7 @@ class PostgresCaseForum:
         """The submission whose conversation a forum post mirrors."""
         return await self._active_session().scalar(
             select(BuildSubmission.id)
-            .join(Conversation, _SUBMISSION)
+            .join(Conversation, CASE_SUBMISSION)
             .join(ConversationThread, ConversationThread.conversation_id == Conversation.id)
             .where(ConversationThread.thread_id == thread_id)
         )

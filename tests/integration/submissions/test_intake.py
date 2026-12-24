@@ -1,7 +1,7 @@
 """Supplied-file intent survives failed downloads and draft corrections."""
 
 from functools import partial
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 import pytest
@@ -9,13 +9,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import UserActor
-from squid.core.builds.form import CheckedInFormManifestRegistry
+from squid.core.builds.form import CheckedInFormManifestRegistry, build_submission_manifest
 from squid.core.errors import ConflictError, NotFoundError
+from squid.core.media.application.jobs import MediaProcessingJobService
 from squid.core.media.domain import MediaLimits
 from squid.core.media.domain.jobs import MediaJobStatus
 from squid.core.submissions.application.drafts import SubmissionDraftService
 from squid.core.submissions.application.intake import SubmissionAttachmentIntake, SuppliedAttachment
 from squid.core.submissions.application.schematics import DraftSchematicService
+from squid.core.submissions.domain import DraftChange, DraftChangeKey, FieldOperation, FieldOperationKind
 from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.submissions.domain.schematics import DraftSchematic, DraftSchematicState
 from squid.core.submissions.infrastructure.intake import PostgresAttachmentIntake
@@ -233,3 +235,65 @@ async def test_late_shared_registration_preserves_target_draft_discard(
         else:
             assert (await uow.media_jobs.list_for_draft(target.snapshot.id))[0].status is MediaJobStatus.DISCARDED
     assert (await reload(sessions, target)).snapshot.revision == discarded.snapshot.revision
+
+
+async def test_duplicate_shares_files_and_leaves_out_what_belongs_to_one_build(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    owner = await seed_account_and_version(sessions)
+    draft = await create_draft(sessions, owner)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    actor = UserActor(account_id=owner)
+    drafts = SubmissionDraftService(CheckedInFormManifestRegistry(), uow_factory=factory, actor=actor)
+    answers = {"display_name": "Bolt", "completion_date": "2024", "completion_evidence": "Video"}
+    await drafts.apply_change(
+        draft.snapshot.id,
+        DraftChange(
+            0,
+            "web:browser",
+            DraftChangeKey("fill-the-draft"),
+            tuple(FieldOperation(uuid4(), key, FieldOperationKind.SET, value) for key, value in answers.items()),
+        ),
+        locale=None,
+    )
+    chosen, other, discarded, image = uuid4(), uuid4(), uuid4(), uuid4()
+    for file_id in (chosen, other, discarded):
+        current = await reload(sessions, draft)
+        async with factory() as uow:
+            artifact = DraftSchematic(file_id, f"{file_id}.schem", "a" * 64, 3, DraftSchematicState.UPLOADING)
+            await uow.draft_schematics.register(current, artifact, owner)
+            await uow.draft_schematics.finish_upload(file_id, succeeded=True)
+            await uow.commit()
+    for change in ("discard", "select_primary"):
+        current = await reload(sessions, draft)
+        async with factory() as uow:
+            repository = uow.draft_schematics
+            await getattr(repository, change)(current, discarded if change == "discard" else other)
+            await uow.commit()
+    async with factory() as uow:
+        await enqueue_upload(uow, upload(upload_id=image, draft_id=draft.snapshot.id), MediaLimits())
+        await uow.commit()
+    service = SubmissionAttachmentIntake(
+        drafts,
+        AsyncMock(spec=DraftSchematicService),
+        Mock(spec=MediaProcessingJobService, limits=MediaLimits()),
+        uow_factory=factory,
+        actor=actor,
+    )
+    manifest = build_submission_manifest()
+    capabilities = frozenset(f.required_capability for f in manifest.fields_for("other") if f.required_capability)
+    copy = await service.duplicate(draft.snapshot.id, client_capabilities=capabilities, locale=None)
+
+    assert copy.snapshot.id != draft.snapshot.id
+    assert copy.snapshot.answers == {"display_name": "Bolt"}
+    async with factory() as uow:
+        files = {item.id: item.primary for item in await uow.draft_schematics.list(copy.snapshot.id)}
+        assert files == {chosen: False, other: True}
+        assert [item.upload.id for item in await uow.media_jobs.list_for_draft(copy.snapshot.id)] == [image]
+    # Removing a file from the copy leaves the original's.
+    async with factory() as uow:
+        assert await uow.media_jobs.discard(copy.snapshot.id, image)
+        await uow.commit()
+    async with factory() as uow:
+        assert (await uow.media_jobs.list_for_draft(draft.snapshot.id))[0].status is not MediaJobStatus.DISCARDED

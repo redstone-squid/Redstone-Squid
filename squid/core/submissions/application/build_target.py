@@ -137,7 +137,7 @@ class SubmissionBuildPreparation:
         """Look up the submitted option keys and parse showcase tag values.
 
         Returns the definitions by key and the showcase tag assignments, or the field issues:
-        `unknown_option` for a key that names no approved tag of the field's kind, and
+        `unknown_option` for a key that names no approved tag of the field's kind and category, and
         `wrong_type` for a showcase value its tag cannot take, including a missing one.
         """
         definitions = {
@@ -172,6 +172,9 @@ class SubmissionBuildPreparation:
                     continue
                 definition = definitions.get(key)
                 if definition is None or definition.semantic_kind is not expected_kind:
+                    invalid = True
+                    continue
+                if submission.spec.category not in definition.applies_to:
                     invalid = True
                     continue
                 if not editions.allows(definition.edition):
@@ -381,16 +384,19 @@ def preview_build(
     """Build an unsaved, pending build from a draft's answers, for showing its card before submission.
 
     Unlike _to_build, this accepts incomplete answers: missing values stay None, and option keys
-    without an approved definition are left out. The card matches the build that finalization
+    without an approved definition for the category are left out. The card matches the build that finalization
     will create, except for uploaded media and schematics, which only attach on finalization.
 
     Args:
         definitions: Approved tag definitions keyed by stable key, as public_definitions returns.
     """
 
-    tags = ResolvedTags.of_answers(answers, definitions)
+    build_category = SubmissionCategory(category).build_category
+    tags = ResolvedTags.of_answers(
+        answers, {key: tag for key, tag in definitions.items() if build_category in tag.applies_to}
+    )
     spec = replace(
-        spec_from_answers(SubmissionCategory(category).build_category, answers),
+        spec_from_answers(build_category, answers),
         unresolved=UnresolvedTags().add(
             restrictions=[
                 ("miscellaneous_restrictions", name) for name in _strings(answers.get("restriction_proposals"))

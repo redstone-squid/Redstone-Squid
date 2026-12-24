@@ -1,10 +1,10 @@
 <script lang="ts">
   import { isEqual } from "es-toolkit";
-  import { untrack } from "svelte";
+  import { untrack, type ComponentProps } from "svelte";
   import * as m from "@/locales/messages.gen";
+  import Layout from "@/ui/layout/Layout.svelte";
   import ApproximateToggle from "@/ui/forms/ApproximateToggle.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";
-  import Switch from "@/ui/forms/Switch.svelte";
   import Spinner from "@/ui/feedback/Spinner.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
   import Combobox from "@/ui/forms/Combobox.svelte";
@@ -22,10 +22,16 @@
     type DraftForm,
     type FieldValue,
   } from "./draft-form";
-  import type { Opening } from "./expansion";
+  import { OPENING_AXES, readAxis, readExpansion, type Opening } from "./expansion";
+  import ScalingField from "./ScalingField.svelte";
+  import { asksAbout } from "./scaling";
   import type { ComboboxOption } from "@/ui/forms/field";
   import BuildPickerField from "./BuildPickerField.svelte";
-  import type { DoorExpansionReview, DoorParameterization } from "@/generated/types.gen";
+  import type {
+    ChoiceOptionResponse,
+    DoorExpansionReview,
+    DoorParameterization,
+  } from "@/generated/types.gen";
 
   /**
    * One manifest field as the control that suits its `control` and `value_kind`. Edits go out
@@ -39,9 +45,13 @@
    * `measured` marks an answer filled in from the schematic. `tabled` is for a cell of a FieldTable, whose headers stand in for the label.
    */
   type Props = {
+    baseUrl?: string;
+    server?: ComponentProps<typeof CompatibilityField>["server"];
     form: DraftForm;
     field: DraftField;
     tabled?: boolean;
+    axis?: string;
+    calculated?: string;
     measured?: boolean;
     value: FieldValue;
     selectedEditions?: ("Java" | "Bedrock")[];
@@ -57,6 +67,10 @@
     expansion?: {
       measured: Opening;
       review: (doc: DoorParameterization, opening: Opening) => Promise<DoorExpansionReview>;
+      /** The restriction tags, some of which say whether the door is expandable or tileable. */
+      tags: string[];
+      options: ChoiceOptionResponse[];
+      onscaling: (tags: string[]) => void;
     };
     builds?: {
       search: (query: string, signal: AbortSignal) => Promise<ComboboxOption[]>;
@@ -64,9 +78,13 @@
     };
   };
   let {
+    baseUrl,
+    server,
     form,
     field,
     tabled = false,
+    axis,
+    calculated,
     measured = false,
     value,
     selectedEditions = [],
@@ -82,8 +100,6 @@
   }: Props = $props();
 
   let local = $state<string | null>(null);
-  // Expansion is rare, so its control waits behind a switch until it has an answer.
-  let scales = $state(untrack(() => value != null));
   const shown = $derived(local ?? error ?? undefined);
   // A picker offers "Propose name" as the reader types, and a duration's units say what to
   // type, so neither repeats it in a hint. Expansion's switch says what its hint would.
@@ -92,22 +108,53 @@
       ? undefined
       : (field.help_text ?? undefined),
   );
-  // Most fields are optional, so the few required ones carry the mark.
-  const detail = $derived(
-    measured ? m.draftMeasured() : field.required ? m.draftRequired() : undefined,
+  const detail = $derived(measured && axis === undefined ? m.draftMeasured() : undefined);
+  const requiredLabel = $derived(field.required ? m.draftRequired() : undefined);
+  const help = $derived.by(() => {
+    const text =
+      field.id === "door_orientation"
+        ? m.draftDoorTypeHelp()
+        : field.id === "timing_convention"
+          ? m.draftConventionHelp()
+          : proposals
+            ? m.draftProposalsHelp()
+            : hint;
+    if (text !== undefined) return { label: m.draftHelpAbout({ label: field.label }), text };
+    return undefined;
+  });
+  const groups = new Map([
+    ["wiring-placement", m.draftWiring()],
+    ["animated", m.draftAnimated()],
+    ["component", m.draftComponent()],
+    ["miscellaneous", m.draftMiscellaneous()],
+  ]);
+  const available = $derived(
+    form
+      .available(field, value, selectedEditions)
+      .filter(
+        (option) =>
+          field.id !== "restrictions" ||
+          form.field("door_expansion") === undefined ||
+          !asksAbout(option.value, expansion?.tags ?? []),
+      ),
   );
-  const available = $derived(form.available(field, value, selectedEditions));
   const catalogue = $derived(
-    available.map(({ value, label, description, build_count }) => ({
-      value,
-      label,
-      description: [
-        description,
-        build_count == null ? null : m.tagsBuildCount({ count: build_count }),
-      ]
-        .filter(Boolean)
-        .join(" "),
-    })),
+    available
+      .map(({ value, label, description, build_count, restriction_type }) => ({
+        group: restriction_type != null ? groups.get(restriction_type) : undefined,
+        value,
+        label,
+        description: [
+          description,
+          build_count == null ? null : m.tagsBuildCount({ count: build_count }),
+        ]
+          .filter(Boolean)
+          .join(" "),
+      }))
+      .toSorted((a, b) => {
+        const order = groups.values().toArray();
+        return order.indexOf(a.group ?? "") - order.indexOf(b.group ?? "");
+      }),
   );
   // Proposed names sit beside catalogue keys in one picker and are split apart on change.
   const options = $derived([
@@ -198,8 +245,8 @@
 {#if field.control === "compatibility"}
   <CompatibilityField
     label={field.label}
-    {detail}
-    {hint}
+    {requiredLabel}
+    {server}
     error={shown}
     {disabled}
     {value}
@@ -220,33 +267,50 @@
     onedit={(next) => commit(next, "now")}
   />
 {:else if field.control === "door_expansion" && expansion}
-  <Switch
-    label={m.draftExpansionSwitch()}
+  {@const doc = readExpansion(value)}
+  <ScalingField
+    name={field.id}
     {disabled}
-    bind:checked={
-      () => scales,
-      (next) => {
-        scales = next;
-        if (!next) commit(null, "now");
-      }
-    }
-  />
-  {#if scales}
-    {#await import("./ExpansionField.svelte")}
-      <Spinner />
-    {:then { default: ExpansionField }}
-      <ExpansionField
-        label={field.label}
-        error={shown}
-        {disabled}
-        {value}
-        measured={expansion.measured}
-        review={expansion.review}
-        onedit={(next) => commit(next, "now")}
-        {onerror}
-      />
-    {/await}
-  {/if}
+    sized={value != null}
+    unbounded={OPENING_AXES.some((axis) => {
+      const size = readAxis(doc, axis);
+      return size.kind === "adjustable" && size.maximum_kind === "unbounded";
+    })}
+    tags={expansion.tags}
+    options={expansion.options}
+    onchange={(tags, scaling) => {
+      expansion.onscaling(tags);
+      if (scaling === null) commit(null, "now");
+    }}
+  >
+    {#snippet sizes()}
+      {#await import("./ExpansionField.svelte")}
+        <Spinner />
+      {:then { default: ExpansionField }}
+        <ExpansionField
+          label={field.label}
+          error={shown}
+          {disabled}
+          {value}
+          measured={expansion.measured}
+          review={expansion.review}
+          onedit={(next) => commit(next, "now")}
+          {onerror}
+        />
+      {/await}
+    {/snippet}
+  </ScalingField>
+{:else if field.id === "dimensions_approximate"}
+  <Layout pattern="cluster" gap="xs" class="text-sm text-fg-muted">
+    <ApproximateToggle
+      label={field.label}
+      pressed={value === true}
+      standalone
+      {disabled}
+      onchange={(checked: boolean) => commit(checked ? true : null, "now")}
+    />
+    {value === true ? m.draftApproximate() : m.draftExact()}
+  </Layout>
 {:else if field.control === "boolean"}
   <CheckField
     label={field.label}
@@ -260,9 +324,11 @@
   <ChoiceGroup
     label={field.label}
     {detail}
-    {hint}
+    {requiredLabel}
+    {help}
     error={shown}
     name={field.id}
+    clearLabel={field.required ? undefined : m.draftClear()}
     variant="inline"
     {options}
     {disabled}
@@ -273,7 +339,8 @@
   <ChoiceGroup
     label={field.label}
     {detail}
-    {hint}
+    {requiredLabel}
+    {help}
     error={shown}
     type="checkbox"
     name={field.id}
@@ -287,7 +354,8 @@
   <Combobox
     label={field.label}
     {detail}
-    {hint}
+    {requiredLabel}
+    {help}
     error={shown}
     name={field.id}
     multiple={field.control === "multi_choice"}
@@ -305,8 +373,6 @@
 {:else if field.control === "links"}
   <LinksField
     label={field.label}
-    {detail}
-    {hint}
     error={shown}
     {disabled}
     {value}
@@ -331,6 +397,8 @@
   />
 {:else if field.control === "credits"}
   <CreditsField
+    {baseUrl}
+    {requiredLabel}
     label={field.label}
     {detail}
     {hint}
@@ -366,13 +434,16 @@
   />
 {:else}
   <TextField
-    label={field.label}
+    label={axis ?? field.label}
+    aria-label={axis !== undefined ? field.label : undefined}
+    placeholder={calculated}
     {detail}
-    {hint}
+    {requiredLabel}
+    help={axis !== undefined ? undefined : help}
     error={shown}
-    width={field.control === "number" ? "sm" : "full"}
+    width={axis === undefined && field.control === "number" ? "sm" : "full"}
     inputmode={field.control === "number" ? "numeric" : undefined}
-    suffix={field.unit === "blocks" ? m.draftUnitBlocks() : undefined}
+    suffix={axis === undefined && field.unit === "blocks" ? m.draftUnitBlocks() : undefined}
     maxlength={field.constraints.max_length ?? undefined}
     {disabled}
     value={text}

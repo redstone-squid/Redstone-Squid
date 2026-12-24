@@ -19,20 +19,21 @@
    * and the review. `children` follows the details, for the records approval would change.
    */
   type Props = {
+    historical?: boolean;
     title: string;
     detail: SubmissionView;
     vote: VoteSessionDetail | null;
     failure?: SubmissionFailure;
     children?: Snippet;
   };
-  let { title, detail, vote, failure, children }: Props = $props();
+  let { historical = false, title, detail, vote, failure, children }: Props = $props();
   const submitted = $derived(factRows(detail.facts));
   const changes = $derived(changeRows(detail.changes ?? []));
 </script>
 
 <Layout pattern="stack" gap="xl">
   <PageHeader {title} eyebrow={m.submissionNew()}>
-    {#snippet notice()}<SubmissionStatus {detail} />{/snippet}
+    {#snippet notice()}{#if !historical}<SubmissionStatus {detail} />{/if}{/snippet}
   </PageHeader>
   <Layout pattern="panes" align="start">
     <Layout pattern="stack" gap="xl">
@@ -64,6 +65,6 @@
       {@render children?.()}
     </Layout>
     <SubmissionVote {detail} {vote} failure={failure?.decision} />
-    <SubmissionConversation {detail} failure={failure?.conversation} />
+    <SubmissionConversation readOnly={historical} {detail} failure={failure?.conversation} />
   </Layout>
 </Layout>

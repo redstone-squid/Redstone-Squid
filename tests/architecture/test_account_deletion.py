@@ -47,6 +47,7 @@ def test_every_account_foreign_key_has_an_explicit_deletion_disposition() -> Non
         AccountReference("submission_revision_proposals", "owner_account_id"),
         AccountReference("submission_revision_proposals", "requested_by_account_id"),
         AccountReference("tag_definitions", "created_by_account_id"),
+        AccountReference("tag_review_actions", "reviewer_id"),
         AccountReference("vote_ballot_events", "account_id"),
         AccountReference("votes", "account_id"),
     )

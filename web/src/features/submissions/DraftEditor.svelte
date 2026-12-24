@@ -1,9 +1,16 @@
 <script lang="ts">
-  import { draftPreviewRoute, draftRoute, myBuildsRoute } from "@/navigation/builds";
+  import { draftRoute, myBuildsRoute } from "@/navigation/builds";
+  import Trash from "@lucide/svelte/icons/trash-2";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
+  import Copy from "@lucide/svelte/icons/copy";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import Info from "@lucide/svelte/icons/info";
+  import Popover from "@/ui/overlays/Popover.svelte";
+  import DraftSharing from "./DraftSharing.svelte";
   import Eye from "@lucide/svelte/icons/eye";
   import Pencil from "@lucide/svelte/icons/pencil";
-  import Minus from "@lucide/svelte/icons/minus";
-  import Plus from "@lucide/svelte/icons/plus";
+  import ChevronUp from "@lucide/svelte/icons/chevron-up";
+  import Dimensions from "./Dimensions.svelte";
   import { isEqual } from "es-toolkit";
   import { onMount, tick, untrack, type Snippet } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
@@ -14,8 +21,8 @@
     buildsReviewDoorExpansion,
     buildsList,
     buildsGet,
-    submissionDraftChangeCategory,
     submissionDraftDelete,
+    submissionDraftDuplicate,
     submissionDraftRebase,
     submissionFinalizationStart,
   } from "@/generated/sdk.gen";
@@ -43,7 +50,6 @@
   import Badge from "@/ui/feedback/Badge.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import SaveStatus from "@/ui/feedback/SaveStatus.svelte";
-  import Spinner from "@/ui/feedback/Spinner.svelte";
   import type { SaveState } from "@/ui/feedback/save-state";
   import type { ComboboxOption } from "@/ui/forms/field";
   import CheckField from "@/ui/forms/CheckField.svelte";
@@ -56,13 +62,14 @@
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import StickyBar from "@/ui/patterns/StickyBar.svelte";
   import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
-  import Card from "@/ui/data/Card.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import DraftAttachments from "./DraftAttachments.svelte";
   import SchematicSharingField from "./SchematicSharingField.svelte";
   import DraftEditChanges from "./DraftEditChanges.svelte";
   import { KEEP, editFileSelection, type SharingPlan } from "./schematic-sharing";
+  import DraftCategory from "./DraftCategory.svelte";
   import DraftField from "./DraftField.svelte";
+  import DraftPreview from "./DraftPreview.svelte";
   import TagsField from "./TagsField.svelte";
   import { formCards } from "./draft-layout";
   import {
@@ -83,6 +90,7 @@
   import { compatibilityConflicts, validateDraft } from "./draft-validation";
   import type { EditTarget } from "./edit-target";
   import type { Opening } from "./expansion";
+  import { asksAbout } from "./scaling";
   import { finalizedPath } from "./finalization";
   import { DraftSync, draftTransport, type DraftSnapshot, type SyncStatus } from "./draft-sync";
 
@@ -94,9 +102,9 @@
    * button; what still blocks submitting is listed after the form. An edit draft (`edit` set)
    * shows its file and answer changes instead of records.
    *
-   * `records` and `preview` are server-rendered `data-swap` regions, fetched again from
-   * `recordsUrl` and the draft's preview route after each save while they are in view. The
-   * records region also carries the title generated from the saved answers.
+   * `records` and `preview` are server-rendered `data-swap` regions. `DraftPreview` refreshes
+   * the preview; the records are fetched again from `recordsUrl` after each save and also carry
+   * the title generated from the saved answers.
    *
    * An `unsaved` edit draft exists only in this page until the first change, upload or submit
    * saves it; the address then becomes the draft's.
@@ -182,6 +190,8 @@
   let failure = $state<string | null>(null);
   let stale = $state(false);
   let submitting = $state(false);
+  let duplicating = $state(false);
+  let duplicateFailure = $state<string | null>(null);
   let summaryKey = $state(0);
 
   const owner = draft.viewer.role !== "editor";
@@ -204,7 +214,7 @@
   const shownFields = $derived(visibleFields.filter((field) => !form.companion(field)));
   /** The detail fields that are open; the others show as their toggle button alone. */
   const openDetails = new SvelteSet<string>();
-  // Sharing the schematic is decided beside it.
+  const links = $derived(files ? shownFields.filter((field) => field.id === "links") : []);
   const publishing = $derived(
     files ? shownFields.filter((field) => SCHEMATIC_RIGHTS.has(field.id)) : [],
   );
@@ -213,8 +223,8 @@
   const cards = $derived(
     formCards(
       form,
-      draft.category,
-      shownFields.filter((field) => !publishing.includes(field)),
+      categoryLabel,
+      shownFields.filter((field) => !publishing.includes(field) && !links.includes(field)),
     ),
   );
   const movementLabels = {
@@ -228,16 +238,22 @@
     visible: m.draftTimingVisible,
     reset: m.draftTimingReset,
   } satisfies Record<TimingRow["kind"], () => string>;
-  const isOpen = (field: Field) => openDetails.has(field.id) || fieldError(field) !== undefined;
-  /** Open a detail field and move focus into it, or close it, which keeps its answer. */
-  async function toggleDetail(field: Field): Promise<void> {
-    if (openDetails.delete(field.id)) return;
-    openDetails.add(field.id);
+  function issue(field: Field) {
+    return (
+      fieldError(field) !== undefined || local.has(field.id) || snapshot.conflicts.has(field.id)
+    );
+  }
+
+  async function focusField(id: string) {
+    view = "edit";
+    const field = shownFields.find((item) => fieldAnchor(item.id) === id);
+    if (field) openDetails.add(field.id);
     await tick();
-    document
-      .getElementById(fieldAnchor(field.id))
-      ?.querySelector<HTMLElement>("input, select, textarea, button")
-      ?.focus();
+    const target = document.getElementById(id);
+    target?.scrollIntoView({ block: "center" });
+    (target?.querySelector<HTMLElement>("input, select, textarea, button") ?? target)?.focus({
+      preventScroll: true,
+    });
   }
   const unresolved = draft.unresolved_fields ?? [];
   const { selectedEditions, compatibilityIssues, reportConflicts, corrections } = $derived(
@@ -267,9 +283,29 @@
     }) as Opening,
   );
   // Without cookies: the review is anonymous, and a cookie would make it need a CSRF token.
+  const restrictions = form.field("restrictions");
+  const tags = $derived(readStrings(values.restrictions));
+  /** The restrictions the expandable or tileable choice sets, which the picker leaves out. */
+  const scalingTags = $derived(
+    form.field("door_expansion") ? tags.filter((tag) => asksAbout(tag, tags)) : [],
+  );
+  function editRestrictions(field: Field, next: string[]) {
+    editField(field, next.length > 0 ? next : null, "now");
+  }
   const expansion = {
     get measured() {
       return measured;
+    },
+    get tags() {
+      return tags;
+    },
+    options: restrictions ? form.options(restrictions) : [],
+    onscaling: (next: string[]) => {
+      if (restrictions)
+        editRestrictions(restrictions, [
+          ...tags.filter((tag) => !scalingTags.includes(tag)),
+          ...next,
+        ]);
     },
     review: async (doc: DoorParameterization, opening: Opening) =>
       unwrap(
@@ -305,29 +341,44 @@
         ),
       ),
   };
-  /**
-   * Fields in a section, with runs of number fields grouped so a size reads as one row, and
-   * timings paired so opening and closing sit side by side.
-   */
-  function rows(fields: Field[]): Field[][] {
-    const grouped: Field[][] = [];
-    for (const field of fields) {
-      const last = grouped.at(-1);
-      const kind = last?.[0]?.control;
-      if (
-        last &&
-        kind === field.control &&
-        (kind === "number" || (kind === "duration" && last.length < 2))
-      )
-        last.push(field);
-      else grouped.push([field]);
+  /** Copy the draft with its latest answers and open the copy. */
+  async function duplicate(): Promise<void> {
+    duplicating = true;
+    duplicateFailure = null;
+    try {
+      await sync.flush();
+      if (snapshot.status !== "saved") {
+        duplicateFailure = m.draftCategoryUnsaved();
+        duplicating = false;
+        return;
+      }
+      const { data } = await api.mutate(
+        (headers) =>
+          submissionDraftDuplicate({
+            client: api.client,
+            headers,
+            path: { draft_id: draftId },
+            body: { client_capabilities: WEB_CAPABILITIES },
+          }),
+        { idempotencyKey: crypto.randomUUID() },
+      );
+      location.assign(draftRoute({ id: data.id }).href());
+    } catch (caught) {
+      duplicateFailure = errorMessage(ApiError.from(caught));
+      duplicating = false;
     }
-    return grouped;
   }
 
   function editField(field: Field, value: FieldValue | null, when: "idle" | "now"): void {
     touched = true;
     attemptIssues = attemptIssues.filter((issue) => issue.field_id !== field.id);
+    if (
+      value == null &&
+      field.approximate_field != null &&
+      values[field.approximate_field] === true
+    ) {
+      sync.edit({ field_id: field.approximate_field, kind: "unset" }, "idle");
+    }
     sync.edit(
       value == null
         ? { field_id: field.id, kind: "unset" }
@@ -371,7 +422,7 @@
   untrack(() => {
     for (const field of shownFields)
       if (
-        field.detail &&
+        (field.detail || field.control === "duration") &&
         (form.display(field, form.value(field, values)) !== null ||
           edit?.requested?.fields[field.id] !== undefined)
       )
@@ -379,8 +430,7 @@
   });
   // A field opened by its problem stays open while the reader fixes it.
   $effect(() => {
-    for (const field of shownFields)
-      if (field.detail && fieldError(field) !== undefined) openDetails.add(field.id);
+    for (const field of shownFields) if (issue(field)) openDetails.add(field.id);
   });
 
   function setLocalError(field: Field, message: string | null): void {
@@ -471,36 +521,8 @@
   /** The editor's width; wide enough, the preview sits beside the form instead of behind a toggle. */
   let width = $state(0);
   const wide = $derived(width >= WIDE_EDITOR);
-  const previewShown = $derived(saved && (wide || view === "preview"));
-  let previewState = $state<"empty" | "loading" | "ready" | "failed">("empty");
-  /** The last refresh failed, so the region still shows earlier answers. */
-  let previewStale = $state(false);
-  // Counts what changes the preview besides a saved revision: a finished file, or a retry.
-  let previewRefreshes = $state(0);
-  let previewKey = "";
-  let previewRequest: AbortController | undefined;
-  // The build page follows each saved revision while it is in view, like the records.
-  $effect(() => {
-    const refreshes = previewRefreshes;
-    if (!previewShown || snapshot.status !== "saved") return;
-    const key = `${sync.revision}:${refreshes}`;
-    if (key === previewKey) return;
-    previewKey = key;
-    previewRequest?.abort();
-    const request = new AbortController();
-    previewRequest = request;
-    untrack(() => {
-      if (previewState !== "ready") previewState = "loading";
-    });
-    void swapRegion(draftPreviewRoute({ id: draftId }).href(), "preview", request.signal).then(
-      (region) => {
-        if (request.signal.aborted) return;
-        previewStale = region === null && previewState === "ready";
-        if (region !== null) previewState = "ready";
-        else if (previewState !== "ready") previewState = "failed";
-      },
-    );
-  });
+  /** Changes to the draft's files, which the preview shows but its revision doesn't count. */
+  let fileChanges = $state(0);
 
   let comment = $state("");
   let removedMedia = $state<string[]>([]);
@@ -510,7 +532,7 @@
   let attested = $state(false);
   /** Uploads change what the preview shows and which answers are required. */
   function filesChanged(): void {
-    previewRefreshes += 1;
+    fileChanges += 1;
     // A failed reload is made up for by the next save.
     void sync.refresh().catch(() => undefined);
   }
@@ -527,7 +549,23 @@
         : [
             {
               id: item.upload_id,
-              url: item.url,
+              preview: {
+                kind: item.kind === "video" ? ("video" as const) : ("image" as const),
+                src: baseUrl !== "" ? new URL(item.url, baseUrl).href : item.url,
+              },
+              thumb:
+                item.thumbnail_url != null || item.kind === "image"
+                  ? {
+                      src:
+                        baseUrl !== ""
+                          ? new URL(item.thumbnail_url ?? item.url, baseUrl).href
+                          : (item.thumbnail_url ?? item.url),
+                    }
+                  : undefined,
+              status: removedMedia.includes(item.upload_id)
+                ? ("removed" as const)
+                : ("ready" as const),
+              removable: owner,
               name:
                 item.alt ??
                 (item.kind === "video"
@@ -537,6 +575,16 @@
           ],
     ),
   );
+  const megabytes = (bytes: number) => Math.floor(bytes / (1024 * 1024));
+  function togglePublished(id: string) {
+    removedMedia = removedMedia.includes(id)
+      ? removedMedia.filter((item) => item !== id)
+      : [...removedMedia, id];
+    if (!saved)
+      void sync.save().catch((error: unknown) => {
+        failure = errorMessage(ApiError.from(error));
+      });
+  }
   const planned = $derived(
     (edit?.schematics ?? []).flatMap((item) => {
       const plan = plans[item.id] ?? KEEP;
@@ -566,17 +614,17 @@
       }
       await finishRemovals();
       if (blockers.length > 0) {
-        view = "edit";
         summaryKey += 1;
+        return;
+      }
+      // The server waits for a new build's files to process, but only knows the ones it has.
+      if ((edit ? additions?.unsettled : additions?.unsent) === true) {
+        failure = m.draftFilesPending();
         return;
       }
 
       const body: DraftSubmitRequest = { base_revision: sync.revision };
       if (edit) {
-        if (additions?.unsettled === true) {
-          failure = m.draftFilesPending();
-          return;
-        }
         const selection = editFileSelection({
           removedMedia,
           planned,
@@ -610,7 +658,6 @@
         return;
       }
       if ("status" in data && (data.status === "needs_attention" || data.status === "dead")) {
-        view = "edit";
         attemptIssues = data.issues;
         summaryKey += 1;
       } else {
@@ -624,7 +671,11 @@
       if (edit && error.conflict && error.problem?.resource !== "submission_draft") stale = true;
       else failure = errorMessage(error);
     } finally {
-      if (!leaving) submitting = false;
+      if (!leaving) {
+        submitting = false;
+        // What stopped the submission is explained beside the form, which the preview can hide.
+        view = "edit";
+      }
     }
   }
 
@@ -645,60 +696,6 @@
     } catch (caught) {
       failure = errorMessage(ApiError.from(caught));
     }
-  }
-
-  // A draft based on a published build keeps that build's category.
-  const categories =
-    edit === undefined && draft.predecessor_id == null
-      ? manifest.categories.map(({ code, label }) => ({ value: code, label }))
-      : [];
-  let category = $state(draft.category);
-  let confirmingCategory = $state(false);
-  let categoryError = $state<string>();
-  /** Answers the chosen category has no field for, which moving to it deletes. */
-  const lostAnswers = $derived.by(() => {
-    if (category === draft.category) return [];
-    const next = new DraftForm(manifest, { category, origin: draft.origin }, options);
-    return form.sections
-      .flatMap((section) => section.fields)
-      .filter(
-        (field) =>
-          !form.companion(field) &&
-          next.field(field.id) === undefined &&
-          form.display(field, values[field.id]) !== null,
-      )
-      .map((field) => field.label);
-  });
-  async function changeCategory(): Promise<void> {
-    categoryError = undefined;
-    await sync.flush();
-    if (snapshot.status !== "saved") {
-      categoryError = m.draftCategoryUnsaved();
-      throw new Error("The draft has unsaved answers.");
-    }
-    try {
-      await finishRemovals();
-      await api.mutate(
-        (headers) =>
-          submissionDraftChangeCategory({
-            client: api.client,
-            headers,
-            path: { draft_id: draftId },
-            body: { base_revision: sync.revision, category },
-          }),
-        { idempotencyKey: crypto.randomUUID() },
-      );
-    } catch (caught) {
-      categoryError = errorMessage(ApiError.from(caught));
-      throw caught;
-    }
-    // The form, its options and the inferred measurements all follow the category.
-    location.reload();
-  }
-  function chooseCategory(): void {
-    if (category === draft.category) return;
-    if (lostAnswers.length > 0) confirmingCategory = true;
-    else void changeCategory().catch(() => (category = draft.category));
   }
 
   let discardError = $state<string>();
@@ -748,7 +745,10 @@
   const eyebrow = $derived.by(() => {
     const above =
       !edit && name !== undefined && generated !== undefined ? generated : categoryLabel;
-    return above === title ? undefined : above;
+    return above === title ||
+      (above === categoryLabel && draft.predecessor_id == null && manifest.categories.length > 1)
+      ? undefined
+      : above;
   });
   const expiresAt = $derived(draft.expires_at);
   const expiresSoon = $derived(
@@ -758,17 +758,49 @@
 
 <!-- The page measures itself, so the preview's place follows the space the editor has. -->
 <div class="@container" bind:clientWidth={width}>
-  <Layout pattern="stack" gap="xl">
-    <PageHeader {title} {eyebrow}>
+  <Layout pattern="stack" gap="md">
+    <PageHeader {title} {eyebrow} pinActions>
       {#snippet meta()}
         <Layout pattern="cluster">
+          {#if draft.predecessor_id == null && draft.viewer.can_edit}
+            <DraftCategory
+              {api}
+              {draft}
+              {manifest}
+              {options}
+              {form}
+              {values}
+              {sync}
+              disabled={readonly}
+              onchanging={finishRemovals}
+            />
+          {/if}
           {#if draft.origin !== "web"}<Badge>{submissionOriginLabel(draft.origin)}</Badge>{/if}
           {#if draft.viewer.role === "editor"}<Badge tone="info">{m.draftSharedWithYou()}</Badge
             >{/if}
         </Layout>
       {/snippet}
       {#snippet actions()}
-        {#if edit}<Button href={edit.href} variant="quiet">{m.draftViewBuild()}</Button>{/if}
+        {#if edit}
+          <Button
+            href={edit.href}
+            icon={ExternalLink}
+            variant="quiet"
+            label={m.draftViewBuild()}
+            iconOnly
+          />
+        {:else if saved && draft.viewer.role === "owner" && draft.viewer.can_edit}
+          <DraftSharing {api} {draftId} />
+          <Button
+            variant="quiet"
+            icon={Copy}
+            iconOnly
+            label={m.draftDuplicate()}
+            title={m.draftDuplicateHelp()}
+            pending={duplicating}
+            onclick={() => void duplicate()}
+          />
+        {/if}
         {#if saved && draft.viewer.can_discard}
           <ConfirmDialog
             title={m.draftDeleteNamed({ name: edit?.name ?? title })}
@@ -783,7 +815,7 @@
             closeLabel={m.draftClose()}
             pendingLabel={m.draftDiscarding()}
             error={discardError}
-            trigger={{ label: m.draftDelete(), variant: "quiet" }}
+            trigger={{ label: m.draftDelete(), icon: Trash, iconOnly: true, variant: "quiet" }}
             onConfirm={discard}
           />
         {/if}
@@ -795,6 +827,9 @@
     {/if}
     {#if !draft.viewer.can_edit}
       <Notice>{m.draftReadOnly()}</Notice>
+    {/if}
+    {#if duplicateFailure !== null}
+      <Notice tone="danger" role="alert">{duplicateFailure}</Notice>
     {/if}
     {#if edit?.requested}
       <Notice tone="warning" title={m.draftChangesRequested()}>
@@ -823,10 +858,11 @@
     {/if}
 
     <!-- Stays in view, so saving, progress and submitting are never a scroll away. -->
-    <StickyBar>
+    <StickyBar fullBleed>
       {#snippet start()}
         <div class="@5xl:hidden">
           <SegmentedControl
+            compact
             mode="radio"
             name="draft-view"
             label={m.draftView()}
@@ -842,11 +878,12 @@
         </div>
       {/snippet}
       {#snippet end()}
-        {#if draft.viewer.can_edit}
+        {#if draft.viewer.can_edit && (saved || saveState !== "idle")}
           <SaveStatus
-            state={saveState}
+            compact
+            state={saveState === "idle" ? "saved" : saveState}
             labels={{
-              idle: saved ? m.draftSaveIdle() : m.draftSaveUnchanged(),
+              idle: m.draftSaveSaved(),
               dirty: m.draftSaveDirty(),
               saving: m.draftSaveSaving(),
               saved: m.draftSaveSaved(),
@@ -858,10 +895,37 @@
             onRetry={() => void sync.flush()}
           />
         {/if}
-        {#if required.required > 0}
-          <Text size="sm" tone="muted">
-            {m.draftRequiredProgress({ filled: required.filled, required: required.required })}
-          </Text>
+        {#if required.required > 0 || blockers.length > 0}
+          {@const label = m.draftRequiredProgress({
+            filled: required.filled,
+            required: required.required,
+          })}
+          <Popover
+            panel="compact"
+            align="end"
+            trigger={{
+              label:
+                required.required > 0 ? m.draftProgressShort(required) : m.draftChecklistTitle(),
+              name: required.required > 0 ? label : undefined,
+              icon: ChevronDown,
+              size: "sm",
+              variant: "quiet",
+            }}
+          >
+            <Layout gap="2xs">
+              {#if required.required}<Text weight="semibold">{label}</Text>{/if}
+              {#each blockers as blocker, i (i)}
+                <Link
+                  href={`#${blocker.fieldId}`}
+                  onclick={(event) => {
+                    event.preventDefault();
+                    event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
+                    void focusField(blocker.fieldId);
+                  }}>{blocker.checklist ?? blocker.message}</Link
+                >
+              {/each}
+            </Layout>
+          </Popover>
         {/if}
         {#if owner && draft.viewer.can_edit}
           <Button variant="primary" size="sm" pending={submitting} onclick={() => void submit()}>
@@ -883,75 +947,47 @@
         <!-- Beside the form, each answer's effect on the build page and its records stays in view. -->
         <Layout pattern="stack" gap="lg">
           {#if !edit}{@render records?.()}{/if}
-          {#if !saved}
-            <Text tone="muted">{m.draftPreviewUnsaved()}</Text>
-          {:else if previewState === "loading"}
-            <Layout pattern="cluster" gap="xs">
-              <Spinner />
-              <Text tone="muted">{m.draftPreviewLoading()}</Text>
-            </Layout>
-          {:else if previewState === "failed" || previewStale}
-            <Notice tone="warning" role="status">
-              {previewStale ? m.draftPreviewStale() : m.draftPreviewFailed()}
-              {#snippet actions()}
-                <Button size="sm" onclick={() => (previewRefreshes += 1)}
-                  >{m.draftSaveRetry()}</Button
-                >
-              {/snippet}
-            </Notice>
-          {/if}
-          <Card as="div" padding="lg">{@render preview?.()}</Card>
+          <DraftPreview
+            {draftId}
+            {saved}
+            shown={wide || view === "preview"}
+            revision={snapshot.status === "saved" ? sync.revision : null}
+            removed={removedMedia}
+            files={fileChanges}>{@render preview?.()}</DraftPreview
+          >
         </Layout>
       {/snippet}
       <Layout pattern="stack" gap="xl">
-        {#if categories.length > 1}
-          <SelectField
-            label={m.draftCategory()}
-            width="sm"
-            options={categories}
-            disabled={readonly}
-            error={confirmingCategory ? undefined : categoryError}
-            bind:value={category}
-            onchange={chooseCategory}
-          />
-          <ConfirmDialog
-            bind:open={
-              () => confirmingCategory,
-              (open) => {
-                confirmingCategory = open;
-                // Reloading replaces the page, so a dialog that closes was cancelled.
-                if (!open) category = draft.category;
-              }
-            }
-            title={m.draftCategoryChange({
-              category: categories.find((item) => item.value === category)?.label ?? category,
-            })}
-            description={m.draftCategoryLost()}
-            consequences={lostAnswers}
-            confirmLabel={m.draftCategoryConfirm()}
-            cancelLabel={m.draftCategoryKeep()}
-            closeLabel={m.draftClose()}
-            error={categoryError}
-            onConfirm={changeCategory}
-          />
-        {/if}
         {#if files}
+          {@const limits = files.media.limits}
           <Section id={FILES_ANCHOR} title={m.draftFilesTitle()} surface>
-            {#each publishedMedia as item (item.id)}
-              <Layout pattern="cluster" gap="sm">
-                <CheckField
-                  disabled={readonly || !owner}
-                  label={m.draftFileRemove({ name: item.name })}
-                  checked={removedMedia.includes(item.id)}
-                  onchange={() => {
-                    removedMedia = !removedMedia.includes(item.id)
-                      ? [...removedMedia, item.id]
-                      : removedMedia.filter((id) => id !== item.id);
-                  }}
-                />
-                <Link href={item.url}>{item.name}</Link>
-              </Layout>
-            {/each}
+            {#snippet actions()}
+              <Popover
+                align="end"
+                trigger={{
+                  icon: Info,
+                  iconOnly: true,
+                  variant: "quiet",
+                  size: "sm",
+                  label: m.draftFormats(),
+                }}
+              >
+                <span class="grid">
+                  <span
+                    >{m.draftSchematicLimit({ size: megabytes(limits.max_schematic_bytes) })}</span
+                  >
+                  <span
+                    >{m.draftMediaLimits({
+                      images: limits.max_images,
+                      videos: limits.max_videos,
+                      imageMegabytes: megabytes(limits.max_image_bytes),
+                      videoMegabytes: megabytes(limits.max_video_bytes),
+                      totalMegabytes: megabytes(limits.max_source_bytes),
+                    })}</span
+                  >
+                </span>
+              </Popover>
+            {/snippet}
             {#each edit?.schematics ?? [] as item (item.id)}
               <SchematicSharingField
                 schematic={item}
@@ -982,6 +1018,8 @@
             {/if}
             <DraftAttachments
               bind:this={attachments}
+              published={publishedMedia}
+              onpublished={togglePublished}
               {baseUrl}
               {draftId}
               save={() => sync.save()}
@@ -1007,14 +1045,23 @@
               </Notice>
             {/if}
             {@render fieldRows(publishing)}
+            {@render fieldRows(links)}
           </Section>
         {/if}
         {#each cards as card (card.id)}
           <Section id={cardAnchor(card.id)} title={card.title} surface>
             <Layout pattern="stack">
-              {@render fieldRows(card.fields)}
-              {@render timingRows(card.timings)}
-              {@render details(card.more)}
+              {@render fieldRows(card.first)}
+              {#if card.size.length}
+                <Dimensions
+                  fields={card.size}
+                  category={draft.category}
+                  {values}
+                  cell={fieldCell}
+                />
+              {/if}
+              {@render fieldRows(card.after)}
+              {@render timingRows(card.timings, card.more)}
             </Layout>
           </Section>
         {/each}
@@ -1022,6 +1069,7 @@
         {#if edit}
           <DraftEditChanges
             name={edit.name}
+            category={edit.category}
             answers={form.changes(draft.source_answers ?? {}, values)}
             removed={publishedMedia.filter((item) => removedMedia.includes(item.id))}
             {additions}
@@ -1035,7 +1083,6 @@
         <DraftChecklist
           viewer={draft.viewer}
           mode={edit?.mode}
-          {required}
           {blockers}
           {attempted}
           {summaryKey}
@@ -1049,14 +1096,20 @@
 </div>
 
 {#snippet fieldRows(fields: Field[])}
-  {#each rows(fields) as row (row[0]?.id)}
-    <Layout pattern={row.length > 1 ? "cluster" : "stack"} align="start" gap="md">
-      {#each row as field (field.id)}{@render fieldCell(field)}{/each}
-    </Layout>
+  {#each fields as field (field.id)}
+    {@render fieldCell(field)}
   {/each}
 {/snippet}
 
-{#snippet timingRows(timings: TimingRow[])}
+{#snippet timingRows(rows: TimingRow[], more: Field[])}
+  {@const extras = [
+    ...rows
+      .filter((row) => row.kind !== "total")
+      .flatMap((row) => row.cells.map((cell) => cell.field)),
+    ...more,
+  ]}
+  {@const open = extras.some((field) => openDetails.has(field.id) || issue(field))}
+  {@const timings = rows.filter((row) => row.kind === "total" || open)}
   {#if timings.length > 0}
     {@const movements = MOVEMENTS.filter((movement) =>
       timings.some((row) => row.cells.some((cell) => cell.movement === movement)),
@@ -1067,6 +1120,19 @@
       rows={timings.map((row) => ({
         id: row.kind,
         label: kindLabels[row.kind](),
+        help: {
+          label: m.draftHelpAbout({ label: kindLabels[row.kind]() }),
+          text:
+            draft.category === "extender"
+              ? row.kind === "reset"
+                ? m.draftExtenderResetHelp()
+                : m.draftExtenderTimeHelp()
+              : row.kind === "reset"
+                ? m.draftTimingResetHelp()
+                : row.kind === "visible"
+                  ? m.draftTimingVisibleHelp()
+                  : m.draftTimingTotalHelp(),
+        },
         cells: row.cells.map((cell) => cell.movement),
       }))}
     >
@@ -1078,33 +1144,34 @@
       {/snippet}
     </FieldTable>
   {/if}
-{/snippet}
-
-<!-- Fields most submitters skip, opened and closed by a button that stays in place. -->
-{#snippet details(fields: Field[])}
-  {#if fields.length > 0}
-    <Layout pattern="cluster" gap="sm">
-      {#each fields as field (field.id)}
-        {@const open = isOpen(field)}
-        {@const answer = open ? null : form.display(field, form.value(field, values))}
-        <Button
-          size="sm"
-          variant="quiet"
-          icon={open ? Minus : Plus}
-          aria-expanded={open}
-          disabled={fieldError(field) !== undefined}
-          onclick={() => void toggleDetail(field)}
-          >{answer === null
-            ? field.label
-            : m.draftDetailAnswered({ label: field.label, value: answer })}</Button
-        >
-      {/each}
-    </Layout>
-    {@render fieldRows(fields.filter(isOpen))}
+  {#if extras.length}
+    {#if open}{@render fieldRows(more)}{/if}
+    <div>
+      <Button
+        size="sm"
+        variant="quiet"
+        icon={open ? ChevronUp : ChevronDown}
+        aria-expanded={open}
+        disabled={extras.some(issue)}
+        onclick={() => {
+          for (const field of extras) {
+            if (open) openDetails.delete(field.id);
+            else openDetails.add(field.id);
+          }
+        }}
+        >{rows.length > 0
+          ? open
+            ? m.draftFewerTimings()
+            : m.draftMoreTimings()
+          : open
+            ? m.draftFewerDetails()
+            : m.draftMoreDetails()}</Button
+      >
+    </div>
   {/if}
 {/snippet}
 
-{#snippet fieldCell(field: Field, tabled = false)}
+{#snippet fieldCell(field: Field, tabled = false, axis?: string, calculated?: string)}
   <div id={fieldAnchor(field.id)} tabindex="-1" onfocusout={() => void sync.flush()}>
     <Layout pattern="stack" gap="xs">
       {#if field.id === "community_tags"}
@@ -1126,17 +1193,36 @@
           }}
         />
       {:else}
+        {@const server =
+          field.control === "compatibility" ? form.field("tested_server") : undefined}
         <DraftField
+          server={server !== undefined
+            ? {
+                options: form.options(server),
+                value: typeof values.tested_server === "string" ? values.tested_server : "",
+                error: fieldError(server),
+                onedit: (choice) => editField(server, choice, "now"),
+              }
+            : undefined}
+          {baseUrl}
           {form}
           {field}
           {tabled}
+          {axis}
+          {calculated}
           measured={isMeasured(field)}
-          value={form.value(field, values)}
+          value={field === restrictions
+            ? tags.filter((tag) => !scalingTags.includes(tag))
+            : form.value(field, values)}
           {selectedEditions}
           submitting={edit === undefined}
           error={fieldError(field)}
           disabled={readonly}
-          onedit={(value, when) => editField(field, value, when)}
+          onedit={(value, when) => {
+            if (field === restrictions)
+              editRestrictions(field, [...scalingTags, ...readStrings(value)]);
+            else editField(field, value, when);
+          }}
           onerror={(message) => setLocalError(field, message)}
           approximate={approximate(field)}
           proposals={proposals(field)}

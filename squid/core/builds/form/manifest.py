@@ -50,7 +50,7 @@ LOCATION_FIELDS = frozenset({"server_ip", "coordinates", "command_to_get_to_buil
 
 CURRENT_SUBMISSION_PROTOCOL = 1
 CURRENT_SUBMISSION_SCHEMA = "build_submission.v1"
-CURRENT_SUBMISSION_SCHEMA_REVISION = 25
+CURRENT_SUBMISSION_SCHEMA_REVISION = 26
 EDIT_SCHEMA = f"{CURRENT_SUBMISSION_SCHEMA}.edit"
 
 
@@ -331,7 +331,7 @@ def _build_form_manifest(purpose: FormPurpose) -> FormManifest:
     completion = (
         FormField(
             id="completion_date",
-            label=localize(tr(t"submissions-completion-date-context = When it was finished")),
+            label=localize(tr(t"submissions-completion-date-context = Completion date")),
             help_text=localize(
                 tr(t"submissions-completion-date-help = A year, month or day, such as 2019, 2019-03 or 2019-03-14.")
             ),
@@ -340,7 +340,7 @@ def _build_form_manifest(purpose: FormPurpose) -> FormManifest:
         ),
         FormField(
             id="completion_evidence",
-            label=localize(tr(t"submissions-completion-evidence = How you know")),
+            label=localize(tr(t"submissions-completion-evidence = Completion evidence")),
             help_text=localize(
                 tr(t"submissions-completion-evidence-help = Such as the video or message it was first shown in.")
             ),
@@ -493,25 +493,31 @@ def _build_form_manifest(purpose: FormPurpose) -> FormManifest:
 _SECTIONS_AFTER_BUILD = ("versions", "patterns", "tags", "identity", "links_location", "publishing")
 
 
-def _opening_fields(localize: Callable[[Text], str]) -> tuple[FormField, ...]:
+def _opening_fields(localize: Callable[[Text], str], *, door: bool = False) -> tuple[FormField, ...]:
     return (
         _integer_field(
             "opening_width",
-            tr(t"submissions-clear-opening-width = Clear opening width"),
+            tr(t"submissions-door-width = Door width")
+            if door
+            else tr(t"submissions-clear-opening-width = Entrance width"),
             localize,
             required=True,
             maximum=512,
         ),
         _integer_field(
             "opening_height",
-            tr(t"submissions-clear-opening-height = Clear opening height"),
+            tr(t"submissions-door-height = Door height")
+            if door
+            else tr(t"submissions-clear-opening-height = Entrance height"),
             localize,
             required=True,
             maximum=512,
         ),
         _integer_field(
             "opening_depth",
-            tr(t"submissions-clear-opening-depth = Clear opening depth"),
+            tr(t"submissions-door-depth = Door depth")
+            if door
+            else tr(t"submissions-clear-opening-depth = Entrance depth"),
             localize,
             required=False,
             maximum=512,
@@ -554,7 +560,7 @@ def _door_form(localize: Callable[[Text], str]) -> CategoryForm:
             FormSection(
                 id=DOOR_GEOMETRY_SECTION_ID,
                 title=localize(tr(t"submissions-door-type-opening = Door type and size")),
-                fields=(door_type, *_opening_fields(localize), expansion),
+                fields=(door_type, *_opening_fields(localize, door=True), expansion),
             ),
             _pattern_section(localize),
             _entrance_timing_section(localize),
@@ -617,14 +623,19 @@ def _door_timing_fields(localize: Callable[[Text], str]) -> tuple[FormField, ...
             tr(t"submissions-closing-reset-time-approximate = Closing reset time is approximate"),
         ),
     )
-    # Most posts give one opening and one closing time; the rest are for specialists.
+    return _timing_fields(timings, localize)
+
+
+def _timing_fields(
+    timings: tuple[tuple[FormField, Text], ...], localize: Callable[[Text], str]
+) -> tuple[FormField, ...]:
     return tuple(
         field
         for timing, label in timings
         for field in (
             replace(
                 timing,
-                detail=timing.id not in {"opening_time", "closing_time"},
+                detail=timing.id.startswith("visible_") or timing.id.endswith("_reset_time"),
                 approximate_field=f"{timing.id}_approximate",
             ),
             _approximate_field(f"{timing.id}_approximate", label, localize, detail=True),
@@ -687,25 +698,42 @@ def _extender_form(localize: Callable[[Text], str]) -> CategoryForm:
             FormSection(
                 id="extender_timing",
                 title=localize(tr(t"submissions-optional-default-timing = Timings")),
-                fields=(
-                    _duration_field(
-                        "extension_time", tr(t"submissions-application-forms-extension-time = Extension time"), localize
+                fields=_timing_fields(
+                    (
+                        (
+                            _duration_field(
+                                "extension_time",
+                                tr(t"submissions-application-forms-extension-time = Extension time"),
+                                localize,
+                            ),
+                            tr(t"submissions-extension-time-approximate = Extension time is approximate"),
+                        ),
+                        (
+                            _duration_field(
+                                "retraction_time",
+                                tr(t"submissions-application-forms-retraction-time = Retraction time"),
+                                localize,
+                            ),
+                            tr(t"submissions-retraction-time-approximate = Retraction time is approximate"),
+                        ),
+                        (
+                            _duration_field(
+                                "extension_reset_time",
+                                tr(t"vocabulary-record-fact-extension-reset = Extension reset time"),
+                                localize,
+                            ),
+                            tr(t"submissions-extension-reset-time-approximate = Extension reset time is approximate"),
+                        ),
+                        (
+                            _duration_field(
+                                "retraction_reset_time",
+                                tr(t"vocabulary-record-fact-retraction-reset = Retraction reset time"),
+                                localize,
+                            ),
+                            tr(t"submissions-retraction-reset-time-approximate = Retraction reset time is approximate"),
+                        ),
                     ),
-                    _duration_field(
-                        "retraction_time",
-                        tr(t"submissions-application-forms-retraction-time = Retraction time"),
-                        localize,
-                    ),
-                    _duration_field(
-                        "extension_reset_time",
-                        tr(t"vocabulary-record-fact-extension-reset = Extension reset time"),
-                        localize,
-                    ),
-                    _duration_field(
-                        "retraction_reset_time",
-                        tr(t"vocabulary-record-fact-retraction-reset = Retraction reset time"),
-                        localize,
-                    ),
+                    localize,
                 ),
             ),
         ),
@@ -837,7 +865,7 @@ def _duration_field(field_id: str, label: Text, localize: Callable[[Text], str])
         control=ControlKind.DURATION,
         value_kind=ValueKind.GAME_TICKS,
         unit=FieldUnit.GAME_TICKS,
-        constraints=FieldConstraints(minimum=0),
+        constraints=FieldConstraints(minimum=None if field_id.endswith("_reset_time") else 0),
     )
 
 

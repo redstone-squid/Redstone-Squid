@@ -1,4 +1,5 @@
 ---
+import { requestsRoute } from "@/navigation/accounts";
 import { draftRoute, myBuildsRoute } from "@/navigation/builds";
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
@@ -60,18 +61,16 @@ if (Astro.request.method === "POST") {
   }
 }
 const address = readPageAddress(Astro.url.searchParams);
-const [manifest, { drafts, can_create }, pending, rejected, published] = await Promise.all([
+const draftPage = myBuildsRoute.read(Astro.url).drafts ?? 1;
+if (draftPage < 1 || draftPage > 1001) throw new ApiError(404);
+const offset = (draftPage - 1) * 10;
+const [manifest, { drafts, can_create, total }, pending, changes, published] = await Promise.all([
   load(submissionFormCurrent({ client })),
-  load(submissionDraftsList({ client, headers })),
-  // Reviews keep the pending list short; rejections only matter while they are recent.
+  load(submissionDraftsList({ client, headers, query: { offset } })),
+  load(submissionsList({ client, headers, query: { status: ["pending"], page_size: 50 } })),
   load(
-    submissionsList({
-      client,
-      headers,
-      query: { status: ["pending", "changes_requested"], page_size: 50 },
-    }),
+    submissionsList({ client, headers, query: { status: ["changes_requested"], page_size: 10 } }),
   ),
-  load(submissionsList({ client, headers, query: { status: ["rejected"], page_size: 10 } })),
   load(accountBuilds({ client, headers, query: address })),
 ]);
 const categories = Object.fromEntries(manifest.categories.map((item) => [item.code, item.label]));
@@ -90,12 +89,21 @@ const { done, confirm } = myBuildsRoute.read(Astro.url);
 
 <CatalogueLayout {title} noindex>
   <Layout pattern="stack" gap="xl">
-    <PageHeader {title} />
+    <PageHeader {title}>
+      <Button slot="actions" href={requestsRoute.href()}>
+        {m.requestsTitle()}
+      </Button>
+    </PageHeader>
     {done === "deleted" && <Notice>{m.draftDeleted()}</Notice>}
     {failure && (
       <Notice tone="danger" role="alert">
         {failure}
       </Notice>
+    )}
+    {changes.items.length > 0 && (
+      <Section title={m.submissionChangesRequested()}>
+        <SubmissionList submissions={changes.items} label={m.submissionChangesRequested()} />
+      </Section>
     )}
     {attention.length > 0 && (
       <Section title={m.draftsAttention()} description={m.draftsAttentionDescription()}>
@@ -104,6 +112,7 @@ const { done, confirm } = myBuildsRoute.read(Astro.url);
           drafts={attention}
           {categories}
           label={m.draftsAttention()}
+          draftPage={draftPage > 1 ? draftPage : undefined}
           confirming={confirm}
         />
       </Section>
@@ -115,10 +124,20 @@ const { done, confirm } = myBuildsRoute.read(Astro.url);
           drafts={open}
           {categories}
           label={m.draftsContinue()}
+          draftPage={draftPage > 1 ? draftPage : undefined}
           confirming={confirm}
         />
       </Section>
     )}
+    <Pagination
+      prevHref={
+        draftPage > 1 ? myBuildsRoute.at(Astro.url).update({ drafts: draftPage - 1 }) : null
+      }
+      nextHref={
+        offset + 10 < total ? myBuildsRoute.at(Astro.url).update({ drafts: draftPage + 1 }) : null
+      }
+      labels={{ nav: m.draftsContinue(), previous: m.commonPrevious(), next: m.commonNext() }}
+    />
     <Section id="start" title={m.draftsStart()} description={m.draftsStartDescription()} surface>
       <form method="post">
         <Layout pattern="cluster">
@@ -135,10 +154,10 @@ const { done, confirm } = myBuildsRoute.read(Astro.url);
         <SubmissionList submissions={pending.items} label={m.accountBuildsInReview()} />
       </Section>
     )}
-    {rejected.items.length > 0 && (
-      <Section title={m.accountBuildsNotAccepted()}>
-        <SubmissionList submissions={rejected.items} label={m.accountBuildsNotAccepted()} />
-      </Section>
+    {(pending.next || changes.next) && (
+      <Button href={requestsRoute.href({ query: { view: "active" } })}>
+        {m.requestsAllActive()}
+      </Button>
     )}
     {published.total > 0 && (
       <Section id="published" title={m.accountBuildsPublished()}>

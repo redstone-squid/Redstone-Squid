@@ -86,6 +86,7 @@ async def list_review_votes(
             **dict(detail),
             build=build,
             created_at=session.created_at.to_stdlib(),
+            closed_at=session.closed_at.to_stdlib() if session.closed_at else None,
             submitted_by=None if build is None else submitters.get(build.id),
         )
 

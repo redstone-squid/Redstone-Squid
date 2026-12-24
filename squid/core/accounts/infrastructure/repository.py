@@ -819,10 +819,22 @@ class PostgresAccountRepository:
         await session.flush()
         return _hydrate_claim(claim, alias.name)
 
-    async def claim_page(self, *, account_id: int | None, selector: PageSelector, page_size: int) -> Page[AliasClaim]:
+    async def claim_page(
+        self,
+        *,
+        account_id: int | None,
+        selector: PageSelector,
+        page_size: int,
+        history: bool = False,
+        claim_id: int | None = None,
+    ) -> Page[AliasClaim]:
         session = self._active_session()
-        pending = account_id is None
-        condition = AliasClaim.status == ClaimStatus.PENDING if pending else AliasClaim.account_id == account_id
+        staff = account_id is None
+        condition = AliasClaim.resolved_at.is_not(None) if history else AliasClaim.resolved_at.is_(None)
+        if account_id is not None:
+            condition &= AliasClaim.account_id == account_id
+        if claim_id is not None:
+            condition &= AliasClaim.id == claim_id
         statement = (
             select(AliasClaim, CreatorAlias.name)
             .join(CreatorAlias, CreatorAlias.id == AliasClaim.alias_id)
@@ -830,12 +842,15 @@ class PostgresAccountRepository:
         )
         total = await session.scalar(select(func.count()).select_from(AliasClaim).where(condition))
         order = KeysetOrder(
-            "pending_claims" if pending else "own_claims", AliasClaim.created_at, AliasClaim.id, descending=not pending
+            "resolved_claims" if history else "pending_claims",
+            AliasClaim.resolved_at if history else AliasClaim.created_at,
+            AliasClaim.id,
+            descending=history or not staff,
         )
         page = await order.page(session, statement, selector, page_size=page_size, total=total or 0)
         claimants = (
             await self._claimants(session, {claim.account_id for claim, _ in page.items})
-            if pending and page.items
+            if staff and not history and page.items
             else {}
         )
         items = tuple(_hydrate_claim(claim, name, claimants.get(claim.account_id)) for claim, name in page.items)

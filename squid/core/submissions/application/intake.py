@@ -9,6 +9,7 @@ from uuid import UUID
 import anyio
 
 from squid.core.actors import Actor, WorkerActor
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import ConflictError, NotFoundError, ValidationError
 from squid.core.media.application.jobs import (
     MediaDraftUploadAuthorization,
@@ -17,14 +18,20 @@ from squid.core.media.application.jobs import (
     StagedMediaUploadSubmission,
 )
 from squid.core.media.domain import MediaKind
+from squid.core.media.domain.jobs import MediaJobStatus
 from squid.core.schematics.domain.formats import SCHEMATIC_EXTENSIONS
 from squid.core.schematics.domain.models import SCHEMATIC_FILE_SCHEMA_MAX_BYTES
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.schematics import DraftSchematicService, DraftSchematicUnitOfWork
 from squid.core.submissions.domain import SubmissionAttentionIssue
 from squid.core.submissions.domain.intake import IntakeStatus
+from squid.core.submissions.domain.schematics import DraftSchematicState
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
 from squid.core.unit_of_work import UnitOfWorkFactory
+
+_ONE_BUILD_ONLY = frozenset({"completion_date", "completion", "completion_evidence"})
+_SHAREABLE_SCHEMATICS = frozenset({DraftSchematicState.PENDING, DraftSchematicState.READY})
+_SHAREABLE_MEDIA = frozenset({MediaJobStatus.PENDING, MediaJobStatus.CLAIMED, MediaJobStatus.COMPLETED})
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,6 +163,53 @@ class SubmissionAttachmentIntake:
         else:
             message = "This file type cannot currently be processed; retry or explicitly discard it."
             raise ValidationError(message)
+
+    async def duplicate(
+        self, draft_id: UUID, *, client_capabilities: frozenset[str], locale: str | None
+    ) -> StoredDraft:
+        """Copy the actor's own draft into a new one that shares its files.
+
+        The copy keeps every answer but when the build was finished and the evidence for it, which
+        belong to one build. It starts without editors. Files still downloading or that failed
+        stay behind. An edit draft cannot be copied, since a build has one per account.
+        """
+        source = await self._drafts.get_owned(draft_id)
+        if source.edit_source is not None:
+            message = "An edit of a published build cannot be duplicated."
+            raise ValidationError(message)
+        snapshot = source.snapshot
+        composed = await self._drafts.compose(
+            owner_account_id=snapshot.owner_account_id,
+            category=snapshot.category,
+            origin=SubmissionOrigin.WEB,
+            client_capabilities=client_capabilities,
+            locale=locale,
+            initial_answers={key: value for key, value in snapshot.answers.items() if key not in _ONE_BUILD_ONLY},
+            predecessor_id=source.predecessor_id,
+            iteration_note=source.iteration_note,
+        )
+        copy_id = composed.snapshot.id
+        async with self._uow_factory() as uow:
+            await self._drafts.create_in(uow, composed)
+            schematics = [
+                item
+                for item in await uow.draft_schematics.list(draft_id)
+                if not item.discarded and item.state in _SHAREABLE_SCHEMATICS
+            ]
+            for item in schematics:
+                # Every attached file advances the copy's revision.
+                copy = await self._drafts.get_accessible_in(uow, copy_id, self._actor)
+                await uow.draft_schematics.attach(source, copy, item.id)
+            if (primary := next((item for item in schematics if item.primary), None)) is not None:
+                copy = await self._drafts.get_accessible_in(uow, copy_id, self._actor)
+                await uow.draft_schematics.select_primary(copy, primary.id)
+            if self._media is not None:
+                for upload in await uow.media_jobs.list_for_draft(draft_id):
+                    if upload.status in _SHAREABLE_MEDIA:
+                        await uow.media_jobs.attach(draft_id, copy_id, upload.upload.id, self._media.limits)
+            copy = await self._drafts.get_accessible_in(uow, copy_id, self._actor)
+            await uow.commit()
+            return copy
 
     async def fail(self, draft_id: UUID, source_id: UUID) -> None:
         """Retain a download failure for explicit retry or discard."""

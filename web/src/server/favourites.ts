@@ -10,6 +10,7 @@ import {
 import { favouritesRoute } from "@/navigation/accounts";
 import { load } from "./api";
 import { cursorLinks } from "./pagination";
+import { PostedForm } from "./posted-form";
 import { requireSession, requireWriteSession } from "./session";
 
 /**
@@ -22,12 +23,14 @@ type Context = Pick<APIContext, "cookies" | "locals" | "request" | "url" | "redi
 const PAGE_SIZE = 24;
 
 /** Add or remove one favourite as a form asked, or throw 400 for any other form. */
-export async function writeFavourite(context: Context, form: FormData): Promise<void> {
+export async function writeFavourite(context: Context, form: PostedForm): Promise<void> {
   const headers = requireWriteSession(context);
-  const id = Number(form.get("build_id"));
-  if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(400);
-  const options = { client: context.locals.api, headers, path: { build_id: id } };
-  const action = form.get("favourite");
+  const options = {
+    client: context.locals.api,
+    headers,
+    path: { build_id: form.id("build_id") },
+  };
+  const action = form.text("favourite");
   if (action === "add") await load(accountSaveFavourite(options));
   else if (action === "remove") await load(accountRemoveFavourite(options));
   else throw new ApiError(400);
@@ -51,9 +54,9 @@ export async function loadFavourites(context: Context) {
   const navigation = favouritesRoute.at(context.url);
 
   if (context.request.method === "POST") {
-    const form = await context.request.formData();
+    const form = await PostedForm.read(context.request);
     await writeFavourite(context, form);
-    const removed = form.get("favourite") === "remove" ? Number(form.get("build_id")) : null;
+    const removed = form.text("favourite") === "remove" ? form.id("build_id") : null;
     return context.redirect(navigation.update({ removed }), 303);
   }
 

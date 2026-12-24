@@ -50,6 +50,7 @@ def test_every_account_foreign_key_has_an_explicit_merge_disposition() -> None:
         AccountReference("catalogue_reports", "reporter_id"),
         AccountReference("catalogue_reports", "reviewer_id"),
         AccountReference("tag_definitions", "created_by_account_id"),
+        AccountReference("tag_review_actions", "reviewer_id"),
     )
     described = (*reassigned, *coalesced, *deleted, *cleared)
     actual = {

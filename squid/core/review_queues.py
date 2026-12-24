@@ -2,6 +2,7 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol, override
 
 import anyio
@@ -10,9 +11,10 @@ from squid.core.accounts.application import AccountService
 from squid.core.actors import Actor
 from squid.core.builds.application import BuildCompatibilityService, BuildQueryService
 from squid.core.builds.application.moderation import BuildModeration
-from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.builds.application.queries import PublicBuildSummary, private_build_submitter
 from squid.core.builds.application.tag_review import TagReview
 from squid.core.conversations.application import Conversations
+from squid.core.errors import NotFoundError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, collection_page
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
@@ -33,6 +35,7 @@ from squid.core.submissions.application.recalculation_values import (
     RecalculationProposalSort,
     RecalculationProposalStatus,
 )
+from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import BuildEditVoteTarget, BuildVoteTarget, ReviewFilters, ReviewSort, VoteStatus
 
@@ -46,6 +49,18 @@ class ReviewQueue(ABC):
     read: PermissionNode
     submit: PermissionNode | None = None
     submit_path: str | None = None
+
+    @property
+    def history_path(self) -> str | None:
+        match self.key:
+            case "attention":
+                return None
+            case "builds":
+                return "/v1/vote-sessions?status=closed&sort=decided"
+            case "corrections":
+                return "/v1/submissions/revisions?status=applied&status=expired&sort=decided"
+            case _:
+                return f"/v1/review-queues/{self.key}/history"
 
     async def items(
         self, sources: QueueSources, selector: PageSelector, page_size: int, *, actor: Actor
@@ -66,6 +81,68 @@ class ReviewItem:
     subject_id: str
     description: str | None = None
     build: PublicBuildSummary | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReviewRecord:
+    """A read-only review result, with dates labeled separately when only filing time survives."""
+
+    id: int
+    outcome: str
+    occurred_at: datetime
+    filed: bool = False
+    reviewer: str | None = None
+    subject: str | None = None
+    participant: str | None = None
+    build_id: int | None = None
+    record_id: int | None = None
+    submission_id: str | None = None
+    revision: int | None = None
+    batch: str | None = None
+    note: str | None = None
+    kind: str | None = None
+    target: str | None = None
+    accepted: tuple[int, ...] = ()
+    declined: tuple[int, ...] = ()
+
+
+class ReviewArchive(Protocol):
+    async def page(
+        self,
+        queue: str,
+        selector: PageSelector,
+        page_size: int,
+        *,
+        viewer: int | None,
+        all_builds: bool,
+        waiting: bool,
+        item: int | None,
+    ) -> Page[ReviewRecord]: ...
+
+
+class ReviewReader(ReadUnitOfWork, Protocol):
+    @property
+    def review_archive(self) -> ReviewArchive: ...
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewHistory:
+    factory: UnitOfWorkFactory[ReviewReader]
+    permissions: PermissionService
+    actor: Actor
+
+    async def page(
+        self, queue: ReviewQueue, selector: PageSelector, page_size: int, *, waiting: bool, item: int | None
+    ) -> Page[ReviewRecord]:
+        if queue.key in {"attention", "builds", "corrections"} or (waiting and queue.key != "cases"):
+            raise NotFoundError
+        await self.permissions.require(self.actor, queue.read)
+        viewer = private_build_submitter(self.actor)
+        all_builds = (await self.permissions.check(self.actor, BUILD_SUBMISSION_VIEW_PENDING)).allowed
+        async with self.factory() as uow:
+            return await uow.review_archive.page(
+                queue.key, selector, page_size, viewer=viewer, all_builds=all_builds, waiting=waiting, item=item
+            )
 
 
 class QueueSources(Protocol):

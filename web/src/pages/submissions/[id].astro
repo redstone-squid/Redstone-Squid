@@ -7,7 +7,8 @@ import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
 import SubmissionEdit from "@/features/submissions/SubmissionEdit.svelte";
 import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
 import SubmissionConversation from "@/features/submissions/SubmissionConversation.svelte";
-import type { SubmissionFailure } from "@/features/submissions/status";
+import { statusLabel, voteResultLabel } from "@/locales/review";
+import { type SubmissionFailure } from "@/features/submissions/status";
 import SubmissionStatus from "@/features/submissions/SubmissionStatus.svelte";
 import SubmissionVote from "@/features/submissions/SubmissionVote.svelte";
 import {
@@ -23,7 +24,10 @@ import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
+import Notice from "@/ui/feedback/Notice.svelte";
+import Link from "@/ui/content/Link.svelte";
 import { load } from "@/server/api";
+import { PostedForm } from "@/server/posted-form";
 import { requireSession, writeHeaders } from "@/server/session";
 
 // The submitter and reviewers read the submission here. An edit shows what it changes. A new
@@ -48,21 +52,18 @@ const refused = (caught: unknown): string => {
   return errorMessage(error);
 };
 if (Astro.request.method === "POST") {
+  if (reviewSession !== undefined) throw new ApiError(405);
   const writes = writeHeaders(Astro);
   if (!writes) throw new ApiError(403);
-  const form = await Astro.request.formData();
-  const text = (name: string) => {
-    const value = form.get(name);
-    return typeof value === "string" ? value : "";
-  };
-  const decision = form.get("decision");
+  const form = await PostedForm.read(Astro.request);
+  const decision = form.data.get("decision");
   const back = submissionRoute({ id: row.id }).href();
   if (decision === "approve" || decision === "reject" || decision === "request_changes") {
-    const reasons = form.getAll("reasons").filter((code) => typeof code === "string");
+    const reasons = form.data.getAll("reasons").filter((code) => typeof code === "string");
     const fields = Object.fromEntries(
       reasons.map((code) => [
         code,
-        form.getAll(`fields.${code}`).filter((field) => typeof field === "string"),
+        form.data.getAll(`fields.${code}`).filter((field) => typeof field === "string"),
       ]),
     );
     try {
@@ -73,11 +74,11 @@ if (Astro.request.method === "POST") {
           path: { submission_id: row.id },
           body: {
             decision,
-            revision: Number(form.get("revision")),
+            revision: Number(form.text("revision")),
             reasons: reasons.map((code) =>
               fields[code]?.length ? { code, fields: fields[code] } : { code },
             ),
-            message: text("message").trim() || null,
+            message: form.optional("message"),
           },
         }),
       );
@@ -88,12 +89,12 @@ if (Astro.request.method === "POST") {
         decision,
         reasons,
         fields,
-        text: text("message"),
+        text: form.text("message"),
       };
     }
-  } else if (text("action") === "converse") {
-    const kind = text("kind") === "note" ? "note" : "message";
-    const signed = text("signed") === "true";
+  } else if (form.text("action") === "converse") {
+    const kind = form.text("kind") === "note" ? "note" : "message";
+    const signed = form.text("signed") === "true";
     try {
       await load(
         submissionsConverse({
@@ -102,19 +103,19 @@ if (Astro.request.method === "POST") {
           path: { submission_id: row.id },
           body: {
             kind,
-            body: text("body"),
+            body: form.text("body"),
             signed_as_staff: kind === "message" && signed,
           },
         }),
       );
       return Astro.redirect(back, 303);
     } catch (caught) {
-      failure.conversation = { message: refused(caught), kind, text: text("body"), signed };
+      failure.conversation = { message: refused(caught), kind, signed, text: form.text("body") };
     }
   } else {
-    if (!votePath || Number(form.get("vote_session_id")) !== detail.vote_session_id)
+    if (!votePath || Number(form.text("vote_session_id")) !== detail.vote_session_id)
       throw new ApiError(409);
-    const option = form.get("option");
+    const option = form.data.get("option");
     if (typeof option !== "string") throw new ApiError(400);
     if (option)
       await load(
@@ -128,7 +129,10 @@ const [vote, records] = await Promise.all([
   votePath ? load(voteSessionGet({ client, headers, path: votePath })) : null,
   load(submissionRecordPreview({ client, headers, query, path: { submission_id: row.id } })),
 ]);
-const build = detail.build ?? null;
+const historical = reviewSession !== undefined;
+if (historical && vote?.status === "open")
+  return Astro.redirect(submissionRoute({ id: row.id }).href(), 303);
+const build = historical ? null : (detail.build ?? null);
 const title = build
   ? buildName(build)
   : (row.title ?? m.submissionBuildNumber({ id: row.build_id }));
@@ -143,8 +147,16 @@ const schematic = primary
 ---
 
 <CatalogueLayout {title} noindex>
+  {historical && vote && (
+    <Notice title={m.reviewRound({ id: vote.id, result: voteResultLabel(vote.result) })}>
+      <Link href={submissionRoute({ id: row.id }).href()}>
+        {m.reviewCurrent({ status: statusLabel(row.status) })}
+      </Link>
+    </Notice>
+  )}
   {row.kind === "edit" ? (
     <SubmissionEdit
+      {historical}
       {title}
       {detail}
       {vote}
@@ -172,7 +184,7 @@ const schematic = primary
       <SubmissionConversation {detail} failure={failure.conversation} />
     </BuildDetail>
   ) : (
-    <SubmissionReview {title} {detail} {vote} {failure}>
+    <SubmissionReview {historical} {title} {detail} {vote} {failure}>
       <SubmissionRecords preview={records} />
     </SubmissionReview>
   )}

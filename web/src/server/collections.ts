@@ -18,6 +18,7 @@ import type { CatalogueTarget, CollectionVisibility, CreatorTarget } from "@/gen
 import { addToCollectionRoute, collectionRoute, myCollectionsRoute } from "@/navigation/accounts";
 import { load } from "./api";
 import { cursorLinks, loadEveryPage } from "./pagination";
+import { PostedForm } from "./posted-form";
 import { requireSession, requireWriteSession, returnPath } from "./session";
 
 /**
@@ -32,17 +33,6 @@ type Failure = { message: string; status: number };
 
 const VISIBILITIES = ["private", "unlisted", "public"] as const satisfies CollectionVisibility[];
 
-const field = (form: FormData, name: string): string => {
-  const value = form.get(name);
-  return typeof value === "string" ? value.trim() : "";
-};
-
-/** A form field, or null when it was left empty. */
-const optional = (form: FormData, name: string): string | null => {
-  const value = field(form, name);
-  return value === "" ? null : value;
-};
-
 function failureOf(caught: unknown): Failure {
   const error = ApiError.from(caught);
   if (error.status === 401 || error.status === 400) throw error;
@@ -50,11 +40,11 @@ function failureOf(caught: unknown): Failure {
 }
 
 /** The collection settings a form posted. */
-function settings(form: FormData) {
-  const visibility = VISIBILITIES.find((value) => value === field(form, "visibility"));
+function settings(form: PostedForm) {
+  const visibility = VISIBILITIES.find((value) => value === form.text("visibility"));
   return {
-    title: field(form, "title"),
-    description: optional(form, "description"),
+    title: form.text("title"),
+    description: form.optional("description"),
     visibility: visibility ?? "private",
   };
 }
@@ -80,22 +70,22 @@ export async function loadCollection(context: Context, id: string) {
 
   if (context.request.method === "POST") {
     const headers = requireWriteSession(context);
-    const form = await context.request.formData();
+    const form = await PostedForm.read(context.request);
     const write = { client: context.locals.api, path: { collection_id: id } };
-    const ifMatch = { ...headers, "If-Match": field(form, "etag") };
-    const entry = field(form, "entry_id");
+    const ifMatch = { ...headers, "If-Match": form.text("etag") };
+    const entry = form.text("entry_id");
     const back = (fragment?: string) =>
       context.redirect(collectionRoute({ id }).href({ query: { edit: "1" }, fragment }), 303);
     try {
       // An entry's move buttons name the entry to move before, or `end`, as their value.
-      const move = form.get("move");
-      switch (move === null ? form.get("action") : "move") {
+      const move = form.data.get("move");
+      switch (move === null ? form.data.get("action") : "move") {
         case "settings": {
           await load(collectionsUpdate({ ...write, headers: ifMatch, body: settings(form) }));
           return back();
         }
         case "note": {
-          const note = optional(form, "note");
+          const note = form.optional("note");
           await load(
             collectionsEntriesNote({
               ...write,
@@ -118,7 +108,7 @@ export async function loadCollection(context: Context, id: string) {
           return back(`entry-${entry}`);
         }
         case "remove": {
-          const target = readTarget(field(form, "kind"), field(form, "target"));
+          const target = readTarget(form.text("kind"), form.text("target"));
           try {
             await load(
               collectionsEntriesRemove({
@@ -134,14 +124,14 @@ export async function loadCollection(context: Context, id: string) {
           if (target !== null)
             removed = {
               target,
-              note: optional(form, "note"),
-              title: field(form, "title"),
-              before: optional(form, "restore_before"),
+              note: form.optional("note"),
+              title: form.text("title"),
+              before: form.optional("restore_before"),
             };
           break;
         }
         case "restore": {
-          const target = readTarget(field(form, "kind"), field(form, "target"));
+          const target = readTarget(form.text("kind"), form.text("target"));
           if (target === null) throw new ApiError(400);
           const restored = await load(
             collectionsEntriesAdd({
@@ -149,8 +139,8 @@ export async function loadCollection(context: Context, id: string) {
               headers: ifMatch,
               body: {
                 target,
-                note: optional(form, "note"),
-                before_entry_id: optional(form, "restore_before"),
+                note: form.optional("note"),
+                before_entry_id: form.optional("restore_before"),
               },
             }),
           );
@@ -194,7 +184,7 @@ export async function loadMyCollections(context: Context) {
 
   if (context.request.method === "POST") {
     const writes = requireWriteSession(context);
-    const form = await context.request.formData();
+    const form = await PostedForm.read(context.request);
     try {
       const created = await load(
         collectionsCreate({ client, headers: writes, body: settings(form) }),
@@ -268,10 +258,10 @@ export async function loadAddToCollection(context: Context) {
 
   if (context.request.method === "POST") {
     const writes = requireWriteSession(context);
-    const form = await context.request.formData();
-    const checked = new Set(form.getAll("collection").map(String));
+    const form = await PostedForm.read(context.request);
+    const checked = new Set(form.data.getAll("collection").map(String));
     try {
-      const changes = form.getAll("original").flatMap((value) => {
+      const changes = form.data.getAll("original").flatMap((value) => {
         if (typeof value !== "string") throw new ApiError(400);
         const [collection_id, revision, entry] = value.split(":");
         if (collection_id === undefined || revision === undefined || entry === undefined)
@@ -286,7 +276,7 @@ export async function loadAddToCollection(context: Context) {
               },
             ];
       });
-      const new_title = optional(form, "title");
+      const new_title = form.optional("title");
       if (changes.length > 0 || new_title !== null)
         await load(
           collectionsMemberships({
@@ -295,7 +285,7 @@ export async function loadAddToCollection(context: Context) {
             body: { target, changes, new_title },
           }),
         );
-      return context.redirect(returnPath(form.get("return")), 303);
+      return context.redirect(returnPath(form.data.get("return")), 303);
     } catch (caught) {
       failure = failureOf(caught);
     }

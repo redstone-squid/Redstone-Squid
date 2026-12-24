@@ -2,6 +2,7 @@
 
 import math
 from collections.abc import Callable
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Literal, cast
@@ -34,12 +35,12 @@ from squid.core.builds.application.edits import (
 from squid.core.builds.application.locks import BuildLockService, BuildLockTracker
 from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.application.tag_service import BuildTagService
-from squid.core.builds.domain import BuildStatus, UnresolvedTags
+from squid.core.builds.domain import BuildCategory, BuildStatus, UnresolvedTags
 from squid.core.builds.domain.credits import Credit, CreditedName, CreditKind, CreditRole, ProviderIdentity
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.form import CheckedInFormManifestRegistry
 from squid.core.builds.history_models import BuildHistoryEntry
-from squid.core.builds.models import Build, Door, Extender, OtherBuild
+from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild
 from squid.core.cache import TtlCache
 from squid.core.conversations.application import CaseForum, Conversations
 from squid.core.conversations.domain import (
@@ -68,6 +69,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_RECLASSIFY,
 )
 from squid.core.permissions.models import PermissionGrant, PermissionRole, PermissionRoleAssignment
+from squid.core.records.application.preview import CandidateCache
 from squid.core.schematics.application import IngestedSchematic, SchematicPreviewService
 from squid.core.schematics.application.services import SchematicService
 from squid.core.schematics.application.storage import SchematicStorageService
@@ -89,6 +91,8 @@ from squid.core.submissions.domain.finalization import (
 from squid.core.submissions.domain.schematics import DraftSchematic, DraftSchematicState
 from squid.core.submissions.errors import SubmissionNotPendingError
 from squid.core.submissions.models.reviews import BuildSubmission
+from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
+from squid.core.tags.models import TagApplicability, TagDefinition
 from squid.core.versions.application import VersionService
 from squid.core.voting.application.services import VoteService
 from squid.core.voting.domain import BuildEditVoteTarget, Thresholds, VoteChoice, VoteKind, Voter, VoteSessionResult
@@ -897,6 +901,97 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
         assert rebased.snapshot.answers["display_name"] == "Different name"
         assert rebased.snapshot.answers["description"] == "Faster"
         assert (await editor.finish(stale.snapshot.id, "en")).review_vote_id is None
+
+
+@pytest.mark.parametrize("reclassifier", [False, True])
+async def test_edit_draft_moves_a_published_build_to_another_category(
+    migrated_session_factory: async_sessionmaker[AsyncSession], reclassifier: bool
+) -> None:
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    builds, _, actor, _ = await setup(migrated_session_factory)
+    account_id = actor.require_account_id()
+    door = Door(
+        submitter_account_id=account_id,
+        submission_status=BuildStatus.APPROVED,
+        width=9,
+        height=8,
+        depth=7,
+        door_width=3,
+        door_height=4,
+        normal_opening_time=12,
+        credits=[Credit(who=CreditedName("Builder"))],
+        versions=["Java 1.21.0"],
+    )
+    async with factory() as uow, uow.builds.editing(actor=account_id, source="test"):
+        await uow.builds.save(door)
+        await uow.commit()
+    granted = [BUILD_SUBMISSION_CREATE, *([BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_RECLASSIFY] if reclassifier else [])]
+    async with migrated_session_factory.begin() as session:
+        session.add_all(PermissionGrant(pattern=p.name, effect=1, subject_account_id=account_id) for p in granted)
+    registry = CheckedInFormManifestRegistry()
+    user_factory = acting_as(factory, ActingContext.direct(actor))
+    permissions = PermissionService(uow_factory=user_factory)
+    drafts = SubmissionDraftService(registry, permissions=permissions, uow_factory=user_factory, actor=actor)
+    editor = BuildDraftEditor(drafts, builds(actor=actor), Forms(), permissions, user_factory, tags=Mock(), actor=actor)
+    manifest = await registry.edit(locale="en")
+    caps = frozenset(f.required_capability for f in manifest.fields_for("door") if f.required_capability)
+    draft = await editor.create(door.id, "door", caps, "en")
+    opened = dict(draft.snapshot.answers)
+
+    # Going to another category and back restores the build's own facts.
+    entrance = await editor.change_category(draft.snapshot.id, "entrance", base_revision=0)
+    assert (entrance.snapshot.answers["opening_width"], entrance.snapshot.answers["opening_height"]) == (3, 4)
+    back = await editor.change_category(draft.snapshot.id, "door", base_revision=entrance.snapshot.revision)
+    assert back.snapshot.answers == opened
+    moved = await editor.change_category(draft.snapshot.id, "entrance", base_revision=back.snapshot.revision)
+    renamed = DraftChange(
+        moved.snapshot.revision,
+        "web:browser",
+        DraftChangeKey("change-title"),
+        (FieldOperation(uuid4(), "display_name", FieldOperationKind.SET, "Hidden way in"),),
+    )
+    await drafts.apply_change(draft.snapshot.id, renamed, locale="en")
+    assert (await editor.preview(draft.snapshot.id, "en")).category is BuildCategory.ENTRANCE
+    stored = await drafts.get_accessible(draft.snapshot.id)
+    async with migrated_session_factory.begin() as session:
+        session.add(
+            TagDefinition(
+                stable_key="door_only",
+                display_name="Door Only",
+                normalized_name="door only",
+                authority=TagAuthority.OFFICIAL,
+                semantic_kind=TagSemanticKind.PATTERN,
+                moderation_status=TagModerationStatus.APPROVED,
+                value_type=TagValueType.NONE,
+                applicabilities=[TagApplicability(build_kind="Door")],
+            )
+        )
+    # The record preview names both a moved edit and a new draft by the draft's category.
+    for subject in (stored, replace(stored, edit_source=None)):
+        async with factory() as uow:
+            captured = await uow.record_previews.capture(subject, CandidateCache())
+        assert "Entrance" in str(captured.catalogue_name)
+
+    result = await editor.finish(draft.snapshot.id, "en")
+    if not reclassifier:
+        assert result.review_vote_id is not None
+        unchanged = await builds(actor=actor).get(door.id)
+        assert isinstance(unchanged, Door)
+        vote = await VoteService(uow_factory=factory, actor=actor).get_session(result.review_vote_id)
+        assert vote is not None
+        assert isinstance(vote.target, BuildEditVoteTarget)
+        assert vote.target.patch["category"] == "Entrance"
+        assert await builds(actor=WorkerActor(worker_name="events.core.vote_session.closed")).apply_reviewed_edit(
+            vote.target, author_account_id=account_id, vote_id=vote.id
+        )
+    else:
+        assert result.review_vote_id is None
+    saved = await builds(actor=actor).get(door.id)
+    assert isinstance(saved, Entrance)
+    assert (saved.door_width, saved.door_height, saved.dimensions) == (3, 4, (9, 8, 7))
+    assert saved.display_name == "Hidden way in"
+    assert saved.credits == door.credits
+    assert saved.revision > door.revision
 
 
 @pytest.mark.parametrize("with_media", [False, True])

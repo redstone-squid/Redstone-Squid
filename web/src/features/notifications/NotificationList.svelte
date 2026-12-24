@@ -2,7 +2,7 @@
   import Check from "@lucide/svelte/icons/check";
   import CircleDot from "@lucide/svelte/icons/circle-dot";
   import X from "@lucide/svelte/icons/x";
-  import { flushSync, onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import type { Attachment } from "svelte/attachments";
   import { postInPlace } from "@/api-client/post-in-place";
   import type { InboxNotificationDetail } from "@/generated/types.gen";
@@ -55,10 +55,11 @@
   }: Props = $props();
 
   type Change = { read?: boolean; dismissed?: boolean; pending?: boolean; error?: string };
-  let root = $state<HTMLElement>();
   const changes = $state<Record<number, Change>>({});
   let hydrated = $state(false);
   onMount(() => (hydrated = true));
+
+  let list: HTMLElement | undefined = $state();
 
   const isRead = (item: InboxNotificationDetail) => changes[item.id]?.read ?? item.read_at !== null;
   const shown = $derived(items.filter((item) => changes[item.id]?.dismissed !== true));
@@ -79,19 +80,19 @@
     event.preventDefault();
     const before = changes[item.id] ?? {};
     const index = shown.indexOf(item);
-    // The form is read here, before the change below updates or removes it.
-    const saved = postInPlace(event.currentTarget as HTMLFormElement);
+    // Read the form before the change replaces its fields or removes its row.
+    const posted = postInPlace(event.currentTarget as HTMLFormElement);
     changes[item.id] = { ...before, ...next, pending: true, error: undefined };
-    if (next.dismissed === true) {
-      flushSync();
-      focusAfterRemoval(
-        [...(root?.querySelectorAll<HTMLElement>("a[data-row-link]") ?? [])],
-        index,
-        root,
-      );
-    }
     try {
-      await saved;
+      if (next.dismissed) {
+        await tick();
+        focusAfterRemoval(
+          [...(list?.querySelectorAll<HTMLElement>("form:has([value=dismiss]) button") ?? [])],
+          index,
+          list,
+        );
+      }
+      await posted;
       changes[item.id] = { ...changes[item.id], pending: false };
       announce(
         next.dismissed
@@ -160,7 +161,8 @@
   </form>
 {/snippet}
 
-<div bind:this={root} {@attach trackOpens}>
+<!-- Takes focus once the last row is dismissed. -->
+<div bind:this={list} {@attach trackOpens}>
   {#if shown.length === 0}
     {#if compact}<Text size="sm" tone="muted">{empty}</Text>{:else}<EmptyState title={empty} />{/if}
   {:else}
@@ -187,7 +189,7 @@
             >{/snippet}
           {#snippet meta()}<Timestamp {...notificationTime(item)} />{/snippet}
           {#snippet trailing()}
-            <!-- One button for both, so it keeps focus as it changes. -->
+            <!-- One form for both, so the button keeps focus when a press turns it around. -->
             {@render rowAction(item, read ? "unread" : "read", { read: !read })}
             {@render rowAction(item, "dismiss", { dismissed: true })}
           {/snippet}

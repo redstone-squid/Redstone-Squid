@@ -27,8 +27,7 @@ export default defineConfig({
       manifest: false, // The locale-aware endpoint serves the install metadata.
       buildSW: {
         swSrc: "src/sw.ts",
-        // The heading font is on every page, the offline one included.
-        globPatterns: ["_astro/*.css", "_astro/chakra-petch-latin-700-normal.*.woff2"],
+        globPatterns: ["_astro/*.css"],
       },
     }),
   ],

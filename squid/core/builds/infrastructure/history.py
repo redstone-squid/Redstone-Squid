@@ -199,6 +199,10 @@ class BuildHistoryQueries:
                     "retraction_time": "retraction_time",
                     "extension_reset_time": "extension_reset_time",
                     "retraction_reset_time": "retraction_reset_time",
+                    "extension_time_approximate": "extension_time_approximate",
+                    "retraction_time_approximate": "retraction_time_approximate",
+                    "extension_reset_time_approximate": "extension_reset_time_approximate",
+                    "retraction_reset_time_approximate": "retraction_reset_time_approximate",
                 },
             ),
         ):

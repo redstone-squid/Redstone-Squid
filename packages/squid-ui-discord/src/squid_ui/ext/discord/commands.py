@@ -40,6 +40,8 @@ from squid_ui.interactions.forms import FormSpec
 from squid_ui.runtime.definition import Component
 
 type CommandText = str | app_commands.locale_str | Text
+type DeferPolicy = Deferral | Callable[[Request[Any, Any]], Deferral]
+"""The audience to acknowledge a command with, or a function choosing it from the request."""
 
 
 type AutocompleteCallback = Callable[..., Coroutine[Any, Any, list[app_commands.Choice[Any]]]]
@@ -236,7 +238,7 @@ class PrefixCommandDecorator(Protocol):
 class CommandPolicy:
     """How a command acknowledges and reports; `None` fields inherit from the enclosing group."""
 
-    defer: Deferral | None = None
+    defer: DeferPolicy | None = None
     pending: PendingCard | None = None
 
     def overlay(self, other: CommandPolicy) -> CommandPolicy:
@@ -382,11 +384,12 @@ async def _dispatch(
     source = _as_request_source(args[source_index])
     # args[0] is Command.binding: the cog for cog commands, the group for class-body groups.
     req = await _request_for_binding(source, args[0] if source_index == 1 else None)
+    policy = _group_policy(req).overlay(own)
+    # Acknowledge first: entering the host's scope may wait on its database.
+    if policy.defer is not None:
+        await req.defer(policy.defer(req) if callable(policy.defer) else policy.defer)
     scope = req.runtime.defaults.interaction_scope
     async with nullcontext() if scope is None else scope(req):
-        policy = _group_policy(req).overlay(own)
-        if policy.defer is not None:
-            await req.defer(policy.defer)
         injected = [*args]
         injected[source_index] = req
         if policy.pending is None:
@@ -415,15 +418,16 @@ def _wrap(
 def command(
     *,
     pending: PendingCard | None = None,
-    defer: Deferral | None = None,
+    defer: DeferPolicy | None = None,
     options: Mapping[str, Option] | None = None,
     **native: Unpack[NativeCommandKwargs],
 ) -> CommandDecorator:
     """Build an app command whose source parameter receives a Request.
 
-    ``defer`` acknowledges before the handler runs. ``pending`` shows a card and replaces
-    it with the returned document; the handler must return document content or None,
-    which leaves the card visible. Both policies inherit from an enclosing Group.
+    ``defer`` acknowledges before the handler runs, and may be a function choosing the
+    audience from the request. ``pending`` shows a card and replaces it with the returned
+    document; the handler must return document content or None, which leaves the card
+    visible. Both policies inherit from an enclosing Group.
     Names and descriptions accept Fluent messages directly. ``options`` groups metadata by
     Python parameter name; unknown names fail at declaration time. Other keywords pass to discord.py.
     """
@@ -451,7 +455,7 @@ def command(
 def hybrid_command(
     *,
     pending: PendingCard | None = None,
-    defer: Deferral | None = None,
+    defer: DeferPolicy | None = None,
     **native: Unpack[NativeHybridKwargs],
 ) -> HybridCommandDecorator:
     """`commands.hybrid_command`, with the handler receiving a `Request` in the context slot."""
@@ -467,7 +471,7 @@ def hybrid_command(
 def prefix_command(
     *,
     pending: PendingCard | None = None,
-    defer: Deferral | None = None,
+    defer: DeferPolicy | None = None,
     **native: Unpack[NativePrefixKwargs],
 ) -> PrefixCommandDecorator:
     """`commands.command`, with the handler receiving a `Request` in the context slot.
@@ -493,7 +497,7 @@ class Group(app_commands.Group):
     binds to the group; a group is not a scope owner.
     """
 
-    defer: Deferral | None = None
+    defer: DeferPolicy | None = None
     pending: PendingCard | None = None
     policy: CommandPolicy
 
@@ -501,7 +505,7 @@ class Group(app_commands.Group):
         self,
         *,
         pending: PendingCard | None = None,
-        defer: Deferral | None = None,
+        defer: DeferPolicy | None = None,
         **native: Any,
     ) -> None:
         super().__init__(**native)
@@ -516,7 +520,7 @@ class Group(app_commands.Group):
         self,
         *,
         pending: PendingCard | None = None,
-        defer: Deferral | None = None,
+        defer: DeferPolicy | None = None,
         options: Mapping[str, Option] | None = None,
         **native: Unpack[NativeCommandKwargs],
     ) -> CommandDecorator:
@@ -544,7 +548,7 @@ class HybridGroup(commands.HybridGroup[Any, ..., Any]):
         self,
         *,
         pending: PendingCard | None = None,
-        defer: Deferral | None = None,
+        defer: DeferPolicy | None = None,
         **native: Unpack[NativeHybridKwargs],
     ) -> HybridCommandDecorator:
         """`sd.hybrid_command` registered under this group."""
@@ -561,7 +565,7 @@ class HybridGroup(commands.HybridGroup[Any, ..., Any]):
 def hybrid_group(
     *,
     pending: PendingCard | None = None,
-    defer: Deferral | None = None,
+    defer: DeferPolicy | None = None,
     **native: Unpack[NativeHybridKwargs],
 ) -> Callable[[Callable[..., Awaitable[CommandResult]]], HybridGroup]:
     """Build a Request-injecting hybrid group using discord.py's native invocation rules."""
@@ -579,7 +583,7 @@ def context_menu(
     name: str | app_commands.locale_str,
     type: discord.AppCommandType = discord.AppCommandType.message,
     pending: PendingCard | None = None,
-    defer: Deferral | None = None,
+    defer: DeferPolicy | None = None,
     **native: Unpack[NativeContextMenuKwargs],
 ) -> AsyncHandlerTransform:
     """Declare a cog method as a context menu; `Cog` registers it on load.

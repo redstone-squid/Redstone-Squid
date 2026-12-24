@@ -198,6 +198,10 @@ class ExtenderDetails(BaseModel):
     retraction_time: int | None
     extension_reset_time: int | None
     retraction_reset_time: int | None
+    extension_time_approximate: bool = False
+    retraction_time_approximate: bool = False
+    extension_reset_time_approximate: bool = False
+    retraction_reset_time_approximate: bool = False
 
 
 class GeneralDetails(BaseModel):
@@ -295,6 +299,10 @@ def _details(build: Build) -> BuildDetails:
                 retraction_time=build.retraction_time,
                 extension_reset_time=build.extension_reset_time,
                 retraction_reset_time=build.retraction_reset_time,
+                extension_time_approximate=build.extension_time_approximate,
+                retraction_time_approximate=build.retraction_time_approximate,
+                extension_reset_time_approximate=build.extension_reset_time_approximate,
+                retraction_reset_time_approximate=build.retraction_reset_time_approximate,
             )
         case _:
             return GeneralDetails(category=cast(Literal["Utility", "Other"], build.category.value))

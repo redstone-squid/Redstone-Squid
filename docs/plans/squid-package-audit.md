@@ -10,6 +10,8 @@
 | Build timings | Each Discord card section renders its own fields. Extender reset times appear on the card, and search indexes resets for both entrances and extenders. |
 | Vote closure | Final counts carry unresolved membership lookups into the poll's retry and staff-review transitions. Recounts resolve distinct user identities in bulk across cards. |
 | Attachment replacement | HTTP and Discord stage replacement bytes before a revision-checked membership swap. Missing originals, full drafts and conflicting replacements have regression coverage. |
+| Preview leases | The preview worker claims each request when its turn comes, so no request spends its lease waiting for earlier renders. |
+| Edit outcome retention | Expired edit outcomes have their own maintenance job, which logs its own count and fails independently of idempotency retention. |
 
 Historical migration replay is a separate open priority. Freeze the backfill transformations and their SQL inputs while preserving validation of previously applied revisions.
 

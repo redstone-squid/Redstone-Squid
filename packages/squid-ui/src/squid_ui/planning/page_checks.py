@@ -27,6 +27,16 @@ from squid_ui.planning.semantic_correspondence import budget_floor
 from squid_ui.target_types import Axis
 
 
+@dataclass(frozen=True, slots=True)
+class AllocationChecks:
+    violations: tuple[CandidateViolation, ...]
+    costs: Mapping[OccurrenceId, ResourceCost]
+    """What each region's page uses, leaving out the characters of its page controls."""
+    break_shortfalls: Mapping[tuple[OccurrenceId, int], int]
+    reserved: ResourceCost
+    """Room that budgets and goals hold back beyond what the view uses."""
+
+
 def allocation_checks[RenderTargetT, PayloadT, ResourceT, PreparationT](
     visible: CandidateComposition[RenderTargetT, PayloadT],
     evaluation: Evaluation[ResourceT, PreparationT],
@@ -34,7 +44,7 @@ def allocation_checks[RenderTargetT, PayloadT, ResourceT, PreparationT](
     regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
     policies: Mapping[OccurrenceId, RegionPolicy],
     context: PlanningContext,
-) -> tuple[tuple[CandidateViolation, ...], dict[OccurrenceId, ResourceCost], dict[tuple[OccurrenceId, int], int]]:
+) -> AllocationChecks:
     violations: list[CandidateViolation] = []
     costs: dict[OccurrenceId, ResourceCost] = {}
     break_shortfalls: dict[tuple[OccurrenceId, int], int] = {}
@@ -137,14 +147,13 @@ def allocation_checks[RenderTargetT, PayloadT, ResourceT, PreparationT](
         CapacityExceeded(visible.offer.occurrence.identity, axis, used, cap)
         for axis, used, cap in (evaluation.cost + extra).over(context.capacities)
     )
-    return tuple(violations), costs, break_shortfalls
+    return AllocationChecks(tuple(violations), costs, break_shortfalls, extra)
 
 
 @dataclass(frozen=True, slots=True)
 class MeasuredView:
     evaluation: Evaluation[Any, Any]
-    costs: Mapping[OccurrenceId, ResourceCost]
-    break_shortfalls: Mapping[tuple[OccurrenceId, int], int]
+    checks: AllocationChecks
 
 
 def measure_view[RenderTargetT, PayloadT](
@@ -167,7 +176,7 @@ def measure_view[RenderTargetT, PayloadT](
     evaluation = admitted if isinstance(admitted, Evaluation) else admitted.evaluation
     if violations := local(evaluation.violations):
         return violations
-    failures, costs, shortfalls = allocation_checks(visible, evaluation, family, regions, {}, context)
-    if violations := local(failures):
+    checks = allocation_checks(visible, evaluation, family, regions, {}, context)
+    if violations := local(checks.violations):
         return violations
-    return MeasuredView(evaluation, costs, shortfalls)
+    return MeasuredView(evaluation, checks)

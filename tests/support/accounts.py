@@ -408,13 +408,26 @@ class FakeAccountRepository:
         self.claims[claim.id] = claim
         return claim
 
-    async def claim_page(self, *, account_id: int | None, selector: PageSelector, page_size: int) -> Page[AliasClaim]:
+    async def claim_page(
+        self,
+        *,
+        account_id: int | None,
+        selector: PageSelector,
+        page_size: int,
+        history: bool = False,
+        claim_id: int | None = None,
+    ) -> Page[AliasClaim]:
         claims = [
             c
             for c in self.claims.values()
-            if (c.status is ClaimStatus.PENDING if account_id is None else c.account_id == account_id)
+            if (account_id is None or c.account_id == account_id)
+            and (claim_id is None or c.id == claim_id)
+            and (c.status is not ClaimStatus.PENDING) == history
         ]
-        claims.sort(key=lambda claim: (claim.created_at, claim.id), reverse=account_id is not None)
+        claims.sort(
+            key=lambda claim: (claim.resolved_at or claim.created_at, claim.id),
+            reverse=history or account_id is not None,
+        )
         return offset_page(claims, offset=selector.offset, page_size=page_size)
 
     async def review_claims(self, claims: Sequence[AliasClaim]) -> tuple[ClaimReview, ...]:

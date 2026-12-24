@@ -17,6 +17,7 @@ import { load } from "./api";
 import { loadBuildListing, type BuildsQuery } from "./builds";
 import { apiSessionCookie } from "./cookies";
 import { loadEveryPage } from "./pagination";
+import { PostedForm } from "./posted-form";
 import { signInHref, writeHeaders } from "./session";
 
 /**
@@ -50,8 +51,8 @@ export async function loadAccountPage(context: Context, id: string, builds: Buil
   if (context.request.method === "POST") {
     const headers = writeHeaders(context);
     if (headers === undefined) throw new ApiError(401);
-    const form = await context.request.formData();
-    const action = form.get("action");
+    const form = await PostedForm.read(context.request);
+    const action = form.text("action");
     if (action === "follow") {
       await load(
         notificationSubscriptionCreate({
@@ -61,22 +62,18 @@ export async function loadAccountPage(context: Context, id: string, builds: Buil
         }),
       );
     } else if (action === "unfollow") {
-      const subscription = Number(form.get("subscription"));
-      if (!Number.isSafeInteger(subscription)) return new Response(null, { status: 400 });
       await load(
         notificationSubscriptionDelete({
           client,
           headers,
-          path: { subscription_id: subscription },
+          path: { subscription_id: form.id("subscription") },
         }),
       );
     } else if (action === "clear" && canModerate) {
-      const etag = form.get("etag");
-      if (typeof etag !== "string") return new Response(null, { status: 400 });
       await load(
         accountProfileClear({
           client,
-          headers: { ...headers, "If-Match": etag },
+          headers: { ...headers, "If-Match": form.required("etag") },
           path: { account_id: profile.id },
         }),
       );

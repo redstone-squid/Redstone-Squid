@@ -206,6 +206,12 @@ class DatabaseWorker:
                 wake_on="jobs",
             ),
             WorkerJobSpec(
+                "schematic-gpu-jobs",
+                self._config.schematic_job_interval_seconds,
+                self._process_schematic_gpu_jobs,
+                wake_on="jobs",
+            ),
+            WorkerJobSpec(
                 "schematic-renders",
                 self._config.schematic_job_interval_seconds,
                 self._process_schematic_renders,
@@ -266,6 +272,11 @@ class DatabaseWorker:
                     self._cleanup_idempotency,
                 ),
                 WorkerJobSpec(
+                    "edit-outcome-retention",
+                    max(maintenance_interval, 300),
+                    self._cleanup_edit_outcomes,
+                ),
+                WorkerJobSpec(
                     "submission-draft-expiry",
                     max(maintenance_interval, 300),
                     self._expire_submission_drafts,
@@ -312,7 +323,10 @@ class DatabaseWorker:
     # Queue polls have no span of their own: worker_execution traces each claimed job,
     # so a poll that finds nothing leaves no trace.
     async def _process_schematic_jobs(self, context: ActingContext) -> None:
-        await self._schematic_jobs(context).process_batch()
+        await self._schematic_jobs(context).process_batch(renders=False)
+
+    async def _process_schematic_gpu_jobs(self, context: ActingContext) -> None:
+        await self._schematic_jobs(context).process_batch(renders=True)
 
     async def _process_schematic_renders(self, context: ActingContext) -> None:
         await self._schematic_renders(context).process_batch()
@@ -413,6 +427,12 @@ class DatabaseWorker:
                 "Expired idempotency requests removed",
                 extra={"squid.idempotency.deleted": deleted},
             )
+
+    async def _cleanup_edit_outcomes(self, context: ActingContext) -> None:
+        with trace_span("squid.worker.edit_outcome_retention", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
+            deleted = await self._open(context).purge_edit_outcomes()
+        if deleted:
+            logger.info("Expired edit outcomes removed", extra={"squid.edits.deleted": deleted})
 
     async def _expire_submission_drafts(self, context: ActingContext) -> None:
         with trace_span("squid.worker.submission_draft_expiry", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):

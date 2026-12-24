@@ -24,7 +24,7 @@
    * values that `load` has not returned yet. Before hydration, static options render as a
    * native select and async ones as a text input, so the form still submits `name`.
    */
-  type Props = Omit<FieldMessages, "labelVisibility"> & {
+  type Props = FieldMessages & {
     name: string;
     options?: ComboboxOption[];
     load?: (query: string, signal: AbortSignal) => Promise<ComboboxOption[]>;
@@ -88,7 +88,7 @@
     seen.get(item) ??
     item;
 
-  const query = $derived(filtering ? search.trim() : "");
+  const query = $derived(search.trim());
   const remote = new QueryLoader<ComboboxOption[]>(() => {
     const request = load;
     if (!request || !open) return null;
@@ -140,7 +140,10 @@
         "data-ending-style:opacity-0 motion-safe:transition-opacity motion-safe:duration-fast motion-safe:starting:opacity-0",
       )}
     >
-      {#each shown as option (option.value)}
+      {#each shown as option, index (option.value)}
+        {#if option.group !== undefined && option.group !== shown[index - 1]?.group}
+          <div class="px-3 pt-2 pb-1 text-xs font-semibold text-fg-muted">{option.group}</div>
+        {/if}
         <Combobox.Item
           value={option.value}
           label={option.label}

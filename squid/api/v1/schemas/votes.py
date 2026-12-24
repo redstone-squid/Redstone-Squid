@@ -196,4 +196,5 @@ class ReviewVoteSummary(VoteSessionDetail):
 
     build: PublicBuildSummary | None
     created_at: datetime
+    closed_at: datetime | None = None
     submitted_by: HistoryActor | None

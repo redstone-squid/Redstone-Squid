@@ -3173,15 +3173,118 @@
         }
       }
     },
+    "/v1/accounts/me/credited-names": {
+      "get": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "CreditedNames",
+        "description": "Return names currently credited to this account on published builds.",
+        "operationId": "account_credited_names",
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CreditedAlias"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": []
+          },
+          {
+            "DeviceSession": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
     "/v1/accounts/me/claims": {
       "get": {
         "tags": [
           "accounts"
         ],
         "summary": "OwnCreditClaims",
-        "description": "Return the caller's credit claims and their outcomes.",
+        "description": "Return pending claims, or resolved claims when history is requested.",
         "operationId": "account_credit_claims",
         "parameters": [
+          {
+            "name": "history",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "claim_id",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
           {
             "name": "offset",
             "in": "query",
@@ -42153,6 +42256,216 @@
         }
       }
     },
+    "/v1/review-queues/{queue_key}/history": {
+      "get": {
+        "tags": [
+          "catalogue"
+        ],
+        "summary": "ListHistory",
+        "description": "Page past decisions or case conversations, including those waiting on their author.",
+        "operationId": "review_queue_history",
+        "parameters": [
+          {
+            "name": "queue_key",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "maximum": 10000,
+              "description": "Number of items to skip. Excludes cursor."
+            },
+            "description": "Number of items to skip. Excludes cursor.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset."
+            },
+            "description": "An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "maximum": 50.0,
+              "minimum": 1.0,
+              "description": "Maximum number of items to return.",
+              "default": 20
+            },
+            "description": "Maximum number of items to return.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "waiting",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "item",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_squid.core.review_queues.ReviewRecord_"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": []
+          },
+          {
+            "DeviceSession": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
     "/v1/review-queues": {
       "get": {
         "tags": [
@@ -48612,6 +48925,24 @@
             "allowReserved": false
           },
           {
+            "name": "history",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "offset",
             "in": "query",
             "schema": {
@@ -49299,6 +49630,29 @@
         "summary": "ListDrafts",
         "description": "Return at most ten compact active drafts the signed-in account owns or edits.",
         "operationId": "submission_drafts_list",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "maximum": 10000,
+              "description": "Number of items to skip. Excludes cursor."
+            },
+            "description": "Number of items to skip. Excludes cursor.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          }
+        ],
         "responses": {
           "200": {
             "description": "Request fulfilled, document follows",
@@ -49393,6 +49747,27 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
                 }
               }
             },
@@ -50366,6 +50741,28 @@
             },
             "required": true,
             "deprecated": false
+          },
+          {
+            "name": "removed_media",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
           }
         ],
         "responses": {
@@ -51556,7 +51953,7 @@
           "submissions"
         ],
         "summary": "ChangeDraftCategory",
-        "description": "Move a draft to another category, deleting the answers that category does not ask for.\n\nA draft that edits or builds on a published build keeps its category.",
+        "description": "Move a draft to another category, deleting the answers that category does not ask for.\n\nSubmitting an edit draft in another category moves its build, or proposes the move for review.\nA draft for a new version of a published build keeps that build's category.",
         "operationId": "submission_draft_change_category",
         "parameters": [
           {
@@ -51762,6 +52159,271 @@
           },
           "412": {
             "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": [],
+            "CsrfToken": []
+          }
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
+    "/v1/submissions/drafts/{draft_id}/duplicate": {
+      "post": {
+        "tags": [
+          "submissions"
+        ],
+        "summary": "DuplicateDraft",
+        "description": "Copy an owned draft, sharing its files, as the start of another build.\n\nThe copy leaves out when the build was finished, the evidence for it, and the draft's editors. A draft that edits a published build cannot be copied.",
+        "operationId": "submission_draft_duplicate",
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "maxLength": 255,
+              "minLength": 1,
+              "pattern": "^[\\x21-\\x7e]+$",
+              "description": "Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409."
+            },
+            "description": "Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.",
+            "required": false,
+            "deprecated": false
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftDuplicateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Document created, URL follows",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Revision of the edit target. Send this value unchanged on writes that accept If-Match.",
+                "required": true,
+                "deprecated": false
+              },
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredDraftResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -67324,6 +67986,23 @@
               }
             ]
           },
+          "restriction_type": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "applies_to": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
           "value_type": {
             "oneOf": [
               {
@@ -67357,6 +68036,31 @@
         ],
         "title": "ChronologicalSort",
         "default": "newest"
+      },
+      "ClaimResolvedNotification": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "claim_resolved"
+          },
+          "name": {
+            "type": "string"
+          },
+          "approved": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approved",
+          "kind",
+          "name",
+          "total"
+        ],
+        "title": "ClaimResolvedNotification"
       },
       "ClaimSelection": {
         "properties": {
@@ -68621,6 +69325,21 @@
           "name": {
             "type": "string"
           },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolved_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "$ref": "#/components/schemas/ClaimStatus"
           },
@@ -68652,9 +69371,11 @@
         "type": "object",
         "required": [
           "approved_credit_ids",
+          "created_at",
           "credits",
           "id",
           "name",
+          "resolved_at",
           "status"
         ],
         "title": "CreditClaimDetail"
@@ -70587,6 +71308,21 @@
         ],
         "title": "DraftCreateRequest"
       },
+      "DraftDuplicateRequest": {
+        "properties": {
+          "client_capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "uniqueItems": true
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "DraftDuplicateRequest"
+      },
       "DraftEditResult": {
         "properties": {
           "build_id": {
@@ -70668,6 +71404,9 @@
           "can_create": {
             "type": "boolean"
           },
+          "total": {
+            "type": "integer"
+          },
           "drafts": {
             "items": {
               "$ref": "#/components/schemas/DraftSummaryResponse"
@@ -70680,7 +71419,8 @@
         "required": [
           "can_create",
           "drafts",
-          "limit"
+          "limit",
+          "total"
         ],
         "title": "DraftListResponse"
       },
@@ -70740,6 +71480,9 @@
           },
           "max_output_bytes": {
             "type": "integer"
+          },
+          "max_schematic_bytes": {
+            "type": "integer"
           }
         },
         "type": "object",
@@ -70747,6 +71490,7 @@
           "max_image_bytes",
           "max_images",
           "max_output_bytes",
+          "max_schematic_bytes",
           "max_source_bytes",
           "max_video_bytes",
           "max_videos"
@@ -72400,6 +73144,22 @@
                 "type": "null"
               }
             ]
+          },
+          "extension_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "retraction_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "extension_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "retraction_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
@@ -72488,6 +73248,22 @@
                 "type": "null"
               }
             ]
+          },
+          "extension_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "retraction_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "extension_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "retraction_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
@@ -72574,6 +73350,22 @@
                 "type": "null"
               }
             ]
+          },
+          "extension_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "retraction_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "extension_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "retraction_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
@@ -73870,6 +74662,9 @@
               },
               {
                 "$ref": "#/components/schemas/CreatorBuildNotification"
+              },
+              {
+                "$ref": "#/components/schemas/ClaimResolvedNotification"
               },
               {
                 "$ref": "#/components/schemas/DraftSharedNotification"
@@ -77014,6 +77809,47 @@
         ],
         "title": "Page[ReviewItem]"
       },
+      "Page_squid.core.review_queues.ReviewRecord_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewRecord"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prev": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next",
+          "prev",
+          "total"
+        ],
+        "title": "Page[ReviewRecord]"
+      },
       "Page_squid.core.submissions.application.reviews.PortfolioBuild_": {
         "properties": {
           "items": {
@@ -79136,6 +79972,16 @@
               }
             ]
           },
+          "history_path": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "submit_path": {
             "oneOf": [
               {
@@ -79149,6 +79995,7 @@
         },
         "type": "object",
         "required": [
+          "history_path",
           "key",
           "pending_path",
           "submit_path"
@@ -79756,6 +80603,22 @@
             },
             "type": "object"
           },
+          "status": {
+            "$ref": "#/components/schemas/RecalculationProposalStatus"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "applied_at": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "expires_at": {
             "type": "string"
           },
@@ -79773,10 +80636,12 @@
         "type": "object",
         "required": [
           "after",
+          "applied_at",
           "applied_revision",
           "before",
           "build",
           "build_id",
+          "created_at",
           "expected_revision",
           "expires_at",
           "id",
@@ -79785,7 +80650,8 @@
           "source_content",
           "source_link",
           "source_message_id",
-          "spec"
+          "spec",
+          "status"
         ],
         "title": "RecalculationProposalResponse"
       },
@@ -79793,6 +80659,7 @@
         "type": "string",
         "enum": [
           "id",
+          "decided",
           "oldest"
         ],
         "title": "RecalculationProposalSort",
@@ -81987,10 +82854,160 @@
         "title": "ReviewKind",
         "description": "A vote that reviews a build: its submission or an edit to it."
       },
+      "ReviewRecord": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "filed": {
+            "type": "boolean",
+            "default": false
+          },
+          "reviewer": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "participant": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "build_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "record_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "submission_id": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "batch": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "accepted": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "default": []
+          },
+          "declined": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "occurred_at",
+          "outcome"
+        ],
+        "title": "ReviewRecord"
+      },
       "ReviewSort": {
         "type": "string",
         "enum": [
           "id",
+          "decided",
           "newest",
           "oldest"
         ],
@@ -82149,6 +83166,17 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "closed_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "submitted_by": {
             "oneOf": [

@@ -13,6 +13,7 @@ from typing import Protocol
 from squid.core.actors import Actor
 from squid.core.errors import InvalidStateError
 from squid.core.i18n import tr
+from squid.core.retries import OUTAGE_ATTEMPTS
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 
@@ -46,7 +47,7 @@ class SchematicRenderJobService:
         self,
         *,
         uow_factory: UnitOfWorkFactory[SchematicRenderUnitOfWork],
-        max_attempts: int = 5,
+        max_attempts: int = OUTAGE_ATTEMPTS,
         actor: Actor,
     ) -> None:
         self._actor = actor
@@ -56,7 +57,7 @@ class SchematicRenderJobService:
         self._uow_factory = uow_factory
         self._max_attempts = max_attempts
 
-    async def claim(self, *, limit: int = 8) -> Sequence[ClaimedRenderJob]:
+    async def claim(self, *, limit: int) -> Sequence[ClaimedRenderJob]:
         """Commit and return up to limit leases for preview publication."""
         self._actor.require_worker()
         async with self._uow_factory() as uow:

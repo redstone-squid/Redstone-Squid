@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { voteResultLabel } from "@/locales/review";
   import { submissionRoute } from "@/navigation/builds";
   import { buildHref, categoryLabel } from "@/features/catalogue/presentation";
   import type { ReviewVoteSummary } from "@/generated/types.gen";
@@ -10,15 +11,15 @@
   import Layout from "@/ui/layout/Layout.svelte";
 
   /**
-   * Open build reviews, one row each: the build, whether it is new or an edit, who submitted
-   * it, the votes so far, whether staff must now decide it, and whether the viewer has voted.
-   * Rows open the submission, where reviewers read the build in full and vote.
+   * Each closed vote opens the revision from that round, even if the build was reopened.
    */
   let { votes, label }: { votes: ReviewVoteSummary[]; label: string } = $props();
 
   const href = (vote: ReviewVoteSummary) =>
     vote.submission_id != null
-      ? submissionRoute({ id: vote.submission_id }).href()
+      ? submissionRoute({ id: vote.submission_id }).href({
+          query: { review_session_id: vote.status === "closed" ? String(vote.id) : undefined },
+        })
       : vote.build_id != null
         ? buildHref(vote.build_id)
         : undefined;
@@ -40,19 +41,25 @@
             >{vote.kind === "build_edit" ? m.submissionEdit() : m.submissionNew()}</Badge
           >
           {#if vote.build}<Badge>{categoryLabel(vote.build.category)}</Badge>{/if}
-          {#if vote.awaits_staff}
-            <Badge tone="warning">{m.reviewAwaitsStaff()}</Badge>
-          {/if}
-          {#if vote.own_selection}
-            <Badge tone="success">{m.reviewVoted()}</Badge>
+          {#if vote.status === "closed"}
+            <Badge>{voteResultLabel(vote.result)}</Badge>
           {:else}
-            <Badge tone="warning">{m.reviewNotVoted()}</Badge>
+            {#if vote.awaits_staff}
+              <Badge tone="warning">{m.reviewAwaitsStaff()}</Badge>
+            {/if}
+            {#if vote.own_selection}
+              <Badge tone="success">{m.reviewVoted()}</Badge>
+            {:else}
+              <Badge tone="warning">{m.reviewNotVoted()}</Badge>
+            {/if}
           {/if}
         </Layout>
       {/snippet}
       <Text size="sm" tone="muted">
-        <time datetime={vote.created_at}
-          >{m.submissionSubmittedOn({ date: new Date(vote.created_at) })}</time
+        <time datetime={vote.closed_at ?? vote.created_at}
+          >{vote.closed_at != null
+            ? m.reviewDecidedOn({ date: vote.closed_at })
+            : m.submissionSubmittedOn({ date: new Date(vote.created_at) })}</time
         >
       </Text>
       {#if vote.tallies}

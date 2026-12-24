@@ -19,9 +19,22 @@ _MODERATOR_ONLY = frozenset({"credits", "extra_info"})
 
 
 def decide_build_edit(
-    fields: Set[str], *, status: BuildStatus | None, is_maintainer: bool, is_moderator: bool
+    fields: Set[str],
+    *,
+    status: BuildStatus | None,
+    is_maintainer: bool,
+    is_moderator: bool,
+    may_reclassify: bool = False,
 ) -> BuildEditDecision:
-    """Require review for maintainer changes to published build facts beyond presentation fields."""
+    """Require review for maintainer changes to published build facts beyond presentation fields.
+
+    Moderators who may not reclassify builds can still propose another category.
+    """
+    if "category" in fields and not may_reclassify:
+        may_propose = is_moderator or (is_maintainer and not fields & _MODERATOR_ONLY)
+        if may_propose and status is BuildStatus.APPROVED:
+            return BuildEditDecision.REVIEW
+        return BuildEditDecision.DENY
     if is_moderator:
         return BuildEditDecision.DIRECT
     if not is_maintainer or fields & _MODERATOR_ONLY:

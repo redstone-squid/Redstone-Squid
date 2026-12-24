@@ -161,6 +161,7 @@ def worker_application(**overrides: object) -> WorkerApplication:
     defaults: dict[str, Any] = {
         "refresh_search_index": _unconfigured_job,
         "purge_idempotency": _unconfigured_job,
+        "purge_edit_outcomes": _unconfigured_job,
         "purge_work_activity": _unconfigured_job,
         "purge_web_sessions": _unconfigured_job,
     }

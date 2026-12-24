@@ -52,6 +52,8 @@ class Candidate:
         value_type: str | None = None,
         build_count: int | None = None,
         edition: Edition | None = None,
+        restriction_type: str | None = None,
+        applies_to: tuple[str, ...] = (),
     ) -> Candidate:
         """Build a candidate, matched on `terms` when given and on its label and value otherwise."""
         suggestion = Suggestion(
@@ -62,6 +64,8 @@ class Candidate:
             value_type=value_type,
             build_count=build_count,
             edition=edition,
+            restriction_type=restriction_type,
+            applies_to=applies_to,
         )
         return cls(suggestion, terms, priority)
 

@@ -21,8 +21,9 @@
     categories: Record<string, string>;
     label: string;
     confirming?: string;
+    draftPage?: number;
   };
-  let { drafts, categories, label, confirming }: Props = $props();
+  let { drafts, categories, label, confirming, draftPage }: Props = $props();
 
   const DAY_MS = 24 * 60 * 60 * 1000;
   const category = (draft: DraftSummaryResponse) => categories[draft.category] ?? draft.category;
@@ -51,10 +52,10 @@
     closeLabel={m.draftClose()}
     pendingLabel={m.draftDiscarding()}
     fallbackHref={myBuildsRoute.href({
-      query: { confirm: draft.id },
+      query: { confirm: draft.id, drafts: draftPage },
       fragment: `draft-${draft.id}`,
     })}
-    cancelHref={myBuildsRoute.href()}
+    cancelHref={myBuildsRoute.href({ query: { drafts: draftPage } })}
     confirming={confirming === draft.id}
   />
 {/snippet}

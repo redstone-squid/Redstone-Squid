@@ -1,7 +1,6 @@
 <script lang="ts">
   import BuildLabel from "./BuildLabel.svelte";
   import type { MetricDelta, PreviewRecord, RecordPreview } from "@/generated/types.gen";
-  import { formatList } from "@/locales/format";
   import { timeUnit } from "@/locales/durations";
   import * as m from "@/locales/messages.gen";
   import Link from "@/ui/content/Link.svelte";
@@ -131,22 +130,11 @@
   </List>
 {/snippet}
 
-{#if preview.records.length > 0 || left.length > 0 || preview.missing_fields.length > 0}
+{#if preview.records.length > 0 || left.length > 0}
   <Section
     title={m.submissionRecords()}
-    description={preview.compared
-      ? m.submissionRecordsComparedExplanation()
-      : m.submissionRecordsExplanation()}
+    description={preview.compared ? m.submissionRecordsComparedExplanation() : undefined}
   >
-    {#if preview.records.length > 0 || left.length > 0}
-      {@render records(preview.records, left)}
-    {/if}
-    {#if preview.missing_fields.length > 0}
-      <Text size="sm" tone="muted">
-        {m.submissionRecordsMissingFields({
-          fields: formatList(preview.missing_fields.map(metricLabel)),
-        })}
-      </Text>
-    {/if}
+    {@render records(preview.records, left)}
   </Section>
 {/if}

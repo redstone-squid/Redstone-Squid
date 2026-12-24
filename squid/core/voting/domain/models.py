@@ -73,6 +73,7 @@ class ReviewSort(StrEnum):
     """Review listing orders. Session IDs follow creation."""
 
     ID = "id"
+    DECIDED = "decided"
     NEWEST = "newest"
     OLDEST = "oldest"
 
@@ -526,6 +527,7 @@ class VoteSessionSnapshot:
     poll: GenericPoll | None = None
     decided_by_staff: bool = False
     """Whether staff closed the session with `result` rather than its tally reaching a threshold."""
+    closed_at: Instant | None = None
     staff_review_at: Instant | None = None
     """When a build review still open goes to staff to decide, or None for other kinds."""
 

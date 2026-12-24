@@ -86,6 +86,19 @@ class TagSlug(Base, kw_only=True):
     )
 
 
+class TagReviewAction(CreatedAtMixin, Base, kw_only=True):
+    __tablename__ = "tag_review_actions"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
+    reviewer_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("accounts.id", ondelete="SET NULL"))
+    kind: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    action: Mapped[str] = mapped_column(Text)
+    target: Mapped[str | None] = mapped_column(Text)
+    mapped: Mapped[list[int]] = mapped_column(ARRAY(BigInteger))
+    failed: Mapped[list[int]] = mapped_column(ARRAY(BigInteger))
+
+
 class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=True):
     """A canonical tag that may be assigned to builds."""
 

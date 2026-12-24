@@ -13,6 +13,7 @@ CREATE TABLE public.submission_revision_proposals (
     expires_at timestamp with time zone NOT NULL,
     approved_by_account_id integer,
     applied_revision integer,
+    applied_at timestamp with time zone,
     CONSTRAINT submission_revision_proposals_receipt_check CHECK (((approved_by_account_id IS NULL) = (applied_revision IS NULL))),
     CONSTRAINT submission_revision_proposals_revision_check CHECK (((expected_revision IS NULL) OR (expected_revision >= 0))),
     CONSTRAINT submission_revision_proposals_target_check CHECK (((build_id IS NULL) = (expected_revision IS NULL)))

@@ -5,11 +5,13 @@ FROM node:24-bookworm-slim AS build
 
 # The PWA build uses node:module.findPackageJSON, which Bun 1.5.0 lacks.
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
-WORKDIR /app
+# Mirror the repository layout for the files web/ reaches outside itself. Vite's import.meta.glob
+# silently finds nothing when the only folder two patterns share is /.
+WORKDIR /app/web
 COPY web/package.json web/bun.lock ./
 RUN bun install --frozen-lockfile
-COPY contracts/vocabulary.json /contracts/vocabulary.json
-COPY squid/locales/ /squid/locales/
+COPY contracts/vocabulary.json /app/contracts/vocabulary.json
+COPY squid/locales/ /app/squid/locales/
 COPY web/ .
 RUN bun run build
 
@@ -19,9 +21,9 @@ ENV HOST=0.0.0.0 \
     NODE_ENV=production \
     PORT=4321
 WORKDIR /app
-COPY --from=build --chown=bun:bun /app/dist ./dist
-COPY --from=build --chown=bun:bun /app/node_modules ./node_modules
-COPY --from=build --chown=bun:bun /app/package.json ./package.json
+COPY --from=build --chown=bun:bun /app/web/dist ./dist
+COPY --from=build --chown=bun:bun /app/web/node_modules ./node_modules
+COPY --from=build --chown=bun:bun /app/web/package.json ./package.json
 USER bun
 EXPOSE 4321
 CMD ["bun", "dist/server/entry.mjs"]

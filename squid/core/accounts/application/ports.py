@@ -196,7 +196,13 @@ class AccountRepository(Protocol):
     async def request_claim(self, *, name: str, account_id: int) -> AliasClaim: ...
 
     async def claim_page(
-        self, *, account_id: int | None, selector: PageSelector, page_size: int
+        self,
+        *,
+        account_id: int | None,
+        selector: PageSelector,
+        page_size: int,
+        history: bool = False,
+        claim_id: int | None = None,
     ) -> Page[AliasClaim]: ...
 
     async def review_claims(self, claims: Sequence[AliasClaim]) -> tuple[ClaimReview, ...]:

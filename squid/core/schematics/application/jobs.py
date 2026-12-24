@@ -24,6 +24,9 @@ type SchematicJobOperation = Literal[
     "simulate",
     "autostack",
 ]
+RENDER_OPERATIONS: frozenset[SchematicJobOperation] = frozenset({"render", "render_video"})
+"""Operations that take turns on the GPU, and can take minutes each."""
+
 type SchematicJobErrorKind = Literal[
     "invalid", "ambiguous_simulation_input", "too_large", "unavailable", "timeout", "crashed", "internal"
 ]
@@ -86,7 +89,9 @@ class SchematicJobRepository(Protocol):
         """Page an account's video jobs newest first, omitting those whose attachment changed file."""
         ...
 
-    async def claim(self, *, limit: int) -> Sequence[ClaimedSchematicJob]: ...
+    async def claim(self, *, limit: int, renders: bool | None = None) -> Sequence[ClaimedSchematicJob]:
+        """Claim only `RENDER_OPERATIONS`, only the others, or both when `renders` is None."""
+        ...
 
     async def renew(self, job: ClaimedSchematicJob) -> bool: ...
 
@@ -166,14 +171,17 @@ class SchematicJobService:
                 account_id, filters=filters, selector=selector, page_size=page_size
             )
 
-    async def claim(self, *, limit: int = 8) -> Sequence[ClaimedSchematicJob]:
-        """Commit and return up to limit leases that workers can begin processing."""
+    async def claim(self, *, limit: int = 8, renders: bool | None = None) -> Sequence[ClaimedSchematicJob]:
+        """Commit and return up to limit leases that workers can begin processing.
+
+        `renders` claims only `RENDER_OPERATIONS` or only the others; None claims both.
+        """
         self._actor.require_worker()
         async with self._uow_factory() as uow:
             if not 1 <= limit <= 32:
                 msg = tr(t"schematics-schematic-job-claim = Schematic job claim limit must be between 1 and 32.")
                 raise InvalidStateError(msg)
-            result = await uow.schematic_jobs.claim(limit=limit)
+            result = await uow.schematic_jobs.claim(limit=limit, renders=renders)
             await uow.commit()
             return result
 

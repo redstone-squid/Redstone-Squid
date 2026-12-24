@@ -78,7 +78,7 @@ if (loaded?.finished !== undefined) return Astro.redirect(loaded.finished, 303);
 const view = loaded && "draft" in loaded ? loaded : null;
 ---
 
-<CatalogueLayout title={view?.title ?? m.draftOpenFailed()} noindex>
+<CatalogueLayout wide title={view?.title ?? m.draftOpenFailed()} noindex>
   {failure && (
     <Layout pattern="stack" gap="lg">
       <PageHeader

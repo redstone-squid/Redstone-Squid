@@ -53,8 +53,8 @@ const budgets: EntryBudget[] = [
     entries: ["src/workbench/stories/DraftEditorPreview.svelte"],
     label: "Design workbench: draft editor preview",
     // The full editor includes its attachment and schematic preview controls.
-    initialKiB: 248,
-    completeKiB: 256,
+    initialKiB: 264,
+    completeKiB: 268,
   },
   {
     entries: ["src/workbench/stories/SubmissionReviewPreview.svelte"],
@@ -127,8 +127,10 @@ const budgets: EntryBudget[] = [
       "src/features/submissions/ExpansionField.svelte",
     ],
     label: "Draft editor",
-    initialKiB: 232,
-    completeKiB: 268,
+    // Every form shows the info popovers, credit menus with creator suggestions, date field and
+    // file previews, so none of them can wait.
+    initialKiB: 256,
+    completeKiB: 296,
   },
   {
     // Deleting a draft from My builds asks in a dialog that submits a form. The list hydrates
