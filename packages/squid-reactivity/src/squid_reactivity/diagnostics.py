@@ -16,7 +16,7 @@ from types import MappingProxyType
 from typing import Literal
 
 from squid_reactivity._access import ReactiveStateOwner
-from squid_reactivity._computed import _Computed, _ComputedNode
+from squid_reactivity._computed import _Computed, _ComputedInput, _ComputedNode
 from squid_reactivity._model import _descriptors, _state_fields
 from squid_reactivity._tracking import _RECORDINGS, Dependencies, _ReactiveSource, _RecordingScope
 from squid_reactivity.subscriptions import _QueuedConsumer
@@ -180,6 +180,8 @@ class Recording(EventLedger[DiagnosticEvent]):
     """One bounded timeline of transactions, asynchronous work and local dependency decisions."""
 
     def _invalidate(self, target: object, name: str, source: _ReactiveSource, expected: int, actual: int) -> None:
+        if isinstance(source, _ComputedInput):
+            source = source.node
         address = source.address
         label = address._trace_label if address is not None else getattr(source, "_label", type(source).__name__)
         self.accept(Invalidation(id(target), name, id(source), label, expected, actual))
