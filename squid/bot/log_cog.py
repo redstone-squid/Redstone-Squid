@@ -16,10 +16,6 @@ class LoggingCog[BotT: commands.Bot](Cog, command_attrs=dict(hidden=True)):
     def __init__(self, bot: BotT):
         self.bot = bot
 
-    async def log(self, message: str) -> None:
-        """Write an operational message without adding Discord I/O to the hot path."""
-        logger.info("%s", message)
-
     # Reconnection can emit on_ready again; log each ready event without treating it as one-time startup.
     @Cog.listener("on_ready")
     async def log_on_ready(self):
