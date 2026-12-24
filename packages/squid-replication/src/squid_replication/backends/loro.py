@@ -509,103 +509,185 @@ def _authority_root(kind: str, path: str) -> str:
     return _root_name(f"{kind}-authority", path)
 
 
-def _find_item(
-    container: Any,
-    item_id: str,
-    authority: str | None = None,
-) -> tuple[int, tuple[str, str, object]] | None:
-    values = container.get_deep_value()
-    if not isinstance(values, list):
-        return None
-    for index, value in enumerate(values):
-        decoded = _decode_item(value)
-        if decoded is not None and decoded[0] == item_id and (authority is None or decoded[1] == authority):
-            return index, decoded
-    return None
+type _Item = tuple[str, str, object]
+"""A logical item ID, the operation that wrote its value, and the value."""
 
 
-def _visible_items(container: Any, authorities: Mapping[str, object]) -> list[tuple[int, tuple[str, str, object]]]:
+def _visible_items(container: Any, authorities: Mapping[str, object]) -> list[tuple[int, _Item]]:
     """Expose only list entries matching the winning operation for their logical item ID.
 
     Concurrent replacements can leave multiple physical entries; the authority map
     selects one visible value consistently across replicas.
     """
+    return [(index, item) for index, item in _items(container) if authorities.get(item[0]) == item[1]]
+
+
+def _movable_items(container: Any, authorities: Mapping[str, object]) -> list[tuple[int, _Item]]:
+    """Expose one entry for each logical item of a movable list.
+
+    Undoing a deletion inserts a new entry, since Loro cannot revive the old one. If a peer
+    moved or restored the item meanwhile, the merge keeps both. Show the entry the winning
+    operation wrote. When that operation was a move, which writes no value, show the newest.
+    """
+    shown: dict[str, tuple[int, _Item]] = {}
+    for index, item in _items(container):
+        other = shown.get(item[0])
+        winner = authorities.get(item[0])
+        if other is None or (item[1] == winner, item[1]) > (other[1][1] == winner, other[1][1]):
+            shown[item[0]] = index, item
+    return sorted(shown.values(), key=lambda entry: entry[0])
+
+
+def _items(container: Any) -> list[tuple[int, _Item]]:
     values = container.get_deep_value()
     if not isinstance(values, list):
         return []
-    visible: list[tuple[int, tuple[str, str, object]]] = []
-    for index, value in enumerate(values):
-        decoded = _decode_item(value)
-        if decoded is not None and authorities.get(decoded[0]) == decoded[1]:
-            visible.append((index, decoded))
-    return visible
+    return [(index, item) for index, value in enumerate(values) if (item := _decode_item(value)) is not None]
 
 
-def _anchors(container: Any, index: int, count: int = 1) -> tuple[str | None, str | None]:
-    values = container.get_deep_value()
-    if not isinstance(values, list):
-        return None, None
-    before = _decode_item(values[index - 1]) if index > 0 else None
-    after_index = index + count
-    after = _decode_item(values[after_index]) if after_index < len(values) else None
-    return (None if before is None else before[0], None if after is None else after[0])
+def _find_item(visible: list[tuple[int, _Item]], item_id: object) -> int | None:
+    """Return the item's position among the visible items."""
+    return next((index for index, (_, item) in enumerate(visible) if item[0] == item_id), None)
 
 
-def _anchor_index(container: Any, before_id: object, after_id: object) -> int:
-    """Restore relative position before the surviving right neighbor, then after the left, or append."""
-    if isinstance(after_id, str):
-        found = _find_item(container, after_id)
-        if found is not None:
-            return found[0]
-    if isinstance(before_id, str):
-        found = _find_item(container, before_id)
-        if found is not None:
-            return found[0] + 1
-    return len(container)
-
-
-def _tree_lookup(tree: Any, logical_id: str) -> Any | None:
-    for node_id in tree.nodes():
-        if tree.is_node_deleted(node_id):
-            continue
-        if _map_contents(tree.get_meta(node_id).get_value()).get("$id") == logical_id:
-            return node_id
-    return None
-
-
-def _require_tree_node(tree: Any, logical_id: str) -> Any:
-    target = _tree_lookup(tree, logical_id)
-    if target is None:
-        message = f"tree node {logical_id!r} is unavailable"
+def _require_item(visible: list[tuple[int, _Item]], item_id: str) -> int:
+    index = _find_item(visible, item_id)
+    if index is None:
+        message = f"list item {item_id!r} is unavailable"
         raise ValueError(message)
-    return target
+    return index
 
 
-def _tree_logical_id(tree: Any, node_id: Any | None) -> str | None:
-    if node_id is None:
-        return None
-    value = _map_contents(tree.get_meta(node_id).get_value()).get("$id")
-    return value if isinstance(value, str) else None
+def _anchors(visible: list[tuple[int, _Item]], index: int, count: int = 1) -> tuple[str | None, str | None]:
+    after = index + count
+    return (
+        visible[index - 1][1][0] if index > 0 else None,
+        visible[after][1][0] if after < len(visible) else None,
+    )
 
 
-def _tree_subtree(tree: Any, target: Any, index: int) -> dict[str, Any]:
-    metadata = tree.get_meta(target).get_value()
-    logical_id = metadata.get("$id")
-    if not isinstance(logical_id, str):
-        message = "tree node is missing its logical identity"
-        raise TypeError(message)
-    parent = tree.parent(target)
-    return {
-        "node_id": logical_id,
-        "parent_id": _tree_logical_id(tree, parent),
-        "index": index,
-        "metadata": {key: value for key, value in metadata.items() if key != "$id"},
-        "children": [_tree_subtree(tree, child, i) for i, child in enumerate(tree.children(target) or ())],
-    }
+def _anchor_index(visible: list[tuple[int, _Item]], before_id: object, after_id: object) -> int:
+    """Restore relative position before the surviving right neighbor, then after the left, or append."""
+    if (index := _find_item(visible, after_id)) is not None:
+        return index
+    if (index := _find_item(visible, before_id)) is not None:
+        return index + 1
+    return len(visible)
 
 
-def _restore_tree_subtree(tree: Any, parent: Any | None, subtree: Mapping[str, Any], operation: LoroOperation) -> None:
-    created = tree.create_at(subtree["index"], parent)
+def _native_index(container: Any, visible: list[tuple[int, _Item]], index: int) -> int:
+    """Convert a position among the visible items to one among all native entries."""
+    if index > len(visible):
+        message = f"list index {index} is out of range"
+        raise ValueError(message)
+    return len(container) if index == len(visible) else visible[index][0]
+
+
+class _LogicalTree:
+    """Read a native tree by logical node ID, showing each node once.
+
+    Undoing a deletion creates a new native node, since Loro cannot revive the old one. If a
+    peer moved or restored the node meanwhile, the merge keeps both. The newest native node is
+    shown, and children of the others are shown under it so that none are lost.
+    """
+
+    def __init__(self, tree: Any) -> None:
+        self._tree = tree
+        self._logical: dict[tuple[int, int], str] = {}
+        self.copies: dict[str, list[TreeID]] = {}
+        placed: list[tuple[str, TreeID, TreeID | None]] = []
+        pending: list[tuple[TreeID, TreeID | None]] = [(node, None) for node in reversed(tree.roots)]
+        while pending:
+            native, parent = pending.pop()
+            logical = _map_contents(tree.get_meta(native).get_value()).get("$id")
+            if not _valid_uuid(logical):
+                message = "Loro tree contains an invalid node identity"
+                raise TypeError(message)
+            placed.append((logical, native, parent))
+            self._logical[_tree_key(native)] = logical
+            self.copies.setdefault(logical, []).append(native)
+            pending.extend((child, native) for child in reversed(tree.children(native) or ()))
+        self.nodes = {logical: max(copies, key=_tree_key) for logical, copies in self.copies.items()}
+        self.parents: dict[str, str | None] = {}
+        adopted: list[str] = []
+        own: list[str] = []
+        for logical, native, parent in placed:
+            if native != self.nodes[logical]:
+                continue
+            owner = None if parent is None else self._logical[_tree_key(parent)]
+            self.parents[logical] = owner
+            (own if owner is None or parent == self.nodes[owner] else adopted).append(logical)
+        if len(placed) != len(self.nodes):
+            self._break_cycles()
+        # Children of hidden copies come first, so that appending a child still puts it last.
+        self.children: dict[str | None, list[str]] = {}
+        for logical in (*adopted, *own):
+            self.children.setdefault(self.parents[logical], []).append(logical)
+
+    def _break_cycles(self) -> None:
+        # Two nodes can each be shown inside a hidden copy of the other. Every replica
+        # visits them in the same order and so detaches the same one.
+        for logical in sorted(self.parents):
+            seen: set[str] = set()
+            current: str | None = logical
+            while current is not None and current not in seen:
+                seen.add(current)
+                current = self.parents[current]
+            if current is not None:
+                self.parents[current] = None
+
+    def require(self, logical: str) -> TreeID:
+        native = self.nodes.get(logical)
+        if native is None:
+            message = f"tree node {logical!r} is unavailable"
+            raise ValueError(message)
+        return native
+
+    def index(self, logical: str) -> int:
+        return self.children[self.parents[logical]].index(logical)
+
+    def subtree(self, logical: str, index: int) -> dict[str, Any]:
+        metadata = _map_contents(self._tree.get_meta(self.nodes[logical]).get_value())
+        return {
+            "node_id": logical,
+            "parent_id": self.parents[logical],
+            "index": index,
+            "metadata": {key: value for key, value in metadata.items() if key != "$id"},
+            "children": [self.subtree(child, i) for i, child in enumerate(self.children.get(logical, ()))],
+        }
+
+    def native_index(self, parent: str | None, index: int, *, moving: str | None = None) -> int:
+        """Convert a position among the shown siblings to one among their native siblings."""
+        siblings = [child for child in self.children.get(parent, ()) if child != moving]
+        if index > len(siblings):
+            message = f"tree index {index} is out of range"
+            raise ValueError(message)
+        native = self._tree.roots if parent is None else self._tree.children(self.nodes[parent]) or ()
+        if moving is not None:
+            native = [node for node in native if node != self.nodes[moving]]
+        shown = [i for i, node in enumerate(native) if self.nodes[self._logical[_tree_key(node)]] == node]
+        index = max(0, index - (len(siblings) - len(shown)))
+        return shown[index] if index < len(shown) else len(native)
+
+    def delete(self, logical: str) -> None:
+        """Delete a node and its descendants, including copies that would otherwise reappear."""
+        pending = [logical]
+        while pending:
+            node = pending.pop()
+            pending.extend(self.children.get(node, ()))
+            for native in self.copies[node]:
+                if not self._tree.is_node_deleted(native):
+                    self._tree.delete(native)
+
+
+def _tree_key(node: TreeID) -> tuple[int, int]:
+    return node.counter, node.peer
+
+
+def _restore_tree_subtree(
+    tree: Any, parent: TreeID | None, index: int, subtree: Mapping[str, Any], operation: LoroOperation
+) -> None:
+    created = tree.create_at(index, parent)
     metadata = tree.get_meta(created)
     metadata.insert("$id", subtree["node_id"])
     for key, value in subtree["metadata"].items():
@@ -615,7 +697,7 @@ def _restore_tree_subtree(tree: Any, parent: Any | None, subtree: Mapping[str, A
             register if _decode_register(register) is not None else _register_value(operation, value, present=True),
         )
     for child in subtree["children"]:
-        _restore_tree_subtree(tree, created, child, operation)
+        _restore_tree_subtree(tree, created, child["index"], child, operation)
 
 
 class LoroDocumentBranch:
@@ -686,151 +768,10 @@ class LoroDocumentBranch:
             self.doc.get_text(_root_name("text", operation.path)).insert(data["index"], data["value"])
         elif operation.kind == "text_delete":
             self.doc.get_text(_root_name("text", operation.path)).delete(data["index"], data["count"])
-        elif operation.kind == "list_insert":
-            container = self.doc.get_list(_root_name("list", operation.path))
-            authority = self.doc.get_map(_authority_root("list", operation.path))
-            visible = _visible_items(container, _map_contents(authority.get_value()))
-            requested = data["index"]
-            index = len(container) if requested == len(visible) else visible[requested][0]
-            item_id = str(data.get("item_id") or uuid.uuid7())
-            data["item_id"] = item_id
-            container.insert(index, _item_value(operation, item_id, data["value"]))
-            authority.insert(item_id, operation.identity)
-        elif operation.kind == "list_delete":
-            container = self.doc.get_list(_root_name("list", operation.path))
-            authority = self.doc.get_map(_authority_root("list", operation.path))
-            visible = _visible_items(container, _map_contents(authority.get_value()))
-            start = data["index"]
-            selected = visible[start : start + data["count"]]
-            decoded = [item for _, item in selected]
-            before_id = visible[start - 1][1][0] if start > 0 else None
-            after = start + len(selected)
-            after_id = visible[after][1][0] if after < len(visible) else None
-            data.update(before_id=before_id, after_id=after_id, items=decoded)
-            for item in decoded:
-                authority.insert(item[0], operation.identity)
-            for position, _ in reversed(selected):
-                container.delete(position, 1)
-        elif operation.kind == "list_delete_ids":
-            container = self.doc.get_list(_root_name("list", operation.path))
-            deleted: list[tuple[str, str, object]] = []
-            authority_values = _map_contents(self.doc.get_map(_authority_root("list", operation.path)).get_value())
-            positions = sorted(
-                (
-                    found
-                    for item_id in data["item_ids"]
-                    if (
-                        found := _find_item(
-                            container,
-                            item_id,
-                            _authority_of(authority_values, item_id),
-                        )
-                    )
-                    is not None
-                ),
-                reverse=True,
-            )
-            if positions:
-                lowest = positions[-1][0]
-                before_id, after_id = _anchors(container, lowest, len(positions))
-                data.update(before_id=before_id, after_id=after_id)
-            authority = self.doc.get_map(_authority_root("list", operation.path))
-            for index, item in positions:
-                deleted.append(item)
-                authority.insert(item[0], operation.identity)
-                container.delete(index, 1)
-            data["items"] = list(reversed(deleted))
-        elif operation.kind == "list_restore":
-            container = self.doc.get_list(_root_name("list", operation.path))
-            index = _anchor_index(container, data.get("before_id"), data.get("after_id"))
-            authority = self.doc.get_map(_authority_root("list", operation.path))
-            for offset, item in enumerate(data["items"]):
-                item_id, _, value = item
-                container.insert(index + offset, _item_value(operation, item_id, value))
-                authority.insert(item_id, operation.identity)
-            data["item_ids"] = [item[0] for item in data["items"]]
-        elif operation.kind in {"list_replace", "list_replace_by_id"}:
-            container = self.doc.get_list(_root_name("list", operation.path))
-            authority_values = _map_contents(self.doc.get_map(_authority_root("list", operation.path)).get_value())
-            found = (
-                _find_item(container, data["item_id"], _authority_of(authority_values, data["item_id"]))
-                if operation.kind == "list_replace_by_id"
-                else _visible_items(container, authority_values)[data["index"]]
-            )
-            if found is None or found[1] is None:
-                message = f"list item is unavailable in {operation.path!r}"
-                raise ValueError(message)
-            index, item = found
-            item_id, previous_authority, previous_value = item
-            data.update(item_id=item_id, previous_authority=previous_authority, previous_value=previous_value)
-            container.delete(index, 1)
-            container.insert(index, _item_value(operation, item_id, data["value"]))
-            self.doc.get_map(_authority_root("list", operation.path)).insert(item_id, operation.identity)
-        elif operation.kind == "movable_insert":
-            container = self.doc.get_movable_list(_root_name("movable", operation.path))
-            container.insert(data["index"], _item_value(operation, data["item_id"], data["value"]))
-            self.doc.get_map(_authority_root("movable", operation.path)).insert(data["item_id"], operation.identity)
-        elif operation.kind in {"movable_delete", "movable_delete_ids"}:
-            container = self.doc.get_movable_list(_root_name("movable", operation.path))
-            item_ids = [data["item_id"]] if operation.kind == "movable_delete" else data["item_ids"]
-            removed: list[tuple[str, str, object]] = []
-            authority = self.doc.get_map(_authority_root("movable", operation.path))
-            for item_id in item_ids:
-                found = _find_item(container, item_id)
-                if found is None:
-                    message = f"movable item {item_id!r} is unavailable"
-                    raise ValueError(message)
-                index, item = found
-                before_id, after_id = _anchors(container, index)
-                data.setdefault("before_id", before_id)
-                data.setdefault("after_id", after_id)
-                removed.append(item)
-                authority.insert(item_id, operation.identity)
-                container.delete(index, 1)
-            data.update(item_ids=item_ids, items=removed)
-        elif operation.kind == "movable_restore":
-            container = self.doc.get_movable_list(_root_name("movable", operation.path))
-            index = _anchor_index(container, data.get("before_id"), data.get("after_id"))
-            authority = self.doc.get_map(_authority_root("movable", operation.path))
-            for offset, item in enumerate(data["items"]):
-                item_id, _, value = item
-                container.insert(index + offset, _item_value(operation, item_id, value))
-                authority.insert(item_id, operation.identity)
-            data["item_ids"] = [item[0] for item in data["items"]]
-        elif operation.kind == "movable_move":
-            container = self.doc.get_movable_list(_root_name("movable", operation.path))
-            found = _find_item(container, data["item_id"])
-            if found is None:
-                message = f"movable item {data['item_id']!r} is unavailable"
-                raise ValueError(message)
-            old_index, _ = found
-            before_id, after_id = _anchors(container, old_index)
-            data.update(previous_before_id=before_id, previous_after_id=after_id)
-            container.mov(old_index, data["index"])
-            self.doc.get_map(_authority_root("movable", operation.path)).insert(data["item_id"], operation.identity)
-        elif operation.kind == "movable_move_between":
-            container = self.doc.get_movable_list(_root_name("movable", operation.path))
-            found = _find_item(container, data["item_id"])
-            if found is None:
-                message = f"movable item {data['item_id']!r} is unavailable"
-                raise ValueError(message)
-            old_index, _ = found
-            previous_before, previous_after = _anchors(container, old_index)
-            index = _anchor_index(container, data.get("before_id"), data.get("after_id"))
-            # mov() takes the final position, after the item has left its old one.
-            container.mov(old_index, index - 1 if index > old_index else index)
-            data.update(previous_before_id=previous_before, previous_after_id=previous_after)
-            self.doc.get_map(_authority_root("movable", operation.path)).insert(data["item_id"], operation.identity)
-        elif operation.kind in {"movable_replace", "movable_replace_by_id"}:
-            container = self.doc.get_movable_list(_root_name("movable", operation.path))
-            found = _find_item(container, data["item_id"])
-            if found is None:
-                message = f"movable item {data['item_id']!r} is unavailable"
-                raise ValueError(message)
-            index, item = found
-            data.update(previous_authority=item[1], previous_value=item[2])
-            container.set(index, _item_value(operation, item[0], data["value"]))
-            self.doc.get_map(_authority_root("movable", operation.path)).insert(item[0], operation.identity)
+        elif operation.kind.startswith("list_"):
+            self._apply_list(operation, data)
+        elif operation.kind.startswith("movable_"):
+            self._apply_movable(operation, data)
         elif operation.kind in {"map_set", "map_delete", "map_restore"}:
             container = self.doc.get_map(_root_name("map", operation.path))
             key = data["key"]
@@ -847,26 +788,154 @@ class LoroDocumentBranch:
             raise ValueError(message)
         return LoroOperation(operation.identity, operation.kind, operation.path, _immutable_json_object(data))
 
+    def _apply_list(self, operation: LoroOperation, data: dict[str, Any]) -> None:
+        container = self.doc.get_list(_root_name("list", operation.path))
+        authority = self.doc.get_map(_authority_root("list", operation.path))
+        visible = _visible_items(container, _map_contents(authority.get_value()))
+        if operation.kind == "list_insert":
+            item_id = str(data.get("item_id") or uuid.uuid7())
+            data["item_id"] = item_id
+            container.insert(
+                _native_index(container, visible, data["index"]), _item_value(operation, item_id, data["value"])
+            )
+            authority.insert(item_id, operation.identity)
+        elif operation.kind in {"list_delete", "list_delete_ids"}:
+            if operation.kind == "list_delete":
+                start = data["index"]
+                _native_index(container, visible, start)
+                positions = list(range(start, min(start + data["count"], len(visible))))
+            else:
+                positions = [index for index, (_, item) in enumerate(visible) if item[0] in data["item_ids"]]
+            if positions:
+                data["before_id"], data["after_id"] = _anchors(visible, positions[0], len(positions))
+            data["items"] = [visible[index][1] for index in positions]
+            for index in reversed(positions):
+                native, item = visible[index]
+                authority.insert(item[0], operation.identity)
+                container.delete(native, 1)
+        elif operation.kind == "list_restore":
+            index = _native_index(
+                container, visible, _anchor_index(visible, data.get("before_id"), data.get("after_id"))
+            )
+            for offset, (item_id, _, value) in enumerate(data["items"]):
+                container.insert(index + offset, _item_value(operation, item_id, value))
+                authority.insert(item_id, operation.identity)
+            data["item_ids"] = [item[0] for item in data["items"]]
+        elif operation.kind in {"list_replace", "list_replace_by_id"}:
+            by_id = operation.kind == "list_replace_by_id"
+            native, item = visible[_require_item(visible, data["item_id"]) if by_id else data["index"]]
+            item_id, previous_authority, previous_value = item
+            data.update(item_id=item_id, previous_authority=previous_authority, previous_value=previous_value)
+            container.delete(native, 1)
+            container.insert(native, _item_value(operation, item_id, data["value"]))
+            authority.insert(item_id, operation.identity)
+        else:
+            message = f"unknown Loro operation {operation.kind!r}"
+            raise ValueError(message)
+
+    def _apply_movable(self, operation: LoroOperation, data: dict[str, Any]) -> None:
+        container = self.doc.get_movable_list(_root_name("movable", operation.path))
+        authority = self.doc.get_map(_authority_root("movable", operation.path))
+        visible = _movable_items(container, _map_contents(authority.get_value()))
+        if operation.kind in {"movable_insert", "movable_restore"}:
+            if operation.kind == "movable_insert":
+                index = data["index"]
+                items = [(data["item_id"], operation.identity, data["value"])]
+            else:
+                index = _anchor_index(visible, data.get("before_id"), data.get("after_id"))
+                items = data["items"]
+                data["item_ids"] = [item[0] for item in items]
+            native = _native_index(container, visible, index)
+            for offset, (item_id, _, value) in enumerate(items):
+                if _find_item(visible, item_id) is not None:
+                    message = f"movable item {item_id!r} already exists"
+                    raise ValueError(message)
+                container.insert(native + offset, _item_value(operation, item_id, value))
+                authority.insert(item_id, operation.identity)
+            return
+
+        if operation.kind in {"movable_delete", "movable_delete_ids"}:
+            item_ids = [data["item_id"]] if operation.kind == "movable_delete" else data["item_ids"]
+            positions = [_require_item(visible, item_id) for item_id in item_ids]
+            data.update(item_ids=item_ids, items=[visible[index][1] for index in positions])
+            if positions:
+                data["before_id"], data["after_id"] = _anchors(visible, positions[0])
+            # Hidden copies must go too, or one of them would take the deleted item's place.
+            for native, item in reversed(_items(container)):
+                if item[0] in item_ids:
+                    container.delete(native, 1)
+            for item_id in item_ids:
+                authority.insert(item_id, operation.identity)
+            return
+
+        item_id = data["item_id"]
+        index = _require_item(visible, item_id)
+        native, item = visible[index]
+        if operation.kind in {"movable_move", "movable_move_between"}:
+            data["previous_before_id"], data["previous_after_id"] = _anchors(visible, index)
+            others = visible[:index] + visible[index + 1 :]
+            if operation.kind == "movable_move":
+                target = data["index"]
+            else:
+                target = _anchor_index(others, data.get("before_id"), data.get("after_id"))
+            target = _native_index(container, others, target)
+            # mov() takes the final position, after the item has left its old one.
+            target = target - 1 if target > native else target
+            container.mov(native, target)
+            if sum(copy[0] == item_id for _, copy in _items(container)) > 1:
+                # Rewrite the value so the move claims this copy rather than the newest one.
+                container.set(target, _item_value(operation, item_id, item[2]))
+        elif operation.kind in {"movable_replace", "movable_replace_by_id"}:
+            data.update(previous_authority=item[1], previous_value=item[2])
+            container.set(native, _item_value(operation, item_id, data["value"]))
+        else:
+            message = f"unknown Loro operation {operation.kind!r}"
+            raise ValueError(message)
+        authority.insert(item_id, operation.identity)
+
     def _apply_tree(self, operation: LoroOperation, data: dict[str, Any]) -> None:
         tree = self.doc.get_tree(_root_name("tree", operation.path))
         authority = self.doc.get_map(_authority_root("tree", operation.path))
         node_id = data["node_id"]
-        if operation.kind in {"tree_create", "tree_restore"}:
-            values = data if operation.kind == "tree_create" else data["subtree"]
-            parent_id = values.get("parent_id")
-            parent = None if parent_id is None else _require_tree_node(tree, parent_id)
-            if operation.kind == "tree_restore":
-                _restore_tree_subtree(tree, parent, values, operation)
+        if operation.kind == "tree_create":
+            parent_id, index = data["parent_id"], data["index"]
+            # Appending a new root needs no lookup. An ID that was used before has an authority.
+            if parent_id is None and index is None and authority.get(node_id) is None:
+                created = tree.create(None)
             else:
-                created = tree.create(parent) if data["index"] is None else tree.create_at(data["index"], parent)
-                metadata = tree.get_meta(created)
-                metadata.insert("$id", node_id)
-                for key, value in data["metadata"].items():
-                    metadata.insert(key, _register_value(operation, value, present=True))
+                view = _LogicalTree(tree)
+                parent = None if parent_id is None else view.require(parent_id)
+                if node_id in view.nodes:
+                    message = f"tree node {node_id!r} already exists"
+                    raise ValueError(message)
+                if index is None:
+                    created = tree.create(parent)
+                else:
+                    created = tree.create_at(view.native_index(parent_id, index), parent)
+            metadata = tree.get_meta(created)
+            metadata.insert("$id", node_id)
+            for key, value in data["metadata"].items():
+                metadata.insert(key, _register_value(operation, value, present=True))
             authority.insert(node_id, operation.identity)
             return
 
-        target = _require_tree_node(tree, node_id)
+        view = _LogicalTree(tree)
+        if operation.kind == "tree_restore":
+            subtree = data["subtree"]
+            parent_id = subtree["parent_id"]
+            parent = None if parent_id is None else view.require(parent_id)
+            pending = [subtree]
+            while pending:
+                node = pending.pop()
+                if node["node_id"] in view.nodes:
+                    message = f"tree node {node['node_id']!r} already exists"
+                    raise ValueError(message)
+                pending.extend(node["children"])
+            _restore_tree_subtree(tree, parent, view.native_index(parent_id, subtree["index"]), subtree, operation)
+            authority.insert(node_id, operation.identity)
+            return
+
+        target = view.require(node_id)
         if operation.kind in {"tree_metadata", "tree_metadata_restore"}:
             metadata = tree.get_meta(target)
             current = _decode_register(_map_contents(metadata.get_value()).get(data["key"]))
@@ -879,17 +948,23 @@ class LoroDocumentBranch:
             )
             return
 
-        index = next(node.index for node in tree.get_nodes(with_deleted=False) if node.id == target)
         if operation.kind in {"tree_move", "tree_move_between"}:
-            data.update(previous_parent_id=_tree_logical_id(tree, tree.parent(target)), previous_index=index)
-            parent = None if data["parent_id"] is None else _require_tree_node(tree, data["parent_id"])
+            data.update(previous_parent_id=view.parents[node_id], previous_index=view.index(node_id))
+            parent_id = data["parent_id"]
+            parent = None if parent_id is None else view.require(parent_id)
+            ancestor = parent_id
+            while ancestor is not None:
+                if ancestor == node_id:
+                    message = f"tree node {node_id!r} cannot move into its own descendants"
+                    raise ValueError(message)
+                ancestor = view.parents[ancestor]
             if data.get("index") is None:
                 tree.mov(target, parent)
             else:
-                tree.mov_to(target, data["index"], parent)
+                tree.mov_to(target, view.native_index(parent_id, data["index"], moving=node_id), parent)
         elif operation.kind == "tree_delete":
-            data["subtree"] = _tree_subtree(tree, target, index)
-            tree.delete(target)
+            data["subtree"] = view.subtree(node_id, view.index(node_id))
+            view.delete(node_id)
         else:
             message = f"unknown Loro tree operation {operation.kind!r}"
             raise ValueError(message)
@@ -1025,19 +1100,14 @@ def _snapshot(document: Any, root_types: Mapping[str, type]) -> ReplicatedSnapsh
             if len(value) > _MAX_CONTAINER_ITEMS:
                 message = f"movable list {path!r} exceeds the item limit"
                 raise ValueError(message)
-            items: list[ReplicatedItem] = []
-            seen: set[str] = set()
-            for item in value:
-                decoded = _decode_item(item)
-                if decoded is None:
-                    message = f"movable list {path!r} contains a malformed item"
-                    raise TypeError(message)
-                if decoded[0] in seen:
-                    message = f"movable list {path!r} contains duplicate item {decoded[0]}"
-                    raise ValueError(message)
-                seen.add(decoded[0])
-                items.append(ReplicatedItem(uuid.UUID(decoded[0]), decoded[2]))
-            movable[path] = tuple(items)
+            if any(_decode_item(item) is None for item in value):
+                message = f"movable list {path!r} contains a malformed item"
+                raise TypeError(message)
+            authorities = _map_contents(document.get_map(_authority_root("movable", path)).get_value())
+            movable[path] = tuple(
+                ReplicatedItem(uuid.UUID(item[0]), item[2])
+                for _, item in _movable_items(document.get_movable_list(root), authorities)
+            )
         elif kind == "map":
             value = document.get_map(root).get_value()
             if len(value) > _MAX_CONTAINER_ITEMS:
@@ -1063,42 +1133,31 @@ def _tree_snapshot(tree: Any, path: str) -> ReplicatedTreeSnapshot:
     if len(tree.nodes()) > _MAX_CONTAINER_ITEMS:
         message = f"tree {path!r} exceeds the node limit"
         raise ValueError(message)
+    view = _LogicalTree(tree)
     nodes: dict[uuid.UUID, ReplicatedTreeNode] = {}
-    for item in tree.get_nodes(with_deleted=False):
-        metadata = tree.get_meta(item.id).get_value()
-        logical_id = metadata.get("$id")
-        if not _valid_uuid(logical_id):
-            message = f"tree {path!r} contains an invalid node identity"
-            raise TypeError(message)
-        node_metadata: dict[str, object] = {}
-        for key, encoded in metadata.items():
-            if key == "$id":
+    for logical, copies in view.copies.items():
+        for native in copies:
+            node_metadata: dict[str, object] = {}
+            for key, encoded in _map_contents(tree.get_meta(native).get_value()).items():
+                if key == "$id":
+                    continue
+                register = _decode_register(encoded)
+                if register is None:
+                    message = f"tree {path!r} contains malformed metadata"
+                    raise TypeError(message)
+                if register[1]:
+                    node_metadata[key] = register[2]
+            if native != view.nodes[logical]:
                 continue
-            register = _decode_register(encoded)
-            if register is None:
-                message = f"tree {path!r} contains malformed metadata"
-                raise TypeError(message)
-            if register[1]:
-                node_metadata[key] = register[2]
-        children = (
-            uuid.UUID(child_id)
-            for child in (tree.children(item.id) or [])
-            if (child_id := _tree_logical_id(tree, child)) is not None
-        )
-        node_id = uuid.UUID(logical_id)
-        if node_id in nodes:
-            message = f"tree {path!r} contains duplicate node {node_id}"
-            raise ValueError(message)
-        nodes[node_id] = ReplicatedTreeNode(
-            node_id,
-            None if item.parent is None else uuid.UUID(_tree_logical_id(tree, item.parent)),
-            children,
-            node_metadata,
-        )
-    roots = (
-        uuid.UUID(logical_id) for root_id in tree.roots if (logical_id := _tree_logical_id(tree, root_id)) is not None
-    )
-    return ReplicatedTreeSnapshot(roots, nodes)
+            parent = view.parents[logical]
+            node_id = uuid.UUID(logical)
+            nodes[node_id] = ReplicatedTreeNode(
+                node_id,
+                None if parent is None else uuid.UUID(parent),
+                map(uuid.UUID, view.children.get(logical, ())),
+                node_metadata,
+            )
+    return ReplicatedTreeSnapshot(map(uuid.UUID, view.children.get(None, ())), nodes)
 
 
 def _visible_additions(entries: Mapping[str, LoroValue]) -> dict[str, str]:
@@ -1174,21 +1233,16 @@ class _UndoIndex:
         self._owned: set[tuple[str, str]] = set()
         # Moving an item claims it without writing its value, so values are checked separately.
         self._owned_values: set[tuple[str, str]] = set()
-        self._trees: dict[str, dict[str, TreeID]] = {}
+        self._trees: dict[str, _LogicalTree] = {}
 
     def entries(self, root: str) -> dict[str, LoroValue]:
         if root not in self._maps:
             self._maps[root] = _map_contents(self.doc.get_map(root).get_value())
         return self._maps[root]
 
-    def tree_nodes(self, path: str) -> dict[str, TreeID]:
+    def tree(self, path: str) -> _LogicalTree:
         if path not in self._trees:
-            tree = self.doc.get_tree(_root_name("tree", path))
-            self._trees[path] = {
-                logical: node.id
-                for node in tree.get_nodes(with_deleted=False)
-                if (logical := _tree_logical_id(tree, node.id)) is not None
-            }
+            self._trees[path] = _LogicalTree(self.doc.get_tree(_root_name("tree", path)))
         return self._trees[path]
 
     def conflict(
@@ -1205,20 +1259,15 @@ class _UndoIndex:
         root = _root_name(kind, path)
         visible: Mapping[str, object]
         if kind == "tree":
-            visible = self.tree_nodes(path)
+            visible = self.tree(path).nodes
         else:
             if root not in self._lists:
-                container = self.doc.get_list(root) if kind == "list" else self.doc.get_movable_list(root)
-                values = container.get_deep_value()
-                assert isinstance(values, list)
-                # Concurrent list replacements can leave several physical entries.
-                # A movable item stays visible when its position changes ownership.
-                self._lists[root] = {
-                    item[0]: item[1]
-                    for value in values
-                    if (item := _decode_item(value)) is not None
-                    and (kind == "movable" or item[1] == authority.get(item[0]))
-                }
+                shown = (
+                    _visible_items(self.doc.get_list(root), authority)
+                    if kind == "list"
+                    else _movable_items(self.doc.get_movable_list(root), authority)
+                )
+                self._lists[root] = {item[0]: item[1] for _, item in shown}
             visible = self._lists[root]
         check_value = present and kind == "movable" and operation.kind not in {"movable_move", "movable_move_between"}
         for item_id in item_ids:
@@ -1647,7 +1696,7 @@ class LoroEngine:
                 )
             elif operation.kind in {"tree_metadata", "tree_metadata_restore"}:
                 root = _root_name("tree", operation.path)
-                target = index.tree_nodes(operation.path).get(data["node_id"])
+                target = index.tree(operation.path).nodes.get(data["node_id"])
                 current = (
                     None
                     if target is None
@@ -1734,27 +1783,23 @@ class LoroEngine:
             if edit.kind == "tree_delete":
                 if original is None:
                     original = self._fork_at(after)
-                previous = original.get_tree(root)
-                current = self.doc.get_tree(root)
-                target = index.tree_nodes(path).get(node_id)
-                if target is None:
+                previous = _LogicalTree(original.get_tree(root))
+                current = index.tree(path)
+                if node_id not in current.nodes:
                     # This action also deleted the node, so an earlier inverse must have restored it.
-                    if _tree_lookup(preview.doc.get_tree(root), node_id) is None:
+                    if node_id not in _LogicalTree(preview.doc.get_tree(root)).nodes:
                         return conflict
                 elif (
-                    not previous.contains(target)
-                    or previous.is_node_deleted(target)
+                    node_id not in previous.nodes
+                    or previous.nodes[node_id] != current.nodes[node_id]
                     # Siblings outside the subtree may have changed its position.
-                    or _tree_subtree(previous, target, 0) != _tree_subtree(current, target, 0)
+                    or previous.subtree(node_id, 0) != current.subtree(node_id, 0)
                 ):
                     return conflict
             # A restore or move can depend on a parent restored by an earlier
             # inverse. Resolve those references in order on a disposable branch.
             try:
                 preview.apply(edit)
-                if edit.kind == "tree_restore":
-                    # A deleted descendant's UUID may have been reused.
-                    _tree_snapshot(preview.doc.get_tree(root), path)
             except ValueError:
                 return conflict
         return None
