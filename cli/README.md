@@ -99,8 +99,10 @@ squid submit door --wait
 ```
 
 Finalization may continue asynchronously. Without `--wait`, or after a local wait timeout, inspect
-the durable result with `squid draft status DRAFT_ID`. Add global `--output json` for stable
-versioned envelopes; prompts remain on stderr so stdout stays machine-readable.
+the durable result with `squid draft status DRAFT_ID`. A submission that ends in `needs_attention`
+or `dead`, or an upload that ends in `dead`, prints its result and exits with status 6. Add global
+`--output json` for stable versioned envelopes; prompts remain on stderr so stdout stays
+machine-readable.
 
 Images and videos are streamed directly from a regular non-symlink file after the CLI reads the
 draft's current server limits. The stable upload UUID makes a lost-response retry safe; the source

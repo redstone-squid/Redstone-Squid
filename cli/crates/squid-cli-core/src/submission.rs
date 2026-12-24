@@ -621,6 +621,13 @@ impl SubmissionOutcome {
             Self::Edit(_) => true,
         }
     }
+
+    /// Whether the server stopped without making a build.
+    #[must_use]
+    pub fn is_rejected(&self) -> bool {
+        matches!(self, Self::Finalization(finalization)
+            if matches!(finalization.status.as_str(), "needs_attention" | "dead"))
+    }
 }
 
 /// Submission operations through an origin-bound HTTP client.

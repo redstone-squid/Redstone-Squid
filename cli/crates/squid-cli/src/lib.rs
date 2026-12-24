@@ -420,6 +420,7 @@ pub fn main_entry() -> ExitCode {
             let _ignored = write_failure(format, locale, command_name, &failure, None);
             failure.status.into()
         }
+        Err(RunError::Rejected) => ExitStatus::ServerRejection.into(),
     }
 }
 
@@ -604,6 +605,7 @@ fn run_draft(
     session: &mut ConnectedSession,
     output: &mut impl Write,
 ) -> Result<(), RunError> {
+    let mut rejected = false;
     let result = match command {
         DraftCommand::List => {
             let response =
@@ -723,6 +725,7 @@ fn run_draft(
             timeout_seconds,
         } => {
             let outcome = submit_connected_draft(session, draft_id, wait, timeout_seconds)?;
+            rejected = outcome.is_rejected();
             write_submission_outcome(
                 "draft.submit",
                 format,
@@ -751,6 +754,9 @@ fn run_draft(
     };
     result?;
     write_credential_warning(format, locale, session.backend, output)?;
+    if rejected {
+        return Err(RunError::Rejected);
+    }
     Ok(())
 }
 
@@ -761,6 +767,7 @@ fn run_media(
     session: &mut ConnectedSession,
     output: &mut impl Write,
 ) -> Result<(), RunError> {
+    let mut rejected = false;
     let result = match command {
         MediaCommand::Upload {
             draft_id,
@@ -805,6 +812,7 @@ fn run_media(
             } else {
                 response.data
             };
+            rejected = media.status == "dead";
             write_media_result(
                 "media.upload",
                 format,
@@ -897,6 +905,9 @@ fn run_media(
     };
     result?;
     write_credential_warning(format, locale, session.backend, output)?;
+    if rejected {
+        return Err(RunError::Rejected);
+    }
     Ok(())
 }
 
@@ -1121,6 +1132,9 @@ fn run_guided_submission(
     let outcome = submit_connected_draft(session, draft.id, wait, timeout_seconds)?;
     write_submission_outcome("submit", format, locale, draft.id, &outcome, None, output)?;
     write_credential_warning(format, locale, session.backend, output)?;
+    if outcome.is_rejected() {
+        return Err(RunError::Rejected);
+    }
     Ok(())
 }
 
@@ -1375,7 +1389,7 @@ fn validate_option_set(
 }
 
 /// Start finalization with one idempotency key per command, optionally waiting for a result.
-/// Needs-attention and dead results are terminal too; callers must inspect the returned status.
+/// Needs-attention and dead results are terminal too; see `SubmissionOutcome::is_rejected`.
 fn submit_connected_draft(
     session: &mut ConnectedSession,
     draft_id: Uuid,
@@ -3114,6 +3128,8 @@ const fn command_name(command: &Command) -> &'static str {
 enum RunError {
     Io(io::Error),
     Command(CommandFailure),
+    /// The server ended the work unsuccessfully, and the command has already written its result.
+    Rejected,
 }
 
 impl From<CommandFailure> for RunError {
