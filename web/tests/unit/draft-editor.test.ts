@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import DraftAttachments from "@/features/submissions/DraftAttachments.svelte";
 import BuildPickerField from "@/features/submissions/BuildPickerField.svelte";
 import CreditsField from "@/features/submissions/CreditsField.svelte";
+import PartialDateField from "@/features/submissions/PartialDateField.svelte";
 import DraftEditor from "@/features/submissions/DraftEditor.svelte";
 import DraftField from "@/features/submissions/DraftField.svelte";
 import TagsField from "@/features/submissions/TagsField.svelte";
@@ -904,9 +905,7 @@ describe("DraftEditor states", () => {
     await userEvent.type(comment(), "Fixed the timing");
     await userEvent.click(screen.getByRole("button", { name: "Submit changes for review" }));
     await screen.findByRole("button", { name: "Update to the latest version" });
-    const width = within(given(document.getElementById("field-capture_width"))).getByRole(
-      "textbox",
-    );
+    const width = screen.getByRole("textbox", { name: "Door width" });
     await userEvent.clear(width);
     await userEvent.type(width, "9");
     await userEvent.click(screen.getByRole("button", { name: "Update to the latest version" }));
@@ -1181,6 +1180,23 @@ it("saves each kind of tag from the one picker to its own answer", async () => {
 
   await user.click(screen.getByRole("button", { name: "Remove Seamless" }));
   expect(community).toHaveBeenLastCalledWith([], "now");
+});
+
+it("keeps the part of a date that a coarser precision still states", async () => {
+  const onedit = vi.fn();
+  render(PartialDateField, { label: "Built on", value: "2024-03-09", onedit });
+  const precision = given(screen.getAllByRole("combobox")[0]);
+  await userEvent.selectOptions(precision, "month");
+  expect(onedit).toHaveBeenLastCalledWith("2024-03", "now");
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Month" }), "");
+  expect(onedit).toHaveBeenLastCalledWith("2024", "now");
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Month" }), "12");
+  const year = screen.getByRole("textbox", { name: "Year" });
+  await userEvent.clear(year);
+  await userEvent.type(year, "2023");
+  expect(onedit).toHaveBeenLastCalledWith("2023-12", "idle");
+  await userEvent.selectOptions(precision, "year");
+  expect(onedit).toHaveBeenLastCalledWith("2023", "now");
 });
 
 it("names the linked earlier version, links another found by search, and unlinks it", async () => {
