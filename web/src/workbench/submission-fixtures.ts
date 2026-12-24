@@ -712,6 +712,20 @@ export function doorOptions(locale: Locale) {
         restriction_type: "component",
         value_type: null,
       },
+      ...[
+        ["expandable", m.draftScalingExpandable(locale)],
+        ["infinitely_expandable", m.storyDraftInfinite(locale)],
+        ["finitely_expandable", m.storyDraftFinite(locale)],
+        ["tileable", m.draftScalingTileable(locale)],
+        ["full_tileable", m.storyDraftFullTileable(locale)],
+        ["semi_tileable", m.storyDraftSemiTileable(locale)],
+      ].map(([value = "", label = ""]) => ({
+        value,
+        label,
+        restriction_type: "wiring-placement",
+        applies_to: ["door"],
+        value_type: null,
+      })),
     ],
   };
 }

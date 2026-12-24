@@ -6,6 +6,7 @@
   import { cn } from "@/ui/cn";
   import type { ChoiceOption, FieldMessages } from "@/ui/forms/field";
   import FieldGroup from "./FieldGroup.svelte";
+  import FieldHelp from "./FieldHelp.svelte";
   import { boxClass, boxInputClass, checkboxClass } from "./styles";
 
   /**
@@ -123,6 +124,13 @@
 </script>
 
 {#snippet choice(option: ChoiceOption, index: number)}
+  <!-- Beside the label, since a press inside it would pick the option. -->
+  {#if option.help}<span class="flex min-w-0 items-start gap-1"
+      >{@render control(option, index)}<FieldHelp help={option.help} /></span
+    >{:else}{@render control(option, index)}{/if}
+{/snippet}
+
+{#snippet control(option: ChoiceOption, index: number)}
   {@const optionId = `${groupId}-${index}`}
   <label
     for={optionId}
@@ -225,8 +233,12 @@
       {/if}
     {/each}
     {#if clearLabel !== undefined && type === "radio" && !required && value}
-      <Button size="xs" variant="quiet" {disabled} onclick={() => toggle("", false)}
-        >{clearLabel}</Button
+      <Button
+        size="xs"
+        variant="quiet"
+        class="justify-self-start"
+        {disabled}
+        onclick={() => toggle("", false)}>{clearLabel}</Button
       >
     {/if}
     {#if none}<p class="text-sm text-fg-muted">{search?.empty}</p>{/if}

@@ -5,7 +5,6 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import ApproximateToggle from "@/ui/forms/ApproximateToggle.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";
-  import Switch from "@/ui/forms/Switch.svelte";
   import Spinner from "@/ui/feedback/Spinner.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
   import Combobox from "@/ui/forms/Combobox.svelte";
@@ -23,10 +22,16 @@
     type DraftForm,
     type FieldValue,
   } from "./draft-form";
-  import type { Opening } from "./expansion";
+  import { OPENING_AXES, readAxis, readExpansion, type Opening } from "./expansion";
+  import ScalingField from "./ScalingField.svelte";
+  import { asksAbout } from "./scaling";
   import type { ComboboxOption } from "@/ui/forms/field";
   import BuildPickerField from "./BuildPickerField.svelte";
-  import type { DoorExpansionReview, DoorParameterization } from "@/generated/types.gen";
+  import type {
+    ChoiceOptionResponse,
+    DoorExpansionReview,
+    DoorParameterization,
+  } from "@/generated/types.gen";
 
   /**
    * One manifest field as the control that suits its `control` and `value_kind`. Edits go out
@@ -62,6 +67,10 @@
     expansion?: {
       measured: Opening;
       review: (doc: DoorParameterization, opening: Opening) => Promise<DoorExpansionReview>;
+      /** The restriction tags, some of which say whether the door is expandable or tileable. */
+      tags: string[];
+      options: ChoiceOptionResponse[];
+      onscaling: (tags: string[]) => void;
     };
     builds?: {
       search: (query: string, signal: AbortSignal) => Promise<ComboboxOption[]>;
@@ -91,8 +100,6 @@
   }: Props = $props();
 
   let local = $state<string | null>(null);
-  // Expansion is rare, so its control waits behind a switch until it has an answer.
-  let scales = $state(untrack(() => value != null));
   const shown = $derived(local ?? error ?? undefined);
   // A picker offers "Propose name" as the reader types, and a duration's units say what to
   // type, so neither repeats it in a hint. Expansion's switch says what its hint would.
@@ -121,7 +128,16 @@
     ["component", m.draftComponent()],
     ["miscellaneous", m.draftMiscellaneous()],
   ]);
-  const available = $derived(form.available(field, value, selectedEditions));
+  const available = $derived(
+    form
+      .available(field, value, selectedEditions)
+      .filter(
+        (option) =>
+          field.id !== "restrictions" ||
+          form.field("door_expansion") === undefined ||
+          !asksAbout(option.value, expansion?.tags ?? []),
+      ),
+  );
   const catalogue = $derived(
     available
       .map(({ value, label, description, build_count, restriction_type }) => ({
@@ -251,33 +267,39 @@
     onedit={(next) => commit(next, "now")}
   />
 {:else if field.control === "door_expansion" && expansion}
-  <Switch
-    label={m.draftExpansionSwitch()}
+  {@const doc = readExpansion(value)}
+  <ScalingField
+    name={field.id}
     {disabled}
-    bind:checked={
-      () => scales,
-      (next) => {
-        scales = next;
-        if (!next) commit(null, "now");
-      }
-    }
-  />
-  {#if scales}
-    {#await import("./ExpansionField.svelte")}
-      <Spinner />
-    {:then { default: ExpansionField }}
-      <ExpansionField
-        label={field.label}
-        error={shown}
-        {disabled}
-        {value}
-        measured={expansion.measured}
-        review={expansion.review}
-        onedit={(next) => commit(next, "now")}
-        {onerror}
-      />
-    {/await}
-  {/if}
+    sized={value != null}
+    unbounded={OPENING_AXES.some((axis) => {
+      const size = readAxis(doc, axis);
+      return size.kind === "adjustable" && size.maximum_kind === "unbounded";
+    })}
+    tags={expansion.tags}
+    options={expansion.options}
+    onchange={(tags, scaling) => {
+      expansion.onscaling(tags);
+      if (scaling === null) commit(null, "now");
+    }}
+  >
+    {#snippet sizes()}
+      {#await import("./ExpansionField.svelte")}
+        <Spinner />
+      {:then { default: ExpansionField }}
+        <ExpansionField
+          label={field.label}
+          error={shown}
+          {disabled}
+          {value}
+          measured={expansion.measured}
+          review={expansion.review}
+          onedit={(next) => commit(next, "now")}
+          {onerror}
+        />
+      {/await}
+    {/snippet}
+  </ScalingField>
 {:else if field.id === "dimensions_approximate"}
   <Layout pattern="cluster" gap="xs" class="text-sm text-fg-muted">
     <ApproximateToggle

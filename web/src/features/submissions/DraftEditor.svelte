@@ -88,6 +88,7 @@
   import { compatibilityConflicts, validateDraft } from "./draft-validation";
   import type { EditTarget } from "./edit-target";
   import type { Opening } from "./expansion";
+  import { asksAbout } from "./scaling";
   import { finalizedPath } from "./finalization";
   import { DraftSync, draftTransport, type DraftSnapshot, type SyncStatus } from "./draft-sync";
 
@@ -278,9 +279,29 @@
     }) as Opening,
   );
   // Without cookies: the review is anonymous, and a cookie would make it need a CSRF token.
+  const restrictions = form.field("restrictions");
+  const tags = $derived(readStrings(values.restrictions));
+  /** The restrictions the expandable or tileable choice sets, which the picker leaves out. */
+  const scalingTags = $derived(
+    form.field("door_expansion") ? tags.filter((tag) => asksAbout(tag, tags)) : [],
+  );
+  function editRestrictions(field: Field, next: string[]) {
+    editField(field, next.length > 0 ? next : null, "now");
+  }
   const expansion = {
     get measured() {
       return measured;
+    },
+    get tags() {
+      return tags;
+    },
+    options: restrictions ? form.options(restrictions) : [],
+    onscaling: (next: string[]) => {
+      if (restrictions)
+        editRestrictions(restrictions, [
+          ...tags.filter((tag) => !scalingTags.includes(tag)),
+          ...next,
+        ]);
     },
     review: async (doc: DoorParameterization, opening: Opening) =>
       unwrap(
@@ -1133,12 +1154,18 @@
           {axis}
           {calculated}
           measured={isMeasured(field)}
-          value={form.value(field, values)}
+          value={field === restrictions
+            ? tags.filter((tag) => !scalingTags.includes(tag))
+            : form.value(field, values)}
           {selectedEditions}
           submitting={edit === undefined}
           error={fieldError(field)}
           disabled={readonly}
-          onedit={(value, when) => editField(field, value, when)}
+          onedit={(value, when) => {
+            if (field === restrictions)
+              editRestrictions(field, [...scalingTags, ...readStrings(value)]);
+            else editField(field, value, when);
+          }}
           onerror={(message) => setLocalError(field, message)}
           approximate={approximate(field)}
           proposals={proposals(field)}
