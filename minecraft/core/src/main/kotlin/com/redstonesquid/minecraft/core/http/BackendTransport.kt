@@ -106,7 +106,7 @@ public class BackendResponseTooLargeException(limit: Int) :
  * HTTPS transport with bounded UTF-8 bodies, no redirects, and no automatic retries.
  *
  * Request paths are relative to the configured API prefix, even though they start with `/`.
- * The timeout includes reading the response body. Cancelling the future returned by [execute]
+ * The timeout includes reading the response body, and grows with the size of an uploaded file. Cancelling the future returned by [execute]
  * cancels the HTTP request and closes an active body stream; cancelling a derived future does
  * not provide that guarantee. Plain HTTP requires explicit opt-in and a loopback host.
  */
@@ -134,7 +134,8 @@ public class BoundedJdkHttpTransport(
     }
 
     override fun execute(request: BackendRequest): CompletableFuture<BackendResponse> {
-        val outgoing = buildRequest(request)
+        val timeout = requestTimeout.plusSeconds((request.binaryBody?.size ?: 0) / MINIMUM_UPLOAD_BYTES_PER_SECOND)
+        val outgoing = buildRequest(request, timeout)
         val upstream = client.sendAsync(outgoing, HttpResponse.BodyHandlers.ofInputStream())
         val result = CompletableFuture<BackendResponse>()
         val activeBody = AtomicReference<InputStream?>()
@@ -159,7 +160,7 @@ public class BoundedJdkHttpTransport(
             }
         }
         // HttpClient's timeout can finish at the headers; also bound a stalled body stream.
-        CompletableFuture.delayedExecutor(requestTimeout.toMillis(), TimeUnit.MILLISECONDS).execute {
+        CompletableFuture.delayedExecutor(timeout.toMillis(), TimeUnit.MILLISECONDS).execute {
             if (result.completeExceptionally(BackendTransportException("Backend request timed out"))) {
                 upstream.cancel(true)
                 activeBody.getAndSet(null)?.close()
@@ -174,13 +175,13 @@ public class BoundedJdkHttpTransport(
         return result
     }
 
-    private fun buildRequest(request: BackendRequest): HttpRequest {
+    private fun buildRequest(request: BackendRequest, timeout: Duration): HttpRequest {
         val resolved = apiBaseUri.resolve(request.pathAndQuery.removePrefix("/"))
         if (!sameAuthority(apiBaseUri, resolved)) {
             throw BackendTransportException("Backend request path escaped the configured API origin")
         }
         val builder = HttpRequest.newBuilder(resolved)
-            .timeout(requestTimeout)
+            .timeout(timeout)
             .header("Accept", "application/json, application/problem+json")
             .header("User-Agent", "redstone-squid-minecraft/0.1")
         if (request.requireNoStoreResponse) {
@@ -231,6 +232,9 @@ public class BoundedJdkHttpTransport(
     }
 
     private companion object {
+        /** Slowest upload to wait for: 1 Mbit/s. */
+        const val MINIMUM_UPLOAD_BYTES_PER_SECOND: Long = 125_000
+
         fun normalizeBaseUri(input: URI, allowInsecureLoopback: Boolean): URI {
             require(input.isAbsolute && input.host != null) { "API base URI must be absolute and include a host" }
             require(input.rawUserInfo == null && input.rawQuery == null && input.rawFragment == null) {
