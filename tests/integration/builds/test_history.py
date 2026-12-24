@@ -170,3 +170,16 @@ async def test_public_history_starts_with_published_values(sessions: async_sessi
         assert publication.submitted_by is not None
         assert publication.last_edited is not None
         assert publication.last_edited.at == revision.at
+
+    earlier_id = await seed(sessions)
+    async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow, uow.builds.editing(actor="moderator", source="test"):
+        build = await uow.builds.get_for_update(build_id)
+        assert build is not None
+        build.predecessor_id, build.iteration_note = earlier_id, "Smaller"
+        await uow.commit()
+    async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow:
+        history = await uow.build_history.public_page(build_id, {}, selector=PageSelector(offset=0), page_size=1)
+        assert {change.field: change.after for change in history.items[0].changes} == {
+            "earlier_version": earlier_id,
+            "iteration_note": "Smaller",
+        }

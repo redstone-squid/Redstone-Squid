@@ -150,11 +150,11 @@ async def test_moderator_changes_category_in_place_and_archives_old_timings(
 ) -> None:
     sessions = migrated_session_factory
     factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
-    account_id = await seed_account_and_version(sessions)
-    actor = UserActor(account_id=account_id)
+    service, _, actor, _ = await setup(sessions)
+    account_id = actor.require_account_id()
     edits = EditExecutor(
         acting_as(factory, ActingContext.direct(actor)),
-        {BUILD_CATEGORY_EDIT: BuildCategoryEdit(PermissionService(uow_factory=factory))},
+        {BUILD_CATEGORY_EDIT: BuildCategoryEdit(service(actor=actor), PermissionService(uow_factory=factory))},
     )
     door = Door(
         submitter_account_id=account_id,
@@ -179,17 +179,29 @@ async def test_moderator_changes_category_in_place_and_archives_old_timings(
 
     async with sessions.begin() as session:
         session.add(PermissionGrant(pattern=BUILD_SUBMISSION_RECLASSIFY.name, effect=1, subject_account_id=account_id))
+        session.add(
+            TagDefinition(
+                stable_key="regular",
+                display_name="Regular",
+                authority=TagAuthority.OFFICIAL,
+                semantic_kind=TagSemanticKind.PATTERN,
+                value_type=TagValueType.NONE,
+                moderation_status=TagModerationStatus.APPROVED,
+                applicabilities=[TagApplicability(build_kind="Extender")],
+            )
+        )
 
     result = await edits.execute(command)
     assert result.outcome.final
     assert (await edits.execute(command)).replayed
-    assert result.outcome.revisions == (Revision(target, door.revision + 1),)
+    assert result.outcome.revisions == (Revision(target, door.revision + 2),)
     with pytest.raises(RevisionConflictError):
         await edits.execute(EditCommand(BUILD_CATEGORY_EDIT, command.expected, request))
     async with factory() as uow:
         extender = await uow.builds.get(door.id)
         assert isinstance(extender, Extender)
         assert extender.extension_length == 5
+        assert extender.patterns == ["Regular"]
         assert extender.orientation is None
         assert extender.width == 9
         assert extender.credits == door.credits

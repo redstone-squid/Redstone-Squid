@@ -16,7 +16,13 @@ from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.queries import BuildQueries
 from squid.core.builds.domain import BuildCategory, UnresolvedTags
 from squid.core.builds.domain.expansion import DoorParameterization
-from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE
+from squid.core.builds.domain.tags import (
+    REGULAR_CATEGORIES,
+    REGULAR_PATTERN,
+    RESTRICTION_FIELD_BY_TYPE,
+    normalize_tag_name,
+)
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.form import ChoiceOption
 from squid.core.builds.history_models import BuildHistorySnapshot
@@ -41,7 +47,7 @@ from squid.core.submissions.application.build_target import preview_build
 from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.application.reviews import SubmissionDetail
 from squid.core.submissions.domain.finalization import SubmissionCategory
-from squid.core.tags.domain import TagModerationStatus
+from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
 from squid.core.tags.infrastructure.loading import definition_display_options
 from squid.core.tags.models import TagAssignment, TagDefinition
 from squid.core.versions.domain import ReleaseCatalogue
@@ -166,6 +172,21 @@ class PostgresPreviewReader:
                 ):
                     assignments[definition.id] = TagAssignment(definition)
             build.tags = list(assignments.values())
+        if (
+            build.category in REGULAR_CATEGORIES
+            and not any(a.definition.semantic_kind is TagSemanticKind.PATTERN for a in build.tags)
+            and not UnresolvedTags.read(build.extra_info).patterns
+        ):
+            # Saving adds this tag, and records compare the build with others that have it.
+            regular = [
+                d
+                for d in approved.values()
+                if d.semantic_kind is TagSemanticKind.PATTERN
+                and d.normalized_name == normalize_tag_name(REGULAR_PATTERN)
+                and build.category in d.applies_to
+            ]
+            if len(regular) == 1:
+                build.tags.append(TagAssignment(regular[0]))
         for assignment in build.tags:
             assignment.tag_id = assignment.definition.id
         name = build.catalogue_name
@@ -327,7 +348,10 @@ def _historical_build(history: dict[str, Any], definitions: dict[int, TagDefinit
     build.reported_volume_approximate = common.get("reported_volume_approximate", False)
     build.release_declaration = common.get("release_declaration")
     build.version_spec = common.get("version_spec")
+    if convention := common.get("timing_convention"):
+        build.timing_convention = TimingConvention(convention)
     build.extra_info = common.get("extra_info") or {}
+    build.completion_time = common.get("completion_time")
     build.completion_at = (
         Instant(datetime.fromisoformat(common["completion_at"])) if common.get("completion_at") else None
     )

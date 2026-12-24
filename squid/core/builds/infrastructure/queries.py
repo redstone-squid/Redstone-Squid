@@ -356,25 +356,16 @@ class PostgresBuildQueries:
         return tuple(PublicBuildMention.from_summary(by_id[id].summary) for id in build_ids if id in by_id)
 
     async def _catalogue_tags(self, build_ids: Sequence[int], *, titles_only: bool) -> dict[int, list[TagAssignment]]:
-        """Preserve tag ordering in titles, loading units and values only for summaries."""
-        statement = (
-            select(TagAssignment)
-            .join(TagAssignment.definition)
-            .where(TagAssignment.build_id.in_(build_ids))
-            .order_by(
-                TagAssignment.build_id,
-                TagAssignment.display_order.nulls_last(),
-                TagDefinition.normalized_name,
-                TagAssignment.tag_id,
-            )
-        )
+        """List each build's tags in order, loading units and values only for summaries."""
+        statement = select(TagAssignment).join(TagAssignment.definition).where(TagAssignment.build_id.in_(build_ids))
         if titles_only:
             statement = statement.options(
-                load_only(TagAssignment.tag_id, raiseload=True),
+                load_only(TagAssignment.tag_id, TagAssignment.display_order, raiseload=True),
                 contains_eager(TagAssignment.definition)
                 .load_only(
                     TagDefinition.stable_key,
                     TagDefinition.display_name,
+                    TagDefinition.normalized_name,
                     TagDefinition.title_rank,
                     TagDefinition.semantic_kind,
                     TagDefinition.restriction_type,
@@ -387,6 +378,8 @@ class PostgresBuildQueries:
         assignments: dict[int, list[TagAssignment]] = defaultdict(list)
         for tag in (await self._active_session().scalars(statement)).unique():
             assignments[tag.build_id].append(tag)
+        for tags in assignments.values():
+            tags.sort(key=lambda tag: tag.listing_key)
         return assignments
 
     async def _summaries(self, build_ids: Sequence[int], *, approved_only: bool) -> dict[int, ListedBuild]:

@@ -167,6 +167,8 @@ class BuildHistoryQueries:
                     "version_spec": "version_compatibility",
                     "timing_convention": "timing_convention",
                     "category": "category",
+                    "predecessor_id": "earlier_version",
+                    "iteration_note": "iteration_note",
                 },
             ),
             (

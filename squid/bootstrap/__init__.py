@@ -552,7 +552,7 @@ class Services:
                 ROLE_DELETE: PermissionRoleDeletion(self.permission_admin),
                 BUILD_EDIT: BuildFieldsEdit(self.builds),
                 BUILD_STATUS_EDIT: BuildStatusEdit(self.permissions),
-                BUILD_CATEGORY_EDIT: BuildCategoryEdit(self.permissions),
+                BUILD_CATEGORY_EDIT: BuildCategoryEdit(self.builds, self.permissions),
                 RUNTIME_EDIT: RuntimeSettingsEdit(
                     self.permissions, RuntimeSettings(), self.infra.runtime_discord_references
                 ),

@@ -4,8 +4,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from squid.core.builds.domain import BuildCategory, ShowcaseTag, UnresolvedTags
+from squid.core.builds.domain import ShowcaseTag, UnresolvedTags
 from squid.core.builds.domain.compatibility import BuildEditions
+from squid.core.builds.domain.tags import REGULAR_CATEGORIES, REGULAR_PATTERN
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import Build
 from squid.core.errors import ValidationError
@@ -70,9 +71,7 @@ async def apply_build_tags(build: Build, resolver: BuildTagResolver) -> None:
         ],
         patterns=build.patterns,
     )
-    patterns = list(requested.patterns) or (
-        ["Regular"] if build.category in {BuildCategory.DOOR, BuildCategory.EXTENDER} else []
-    )
+    patterns = list(requested.patterns) or ([REGULAR_PATTERN] if build.category in REGULAR_CATEGORIES else [])
     resolution = await resolver.resolve_tags(
         build_kind=build.category.value, restrictions=requested.restriction_names(), patterns=patterns
     )
@@ -91,35 +90,11 @@ async def apply_build_tags(build: Build, resolver: BuildTagResolver) -> None:
         else BuildEditions.from_compatibility(build.version_spec, (*build.versions, *build.reported_versions))
     )
     validate_tag_editions([assignment.definition for assignment in build.tags], editions)
-
-    resolved = [assignment.definition for assignment in resolution.assignments]
-    build.wiring_placement_restrictions = [
-        definition.display_name
-        for definition in resolved
-        if definition.semantic_kind is TagSemanticKind.RESTRICTION and definition.restriction_type == "wiring-placement"
-    ]
-    build.animated_restrictions = [
-        definition.display_name
-        for definition in resolved
-        if definition.semantic_kind is TagSemanticKind.RESTRICTION and definition.restriction_type == "animated"
-    ]
-    build.component_restrictions = [
-        definition.display_name
-        for definition in resolved
-        if definition.semantic_kind is TagSemanticKind.RESTRICTION and definition.restriction_type == "component"
-    ]
-    build.miscellaneous_restrictions = [
-        definition.display_name
-        for definition in resolved
-        if definition.semantic_kind is TagSemanticKind.RESTRICTION and definition.restriction_type == "miscellaneous"
-    ]
-    build.patterns = [
-        definition.display_name for definition in resolved if definition.semantic_kind is TagSemanticKind.PATTERN
-    ]
+    build.derive_tag_names()
 
 
 async def replace_showcase_tags(build: Build, tags: Sequence[ShowcaseTag], resolver: BuildTagResolver) -> None:
-    """Make `tags` the build's showcase tags, in that order.
+    """Make `tags` the build's showcase tags.
 
     A key the build does not have yet must name an approved showcase tag. Each value must suit its
     tag: none for a tag that takes none, and a value of its type otherwise. A tag the build already

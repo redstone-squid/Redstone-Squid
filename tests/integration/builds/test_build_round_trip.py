@@ -175,7 +175,7 @@ def _make_build(category: BuildCategory, account_id: int) -> Build:
     if category is BuildCategory.DOOR:
         return Door(
             **common,
-            patterns=["Full Lamp"],
+            patterns=["Regular", "Full Lamp"],
             door_width=2,
             door_height=3,
             door_depth=1,
@@ -202,7 +202,8 @@ def _assert_round_trip(saved: Build, loaded: Build) -> None:
     assert type(loaded) is type(saved)
     assert (loaded.width, loaded.height, loaded.depth) == (saved.width, saved.height, saved.depth)
     assert {link.url for link in loaded.links} == {link.url for link in saved.links}
-    assert {tag.definition.stable_key for tag in loaded.tags} == {tag.definition.stable_key for tag in saved.tags}
+    assert [tag.definition.stable_key for tag in loaded.tags] == [tag.definition.stable_key for tag in saved.tags]
+    assert loaded.patterns == saved.patterns
 
 
 async def _resolve_and_save(
