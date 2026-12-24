@@ -10,7 +10,14 @@ from dataclasses import dataclass
 from typing import Protocol
 
 import discord
-from squid_ui.ext.discord.delivery import Abandoned, DeliveryResult, EditHandle, StaleHandleError, handle_for
+from squid_ui.ext.discord.delivery import (
+    Abandoned,
+    DeliveryResult,
+    EditHandle,
+    MessageDeletedError,
+    StaleHandleError,
+    handle_for,
+)
 from squid_ui.ext.discord.durability.state import DurableAddress
 from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.messages.root import MessageRoot
@@ -155,7 +162,7 @@ class DiscordFrontend:
 
             try:
                 result = await item.binding.message_root.send(edit)
-            except discord.NotFound:
+            except discord.NotFound, MessageDeletedError:
                 return Missing((item.binding.record_message_root_id,), ("Discord no longer has the message",))
             except discord.Forbidden, StaleHandleError:
                 return Unreachable(

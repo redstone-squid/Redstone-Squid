@@ -8,13 +8,15 @@ for later refreshes, even when delivery did not return a full discord.Message ob
 Handles encapsulate bot-token or interaction-token writes, including transitions between
 classic messages and Components V2. Initial destinations disable mentions by default.
 
-A handle's expiry is a local hint. Known expired-token errors become StaleHandleError;
-other Discord failures, including permission errors, propagate. A permanent handle has
-no interaction-token deadline, but the message or the bot's access can still disappear.
+A handle's expiry is a local hint. Known expired-token errors become StaleHandleError, as
+does writing to a deleted message; other Discord failures, including permission errors,
+propagate. A permanent handle has no interaction-token deadline, but the message or the
+bot's access can still disappear.
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Generator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal, Protocol, cast, overload
@@ -30,6 +32,7 @@ from squid_ui.planning.target import AdapterProfileView
 
 # Discord's way of saying the credentials behind a handle are gone.
 _STALE_CODES = frozenset({10015, 10062, 50027})
+_UNKNOWN_MESSAGE = 10008
 
 # The response types that leave an interaction still pointed at the message it came from.
 _UPDATE_RESPONSES = frozenset(
@@ -47,6 +50,10 @@ class StaleHandleError(LayoutError):
     message stops addressing the old one. Raised in place of the underlying HTTP failure so
     callers never read status codes.
     """
+
+
+class MessageDeletedError(StaleHandleError):
+    """The message was deleted, so no handle can write to it again."""
 
 
 class DeliveryAbandoned(Exception):
@@ -125,6 +132,20 @@ def _is_stale(error: discord.HTTPException) -> bool:
     return error.code in _STALE_CODES
 
 
+@contextmanager
+def _translate_stale(reason: str) -> Generator[None]:
+    """Raise the handle errors for a write that can no longer reach its message."""
+    try:
+        yield
+    except discord.HTTPException as error:
+        if error.code == _UNKNOWN_MESSAGE:
+            message = "the message has been deleted"
+            raise MessageDeletedError(message) from error
+        if _is_stale(error):
+            raise StaleHandleError(reason) from error
+        raise
+
+
 def _addresses_source(interaction: discord.Interaction[Any]) -> bool:
     """Whether the interaction's response left it still pointed at its own message.
 
@@ -157,23 +178,13 @@ class _ChannelMessageHandle:
 
     async def write(self, payload: MessagePayload, *, keep_attachments: bool = False) -> None:
         fields = await _write_fields(payload, self.mode, keep_attachments=keep_attachments)
-        try:
+        with _translate_stale("the bot no longer has authority to edit this channel message"):
             self._message = await self._message.edit(allowed_mentions=None, **fields)
-        except discord.HTTPException as error:
-            if _is_stale(error):
-                message = "the bot no longer has authority to edit this channel message"
-                raise StaleHandleError(message) from error
-            raise
         self.mode = payload.mode
 
     async def delete(self) -> None:
-        try:
+        with _translate_stale("the bot no longer has authority to delete this channel message"):
             await self._message.delete()
-        except discord.HTTPException as error:
-            if _is_stale(error):
-                message = "the bot no longer has authority to delete this channel message"
-                raise StaleHandleError(message) from error
-            raise
 
 
 class _WebhookMessageHandle:
@@ -204,13 +215,8 @@ class _WebhookMessageHandle:
 
     async def write(self, payload: MessagePayload, *, keep_attachments: bool = False) -> None:
         fields = await _write_fields(payload, self.mode, keep_attachments=keep_attachments)
-        try:
+        with _translate_stale("the credentials behind this interaction have expired"):
             await self._edit(fields)
-        except discord.HTTPException as error:
-            if _is_stale(error):
-                message = "the credentials behind this interaction have expired"
-                raise StaleHandleError(message) from error
-            raise
         self.mode = payload.mode
 
     async def _edit(self, fields: dict[str, Any]) -> None:
@@ -232,13 +238,8 @@ class _WebhookMessageHandle:
         self._message = await interaction.followup.edit_message(self._message_id, **fields)
 
     async def delete(self) -> None:
-        try:
+        with _translate_stale("the credentials behind this interaction have expired"):
             await self._interaction.followup.delete_message(self._message_id)
-        except discord.HTTPException as error:
-            if _is_stale(error):
-                message = "the credentials behind this interaction have expired"
-                raise StaleHandleError(message) from error
-            raise
 
 
 class _OriginalResponseHandle:
@@ -262,23 +263,13 @@ class _OriginalResponseHandle:
 
     async def write(self, payload: MessagePayload, *, keep_attachments: bool = False) -> None:
         fields = await _write_fields(payload, self.mode, keep_attachments=keep_attachments)
-        try:
+        with _translate_stale("the credentials behind this interaction have expired"):
             self._message = await self._interaction.edit_original_response(**fields)
-        except discord.HTTPException as error:
-            if _is_stale(error):
-                message = "the credentials behind this interaction have expired"
-                raise StaleHandleError(message) from error
-            raise
         self.mode = payload.mode
 
     async def delete(self) -> None:
-        try:
+        with _translate_stale("the credentials behind this interaction have expired"):
             await self._interaction.delete_original_response()
-        except discord.HTTPException as error:
-            if _is_stale(error):
-                message = "the credentials behind this interaction have expired"
-                raise StaleHandleError(message) from error
-            raise
 
 
 def handle_for(message: discord.Message, *, mode: MessageMode | None = None) -> EditHandle:
@@ -673,13 +664,8 @@ def edit_to(
     async def send(payload: MessagePayload) -> DeliveryResult:
         fields = payload._edit_fields(message_mode(message))
         fields["attachments"] = await payload.prepare_files(additional=files)
-        try:
+        with _translate_stale("the bot no longer has authority to edit this message"):
             edited = await message.edit(allowed_mentions=mentions, **fields)
-        except discord.HTTPException as error:
-            if _is_stale(error):
-                detail = "the bot no longer has authority to edit this message"
-                raise StaleHandleError(detail) from error
-            raise
         # A channel message beside an ephemeral one would expose it.
         beside = None if _message_ephemeral(edited) else send_to(edited.channel, allowed_mentions=allowed_mentions)
         return DeliveryResult(edited, handle_for(edited, mode=payload.mode), follow_up=beside)
