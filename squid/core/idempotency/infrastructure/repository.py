@@ -70,29 +70,32 @@ class PostgresIdempotencyRepository(IdempotencyRepository):
                 IdempotencyRequest.expires_at <= now,
             )
         )
-        request_id = await session.scalar(
-            insert(IdempotencyRequest)
-            .values(
-                id=candidate_id,
-                caller=caller,
-                idempotency_key=key,
-                request_fingerprint=fingerprint,
-                method=method,
-                route=route,
-                expires_at=expires_at,
+        while True:
+            request_id = await session.scalar(
+                insert(IdempotencyRequest)
+                .values(
+                    id=candidate_id,
+                    caller=caller,
+                    idempotency_key=key,
+                    request_fingerprint=fingerprint,
+                    method=method,
+                    route=route,
+                    expires_at=expires_at,
+                )
+                .on_conflict_do_nothing(index_elements=[IdempotencyRequest.caller, IdempotencyRequest.idempotency_key])
+                .returning(IdempotencyRequest.id)
             )
-            .on_conflict_do_nothing(index_elements=[IdempotencyRequest.caller, IdempotencyRequest.idempotency_key])
-            .returning(IdempotencyRequest.id)
-        )
-        if request_id is not None:
-            return PendingRequest(request_id)
-        existing = await session.scalar(
-            select(IdempotencyRequest).where(
-                IdempotencyRequest.caller == caller,
-                IdempotencyRequest.idempotency_key == key,
+            if request_id is not None:
+                return PendingRequest(request_id)
+            existing = await session.scalar(
+                select(IdempotencyRequest).where(
+                    IdempotencyRequest.caller == caller,
+                    IdempotencyRequest.idempotency_key == key,
+                )
             )
-        )
-        assert existing is not None
+            if existing is not None:
+                break
+            # The purge deleted the expired record after the insert found it, so the key is free.
         response = self._stored_response(existing) if existing.state is IdempotencyState.COMPLETED else None
         return ExistingRequest(existing.request_fingerprint, response, PendingRequest(existing.id))
 
