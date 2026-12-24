@@ -209,10 +209,8 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
             widgets.Tab("builds", tr(t"account-workspace-builds = Builds"), builds),
         ]
         if ACCOUNT_CLAIM_LIST in self.grants:
-            accounts = self._client.application_for(await self._edit_actor()).accounts
-            claims = await accounts.pending_alias_claims(with_claimants=True)
             review = ClaimReviewComponent(
-                self._client, claims, actor=self._edit_actor, grants=self.grants, confirmation=self.confirmation
+                self._client, actor=self._edit_actor, grants=self.grants, confirmation=self.confirmation
             )
             tabs.append(widgets.Tab("review", tr(t"account-workspace-review-claims = Review claims"), review))
         previous = self._tabs.machine_state if self._tabs is not None else None

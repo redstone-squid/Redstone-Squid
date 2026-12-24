@@ -10,12 +10,15 @@ import squid_ui_widgets as widgets
 from squid.bot.accounts.identity import with_account
 from squid.bot.accounts.profile_render import present_claimant
 from squid.bot.frame import Confirmation
-from squid.bot.ui import tr
+from squid.bot.page_source import PageSource
+from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants
+from squid.core.accounts.application.ports import ClaimReview
 from squid.core.accounts.errors import AliasAlreadyClaimedError
 from squid.core.accounts.models import AliasClaim
 from squid.core.actors import Actor
 from squid.core.errors import AuthorizationError
+from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.domain.catalogue import ACCOUNT_CLAIM_APPROVE, ACCOUNT_CLAIM_REJECT
 from squid_i18n import md_tr
 from squid_ui.ext.discord import ActionEvent, ChoiceEvent, Request
@@ -28,20 +31,15 @@ type _Node = ui.LayoutNode[ComponentsV2Target, Request]
 
 
 class ClaimReviewComponent(ui.Component[ComponentsV2Target, Request]):
-    """Browse pending creator-credit claims and decide one at a time.
+    """Page through pending creator-credit claims and decide one at a time.
 
     Approving a name someone else holds asks through `confirmation` before reassigning
     their credits to the claimant.
     """
 
-    # Pending claims as last fetched from the account service. A decision reloads them inside
-    # its action, so they must be state to roll back with it.
-    _claims: tuple[AliasClaim, ...] = ui.state(())
-
     def __init__(
         self,
         client: RedstoneSquid,
-        claims: Collection[AliasClaim],
         *,
         actor: Callable[[], Awaitable[Actor]],
         grants: Grants,
@@ -49,24 +47,23 @@ class ClaimReviewComponent(ui.Component[ComponentsV2Target, Request]):
     ) -> None:
         self._client = client
         self._actor = actor
-        self._claims = tuple(claims)
         self.grants = grants
         self.confirmation = confirmation
-        self.browser = widgets.Browser[AliasClaim, ComponentsV2Target, Request](
-            self._claims,
+        self.browser = widgets.Browser[ClaimReview, ComponentsV2Target, Request](
+            PageSource(self._pending),
             key="claims",
-            identity=lambda claim: str(claim.id),
-            label=_claim_label,
-            summary=_claim_entry,
-            detail=lambda claim: _ClaimDecision(self, claim),
+            identity=lambda review: str(review.claim.id),
+            label=lambda review: _claim_label(review.claim),
+            summary=lambda review: _claim_entry(review.claim),
+            detail=lambda review: _ClaimDecision(self, review),
             pagination=ui.pages.auto(size=5),
             title=tr(t"claims-review-heading = Creator credit claims awaiting review"),
             empty=ui.paragraph(tr(t"claims-review-empty = No creator credit claims are awaiting review.")),
         )
 
-    @property
-    def claims(self) -> tuple[AliasClaim, ...]:
-        return self._claims
+    async def _pending(self, selector: PageSelector, page_size: int) -> Page[ClaimReview]:
+        accounts = self._client.application_for(await self._actor()).accounts
+        return await accounts.claim_review_page(selector=selector, page_size=page_size)
 
     @override
     def render(self) -> tuple[_Node, ...]:
@@ -112,8 +109,7 @@ class ClaimReviewComponent(ui.Component[ComponentsV2Target, Request]):
                     on_confirm=partial(self.decide, claim, approve=True, credits=credits, reassign=True),
                 )
                 return
-            self._claims = tuple(await accounts.pending_alias_claims(with_claimants=True))
-            self.browser.session.update(ui.sources.ListSource(self._claims, fixed_groups=True))
+            self.browser.session.refresh()
             name = resolved.alias_name
             claimant = present_claimant(resolved)
             message = (
@@ -132,33 +128,43 @@ class _ClaimDecision(ui.Component[ComponentsV2Target, Request]):
     included: tuple[str, ...] | None = ui.state(None)
     """The credits chosen to approve, or `None` for all of them."""
 
-    def __init__(self, review: ClaimReviewComponent, claim: AliasClaim) -> None:
+    def __init__(self, queue: ClaimReviewComponent, review: ClaimReview) -> None:
+        self.queue = queue
         self.review = review
-        self.claim = claim
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
-        claim, grants = self.claim, self.review.grants
-        targets = claim.selected_credits or {}
+        claim, credits, grants = self.review.claim, self.review.credits, self.queue.grants
         return (
             ui.paragraph(_claim_entry(claim)),
-            bool(targets)
+            bool(credits)
             and ui.choices(
                 *(
-                    ui.choice(f"Build #{target['build_id']}", key=key, description=key)
-                    for key, target in targets.items()
+                    ui.choice(
+                        f"Build #{credit.build_id}",
+                        key=str(credit.credit_id),
+                        description=truncate_display_text(
+                            credit.given_name
+                            or ("" if credit.catalogue_name is None else credit.catalogue_name.inline),
+                            100,
+                        )
+                        or None,
+                    )
+                    for credit in credits
                 ),
                 key="selected-credits",
-                selection=tuple(targets) if self.included is None else self.included,
+                selection=tuple(str(credit.credit_id) for credit in credits)
+                if self.included is None
+                else self.included,
                 on_change=self._select_credits,
                 minimum=0,
-                maximum=len(targets),
+                maximum=len(credits),
             ).windowed(),
             ui.actions(
                 ACCOUNT_CLAIM_APPROVE in grants
                 and ui.action(
                     tr(t"claims-view-approve = Approve"),
-                    partial(self.review.decide, claim, approve=True, credits=self.included),
+                    partial(self.queue.decide, claim, approve=True, credits=self.included),
                     key="approve",
                     tone=ui.Tone.SUCCESS,
                     available=self.included != (),
@@ -166,7 +172,7 @@ class _ClaimDecision(ui.Component[ComponentsV2Target, Request]):
                 ACCOUNT_CLAIM_REJECT in grants
                 and ui.action(
                     tr(t"claims-view-reject = Reject"),
-                    partial(self.review.decide, claim, approve=False, credits=None),
+                    partial(self.queue.decide, claim, approve=False, credits=None),
                     key="reject",
                 ),
                 key="claim-actions",

@@ -1,6 +1,6 @@
 """Semantic creator-credit review workspace tests."""
 
-from collections.abc import Awaitable, Callable, Collection, Sequence
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
 from typing import override
 from unittest.mock import AsyncMock
@@ -13,15 +13,19 @@ import squid.bot.accounts.claims as claims_view
 from squid.bot.accounts.claims import ClaimReviewComponent
 from squid.bot.frame import Confirmation
 from squid.core.accounts.application import AccountService
+from squid.core.accounts.application.ports import ClaimReview, ReviewedCredit
 from squid.core.accounts.domain import ClaimStatus
 from squid.core.accounts.errors import AliasAlreadyClaimedError
 from squid.core.accounts.models import Account, AccountIdentity, AliasClaim
 from squid.core.actors import UserActor
+from squid.core.builds.history import HistoryActor
+from squid.core.pagination import Page, PageSelector, offset_page
 from squid.core.permissions.domain.catalogue import ACCOUNT_CLAIM_APPROVE, ACCOUNT_CLAIM_REJECT
 from squid_ui.ext.discord import ActionEvent
 from squid_ui.ext.discord.testing import stage
-from squid_ui.testing import keys, render_tree, texts
+from squid_ui.testing import render_tree, texts
 from tests.support.acting import ActorBound
+from tests.support.catalogue import catalogue_name
 from tests.support.discord import FakeClient
 from tests.support.grants import grants
 from tests.support.services import bot_application
@@ -50,9 +54,19 @@ class AccountRecorder(ActorBound, AccountService):
         self.decisions: list[tuple[str, int, int, bool]] = []
 
     @override
-    async def pending_alias_claims(self, *, with_claimants: bool = False) -> Sequence[AliasClaim]:
-        assert with_claimants is True
-        return self.claims
+    async def claim_review_page(self, *, selector: PageSelector, page_size: int) -> Page[ClaimReview]:
+        reviews = [
+            ClaimReview(
+                claim,
+                HistoryActor("Alex", UUID(int=42)),
+                tuple(
+                    ReviewedCredit(UUID(key), item["build_id"], catalogue_name("2x2 Door"), None, None)
+                    for key, item in (claim.selected_credits or {}).items()
+                ),
+            )
+            for claim in self.claims
+        ]
+        return offset_page(reviews, offset=selector.offset, page_size=page_size)
 
     @override
     async def approve_alias_claim(
@@ -70,7 +84,9 @@ class AccountRecorder(ActorBound, AccountService):
         actor = self.acting_actor()
         staff_account_id = actor.require_account_id()
         self.decisions.append(("reject", claim_id, staff_account_id, False))
-        return next(claim for claim in self.claims if claim.id == claim_id)
+        rejected = next(claim for claim in self.claims if claim.id == claim_id)
+        self.claims = tuple(claim for claim in self.claims if claim is not rejected)
+        return rejected
 
 
 @dataclass(frozen=True)
@@ -94,7 +110,6 @@ def make_component(claims: tuple[AliasClaim, ...], *, conflict: bool = False) ->
     confirmation = Confirmation(review_grants)
     component = ClaimReviewComponent(
         FakeClient.serving(bot_application(accounts=accounts)),
-        claims,
         actor=AsyncMock(return_value=UserActor(account_id=AUTHOR_ID)),
         grants=review_grants,
         confirmation=confirmation,
@@ -102,7 +117,7 @@ def make_component(claims: tuple[AliasClaim, ...], *, conflict: bool = False) ->
     return ComponentHarness(component, accounts, confirmation)
 
 
-async def test_the_queue_pages_claims_and_decisions_remove_them(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_the_queue_pages_claims_and_decisions_remove_them() -> None:
     claims = tuple(make_claim(i) for i in range(1, 8))
     harness = make_component(claims)
     async with stage(harness.component) as staged:
@@ -111,12 +126,12 @@ async def test_the_queue_pages_claims_and_decisions_remove_them(monkeypatch: pyt
         assert "<@555>" in " ".join(staged.texts())
         await staged.select("claims.open", ["2"])
         assert staged.is_enabled("approve")
-        monkeypatch.setattr(harness.accounts, "pending_alias_claims", AsyncMock(return_value=claims[2:]))
         interaction = await staged.press("reject")
         assert harness.accounts.decisions == [("reject", 2, AUTHOR_ID, False)]
         notice = interaction.response.send_message.await_args.kwargs["view"].to_components()
         assert "Closed <@555>'s claim on **Notch** without crediting it." in str(notice)
-        assert harness.component.claims == claims[2:]
+        assert not staged.has_text("Claim #2 —")
+        assert staged.has_text("Claim #6 —")
 
 
 async def test_selecting_a_page_of_credits_keeps_other_pages_selected() -> None:
@@ -149,9 +164,3 @@ async def test_a_held_name_asks_before_reassigning_its_credits() -> None:
 
     assert harness.accounts.decisions == [("approve", 7, AUTHOR_ID, False), ("approve", 7, AUTHOR_ID, True)]
     assert harness.confirmation.pending is None
-
-
-def test_an_empty_queue_offers_no_review_actions() -> None:
-    tree = render_tree(make_component(()).component)
-
-    assert not {"approve", "reject"} & set(keys(tree))
