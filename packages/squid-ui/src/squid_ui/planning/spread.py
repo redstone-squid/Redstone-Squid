@@ -39,7 +39,7 @@ from squid_ui.authoring.semantic import (
     Stack,
 )
 from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
-from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
+from squid_ui.planning.caches import ExactPlanCache
 from squid_ui.planning.planner import plan_request
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanResult
@@ -137,13 +137,11 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
         self,
         document: Document[RenderTargetT, Any],
         request: PlanRequest[BodyT, RenderTargetT, AdapterT],
-        cache: PartitionHintCache | None,
     ) -> None:
         # Selectors may look beyond one message, so rules apply before the document is cut.
         document, self.rules = lower_rules(document, request.localization)
         self.document = document
         self.request = request
-        self.cache = cache
         target = request.target.reserve(request.reservation)
         self.capacities = target.capacities
         self.select_capacity = target.dialect.input_policy(target.limits).select_options_per_page
@@ -208,7 +206,7 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
                 self._slice(self.document.children, start, end), self.document.assets
             )
             try:
-                self._planned[span] = plan_request(part, self.request, cache=self.cache)
+                self._planned[span] = plan_request(part, self.request)
             except _DOES_NOT_FIT:
                 self._planned[span] = None
         return self._planned[span]
@@ -386,7 +384,6 @@ def plan_spread[RenderTargetT: RenderTarget, AdapterT, BodyT: scene.Body](
     *,
     max_messages: int,
     retained: Sequence[str | None] = (),
-    cache: PartitionHintCache | None = None,
     snapshot: ExactPlanCache[BodyT] | None = None,
 ) -> MessageSpread[BodyT]:
     """Plan a document as one message, or as up to `max_messages` when one cannot hold it.
@@ -413,7 +410,7 @@ def plan_spread[RenderTargetT: RenderTarget, AdapterT, BodyT: scene.Body](
         message = "max_messages must be at least 1"
         raise ValueError(message)
     if max_messages == 1:
-        return MessageSpread((plan_request(rendered, request, cache=cache, snapshot=snapshot),))
+        return MessageSpread((plan_request(rendered, request, snapshot=snapshot),))
     passes = (
         (request,) if request.strict or request.preserve_content else (replace(request, preserve_content=True), request)
     )
@@ -423,15 +420,15 @@ def plan_spread[RenderTargetT: RenderTarget, AdapterT, BodyT: scene.Body](
         # when there is a complete, deliverable spread to preserve.
         search = None
         if 0 < len(retained) < max_messages and None not in retained:
-            search = _MessageSpreadSearch(Document.of(rendered), planned, cache)
+            search = _MessageSpreadSearch(Document.of(rendered), planned)
             if (cuts := search.retained(retained)) is not None:
                 return search.spread(cuts)
         try:
-            return MessageSpread((plan_request(rendered, planned, cache=cache, snapshot=snapshot),))
+            return MessageSpread((plan_request(rendered, planned, snapshot=snapshot),))
         except _DOES_NOT_FIT as failure:
             error = failure
         if search is None:
-            search = _MessageSpreadSearch(Document.of(rendered), planned, cache)
+            search = _MessageSpreadSearch(Document.of(rendered), planned)
         for depth in sorted(set(search.depths.values())):
             search.allow(depth)
             if found := search.fewest(max_messages):

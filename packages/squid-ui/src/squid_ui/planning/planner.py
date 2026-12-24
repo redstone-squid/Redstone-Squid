@@ -17,7 +17,7 @@ from squid_ui.pages import PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Palette
 from squid_ui.planning.action_projection import BoundAllocation, ControlTable, DetachedPage
 from squid_ui.planning.allocation_policy import SearchCompletion, SearchDiagnostics
-from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
+from squid_ui.planning.caches import ExactPlanCache
 from squid_ui.planning.composition import (
     BuiltComposition,
     CertificateScope,
@@ -41,7 +41,6 @@ from squid_ui.planning.errors import (
 )
 from squid_ui.planning.identity import (
     PreparationKind,
-    planning_fingerprints,
     stable_fingerprint,
 )
 from squid_ui.planning.pagination.navigation import NavFactory
@@ -81,7 +80,6 @@ def plan[RenderTargetT, AdapterT, BodyT: scene.Body](
     positions: Mapping[str, PagePosition] | None = None,
     nav: NavFactory | None = None,
     session: PresentationState | None = None,
-    cache: PartitionHintCache | None = None,
     snapshot: ExactPlanCache[BodyT] | None = None,
     composition: Composition[RenderTargetT, BodyT] | None = None,
     search_budget: int = DEFAULT_SEARCH_BUDGET,
@@ -105,7 +103,6 @@ def plan[RenderTargetT, AdapterT, BodyT: scene.Body](
     Target rules define supported representations and resource limits. Strict mode
     rejects declared losses, including shortening and omission.
 
-    `cache` retains callback-free partition hints, which require current certification.
     `snapshot` retains one owner's exact live result. Committed allocations support page
     turns without repeating search. An explicit search_budget bounds shared operations.
     """
@@ -123,21 +120,20 @@ def plan[RenderTargetT, AdapterT, BodyT: scene.Body](
         inspect_layout=inspect_layout,
         composition=composition,
     )
-    return plan_request(rendered, request, cache=cache, snapshot=snapshot)
+    return plan_request(rendered, request, snapshot=snapshot)
 
 
 def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
     rendered: DocumentLike[RenderTargetT],
     request: PlanRequest[BodyT, RenderTargetT, AdapterT],
     *,
-    cache: PartitionHintCache | None = None,
     snapshot: ExactPlanCache[BodyT] | None = None,
 ) -> PlanResult[BodyT]:
     """Plan one request: exact replay, retained-allocation reuse, or composition.
 
     `snapshot` replays and stages one owner's exact result. A cold snapshot replays
-    nothing and also disables allocation reuse and partition hints, giving a reference
-    path with the same staging lifecycle.
+    nothing and also disables allocation reuse, giving a reference path with the same
+    staging lifecycle.
     """
     reuse = snapshot is None or snapshot.reuse
     if snapshot is not None:
@@ -150,7 +146,7 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
         exact = snapshot.replay(rendered, request.exact_key(), request.presentation)
         if exact is not None:
             return exact
-    authored_kind = PreparationKind.of(rendered) if cache is not None or snapshot is not None else None
+    authored_kind = PreparationKind.of(rendered) if snapshot is not None else None
     authored, uses = lower_rules(Document.of(rendered), request.localization)
     document, rules, options = prepare_request(authored, request)
     # A dialect can introduce or remove live nodes while preparing the document.
@@ -158,7 +154,6 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
     if kind is not PreparationKind.STATIC or (
         authored_kind is not None and authored_kind is not PreparationKind.STATIC
     ):
-        cache = None
         snapshot = None
     retained = request.presentation.retained_composition
     result = None
@@ -170,7 +165,6 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
             request,
             rules,
             options,
-            cache if reuse and options.automatic else None,
             contextual=kind is PreparationKind.CONTEXTUAL,
         ).plan()
     if uses:
@@ -275,7 +269,6 @@ class _Planner[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         request: PlanRequest[BodyT, RenderTargetT, AdapterT],
         rules: TargetRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT],
         options: CompositionOptions,
-        cache: PartitionHintCache | None,
         *,
         contextual: bool,
     ) -> None:
@@ -283,7 +276,6 @@ class _Planner[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         self.request = request
         self.rules = rules
         self.options = options
-        self.cache = cache
         self.contextual = contextual
 
     def plan(self, pages: Mapping[OccurrenceId, int] | None = None) -> PlanResult[BodyT]:
@@ -296,7 +288,7 @@ class _Planner[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
             result = resolver.solve(self, options, self.request.certificate_scope)
         else:
             work = WorkBudget(options.work_limit)
-            result = self.attempt(self.document, options, self.request.certificate_scope, work, cache=self.cache)
+            result = self.attempt(self.document, options, self.request.certificate_scope, work)
         # Contextual output was resolved for this view; its pages cannot be presented without replanning.
         if self.contextual or (options.automatic and result.certificate is CertificateScope.VIEW):
             return replace(result, _select_page=self.plan)
@@ -310,7 +302,6 @@ class _Planner[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         work: WorkBudget,
         *,
         phase: int | None = None,
-        cache: PartitionHintCache | None = None,
     ) -> PlanResult[BodyT]:
         """Certify the page family, or only the demanded view if no family fits.
 
@@ -322,13 +313,13 @@ class _Planner[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         )
         try:
             with work.allowance(phase) if phase is not None else nullcontext():
-                return _plan_once(document, request, self.rules, options, cache, work=work)
+                return _plan_once(document, request, self.rules, options, work=work)
         except CompositionInfeasibleError as error:
             if scope is CertificateScope.VIEW or error.diagnostics.unavoidable_overflow:
                 raise
         request = replace(request, certificate_scope=CertificateScope.VIEW, inspect_layout=True)
         with work.allowance(phase) if phase is not None else nullcontext():
-            return _plan_once(document, request, self.rules, options, None, work=work)
+            return _plan_once(document, request, self.rules, options, work=work)
 
 
 def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, PreparationT](
@@ -336,7 +327,6 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
     request: PlanRequest[BodyT, RenderTargetT, AdapterT],
     rules: TargetRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT],
     options: CompositionOptions,
-    cache: PartitionHintCache | None,
     *,
     work: WorkBudget,
 ) -> PlanResult[BodyT]:
@@ -349,20 +339,6 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
             "composition does not support document assets or mounted pagination inputs; use composition.pages",
         )
         raise CompositionRejectedError((violation,))
-    document_fingerprint = ""
-    cache_key = ""
-    hint_found = False
-
-    def lookup_partitions() -> Mapping[OccurrenceId, tuple[int, ...]] | None:
-        nonlocal document_fingerprint, cache_key, hint_found
-        assert cache is not None
-        document_fingerprint, cache_key = planning_fingerprints(
-            document, replace(options, pages={}), consume=context.work.consume, cache=request.fingerprints
-        )
-        hint = cache.partition_hint(cache_key)
-        hint_found = hint is not None
-        return hint
-
     try:
         graph = semantic_graph(Group(document.children, key=document.key or "@document"), consume=context.work.consume)
     except LayoutSearchExhaustedError as error:
@@ -406,7 +382,6 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
                 selections=selections,
                 policies=options.policies,
                 partitions=options.partitions,
-                partition_hint=lookup_partitions if cache is not None else None,
                 excluded=options.excluded,
             )
         except CompositionSearchExhaustedError as error:
@@ -420,7 +395,6 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
             options = replace(options, pages=dict(result.allocation.pages[0].coordinates))
             result = replace(result, diagnostics=replace(result.diagnostics, optimal=False))
         metrics = PlanMetrics(
-            partition_hint=hint_found,
             work_used=result.diagnostics.work_used,
             generated_states=result.diagnostics.generated_states,
             target_evaluations=result.diagnostics.target_evaluations,
@@ -428,9 +402,7 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         )
         report = PlanReport(search=result.diagnostics, selected_offers=result.allocation.selection)
         allocation = BoundAllocation(result.allocation, controls, request)
-        if allocation.regions and not document_fingerprint:
-            document_fingerprint = stable_fingerprint((document,), cache=request.fingerprints)
-        presented = RetainedComposition.prepare(
+        return RetainedComposition.prepare(
             document,
             request,
             options,
@@ -438,13 +410,8 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
             report,
             metrics,
             graph,
-            document_fingerprint if allocation.regions else "",
+            stable_fingerprint((document,), cache=request.fingerprints) if allocation.regions else "",
         ).present(options=options)
-        if cache is not None and allocation.regions:
-            cache.remember_partitions(
-                cache_key, {key: region.cuts for key, region in result.allocation.regions.items()}
-            )
-        return presented
     candidate = select_composition(
         SemanticOccurrence(OccurrenceId(("root",)), graph, root), rules, context, selections=selections
     )

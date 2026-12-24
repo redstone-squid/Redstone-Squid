@@ -6,9 +6,8 @@ partition tasks. The coordinator decides when to certify or enqueue them.
 """
 
 from bisect import bisect_right
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, replace
-from functools import cached_property
 from itertools import count, pairwise
 from math import ceil
 
@@ -31,9 +30,6 @@ from squid_ui.planning.composition import (
 from squid_ui.planning.fragments import FragmentTree, fragment_tree
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost, ResourceIdentity
 from squid_ui.target_types import Axis
-
-type PartitionHint = Mapping[OccurrenceId, tuple[int, ...]]
-type PartitionHintSource = PartitionHint | Callable[[], PartitionHint | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,7 +66,6 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
         selections: Mapping[OccurrenceId, str],
         policies: Mapping[OccurrenceId, RegionPolicy],
         fixed_cuts: Mapping[OccurrenceId, tuple[int, ...]],
-        partition_hint: PartitionHintSource | None,
         violations: list[CandidateViolation],
         text_rules: TextFlowRules[RenderTargetT, PayloadT] | None,
     ) -> None:
@@ -79,16 +74,11 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
         self.selected = selections
         self.policy = policies
         self.fixed_cuts = fixed_cuts
-        self._hint = partition_hint
         self.violations = violations
         self.text_rules = text_rules
         self.seen_regions: set[OccurrenceId] = set()
         self.seen_partitions: set[tuple[int, tuple[tuple[int, ...], ...], bool]] = set()
         self.assignment_ids = count()
-
-    @cached_property
-    def partition_hint(self) -> PartitionHint | None:
-        return self._hint() if callable(self._hint) else self._hint
 
     def mark_seen(self, task: PartitionTask[RenderTargetT, PayloadT]) -> bool:
         """Reserve a partition state once, including deferred expansion tasks."""
@@ -202,7 +192,7 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
         contract = node.candidate.offer.region
         assert contract is not None
         self.context.work.consume(len(node.legal_ends))
-        # A hint or a refinement can carry discretionary cuts. Only pack
+        # A refinement can carry discretionary cuts. Only pack
         # from the original mandatory boundaries, one group at a time.
         required = set(task.cuts[0][:-1])
         if required and not required.issubset(contract.required_ends):
@@ -353,24 +343,6 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
         task = PartitionTask(next(self.assignment_ids), candidate, choices, regions, cuts, probe=True, repair=repair)
         if repeated := self._repeated_text(task):
             task = replace(task, repeated_text=repeated)
-        if regions and (hint := self.partition_hint):
-            hinted: list[tuple[int, ...]] = []
-            for node, required in zip(regions, cuts, strict=True):
-                identity = node.candidate.offer.occurrence.identity
-                ends = hint.get(identity, required)
-                self.context.work.consume(1 + len(ends) + len(node.legal_ends) + len(required))
-                legal = set(node.legal_ends) | {len(node.units)}
-                if (
-                    ends != tuple(sorted(set(ends)))
-                    or not ends
-                    or ends[-1] != len(node.units)
-                    or not set(ends) <= legal
-                    or not set(required) <= set(ends)
-                    or (identity in self.fixed_cuts and ends != required)
-                ):
-                    ends = required
-                hinted.append(ends)
-            yield replace(task, cuts=tuple(hinted), repair=False)
         yield task
         # With no page weights to guide refinement, try splitting one region
         # at a time in case two pagers' controls cannot coexist.

@@ -8,7 +8,6 @@ from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.discord import components_v2_target
 from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
-from squid_ui.planning.caches import PartitionHintCache
 from squid_ui.planning.pagination.navigation import default_nav
 from squid_ui.planning.target import AdapterProfile
 from squid_ui.presentation_state import PresentationState
@@ -33,7 +32,7 @@ def main() -> None:
         ("competing-limits", region("r", 12), {}),
         ("long-text", ui.paginated(ui.paragraph("word " * 1500, key="text"), key="r", title="Text"), {}),
     )
-    print("scenario,cold_ms,hinted_ms,turn_ms,cold_work,hinted_work,completion")
+    print("scenario,plan_ms,turn_ms,work,completion")
     for name, document, partitions in scenarios:
         effective = (
             replace(target, limits=V2Limits(total_components=8, total_text=800))
@@ -41,29 +40,24 @@ def main() -> None:
             else target
         )
         options = CompositionOptions(automatic=True, partitions=partitions, work_limit=200_000)
-        cache = PartitionHintCache()
-        start = perf_counter()
-        cold = plan(document, target=effective, composition=options, cache=cache, nav=default_nav)
-        cold_ms = (perf_counter() - start) * 1000
         session = PresentationState()
+        plan(document, target=effective, composition=options, nav=default_nav)
         start = perf_counter()
-        warm = plan(document, target=effective, composition=options, cache=cache, session=session, nav=default_nav)
-        warm_ms = (perf_counter() - start) * 1000
-        session.apply_updates(warm.session_updates)
-        assert warm.certificate is ui.planning.CertificateScope.FAMILY
+        result = plan(document, target=effective, composition=options, session=session, nav=default_nav)
+        plan_ms = (perf_counter() - start) * 1000
+        session.apply_updates(result.session_updates)
+        assert result.certificate is ui.planning.CertificateScope.FAMILY
         start = perf_counter()
         for index in range(50):
             options = replace(
                 options,
-                pages={region.identity: index % region.pages for region in warm.report.regions},
+                pages={region.identity: index % region.pages for region in result.report.regions},
             )
-            turn = plan(document, target=effective, composition=options, cache=cache, session=session, nav=default_nav)
+            turn = plan(document, target=effective, composition=options, session=session, nav=default_nav)
             assert turn.metrics.work_used == turn.metrics.target_evaluations == 0
         turn_ms = (perf_counter() - start) * 1000 / 50
-        assert cold.report.search is not None
-        print(
-            f"{name},{cold_ms:.2f},{warm_ms:.2f},{turn_ms:.2f},{cold.metrics.work_used},{warm.metrics.work_used},{cold.report.search.completion}"
-        )
+        assert result.report.search is not None
+        print(f"{name},{plan_ms:.2f},{turn_ms:.2f},{result.metrics.work_used},{result.report.search.completion}")
 
 
 if __name__ == "__main__":

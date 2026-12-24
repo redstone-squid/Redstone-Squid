@@ -98,16 +98,6 @@ def stable_fingerprint(
     return _digest(values, consume, cache).value.hex()
 
 
-def planning_fingerprints(
-    document: object, options: object, *, consume: Callable[[], None], cache: FingerprintCache | None
-) -> tuple[str, str]:
-    """Fingerprint (document,) and (document, options) with one budgeted document traversal."""
-    consume()  # The enclosing sequence in the partition key.
-    content = _digest(document, consume, cache).value
-    settings = _digest(options, consume, cache).value
-    return digest_parts((b"sequence", content)).hex(), digest_parts((b"sequence", content, settings)).hex()
-
-
 _SCALARS = frozenset((str, int, float, bool, type(None)))
 
 

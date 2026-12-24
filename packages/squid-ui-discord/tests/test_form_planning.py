@@ -11,14 +11,11 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.form_fields import EntityField
-from squid_ui.ext.discord.form_planning import DiscordFormPlan, FieldPlan, TextControl, plan_form
+from squid_ui.ext.discord.form_planning import DiscordFormPlan, plan_form
 from squid_ui.ext.discord.modal import render_form_modal
-from squid_ui.ext.discord.target import DISCORD_V2_DPY27
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import commit_render, interaction_harness
 from squid_ui.interactions.forms import ChoiceField, FormSpec, TextField
-from squid_ui.planning.caches import PartitionHintCache
-from squid_ui.planning.planner import plan
 
 
 async def _submit(_event: ui.SubmitEvent) -> None:
@@ -50,25 +47,6 @@ async def test_declared_form_opens_the_prepared_plan_without_replanning() -> Non
     assert isinstance(label, discord.ui.Label)
     assert isinstance(label.component, discord.ui.TextInput)
     assert label.component.default == "Ada"
-
-
-def test_cached_message_replans_forms_when_defaults_change() -> None:
-    cache: PartitionHintCache = PartitionHintCache()
-    spec = FormSpec("Name", (TextField(key="name", label="Name", default="Ada"),))
-    first = plan(ui.form_trigger("Open", spec, key="open", on_submit=_submit), target=DISCORD_V2_DPY27, cache=cache)
-    second = plan(
-        ui.form_trigger("Open", spec.with_prefill({"name": "Grace"}), key="open", on_submit=_submit),
-        target=DISCORD_V2_DPY27,
-        cache=cache,
-    )
-    prepared_first, prepared_second = first.form_plans["open"], second.form_plans["open"]
-    assert isinstance(prepared_first, DiscordFormPlan)
-    assert isinstance(prepared_second, DiscordFormPlan)
-    field_first, field_second = prepared_first.items[0], prepared_second.items[0]
-    assert isinstance(field_first, FieldPlan) and isinstance(field_second, FieldPlan)
-    assert isinstance(field_first.control, TextControl) and isinstance(field_second.control, TextControl)
-    assert field_first.control.default == "Ada"
-    assert field_second.control.default == "Grace"
 
 
 async def test_dynamic_invalid_form_is_rejected_before_sending_a_modal() -> None:

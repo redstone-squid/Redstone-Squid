@@ -36,7 +36,7 @@ from squid_ui.ext.discord.messages.wiring import AnyMountedView
 from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.forms import FormBinding
-from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
+from squid_ui.planning.caches import ExactPlanCache
 from squid_ui.planning.result import PlanResult
 from squid_ui.profiling import NOOP_OPERATION, GenerationDecision, OperationRecorder
 from squid_ui.runtime.owner import ComponentRuntime, RenderCandidate
@@ -168,18 +168,6 @@ class _Message:
             self.view.stop()
 
 
-class _PlanCaches:
-    """The planner caches one message root keeps between renders.
-
-    `hints` remembers partition choices across documents. `exact` holds the committed
-    plan, so an unchanged document and presentation revision skip planning entirely.
-    """
-
-    def __init__(self) -> None:
-        self.hints = PartitionHintCache(32)
-        self.exact: ExactPlanCache = ExactPlanCache()
-
-
 @dataclass(frozen=True, slots=True)
 class _AdoptedPlan:
     """The application plan whose bindings and presentation updates are in force."""
@@ -214,7 +202,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         self._committed = committed
         self._presented = presented
         self._track = track
-        self.plans = _PlanCaches()
+        self.plan_cache: ExactPlanCache = ExactPlanCache()
         self.status = MessageRootStatus.ACTIVE
         self._adopted: _AdoptedPlan | None = None
         self.messages: list[_Message] = [_Message()]
@@ -412,7 +400,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         self._behind = False
         presentation = self._runtime.presentation
         presentation.apply_updates(planned.session_updates)
-        self.plans.exact.commit(planned.plan, presentation)
+        self.plan_cache.commit(planned.plan, presentation)
         plans = tuple(message.plan for message in planned.messages)
         visible = (
             None
@@ -599,7 +587,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         try:
             self.supersede()
         finally:
-            self.plans.exact.clear()
+            self.plan_cache.clear()
             for message in self.messages:
                 message.close()
                 message.view = None

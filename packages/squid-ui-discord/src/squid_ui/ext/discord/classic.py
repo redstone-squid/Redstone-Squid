@@ -70,7 +70,7 @@ from squid_ui.ext.discord.target import DISCORD_V1_DPY27
 from squid_ui.ext.discord.target_types import ClassicTarget, DiscordPy27Adapter, DiscordPyAdapter
 from squid_ui.pages import PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Color, Palette
-from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
+from squid_ui.planning.caches import ExactPlanCache
 from squid_ui.planning.request import PlanOptions, PlanRequest, StaticPlanOptions
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.result import PlanReport, PlanResult
@@ -151,7 +151,6 @@ def render_message[ProfileT: DiscordPyAdapter = DiscordPy27Adapter](
     wire: Wire | None = None,
     renderer: ClassicRenderer | None = None,
     target: Target[ClassicLimits, scene.ClassicMessage, ClassicTarget, ProfileT] = DISCORD_V1_DPY27,
-    cache: PartitionHintCache | None = None,
     snapshot: ExactPlanCache[scene.ClassicMessage] | None = None,
     profile: OperationRecorder = NOOP_OPERATION,
     **options: Unpack[PlanOptions],
@@ -163,7 +162,6 @@ def render_message[ProfileT: DiscordPyAdapter = DiscordPy27Adapter](
         PlanRequest(target=target, **options),
         drawer=renderer if renderer is not None else ClassicRenderer(limits=target.limits, adapter=adapter),
         wire=wire,
-        cache=cache,
         snapshot=snapshot,
         profile=profile,
     )

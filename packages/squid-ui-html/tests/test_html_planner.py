@@ -30,7 +30,6 @@ from squid_ui.interactions.forms import (
     TimeField,
     ZonedDateTimeField,
 )
-from squid_ui.planning import ExactPlanCache, PartitionHintCache
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.result import PlanResult
 
@@ -231,25 +230,12 @@ def test_html_planner_renders_portable_forms_inline_with_prefill(shared: bool) -
     assert any(attribute.name is html_scene.HtmlAttributeName.CHECKED for attribute in published.attributes)
 
 
-def test_html_plans_assets_and_rebuilds_ephemeral_bindings_on_cache_hits() -> None:
+def test_html_plans_assets() -> None:
     asset = ui.assets.Asset("report", "report.txt", "text/plain", ui.assets.InlineAsset(b"report"))
-    cache = PartitionHintCache()
-    snapshot = ExactPlanCache()
-    first = ui.planning.plan(
-        ui.download(asset, label="Report", key="report"),
-        target=squid_ui.ext.html.target(),
-        cache=cache,
-        snapshot=snapshot,
-    )
-    exact = ui.planning.plan(
-        ui.download(asset, label="Report", key="report"),
-        target=squid_ui.ext.html.target(),
-        cache=cache,
-    )
+    result = ui.planning.plan(ui.download(asset, label="Report", key="report"), target=squid_ui.ext.html.target())
 
-    assert first.scene.assets == (scene.Asset(key="report", name="report.txt", media_type="text/plain"),)
-    assert first.asset("report") == asset
-    assert not exact.metrics.partition_hint
+    assert result.scene.assets == (scene.Asset(key="report", name="report.txt", media_type="text/plain"),)
+    assert result.asset("report") == asset
 
 
 def test_html_character_pages_reconstruct_styled_prose_without_counting_chrome() -> None:
@@ -275,22 +261,3 @@ def test_html_character_pages_reconstruct_styled_prose_without_counting_chrome()
         assert not page.report.events
         fragments.append(text)
     assert "".join(fragments) == "x" * 90
-
-
-def test_html_routed_paging_rebuilds_route_ids_with_a_shared_cache() -> None:
-    cache = PartitionHintCache()
-    for prefix in ("old", "new"):
-        result = ui.planning.plan(
-            ui.stack(ui.paragraph("aaaa"), ui.paragraph("bbbb")).paged(
-                key="region",
-                chars=4,
-                page=ui.RoutedPage(
-                    -1, lambda page, prefix=prefix: f"{prefix}:{page}", lambda prefix=prefix: f"{prefix}:seek"
-                ),
-            ),
-            target=squid_ui.ext.html.target(),
-            cache=cache,
-        )
-        assert result.scene.pagers[0].page == 1
-        assert not result.bindings
-        assert all(item.route.route_id.startswith(prefix) for item in _elements(result) if item.route is not None)

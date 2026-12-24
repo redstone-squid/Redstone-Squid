@@ -289,8 +289,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                         self._plan_request(),
                         max_messages=root.max_messages,
                         retained=self.publication.anchors,
-                        cache=self.publication.plans.hints,
-                        snapshot=self.publication.plans.exact,
+                        snapshot=self.publication.plan_cache,
                     )
                     result, *rest = spread.messages
                     later, anchors = tuple(rest), spread.anchors
@@ -302,8 +301,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                     result = plan_request(
                         self._document_for(tree),
                         self._plan_request(),
-                        cache=self.publication.plans.hints,
-                        snapshot=self.publication.plans.exact,
+                        snapshot=self.publication.plan_cache,
                     )
                     session_updates = result.session_updates
             except (UnsolvableLayoutError, LayoutSearchExhaustedError) as error:
@@ -417,8 +415,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             strict=root.strict,
             nav=lambda state: (),
             session=root.presentation,
-            cache=self.publication.plans.hints,
-            snapshot=self.publication.plans.exact,
+            snapshot=self.publication.plan_cache,
         )
         message = _MessagePlan.from_plan(plan)
         bindings: dict[str, ActionBinding] = {

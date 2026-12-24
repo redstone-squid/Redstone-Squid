@@ -15,7 +15,7 @@ from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.rendering.controls import Wire
 from squid_ui.ext.discord.target_types import DiscordPyAdapter
-from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
+from squid_ui.planning.caches import ExactPlanCache
 from squid_ui.planning.planner import plan_request
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanResult, PlanSeverity
@@ -85,7 +85,6 @@ def plan_and_draw[BodyT: scene.Body, RenderTargetT, ProfileT: DiscordPyAdapter](
     *,
     drawer: MountedRenderer[BodyT],
     wire: Wire | None = None,
-    cache: PartitionHintCache | None = None,
     snapshot: ExactPlanCache[BodyT] | None = None,
     profile: OperationRecorder = NOOP_OPERATION,
 ) -> tuple[MessagePayload, PlanResult[BodyT]]:
@@ -95,7 +94,7 @@ def plan_and_draw[BodyT: scene.Body, RenderTargetT, ProfileT: DiscordPyAdapter](
     cannot: the callbacks, the degradation report, and the session updates a mount stages.
     """
     with profile.span("planner") as planner_span:
-        result = plan_request(rendered, request, cache=cache, snapshot=snapshot)
+        result = plan_request(rendered, request, snapshot=snapshot)
         planner_span.set_attribute("cache_hit", result.metrics.cache_hit)
         planner_span.set_attribute("reuse", result.metrics.reuse.value)
         planner_span.set_attribute("work_used", result.metrics.work_used)

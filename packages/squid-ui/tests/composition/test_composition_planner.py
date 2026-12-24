@@ -13,7 +13,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack.limits import SlackAxis
 from squid_ui.ext.slack.target_types import SlackAdapter
-from squid_ui.planning import CompositionOptions, CompositionRejectedError, ExactPlanCache, PartitionHintCache
+from squid_ui.planning import CompositionOptions, CompositionRejectedError, ExactPlanCache
 from squid_ui.planning.composition import CapacityExceeded, OccurrenceId
 from squid_ui.planning.resources import ResourceCost
 from squid_ui.planning.target import AdapterProfile
@@ -61,14 +61,13 @@ def test_opt_in_does_not_replay_a_cached_callback_or_publish_session_state() -> 
     async def second(event: ui.PressEvent[object]) -> None:
         pytest.fail("planning invoked second handler")
 
-    cache, snapshot = PartitionHintCache(), ExactPlanCache[html_scene.HtmlBody]()
+    snapshot = ExactPlanCache[html_scene.HtmlBody]()
     session = PresentationState()
     for handler in (first, second):
         result = ui.planning.plan(
             ui.actions(ui.action("Open", handler, key="open"), key="actions", overflow="menu"),
             target=squid_ui.ext.html.target(),
             composition=CompositionOptions(),
-            cache=cache,
             snapshot=snapshot,
             session=session,
         )

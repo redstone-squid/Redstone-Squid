@@ -137,13 +137,11 @@ class PlanMetrics:
     cache_hit: bool = False
     reuse: PlanReuse = PlanReuse.MISS
     work_used: int = 0
-    """Shared search operations in this call, including cache fingerprinting; zero on retained turns."""
+    """Shared search operations in this call; zero on retained turns."""
     generated_states: int = 0
     target_evaluations: int = 0
     certified_combinations: int = 0
     context_rounds: int = 0
-    partition_hint: bool = False
-    """A cached partition was offered to search; it still required current certification."""
 
 
 @dataclass(frozen=True, slots=True)

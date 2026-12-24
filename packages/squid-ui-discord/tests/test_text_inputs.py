@@ -10,7 +10,8 @@ from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord.form_planning import FieldPlan, StaticTextPlan, plan_form
 from squid_ui.ext.discord.primitives import Text as PrimitiveText
 from squid_ui.interactions.forms import ChoiceOption, FormSpec, FormText, TextField
-from squid_ui.planning import PartitionHintCache, plan
+from squid_ui.planning import plan
+from squid_ui.planning.identity import stable_fingerprint
 
 
 def test_semantic_and_discord_factories_normalize_text() -> None:
@@ -69,22 +70,17 @@ def test_forms_and_widgets_render_template_inputs_in_the_requested_locale() -> N
 
 
 @pytest.mark.parametrize("direct", [False, True])
-def test_template_normalization_preserves_cache_identity_and_locale(*, direct: bool) -> None:
+def test_template_normalization_preserves_identity_and_locale(*, direct: bool) -> None:
     def document(name: str) -> ui.semantic.Paginated:
         greeting = tr("Hello", key="hello")
         template = t"{greeting}, {name}"
         paragraph = ui.semantic.Paragraph(template) if direct else ui.paragraph(template)
         return ui.paginated(paragraph, key="notices")
 
-    cache = PartitionHintCache()
     french = Localization("fr", ("hello = Bonjour",))
-    first = plan(document("Ann"), target=DISCORD_V2_DPY27, localization=french, cache=cache)
-    same = plan(document("Ann"), target=DISCORD_V2_DPY27, localization=french, cache=cache)
-    changed = plan(document("Bob"), target=DISCORD_V2_DPY27, localization=french, cache=cache)
-    fresh = plan(document("Bob"), target=DISCORD_V2_DPY27, localization=french)
-    assert same.metrics.partition_hint
-    assert same.scene == first.scene
-    assert changed.scene == fresh.scene
+    first = plan(document("Ann"), target=DISCORD_V2_DPY27, localization=french)
+    changed = plan(document("Bob"), target=DISCORD_V2_DPY27, localization=french)
+    assert stable_fingerprint((document("Ann"),)) == stable_fingerprint((document("Ann"),))
     assert changed.scene != first.scene
 
 

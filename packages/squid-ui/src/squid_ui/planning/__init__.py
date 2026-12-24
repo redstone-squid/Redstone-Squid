@@ -17,7 +17,7 @@ families using preferences, fidelity, soft goals, and page turns.
 
 from squid_ui.pages import PagePosition, PagePositionPolicy, resolve_page_position
 from squid_ui.planning.allocation_policy import AllocationGoal, RegionPolicy, SearchCompletion, SearchDiagnostics
-from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
+from squid_ui.planning.caches import ExactPlanCache
 from squid_ui.planning.composition import AtomicContract, CertificateScope, OccurrenceId
 from squid_ui.planning.errors import (
     CompositionInfeasibleError,
@@ -65,7 +65,6 @@ __all__ = [
     "OccurrenceId",
     "PagePosition",
     "PagePositionPolicy",
-    "PartitionHintCache",
     "PlanEvent",
     "PlanMetrics",
     "PlanReport",

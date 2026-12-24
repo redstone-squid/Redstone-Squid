@@ -43,7 +43,7 @@ from squid_ui.planning.errors import (
 )
 from squid_ui.planning.search.offers import AssignmentTask, OfferExplorer, Pending
 from squid_ui.planning.search.page_flow import PageFlow
-from squid_ui.planning.search.partitions import PartitionExplorer, PartitionHintSource, PartitionTask
+from squid_ui.planning.search.partitions import PartitionExplorer, PartitionTask
 from squid_ui.planning.search.text_flow import TextFlow
 
 
@@ -74,7 +74,6 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         selections: Mapping[OccurrenceId, str] | None,
         policies: Mapping[OccurrenceId, RegionPolicy] | None,
         partitions: Mapping[OccurrenceId, tuple[int, ...]] | None,
-        partition_hint: PartitionHintSource | None,
         excluded: tuple[tuple[tuple[OccurrenceId, str], ...], ...],
     ) -> None:
         self.rules = rules
@@ -104,7 +103,6 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             self.selected,
             self.policy,
             partitions or {},
-            partition_hint,
             self.violations,
             rules if isinstance(rules, TextFlowRules) else None,
         )
@@ -372,7 +370,6 @@ def search_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, 
     selections: Mapping[OccurrenceId, str] | None = None,
     policies: Mapping[OccurrenceId, RegionPolicy] | None = None,
     partitions: Mapping[OccurrenceId, tuple[int, ...]] | None = None,
-    partition_hint: PartitionHintSource | None = None,
     excluded: tuple[tuple[tuple[OccurrenceId, str], ...], ...] = (),
 ) -> CompositionSearchResult[OutputT]:
     """Certify a nondominated allocation without publishing bindings or state.
@@ -391,6 +388,5 @@ def search_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, 
         selections=selections,
         policies=policies,
         partitions=partitions,
-        partition_hint=partition_hint,
         excluded=excluded,
     ).run()

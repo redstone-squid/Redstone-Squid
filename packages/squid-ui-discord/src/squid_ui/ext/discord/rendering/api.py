@@ -23,7 +23,7 @@ from squid_ui.ext.discord.rendering.v2 import V2Renderer, Wire
 from squid_ui.ext.discord.target import DISCORD_V2_DPY27
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordPy27Adapter, DiscordPyAdapter
 from squid_ui.palette import DEFAULT_PALETTE, Palette
-from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
+from squid_ui.planning.caches import ExactPlanCache
 from squid_ui.planning.request import PlanOptions, PlanRequest, StaticPlanOptions
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.target import Target
@@ -41,7 +41,6 @@ def render_message[ProfileT: DiscordPyAdapter = DiscordPy27Adapter](
     wire: Wire | None = None,
     renderer: V2Renderer | None = None,
     target: Target[V2Limits, scene.ComponentsV2, ComponentsV2Target, ProfileT] = DISCORD_V2_DPY27,
-    cache: PartitionHintCache | None = None,
     snapshot: ExactPlanCache[scene.ComponentsV2] | None = None,
     profile: OperationRecorder = NOOP_OPERATION,
     **options: Unpack[PlanOptions],
@@ -53,7 +52,6 @@ def render_message[ProfileT: DiscordPyAdapter = DiscordPy27Adapter](
         PlanRequest(target=target, **options),
         drawer=renderer if renderer is not None else V2Renderer(limits=target.limits, adapter=adapter),
         wire=wire,
-        cache=cache,
         snapshot=snapshot,
         profile=profile,
     )
