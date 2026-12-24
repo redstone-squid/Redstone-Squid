@@ -22,6 +22,7 @@ from squid.core.search.domain.query import (
     typed_comparisons,
 )
 from squid.core.search.domain.scope import CATALOGUE_SCOPES, SearchScope
+from squid.core.tags.domain.values import MAX_EXPONENT
 from squid_i18n import Text, md_tr, plain
 
 
@@ -259,9 +260,6 @@ _NUMBER_RANGE = re.compile(r"\s*\.\.\s*|\s+to\s+|(?<=[^\s-])\s*-\s*", re.IGNOREC
 def _written_scalar(value: ScalarValue) -> str:
     return str(value).lower() if isinstance(value, bool) else str(value)
 
-
-_MAX_EXPONENT = 1_000
-"""Larger or smaller magnitudes measure nothing, and PostgreSQL rejects the most extreme ones."""
 
 _GAME_TICK_UNITS = (("gt", Decimal(1)), ("s", Decimal(20)))
 
@@ -543,7 +541,7 @@ def _coerce_decimal(raw: str, field: FieldDefinition) -> Decimal:
     if not value.is_finite():
         msg = tr(t"search-search-numbers-finite = Search numbers must be finite")
         raise ValidationError(msg)
-    if abs(value.adjusted()) > _MAX_EXPONENT:
+    if abs(value.adjusted()) > MAX_EXPONENT:
         raise ValueError(raw)
     if field.numeric_step is not None and value % field.numeric_step != 0:
         field_name = field.name

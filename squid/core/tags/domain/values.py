@@ -7,11 +7,14 @@ from squid.core.tags.domain.models import TagValue, TagValueType
 from squid.core.validation import FieldErrorCode, SimpleIssue
 from squid_i18n import md_tr
 
+MAX_EXPONENT = 1_000
+"""Larger or smaller magnitudes measure nothing, and PostgreSQL rejects the most extreme ones."""
+
 
 def coerce_assignment_value(display_name: str, kind: TagValueType, raw_value: str | None) -> TagValue:
     """Parse a tag value without converting units.
 
-    Numeric values must be finite decimals in the tag's canonical unit. Boolean
+    Numeric values must be finite decimals of ordinary size in the tag's canonical unit. Boolean
     values accept true/false, yes/no, or 1/0 without regard to letter case.
 
     Raises:
@@ -46,13 +49,15 @@ def coerce_assignment_value(display_name: str, kind: TagValueType, raw_value: st
         )
     try:
         numeric = Decimal(value)
-    except InvalidOperation as error:
+    except InvalidOperation:
+        numeric = None
+    if numeric is None or abs(numeric.adjusted()) > MAX_EXPONENT:
         raise ValidationError(
             md_tr(
                 t"tags-expects-number-canonical = {display_name} expects a number in its canonical unit.",
             ),
             issues=(SimpleIssue(field="value", code=FieldErrorCode.WRONG_TYPE),),
-        ) from error
+        )
     if not numeric.is_finite():
         raise ValidationError(
             md_tr(t"tags-expects-finite-number = {display_name} expects a finite number."),
