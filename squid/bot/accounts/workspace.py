@@ -204,7 +204,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         tabs: list[widgets.Tab[ComponentsV2Target, AppRequest]] = [
             widgets.Tab("profile", tr(t"account-workspace-profile = Profile"), profile),
             widgets.Tab(
-                "accounts", tr(t"account-workspace-accounts = Accounts"), self._identity_nodes(self._account, linked)
+                "accounts", tr(t"account-workspace-accounts = Accounts"), partial(self._identity_nodes, linked)
             ),
             widgets.Tab("builds", tr(t"account-workspace-builds = Builds"), builds),
         ]
@@ -282,10 +282,10 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
             emphasis=emphasis,
         )
 
-    def _identity_nodes(
-        self, account: Account, linked: LinkedAccounts
-    ) -> list[ui.LayoutNode[ComponentsV2Target, AppRequest]]:
-        can_refresh = ACCOUNT_IDENTITY_REFRESH in self.grants and bool(account.identities_for(IdentityProvider.JAVA))
+    def _identity_nodes(self, linked: LinkedAccounts) -> list[ui.LayoutNode[ComponentsV2Target, AppRequest]]:
+        can_refresh = ACCOUNT_IDENTITY_REFRESH in self.grants and any(
+            identity.provider is IdentityProvider.JAVA for identity in linked.account.identities
+        )
         controls: list[ui.semantic.Action[Request] | ui.semantic.FormTrigger[Request]] = [self._link_control()]
         if can_refresh:
             controls.append(
