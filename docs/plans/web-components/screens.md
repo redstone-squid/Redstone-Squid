@@ -245,9 +245,9 @@ Settings is a set of short pages under `/settings`; [settings.md](settings.md) o
   - Up to 10 label/URL links. With JS, rows are added and removed in place; without it, the form always ends in one blank row.
   - An avatar picked from the linked identities.
   - "Hide my profile", explaining that credits keep the printed name but stop linking to the account.
-  - A "View public page" link, then name claims and their status; claims are made on P17.
+  - A "View public page" link, current credited names, pending claims and a link to past claims (A5). Claims are made on P17.
 - *States:* a 412 (the profile changed in Discord meanwhile) reloads the current values with a notice.
-- *Data:* `GET /v1/accounts/me`, `PATCH /v1/accounts/me/profile` with the account ETag, `GET /v1/accounts/me/claims` (items 26, 51).
+- *Data:* `GET /v1/accounts/me`, `PATCH /v1/accounts/me/profile` with the account ETag, `GET /v1/accounts/me/credited-names`, `GET /v1/accounts/me/claims` (items 26, 51).
 
 **A3. Connections `/settings/connections`**
 - *Goal:* manage which Discord and Minecraft accounts are this account.
@@ -270,11 +270,10 @@ Settings is a set of short pages under `/settings`; [settings.md](settings.md) o
   - Minecraft grants: Paper server label or "Fabric mod", issued, expiry, revoke.
 - *Data:* `GET/DELETE /v1/cli/auth/devices`, `GET/DELETE /v1/minecraft/auth/grants` (item 57), item 71.
 
-**A5. My builds `/me/builds?tab=submitted|credited`**
-- One page with two tabs, since an approved submission appears in both lists.
-- *Submitted* (default): new builds and proposed edits by this user, any status, with a status filter. Rows show title, new build or "edit of *X*", submitted date, and status; rejected rows show the outcome. Rows open S3. A line above the list links to open drafts (S1).
-- *Credited:* published builds that credit the account, including credits on hidden identities and builds other people submitted, with the user's roles. Rows open P5.
-- *Data:* `GET /v1/submissions?status=`, `GET /v1/accounts/me/builds` (item 6).
+**A5. My requests `/me/requests`**
+- Submissions and Credit claims each open on completed requests. In progress (`view=active`) shows pending work and requests for changes. Both lists are private and paged.
+- Submission rows open S3. Claim rows show which credits were granted. Notifications link to `?tab=claims&claim=<id>`.
+- *Data:* `GET /v1/submissions` and `GET /v1/accounts/me/claims` with `history=true` for completed requests.
 
 **A6. Notifications `/notifications?unread=`**
 - *Goal:* catch up on what happened.
@@ -352,8 +351,8 @@ L1 and L2 share one approval component: enter a code (prefilled from `?code=`), 
 A submission has two addresses: `/drafts/[draftId]` while it can be edited, and `/submissions/[id]` from submission onwards. A submitted draft's URL redirects to the submission, or to the build for an edit that published directly. Finalization progress is a state of the draft page, not a route.
 
 **S1. My builds `/me/builds?page=`**
-- *Goal:* start a submission, resume one, and see every build of yours at any stage. The header's Submit button and the account menu both open it.
-- *Layout:* "Needs your attention", then "Continue", then "Start a new submission" (category cards from the manifest, two columns on wide screens), then "In review", "Not accepted" (the newest rejections), and "Published" (builds you submitted or are credited on, with your roles or "Submitted by you", paged). A footer says that drafts from the CLI, the plugins and Discord build-log posts appear here too, and links to A5 and the plugin section of `/about`. With no drafts, only the cards show.
+- *Goal:* start or resume a submission and find published builds. My requests (A5) holds past decisions.
+- *Layout:* changes requested, drafts needing attention, other drafts, category cards, submissions in review and the published portfolio. Drafts and published builds page independently. Long submission lists link to A5.
 - *Needs:* each draft row shows title or "Untitled door", category, origin, "Edit of *Build*" or "Shared with you", required fields filled (`3 of 9`), issue count, last edited, and expiry within 24 h. Attention rows say what blocks them ("Opening time missing"); most are Discord posts that could not be submitted automatically.
 - *States:* at the draft limit the cards are disabled and a notice says why (item 97). Anonymous visitors get cards that link to sign-in.
 - *Actions:* start (each card is a POST form that creates the draft and redirects), resume, discard (owner only, with a confirm).
@@ -389,13 +388,14 @@ A submission has two addresses: `/drafts/[draftId]` while it can be edited, and 
 
 ## Moderation (permission-gated)
 
-**M1. Review queue `/review?tab=builds|attention|corrections|reports|versions|tags|claims`**
-- *Goal:* every queue waiting on staff, in one place, oldest first.
-- *Layout:* tabs with counts, each shown only to staff who can read that queue. Without `tab`, the page opens the first queue with work. Each tab says in a sentence what it holds, then lists rows that say what the item is, who raised it, and how long it has waited. The tab and page live in the URL.
+**M1. Review queue `/review?tab=builds|cases|attention|issues|corrections|reports|versions|tags|claims`**
+- *Layout:* tabs count pending work in each readable queue. Without `tab`, the first queue with work opens. The tab, view and page live in the URL. [Review history](../review-history.md) describes the read-only views available even when a queue is empty.
 - *Tabs:*
   - **Builds:** title linking to S3, new or edit, category, submitter, opening date, the tally, and whether I voted, with a "Not voted by me" filter (items 39, 77, 98).
+  - **Cases:** conversations waiting on staff, waiting on the author or all conversations.
+  - **Issues:** live catalogue checks and recent issue edits.
   - **Needs attention:** other people's drafts stuck in `needs_attention`, mostly from Discord intake. They open in S2 with staff access.
-  - **Corrections:** matched build or "Unmatched", change count, and when it lapses (item 99). M3 isn't built, so the Review button is disabled and a notice sends staff to the Discord post.
+  - **Corrections:** matched build or "Unmatched", field comparison, expiry or applied revision (item 99). Staff apply pending proposals in Discord.
   - **Reports:** a card per build and kind with what members said; mark fixed, dismiss, or take down with a reason for its maintainers.
   - **Version results:** builds with disputed results, opening P5 to settle them (item 99).
   - **Tags** (X3) and **Claims** (X4) are decided in place.
