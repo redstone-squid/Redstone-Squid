@@ -16,10 +16,11 @@ poll may have removed the reaction on purpose after storing the ballot.
 
 import logging
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Protocol
 
 from squid.core.actors import UserActor
+from squid.core.permissions.errors import DiscordMemberServiceUnavailableError
 from squid.core.voting.application.services import VoteService
 from squid.core.voting.domain import GuildMember, VoteMessage, Voter, VoteRejection, VoteSessionSnapshot, VoteStatus
 
@@ -62,7 +63,11 @@ class ReactingMembers(Protocol):
     """Look up the roles a reacting Discord user holds in a card's guild."""
 
     async def member(self, guild_id: int, discord_user_id: int) -> GuildMember | None:
-        """Return the member or a confirmed absence. Raise when Discord cannot establish membership."""
+        """Return the member, or None when they are confirmed absent.
+
+        Raises:
+            DiscordMemberServiceUnavailableError: If Discord cannot answer now.
+        """
         ...
 
 
@@ -221,20 +226,25 @@ class BallotRecounter:
             if (guild_id, user_id) in examined:
                 continue
             examined.add((guild_id, user_id))
-            actor = UserActor(account_id=voter.account_id, discord_user_id=user_id, guild_id=guild_id)
-            if snapshot.home_guild_id is not None or voter.account_id is None:
-                try:
-                    member = await self._members.member(guild_id, user_id)
-                except Exception:
-                    logging.getLogger(__name__).warning("Could not read a reacting voter's roles", exc_info=True)
-                    retry.append(reaction.card.id)
-                    continue
+            try:
+                member = await self._members.member(guild_id, user_id)
                 if member is None:
                     continue
-                actor = replace(actor, discord_role_ids=member.role_ids, discord_guild_admin=member.manage_server)
-            result = await self._votes._record_observed_reaction(
-                actor, snapshot.id, reaction.option_id, emoji=reaction.emoji, count_revision=count_revision
-            )
+                actor = UserActor(
+                    account_id=voter.account_id,
+                    discord_user_id=user_id,
+                    guild_id=guild_id,
+                    discord_role_ids=member.role_ids,
+                    discord_guild_admin=member.manage_server,
+                )
+                # A build review's voter is also looked up in the guild that weighs it.
+                result = await self._votes._record_observed_reaction(
+                    actor, snapshot.id, reaction.option_id, emoji=reaction.emoji, count_revision=count_revision
+                )
+            except DiscordMemberServiceUnavailableError:
+                logging.getLogger(__name__).warning("Could not read a reacting voter's roles", exc_info=True)
+                retry.append(reaction.card.id)
+                continue
             if result.rejection is VoteRejection.CLOSED:
                 return _Ballot(stored, unresolved=True)
             if result.accepted:

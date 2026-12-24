@@ -4,12 +4,16 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
 from typing import override
 
+import pytest
+
 from squid.core.actors import Actor
+from squid.core.permissions.errors import DiscordMemberServiceUnavailableError
 from squid.core.voting.application import VoteService
 from squid.core.voting.application.recount import BallotRecounter, CardReactions
 from squid.core.voting.domain import (
     CastVoteResult,
     GuildMember,
+    PollScope,
     VoteMessage,
     Voter,
     VoteRejection,
@@ -17,7 +21,7 @@ from squid.core.voting.domain import (
     VoteSessionSnapshot,
     VoteVisibility,
 )
-from tests.support.voting import poll_snapshot
+from tests.support.voting import generic_menu, poll_snapshot
 
 CARD = VoteMessage(100, 200, 10)
 
@@ -82,7 +86,7 @@ class Members:
 
     async def member(self, guild_id: int, discord_user_id: int) -> GuildMember | None:
         if discord_user_id in self.unreadable:
-            raise TimeoutError
+            raise DiscordMemberServiceUnavailableError
         return GuildMember(discord_user_id)
 
 
@@ -120,9 +124,13 @@ async def test_anonymous_reactions_are_removed_after_casting_even_without_an_acc
     assert sorted(cards.removed) == [("1️⃣", 1), ("1️⃣", 99)]
 
 
-async def test_a_voter_whose_roles_cannot_be_read_keeps_their_reactions() -> None:
-    """A server poll is weighed by the reacting member's roles, so an unreadable member stays uncounted."""
-    votes = Votes(_snapshot(anonymous=True))
+_NETWORK_POLL = poll_snapshot(guild_id=None, scope=PollScope.NETWORK, messages=(CARD,), menu=generic_menu(None))
+
+
+@pytest.mark.parametrize("snapshot", [_snapshot(anonymous=True), _NETWORK_POLL])
+async def test_a_voter_whose_roles_cannot_be_read_keeps_their_reactions(snapshot: VoteSessionSnapshot) -> None:
+    """The reacting member's roles decide their vote, so an unreadable member stays uncounted."""
+    votes = Votes(snapshot)
     cards = Cards({100: CardReactions({"1️⃣": [1]}, own=frozenset({"1️⃣", "2️⃣"}))})
 
     assert not (await _recounter(votes, cards, Members(frozenset({1}))).count_cards(1))[0]
