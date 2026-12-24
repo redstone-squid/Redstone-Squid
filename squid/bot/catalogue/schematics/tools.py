@@ -9,6 +9,7 @@ import anyio
 
 import squid_ui as ui
 import squid_ui.ext.discord as sd
+from squid.bot.accounts.identity import ensure_account
 from squid.bot.actors import invocation_context
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import build
@@ -258,9 +259,14 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
         request.client.command_limits.check(request.user.id, cost=4)
         context = invocation_context()
         stored = await self._primary(event, BUILD_SCHEMATIC_VIEW_PRIVATE)
-        service = self._client.open(context).schematics.videos
-        if stored is None or service is None or context.effective.linked_account_id is None:
+        if stored is None:
             return
+        if context.effective.linked_account_id is None:
+            await ensure_account(request)
+            # The bound actor and the account cache still say this user has no account.
+            context = await request.client.actors.acting_context(
+                request, context.session_id, "schematic_video_submission"
+            )
         await self._queue_recipe(request, stored, context, recipe, event)
 
     async def _queue_recipe(
