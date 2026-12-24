@@ -1,8 +1,9 @@
 """Own reusable trees, render snapshots, invalidation causes, and their component-path index.
 
 The component runtime owns one cache for its lifetime. Expansion borrows its mutable
-collections for one synchronous render; lifecycle reconciliation prunes them only after
-delivery. Pruning must retain invalidations raised by mount and unmount hooks.
+collections for one synchronous render, after which snapshots of placements outside the
+rendered tree are pruned. Delivery then reindexes the placements, retaining invalidations
+raised by mount and unmount hooks.
 """
 
 from collections.abc import Iterable, Mapping
@@ -43,11 +44,15 @@ class RenderCache[RenderTargetT: RenderTarget]:
         return self._committed
 
     def adopt(self, tree: ComponentTree[RenderTargetT], *, topology_changed: bool) -> None:
-        """Prune speculative snapshots to the delivered topology, preserving hook invalidations."""
+        """Index the delivered placements, preserving hook invalidations."""
         self._committed = tree
         self._uncommitted = False
         if topology_changed:
-            self._retain(tree.components)
+            self._paths = {}
+            for path, component in tree.components.items():
+                self._paths.setdefault(component, set()).add(path)
+            # Hooks can invalidate a shared instance while the old placement index is still active.
+            self.invalidate(tuple(self._dirty), force_all=False, check_dependencies=True)
 
     def remember(self, tree: ComponentTree[RenderTargetT], revision: int) -> None:
         """Offer a complete tree for reuse until the runtime revision moves past ``revision``."""
@@ -87,6 +92,7 @@ class RenderCache[RenderTargetT: RenderTarget]:
         ``prefer_committed``, an equal render returns the committed tree so callers can
         recognize that nothing changed.
         """
+        self._prune(tree)
         if tree.suspended:
             self._latest = None
             return tree
@@ -247,26 +253,34 @@ class RenderCache[RenderTargetT: RenderTarget]:
         self._force_all = False
         self._dirty_paths.clear()
 
-    def _retain(self, components: Mapping[str, AnyComponent]) -> None:
-        """Reconcile a complete delivered topology after lifecycle hooks have run.
+    def _prune(self, tree: ComponentTree[RenderTargetT]) -> None:
+        """Drop snapshots left by placements that this render abandoned.
 
-        Dirty causes deliberately survive: hooks can change state after the candidate
-        was rendered, and the next render must observe those writes.
+        A child rendered before its sibling failed or suspended is absent from the tree,
+        so nothing subscribes to what it read. A later render must not reuse it. The
+        committed tree stays subscribed, so placements a suspended render never reached
+        remain reusable unless a speculative render gave them other reads.
         """
-        self._paths = {}
-        for path, component in components.items():
-            self._paths.setdefault(component, set()).add(path)
+        components = tree.components
+        if not tree.suspended and len(self._renders) == len(self._subtrees) == len(components):
+            return
+        committed: Mapping[str, AnyComponent] = {}
+        subscribed: set[DependencyAddress] = set()
+        if tree.suspended and self._committed is not None:
+            committed = self._committed.components
+            subscribed.update(self._committed.observations)
         self._renders = {
             (component, path): snapshot
             for (component, path), snapshot in self._renders.items()
             if components.get(path) is component
+            or (committed.get(path) is component and subscribed.issuperset(snapshot.addresses))
         }
         self._subtrees = {
-            path: snapshot for path, snapshot in self._subtrees.items() if components.get(path) is snapshot.component
+            path: subtree
+            for path, subtree in self._subtrees.items()
+            if components.get(path) is subtree.component
+            or (committed.get(path) is subtree.component and subscribed.issuperset(subtree.observations))
         }
-
-        # Hooks can invalidate a shared instance while the old placement index is still active.
-        self.invalidate(tuple(self._dirty), force_all=False, check_dependencies=True)
 
     def clear(self) -> None:
         """Release every tree, snapshot, and path when the component runtime finishes."""
