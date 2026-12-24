@@ -28,10 +28,13 @@ from squid.bot.voting.actors import describe_rejection, find_ballot, resolve_act
 from squid.bot.voting.members import ReactingMembers
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import UserActor
+from squid.core.i18n import tr
 from squid.core.locks import KeyedLock
+from squid.core.permissions.errors import DiscordMemberServiceUnavailableError
 from squid.core.voting.application.recount import BallotRecounter
 from squid.core.voting.domain import CastVoteResult, Voter, VoteRejection, VoteSessionSnapshot
 from squid.runtime import JobHandle
+from squid_i18n import Text
 from squid_ui.content.text import localization_scope
 from squid_ui.ext.discord.delivery import send_to
 
@@ -149,7 +152,18 @@ class VoteReactionHandler:
             and previous.emoji is not None
         ):
             await self._remove_reaction(message, previous.emoji, member)
-        result, changed = await self._set_reaction_selection(snapshot, actor, emoji, selected=True)
+        try:
+            result, changed = await self._set_reaction_selection(snapshot, actor, emoji, selected=True)
+        except DiscordMemberServiceUnavailableError:
+            if recovering:
+                raise
+            # The ballot was not stored, and a leftover reaction would show who tried to vote.
+            await self._remove_reaction(message, payload.emoji, member)
+            await self._explain(
+                message,
+                tr(t"vote-roles-unavailable = Your vote was not counted because Discord did not answer. Try again."),
+            )
+            return
         if result.rejection is VoteRejection.CLOSED:
             return
         if result.rejection is not None:
@@ -286,10 +300,13 @@ class VoteReactionHandler:
 
     async def _report_rejection(self, message: discord.Message, rejection: VoteRejection) -> None:
         """Tell a voter why their ballot was refused, in their server's language."""
-        if rejection in _QUIET_REJECTIONS:
-            return
+        if rejection not in _QUIET_REJECTIONS:
+            await self._explain(message, describe_rejection(rejection))
+
+    async def _explain(self, message: discord.Message, text: Text) -> None:
+        """Answer a vote below its card, in the server's language."""
         locale = await resolve_locale(message, self.bot)
         with localization_scope(localization_for(locale)):
-            payload = render_payload([text_node(describe_rejection(rejection))])
+            payload = render_payload([text_node(text)])
         with contextlib.suppress(discord.Forbidden, discord.NotFound):
             await send_to(message.channel)(payload)
