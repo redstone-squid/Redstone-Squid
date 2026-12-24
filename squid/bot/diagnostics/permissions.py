@@ -9,7 +9,7 @@ import discord
 import squid_ui as ui
 from squid.core.settings.domain.guild import CHANNEL_FIELDS, GuildSettings
 from squid.core.starboard.models import StarboardConfig
-from squid_i18n import Text, tr
+from squid_i18n import Text, mention, tr
 from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -80,12 +80,13 @@ class GuildPermissionDiagnostics(ui.Component[ComponentsV2Target, Request]):
         if voting:
             required.append("add_reactions")
         missing = Text.join(", ", (PERMISSION_LABELS[name] for name in required if not getattr(permissions, name)))
+        place = mention(channel_id, kind="channel")
         if missing:
-            detail = tr(t"permission-channel-missing = Channel {channel_id}: missing {missing}.")
+            detail = tr(t"permission-channel-missing = {place}: missing {missing}.")
         elif isinstance(channel, discord.Thread) and (channel.archived or channel.locked):
-            detail = tr(t"permission-thread-closed = Channel {channel_id}: the thread is archived or locked.")
+            detail = tr(t"permission-thread-closed = {place}: the thread is archived or locked.")
         else:
-            detail = tr(t"permission-channel-ready = Channel {channel_id}: required posting permissions are present.")
+            detail = tr(t"permission-channel-ready = {place}: required posting permissions are present.")
         return PermissionFinding(title, detail)
 
     def role(self, role_id: int) -> PermissionFinding:

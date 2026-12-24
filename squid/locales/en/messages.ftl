@@ -4171,9 +4171,9 @@ open-settings = Your settings
 
 permission-add-reactions = Add Reactions
 
-permission-channel-missing = Channel { $channel_id }: missing { $missing }.
+permission-channel-missing = { $place }: missing { $missing }.
 
-permission-channel-ready = Channel { $channel_id }: required posting permissions are present.
+permission-channel-ready = { $place }: required posting permissions are present.
 
 permission-channel-unavailable = Access could not be checked. Confirm that the channel still exists and the bot can access it.
 
@@ -4209,7 +4209,7 @@ permission-send-messages = Send Messages (or Send Messages in Threads)
 
 permission-starboard = Starboard: { $name }
 
-permission-thread-closed = Channel { $channel_id }: the thread is archived or locked.
+permission-thread-closed = { $place }: the thread is archived or locked.
 
 permission-view-channel = View Channel
 
