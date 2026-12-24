@@ -78,7 +78,11 @@ class CellAddress:
         # A dormant field may never publish again. Remove expired entries
         # immediately while keeping live subscribers in registration order.
         reference = weakref.ref(subscription, remove)
-        subscribers.setdefault(name, {})[reference] = None
+        registered = subscribers.setdefault(name, {})
+        registered[reference] = None
+        # GC can expire the last other entry between those two lines, detaching the set.
+        if len(registered) == 1 and (current := subscribers.setdefault(name, registered)) is not registered:
+            current[reference] = None
 
         def unsubscribe() -> None:
             subscription.callback = None
