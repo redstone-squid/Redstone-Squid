@@ -44,7 +44,7 @@ from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanti
 from squid.core.tags.models import TagDefinition
 from squid.core.versions.domain import Edition
 from squid.core.vocabulary import PATTERN_GROUPS, RESTRICTION_TYPES
-from squid_i18n import Text, inline_code, md_tr, timestamp_text
+from squid_i18n import NUMBER, Text, inline_code, md_tr, timestamp_text
 from squid_ui.ext.discord import ActionEvent, PressEvent, Request, ResponseSpec, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -352,7 +352,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
                 TAG_PROPOSAL_REJECT in self.grants
                 and ui.action(
                     tr(t"bot-tags-view-drop-unofficial = Remove from builds"),
-                    partial(self._drop_unofficial, item),
+                    lambda _event: self._request_drop(item),
                     key="drop-unofficial",
                     tone=ui.Tone.DANGER,
                 ),
@@ -388,9 +388,26 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         else:
             await event.notice(md_tr(t"bot-tags-view-mapped = Mapped **{name}** to **{tag_name}** on {mapped} builds."))
 
-    async def _drop_unofficial(self, item: UnofficialName, event: PressEvent[RedstoneSquid]) -> None:
-        if not await self.grants.confirm(event, TAG_PROPOSAL_REJECT):
-            return
+    async def _request_drop(self, item: UnofficialName) -> None:
+        name, count = item.name, item.builds
+        self.confirmation.ask(
+            tr(t"bot-tags-view-confirm-drop-title = Remove unmatched name"),
+            md_tr(
+                t"""
+                bot-tags-view-confirm-drop = {{ {NUMBER(count)} ->
+                    [one] Remove **{name}** from {NUMBER(count)} build?
+                   *[other] Remove **{name}** from {NUMBER(count)} builds?
+                }}
+                """
+            ),
+            confirm=tr(t"bot-tags-view-drop-unofficial = Remove from builds"),
+            on_confirm=partial(self._drop_unofficial, item),
+            note=tr(t"bot-tags-view-confirm-drop-note = Each build gets an edit in its history."),
+            requires=(TAG_PROPOSAL_REJECT,),
+            key="drop-unofficial-name",
+        )
+
+    async def _drop_unofficial(self, item: UnofficialName, event: ActionEvent[RedstoneSquid]) -> None:
         result = await (await self.edits.application()).tag_review.drop(item.kind, item.name)
         await self._refresh()
         name, removed, failed = item.name, len(result.mapped), len(result.failed)

@@ -17,3 +17,7 @@ async def test_restriction_opens_with_its_aliases_search_and_staff_actions() -> 
         assert staged.is_visible("tag-alias")
         await staged.press("tags-tabs.review")
         assert staged.has_text("Proposed by Alex")
+        await staged.press("review-tabs.unofficial")
+        await staged.select("unofficial-tags.open", ["restriction:Seemless"])
+        await staged.press("drop-unofficial")
+        assert staged.has_text("Remove **Seemless** from 4 builds?")

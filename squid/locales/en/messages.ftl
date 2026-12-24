@@ -1147,6 +1147,16 @@ bot-tags-view-confirm-action =
        *[archive] Archive **{ $tag_name }**?
     }
 
+bot-tags-view-confirm-drop =
+    { NUMBER($count) ->
+        [one] Remove **{ $name }** from { NUMBER($count) } build?
+       *[other] Remove **{ $name }** from { NUMBER($count) } builds?
+    }
+
+bot-tags-view-confirm-drop-note = Each build gets an edit in its history.
+
+bot-tags-view-confirm-drop-title = Remove unmatched name
+
 bot-tags-view-confirm-mapping = Map { $count } builds to this tag
 
 bot-tags-view-confirm-tag-moderation = Confirm tag moderation
