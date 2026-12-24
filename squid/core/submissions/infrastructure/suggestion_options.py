@@ -41,8 +41,8 @@ class SuggestionFormOptionCatalog(FormOptionCatalog):
     async def options(self, source: str, category: str, *, locale: str | None) -> FormOptionSet:
         """Return a deterministic content revision for one supported option source.
 
-        Raise ValueError for unknown or non-enumerable sources. Forms need a full
-        choice list, which a source that only supports queries cannot provide.
+        Forms need a full choice list, which a source that only supports queries cannot
+        provide, so such a source raises UnknownSuggestionSourceError like an unknown one.
         """
         if source == "compatibility_servers":
             names = {
@@ -65,15 +65,8 @@ class SuggestionFormOptionCatalog(FormOptionCatalog):
                         )
                     )
             return FormOptionSet(source, category, content_revision(servers), tuple(servers))
-        try:
-            definition = self._suggestions.registry.resolve(source)
-        except UnknownSuggestionSourceError as error:
-            msg = f"unknown submission option source: {source}"
-            raise ValueError(msg) from error
-        if definition.kind is not SourceKind.ENUMERABLE:
-            msg = f"unknown submission option source: {source}"
-            raise ValueError(msg)
-
+        if self._suggestions.registry.resolve(source).kind is not SourceKind.ENUMERABLE:
+            raise UnknownSuggestionSourceError(public_context={"source": source})
         result = await self._suggestions.enumerate(source, source_context={"category": category}, locale=locale)
         choices = tuple(
             ChoiceOption.for_release(MinecraftVersion.parse(item.value), rank)

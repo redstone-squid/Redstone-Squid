@@ -7,11 +7,13 @@ import pytest
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, BuildReviewUnitOfWork, BuildStatusEdit, build_target
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.errors import BuildNotPublishedError
 from squid.core.builds.models import Door
 from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionConflictError
-from squid.core.errors import AuthorizationError, InvalidStateError
+from squid.core.errors import AuthorizationError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_APPROVE, BUILD_SUBMISSION_REJECT
+from squid.core.submissions.errors import SubmissionNotPendingError
 
 
 @pytest.mark.parametrize("status", [BuildStatus.APPROVED, BuildStatus.REJECTED])
@@ -37,6 +39,25 @@ async def test_review_captures_status_and_checks_current_permission(status: Buil
         await handler.prepare(uow, command)
 
 
+async def test_only_a_take_down_rejects_a_published_build() -> None:
+    uow = AsyncMock(spec=BuildReviewUnitOfWork)
+    uow.builds = AsyncMock()
+    handler = BuildStatusEdit(AsyncMock(spec=PermissionService))
+    uow.context = ActingContext.direct(UserActor(account_id=1))
+
+    async def reject(previous: BuildStatus, *, take_down: bool) -> None:
+        uow.builds.get_for_update.return_value = Door(id=7, revision=4, submission_status=previous)
+        values = EditValues.of({"submission_status": BuildStatus.REJECTED, "take_down": take_down})
+        await handler.prepare(uow, EditCommand(BUILD_STATUS_EDIT, (Revision(build_target(7), 4),), values))
+
+    await reject(BuildStatus.APPROVED, take_down=True)
+    with pytest.raises(SubmissionNotPendingError):
+        await reject(BuildStatus.APPROVED, take_down=False)
+    for unpublished in (BuildStatus.PENDING, BuildStatus.REJECTED):
+        with pytest.raises(BuildNotPublishedError):
+            await reject(unpublished, take_down=True)
+
+
 async def test_review_rejects_stale_revision_and_already_decided_build() -> None:
     uow = AsyncMock(spec=BuildReviewUnitOfWork)
     uow.builds = AsyncMock()
@@ -46,7 +67,7 @@ async def test_review_rejects_stale_revision_and_already_decided_build() -> None
     values = EditValues.of({"submission_status": BuildStatus.APPROVED})
     with pytest.raises(RevisionConflictError):
         await handler.prepare(uow, EditCommand(BUILD_STATUS_EDIT, (Revision(build_target(7), 3),), values))
-    with pytest.raises(InvalidStateError):
+    with pytest.raises(SubmissionNotPendingError):
         await handler.prepare(uow, EditCommand(BUILD_STATUS_EDIT, (Revision(build_target(7), 4),), values))
 
 

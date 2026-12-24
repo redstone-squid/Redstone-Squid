@@ -433,9 +433,6 @@ class FakeAccountRepository:
     async def review_claims(self, claims: Sequence[AliasClaim]) -> tuple[ClaimReview, ...]:
         raise NotImplementedError("Claim reviews read builds and owners from the database.")
 
-    async def get_claim(self, claim_id: int) -> AliasClaim | None:
-        return self.claims.get(claim_id)
-
     async def pending_claims(self, *, with_claimants: bool = False) -> Sequence[AliasClaim]:
         self.claimants_requested = with_claimants
         return tuple(claim for claim in self.claims.values() if claim.status is ClaimStatus.PENDING)

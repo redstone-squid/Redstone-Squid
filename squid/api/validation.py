@@ -1,10 +1,12 @@
-"""Translate request decoder errors without copying submitted values or exception messages."""
+"""Check request values, and translate decoder errors without copying what was submitted."""
 
 from collections.abc import Sequence
+from datetime import datetime
 
 from litestar.exceptions import ValidationException
 from pydantic import BaseModel, ConfigDict
 from pydantic import ValidationError as PydanticValidationError
+from whenever import Instant
 
 from squid.core.errors import ValidationError
 from squid.core.validation import (
@@ -34,6 +36,14 @@ class ValidationContext(BaseModel):
                 field = _pointer(getattr(source, "value", source), str(key).split("."))
                 fields.append(SimpleIssue(field=field, code=FieldErrorCode.INVALID_VALUE))
         return cls(fields=tuple(fields))
+
+
+def request_instant(value: datetime) -> Instant:
+    """Read an aware request time, refusing one whose UTC equivalent falls outside years 1 to 9999."""
+    try:
+        return Instant(value)
+    except ValueError as error:
+        raise ValidationError(context={"reason": "time_out_of_range"}) from error
 
 
 def _pointer(source: str, path: Sequence[str | int]) -> str:

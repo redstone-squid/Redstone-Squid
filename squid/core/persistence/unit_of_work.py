@@ -9,6 +9,7 @@ from types import TracebackType
 from typing import Generic, Literal, Self, TypeVar
 
 import anyio
+from advanced_alchemy.exceptions import RepositoryError
 from anyio import CancelScope
 from asyncpg.exceptions import (
     CharacterNotInRepertoireError,
@@ -112,7 +113,9 @@ class SessionUnitOfWork:
         self, exc_type: type[BaseException] | None, exc: BaseException | None, traceback: TracebackType | None
     ) -> None:
         await self._close()
-        cause = exc.orig if isinstance(exc, DBAPIError) else None
+        # Advanced Alchemy repositories wrap the driver's error in one of their own.
+        error = exc.__cause__ if isinstance(exc, RepositoryError) else exc
+        cause = error.orig if isinstance(error, DBAPIError) else None
         while cause is not None:
             # asyncpg raises the last two while encoding a value, before sending it.
             if isinstance(

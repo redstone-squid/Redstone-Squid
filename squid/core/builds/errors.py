@@ -42,6 +42,17 @@ class BuildNotFoundError(NotFoundError):
         self.build_id = build_id
 
 
+class BuildNotPublishedError(ConflictError):
+    """Only a published build can be taken down."""
+
+    default_message = tr(t"builds-errors-not-published = This build is no longer published.")
+    default_title = tr(t"builds-errors-not-published-title = Build not published")
+    default_resource = "build"
+
+    def __init__(self, build_id: int) -> None:
+        super().__init__(public_context={"build_id": build_id})
+
+
 class BuildBusyError(ConflictError):
     """A build is already being edited."""
 

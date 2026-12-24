@@ -238,7 +238,9 @@ class PostgresMinecraftAuthorizationRepository:
     ) -> PlayerAuthorizationChallenge:
         """Approve one still-live challenge, idempotently for the same account."""
         session = self._active_session()
-        record = await session.get(PlayerAuthorizationChallenge, challenge_id, with_for_update=True)
+        record = await session.get(
+            PlayerAuthorizationChallenge, challenge_id, with_for_update=True, populate_existing=True
+        )
         if record is None or record.revoked_at is not None:
             raise InvalidChallengeError
         if record.expires_at <= approved_at:
@@ -267,7 +269,9 @@ class PostgresMinecraftAuthorizationRepository:
     ) -> PlayerGrant:
         """Consume one approval and insert its hash-only grant in the same transaction."""
         session = self._active_session()
-        record = await session.get(PlayerAuthorizationChallenge, challenge_id, with_for_update=True)
+        record = await session.get(
+            PlayerAuthorizationChallenge, challenge_id, with_for_update=True, populate_existing=True
+        )
         if (
             record is None
             or record.revoked_at is not None

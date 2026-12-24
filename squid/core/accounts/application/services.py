@@ -34,7 +34,6 @@ from squid.core.accounts.errors import (
     AccountAlreadyLinkedError,
     AccountNotFoundError,
     AliasAlreadyClaimedError,
-    ClaimNotFoundError,
     InvalidMergeCodeError,
     InvalidMergeProofError,
     InvalidVerificationCodeError,
@@ -777,9 +776,6 @@ class AccountService:
         ):
             node = ACCOUNT_CLAIM_APPROVE if status is ClaimStatus.APPROVED else ACCOUNT_CLAIM_REJECT
             await self._permissions.require(actor, node, uow=uow)
-            claim = await uow.accounts.get_claim(claim_id)
-            if claim is None or claim.status is not ClaimStatus.PENDING:
-                raise ClaimNotFoundError(claim_id)
             try:
                 result = await uow.accounts.resolve_claim(
                     claim_id=claim_id,

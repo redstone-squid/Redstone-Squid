@@ -3,8 +3,8 @@
 from typing import Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
-from whenever import Instant
 
+from squid.api.validation import request_instant
 from squid.core.sentinel import UNSET
 from squid.core.versions.domain import Edition, VersionCorrection, VersionEntry
 
@@ -88,7 +88,7 @@ class VersionCorrectionRequest(BaseModel):
             patch=self.patch if "patch" in present and self.patch is not None else UNSET,
             data_version=self.data_version if "data_version" in present else UNSET,
             released_at=(
-                (Instant(self.released_at) if self.released_at is not None else None)
+                (request_instant(self.released_at) if self.released_at is not None else None)
                 if "released_at" in present
                 else UNSET
             ),

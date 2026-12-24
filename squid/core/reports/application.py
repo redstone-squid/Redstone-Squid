@@ -249,12 +249,16 @@ class CatalogueReports:
         The build leaves the catalogue, and its conversation tells its maintainers the reasons and
         `message`. Reports of other kinds close too, since there is nothing left to fix. Undoing
         the take-down from build history returns the build to review.
+
+        Raises:
+            BuildNotPublishedError: The build is not published, such as after another take-down.
         """
         actor = self._actor
         reviewer_id = actor.require_account_id()
         await self.permissions.require(actor, REPORT_RESOLVE)
         status = {
             "submission_status": BuildStatus.REJECTED.value,
+            "take_down": True,
             "reasons": [reason.model_dump(mode="json") for reason in reasons],
             "message": message,
         }

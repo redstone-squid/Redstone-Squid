@@ -7,6 +7,7 @@ from typing import Self
 
 from squid.core.builds.application.queries import PublicBuildMention
 from squid.core.cache import TtlCache
+from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import FIRST_PAGE, PageSelector
 from squid.core.records.application.computation.planning import category_identity
@@ -43,6 +44,7 @@ from squid.core.records.domain.regions.openings import DoorWinningRegion
 from squid.core.tags.domain.models import TagLink
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.domain import Edition
+from squid_i18n import current_localization
 
 # Tag and credit edits change listings without a publication, so a cached answer still expires.
 _LISTING_TTL_SECONDS = 300.0
@@ -132,7 +134,9 @@ class PublicRecordQueryService:
         if filters.query or filters.record_ids:
             page = await load()
         else:
-            key = (selector, sort, filters, page_size, group_by, await self._publication_marker())
+            # Loading renders the names, in the viewer's language and title wording.
+            wording = (current_localization().locale, display_baseline.get())
+            key = (selector, sort, filters, page_size, group_by, wording, await self._publication_marker())
             page = await self._listings.pages.get(key, load)
         holder_ids = tuple(
             dict.fromkeys(build_id for listed in page.items for build_id in listed.result.holder_build_ids)

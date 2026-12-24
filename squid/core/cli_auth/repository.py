@@ -84,7 +84,7 @@ class PostgresCliAuthorizationRepository:
     ) -> CliDeviceEnrollment:
         """Approve a live enrollment idempotently for the same account."""
         session = self._active_session()
-        record = await session.get(CliDeviceEnrollment, enrollment_id, with_for_update=True)
+        record = await session.get(CliDeviceEnrollment, enrollment_id, with_for_update=True, populate_existing=True)
         if record is None or record.revoked_at is not None:
             raise InvalidCliEnrollmentError
         if record.expires_at <= approved_at:
@@ -116,7 +116,7 @@ class PostgresCliAuthorizationRepository:
         The public-key advisory lock also serializes concurrent first enrollments.
         """
         db = self._active_session()
-        record = await db.get(CliDeviceEnrollment, enrollment_id, with_for_update=True)
+        record = await db.get(CliDeviceEnrollment, enrollment_id, with_for_update=True, populate_existing=True)
         if (
             record is None
             or record.revoked_at is not None
@@ -208,7 +208,7 @@ class PostgresCliAuthorizationRepository:
             raise InvalidCliSessionChallengeError
         if challenge.expires_at <= consumed_at:
             raise CliSessionChallengeExpiredError
-        device = await db.get(CliDevice, device_id, with_for_update=True)
+        device = await db.get(CliDevice, device_id, with_for_update=True, populate_existing=True)
         if device is None or device.revoked_at is not None or session.device_id != device.id:
             raise CliDeviceUnavailableError
         challenge.consumed_at = consumed_at

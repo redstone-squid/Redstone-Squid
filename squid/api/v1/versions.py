@@ -3,7 +3,6 @@
 from litestar import Router, delete, get, patch, post
 from litestar.di import Provide
 from litestar.params import FromPath, FromQuery, JSONBody
-from whenever import Instant
 
 from squid.api.contract import ANONYMOUS, DEVICE, SERVICE, WEB_WRITE, contract, transport_only
 from squid.api.dependencies import CurrentCaller, Versions, get_versions
@@ -12,6 +11,7 @@ from squid.api.idempotency import reserve_idempotent_before_request
 from squid.api.pagination import CursorParam, ListResponse, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.security import requires
 from squid.api.v1.schemas.versions import VersionCorrectionRequest, VersionCreateRequest, VersionDetail
+from squid.api.validation import request_instant
 from squid.core.permissions.domain.catalogue import VERSION_ENTRY_CREATE, VERSION_ENTRY_DELETE, VERSION_ENTRY_EDIT
 from squid.core.versions.domain.models import VersionListSort
 
@@ -55,7 +55,7 @@ async def create_version(
         data.version,
         edition=data.edition,
         sort_order=data.sort_order,
-        released_at=Instant(data.released_at) if data.released_at is not None else None,
+        released_at=request_instant(data.released_at) if data.released_at is not None else None,
         breaks_compatibility=data.breaks_compatibility,
     )
     return VersionDetail.from_domain(entry)

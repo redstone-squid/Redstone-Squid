@@ -887,18 +887,6 @@ class PostgresAccountRepository:
             for claim in claims
         )
 
-    async def get_claim(self, claim_id: int) -> AliasClaim | None:
-        """Return one claim by identifier."""
-        session = self._active_session()
-        row = (
-            await session.execute(
-                select(AliasClaim, CreatorAlias.name)
-                .join(CreatorAlias, CreatorAlias.id == AliasClaim.alias_id)
-                .where(AliasClaim.id == claim_id)
-            )
-        ).one_or_none()
-        return None if row is None else _hydrate_claim(row[0], row[1])
-
     async def pending_claims(self, *, with_claimants: bool = False) -> Sequence[AliasClaim]:
         """List pending claims oldest first.
 
