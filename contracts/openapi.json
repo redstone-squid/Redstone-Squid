@@ -56143,27 +56143,6 @@
             "deprecated": false,
             "allowEmptyValue": false,
             "allowReserved": false
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "schema": {
-              "oneOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "maxLength": 255,
-              "minLength": 1,
-              "pattern": "^[\\x21-\\x7e]+$",
-              "description": "Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409."
-            },
-            "description": "Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.",
-            "required": false,
-            "deprecated": false
           }
         ],
         "responses": {
@@ -56286,27 +56265,6 @@
               "format": "uuid"
             },
             "required": true,
-            "deprecated": false
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "schema": {
-              "oneOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "maxLength": 255,
-              "minLength": 1,
-              "pattern": "^[\\x21-\\x7e]+$",
-              "description": "Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409."
-            },
-            "description": "Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.",
-            "required": false,
             "deprecated": false
           }
         ],

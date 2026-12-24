@@ -147,7 +147,6 @@ async def list_proposals(
     opt=_READ,
     status_code=200,
     dependencies={
-        "_reservation": Provide(reserve_idempotent_request),
         "proposals": Provide(recalculation_proposals, sync_to_thread=False),
     },
 )
@@ -161,8 +160,6 @@ async def history(
     cursor: CursorParam = None,
     offset: OffsetParam = None,
     page_size: PageSizeParam = 20,
-    *,
-    _reservation: NamedDependency[SkipValidation[None]],
 ) -> Page[RecalculationProposalResponse]:
     """List recalculation proposals for a source message after checking the caller's access."""
     caller.require_account_id()
@@ -180,7 +177,6 @@ async def history(
     opt=_READ,
     status_code=200,
     dependencies={
-        "_reservation": Provide(reserve_idempotent_request),
         "proposals": Provide(recalculation_proposals, sync_to_thread=False),
     },
 )
@@ -189,8 +185,6 @@ async def get_proposal(
     caller: CurrentCaller,
     proposals: Proposals,
     application: Application,
-    *,
-    _reservation: NamedDependency[SkipValidation[None]],
 ) -> RecalculationProposalResponse:
     """Return a recalculation proposal after checking the caller's access."""
     caller.require_account_id()

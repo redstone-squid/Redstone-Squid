@@ -19892,12 +19892,6 @@ export type SubmissionRevisionListResponse = SubmissionRevisionListResponses[key
 
 export type SubmissionRevisionHistoryData = {
     body?: never;
-    headers?: {
-        /**
-         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
-         */
-        'Idempotency-Key'?: string | null;
-    };
     path: {
         message_id: string;
     };
@@ -19947,12 +19941,6 @@ export type SubmissionRevisionHistoryResponse = SubmissionRevisionHistoryRespons
 
 export type SubmissionRevisionGetData = {
     body?: never;
-    headers?: {
-        /**
-         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
-         */
-        'Idempotency-Key'?: string | null;
-    };
     path: {
         proposal_id: string;
     };
