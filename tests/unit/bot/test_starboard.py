@@ -30,7 +30,7 @@ class RecountGuild:
 
 class RecountService(StarboardService):
     def __init__(self, relevance: Any, recount: Any) -> None:
-        self.is_relevant_emoji = AsyncCallRecorder(callback=relevance)
+        self.relevant_emojis = AsyncCallRecorder(callback=relevance)
         self.recount = AsyncCallRecorder(callback=recount)
 
 
@@ -185,15 +185,15 @@ async def test_recount_reads_relevant_reactions_from_humans_with_their_roles() -
     recounts: list[tuple[int, tuple[tuple[Actor, str], ...]]] = []
     scheduled: list[EntryKey] = []
 
-    async def is_relevant_emoji(guild_id: int, emoji: str) -> bool:
-        return emoji == "⭐"
+    async def relevant_emojis(guild_id: int) -> frozenset[str]:
+        return frozenset({"⭐"})
 
     async def recount(origin: OriginMessage, reactions: tuple[tuple[Actor, str], ...]) -> tuple[EntryKey]:
         recounts.append((origin.id, reactions))
         return ((7, origin.id),)
 
     cog = cast(Any, StarboardCog).__new__(StarboardCog)
-    cog.bot = FakeClient.serving(bot_application(starboards=RecountService(is_relevant_emoji, recount)))
+    cog.bot = FakeClient.serving(bot_application(starboards=RecountService(relevant_emojis, recount)))
     cog._debouncer = ScheduledEntries(scheduled)
 
     with current_acting_context.set(ActingContext.worker("discord.recount")):

@@ -71,8 +71,7 @@ async def test_configuration_children_share_revision_and_undo_checks_current_aut
     await executor(actor=ACTOR).execute(EditCommand(STARBOARD_EDIT, undone.outcome.revisions, values.values()))
     with pytest.raises(RevisionConflictError):
         await executor(actor=ACTOR).execute(saved.receipt.redo(undone.outcome.revisions))
-    assert await service.is_relevant_emoji(10, "✅")
-    assert not await service.is_relevant_emoji(10, "⭐")
+    assert await service.relevant_emojis(10) == {"✅"}
 
 
 async def test_creation_retains_identity_and_revision_and_refuses_name_reuse(
@@ -151,7 +150,7 @@ async def test_used_board_refuses_creation_undo_but_explicit_delete_is_final(
     assert deleted.receipt is not None
     assert deleted.receipt.final
     assert await service(actor=AnonymousActor()).list_for_guild(10) == ()
-    assert not await service(actor=AnonymousActor()).is_relevant_emoji(10, "⭐")
+    assert not await service(actor=AnonymousActor()).relevant_emojis(10)
     ignored = await service(actor=UserActor(discord_user_id=51, guild_id=10)).record_vote(origin, "⭐")
     assert ignored.keys == ()
 

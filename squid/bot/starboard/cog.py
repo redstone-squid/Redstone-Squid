@@ -69,7 +69,7 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     async def on_reaction_add(self, event: ReactionEvent) -> None:
         payload = event.payload
         assert payload.guild_id is not None  # The subscription is guild-only.
-        if not await self.bot.current_application().starboards.is_relevant_emoji(payload.guild_id, event.emoji):
+        if event.emoji not in await self.bot.current_application().starboards.relevant_emojis(payload.guild_id):
             return
         message = await event.message(own=False)
         member = await event.member(humans_only=True)
@@ -91,7 +91,7 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     async def on_reaction_remove(self, event: ReactionEvent) -> None:
         payload = event.payload
         assert payload.guild_id is not None  # The subscription is guild-only.
-        if not await self.bot.current_application().starboards.is_relevant_emoji(payload.guild_id, event.emoji):
+        if event.emoji not in await self.bot.current_application().starboards.relevant_emojis(payload.guild_id):
             return
         self._schedule(await self.bot.current_application().starboards.withdraw_vote(payload.message_id, event.emoji))
 
@@ -134,10 +134,11 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         guild = message.guild
         if guild is None:
             return ()
+        relevant = await self.bot.current_application().starboards.relevant_emojis(guild.id)
         reactions: list[tuple[UserActor, str]] = []
         for reaction in message.reactions:
             emoji = str(reaction.emoji)
-            if not await self.bot.current_application().starboards.is_relevant_emoji(guild.id, emoji):
+            if emoji not in relevant:
                 continue
             async for user in reaction.users(limit=None):
                 if user.bot:

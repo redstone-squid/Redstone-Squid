@@ -164,7 +164,7 @@ async def test_starboard_reaction_records_and_withdraws_a_vote(monkeypatch: pyte
     pending = AsyncCallRecorder()
     monkeypatch.setattr(boards, "record_vote", record)
     monkeypatch.setattr(boards, "withdraw_vote", withdraw)
-    monkeypatch.setattr(boards, "is_relevant_emoji", AsyncCallRecorder(callback=lambda guild_id, emoji: emoji == "⭐"))
+    monkeypatch.setattr(boards, "relevant_emojis", AsyncCallRecorder(callback=lambda guild_id: {"⭐"}))
     async with command_environment(
         starboard_extension, application=bot_application(starboards=boards, posts=posts)
     ) as (

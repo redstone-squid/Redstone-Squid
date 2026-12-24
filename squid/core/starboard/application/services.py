@@ -62,10 +62,11 @@ class StarboardService:
 
         return RoleWeightPolicy(multipliers)
 
-    async def is_relevant_emoji(self, guild_id: int, emoji: str) -> bool:
+    async def relevant_emojis(self, guild_id: int) -> frozenset[str]:
+        """Return the emojis that vote on any enabled board reading from this guild."""
         # Every process observes committed alias changes, including edits whose UI refresh failed.
         async with self._uow_factory() as uow:
-            return emoji in await uow.starboards.relevant_emojis(guild_id)
+            return await uow.starboards.relevant_emojis(guild_id)
 
     async def record_vote(self, origin: OriginMessage, emoji: str) -> StarboardVoteResult:
         """Record accepted votes across matching boards in one transaction.

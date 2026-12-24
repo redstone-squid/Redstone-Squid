@@ -99,11 +99,11 @@ async def test_service_reads_current_emojis_across_edits() -> None:
     committed = CommittedState(repository, clone=_copy_repository)
     service = partial(StarboardService, uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
 
-    assert await service(actor=AnonymousActor()).is_relevant_emoji(10, "⭐")
+    assert await service(actor=AnonymousActor()).relevant_emojis(10) == {"⭐"}
 
     committed.value.config = replace(committed.value.config, emojis=())
 
-    assert not await service(actor=AnonymousActor()).is_relevant_emoji(10, "⭐")
+    assert not await service(actor=AnonymousActor()).relevant_emojis(10)
 
 
 async def test_service_combines_highest_role_and_emoji_multiplier() -> None:
