@@ -80,7 +80,11 @@ class BuildFileEditor:
             msg = "Select published attachments of this build to remove."
             raise ValidationError(msg)
         existing_hashes = set(
-            await session.scalars(select(BuildSchematic.file_sha256).where(BuildSchematic.build_id == build_id))
+            await session.scalars(
+                select(BuildSchematic.file_sha256).where(
+                    BuildSchematic.build_id == build_id, BuildSchematic.id.not_in(selection.remove_schematics)
+                )
+            )
         )
         if any(source.sha256 in existing_hashes for source, _ in rows):
             msg = "The build already has one of the selected schematics."
