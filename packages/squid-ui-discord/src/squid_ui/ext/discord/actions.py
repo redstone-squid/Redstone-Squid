@@ -113,18 +113,21 @@ class ActionResponder:
         assert handler is not None, "only presentable specs reach a modal"
 
         async def submit(interaction: discord.Interaction, values: dict[str, object]) -> None:
-            await self.message_root.dispatch_submit(
-                key,
-                interaction,
-                spec,
-                values,
-                handler,
-                mode=spec.mode,
-                generation=generation,
-                label=label,
-                record=record,
-                unavailable=unavailable,
-            )
+            try:
+                await self.message_root.dispatch_submit(
+                    key,
+                    interaction,
+                    spec,
+                    values,
+                    handler,
+                    mode=spec.mode,
+                    generation=generation,
+                    label=label,
+                    record=record,
+                    unavailable=unavailable,
+                )
+            except Exception as error:
+                await self.message_root._dispatch_failed(interaction, error, f"form:{key}")
 
         current = self.message_root.plan
         prepared = None if current is None else current.form_plans.get(key)

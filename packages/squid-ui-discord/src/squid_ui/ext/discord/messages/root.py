@@ -614,9 +614,13 @@ class MessageRoot[
             await self.dispatch(key, interaction, values, generation=generation)
         except Exception as error:
             # What a view's on_error would have done had the view still been there.
-            async with watch_acknowledgement(interaction):
-                await self.handle_error(interaction, error, "unmatched")
+            await self._dispatch_failed(interaction, error, "unmatched")
         return True
+
+    async def _dispatch_failed(self, interaction: discord.Interaction, error: Exception, source: str) -> None:
+        """Report an error that escaped a dispatch, such as a failed redraw, and answer the press."""
+        async with watch_acknowledgement(interaction):
+            await self.handle_error(interaction, error, source)
 
     async def _dispatch_screen_result(
         self, interaction: discord.Interaction, callback: Callable[[ActionEvent[Request[Any]]], Awaitable[None]]

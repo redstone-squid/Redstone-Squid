@@ -20,7 +20,6 @@ from discord.ui.view import BaseView, ViewStore
 from squid_ui.content.entity import EntityRef, EntityType
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
-from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.ext.discord.emoji import discord_emoji
 from squid_ui.ext.discord.entities import CONVERSATION_TYPES, default_value, entity_ref
 from squid_ui.ext.discord.native_items import OverflowItem
@@ -94,8 +93,7 @@ class _MountedBehaviour(BaseView):
 
     @override
     async def on_error(self, interaction: discord.Interaction, error: Exception, item: discord.ui.Item[Any]) -> None:
-        async with watch_acknowledgement(interaction):
-            await self._root.handle_error(interaction, error, f"item:{type(item).__name__}")
+        await self._root._dispatch_failed(interaction, error, f"item:{type(item).__name__}")
 
 
 class MountedView(_MountedBehaviour, discord.ui.LayoutView):

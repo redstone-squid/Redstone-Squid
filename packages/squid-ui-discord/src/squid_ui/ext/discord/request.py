@@ -561,7 +561,8 @@ class Request(Generic[OwnerT, ClientT]):
 
         A typed Form needs both success and validation callbacks. For a FormSpec,
         supply on_submit to receive raw values, or use the spec's own SubmitEvent
-        handler on a mounted request. Native modals handle their own submissions.
+        handler on a mounted request. Errors from these callbacks reach the installed error
+        policy. Native modals handle their own submissions.
         """
         interaction = self.interaction
         if interaction is None:
@@ -602,16 +603,25 @@ class Request(Generic[OwnerT, ClientT]):
 
                 async def submit(current: discord.Interaction[discord.Client], values: dict[str, object]) -> None:
                     async with watch_acknowledgement(current):
-                        with localization_scope(localization):
-                            if isinstance(form, FormSpec):
-                                await on_submit(current, values)
-                                return
-                            result = await spec.evaluate(values, chrome=None if chrome is default_chrome else chrome)
-                            if result.errors:
-                                assert on_invalid is not None
-                                await on_invalid(current, result)
+                        try:
+                            with localization_scope(localization):
+                                if isinstance(form, FormSpec):
+                                    await on_submit(current, values)
+                                    return
+                                result = await spec.evaluate(
+                                    values, chrome=None if chrome is default_chrome else chrome
+                                )
+                                if result.errors:
+                                    assert on_invalid is not None
+                                    await on_invalid(current, result)
+                                else:
+                                    await on_submit(current, form)
+                        except Exception as error:
+                            if self.root is not None:
+                                await self.root.handle_error(current, error, "form")
                             else:
-                                await on_submit(current, form)
+                                failed = await _resolve_request(current)
+                                await self.runtime.handle_request_error(failed, error, "form")
 
                 modal = build_form_modal(
                     spec,
