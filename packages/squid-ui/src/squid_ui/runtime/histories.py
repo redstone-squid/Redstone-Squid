@@ -183,6 +183,8 @@ class HistoryEntry:
     last_result: HistoryResult | None = None
     undo_transaction_id: TransactionId | None = None
     retention: HistoryLease | None = None
+    superseded: bool = False
+    """Whether a newer action was recorded since this entry's latest reversal began."""
     targets: frozenset[str] = frozenset()
 
 
@@ -416,6 +418,7 @@ class History:
             if inverse is None:
                 entry.state = HistoryEntryState.UNDONE if redo else HistoryEntryState.READY
                 entry.last_result = None
+                self._drop_superseded_redo(entry)
                 self._signal.notify()
             else:
                 attempt = entry.last_result
@@ -497,6 +500,7 @@ class History:
         reversal = entry.reversal
         previous = entry.state
         entry.state = HistoryEntryState.REAPPLYING if redo else HistoryEntryState.REVERSING
+        entry.superseded = False
         self._reversing = True
         # Announcing the reversal advances one revision. A listener can immediately
         # clear the history or supersede the requested entry before we apply it.
@@ -546,6 +550,7 @@ class History:
                 raise
         finally:
             self._reversing = False
+            self._drop_superseded_redo(entry)
             self._signal.notify()
             # Invalidation and eviction may detach a receipt during an asynchronous reversal.
             if entry not in self._undoable and entry not in self._redoable:
@@ -562,6 +567,12 @@ class History:
         if entry not in source:
             return
         source.remove(entry)
+        if entry.superseded and not redo:
+            # The newer action cleared redo, so the undone one must not return to it.
+            self._release_entry(entry)
+            if not self._reversing:
+                self._signal.notify()
+            return
         if entry.reversal is not inverse:
             previous = entry.retention
             entry.reversal = inverse
@@ -569,6 +580,7 @@ class History:
             if previous is not None:
                 previous.release()
         destination.append(entry)
+        self._evict()
         if not self._reversing:
             self._signal.notify()
 
@@ -619,15 +631,33 @@ class History:
     def _push(self, entry: HistoryEntry) -> None:
         if isinstance(entry.reversal, RetainsHistory):
             entry.retention = entry.reversal.retain()
+        for other in (*self._undoable, *self._redoable):
+            other.superseded = True
         self._undoable.append(entry)
-        evicted = self._undoable[: max(0, len(self._undoable) - self.limit)]
-        for candidate in evicted:
-            self._release_entry(candidate)
-        del self._undoable[: len(evicted)]
+        self._evict()
+        # A redo that is still running, or whose outcome is unknown, may have applied its
+        # change. Keep it until that is settled so the change can still be undone.
+        kept: list[HistoryEntry] = []
         for candidate in self._redoable:
-            self._release_entry(candidate)
-        self._redoable.clear()
+            if candidate.state in {HistoryEntryState.REAPPLYING, HistoryEntryState.NEEDS_RECONCILIATION}:
+                kept.append(candidate)
+            else:
+                self._release_entry(candidate)
+        self._redoable[:] = kept
         self._signal.notify()
+
+    def _evict(self) -> None:
+        """Forget the oldest undo entries beyond the limit."""
+        evicted = self._undoable[: max(0, len(self._undoable) - self.limit)]
+        del self._undoable[: len(evicted)]
+        for entry in evicted:
+            self._release_entry(entry)
+
+    def _drop_superseded_redo(self, entry: HistoryEntry) -> None:
+        """Forget a redo that changed nothing after a newer action cleared redo."""
+        if entry.superseded and entry.state is not HistoryEntryState.NEEDS_RECONCILIATION and entry in self._redoable:
+            self._redoable.remove(entry)
+            self._release_entry(entry)
 
     @staticmethod
     def _release_entry(entry: HistoryEntry) -> None:
