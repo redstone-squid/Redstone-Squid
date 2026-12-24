@@ -242,8 +242,8 @@ class TagReview:
         )
         await self._edits.execute(command)
         tag = await self._tags.public_definition(tag_id)
-        assert tag is not None
-        if tag.value_type != TagValueType.NONE:
+        # A repeated request finds no public tag if it was archived in the meantime.
+        if tag is None or tag.value_type != TagValueType.NONE:
             return MappingResult((), ())
         return await self._edit_holders(
             "showcase",
