@@ -247,12 +247,15 @@ class ClaimedRowQueue[ModelT]:
         to make the claims visible. PostgreSQL supplies the timestamp and tokens.
         """
         spec = self._spec
+        # A plain subquery can be run once per queue row when PostgreSQL expects the table to be
+        # nearly empty, and each run claims another `limit` rows. A locking CTE runs only once.
         candidates = (
             select(*spec.key)
             .where(self.ready(), *where)
             .order_by(spec.available_at, *spec.key)
             .limit(limit)
             .with_for_update(skip_locked=True)
+            .cte("candidates")
         )
         values: dict[str, Any] = {
             spec.claimed_at.key: func.now(),
@@ -262,7 +265,7 @@ class ClaimedRowQueue[ModelT]:
         }
         statement = (
             update(spec.model)
-            .where(tuple_(*spec.key).in_(candidates))
+            .where(tuple_(*spec.key).in_(select(candidates)))
             .values(**values)
             .returning(spec.model)
             .execution_options(synchronize_session=False, populate_existing=True)
