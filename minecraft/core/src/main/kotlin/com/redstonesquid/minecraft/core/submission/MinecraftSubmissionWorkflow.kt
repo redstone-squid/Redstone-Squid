@@ -1131,7 +1131,7 @@ public class MinecraftSubmissionWorkflow(
                 "Redstone Squid authorization expired. Use /squid link to start again."
             cause.statusCode == 401 || cause.statusCode == 403 ->
                 "Redstone Squid rejected these credentials. Link the account again or contact the server operator."
-            cause.statusCode == 409 ->
+            cause.statusCode == 409 || cause.statusCode == 412 ->
                 "The synchronized draft changed elsewhere. Run /squid submit to refresh the active draft list."
             cause.statusCode == 429 -> "Redstone Squid is rate limiting requests. Try again shortly."
             else -> "Redstone Squid rejected the request (HTTP ${cause.statusCode})."
