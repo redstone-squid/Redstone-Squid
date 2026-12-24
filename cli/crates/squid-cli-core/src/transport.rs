@@ -601,7 +601,6 @@ fn origin_host(origin: &ApiOrigin) -> Option<&str> {
         .split_once("://")
         .map(|(_scheme, authority)| authority)
         .and_then(|authority| authority.rsplit_once(':').map(|(host, _port)| host))
-        .map(|host| host.trim_matches(['[', ']']))
 }
 
 fn validate_endpoint_path(path: &str) -> Result<(), TransportError> {
