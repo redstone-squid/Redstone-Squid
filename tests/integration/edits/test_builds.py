@@ -498,6 +498,20 @@ async def test_staff_decide_a_proposed_edit_without_waiting_for_its_vote(
             EventKind.CHANGES_REQUESTED,
             EventKind.RESUBMITTED,
         ]
+        # The revised edit waits on staff until it is withdrawn.
+        inbox = Conversations(factory, permissions, actor=staff)
+        assert (await inbox.waiting_on_staff(FIRST_PAGE, 10)).total == 1
+        author = UserActor(account_id=creator.id)
+        withdrawal = SubmissionReviews(
+            ViewerQueries(factory, permissions, actor=author),
+            AsyncMock(),
+            factory,
+            permissions,
+            builds=AsyncMock(),
+            actor=author,
+        )
+        await withdrawal.withdraw(submission_id)
+        assert (await inbox.waiting_on_staff(FIRST_PAGE, 10)).total == 0
         assert await proposer.requested_changes(build.id) is None
         return
     with pytest.raises(SubmissionNotPendingError):

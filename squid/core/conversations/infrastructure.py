@@ -203,33 +203,40 @@ class PostgresConversations:
         )
 
     async def waiting_on_staff(self, selector: PageSelector, page_size: int) -> Page[WaitingCase]:
-        """Cases whose next entry is staff's, longest waiting first."""
+        """Cases whose next entry is staff's, longest waiting first.
+
+        A closed case waits only when a message ended it. A vote, a withdrawal or a newer
+        revision can close one that last changed hands with a resubmission or reopening.
+        """
         session = self._active_session()
-        waits = (
+        latest = (
             select(
                 Conversation.id,
                 Conversation.build_id,
                 Conversation.edit_submission_id,
-                func.max(ConversationEntry.created_at).label("since"),
+                ConversationEntry.kind,
+                ConversationEntry.created_at.label("since"),
             )
             .join(ConversationEntry, ConversationEntry.conversation_id == Conversation.id)
             .where(Conversation.awaiting == Awaiting.STAFF, ConversationEntry.kind != EntryKind.NOTE)
-            .group_by(Conversation.id)
+            .distinct(Conversation.id)
+            .order_by(Conversation.id, ConversationEntry.id.desc())
             .subquery()
         )
         submission = (
             select(
-                waits.c.id,
-                waits.c.since,
+                latest.c.id,
+                latest.c.since,
                 BuildSubmission.id,
                 BuildSubmission.build_id,
-                waits.c.edit_submission_id.is_not(None),
+                latest.c.edit_submission_id.is_not(None),
             )
-            .select_from(waits)
-            .join(BuildSubmission, _submission_of(waits.c.build_id, waits.c.edit_submission_id))
+            .select_from(latest)
+            .join(BuildSubmission, _submission_of(latest.c.build_id, latest.c.edit_submission_id))
+            .where(or_(latest.c.kind == EntryKind.MESSAGE, BuildSubmission.decision.in_(_OPEN)))
         )
         total = await session.scalar(select(func.count()).select_from(submission.subquery()))
-        page = await KeysetOrder("cases_waiting", waits.c.since, waits.c.id, descending=False).page(
+        page = await KeysetOrder("cases_waiting", latest.c.since, latest.c.id, descending=False).page(
             session, submission, selector, page_size=page_size, total=total or 0
         )
         items = tuple(
