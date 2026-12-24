@@ -190,13 +190,6 @@ class StarboardService:
         async with self._uow_factory() as uow:
             return await uow.starboards.entry_state(starboard_id, origin_message_id)
 
-    async def mark_rendered(self, starboard_id: int, origin_message_id: int, score: float) -> None:
-        """Record the score a post now shows, so an unchanged entry is not re-edited."""
-        self._actor.require_worker()
-        async with self._uow_factory() as uow:
-            await uow.starboards.mark_rendered(starboard_id, origin_message_id, score)
-            await uow.commit()
-
     async def referenced_channels(self, guild_id: int) -> frozenset[int]:
         """Return the guild's channels that enabled boards post to or read from.
 

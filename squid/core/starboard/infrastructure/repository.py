@@ -3,7 +3,7 @@
 from collections.abc import Callable, Collection, Mapping, Sequence
 from itertools import batched
 
-from sqlalchemy import Text, case, delete, func, insert, literal, or_, select, union, update
+from sqlalchemy import Text, case, delete, func, insert, literal, or_, select, union
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -131,7 +131,7 @@ class PostgresStarboardRepository:
                 .values(starboard_id=vote.config.id, origin_message_id=origin.id)
                 .on_conflict_do_nothing()
             )
-        return await self._refresh_locked(session, (origin.id,), {vote.config.id for vote in votes}, force=False)
+        return await self._refresh_locked(session, (origin.id,), {vote.config.id for vote in votes})
 
     async def withdraw_vote(self, origin_message_id: int, user_id: int, emoji: str) -> Sequence[EntryKey]:
         session = self._active_session()
@@ -147,7 +147,7 @@ class PostgresStarboardRepository:
                 .returning(StarboardVote.starboard_id)
             )
         )
-        return await self._refresh_locked(session, (origin_message_id,), starboard_ids, force=False)
+        return await self._refresh_locked(session, (origin_message_id,), starboard_ids)
 
     async def recount_votes(
         self, origin: OriginMessage, votes: Sequence[tuple[int, PendingVote]]
@@ -188,7 +188,7 @@ class PostgresStarboardRepository:
             )
             # Boards that lost their last vote still need their scores reset.
             starboard_ids.update(current_boards)
-        return await self._refresh_locked(session, (origin.id,), starboard_ids, force=True)
+        return await self._refresh_locked(session, (origin.id,), starboard_ids)
 
     async def clear_votes(self, origin_message_id: int, emoji: str | None = None) -> Sequence[EntryKey]:
         session = self._active_session()
@@ -197,7 +197,7 @@ class PostgresStarboardRepository:
         if emoji is not None:
             statement = statement.where(StarboardVote.emoji == emoji)
         starboard_ids = set(await session.scalars(statement.returning(StarboardVote.starboard_id)))
-        return await self._refresh_locked(session, (origin_message_id,), starboard_ids, force=False)
+        return await self._refresh_locked(session, (origin_message_id,), starboard_ids)
 
     async def entries_linking_edits(self, origin_message_id: int) -> Sequence[EntryKey]:
         rows = await self._active_session().execute(
@@ -224,18 +224,7 @@ class PostgresStarboardRepository:
             await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(ordered.c.key, 0))))
         await PostgresMessageRepository(self._active_session).mark_deleted(origin_message_ids, Instant.now())
         # The shared message listener may have recorded the deletion first.
-        return await self._refresh_locked(session, origin_message_ids, None, force=True)
-
-    async def mark_rendered(self, starboard_id: int, origin_message_id: int, score: float) -> None:
-        session = self._active_session()
-        await session.execute(
-            update(StarboardEntry)
-            .where(
-                StarboardEntry.starboard_id == starboard_id,
-                StarboardEntry.origin_message_id == origin_message_id,
-            )
-            .values(last_rendered_score=score, updated_at=func.now())
-        )
+        return await self._refresh_locked(session, origin_message_ids, None)
 
     async def entry_state(self, starboard_id: int, origin_message_id: int) -> EntryState | None:
         """Load one entry with its board configuration and origin facts."""
@@ -443,14 +432,11 @@ class PostgresStarboardRepository:
         session: AsyncSession,
         origin_message_ids: Sequence[int],
         starboard_ids: set[int] | None,
-        *,
-        force: bool,
     ) -> Sequence[EntryKey]:
         """Recalculate scores while the caller holds each origin's advisory lock.
 
-        `None` selects all existing entries; an empty set selects none. Return keys
-        whose score differs from the last rendered score, or every selected key
-        when forced. Raw count includes both upvotes and downvotes.
+        `None` selects all existing entries; an empty set selects none. Return
+        every selected key. Raw count includes both upvotes and downvotes.
         """
         if starboard_ids is not None and not starboard_ids:
             return ()
@@ -472,8 +458,7 @@ class PostgresStarboardRepository:
         for entry_row, score, raw_count in await session.execute(statement):
             entry_row.score = round_score(float(score))
             entry_row.raw_count = raw_count
-            if force or entry_row.last_rendered_score != entry_row.score:
-                keys.append((entry_row.starboard_id, entry_row.origin_message_id))
+            keys.append((entry_row.starboard_id, entry_row.origin_message_id))
         return keys
 
     @staticmethod

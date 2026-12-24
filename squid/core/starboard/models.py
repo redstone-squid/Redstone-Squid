@@ -274,7 +274,7 @@ class StarboardVote(Base, kw_only=True):
 
 
 class StarboardEntry(Base, kw_only=True):
-    """Current vote totals and rendering bookkeeping for one source message on one starboard."""
+    """Current vote totals for one source message on one starboard."""
 
     __tablename__ = "starboard_entries"
     __table_args__ = (
@@ -290,9 +290,6 @@ class StarboardEntry(Base, kw_only=True):
     )
     score: Mapped[float] = mapped_column(Float, nullable=False, server_default=text("0.0"), default=0.0)
     raw_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"), default=0)
-    last_rendered_score: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
-    first_posted_at: Mapped[Instant | None] = mapped_column(InstantUTC(), nullable=True, default=None)
-    updated_at: Mapped[Instant | None] = mapped_column(InstantUTC(), nullable=True, default=None)
 
 
 class StarboardRoleMultiplier(Base, kw_only=True):

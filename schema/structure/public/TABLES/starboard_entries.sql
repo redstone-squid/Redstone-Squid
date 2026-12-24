@@ -2,13 +2,10 @@ CREATE TABLE public.starboard_entries (
     starboard_id bigint NOT NULL,
     origin_message_id bigint NOT NULL,
     score double precision DEFAULT 0.0 NOT NULL,
-    raw_count integer DEFAULT 0 NOT NULL,
-    last_rendered_score double precision,
-    first_posted_at timestamp with time zone,
-    updated_at timestamp with time zone
+    raw_count integer DEFAULT 0 NOT NULL
 );
 
-COMMENT ON TABLE public.starboard_entries IS 'Current vote totals and rendering bookkeeping for one source message on one starboard.';
+COMMENT ON TABLE public.starboard_entries IS 'Current vote totals for one source message on one starboard.';
 
 ALTER TABLE ONLY public.starboard_entries
     ADD CONSTRAINT starboard_entries_pkey PRIMARY KEY (starboard_id, origin_message_id);
