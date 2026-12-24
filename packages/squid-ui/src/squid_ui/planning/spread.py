@@ -355,7 +355,7 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
                     case ActivePagers(keys=keys):
                         pagers.update(keys)
                     case RegionLayoutUpdate(state=state):
-                        fingerprints.append(state.fingerprint)
+                        fingerprints.extend(state.fingerprints)
                         allocations.extend(state.allocations)
                     case RetainedCompositionUpdate() | FormsUpdate():
                         pass
@@ -365,7 +365,7 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
             messages.append(replace(message, report=report, session_updates=tuple(kept)))
         shared: list[SessionUpdate] = [ActivePagers(frozenset(pagers))]
         if fingerprints:
-            shared.append(RegionLayoutUpdate(RegionLayoutState("+".join(fingerprints), tuple(allocations))))
+            shared.append(RegionLayoutUpdate(RegionLayoutState(tuple(fingerprints), tuple(allocations))))
         # One session retains one allocation for page turns, and it would match only one
         # of these messages. Retain none, so each message is searched again on a turn.
         # Forms are forgotten too: each message numbers its unkeyed content from zero,

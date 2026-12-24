@@ -335,7 +335,7 @@ def _delivered_cuts(document: Document[Any], request: PlanRequest[Any, Any, Any]
     layout = request.presentation.region_layout
     if layout is None or not any(len(region.page_sizes) > 1 for region in layout.allocations):
         return {}
-    if layout.fingerprint != stable_fingerprint((document,), cache=request.fingerprints):
+    if stable_fingerprint((document,), cache=request.fingerprints) not in layout.fingerprints:
         return {}
     return {region.key: tuple(accumulate(region.page_sizes)) for region in layout.allocations}
 
