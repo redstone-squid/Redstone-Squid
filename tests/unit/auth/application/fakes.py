@@ -99,7 +99,7 @@ class SessionRepository:
         if token_hash == self.token_hash:
             self.token_hash = None
 
-    # Listing and signing out sessions are covered against PostgreSQL.
+    # Listing, signing out and purging sessions are covered against PostgreSQL.
     async def list_active(self, account_id: int, *, now: Instant) -> Sequence[WebSession]:
         raise NotImplementedError
 
@@ -107,6 +107,9 @@ class SessionRepository:
         raise NotImplementedError
 
     async def revoke_others(self, account_id: int, *, now: Instant, keep_session_id: UUID) -> int:
+        raise NotImplementedError
+
+    async def delete_ended(self, cutoff: Instant) -> int:
         raise NotImplementedError
 
 

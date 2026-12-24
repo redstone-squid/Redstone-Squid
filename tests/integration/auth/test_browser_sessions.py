@@ -72,6 +72,8 @@ async def test_owner_lists_and_signs_out_only_their_own_sessions(
     assert [row.id for row in await service(context).list_sessions()] == [current.id]
     await service(context).revoke_session(current.id)
     assert await service(context).list_sessions() == ()
+    async with factory() as uow:
+        assert await uow.web_sessions.delete_ended(clock.now.add(seconds=1)) == 2
 
 
 async def test_last_seen_is_written_at_most_once_a_minute(

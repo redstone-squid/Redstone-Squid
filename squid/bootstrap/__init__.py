@@ -46,7 +46,7 @@ from squid.core.artifacts.infrastructure import create_artifact_store
 from squid.core.auth.application import ApiKeyService
 from squid.core.auth.application.providers import PROVIDER_FACTORIES, OAuthProvider
 from squid.core.auth.application.viewer import ViewerQueries
-from squid.core.auth.application.web import WebSessionService
+from squid.core.auth.application.web import WebSessionService, purge_web_sessions
 from squid.core.auth.impersonation import ImpersonationService
 from squid.core.auth.infrastructure.turnstile import Turnstile
 from squid.core.builds.application import (
@@ -1084,6 +1084,7 @@ def create_worker_runtime(config: RuntimeConfig, db: DatabaseEngine | None = Non
             refresh_search_index=partial(refresh_search_index, services.uow_factory, actor=context.effective),
             purge_idempotency=purge_mutation_outcomes,
             purge_work_activity=partial(purge_work_activity, services.uow_factory, actor=context.effective),
+            purge_web_sessions=partial(purge_web_sessions, services.uow_factory, actor=context.effective),
             submission_drafts=submissions.drafts,
             submission_schematics=submissions.draft_schematics,
             submission_inference=submissions.inference,

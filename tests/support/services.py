@@ -162,5 +162,6 @@ def worker_application(**overrides: object) -> WorkerApplication:
         "refresh_search_index": _unconfigured_job,
         "purge_idempotency": _unconfigured_job,
         "purge_work_activity": _unconfigured_job,
+        "purge_web_sessions": _unconfigured_job,
     }
     return _build(WorkerApplication, defaults, overrides)

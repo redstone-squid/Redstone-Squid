@@ -283,6 +283,7 @@ class WorkerApplication:
     refresh_search_index: Callable[[], Awaitable[tuple[int, int]]]
     purge_idempotency: Callable[[], Awaitable[int]]
     purge_work_activity: Callable[[], Awaitable[int]]
+    purge_web_sessions: Callable[[], Awaitable[int]]
 
 
 @dataclass(frozen=True, slots=True)

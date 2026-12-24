@@ -53,6 +53,10 @@ class WebSessionRepository(Protocol):
         """Revoke every active session of the account except one, returning how many ended."""
         ...
 
+    async def delete_ended(self, cutoff: Instant) -> int:
+        """Delete sessions that expired or were revoked by `cutoff`, returning how many went."""
+        ...
+
 
 class ApiKeyRepository(Protocol):
     """Persistence operations required by :class:`ApiKeyService`."""

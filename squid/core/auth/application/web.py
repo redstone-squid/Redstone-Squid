@@ -19,10 +19,10 @@ import secrets
 from collections.abc import Callable, Mapping
 from uuid import UUID
 
-from whenever import Instant
+from whenever import Instant, TimeDelta
 
 from squid.core.accounts.domain import MERGE_TICKET_TTL_SECONDS
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import ActingContext, Actor, UserActor
 from squid.core.auth.application.ports import WebSessionUnitOfWork
 from squid.core.auth.application.providers import OAuthProvider
 from squid.core.auth.domain.sessions import BrowserSession
@@ -37,6 +37,7 @@ from squid.core.errors import (
 from squid.core.unit_of_work import UnitOfWorkFactory
 
 LAST_SEEN_WRITE_INTERVAL_SECONDS = 60
+ENDED_SESSION_RETENTION = TimeDelta(hours=30 * 24)
 
 
 def hash_web_session_token(pepper: bytes, token: str) -> bytes:
@@ -47,6 +48,15 @@ def hash_web_session_token(pepper: bytes, token: str) -> bytes:
     """
     # codeql[py/weak-sensitive-data-hashing]
     return hmac.digest(pepper, token.encode(), hashlib.sha256)  # 256-bit random session token
+
+
+async def purge_web_sessions(uow_factory: UnitOfWorkFactory[WebSessionUnitOfWork], *, actor: Actor) -> int:
+    """Delete sessions that ended more than `ENDED_SESSION_RETENTION` ago and return how many went."""
+    actor.require_worker()
+    async with uow_factory() as uow:
+        deleted = await uow.web_sessions.delete_ended(Instant.now() - ENDED_SESSION_RETENTION)
+        await uow.commit()
+    return deleted
 
 
 class CallbackFailure(AuthenticationError):

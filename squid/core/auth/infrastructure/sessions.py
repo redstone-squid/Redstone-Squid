@@ -4,7 +4,7 @@ from collections.abc import Callable, Sequence
 from typing import override
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, delete, select, update
+from sqlalchemy import ColumnElement, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
@@ -123,6 +123,15 @@ class PostgresWebSessionRepository(WebSessionRepository):
             .returning(WebSession.id)
         )
         return len(revoked.all())
+
+    @override
+    async def delete_ended(self, cutoff: Instant) -> int:
+        deleted = await self._active_session().scalars(
+            delete(WebSession)
+            .where(or_(WebSession.expires_at <= cutoff, WebSession.revoked_at <= cutoff))
+            .returning(WebSession.id)
+        )
+        return len(deleted.all())
 
     @staticmethod
     def _active(account_id: int, now: Instant) -> tuple[ColumnElement[bool], ...]:

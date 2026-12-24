@@ -271,6 +271,12 @@ class DatabaseWorker:
                     self._expire_submission_drafts,
                 ),
                 WorkerJobSpec(
+                    "web-session-retention",
+                    max(maintenance_interval, 3600),
+                    self._cleanup_web_sessions,
+                    critical=False,
+                ),
+                WorkerJobSpec(
                     "work-activity-retention",
                     max(maintenance_interval, 3600),
                     self._cleanup_work_activity,
@@ -425,6 +431,12 @@ class DatabaseWorker:
             deleted = await self._open(context).purge_work_activity()
         if deleted:
             logger.info("Expired work activity removed", extra={"squid.work_activity.deleted": deleted})
+
+    async def _cleanup_web_sessions(self, context: ActingContext) -> None:
+        with trace_span("squid.worker.web_session_retention", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
+            deleted = await self._open(context).purge_web_sessions()
+        if deleted:
+            logger.info("Ended web sessions removed", extra={"squid.web_sessions.deleted": deleted})
 
     async def _cleanup_error_reports(self, context: ActingContext) -> None:
         with trace_span("squid.worker.error_report_retention", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
