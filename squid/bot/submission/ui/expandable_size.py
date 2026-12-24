@@ -498,7 +498,13 @@ class ExpansionScreen(Screen[None]):
         def updated(values: Mapping[str, object]) -> DoorParameterization:
             kind, maximum = _largest(cast(str | None, values.get("largest")))
             raw_steps = _blank(values.get("steps"))
-            repeating = tuple(int(step) for step in re.split(r"[,\s]+", raw_steps) if step) if raw_steps else None
+            words = [word for word in re.split(r"[,\s]+", raw_steps or "") if word]
+            if not all(word.isdecimal() for word in words):
+                message = Text.resolve(
+                    tr(t"expansion-parameter-steps-invalid = Write steps as whole numbers, such as 1 or 1, 2.")
+                )
+                raise ValueError(message)
+            repeating = tuple(map(int, words)) or None
             new_name = name or _blank(values.get("name")) or ""
             if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", new_name):
                 message = Text.resolve(

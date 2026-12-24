@@ -3215,6 +3215,8 @@ expansion-parameter-steps = Steps
 
 expansion-parameter-steps-help = Repeating steps, such as 1 or 1, 2. Blank if unknown.
 
+expansion-parameter-steps-invalid = Write steps as whole numbers, such as 1 or 1, 2.
+
 expansion-path-opening = opening
 
 expansion-path-parameter = Parameter { $number }
