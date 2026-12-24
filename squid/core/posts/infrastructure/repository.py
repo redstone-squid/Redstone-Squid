@@ -122,19 +122,6 @@ class PostgresPostRepository:
         session = self._active_session()
         await session.execute(statement)
 
-    async def mark_applied(self, resource_kind: ResourceKind, resource_key: str, generation: int) -> None:
-        statement = (
-            update(DiscordPost)
-            .where(
-                DiscordPost.resource_kind == resource_kind,
-                DiscordPost.resource_key == resource_key,
-                DiscordPost.applied_revision < generation,
-            )
-            .values(applied_revision=generation, rendered_at=Instant.now())
-        )
-        session = self._active_session()
-        await session.execute(statement)
-
     async def suppress(self, message_id: int) -> bool:
         """Mark a live post as suppressed, returning True if it changed."""
         statement = (

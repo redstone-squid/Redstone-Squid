@@ -269,9 +269,6 @@ class FakeVoteRepository:
     async def set_role_weight(self, weight: RoleWeight) -> None:
         pass
 
-    async def remove_role_weight(self, guild_id: int, kind: VoteKind, role_id: int) -> None:
-        pass
-
     async def reset_configuration(self, guild_id: int, kind: VoteKind | None = None) -> None:
         pass
 

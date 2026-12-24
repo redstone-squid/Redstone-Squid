@@ -40,10 +40,6 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
         self.bot = bot
         self._renderers = {renderer.resource_kind: renderer for renderer in renderers}
 
-    def handles(self, resource_kind: ResourceKind) -> bool:
-        """Whether a renderer is registered for this kind of resource."""
-        return resource_kind in self._renderers
-
     async def reconcile(self, resource_kind: ResourceKind, resource_key: str, generation: int) -> None:
         """Apply one renderer snapshot using `generation` to skip already-current edits.
 

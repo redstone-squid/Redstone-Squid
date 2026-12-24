@@ -5,12 +5,9 @@ recent report IDs and offer refresh without replacing the report being read.
 """
 
 import dataclasses
-import io
 import re
 from collections.abc import Awaitable, Callable
 from typing import Any, Protocol, override
-
-import discord
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
@@ -377,13 +374,6 @@ class ErrorReportScreen(Screen[int]):
 
     async def _cancel_clear(self, _event: widgets.TransitionEvent[widgets.DecisionState, Request]) -> None:
         self._clear_decision = None
-
-
-def report_attachment(report: ErrorReport) -> discord.File:
-    """Bundle the traceback and the log tail, for reading outside Discord."""
-    asset = report_asset(report)
-    assert isinstance(asset.source, ui.assets.InlineAsset)
-    return discord.File(io.BytesIO(asset.source.data), filename=asset.name)
 
 
 def report_asset(report: ErrorReport) -> ui.assets.Asset:

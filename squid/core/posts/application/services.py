@@ -100,12 +100,6 @@ class PostService:
             await uow.posts.mark_rendered(message_id, applied_revision)
             await uow.commit()
 
-    async def mark_applied(self, resource_kind: ResourceKind, resource_key: str, generation: int) -> None:
-        """Advance all posts for a resource, including suppressed ones, to at least this generation."""
-        async with self._uow_factory() as uow:
-            await uow.posts.mark_applied(resource_kind, resource_key, generation)
-            await uow.commit()
-
     async def suppress(self, message_id: int) -> bool:
         """Record an external deletion, returning True if a live post was suppressed."""
         async with self._uow_factory() as uow:

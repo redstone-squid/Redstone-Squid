@@ -74,8 +74,8 @@ async def test_applied_revision_never_moves_backwards(
         applied_revision=1,
     )
 
-    await posts.mark_applied("build", "42", 9)
-    await posts.mark_applied("build", "42", 4)
+    await posts.mark_rendered(100, 9)
+    await posts.mark_rendered(100, 4)
 
     assert (await posts.list_for_resource("build", "42"))[0].applied_revision == 9
 
@@ -122,8 +122,7 @@ async def test_post_updates_and_deletion_roll_back_together(
     async with factory() as uow:
         repository = uow.posts
         loaded = await repository.list_for_resource("build", "42")
-        await repository.mark_applied("build", "42", 9)
-        await repository.mark_rendered(100, 4)
+        await repository.mark_rendered(100, 9)
         assert loaded[0].applied_revision == 9
         assert await repository.suppress(100)
         assert not loaded[0].is_live

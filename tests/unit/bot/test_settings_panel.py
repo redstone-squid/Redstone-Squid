@@ -132,13 +132,6 @@ class FakeVoteService(VoteService):
     async def set_role_weight(self, weight: RoleWeight) -> None:
         self.role_weights = (*self.role_weights, weight)
 
-    async def remove_role_weight(self, guild_id: int, kind: VoteKind, role_id: int) -> None:
-        self.role_weights = tuple(
-            weight
-            for weight in self.role_weights
-            if (weight.guild_id, weight.kind, weight.role_id) != (guild_id, kind, role_id)
-        )
-
     async def reset_configuration(self, guild_id: int, kind: VoteKind | None = None) -> None:
         del guild_id, kind
         self.role_weights = ()

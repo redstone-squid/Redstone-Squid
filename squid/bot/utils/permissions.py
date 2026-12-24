@@ -2,13 +2,12 @@
 
 requires supplies checks for discord.py commands; enforce performs the same
 check from a command body, component callback, or context-menu handler. Grants carries
-a viewer's permissions into a screen. The home-server check separately limits where
-community features are available.
+a viewer's permissions into a screen.
 """
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from functools import cache, wraps
+from functools import wraps
 from typing import TYPE_CHECKING, Any, Concatenate, Protocol, Self
 
 from discord import app_commands
@@ -183,22 +182,3 @@ def hide_unless[CommandT](**permissions: bool) -> Callable[[CommandT], CommandT]
     it on subcommands.
     """
     return app_commands.default_permissions(**permissions)
-
-
-@cache
-def check_is_home_server():
-    """Require the configured home guild, or any guild if none is configured.
-
-    This limits feature availability and does not check the caller's authority.
-    Combine it with `requires` when both restrictions apply. DMs are rejected.
-    """
-
-    async def predicate(ctx: Context[squid.bot.app.RedstoneSquid]) -> bool:
-        if ctx.guild is None:
-            raise NoPrivateMessage()
-        if ctx.bot.owner_server_id is None or ctx.guild.id == ctx.bot.owner_server_id:
-            return True
-        msg = "This feature is only available in the bot's home server."
-        raise CheckFailure(msg)
-
-    return check(predicate)

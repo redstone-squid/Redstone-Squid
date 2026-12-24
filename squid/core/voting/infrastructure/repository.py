@@ -869,18 +869,6 @@ class PostgresVoteRepository:
             )
         )
 
-    async def remove_role_weight(self, guild_id: int, kind: VoteKind, role_id: int) -> None:
-        await self.lock_configuration(guild_id)
-        await self._touch_configuration(guild_id)
-        session = self._active_session()
-        await session.execute(
-            delete(GuildVoteRoleWeight).where(
-                GuildVoteRoleWeight.guild_id == guild_id,
-                GuildVoteRoleWeight.kind == kind,
-                GuildVoteRoleWeight.role_id == role_id,
-            )
-        )
-
     async def reset_configuration(self, guild_id: int, kind: VoteKind | None = None) -> None:
         await self.lock_configuration(guild_id)
         await self._touch_configuration(guild_id)
