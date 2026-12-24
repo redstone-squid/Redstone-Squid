@@ -58,6 +58,13 @@ type SourceKind = Literal["interaction", "context", "message"]
 type RequestOrigin[ContextT = object] = RequestSource | ActionEvent[ContextT]
 """Anything a request can be resolved from: a native source, or a component event."""
 
+FORM_TIMEOUT = 3600.0
+"""Seconds a form opened by `Request.form` can be submitted for.
+
+Discord never says that a reader dismissed a modal, so without a limit discord.py keeps
+every abandoned form, with its callbacks and request, for the life of the process.
+"""
+
 _MEMO_KEY = "squid_ui.ext.discord.request"
 _MEMO: weakref.WeakKeyDictionary[Any, _RequestMemo] = weakref.WeakKeyDictionary()
 
@@ -562,7 +569,8 @@ class Request(Generic[OwnerT, ClientT]):
         A typed Form needs both success and validation callbacks. For a FormSpec,
         supply on_submit to receive raw values, or use the spec's own SubmitEvent
         handler on a mounted request. Errors from these callbacks reach the installed error
-        policy. Native modals handle their own submissions.
+        policy. Native modals handle their own submissions. An unsubmitted form stops working
+        after an hour.
         """
         interaction = self.interaction
         if interaction is None:
@@ -626,6 +634,7 @@ class Request(Generic[OwnerT, ClientT]):
                 modal = build_form_modal(
                     spec,
                     on_submit=submit,
+                    timeout=FORM_TIMEOUT,
                     localization=localization,
                     limits=config.target.limits.components,
                     strict=config.strict,
