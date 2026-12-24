@@ -319,8 +319,8 @@ class ReplicatedDocument(VersionSource):
         self._owner: weakref.ReferenceType[Replica] | None = None
         self.closed = False
         self._snapshot: ReplicatedSnapshot | None = None
-        self._listeners: set[Callable[[ReplicatedSnapshot], None]] = set()
-        self._update_listeners: set[Callable[[ReplicationUpdate], None]] = set()
+        self._listeners: dict[object, Callable[[ReplicatedSnapshot], None]] = {}
+        self._update_listeners: dict[object, Callable[[ReplicationUpdate], None]] = {}
         self._notifications: deque[Callable[[], None]] = deque()
         self._notifying = False
         self._pending_updates: deque[ReplicationUpdate] = deque(maxlen=_PENDING_UPDATE_LIMIT)
@@ -478,10 +478,11 @@ class ReplicatedDocument(VersionSource):
         The returned function unsubscribes; closing the document also clears the listener.
         """
         self._ensure_open()
-        self._listeners.add(callback)
+        token = object()
+        self._listeners[token] = callback
 
         def unsubscribe() -> None:
-            self._listeners.discard(callback)
+            self._listeners.pop(token, None)
 
         return unsubscribe
 
@@ -493,10 +494,11 @@ class ReplicatedDocument(VersionSource):
         function unsubscribes, and closing the document clears all listeners.
         """
         self._ensure_open()
-        self._update_listeners.add(callback)
+        token = object()
+        self._update_listeners[token] = callback
 
         def unsubscribe() -> None:
-            self._update_listeners.discard(callback)
+            self._update_listeners.pop(token, None)
 
         return unsubscribe
 
@@ -609,13 +611,13 @@ class ReplicatedDocument(VersionSource):
         # finalizer may commit a dependent edit before our own finalizer runs.
         self._outbound_sequence += 1
         self._pending_updates.append(update)
-        self._notifications.extend(partial(callback, update) for callback in self._update_listeners)
+        self._notifications.extend(partial(callback, update) for callback in self._update_listeners.values())
 
     def _notify(self) -> None:
         self._notifications.append(self._publish_version)
         if self._listeners:
             snapshot = self.snapshot()
-            self._notifications.extend(partial(callback, snapshot) for callback in self._listeners)
+            self._notifications.extend(partial(callback, snapshot) for callback in self._listeners.values())
         if self._notifying:
             return
 
