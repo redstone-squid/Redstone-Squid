@@ -5,8 +5,6 @@ from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING, Any, override
 
-import discord
-
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid.bot.access.shared import DENIED, ROLE_GRANTS, AssignmentForm, scope_field, scope_guild, without_fields
@@ -446,6 +444,14 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
         guild = event.context.guild
         guild_id = self._roles.access.guild_id
         assert (guild.id if guild else None) == guild_id
+        client = event.context.client
+        user_ids = [int(ref.id) for ref in recipients if ref.kind is not ui.entity.EntityKind.ROLE]
+        # Check everyone before creating accounts for the people who have none.
+        if guild is not None and None in (await client.members.resolve(guild, user_ids)).values():
+            await event.notice(
+                tr(t"access-recipient-left = A selected member left the server. Update the recipients and try again.")
+            )
+            return
         values: dict[tuple[int | None, int | None], AssignmentValues] = {}
         present = event.values["operation"] == "assign"
         for ref in recipients:
@@ -462,19 +468,7 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
                     return
                 role_id = member_id
             else:
-                if guild is not None:
-                    try:
-                        await guild.fetch_member(member_id)
-                    except discord.NotFound:
-                        await event.notice(
-                            tr(
-                                t"access-recipient-left = A selected member left the server. Update the recipients and try again."
-                            )
-                        )
-                        return
-                account_id = await get_or_create_discord_account_id(
-                    event.context.client.current_application().accounts, member_id
-                )
+                account_id = await get_or_create_discord_account_id(client.current_application().accounts, member_id)
             values[account_id, role_id] = AssignmentValues(
                 role_id=role.id,
                 present=present,
