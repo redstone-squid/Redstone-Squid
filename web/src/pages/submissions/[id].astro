@@ -7,7 +7,8 @@ import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
 import SubmissionEdit from "@/features/submissions/SubmissionEdit.svelte";
 import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
 import SubmissionConversation from "@/features/submissions/SubmissionConversation.svelte";
-import type { SubmissionFailure } from "@/features/submissions/status";
+import { statusLabel, voteResultLabel } from "@/locales/review";
+import { type SubmissionFailure } from "@/features/submissions/status";
 import SubmissionStatus from "@/features/submissions/SubmissionStatus.svelte";
 import SubmissionVote from "@/features/submissions/SubmissionVote.svelte";
 import {
@@ -23,6 +24,8 @@ import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
+import Notice from "@/ui/feedback/Notice.svelte";
+import Link from "@/ui/content/Link.svelte";
 import { load } from "@/server/api";
 import { PostedForm } from "@/server/posted-form";
 import { requireSession, writeHeaders } from "@/server/session";
@@ -49,6 +52,7 @@ const refused = (caught: unknown): string => {
   return errorMessage(error);
 };
 if (Astro.request.method === "POST") {
+  if (reviewSession !== undefined) throw new ApiError(405);
   const writes = writeHeaders(Astro);
   if (!writes) throw new ApiError(403);
   const form = await PostedForm.read(Astro.request);
@@ -125,7 +129,10 @@ const [vote, records] = await Promise.all([
   votePath ? load(voteSessionGet({ client, headers, path: votePath })) : null,
   load(submissionRecordPreview({ client, headers, query, path: { submission_id: row.id } })),
 ]);
-const build = detail.build ?? null;
+const historical = reviewSession !== undefined;
+if (historical && vote?.status === "open")
+  return Astro.redirect(submissionRoute({ id: row.id }).href(), 303);
+const build = historical ? null : (detail.build ?? null);
 const title = build
   ? buildName(build)
   : (row.title ?? m.submissionBuildNumber({ id: row.build_id }));
@@ -140,8 +147,16 @@ const schematic = primary
 ---
 
 <CatalogueLayout {title} noindex>
+  {historical && vote && (
+    <Notice title={m.reviewRound({ id: vote.id, result: voteResultLabel(vote.result) })}>
+      <Link href={submissionRoute({ id: row.id }).href()}>
+        {m.reviewCurrent({ status: statusLabel(row.status) })}
+      </Link>
+    </Notice>
+  )}
   {row.kind === "edit" ? (
     <SubmissionEdit
+      {historical}
       {title}
       {detail}
       {vote}
@@ -169,7 +184,7 @@ const schematic = primary
       <SubmissionConversation {detail} failure={failure.conversation} />
     </BuildDetail>
   ) : (
-    <SubmissionReview {title} {detail} {vote} {failure}>
+    <SubmissionReview {historical} {title} {detail} {vote} {failure}>
       <SubmissionRecords preview={records} />
     </SubmissionReview>
   )}

@@ -25,11 +25,12 @@
    * A refused message keeps that choice.
    */
   type Props = {
+    readOnly?: boolean;
     detail: SubmissionView;
     /** Why the last message was refused, with what was entered so it is not lost. */
     failure?: SubmissionFailure["conversation"];
   };
-  let { detail, failure }: Props = $props();
+  let { detail, failure, readOnly = false }: Props = $props();
   const conversation = $derived(detail.conversation);
   const byId = $derived(new Map(conversation?.entries.map((entry) => [entry.id, entry])));
   const fieldLabels = $derived(new Map(detail.fields?.map((field) => [field.id, field.label])));
@@ -120,56 +121,56 @@
           {/snippet}
         </Timeline>
       {/if}
-      <form method="post">
-        <input type="hidden" name="action" value="converse" />
-        <Layout pattern="stack" gap="md">
-          {#if failure}
-            <Notice tone="danger" role="alert">{failure.message}</Notice>
-          {/if}
-          {#if conversation.notes}
-            <ChoiceGroup
-              name="kind"
-              label={m.conversationKind()}
-              variant="inline"
-              value={failure?.kind ?? "note"}
-              options={[
-                {
-                  value: "note",
-                  label: m.conversationKindNote(),
-                  description: m.conversationKindNoteHint(),
-                },
-                {
-                  value: "message",
-                  label: m.conversationKindMessage(),
-                  description: m.conversationKindMessageHint(),
-                },
-              ]}
+      {#if !readOnly}<form method="post">
+          <input type="hidden" name="action" value="converse" />
+          <Layout pattern="stack" gap="md">
+            {#if failure}
+              <Notice tone="danger" role="alert">{failure.message}</Notice>
+            {/if}
+            {#if conversation.notes}
+              <ChoiceGroup
+                name="kind"
+                label={m.conversationKind()}
+                variant="inline"
+                value={failure?.kind ?? "note"}
+                options={[
+                  {
+                    value: "note",
+                    label: m.conversationKindNote(),
+                    description: m.conversationKindNoteHint(),
+                  },
+                  {
+                    value: "message",
+                    label: m.conversationKindMessage(),
+                    description: m.conversationKindMessageHint(),
+                  },
+                ]}
+              />
+            {:else}
+              <input type="hidden" name="kind" value="message" />
+            {/if}
+            <TextareaField
+              label={m.conversationBody()}
+              name="body"
+              required
+              maxlength={2000}
+              rows={3}
+              value={failure?.text ?? ""}
             />
-          {:else}
-            <input type="hidden" name="kind" value="message" />
-          {/if}
-          <TextareaField
-            label={m.conversationBody()}
-            name="body"
-            required
-            maxlength={2000}
-            rows={3}
-            value={failure?.text ?? ""}
-          />
-          {#if conversation.as_staff}
-            <CheckField
-              name="signed"
-              value="true"
-              checked={failure?.signed}
-              label={m.conversationSign()}
-              hint={m.conversationSignHint()}
-            />
-          {/if}
-          <Layout pattern="cluster" gap="xs">
-            <Button type="submit" variant="primary">{m.conversationSend()}</Button>
+            {#if conversation.as_staff}
+              <CheckField
+                name="signed"
+                value="true"
+                checked={failure?.signed}
+                label={m.conversationSign()}
+                hint={m.conversationSignHint()}
+              />
+            {/if}
+            <Layout pattern="cluster" gap="xs">
+              <Button type="submit" variant="primary">{m.conversationSend()}</Button>
+            </Layout>
           </Layout>
-        </Layout>
-      </form>
+        </form>{/if}
     </Layout>
   </Section>
 {/if}

@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { changeRows, factRows, statusLabel } from "@/features/submissions/status";
+import { statusLabel } from "@/locales/review";
+import { changeRows, factRows } from "@/features/submissions/status";
 
 it("labels every submission outcome", () => {
   expect(

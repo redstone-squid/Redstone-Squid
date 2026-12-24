@@ -17,6 +17,8 @@ export type ReviewTab = (typeof REVIEW_TABS)[number];
 
 export const reviewRoute = defineRoute("/review", {
   tab: oneOf(REVIEW_TABS),
+  view: oneOf(["history", "waiting", "approved", "rejected", "archived"]),
+  item: integer,
   unvoted: oneOf(["1"]),
   page: integer,
   build: integer,

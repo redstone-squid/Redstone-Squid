@@ -4,23 +4,6 @@ import * as m from "@/locales/messages.gen";
 import { recordFactLabel } from "@/locales/vocabulary.gen";
 import type { SubmissionChange } from "@/generated/types.gen";
 
-const STATUSES = {
-  approved: { label: m.creatorClaimApproved, tone: "success" },
-  rejected: { label: m.creatorClaimRejected, tone: "danger" },
-  cancelled: { label: m.submissionCancelled, tone: "info" },
-  stale: { label: m.submissionReviewStale, tone: "warning" },
-  pending: { label: m.creatorClaimPending, tone: "info" },
-  changes_requested: { label: m.submissionChangesRequested, tone: "warning" },
-} as const;
-
-const status = (value: string) =>
-  Object.hasOwn(STATUSES, value) ? STATUSES[value as keyof typeof STATUSES] : STATUSES.pending;
-
-export const statusLabel = (value: string): string => status(value).label();
-
-/** The `Notice` tone for a submission status. */
-export const statusTone = (value: string) => status(value).tone;
-
 const FIELD_LABELS: Record<string, () => string> = {
   title: m.submissionFieldTitle,
   display_name: m.submissionFieldTitle,

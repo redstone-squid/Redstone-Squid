@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { statusLabel, statusTone } from "./status";
+  import { statusLabel, statusTone } from "@/locales/review";
   import { submissionRoute } from "@/navigation/builds";
   import type { SubmissionSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";

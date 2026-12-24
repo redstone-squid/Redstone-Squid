@@ -292,6 +292,8 @@ access-you = you
 
 account-builds-catalogue = Browse in catalogue
 
+account-builds-changes-requested = Changes requested
+
 account-builds-drafts =
     { $drafts ->
         [one] { $drafts } draft
@@ -324,19 +326,9 @@ account-builds-submitted = { $kind } · submitted { $submitted }
 
 account-builds-submitter = Submitted
 
-account-claim-approved = Approved
-
-account-claim-approved-some = Approved { $approved } of { $count } credits
-
 account-claim-help = If your builds are credited to another name you used, submit a claim. Staff review it before adding the credit to your account.
 
-account-claim-line = **{ $name }** · { $status } · filed { $filed }
-
-account-claim-pending = Awaiting review
-
 account-claim-pending-review = Claim #{ $claim_id } for **{ $alias_name }** is awaiting staff approval.
-
-account-claim-rejected = Not approved
 
 account-credits-heading = Credited names
 
@@ -378,9 +370,13 @@ account-merge-preview-action = Enter merge code
 
 account-merge-transfer-preview = Move { $aliases } creator names, { $identities } identities, and { $builds } build credits here? This cannot be undone.
 
+account-my-requests = My requests
+
 account-name-changed = Your Minecraft name changed from **{ $old }** to **{ $new }**.
 
 account-name-unchanged = Your Minecraft name is still **{ $name }**. Nothing changed.
+
+account-pending-claim-line = **{ $name }** · Awaiting review · filed { $filed }
 
 account-profile-empty = Add a display name, pronouns, a bio or links with Edit profile.
 
@@ -2048,6 +2044,8 @@ claims-resolve-forbidden = You are no longer allowed to resolve creator claims.
 claims-review-empty = No creator credit claims are awaiting review.
 
 claims-review-heading = Creator credit claims awaiting review
+
+claims-review-history = Claim history
 
 claims-view-approve = Approve
 
@@ -3970,6 +3968,10 @@ notifications-case-reply-staff = Staff wrote about { $build }.
 notifications-case-reply-submitter = The submitter wrote about { $build }.
 
 notifications-channel-preferences = Open your inbox, follows, and delivery preferences
+
+notifications-claim-approved = Credit claim for { $name } · { $approved } of { $total } approved
+
+notifications-claim-rejected = Credit claim for { $name } was declined.
 
 notifications-confirmed-summary = Approved: { $build }
 

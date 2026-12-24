@@ -1193,27 +1193,46 @@ async function routeRequest(request: Request): Promise<Response> {
       next: null,
     });
   if (url.pathname === "/v1/accounts/me/credited-names") return json([]);
-  if (url.pathname === "/v1/accounts/me/claims")
-    return json({
-      items:
-        url.searchParams.get("history") !== "true" &&
-        claimed.has(cookie(request, "__Host-squid_session") ?? "")
-          ? [
-              {
-                id: 1,
-                name: "CircuitSage",
-                created_at: frozenDate,
-                resolved_at: null,
-                status: "pending",
-                credits: [{ credit_id: creditId, build_id: 2 }],
-                approved_credit_ids: [],
-              },
-            ]
-          : [],
-      total: 0,
-      next: null,
-      prev: null,
-    });
+  if (url.pathname === "/v1/accounts/me/claims") {
+    if (url.searchParams.get("history") === "true")
+      return reviewPage(
+        url,
+        [
+          {
+            id: 7,
+            name: "CircuitSage",
+            created_at: new Date(Date.parse(frozenDate) - 86_400_000).toISOString(),
+            resolved_at: frozenDate,
+            status: "approved",
+            credits: [
+              { credit_id: creditId, build_id: 1 },
+              { credit_id: "00000000-0000-4000-8000-000000000018", build_id: 2 },
+            ],
+            approved_credit_ids: [creditId],
+          },
+        ].filter(
+          (claim) =>
+            !url.searchParams.has("claim_id") ||
+            Number(url.searchParams.get("claim_id")) === claim.id,
+        ),
+      );
+    return reviewPage(
+      url,
+      claimed.has(cookie(request, "__Host-squid_session") ?? "")
+        ? [
+            {
+              id: 1,
+              name: "CircuitSage",
+              created_at: frozenDate,
+              resolved_at: null,
+              status: "pending",
+              credits: [{ credit_id: creditId, build_id: 2 }],
+              approved_credit_ids: [],
+            },
+          ]
+        : [],
+    );
+  }
   if (
     url.pathname === "/v1/creator-aliases/7/claims" &&
     request.method === "POST" &&
@@ -1324,12 +1343,14 @@ async function routeRequest(request: Request): Promise<Response> {
             (key) => ({
               key,
               pending_path: `/v1/${key}`,
+              history_path: key === "attention" ? null : `/v1/review-queues/${key}/history`,
               submit_path: null,
             }),
           )
         : []),
       {
         key: "reports",
+        history_path: reads ? "/v1/review-queues/reports/history" : null,
         pending_path: reads ? "/v1/review-queues/reports" : null,
         submit_path: "/v1/review-queues/reports",
       },
@@ -1658,6 +1679,26 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
       ? json({ changed: [1], failed: [] } satisfies MappingResponse)
       : problem(request, 403, "FORBIDDEN");
   switch (url.pathname) {
+    case "/v1/review-queues/claims/history": {
+      return page([
+        {
+          id: 7,
+          outcome: "approved",
+          subject: "CircuitSage",
+          participant: "squidder",
+          occurred_at: week,
+          accepted: [1],
+          declined: [2],
+        },
+      ]);
+    }
+    case "/v1/review-queues/cases/history":
+    case "/v1/review-queues/tags/history":
+    case "/v1/review-queues/versions/history":
+    case "/v1/review-queues/reports/history":
+    case "/v1/review-queues/issues/history": {
+      return page([]);
+    }
     case "/v1/vote-sessions": {
       // The fixture moderator hasn't voted, so "not voted by me" keeps the session.
       return page([
@@ -1765,6 +1806,9 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
           before: { normal_opening_time: 20 },
           after: { normal_opening_time: 18 },
           expires_at: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+          status: "pending",
+          created_at: week,
+          applied_at: null,
           applied_revision: null,
         },
       ] satisfies RecalculationProposalResponse[]);

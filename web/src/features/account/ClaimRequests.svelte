@@ -1,8 +1,8 @@
 <script lang="ts">
   import { requestsRoute } from "@/navigation/accounts";
-  import { buildHref } from "@/features/catalogue/presentation";
+  import { buildRoute } from "@/navigation/builds";
   import type { CreditClaimDetail } from "@/generated/types.gen";
-  import { statusLabel, statusTone } from "@/features/submissions/status";
+  import { statusLabel, statusTone } from "@/locales/review";
   import * as m from "@/locales/messages.gen";
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
@@ -23,7 +23,7 @@
           view: claim.status === "pending" ? "active" : undefined,
         },
       })}
-      description={claim.resolved_at
+      description={claim.resolved_at != null
         ? m.reviewDecidedOn({ date: claim.resolved_at })
         : m.submissionSubmittedOn({ date: claim.created_at })}
     >
@@ -36,7 +36,7 @@
       {/snippet}
       <Layout pattern="cluster" gap="sm">
         {#each claim.credits as credit (credit.credit_id)}
-          <Link href={buildHref(credit.build_id)}
+          <Link href={buildRoute({ id: credit.build_id }).href()}
             >{m.submissionBuildNumber({ id: credit.build_id })}
             {#if claim.status === "approved"}{claim.approved_credit_ids.includes(credit.credit_id)
                 ? m.creatorClaimApproved()

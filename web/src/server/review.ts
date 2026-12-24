@@ -12,6 +12,7 @@ import {
   creditClaimApprove,
   creditClaimQueue,
   creditClaimReject,
+  reviewQueueHistory,
   reviewQueueItems,
   submissionCorrectionInbox,
   submissionFormCurrent,
@@ -35,6 +36,7 @@ import type {
   RecalculationProposalResponse,
   ReportGroupView,
   ReportKind,
+  ReviewRecord,
   ReviewItem,
   ReviewedNameView,
   ReviewVoteSummary,
@@ -75,7 +77,10 @@ type Page<T> = {
   prev: PageAnchor | null;
   next: PageAnchor | null;
 };
-export type ReviewListing = { [K in ReviewTab]: { tab: K } & Page<Items[K]> }[ReviewTab];
+export type ReviewListing =
+  | { [K in ReviewTab]: { tab: K } & Page<Items[K]> }[ReviewTab]
+  | ({ tab: "history" } & Page<ReviewRecord>)
+  | ({ tab: "proposals" } & Page<TagProposalDetail>);
 
 // Kinds whose reports name a build; better-build reports name a record and post `record_id`.
 const BUILD_REPORT_KINDS: readonly ReportKind[] = ["incorrect_data", "wrong_category", "invalid"];
@@ -112,6 +117,10 @@ export async function loadReviewQueue(context: Context) {
   const permissions = new Set(context.locals.session?.permissions ?? []);
   const state = readReviewState(context.url.searchParams);
   const navigation = reviewRoute.at(context.url);
+
+  const { manage, build, view, item } = reviewRoute.read(context.url);
+  const history = view !== undefined;
+  if (history && context.request.method === "POST") throw new ApiError(405);
 
   // A failed decision renders the queue again with the reason, under the API's status.
   let failure: { message: string; status: number } | null = null;
@@ -162,17 +171,23 @@ export async function loadReviewQueue(context: Context) {
     visible.find((key) => (counts[key] ?? 0) > 0) ??
     first;
 
-  const { manage, build } = reviewRoute.read(context.url);
-  const address = readPageAddress(context.url.searchParams, tab === "issues" ? 1 : 20);
-  if (tab === "issues" && build !== undefined) {
+  if (
+    history &&
+    (tab === "attention" ||
+      (view === "waiting" && tab !== "cases") ||
+      (view !== "waiting" && view !== "history" && tab !== "tags"))
+  )
+    throw new ApiError(404);
+  const address = readPageAddress(context.url.searchParams, tab === "issues" && !history ? 1 : 20);
+  if (!history && tab === "issues" && build !== undefined) {
     const issue = await load(catalogueIssue({ client, headers, path: { build_id: build } }));
     return context.redirect(navigation.update({ build: null, page: issue.position }), 303);
   }
   const [listing, manifest, choices, management] = await Promise.all([
-    list(tab, address, state.unvoted),
+    list(tab, address, !history && state.unvoted),
     tab === "attention" ? load(submissionFormCurrent({ client })) : null,
-    tab === "tags" ? tagChoices() : null,
-    tab === "tags" && manage !== undefined ? communityManagement(manage) : null,
+    !history && tab === "tags" ? tagChoices() : null,
+    !history && tab === "tags" && manage !== undefined ? communityManagement(manage) : null,
   ]);
   if (listing.items.length === 0 && address.offset > 0) {
     if (tab === "issues") return context.redirect(navigation.update({ page: null }), 303);
@@ -203,7 +218,10 @@ export async function loadReviewQueue(context: Context) {
     })),
     listing,
     pagination,
-    unvoted: state.unvoted,
+    history,
+    view,
+    item,
+    unvoted: !history && state.unvoted,
     filterHref: (unvoted: boolean) =>
       navigation.update({ unvoted: unvoted ? "1" : null, page: null, done: null }),
     categories: Object.fromEntries(
@@ -294,6 +312,31 @@ export async function loadReviewQueue(context: Context) {
   }
 
   async function list(tab: ReviewTab, address: Address, unvoted = false): Promise<ReviewListing> {
+    if (tab === "tags" && view !== undefined && view !== "history" && view !== "waiting") {
+      return {
+        tab: "proposals",
+        ...(await load(
+          tagProposalsList({
+            client,
+            headers,
+            query: { ...address, status: view, sort: "newest" },
+          }),
+        )),
+      };
+    }
+    if (history && tab !== "builds" && tab !== "corrections") {
+      return {
+        tab: "history",
+        ...(await load(
+          reviewQueueHistory({
+            client,
+            headers,
+            path: { queue_key: tab },
+            query: { ...address, item, waiting: view === "waiting" },
+          }),
+        )),
+      };
+    }
     const query = { ...address, sort: "oldest" as const };
     switch (tab) {
       case "issues": {
@@ -319,7 +362,8 @@ export async function loadReviewQueue(context: Context) {
               headers,
               query: {
                 ...query,
-                status: ["open"],
+                sort: history ? "decided" : "oldest",
+                status: history ? ["closed"] : ["open"],
                 kind: ["build", "build_edit"],
                 not_voted_by_me: unvoted || undefined,
               },
@@ -334,7 +378,15 @@ export async function loadReviewQueue(context: Context) {
         return {
           tab,
           ...(await load(
-            submissionRevisionList({ client, headers, query: { ...query, status: ["pending"] } }),
+            submissionRevisionList({
+              client,
+              headers,
+              query: {
+                ...query,
+                sort: history ? "decided" : "oldest",
+                status: history ? ["applied", "expired"] : ["pending"],
+              },
+            }),
           )),
         };
       }

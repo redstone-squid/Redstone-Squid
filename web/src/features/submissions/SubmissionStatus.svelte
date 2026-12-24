@@ -5,7 +5,7 @@
   import Button from "@/ui/actions/Button.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
-  import { statusLabel, statusTone } from "./status";
+  import { statusLabel, statusTone } from "@/locales/review";
 
   /**
    * The banner atop a submission: where its review stands, when it was submitted, the

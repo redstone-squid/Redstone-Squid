@@ -19,6 +19,7 @@
    * build. `children` follows the changes, for the records approval would change.
    */
   type Props = {
+    historical?: boolean;
     title: string;
     detail: SubmissionView;
     vote: VoteSessionDetail | null;
@@ -26,7 +27,7 @@
     failure?: SubmissionFailure;
     children?: Snippet;
   };
-  let { title, detail, vote, buildHref, failure, children }: Props = $props();
+  let { historical = false, title, detail, vote, buildHref, failure, children }: Props = $props();
   const rows = $derived(changeRows(detail.changes ?? []));
 </script>
 
@@ -34,7 +35,7 @@
   <PageHeader {title} eyebrow={m.submissionEdit()}>
     {#snippet actions()}<Button size="sm" href={buildHref}>{m.submissionEditViewBuild()}</Button
       >{/snippet}
-    {#snippet notice()}<SubmissionStatus {detail} />{/snippet}
+    {#snippet notice()}{#if !historical}<SubmissionStatus {detail} />{/if}{/snippet}
   </PageHeader>
   <Layout pattern="panes" align="start">
     <Layout pattern="stack" gap="xl">
@@ -63,6 +64,6 @@
       {@render children?.()}
     </Layout>
     <SubmissionVote {detail} {vote} failure={failure?.decision} />
-    <SubmissionConversation {detail} failure={failure?.conversation} />
+    <SubmissionConversation readOnly={historical} {detail} failure={failure?.conversation} />
   </Layout>
 </Layout>
