@@ -57,10 +57,19 @@ class PostgresIdempotencyRepository(IdempotencyRepository):
         expires_at: Instant,
         now: Instant,
     ) -> Reservation:
-        """Remove expired records, then insert a reservation or read the existing one."""
+        """Insert a reservation or read the existing one, releasing this key first if it has expired.
+
+        Other callers' expired records wait for `purge_expired`, so requests never contend for them.
+        """
         candidate_id = uuid4()
         session = self._active_session()
-        await session.execute(delete(IdempotencyRequest).where(IdempotencyRequest.expires_at <= now))
+        await session.execute(
+            delete(IdempotencyRequest).where(
+                IdempotencyRequest.caller == caller,
+                IdempotencyRequest.idempotency_key == key,
+                IdempotencyRequest.expires_at <= now,
+            )
+        )
         request_id = await session.scalar(
             insert(IdempotencyRequest)
             .values(
