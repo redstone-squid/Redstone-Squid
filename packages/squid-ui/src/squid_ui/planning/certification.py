@@ -209,6 +209,14 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         self.policies = policies
         self.finalize = finalize
         self.certified_combinations = 0
+        self._independent_parts: dict[int, tuple[CandidateComposition[RenderTargetT, PayloadT], ...] | None] = {}
+        """Top-level parts by the ID of the root they came from."""
+        self._independent_pages: dict[
+            tuple[int, int, int, int, int], _MeasuredPage[ResourceT, BodyT, PreparationT] | FamilyRejection | None
+        ] = {}
+        """Pages by region, bounds, page number and page count, whatever cuts the other regions have."""
+        self._identified: list[object] = []
+        """Keeps the objects behind the IDs above alive, so none is reused."""
 
     def certify(
         self,
@@ -225,7 +233,7 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
             rules = self.rules
             if (
                 isinstance(rules, IndependentPageRules)
-                and (parts := rules.independent_page_parts(family.root, self.context)) is not None
+                and (parts := self._parts(family.root, rules)) is not None
                 and (certificate := self._certify_independent(family, regions, parts, rules.join_independent_pages))
                 is not None
             ):
@@ -348,6 +356,57 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
             return FamilyRejection(failures)
         return _MeasuredPage(construct_composition(admitted, self.rules, self.context), costs, shortfalls)
 
+    def _parts(
+        self,
+        root: CandidateComposition[RenderTargetT, PayloadT],
+        rules: IndependentPageRules[RenderTargetT, PayloadT, BodyT],
+    ) -> tuple[CandidateComposition[RenderTargetT, PayloadT], ...] | None:
+        """Split a root once, since every partition of one assignment shares it."""
+        if id(root) not in self._independent_parts:
+            self._independent_parts[id(root)] = rules.independent_page_parts(root, self.context)
+            self._identified.append(root)
+        return self._independent_parts[id(root)]
+
+    def _independent_page(
+        self,
+        family: PageFamily[RenderTargetT, PayloadT],
+        regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
+        part: CandidateComposition[RenderTargetT, PayloadT],
+        index: int,
+    ) -> _MeasuredPage[ResourceT, BodyT, PreparationT] | FamilyRejection | None:
+        """Measure one page of a top-level part, or return None if the parts cannot be checked separately."""
+        identity = part.offer.occurrence.identity
+        region = family.regions.get(identity)
+        if region is None:
+            source, key = part, (id(part), 0, 0, 0, 1)
+        elif region.contract.chrome.counts_only:
+            source = regions[identity]
+            start = region.cuts[index - 1] if index else 0
+            key = (id(source), start, region.cuts[index], index, len(region.cuts))
+        else:
+            return self._measure_independent(family, regions, part, index)
+        if key not in self._independent_pages:
+            self._independent_pages[key] = self._measure_independent(family, regions, part, index)
+            self._identified.append(source)
+        return self._independent_pages[key]
+
+    def _measure_independent(
+        self,
+        family: PageFamily[RenderTargetT, PayloadT],
+        regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
+        part: CandidateComposition[RenderTargetT, PayloadT],
+        index: int,
+    ) -> _MeasuredPage[ResourceT, BodyT, PreparationT] | FamilyRejection | None:
+        identity = part.offer.occurrence.identity
+        page = part
+        if (region := family.regions.get(identity)) is not None:
+            layout = FamilyLayout(PageFamily(family.root, {identity: region}), self.context)
+            try:
+                page = family.contextualize(region.pages[index], layout.for_view({identity: index}), self.context)
+            except FactUnavailableError:
+                return None
+        return self._measure_page(page, family, regions) if _portable_navigation(page) else None
+
     def _certify_independent(
         self,
         family: PageFamily[RenderTargetT, PayloadT],
@@ -364,24 +423,14 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         for child in independent_parts:
             identity = child.offer.occurrence.identity
             region = family.regions.get(identity)
-            layout = (
-                FamilyLayout(PageFamily(family.root, {identity: region}), self.context) if region is not None else None
-            )
             variants: list[BuiltComposition[ResourceT, BodyT, PreparationT]] = []
             axes: dict[Axis, int] = {}
             region_axes: dict[Axis, int] = {}
             keys: set[str] = set()
-            for index, page in enumerate(region.pages if region is not None else (child,)):
+            for index in range(len(region.pages) if region is not None else 1):
                 self.context.work.consume()
-                if layout is not None:
-                    try:
-                        page = family.contextualize(page, layout.for_view({identity: index}), self.context)
-                    except FactUnavailableError:
-                        return None
-                if not _portable_navigation(page):
-                    return None
-                measured = self._measure_page(page, family, regions)
-                if isinstance(measured, FamilyRejection):
+                measured = self._independent_page(family, regions, child, index)
+                if measured is None or isinstance(measured, FamilyRejection):
                     return measured
                 built = measured.built
                 if built.evaluation.resources.uses or built.forms or seen_bindings.intersection(built.bindings):
