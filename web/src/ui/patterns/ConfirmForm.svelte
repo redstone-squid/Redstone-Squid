@@ -87,8 +87,10 @@
     {fallbackHref}
     onConfirm={() => {
       form?.submit();
-      // The page is leaving; keep the dialog busy until it does.
-      return new Promise<void>(() => undefined);
+      // The page is leaving, so the dialog stays busy until Back restores the page.
+      return new Promise<void>((resolve) => {
+        addEventListener("pageshow", () => resolve(), { once: true });
+      });
     }}
   />
 {/if}
