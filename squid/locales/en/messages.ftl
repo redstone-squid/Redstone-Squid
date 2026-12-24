@@ -1381,6 +1381,8 @@ build-card-compatibility = Compatibility
 
 build-card-configuration = Configuration { $index }
 
+build-card-creators-short = { $first } and { $others } others
+
 build-card-credits = Credits
 
 build-card-directional-fixes = **Directional** with known fixes for each direction.
@@ -1441,11 +1443,19 @@ build-card-field-volume-discrepancy = Volume discrepancy
 
 build-card-field-world-download = World Download
 
+build-card-id = Submission ID: { $build_id }
+
+build-card-links = { $count } links
+
+build-card-links-first = { $count } links — first: { $first }
+
 build-card-locational-fixes = **Locational** with known fixes for each location.
 
 build-card-paper-server = Public Paper server
 
 build-card-predecessor = Based on #{ $predecessor_id } · { $iteration_note }
+
+build-card-preview = Preview · not submitted yet
 
 build-card-resources = Resources
 
@@ -1456,6 +1466,8 @@ build-card-size-performance = Size & performance
 build-card-tags = Tags
 
 build-card-unknown-version = Unknown
+
+build-card-updated = Updated { $updated }
 
 build-card-view-web = Open on web
 
@@ -2615,6 +2627,22 @@ credits-edit = Edit credit
 
 credits-kind = Name type
 
+credits-kind-bedrock = Minecraft Bedrock
+
+credits-kind-common = Common design
+
+credits-kind-discord = Discord
+
+credits-kind-java = Minecraft Java
+
+credits-kind-name = Name
+
+credits-kind-unknown = Unknown creator
+
+credits-match-name = Credited name
+
+credits-match-profile = Public profile · { $account_id }
+
 credits-name = Display name
 
 credits-no-profile = No public account matched that search.
@@ -2624,6 +2652,10 @@ credits-nominate = Credit a public account (optional)
 credits-player-name = Name or username
 
 credits-profile = Profile
+
+credits-profile-clear = Clear profile
+
+credits-profile-keep = Keep profile
 
 credits-profile-query = Search by name or public account ID
 
@@ -3383,23 +3415,11 @@ guided-search-value-placeholder = Choose { $name }
 
 guided-search-yes = Yes
 
-help-account = Account
-
-help-administration-setup = Administration & setup
-
-help-build = Build
-
 help-command-not-found = Command not found
 
 help-command-unavailable = No command named `{ $needle }` is available.
 
-help-community = Community
-
-help-discover = Discover
-
 help-documentation = Documentation
-
-help-information = Information
 
 help-invite = Invite
 

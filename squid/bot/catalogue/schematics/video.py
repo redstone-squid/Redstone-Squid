@@ -84,6 +84,7 @@ class VideoEditor(Screen[VideoRenderRequest]):
                 on_submit=self._settings,
             ),
         ]
+        activations: list[ui.LayoutNode[ComponentsV2Target, Request]] = []
         for index, item in enumerate(self.interactions):
             tick = item.tick
             position = (
@@ -91,7 +92,7 @@ class VideoEditor(Screen[VideoRenderRequest]):
                 if item.position is None
                 else " ".join(map(str, item.position))
             )
-            nodes.append(
+            activations.append(
                 ui.stack(
                     ui.paragraph(tr(t"video-activation-position = Tick {tick}: {position}")),
                     ui.actions(
@@ -103,8 +104,10 @@ class VideoEditor(Screen[VideoRenderRequest]):
                         key=f"activation-{index}",
                         overflow="menu",
                     ),
-                )
+                ).unbreakable()
             )
+        if activations:
+            nodes.append(ui.paginated(*activations, key="activations", title=""))
         nodes.append(
             ui.form_trigger(
                 tr(t"video-add-activation = Add activation"),
@@ -183,6 +186,7 @@ class VideoEditor(Screen[VideoRenderRequest]):
             position=None if coordinates[0] is None else cast(VideoPosition, coordinates),
         )
         self.interactions = tuple(sorted((*self.interactions, item), key=lambda item: item.tick))
+        event.reveal(ui.element_ref(ui.semantic.Action, f"remove-{self.interactions.index(item)}"))
 
     async def _remove(self, index: int, _event: PressEvent) -> None:
         self.interactions = (*self.interactions[:index], *self.interactions[index + 1 :])

@@ -72,7 +72,7 @@ from squid.core.search.domain.query import (
     QueryExpression,
     query_leaves,
 )
-from squid.core.vocabulary import RECORD_CRITERIA, VERSION_SCOPES
+from squid.core.vocabulary import CREDIT_ROLES, RECORD_CRITERIA, VERSION_SCOPES
 from squid_i18n import Text, inline_code
 from squid_reactivity.topics import Topic, TopicBus
 from squid_ui.ext.discord import ChoiceEvent, OutsiderPress, ResponseSpec, Screen, SessionSpec
@@ -1172,7 +1172,10 @@ def credit_choices(credits: Sequence[Credit], owners: Mapping[int, UUID]) -> App
         *(
             ui.choice(
                 truncate_display_text(
-                    credit.name if credit.role is CreditRole.CREATOR else f"{credit.name} ({credit.role.value})", 95
+                    credit.name
+                    if credit.role is CreditRole.CREATOR
+                    else f"{credit.name} ({CREDIT_ROLES[credit.role].resolve()})",
+                    95,
                 ),
                 key=str(position),
                 description=tr(t"build-credit-open-page = Open creator page")

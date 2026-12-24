@@ -19,6 +19,7 @@ from squid.bot.catalogue.library import LibraryScreen, SaveBuildScreen
 from squid.bot.catalogue.report_inbox import ReportInboxScreen
 from squid.bot.catalogue.search.entry import SearchTarget, open_search, search_target_context
 from squid.bot.catalogue.search.results import SearchScreen
+from squid.bot.errors import handle_context_error
 from squid.bot.i18n import to_locale_str
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.form import open_submission_form, start_variation
@@ -316,7 +317,11 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         assert trimmed_content != "", "Trimmed content should not be empty."
         request = await self.ui.request(ctx)
         await request.defer("public")
-        await request.respond(await open_search(request, query=trimmed_content), audience="public")
+        try:
+            await request.respond(await open_search(request, query=trimmed_content), audience="public")
+        except Exception as error:
+            # discord.py only logs a listener's exception.
+            await handle_context_error(ctx, error)
 
     @discord.app_commands.allowed_installs(guilds=True, users=True)
     @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)

@@ -38,9 +38,9 @@ from squid.core.notifications.edits import (
     notification_target,
 )
 from squid.core.pagination import Page, PageSelector
-from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.suggestions.domain import Suggestion
 from squid.core.tags.domain import TagValueType
+from squid.core.vocabulary import BUILD_KINDS, RECORD_CRITERIA, VERSION_SCOPES
 from squid_i18n import md_tr
 from squid_ui.ext.discord import ActionEvent, ChoiceEvent, PressEvent, Request, SubmitEvent, ToggleEvent
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -414,8 +414,7 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
                     label=tr(t"bot-notifications-view-build-kind = Build kind"),
                     required=False,
                     options=tuple(
-                        ui.forms.ChoiceOption(item.value, item.value.replace("_", " ").title(), item.value)
-                        for item in BuildKind
+                        ui.forms.ChoiceOption(item.value, label, item.value) for item, label in BUILD_KINDS.items()
                     ),
                 ),
                 ui.forms.ChoiceField(
@@ -423,8 +422,7 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
                     label=tr(t"bot-notifications-view-base-title = Record criterion"),
                     required=False,
                     options=tuple(
-                        ui.forms.ChoiceOption(item.value, item.value.replace("_", " ").title(), item.value)
-                        for item in RecordCriterion
+                        ui.forms.ChoiceOption(item.value, label, item.value) for item, label in RECORD_CRITERIA.items()
                     ),
                 ),
                 ui.forms.ChoiceField(
@@ -432,8 +430,7 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
                     label=tr(t"bot-notifications-view-version-scope = Version scope"),
                     required=False,
                     options=tuple(
-                        ui.forms.ChoiceOption(item.value, item.value.replace("_", " ").title(), item.value)
-                        for item in RecordVersionShortcut
+                        ui.forms.ChoiceOption(item.value, label, item.value) for item, label in VERSION_SCOPES.items()
                     ),
                 ),
                 ui.forms.TextField(
@@ -500,6 +497,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
             )
         controls = self.session.controls(key="inbox-pages", chronology=ui.sources.Chronology.NEWEST_FIRST)
         visible = {str(item.id) for item in entries}
+        selected = tuple(item for item in self.selected_inbox_ids if item in visible)
         return (
             ui.section(
                 ui.note(
@@ -522,7 +520,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
                         for notification in entries
                     ),
                     key="inbox",
-                    selection=tuple(selected for selected in self.selected_inbox_ids if selected in visible),
+                    selection=selected,
                     on_change=self._inbox_selection_changed,
                     minimum=0,
                     maximum=len(entries),
@@ -535,13 +533,13 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
                     tr(t"bot-notifications-view-mark-selected-read = Mark selected read"),
                     self._mark_selected_read,
                     key="mark_selected_read",
-                    available=bool(self.selected_inbox_ids),
+                    available=bool(selected),
                 ),
                 ui.action(
                     tr(t"bot-notifications-view-mark-selected-unread = Mark selected unread"),
                     self._mark_selected_unread,
                     key="mark_selected_unread",
-                    available=bool(self.selected_inbox_ids),
+                    available=bool(selected),
                 ),
                 key="inbox-actions",
                 overflow="menu",

@@ -21,6 +21,8 @@ from squid.core.builds.domain.credits import (
     read_credits,
 )
 from squid.core.suggestions.domain import SuggestionRequest
+from squid.core.vocabulary import CREDIT_ROLES
+from squid_i18n import Text
 from squid_reactivity.transactions import Transaction
 from squid_ui.ext.discord import PressEvent, Request, ScreenNode, SubmitEvent
 from squid_ui.ext.discord.form_fields import EntityField
@@ -30,12 +32,22 @@ if TYPE_CHECKING:
     from squid.bot.submission.ui.sections import AnswerWorkspace
 
 
+_KINDS = {
+    CreditKind.NAME: tr(t"credits-kind-name = Name"),
+    CreditKind.DISCORD: tr(t"credits-kind-discord = Discord"),
+    CreditKind.MINECRAFT_JAVA: tr(t"credits-kind-java = Minecraft Java"),
+    CreditKind.MINECRAFT_BEDROCK: tr(t"credits-kind-bedrock = Minecraft Bedrock"),
+    CreditKind.UNKNOWN: tr(t"credits-kind-unknown = Unknown creator"),
+    CreditKind.COMMON: tr(t"credits-kind-common = Common design"),
+}
+
+
 def role_field(default: CreditRole = CreditRole.CREATOR) -> ui.forms.ChoiceField[CreditRole]:
     return ui.forms.ChoiceField(
         key="role",
         label=tr(t"credits-role = Contribution"),
         default=default,
-        options=tuple(ui.forms.ChoiceOption(role.value, role.value.title(), role) for role in CreditRole),
+        options=tuple(ui.forms.ChoiceOption(role.value, label, role) for role, label in CREDIT_ROLES.items()),
     )
 
 
@@ -64,7 +76,7 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
             profile_id = credit.proposed_account_id
             rows.append(
                 ui.stack(
-                    ui.paragraph(f"{credit.name} · {credit.kind.value.replace('_', ' ')} · {credit.role.value}"),
+                    ui.paragraph(Text(t"{credit.name} · {_KINDS[credit.kind]} · {CREDIT_ROLES[credit.role]}")),
                     *(
                         [ui.note(tr(t"credits-proposed-account = Proposed profile: {profile_id!s}"))]
                         if credit.proposed_account_id
@@ -96,8 +108,12 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                                                 label=tr(t"credits-profile = Profile"),
                                                 default="keep",
                                                 options=(
-                                                    ui.forms.ChoiceOption("keep", "Keep profile", "keep"),
-                                                    ui.forms.ChoiceOption("clear", "Clear profile", "clear"),
+                                                    ui.forms.ChoiceOption(
+                                                        "keep", tr(t"credits-profile-keep = Keep profile"), "keep"
+                                                    ),
+                                                    ui.forms.ChoiceOption(
+                                                        "clear", tr(t"credits-profile-clear = Clear profile"), "clear"
+                                                    ),
                                                 ),
                                             ),
                                         )
@@ -133,11 +149,11 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                                 label=tr(t"credits-kind = Name type"),
                                 default=CreditKind.NAME,
                                 options=tuple(
-                                    ui.forms.ChoiceOption(kind.value, label, kind)
-                                    for kind, label in (
-                                        (CreditKind.NAME, "Name"),
-                                        (CreditKind.MINECRAFT_JAVA, "Minecraft Java"),
-                                        (CreditKind.MINECRAFT_BEDROCK, "Minecraft Bedrock"),
+                                    ui.forms.ChoiceOption(kind.value, _KINDS[kind], kind)
+                                    for kind in (
+                                        CreditKind.NAME,
+                                        CreditKind.MINECRAFT_JAVA,
+                                        CreditKind.MINECRAFT_BEDROCK,
                                     )
                                 ),
                             ),
@@ -207,9 +223,9 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                             label[:100],
                             key=str(index),
                             description=(
-                                f"Public profile · {match.proposed_account_id}"
-                                if match.proposed_account_id
-                                else "Credited name"
+                                tr(t"credits-match-profile = Public profile · {account_id!s}")
+                                if (account_id := match.proposed_account_id)
+                                else tr(t"credits-match-name = Credited name")
                             ),
                         )
                         for index, (match, label) in enumerate(self.matches)

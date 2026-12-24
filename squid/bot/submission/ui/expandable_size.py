@@ -37,7 +37,7 @@ from squid.core.builds.domain.expansion import (
 from squid.core.builds.domain.expansion_evaluation import ExpansionReview, NormalizedExpansion, PointStatus
 from squid.core.errors import JSONValue
 from squid.core.i18n import tr
-from squid_i18n import Text
+from squid_i18n import Text, md_tr
 from squid_ui.content.text import md
 from squid_ui.ext.discord import PressEvent, ResponseSpec, Screen, ScreenNode, SessionSpec
 
@@ -208,7 +208,7 @@ class ExpansionScreen(Screen[None]):
         others = [parameter for parameter in expansion.parameters if parameter.name not in axis_names]
         nodes: list[Any] = []
         if others:
-            lines = [Text(t"`{parameter.name}` {_parameter_text(parameter)}") for parameter in others]
+            lines = [md(t"`{parameter.name}` {_parameter_text(parameter)}") for parameter in others]
             nodes.append(ui.paragraph(Text.join("\n", (tr(t"expansion-other-parameters = Other parameters"), *lines))))
             nodes.append(
                 ui.choices(
@@ -364,7 +364,7 @@ class ExpansionScreen(Screen[None]):
         text = "\n".join(_timing_line(timing) for timing in branch.timings)
         fields = (
             ui.forms.FormText(
-                tr(
+                md_tr(
                     t"expansion-timings-help = One per line, such as `opening: 2w+3 gt`. "
                     t"Kinds: opening, opening visible, opening reset, closing, closing visible, closing reset. "
                     t"Units: gt, rt or s."
@@ -543,7 +543,7 @@ class ExpansionScreen(Screen[None]):
         async def submitted(event: ui.SubmitEvent) -> None:
             await self._save(event, updated(event.values), base=base)
 
-        title = Text(t"`{name}`") if name else tr(t"expansion-add-parameter = Add parameter")
+        title = name or tr(t"expansion-add-parameter = Add parameter")
         await event.present_form(
             ui.forms.FormSpec(title, items, validator=validate), key="expansion-parameter", on_submit=submitted
         )

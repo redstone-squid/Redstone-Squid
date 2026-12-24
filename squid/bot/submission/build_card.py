@@ -29,13 +29,14 @@ from squid.bot.utils.web import MediaPreviewClient
 from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.application.ports import BuildSchematicSummary, BuildSchematicSummaryProvider
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.credits import CreditRole
 from squid.core.builds.domain.models import AttachmentFailureInfo, SchematicDuplicateInfo
 from squid.core.builds.models import Build, Door
 from squid.core.i18n import tr
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.observability import add_counter
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
-from squid.core.vocabulary import TIMING_LABELS
+from squid.core.vocabulary import CREDIT_ROLES, TIMING_LABELS
 from squid_i18n import Text, md_tr, timestamp_text
 from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.limits import V2Limits
@@ -359,12 +360,19 @@ def _performance(build: Build) -> Iterator[ui.semantic.Field]:
 
 def _credits(build: Build) -> Iterator[ui.semantic.Field]:
     if build.credits:
-        credits = ", ".join(
-            credit.name if credit.role.value == "creator" else f"{credit.name} ({credit.role.value})"
-            for credit in build.credits
+        credits = Text.join(
+            ", ",
+            (
+                credit.name
+                if credit.role is CreditRole.CREATOR
+                else Text(t"{credit.name} ({CREDIT_ROLES[credit.role]})")
+                for credit in build.credits
+            ),
         )
-        creators = sorted(build.creators_ign)
-        short = (f"{creators[0]} and {len(creators) - 1} others",) if len(creators) > 3 else ()
+        short: tuple[Text, ...] = ()
+        if len(creators := sorted(build.creators_ign)) > 3:
+            first, others = creators[0], len(creators) - 1
+            short = (tr(t"build-card-creators-short = {first} and {others} others"),)
         yield ui.field(tr(t"build-card-field-creators = Creators"), credits, fallbacks=short)
 
     completion = build.completion_time
@@ -414,8 +422,14 @@ def _resources(build: Build, schematic: BuildSchematicSummary | None) -> Iterato
         (tr(t"build-card-field-videos = Videos"), build.video_urls),
     ):
         if urls:
-            short = (f"{len(urls)} links — first: {urls[0]}", f"{len(urls)} links") if len(urls) > 1 else ()
-            yield ui.field(label, ", ".join(urls), fallbacks=short)
+            links: tuple[Text, ...] = ()
+            if (count := len(urls)) > 1:
+                first = urls[0]
+                links = (
+                    tr(t"build-card-links-first = {count} links — first: {first}"),
+                    tr(t"build-card-links = {count} links"),
+                )
+            yield ui.field(label, ", ".join(urls), fallbacks=links)
 
 
 def _attachment_review_action(build: Build) -> ui.LayoutNode[ComponentsV2Target, Request] | None:
@@ -434,13 +448,15 @@ def _attachment_review_action(build: Build) -> ui.LayoutNode[ComponentsV2Target,
 
 def _build_source(build: Build, web_url: str | None) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
     # A draft preview renders an unsaved build, which has no ID yet.
-    footer = Text(
-        f"Submission ID: {build.id}"
-        if build.id is not None  # pyright: ignore[reportUnnecessaryComparison]
-        else "Preview · not submitted yet"
+    build_id = build.id
+    footer = (
+        tr(t"build-card-id = Submission ID: {build_id!s}")
+        if build_id is not None  # pyright: ignore[reportUnnecessaryComparison]
+        else tr(t"build-card-preview = Preview · not submitted yet")
     )
     if build.edited_time is not None:
-        footer += " • Updated " + timestamp_text(build.edited_time.to_stdlib(), style="R")
+        updated = timestamp_text(build.edited_time.to_stdlib(), style="R")
+        footer = Text(t"{footer} • {tr(t'build-card-updated = Updated {updated}')}")
     note = ui.note(footer)
     actions: list[ui.semantic.Link | ui.semantic.RoutedAction] = []
     if web_url:

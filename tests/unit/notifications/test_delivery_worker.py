@@ -89,11 +89,11 @@ async def worker(mocker: MockerFixture) -> AsyncIterator[DeliveryWorker]:
     )
     async with discord.Client(intents=discord.Intents.none()) as client:
         runtime = sd.install(client)
-        # Bypass gateway readiness and seed a mock user whose send method records delivery.
+        # Bypass gateway readiness and seed a mock DM whose send method records delivery.
         # The cog, UI scope, and notification service are real; no network send occurs.
         client._ready.set()  # pyright: ignore[reportPrivateUsage]
-        user = mocker.Mock(spec=discord.User, id=repository.delivery.discord_id)
-        client._connection._users[user.id] = user  # pyright: ignore[reportPrivateUsage]
+        dm = mocker.Mock(spec=discord.DMChannel)
+        mocker.patch.dict(client._connection._private_channels_by_user, {repository.delivery.discord_id: dm})  # pyright: ignore[reportPrivateUsage]
         serve(
             client,
             bot_application(
@@ -107,7 +107,7 @@ async def worker(mocker: MockerFixture) -> AsyncIterator[DeliveryWorker]:
         mocker.patch.object(client, "notification_site_url", "https://example.test", create=True)
         mocker.patch.object(client, "tree", sd.CommandTree(client), create=True)
         try:
-            yield DeliveryWorker(NotificationCog(cast(RedstoneSquid, client)), repository, user.send)
+            yield DeliveryWorker(NotificationCog(cast(RedstoneSquid, client)), repository, dm.send)
         finally:
             await runtime.close()
 
@@ -210,8 +210,7 @@ async def test_stalled_discord_request_is_retried(
 
     mocker.patch.object(notification_module, "DELIVERY_TIMEOUT_SECONDS", 0.01)
     if during_lookup:
-        mocker.patch.object(worker.cog.bot, "get_user", return_value=None)
-        mocker.patch.object(worker.cog.bot, "fetch_user", side_effect=stall)
+        mocker.patch.object(worker.cog.bot, "create_dm", side_effect=stall)
     else:
         worker.send.side_effect = stall
 

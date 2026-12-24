@@ -608,11 +608,7 @@ class _ProposalForm(ui.forms.Form[Request[Any, Any]]):
     value_type = ui.forms.ChoiceField(
         label=tr(t"bot-tags-view-value-type = Value type"),
         default=TagValueType.NUMERIC,
-        options=tuple(
-            ui.forms.ChoiceOption(kind.value, kind.value.title(), kind)
-            for kind in TagValueType
-            if kind != TagValueType.NONE
-        ),
+        options=tuple(ui.forms.ChoiceOption(kind.value, label, kind) for kind, label in _VALUE_TYPES.items()),
     )
     edition = ui.forms.ChoiceField[Edition | None, Literal[False]](
         required=False,
