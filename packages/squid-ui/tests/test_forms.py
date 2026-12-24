@@ -32,11 +32,11 @@ class ProfileForm(ui.forms.Form):
 
     def __init__(self, **prefill: object) -> None:
         super().__init__(**prefill)
-        self.validations = 0
+        self.validated: list[object] = []
 
     @override
     def validate(self):
-        self.validations += 1
+        self.validated.append(self.name)
         return (ui.forms.FormError("Name and age cannot match."),) if self.name == str(self.age) else ()
 
 
@@ -85,12 +85,12 @@ async def test_parse_errors_are_field_errors_and_gate_cross_field_validation() -
         "Enter at least 2 characters.",
         "Enter a whole number.",
     ]
-    assert form.validations == 0
+    assert form.validated == []
 
     valid = await spec.evaluate({"name": "Ada", "age": "36", "public": True})
     assert valid.errors == ()
     assert valid.values == {"name": "Ada", "age": 36, "public": True}
-    assert form.validations == 1
+    assert form.validated == ["Ada"]
 
 
 @pytest.mark.parametrize(
@@ -261,8 +261,8 @@ async def test_optional_blank_and_zero_are_distinct_parsed_values() -> None:
     form = Values()
     with pytest.raises(ui.forms.FieldNotReadyError):
         _ = form.number
-    await form.spec().evaluate({"number": "", "flag": False})
-    assert form.number is None
-    assert form.flag is False
-    await form.spec().evaluate({"number": "0", "flag": False})
-    assert form.number == 0
+    blank = form.bound((await form.spec().evaluate({"number": "", "flag": False})).values)
+    zero = form.bound((await form.spec().evaluate({"number": "0", "flag": False})).values)
+    assert blank.number is None
+    assert blank.flag is False
+    assert zero.number == 0

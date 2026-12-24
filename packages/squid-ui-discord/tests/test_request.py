@@ -139,9 +139,9 @@ async def test_typed_form_parses_values_before_dispatch(raw: str, valid: bool) -
     submission = await modal.submit({"amount": raw})
     submission.response.defer.assert_awaited_once()
     if valid:
-        assert accepted == [form]
-        assert form.amount == 42
-        assert form.note is None
+        [answers] = accepted
+        assert answers.amount == 42
+        assert answers.note is None
         assert not rejected
     else:
         assert not accepted

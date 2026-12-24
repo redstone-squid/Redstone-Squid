@@ -630,7 +630,7 @@ class Request(Generic[OwnerT, ClientT]):
                                     assert on_invalid is not None
                                     await on_invalid(current, result)
                                 else:
-                                    await on_submit(current, form)
+                                    await on_submit(current, form.bound(result.values))
                         except Exception as error:
                             if self.root is not None:
                                 await self.root.handle_error(current, error, "form")

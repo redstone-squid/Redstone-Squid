@@ -2,6 +2,7 @@
 
 import inspect
 from collections.abc import Awaitable, Iterable, Mapping
+from copy import copy
 from types import MappingProxyType
 from typing import Any, ClassVar, Self
 
@@ -22,6 +23,8 @@ class Form[ContextT = object](FieldValues):
     parsed raises FieldNotReadyError. Missing optional values follow the field's contract:
     usually None, but False for BoolField and an empty tuple for MultiChoiceField.
     Validation runs after parsing; the frontend dispatches to on_submit or on_invalid.
+    Each of these methods runs on its own copy of the form, so attributes assigned to self
+    do not carry over to the next one.
     """
 
     title: ClassVar[TextLike] = "Form"
@@ -69,9 +72,7 @@ class Form[ContextT = object](FieldValues):
         if event.errors:
             message = "Cannot bind an invalid submission as a validated form"
             raise ValueError(message)
-        form = cls()
-        form._bind(event.values)
-        return form
+        return cls().bound(event.values)
 
     def spec(self) -> FormSpec[ContextT]:
         """Compile this instance's declarations and raw prefills."""
@@ -92,28 +93,31 @@ class Form[ContextT = object](FieldValues):
             mode=self.action_mode,
         )
 
-    def _bind(self, values: Mapping[str, object]) -> None:
-        self._values.clear()
+    def bound(self, values: Mapping[str, object]) -> Self:
+        """Return a copy that reads parsed ``values`` and shares every other attribute.
+
+        One form can serve overlapping submissions, so each needs its own answers.
+        """
+        form = copy(self)
+        form._values = {}
         for name, declaration in self._form_fields:
             key = declaration.key or name
             if key in values:
-                setattr(self, name, values[key])
+                setattr(form, name, values[key])
+        return form
 
     async def _validate_values(self, values: Mapping[str, object]) -> Iterable[FormIssue]:
-        self._bind(values)
-        result = self.validate()
+        result = self.bound(values).validate()
         return await result if inspect.isawaitable(result) else result
 
     async def _submit(self, event: SubmitEvent[ContextT]) -> None:
         if event.errors:
             message = "Invalid submissions must use on_invalid"
             raise ValueError(message)
-        self._bind(event.values)
-        await self.on_submit(event)
+        await self.bound(event.values).on_submit(event)
 
     async def _invalid(self, event: InvalidSubmitEvent[ContextT]) -> None:
-        self._bind(event.values)
-        await self.on_invalid(event)
+        await self.bound(event.values).on_invalid(event)
 
     async def on_invalid(self, event: InvalidSubmitEvent[ContextT]) -> None:
         """Handle an invalid attempt; the default offers a retry with the attempted input."""
