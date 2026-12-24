@@ -251,7 +251,10 @@ public class MinecraftSubmissionWorkflow(
             session.busy = true
             current
         }
-        draftClient(playerId, locale).deleteDraft(UUID.fromString(draft.id)).whenComplete { _, failure ->
+        // An expired grant throws before the request is sent.
+        val deletion = runCatching { draftClient(playerId, locale).deleteDraft(UUID.fromString(draft.id)) }
+            .getOrElse { error -> CompletableFuture.failedFuture(error) }
+        deletion.whenComplete { _, failure ->
             dispatch {
                 synchronized(session) {
                     session.busy = false
@@ -942,7 +945,10 @@ public class MinecraftSubmissionWorkflow(
         notify: (String) -> Unit,
         retryTransport: Boolean,
     ) {
-        client.submitChange(pending).whenComplete { response, failure ->
+        // An expired grant throws before the request is sent.
+        val change = runCatching { client.submitChange(pending) }
+            .getOrElse { error -> CompletableFuture.failedFuture(error) }
+        change.whenComplete { response, failure ->
             // Retry the same operation once after transport failure; a revision conflict must reach the player.
             if (failure != null && retryTransport && unwrap(failure) is BackendTransportException) {
                 scheduler.schedule(
