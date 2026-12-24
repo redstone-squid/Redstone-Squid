@@ -1113,7 +1113,7 @@ fn confirm_media_discard(locale: Locale, upload_id: Uuid) -> Result<bool, RunErr
 
 /// Create a retained draft, collect its answers, then request finalization into a build.
 ///
-/// Command failures during editing include the draft ID so the user can resume saved answers.
+/// Command failures after creation include the draft ID so the user can resume saved answers.
 /// Raw I/O errors cannot carry that extra field; see `attach_preserved_draft`.
 #[allow(clippy::too_many_arguments)]
 fn run_guided_submission(
@@ -1126,10 +1126,9 @@ fn run_guided_submission(
     output: &mut impl Write,
 ) -> Result<(), RunError> {
     let (draft, _request_id) = create_connected_draft(session, category)?;
-    if let Err(error) = edit_draft_interactively(session, draft.id, locale) {
-        return Err(attach_preserved_draft(error, draft.id));
-    }
-    let outcome = submit_connected_draft(session, draft.id, wait, timeout_seconds)?;
+    let outcome = edit_draft_interactively(session, draft.id, locale)
+        .and_then(|_draft| submit_connected_draft(session, draft.id, wait, timeout_seconds))
+        .map_err(|error| attach_preserved_draft(error, draft.id))?;
     write_submission_outcome("submit", format, locale, draft.id, &outcome, None, output)?;
     write_credential_warning(format, locale, session.backend, output)?;
     if outcome.is_rejected() {
@@ -1466,6 +1465,10 @@ fn validate_finalization(
 /// Add the retained draft ID to command failures; raw I/O errors have no fields to amend.
 fn attach_preserved_draft(error: RunError, draft_id: Uuid) -> RunError {
     match error {
+        // A wait timeout already names the draft.
+        RunError::Command(failure) if failure.field_errors.contains_key("draft_id") => {
+            RunError::Command(failure)
+        }
         RunError::Command(mut failure) => {
             failure.field_errors.insert(
                 String::from("preserved_draft_id"),
