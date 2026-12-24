@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol, cast
 
+import aiohttp
 import discord
 
 from squid.bot.submission.attachments import classify_attachment
@@ -175,7 +176,7 @@ async def collect_images(
                     data = (await extract_video_preview(video_data)).getvalue()
                     content_type = "image/png"
                     origin = "video_frame"
-            except (discord.HTTPException, OSError, RuntimeError) as exc:
+            except (discord.HTTPException, aiohttp.ClientError, OSError, RuntimeError) as exc:
                 logger.warning("Could not read inference image %s: %s", attachment.filename, exc)
                 continue
             if len(data) > remaining:
