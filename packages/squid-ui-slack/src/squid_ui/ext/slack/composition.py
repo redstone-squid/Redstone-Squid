@@ -444,7 +444,8 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                         for cell in row:
                             value = self._text(identity, cell.nodes)
                             if value is not None:
-                                cells.append(scene.SlackText(value, scene.SlackTextKind.PLAIN, emoji=False))
+                                # Slack rejects the whole message if any cell is empty.
+                                cells.append(scene.SlackText(value or " ", scene.SlackTextKind.PLAIN, emoji=False))
                         prepared_rows.append(tuple(cells))
                     self._emit(identity, scene.SlackTable(tuple(prepared_rows)))
                 else:

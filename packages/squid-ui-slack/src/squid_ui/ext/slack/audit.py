@@ -247,6 +247,8 @@ class BlockAudit:
                     self.shape("Slack table rows need a cell")
                 if any(cell.kind is not scene.SlackTextKind.PLAIN for row in rows for cell in row):
                     self.shape("Slack table cells require plain text")
+                if any(not cell.content for row in rows for cell in row):
+                    self.shape("Slack table cells cannot be empty")
                 self.count("table.rows", len(rows), components.table_rows)
                 self.count("table.columns", max((len(row) for row in rows), default=0), components.table_columns)
                 self.count("table.text", sum(len(cell.content) for row in rows for cell in row), components.table_text)
