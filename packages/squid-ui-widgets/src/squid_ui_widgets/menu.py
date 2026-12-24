@@ -199,7 +199,10 @@ class Menu[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         self.entries = tuple(entries)
         self._validate_entries(self.entries, where="Menu.entries")
         initial_path = tuple(initial)
-        self._resolve_path(initial_path)
+        known, _current, _entries = self._resolve_path(initial_path)
+        if known != initial_path:
+            message = f"Menu path contains unknown entry {initial_path[len(known)]!r}"
+            raise ValueError(message)
         self._initial_state = MenuState(initial_path)
 
     @property
@@ -229,17 +232,21 @@ class Menu[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
 
     def _resolve_path(
         self, path: tuple[str, ...]
-    ) -> tuple[MenuEntry[RenderTargetT, ContextT] | None, tuple[MenuEntry[RenderTargetT, ContextT], ...]]:
-        """Resolve a path to its current entry and child destinations."""
+    ) -> tuple[
+        tuple[str, ...], MenuEntry[RenderTargetT, ContextT] | None, tuple[MenuEntry[RenderTargetT, ContextT], ...]
+    ]:
+        """Follow a path as far as its entries exist, returning that part, its entry and its children.
+
+        A stored path can name an entry that has since been removed.
+        """
         entries = self.entries
         current: MenuEntry[RenderTargetT, ContextT] | None = None
-        for key in path:
-            current = next((entry for entry in entries if entry.key == key), None)
-            if current is None:
-                message = f"Menu path contains unknown entry {key!r}"
-                raise ValueError(message)
-            entries = current.entries
-        return current, entries
+        for depth, key in enumerate(path):
+            child = next((entry for entry in entries if entry.key == key), None)
+            if child is None:
+                return path[:depth], current, entries
+            current, entries = child, child.entries
+        return path, current, entries
 
     def transition(
         self,
@@ -251,22 +258,22 @@ class Menu[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
     ) -> MenuState:
         """Navigate to a child, parent, or the menu root."""
         del submitted
+        path, _current, entries = self._resolve_path(state.path)
         if action == "back":
-            return MenuState(state.path[:-1])
+            return MenuState(path[:-1])
         if action == "home":
             return MenuState()
         destination = destination_key(action, "open", values)
         if destination is None:
             return state
-        _current, entries = self._resolve_path(state.path)
         if destination not in {entry.key for entry in entries}:
             return state
-        return MenuState((*state.path, destination))
+        return MenuState((*path, destination))
 
     def render(
         self, state: MenuState, controls: MachineControls[RenderTargetT, ContextT]
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the current destination and navigation chrome."""
-        current, entries = self._resolve_path(state.path)
-        view = MenuControls(self, state.path, current, entries, controls)
+        path, current, entries = self._resolve_path(state.path)
+        view = MenuControls(self, path, current, entries, controls)
         return self.layout(view) if self.layout is not None else view.render()
