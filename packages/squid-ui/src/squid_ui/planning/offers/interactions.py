@@ -516,7 +516,7 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
     row_scope = replace(scope, occurrence=replace(occurrence, reference=listing_ref))
     group_size = min(listing.group_size or listing.page_size or capacity, capacity)
     split = listing.split_footer if listing.group_size is not None else context.chrome.split_page_footer
-    offers = _list_offers(row_scope, replace(listing, group_size=group_size, split_footer=split))
+    offers = _list_offers(row_scope, replace(listing, group_size=group_size, page_size=None, split_footer=split))
     by_key = {option.value: option for option in payload.node.options}
     windows: list[RealizationOffer[R, Realization]] = []
     for offer in offers:
