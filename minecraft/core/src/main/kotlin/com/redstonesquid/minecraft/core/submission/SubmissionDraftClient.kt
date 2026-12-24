@@ -204,6 +204,7 @@ public class SubmissionDraftClient(
         return grant.grantId == create.grantId && grant.isUsable(now)
     }
 
+    /** Lists the account's active drafts that this kind of client started; it can't edit the others. */
     public fun listDrafts(): CompletableFuture<DraftListResponse> = transport.executeJson(
         authenticatedRequest(
             BackendHttpMethod.GET,
@@ -213,7 +214,7 @@ public class SubmissionDraftClient(
         "active submission drafts",
         FormProtocolJson::decodeDraftList,
     ).thenApply { response ->
-        response.copy(drafts = response.drafts.map(::validateSummary))
+        response.copy(drafts = response.drafts.filter { it.origin == grantKey.origin.wireValue })
     }
 
     public fun getDraft(draftId: UUID): CompletableFuture<StoredDraft> = transport.executeJson(
@@ -381,13 +382,6 @@ public class SubmissionDraftClient(
             "backend draft category did not match the request"
         }
         return draft
-    }
-
-    private fun validateSummary(summary: DraftSummary): DraftSummary {
-        require(summary.origin == grantKey.origin.wireValue) {
-            "backend draft summary origin did not match the player grant"
-        }
-        return summary
     }
 
     private companion object {

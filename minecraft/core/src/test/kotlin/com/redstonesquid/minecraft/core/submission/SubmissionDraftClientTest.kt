@@ -16,7 +16,6 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
-import java.util.concurrent.CompletionException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -113,14 +112,14 @@ class SubmissionDraftClientTest {
     }
 
     @Test
-    fun `active draft discovery rejects a backend origin outside the player grant`() {
+    fun `active draft discovery leaves out drafts started in other clients`() {
         val (store, grantKey, installationKey) = paperCredentials()
         val transport = RecordingBackendTransport {
             jsonResponse(body = """{"drafts":[${draftSummaryJson(origin = "fabric")}]}""")
         }
         val client = client(transport, store, grantKey, installationKey)
 
-        assertFailsWith<CompletionException> { client.listDrafts().join() }
+        assertTrue(client.listDrafts().join().drafts.isEmpty())
     }
 
     @Test
