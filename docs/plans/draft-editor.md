@@ -22,6 +22,9 @@ rules in core. Each section can ship separately.
 - Use the wide container (96rem) for the heading and equal columns. Keep Edit/Preview on
   narrow screens. Extend the sticky bar's background and border to the viewport edges,
   aligning its controls with the editor. Check anchor jumps clear the bar at every width.
+- Move Build kind above the split so Files and links and the first preview section start
+  level. Try a compact “Door ▾” selector in the page header with “Build kind” as its
+  accessible label. Avoid repeating a category-only eyebrow. Keep generated names visible.
 - Put Share and Delete beside the title as labelled icon buttons. Connect Share to the
   draft editor list, add and remove operations. Respect viewer permissions and keep delete
   confirmation.
