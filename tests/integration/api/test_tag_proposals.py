@@ -107,6 +107,7 @@ async def test_tag_review_and_restriction_alias(
         published = (await client.get("/tags", params={"q": "First"})).json()
         assert published["total"] == 1
         assert published["items"][0]["edition"] == "Bedrock"
+        assert published["items"][0]["query_name"] == "first"
         assert (await client.post(f"{base}/archive", json={"revision": approved.json()["revision"]})).status_code == 200
         assert (await client.get("/tags", params={"q": "First"})).json()["total"] == 0
         alias = await client.post(

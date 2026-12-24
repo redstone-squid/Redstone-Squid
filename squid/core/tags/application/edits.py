@@ -1,5 +1,6 @@
 """Versioned edits to the tag library: proposals, moderation, and restriction aliases."""
 
+import re
 from dataclasses import dataclass, replace
 from typing import Annotated, Protocol, Self, override
 from uuid import uuid4
@@ -128,6 +129,24 @@ class ProposalValues(BaseModel):
     def normalize(self) -> Self:
         self.display_name, self.query_name = normalize_proposal(self.display_name, self.query_name)
         return self
+
+    @classmethod
+    def request(
+        cls, display_name: str, value_type: TagValueType, *, edition: Edition | None, query_name: str | None
+    ) -> ProposalValues:
+        """A new measurement request. Without a `query_name`, one is derived from the display name.
+
+        A name that does not start with a Latin letter gets none, so search cannot filter by it.
+
+        Raises:
+            ValidationError: A name is malformed.
+        """
+        # Outside the model, where Pydantic would wrap the error and hide its message.
+        name, query = normalize_proposal(display_name, query_name)
+        if query is None:
+            derived = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:64]
+            query = derived if derived[:1].isalpha() else None
+        return cls(display_name=name, value_type=value_type, edition=edition, query_name=query)
 
     def edit_values(self) -> EditValues:
         return EditValues(self.model_dump_json())

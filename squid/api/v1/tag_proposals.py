@@ -41,7 +41,6 @@ from squid.core.tags.application.edits import (
     ProposalValues,
     tag_target,
 )
-from squid.core.tags.application.services import normalize_proposal
 from squid.core.tags.domain import TagModerationStatus, TagValueType
 from squid.core.versions.domain import Edition
 
@@ -276,9 +275,8 @@ async def create_proposal(
 ) -> TagEditResponse:
     """Request a structured measurement for staff review."""
     caller.require_account_id()
-    name, query = normalize_proposal(data.name, data.query_name)
-    values = ProposalValues(
-        display_name=name, value_type=TagValueType(data.value_type), edition=data.edition, query_name=query
+    values = ProposalValues.request(
+        data.name, TagValueType(data.value_type), edition=data.edition, query_name=data.query_name
     )
     identity = await application.tags.reserve_identity()
     result = await application.edits.execute(

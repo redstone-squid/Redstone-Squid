@@ -3,7 +3,6 @@
 Tags are put on a build from the build's own editor, not here.
 """
 
-import re
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 from typing import Any, Literal, override
@@ -421,17 +420,10 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             await event.notice(tr(t"tags-account-consent-required = A linked, consented account is required."))
             return
         form = _ProposalForm.from_submission(event)
-        name = form.name
-        value_type = form.value_type
-        query_name = form.query_name
-        if not query_name:
-            candidate = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:64]
-            if candidate and candidate[0].isalpha():
-                query_name = candidate
         tag_id = await (await self.edits.application()).tags.reserve_identity()
         await self.edits.bind(PROPOSAL_EDIT, tag_target(tag_id), 0).save(
-            ProposalValues(
-                display_name=name, value_type=value_type, edition=form.edition, query_name=query_name
+            ProposalValues.request(
+                form.name, form.value_type, edition=form.edition, query_name=form.query_name
             ).edit_values(),
             tr(t"tags-history-proposal = Request measurement"),
         )
