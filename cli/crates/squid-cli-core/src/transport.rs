@@ -46,7 +46,7 @@ const INSTANCE_HEADER: &str = "squid-client-instance";
 const REQUEST_ID_HEADER: &str = "request-id";
 const IDEMPOTENCY_HEADER: &str = "idempotency-key";
 
-/// Supported request methods; retry behavior can classify these without parsing strings.
+/// Supported request methods.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ApiMethod {
@@ -66,14 +66,6 @@ impl ApiMethod {
             Self::Patch => reqwest::Method::PATCH,
             Self::Delete => reqwest::Method::DELETE,
         }
-    }
-
-    /// Whether the method is idempotent by HTTP semantics (GET, PUT, or DELETE).
-    ///
-    /// This classification does not send or retry a request.
-    #[must_use]
-    pub const fn is_idempotent(self) -> bool {
-        matches!(self, Self::Get | Self::Put | Self::Delete)
     }
 }
 
