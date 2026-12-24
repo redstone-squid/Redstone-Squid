@@ -190,10 +190,11 @@ class PostgresMediaJobRepository(MediaJobRepository):
         return [RetainedPreviewClaim(*row) for row in rows]
 
     async def store_retained_previews(self, claim: RetainedPreviewClaim, square: bytes, medium: bytes) -> None:
+        """Keep the previews and reset the attempts, so the next preview version gets its own three."""
         await self._active_session().execute(
             text("""
                 UPDATE retained_media_previews
-                SET square_content = :square, medium_content = :medium, preview_version = :version
+                SET square_content = :square, medium_content = :medium, preview_version = :version, attempts = 0
                 WHERE artifact_id = :id AND attempts = :attempts
             """),
             {

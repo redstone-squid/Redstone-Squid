@@ -363,10 +363,12 @@ class PostgresImageMirrorRepository:
         )
 
     async def store_previews(self, claim: MirrorClaim, square: bytes, medium: bytes, base_url: str) -> None:
+        """Keep the previews and reset the attempts, so the next preview version gets its own three."""
         await self._active_session().execute(
             text("""
             UPDATE build_image_mirrors SET thumbnail_content = :square, thumbnail_url = :base_url,
-                medium_content = :medium, medium_url = :medium_url, preview_version = :version
+                medium_content = :medium, medium_url = :medium_url, preview_version = :version,
+                thumbnail_attempts = 0
             WHERE id = :id AND thumbnail_attempts = :attempts
         """),
             {
