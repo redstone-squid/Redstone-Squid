@@ -266,9 +266,9 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
     comment: str = ui.state("")
     confirming: bool = ui.state(False)
     saved: bool = ui.state(False)
+    """The last save went through; shown until the next staged change."""
     review_vote_id: int | None = ui.state(None)
     """The vote deciding the last save, when it needed review instead of applying at once."""
-    """The last save went through; shown until the next staged change."""
     conflict: bool = ui.state(False)
     """The build changed after the staged answers were loaded, so they cannot be saved."""
 
