@@ -144,8 +144,12 @@ class DraftWorkspace(ui.Reactive):
         return self._current().draft
 
     @property
+    def viewer_account_id(self) -> int:
+        return self._current().viewer_account_id
+
+    @property
     def role(self) -> DraftRole:
-        return self.draft.role_of(self._current().viewer_account_id)
+        return self.draft.role_of(self.viewer_account_id)
 
     @property
     def category(self) -> str:
@@ -320,13 +324,6 @@ class DraftWorkspace(ui.Reactive):
         self.edits.forget({draft_target(self.draft_id).identity})
         await self.reload()
         await self.load_options(self.fields)
-
-    async def may_edit(self) -> bool:
-        try:
-            current = await (await self.application()).submission_drafts.get_accessible(self.draft_id)
-        except SquidError:
-            return False
-        return current.snapshot.status in {DraftStatus.EDITING, DraftStatus.PROCESSING, DraftStatus.NEEDS_ATTENTION}
 
     async def submit(self) -> None:
         try:

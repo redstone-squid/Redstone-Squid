@@ -1,7 +1,6 @@
 """Move a draft to another build kind."""
 
 from typing import Any, override
-from uuid import UUID
 
 import squid_ui as ui
 from squid.bot.submission.ui.drafts.workspace import DraftWorkspace
@@ -28,7 +27,6 @@ class DraftCategoryScreen(Screen[None]):
     chosen: str | None = ui.state(None)
 
     def __init__(self, workspace: DraftWorkspace) -> None:
-        self.session_id: UUID | None = None
         self.workspace = workspace
 
     @override

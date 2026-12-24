@@ -244,7 +244,6 @@ async def test_staff_authority_survives_open_refresh_save_and_submit(
     )
     ws = editor.workspace
     await ws.projection.reload()
-    assert await ws.may_edit()
     with transaction() as tx:
         await ws.save_values(tx, {"description": "Staff correction"})
     await ws.projection.reload()
@@ -260,7 +259,6 @@ async def test_staff_authority_survives_open_refresh_save_and_submit(
 
     # The same open workspace must stop using staff authority after it is revoked.
     resolve_actor.return_value = UserActor(account_id=99, discord_user_id=123, guild_id=456)
-    assert not await ws.may_edit()
     with pytest.raises(DraftAccessDeniedError):
         await ws.reload()
     revision = drafts.current.snapshot.revision

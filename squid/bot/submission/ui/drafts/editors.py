@@ -3,7 +3,6 @@
 from collections.abc import Mapping
 from functools import partial
 from typing import Any, override
-from uuid import UUID
 
 import squid_ui as ui
 from squid.bot.submission.ui.drafts.workspace import DraftWorkspace
@@ -34,7 +33,6 @@ class DraftEditorsScreen(Screen[None]):
     left: bool = ui.state(False)
 
     def __init__(self, workspace: DraftWorkspace) -> None:
-        self.session_id: UUID | None = None
         self.workspace = workspace
 
     async def load_names(self) -> None:
@@ -122,7 +120,7 @@ class DraftEditorsScreen(Screen[None]):
         await self.workspace.remove_editor(account_id)
 
     async def _leave(self, event: PressEvent) -> None:
-        await self.workspace.remove_editor(self.workspace._current().viewer_account_id)
+        await self.workspace.remove_editor(self.workspace.viewer_account_id)
         self.left = not self.workspace.notice
 
     async def _done(self, event: PressEvent) -> None:

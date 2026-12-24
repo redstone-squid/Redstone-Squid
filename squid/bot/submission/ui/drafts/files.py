@@ -44,7 +44,6 @@ class FilesEditorScreen(Screen[None]):
     selected_file: str | None = ui.state(None)
 
     def __init__(self, workspace: DraftWorkspace) -> None:
-        self.session_id: UUID | None = None
         self.workspace = workspace
         self.install(partial(DraftSchematics, workspace))
 
