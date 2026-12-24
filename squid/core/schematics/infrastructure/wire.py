@@ -501,10 +501,6 @@ def encode_lattice(lattice: AutostackLattice) -> Mapping[str, Any]:
     return _LatticeJson.model_validate(dataclasses.asdict(lattice)).model_dump(mode="json")
 
 
-def decode_lattice(payload: object) -> AutostackLattice:
-    return _LATTICE.validate_python(_LatticeJson.model_validate(payload).model_dump())
-
-
 def encode_comparison(comparison: SchematicComparison) -> Mapping[str, Any]:
     return _ComparisonJson.model_validate(dataclasses.asdict(comparison)).model_dump(mode="json")
 
@@ -577,11 +573,6 @@ def decode_simulation_request(payload: object) -> SimulationRequest:
         watch_positions=value.watch_positions,
         max_ticks=value.max_ticks,
     )
-
-
-def decode_limits(payload: object) -> SchematicLimits:
-    """Decode attacker-facing worker resource limits without coercing JSON values."""
-    return SchematicLimits(**_LimitsJson.model_validate(payload).model_dump())
 
 
 def decode_analyze_params(

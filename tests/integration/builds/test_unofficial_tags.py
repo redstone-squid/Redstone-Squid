@@ -79,7 +79,7 @@ async def test_review_approves_and_drops_names_through_build_edits(
         BuildLockService(uow_factory=factory, tracker=BuildLockTracker()),
         RestrictionService(uow_factory=factory, definitions=TtlCache(ttl_seconds=math.inf)),
         VersionService(uow_factory=factory, actor=actor),
-        BuildTagService(uow_factory=factory, restrictions=TtlCache(ttl_seconds=math.inf)),
+        BuildTagService(uow_factory=factory),
         uow_factory=factory,
         permissions=permissions,
         actor=actor,

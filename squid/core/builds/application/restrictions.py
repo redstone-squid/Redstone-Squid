@@ -62,9 +62,6 @@ class RestrictionService:
         async with self._uow_factory() as uow:
             return await uow.restrictions.alias_revision(restriction)
 
-    async def names(self) -> list[str]:
-        return [restriction.name for restriction in await self.fetch_all_restrictions()]
-
     async def fetch_all_restrictions(self) -> Sequence[RestrictionDefinition]:
         """Return cached approved restriction names and their classifications."""
         return await self._definitions.get(None, self._load_definitions)

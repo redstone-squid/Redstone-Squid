@@ -1,6 +1,5 @@
 """Build persistence and edit-time tag resolution against migrated PostgreSQL."""
 
-import math
 from dataclasses import replace
 from functools import partial
 from typing import Any
@@ -39,7 +38,6 @@ from squid.core.builds.models import (
     Extender,
     OtherBuild,
 )
-from squid.core.cache import TtlCache
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.messages.domain import MessageRef, MessageSnapshot
 from squid.core.settings.models import ServerSetting
@@ -215,10 +213,7 @@ async def _resolve_and_save(
     """Persist the way the application service does: resolve tags, then save."""
     await apply_build_tags(
         build,
-        BuildTagService(
-            uow_factory=partial(SqlAlchemyUnitOfWork, session_factory, TEST_WORKER),
-            restrictions=TtlCache(ttl_seconds=math.inf),
-        ),
+        BuildTagService(uow_factory=partial(SqlAlchemyUnitOfWork, session_factory, TEST_WORKER)),
     )
     await transact(
         repository,
@@ -584,10 +579,7 @@ async def test_showcase_tags_are_replaced_by_key_beside_resolved_restrictions(
     assert loaded is not None
     restrictions = loaded.restrictions
 
-    tags = BuildTagService(
-        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
-        restrictions=TtlCache(ttl_seconds=math.inf),
-    )
+    tags = BuildTagService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER))
     await replace_showcase_tags(loaded, [ShowcaseTag("compact")], tags)
     await _resolve_and_save(migrated_session_factory, repository, loaded)
 

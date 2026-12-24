@@ -542,8 +542,6 @@ account-workspace-set-up-profile = Set up your account
 
 accounts-account-already-linked = Your account is already linked to a different Minecraft account.
 
-accounts-account-data-invalid = The account data is invalid.
-
 accounts-application-presentation-creator = creator { $creator_id }
 
 accounts-application-presentation-discord-user = Discord user { $discord_id }
@@ -590,8 +588,6 @@ accounts-errors-ask-staff-to-review-the-claim-if = Ask staff to review the claim
 
 accounts-errors-claim-not-found = Claim not found
 
-accounts-errors-consent-required = Consent required
-
 accounts-errors-deletion-blocked = Account deletion blocked
 
 accounts-errors-generate-a-new-code-and-try-again = Generate a new code and try again.
@@ -601,8 +597,6 @@ accounts-errors-generate-a-new-merge-code-from-the = Generate a new merge code f
 accounts-errors-identity-not-found = Identity not found
 
 accounts-errors-invalid-merge-code = Invalid merge code
-
-accounts-errors-invalid-profile = Invalid profile
 
 accounts-errors-invalid-verification-code = Invalid verification code
 
@@ -668,10 +662,6 @@ accounts-no-minecraft-account-linked = No Minecraft account linked
 
 accounts-no-pending-claim-matches-id = No pending claim matches that ID.
 
-accounts-privacy-consent-required = You need to accept the current privacy notice before completing this action.
-
-accounts-privacy-notice-consent = Review and accept the current privacy notice, then try again.
-
 accounts-privacy-notice-outdated = Privacy notice out of date
 
 accounts-privacy-notice-refresh = Re-read the current privacy notice, then accept it again.
@@ -679,8 +669,6 @@ accounts-privacy-notice-refresh = Re-read the current privacy notice, then accep
 accounts-privacy-notice-updated = The privacy notice has changed since this one was shown.
 
 accounts-profile-control-characters = { $field } may not contain control characters.
-
-accounts-profile-data-invalid = The profile data is invalid.
 
 accounts-profile-field-too-long = { $field } may be at most { $limit } characters, got { $length }.
 
@@ -3849,8 +3837,6 @@ minecraft-auth-challenge-expired = The authorization challenge has expired.
 
 minecraft-auth-challenge-invalid = The authorization challenge is invalid.
 
-minecraft-auth-current-privacy-required = Current privacy consent is required.
-
 minecraft-auth-fabric-pkce-proof = The Fabric PKCE proof is invalid.
 
 minecraft-auth-installation-label-length = Installation label must contain 1 to 80 characters.
@@ -4598,8 +4584,6 @@ portfolio-own = Your portfolio
 portfolio-people = Collaborators
 
 portfolio-until = Until { $end }
-
-posts-tracked-message-not-found = Tracked message not found.
 
 random-empty = No approved builds match that search.
 

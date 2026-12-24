@@ -178,7 +178,6 @@ from squid.core.tags.application.edits import (
     TagModerationEdit,
     TagProposalEdit,
 )
-from squid.core.tags.models import TagDefinition
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.application.services import VersionService
 from squid.core.voting.application import VoteService
@@ -247,10 +246,6 @@ class Infrastructure:
 
     @cached_property
     def restriction_definitions(self) -> TtlCache[None, Sequence[RestrictionDefinition]]:
-        return TtlCache(ttl_seconds=math.inf)
-
-    @cached_property
-    def tag_restrictions(self) -> TtlCache[None, list[TagDefinition]]:
         return TtlCache(ttl_seconds=math.inf)
 
     @cached_property
@@ -460,7 +455,7 @@ class Services:
 
     @cached_property
     def build_tags(self) -> BuildTagService:
-        return BuildTagService(uow_factory=self.uow_factory, restrictions=self.infra.tag_restrictions)
+        return BuildTagService(uow_factory=self.uow_factory)
 
     @cached_property
     def permissions(self) -> PermissionService:

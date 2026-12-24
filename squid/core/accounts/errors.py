@@ -17,14 +17,6 @@ from squid.core.i18n import tr
 from squid_i18n import Text, md_tr
 
 
-class InvalidAccountError(ValidationError):
-    """Account data is invalid."""
-
-    default_message = tr(t"accounts-account-data-invalid = The account data is invalid.")
-    default_code = ErrorCode.INVALID_ACCOUNT
-    default_resource = "account"
-
-
 def _identity_context(
     account_id: int | None,
     provider: IdentityProvider | None,
@@ -104,15 +96,6 @@ class LastIdentityError(ConflictError):
     def __init__(self, *, account_id: int | None = None) -> None:
         super().__init__(context={} if account_id is None else {"account_id": account_id})
         self.account_id = account_id
-
-
-class InvalidProfileError(ValidationError):
-    """Profile content failed validation."""
-
-    default_message = tr(t"accounts-profile-data-invalid = The profile data is invalid.")
-    default_title = tr(t"accounts-errors-invalid-profile = Invalid profile")
-    default_code = ErrorCode.INVALID_PROFILE
-    default_resource = "account_profile"
 
 
 class InvalidMergeCodeError(ValidationError):
@@ -249,31 +232,6 @@ class AccountAlreadyLinkedError(ConflictError):
         super().__init__(context=context)
         self.account_id = account_id
         self.minecraft_uuid = minecraft_uuid
-
-
-class ConsentRequiredError(ValidationError):
-    """An account must accept the current privacy notice before this action."""
-
-    default_message = tr(
-        t"accounts-privacy-consent-required = You need to accept the current privacy "
-        t"notice before completing this action."
-    )
-    default_title = tr(t"accounts-errors-consent-required = Consent required")
-    default_code = ErrorCode.CONSENT_REQUIRED
-    default_resource = "account"
-    default_end_user_action = tr(
-        t"accounts-privacy-notice-consent = Review and accept the current privacy notice, then try again."
-    )
-
-    def __init__(
-        self,
-        *,
-        account_id: int | None = None,
-        provider: IdentityProvider | None = None,
-        subject: str | None = None,
-    ) -> None:
-        super().__init__(context=_identity_context(account_id, provider, subject))
-        self.account_id = account_id
 
 
 class StaleConsentNoticeError(ConflictError):

@@ -7,9 +7,7 @@ from whenever import Instant
 
 from squid.core.accounts.application.ports import AccountMinecraftAuthorization
 from squid.core.minecraft_auth.domain import (
-    AuthenticatedPaperInstallation,
     MinecraftClientOrigin,
-    MinecraftPlayerContext,
     PlayerGrantSummary,
     PublicServerProfile,
     PublishedPaperServer,
@@ -94,22 +92,6 @@ class MinecraftAuthorizationRepository(Protocol):
     async def revoke_grant(self, *, grant_id: UUID, account_id: int, revoked_at: Instant) -> bool: ...
 
     async def revoke_account_grants(self, *, account_id: int, revoked_at: Instant) -> int: ...
-
-
-class MinecraftPlayerTokenAuthenticator(Protocol):
-    """Narrow dependency accepted by Minecraft-facing submission routes."""
-
-    async def authenticate_paper_player(
-        self,
-        token: str,
-        installation: AuthenticatedPaperInstallation,
-    ) -> MinecraftPlayerContext:
-        """Authenticate a player grant on an already-authenticated Paper transport."""
-        ...
-
-    async def authenticate_fabric_player(self, token: str) -> MinecraftPlayerContext:
-        """Authenticate a player grant on the Fabric transport."""
-        ...
 
 
 class MinecraftAuthorizationUnitOfWork(UnitOfWork, Protocol):

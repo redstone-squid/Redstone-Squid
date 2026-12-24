@@ -113,7 +113,7 @@ async def setup(
             BuildLockService(uow_factory=factory, tracker=BuildLockTracker()),
             RestrictionService(uow_factory=factory, definitions=TtlCache(ttl_seconds=math.inf)),
             VersionService(uow_factory=factory, actor=actor),
-            BuildTagService(uow_factory=factory, restrictions=TtlCache(ttl_seconds=math.inf)),
+            BuildTagService(uow_factory=factory),
             uow_factory=factory,
             permissions=PermissionService(uow_factory=factory),
             actor=actor,

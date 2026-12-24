@@ -53,13 +53,6 @@ class DraftSchematicReader(Protocol):
     async def read_for_draft(self, draft_id: UUID) -> DraftSchematicSnapshot: ...
 
 
-class EmptyDraftSchematicReader:
-    """Report no schematic for hosts that do not provide a schematic reader."""
-
-    async def read_for_draft(self, draft_id: UUID) -> DraftSchematicSnapshot:
-        return DraftSchematicSnapshot(SchematicArtifactState.ABSENT)
-
-
 class DraftIntakeReader(Protocol):
     """Read unresolved supplied-file requirements before accepting artifact absence."""
 

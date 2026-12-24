@@ -861,14 +861,6 @@ class PermissionAdministrationService:
                 ),
             )
 
-    def unmanageable_patterns(
-        self, actor: UserActor, role: PermissionRole, roles: Sequence[PermissionRole]
-    ) -> tuple[str, ...]:
-        """Return role capabilities the actor cannot grant, for administrative displays."""
-        if actor.is_bot_owner:
-            return ()
-        return tuple(sorted(frozenset(self.resolved_leaves(role, roles)) - actor.capabilities))
-
 
 def subject_of(row: PermissionGrant | PermissionRoleAssignment) -> GrantSubject:
     """The account or Discord role a stored grant or assignment belongs to."""
@@ -881,11 +873,6 @@ def subject_of(row: PermissionGrant | PermissionRoleAssignment) -> GrantSubject:
 def _is_live(expires_at: Instant | None, now: Instant) -> bool:
     """Whether a stored row still confers anything, on the resolver's terms."""
     return expires_at is None or expires_at > now
-
-
-def scope_label(scope_guild_id: int | None) -> str:
-    """How a rule's scope reads in `/perm list` and `/perm can`."""
-    return "global" if scope_guild_id is None else f"guild {scope_guild_id}"
 
 
 def effect_label(effect: int) -> str:

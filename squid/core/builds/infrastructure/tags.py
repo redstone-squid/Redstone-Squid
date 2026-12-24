@@ -9,8 +9,6 @@ from sqlalchemy.orm import selectinload
 from squid.core.builds.application.tags import TagResolution
 from squid.core.builds.domain import normalize_tag_name
 from squid.core.builds.domain.models import RestrictionTypeLiteral
-from squid.core.builds.errors import AliasAlreadyAddedError, AliasInUseError, RestrictionNotFoundError
-from squid.core.builds.infrastructure.restrictions import PostgresRestrictionRepository, get_restriction_id
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.infrastructure.loading import definition_display_options
 from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, TagDefinition
@@ -21,41 +19,6 @@ class PostgresBuildTags:
 
     def __init__(self, active_session: Callable[[], AsyncSession]):
         self._active_session = active_session
-
-    async def get_restriction_id(self, name_or_alias: str) -> int | None:
-        session = self._active_session()
-        return await get_restriction_id(session, name_or_alias)
-
-    async def fetch_all_restrictions(self) -> list[TagDefinition]:
-        session = self._active_session()
-        result = await session.execute(
-            select(TagDefinition)
-            .options(selectinload(TagDefinition.aliases))
-            .where(
-                TagDefinition.authority == "official",
-                TagDefinition.semantic_kind == "restriction",
-                TagDefinition.moderation_status == "approved",
-            )
-        )
-        return list(result.scalars().all())
-
-    async def add_restriction_alias_by_id(self, restriction_id: int, alias: str) -> None:
-        session = self._active_session()
-        definition = await session.get(TagDefinition, restriction_id)
-        if definition is None:
-            raise RestrictionNotFoundError(str(restriction_id))
-        await PostgresRestrictionRepository(self._active_session).add_alias(definition.display_name, alias)
-
-    async def add_restriction_alias(self, name_or_alias: str, alias: str) -> None:
-        rid = await self.get_restriction_id(name_or_alias)
-        alias_rid = await self.get_restriction_id(alias)
-        if rid is None:
-            raise RestrictionNotFoundError(name_or_alias)
-        if alias_rid == rid:
-            raise AliasAlreadyAddedError(alias, rid)
-        if alias_rid is not None:
-            raise AliasInUseError(alias, alias_rid)
-        await self.add_restriction_alias_by_id(rid, alias)
 
     async def get_valid_restrictions(self, type: RestrictionTypeLiteral) -> Sequence[str]:
         session = self._active_session()

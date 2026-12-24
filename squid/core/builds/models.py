@@ -5,9 +5,7 @@ media, and tags. Entrance stores opening dimensions and timings for both entranc
 and doors. Door adds orientation and parameterization.
 """
 
-import typing
 import uuid
-from annotationlib import Format, get_annotations
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import suppress
 from copy import deepcopy
@@ -701,20 +699,6 @@ class Build(Base, kw_only=True):
             if mine != theirs:
                 differences.append((f"{media_type.replace('-', '_')}_urls", cast(T, mine), cast(T, theirs)))
         return differences
-
-    def get_attr_type(self, attribute: str) -> type:
-        """Return a field or property annotation, unwrapping SQLAlchemy Mapped."""
-        cls = type(self)
-        for owner in cls.__mro__:
-            annotations = get_annotations(owner, format=Format.STRING)
-            if attribute in annotations:
-                annotation = get_annotations(owner)[attribute]
-                return get_args(annotation)[0] if typing.get_origin(annotation) is Mapped else annotation
-        cls_attr = getattr(cls, attribute, None)
-        if isinstance(cls_attr, property) and cls_attr.fget is not None:
-            return typing.get_type_hints(cls_attr.fget)["return"]
-        msg = f"Attribute {attribute} is not on {cls.__name__}."
-        raise InvalidBuildError(msg, context={"attribute": attribute})
 
 
 class Entrance(Build, kw_only=True):

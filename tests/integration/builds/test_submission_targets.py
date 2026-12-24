@@ -141,10 +141,7 @@ async def test_submission_target_persists_only_the_exact_canonical_source_versio
             definitions=TtlCache(ttl_seconds=math.inf),
         ),
         versions,
-        BuildTagService(
-            uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
-            restrictions=TtlCache(ttl_seconds=math.inf),
-        ),
+        BuildTagService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)),
         uow_factory=repository,
         actor=TEST_WORKER.effective,
     )
@@ -220,10 +217,7 @@ async def test_concurrent_source_draft_writes_publish_and_materialize_one_submis
                 definitions=TtlCache(ttl_seconds=math.inf),
             ),
             versions,
-            BuildTagService(
-                uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
-                restrictions=TtlCache(ttl_seconds=math.inf),
-            ),
+            BuildTagService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)),
             uow_factory=repository,
             actor=TEST_WORKER.effective,
         ),

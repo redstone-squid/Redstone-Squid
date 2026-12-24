@@ -187,10 +187,6 @@ class OfficialTags:
                     names.setdefault(_name_key(name), tag)
         return names
 
-    def with_trait(self, trait: Trait) -> frozenset[str]:
-        """Return the keys of the tags that have this trait."""
-        return frozenset(tag.key for tag in self._tags.values() if tag.has(trait))
-
     def has(self, key: str | None, trait: Trait) -> bool:
         return (tag := self.get(key)) is not None and tag.has(trait)
 

@@ -1,13 +1,11 @@
 """Inference uses the same alias and ambiguity rules as build edits."""
 
-import math
 from unittest.mock import AsyncMock
 
 import pytest
 
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.application.tags import TagResolution
-from squid.core.cache import TtlCache
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAlias, TagAssignment, TagDefinition
 
@@ -34,7 +32,7 @@ async def test_restriction_aliases_are_canonical_and_deduplicated() -> None:
     )
     scope = AsyncMock(build_tags=repository)
     scope.__aenter__.return_value = scope
-    service = BuildTagService(uow_factory=lambda: scope, restrictions=TtlCache(ttl_seconds=math.inf))
+    service = BuildTagService(uow_factory=lambda: scope)
 
     recognized, unknown = await service.validate_restrictions(
         ["OBSLESS", " No   Observers ", "observerless", "Sandless", "Full Seamless"], "component"
@@ -53,7 +51,7 @@ async def test_ambiguous_alias_stays_unknown_even_when_a_canonical_name_also_mat
     )
     scope = AsyncMock(build_tags=repository)
     scope.__aenter__.return_value = scope
-    service = BuildTagService(uow_factory=lambda: scope, restrictions=TtlCache(ttl_seconds=math.inf))
+    service = BuildTagService(uow_factory=lambda: scope)
 
     assert await service.validate_restrictions(["No Slime Blocks", "Pistonless"], "component") == (
         ["No Slime Blocks"],
@@ -67,7 +65,7 @@ async def test_pattern_aliases_use_the_door_catalogue() -> None:
     repository.resolve_tags.return_value = TagResolution((TagAssignment(pattern),), frozenset(), frozenset({"glass"}))
     scope = AsyncMock(build_tags=repository)
     scope.__aenter__.return_value = scope
-    service = BuildTagService(uow_factory=lambda: scope, restrictions=TtlCache(ttl_seconds=math.inf))
+    service = BuildTagService(uow_factory=lambda: scope)
 
     assert await service.validate_door_types(["LAMP DOOR", "Glass"]) == (
         ["Full Lamp"],
@@ -88,7 +86,7 @@ async def test_combined_negative_placement_shorthand_keeps_both_constraints(phra
     )
     scope = AsyncMock(build_tags=repository)
     scope.__aenter__.return_value = scope
-    service = BuildTagService(uow_factory=lambda: scope, restrictions=TtlCache(ttl_seconds=math.inf))
+    service = BuildTagService(uow_factory=lambda: scope)
 
     assert await service.validate_restrictions([phrase], "miscellaneous") == (
         ["Not Locational", "Not Directional"],
@@ -105,7 +103,7 @@ async def test_placement_shorthand_keeps_qualifications_instead_of_claiming_reli
     repository.resolve_tags.return_value = TagResolution((), frozenset({phrase.casefold()}), frozenset())
     scope = AsyncMock(build_tags=repository)
     scope.__aenter__.return_value = scope
-    service = BuildTagService(uow_factory=lambda: scope, restrictions=TtlCache(ttl_seconds=math.inf))
+    service = BuildTagService(uow_factory=lambda: scope)
 
     assert await service.validate_restrictions([phrase], "miscellaneous") == (
         [],

@@ -8,7 +8,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from squid.core.builds.application.tags import TagResolution
 from squid.core.builds.domain import RestrictionTypeLiteral, normalize_tag_name
-from squid.core.cache import TtlCache
 from squid.core.concurrency import run_all_awaitables
 from squid.core.tags.models import TagDefinition
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
@@ -27,10 +26,6 @@ class _InferenceVocabularyJson(BaseModel):
 
 
 class BuildTagRepository(Protocol):
-    async def get_restriction_id(self, name_or_alias: str) -> int | None: ...
-    async def fetch_all_restrictions(self) -> list[TagDefinition]: ...
-    async def add_restriction_alias_by_id(self, restriction_id: int, alias: str) -> None: ...
-    async def add_restriction_alias(self, name_or_alias: str, alias: str) -> None: ...
     async def get_valid_restrictions(self, type: RestrictionTypeLiteral) -> Sequence[str]: ...
     async def get_valid_door_types(self) -> Sequence[str]: ...
     async def resolve_tags(
@@ -42,35 +37,8 @@ class BuildTagRepository(Protocol):
 class BuildTagService:
     """Resolve official names and validate inference inputs."""
 
-    def __init__(
-        self, *, uow_factory: UnitOfWorkFactory[TagUnitOfWork], restrictions: TtlCache[None, list[TagDefinition]]
-    ) -> None:
+    def __init__(self, *, uow_factory: UnitOfWorkFactory[TagUnitOfWork]) -> None:
         self._uow_factory = uow_factory
-        self._restrictions = restrictions
-
-    async def get_restriction_id(self, name_or_alias: str) -> int | None:
-        async with self._uow_factory() as uow:
-            return await uow.build_tags.get_restriction_id(name_or_alias)
-
-    async def fetch_all_restrictions(self) -> list[TagDefinition]:
-        """Return the process's cached approved restriction definitions and their aliases."""
-        return await self._restrictions.get(None, self._load_restrictions)
-
-    async def _load_restrictions(self) -> list[TagDefinition]:
-        async with self._uow_factory() as uow:
-            return await uow.build_tags.fetch_all_restrictions()
-
-    async def add_restriction_alias_by_id(self, restriction_id: int, alias: str) -> None:
-        async with self._uow_factory() as uow:
-            await uow.build_tags.add_restriction_alias_by_id(restriction_id, alias)
-            await uow.commit()
-        self._restrictions.invalidate()
-
-    async def add_restriction_alias(self, name_or_alias: str, alias: str) -> None:
-        async with self._uow_factory() as uow:
-            await uow.build_tags.add_restriction_alias(name_or_alias, alias)
-            await uow.commit()
-        self._restrictions.invalidate()
 
     async def get_valid_restrictions(self, type: RestrictionTypeLiteral) -> Sequence[str]:
         async with self._uow_factory() as uow:

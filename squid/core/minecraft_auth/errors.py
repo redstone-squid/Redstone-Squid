@@ -49,16 +49,6 @@ class InstallationUnavailableError(NotFoundError):
         super().__init__(public_context=_reason_context(MinecraftAuthReason.INSTALLATION_UNAVAILABLE))
 
 
-class AccountConsentRequiredError(AuthorizationError):
-    """An account lacks the currently required privacy consent receipt."""
-
-    default_message = tr(t"minecraft-auth-current-privacy-required = Current privacy consent is required.")
-    default_resource = "minecraft_auth"
-
-    def __init__(self) -> None:
-        super().__init__(public_context=_reason_context(MinecraftAuthReason.ACCOUNT_CONSENT_REQUIRED))
-
-
 class InvalidInstallationCredentialError(AuthenticationError):
     """A Paper installation credential could not be authenticated."""
 
