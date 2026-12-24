@@ -96,7 +96,7 @@ class VoteRecorder(ActorBound, VoteService):
 
 @pytest.mark.asyncio
 async def test_a_web_vote_names_only_the_option() -> None:
-    """No guild is involved: the service weighs the ballot from the owner guild's stored roles."""
+    """No guild is involved: the service weighs the ballot from the owner guild's roles."""
     votes = VoteRecorder(snapshot())
 
     response = await cast_vote.fn(12, VoteInput(option_id="approve"), votes, account())
