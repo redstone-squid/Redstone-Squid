@@ -476,7 +476,8 @@ pub struct DraftSummary {
     pub display_name: Option<String>,
     pub created_at: String,
     pub updated_at: String,
-    pub expires_at: String,
+    /// Absent for drafts read from build logs, which are kept until staff resolve them.
+    pub expires_at: Option<String>,
 }
 
 /// Bounded account-owned active draft list.
@@ -520,7 +521,8 @@ pub struct StoredDraft {
     pub origin: String,
     pub created_at: String,
     pub updated_at: String,
-    pub expires_at: String,
+    /// Absent for drafts read from build logs, which are kept until staff resolve them.
+    pub expires_at: Option<String>,
     pub source_installation_id: Option<Uuid>,
 }
 
