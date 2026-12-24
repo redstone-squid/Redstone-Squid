@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 import asyncpg
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
-from squid.core.builds.domain.credits import Credit
+from squid.core.builds.domain.credits import Credit, CreditedName
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.timing import TimingConvention
 
@@ -36,7 +36,7 @@ class CreditRoleEdit(BaseModel):
 
     @model_validator(mode="after")
     def validate_role(self) -> CreditRoleEdit:
-        role = Credit(name=self.name, display_role=self.display_role).display_role
+        role = Credit(who=CreditedName(self.name), display_role=self.display_role).display_role
         assert role is not None
         self.display_role = role
         if self.display_role == self.old_display_role:
