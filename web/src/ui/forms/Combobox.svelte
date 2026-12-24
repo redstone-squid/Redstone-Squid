@@ -139,7 +139,10 @@
         "data-ending-style:opacity-0 motion-safe:transition-opacity motion-safe:duration-fast motion-safe:starting:opacity-0",
       )}
     >
-      {#each shown as option (option.value)}
+      {#each shown as option, index (option.value)}
+        {#if option.group && option.group !== shown[index - 1]?.group}
+          <div class="px-3 pt-2 pb-1 text-xs font-semibold text-fg-muted">{option.group}</div>
+        {/if}
         <Combobox.Item
           value={option.value}
           label={option.label}

@@ -695,7 +695,7 @@ describe("draft fields", () => {
       proposals: { names: [], onchange: proposed },
     });
     await userEvent.type(screen.getByRole("combobox", { name: /Restrictions/ }), "Hand-wired");
-    await userEvent.click(await screen.findByText("Propose “Hand-wired” for staff review"));
+    await userEvent.click(await screen.findByText("Propose “Hand-wired”"));
     expect(onedit).toHaveBeenLastCalledWith(["seamless"], "now");
     expect(proposed).toHaveBeenLastCalledWith(["Hand-wired"]);
   });

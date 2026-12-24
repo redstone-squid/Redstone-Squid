@@ -214,6 +214,7 @@ export async function routeDrafts(
       limits: {
         max_image_bytes: 50_000_000,
         max_video_bytes: 50_000_000,
+        max_schematic_bytes: 16 * 1024 * 1024,
         max_source_bytes: 50_000_000,
         max_images: 8,
         max_videos: 2,

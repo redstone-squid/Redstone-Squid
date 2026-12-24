@@ -1,5 +1,5 @@
 <script lang="ts">
-  import CircleHelp from "@lucide/svelte/icons/circle-help";
+  import Info from "@lucide/svelte/icons/info";
   import Popover from "@/ui/overlays/Popover.svelte";
   import type { FieldHelp } from "./field";
 
@@ -12,7 +12,7 @@
     ><Popover
       trigger={{
         label: help.label,
-        icon: CircleHelp,
+        icon: Info,
         iconOnly: true,
         variant: "quiet",
         size: "sm",

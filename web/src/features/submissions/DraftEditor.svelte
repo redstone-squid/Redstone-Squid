@@ -7,8 +7,8 @@
   import DraftSharing from "./DraftSharing.svelte";
   import Eye from "@lucide/svelte/icons/eye";
   import Pencil from "@lucide/svelte/icons/pencil";
-  import Minus from "@lucide/svelte/icons/minus";
-  import Plus from "@lucide/svelte/icons/plus";
+  import ChevronUp from "@lucide/svelte/icons/chevron-up";
+  import Dimensions from "./Dimensions.svelte";
   import { isEqual } from "es-toolkit";
   import { onMount, tick, untrack, type Snippet } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
@@ -208,7 +208,7 @@
   const shownFields = $derived(visibleFields.filter((field) => !form.companion(field)));
   /** The detail fields that are open; the others show as their toggle button alone. */
   const openDetails = new SvelteSet<string>();
-  // Sharing the schematic is decided beside it.
+  const links = $derived(files ? shownFields.filter((field) => field.id === "links") : []);
   const publishing = $derived(
     files ? shownFields.filter((field) => SCHEMATIC_RIGHTS.has(field.id)) : [],
   );
@@ -217,8 +217,8 @@
   const cards = $derived(
     formCards(
       form,
-      draft.category,
-      shownFields.filter((field) => !publishing.includes(field)),
+      categoryLabel,
+      shownFields.filter((field) => !publishing.includes(field) && !links.includes(field)),
     ),
   );
   const movementLabels = {
@@ -232,21 +232,16 @@
     visible: m.draftTimingVisible,
     reset: m.draftTimingReset,
   } satisfies Record<TimingRow["kind"], () => string>;
-  const isOpen = (field: Field) => openDetails.has(field.id) || fieldError(field) !== undefined;
-  /** Open a detail field and move focus into it, or close it, which keeps its answer. */
-  async function toggleDetail(field: Field): Promise<void> {
-    if (openDetails.delete(field.id)) return;
-    openDetails.add(field.id);
-    await tick();
-    document
-      .getElementById(fieldAnchor(field.id))
-      ?.querySelector<HTMLElement>("input, select, textarea, button")
-      ?.focus();
+  function issue(field: Field) {
+    return (
+      fieldError(field) !== undefined || local.has(field.id) || snapshot.conflicts.has(field.id)
+    );
   }
+
   async function focusField(id: string) {
     view = "edit";
     const field = shownFields.find((item) => fieldAnchor(item.id) === id);
-    if (field?.detail) openDetails.add(field.id);
+    if (field) openDetails.add(field.id);
     await tick();
     const target = document.getElementById(id);
     target?.scrollIntoView({ block: "center" });
@@ -320,29 +315,12 @@
         ),
       ),
   };
-  /**
-   * Fields in a section, with runs of number fields grouped so a size reads as one row, and
-   * timings paired so opening and closing sit side by side.
-   */
-  function rows(fields: Field[]): Field[][] {
-    const grouped: Field[][] = [];
-    for (const field of fields) {
-      const last = grouped.at(-1);
-      const kind = last?.[0]?.control;
-      if (
-        last &&
-        kind === field.control &&
-        (kind === "number" || (kind === "duration" && last.length < 2))
-      )
-        last.push(field);
-      else grouped.push([field]);
-    }
-    return grouped;
-  }
-
   function editField(field: Field, value: FieldValue | null, when: "idle" | "now"): void {
     touched = true;
     attemptIssues = attemptIssues.filter((issue) => issue.field_id !== field.id);
+    if (value == null && field.approximate_field && values[field.approximate_field]) {
+      sync.edit({ field_id: field.approximate_field, kind: "unset" }, "idle");
+    }
     sync.edit(
       value == null
         ? { field_id: field.id, kind: "unset" }
@@ -386,7 +364,7 @@
   untrack(() => {
     for (const field of shownFields)
       if (
-        field.detail &&
+        (field.detail || field.control === "duration") &&
         (form.display(field, form.value(field, values)) !== null ||
           edit?.requested?.fields[field.id] !== undefined)
       )
@@ -394,8 +372,7 @@
   });
   // A field opened by its problem stays open while the reader fixes it.
   $effect(() => {
-    for (const field of shownFields)
-      if (field.detail && fieldError(field) !== undefined) openDetails.add(field.id);
+    for (const field of shownFields) if (issue(field)) openDetails.add(field.id);
   });
 
   function setLocalError(field: Field, message: string | null): void {
@@ -945,14 +922,23 @@
               </Notice>
             {/if}
             {@render fieldRows(publishing)}
+            {@render fieldRows(links)}
           </Section>
         {/if}
         {#each cards as card (card.id)}
           <Section id={cardAnchor(card.id)} title={card.title} surface>
             <Layout pattern="stack">
-              {@render fieldRows(card.fields)}
-              {@render timingRows(card.timings)}
-              {@render details(card.more)}
+              {@render fieldRows(card.first)}
+              {#if card.size.length}
+                <Dimensions
+                  fields={card.size}
+                  category={draft.category}
+                  {values}
+                  cell={fieldCell}
+                />
+              {/if}
+              {@render fieldRows(card.after)}
+              {@render timingRows(card.timings, card.more)}
             </Layout>
           </Section>
         {/each}
@@ -986,14 +972,20 @@
 </div>
 
 {#snippet fieldRows(fields: Field[])}
-  {#each rows(fields) as row (row[0]?.id)}
-    <Layout pattern={row.length > 1 ? "cluster" : "stack"} align="start" gap="md">
-      {#each row as field (field.id)}{@render fieldCell(field)}{/each}
-    </Layout>
+  {#each fields as field (field.id)}
+    {@render fieldCell(field)}
   {/each}
 {/snippet}
 
-{#snippet timingRows(timings: TimingRow[])}
+{#snippet timingRows(rows: TimingRow[], more: Field[])}
+  {@const extras = [
+    ...rows
+      .filter((row) => row.kind !== "total")
+      .flatMap((row) => row.cells.map((cell) => cell.field)),
+    ...more,
+  ]}
+  {@const open = extras.some((field) => openDetails.has(field.id) || issue(field))}
+  {@const timings = rows.filter((row) => row.kind === "total" || open)}
   {#if timings.length > 0}
     {@const movements = MOVEMENTS.filter((movement) =>
       timings.some((row) => row.cells.some((cell) => cell.movement === movement)),
@@ -1004,6 +996,19 @@
       rows={timings.map((row) => ({
         id: row.kind,
         label: kindLabels[row.kind](),
+        help: {
+          label: m.draftHelpAbout({ label: kindLabels[row.kind]() }),
+          text:
+            draft.category === "extender"
+              ? row.kind === "reset"
+                ? m.draftExtenderResetHelp()
+                : m.draftExtenderTimeHelp()
+              : row.kind === "reset"
+                ? m.draftTimingResetHelp()
+                : row.kind === "visible"
+                  ? m.draftTimingVisibleHelp()
+                  : m.draftTimingTotalHelp(),
+        },
         cells: row.cells.map((cell) => cell.movement),
       }))}
     >
@@ -1015,33 +1020,34 @@
       {/snippet}
     </FieldTable>
   {/if}
-{/snippet}
-
-<!-- Fields most submitters skip, opened and closed by a button that stays in place. -->
-{#snippet details(fields: Field[])}
-  {#if fields.length > 0}
-    <Layout pattern="cluster" gap="sm">
-      {#each fields as field (field.id)}
-        {@const open = isOpen(field)}
-        {@const answer = open ? null : form.display(field, form.value(field, values))}
-        <Button
-          size="sm"
-          variant="quiet"
-          icon={open ? Minus : Plus}
-          aria-expanded={open}
-          disabled={fieldError(field) !== undefined}
-          onclick={() => void toggleDetail(field)}
-          >{answer === null
-            ? field.label
-            : m.draftDetailAnswered({ label: field.label, value: answer })}</Button
-        >
-      {/each}
-    </Layout>
-    {@render fieldRows(fields.filter(isOpen))}
+  {#if extras.length}
+    {#if open}{@render fieldRows(more)}{/if}
+    <div>
+      <Button
+        size="sm"
+        variant="quiet"
+        icon={open ? ChevronUp : ChevronDown}
+        aria-expanded={open}
+        disabled={extras.some(issue)}
+        onclick={() => {
+          for (const field of extras) {
+            if (open) openDetails.delete(field.id);
+            else openDetails.add(field.id);
+          }
+        }}
+        >{rows.length
+          ? open
+            ? m.draftFewerTimings()
+            : m.draftMoreTimings()
+          : open
+            ? m.draftFewerDetails()
+            : m.draftMoreDetails()}</Button
+      >
+    </div>
   {/if}
 {/snippet}
 
-{#snippet fieldCell(field: Field, tabled = false)}
+{#snippet fieldCell(field: Field, tabled = false, axis?: string, calculated?: string)}
   <div id={fieldAnchor(field.id)} tabindex="-1" onfocusout={() => void sync.flush()}>
     <Layout pattern="stack" gap="xs">
       {#if field.id === "community_tags"}
@@ -1061,9 +1067,12 @@
         />
       {:else}
         <DraftField
+          {baseUrl}
           {form}
           {field}
           {tabled}
+          {axis}
+          {calculated}
           measured={isMeasured(field)}
           value={form.value(field, values)}
           {selectedEditions}

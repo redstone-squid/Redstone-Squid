@@ -36,6 +36,7 @@
     variant?: "list" | "inline" | "cards";
     columns?: 2 | 3 | 4;
     required?: boolean;
+    clearLabel?: string;
     disabled?: boolean;
     /** `focusOnOpen` puts focus in the search box when its popover opens. */
     search?: { label: string; empty: string; focusOnOpen?: boolean };
@@ -52,6 +53,7 @@
     variant = "list",
     columns,
     required,
+    clearLabel,
     disabled,
     search,
     onchange,
@@ -222,6 +224,11 @@
         </div>
       {/if}
     {/each}
+    {#if clearLabel && type === "radio" && !required && value}
+      <Button size="xs" variant="quiet" {disabled} onclick={() => toggle("", false)}
+        >{clearLabel}</Button
+      >
+    {/if}
     {#if none}<p class="text-sm text-fg-muted">{search?.empty}</p>{/if}
   </div>
   {#if add !== undefined}

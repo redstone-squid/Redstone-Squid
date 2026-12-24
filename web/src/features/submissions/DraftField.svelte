@@ -39,9 +39,12 @@
    * `measured` marks an answer filled in from the schematic. `tabled` is for a cell of a FieldTable, whose headers stand in for the label.
    */
   type Props = {
+    baseUrl?: string;
     form: DraftForm;
     field: DraftField;
     tabled?: boolean;
+    axis?: string;
+    calculated?: string;
     measured?: boolean;
     value: FieldValue;
     selectedEditions?: ("Java" | "Bedrock")[];
@@ -64,9 +67,12 @@
     };
   };
   let {
+    baseUrl,
     form,
     field,
     tabled = false,
+    axis,
+    calculated,
     measured = false,
     value,
     selectedEditions = [],
@@ -92,22 +98,44 @@
       ? undefined
       : (field.help_text ?? undefined),
   );
-  // Most fields are optional, so the few required ones carry the mark.
-  const detail = $derived(
-    measured ? m.draftMeasured() : field.required ? m.draftRequired() : undefined,
-  );
+  const detail = $derived(measured && !axis ? m.draftMeasured() : undefined);
+  const requiredLabel = $derived(field.required ? m.draftRequired() : undefined);
+  const help = $derived.by(() => {
+    const text =
+      field.id === "door_orientation"
+        ? m.draftDoorTypeHelp()
+        : field.id === "timing_convention"
+          ? m.draftConventionHelp()
+          : proposals
+            ? m.draftProposalsHelp()
+            : hint;
+    if (text) return { label: m.draftHelpAbout({ label: field.label }), text };
+    return undefined;
+  });
+  const groups = new Map([
+    ["wiring-placement", m.draftWiring()],
+    ["animated", m.draftAnimated()],
+    ["component", m.draftComponent()],
+    ["miscellaneous", m.draftMiscellaneous()],
+  ]);
   const available = $derived(form.available(field, value, selectedEditions));
   const catalogue = $derived(
-    available.map(({ value, label, description, build_count }) => ({
-      value,
-      label,
-      description: [
-        description,
-        build_count == null ? null : m.tagsBuildCount({ count: build_count }),
-      ]
-        .filter(Boolean)
-        .join(" "),
-    })),
+    available
+      .map(({ value, label, description, build_count, restriction_type }) => ({
+        group: restriction_type ? groups.get(restriction_type) : undefined,
+        value,
+        label,
+        description: [
+          description,
+          build_count == null ? null : m.tagsBuildCount({ count: build_count }),
+        ]
+          .filter(Boolean)
+          .join(" "),
+      }))
+      .sort((a, b) => {
+        const order = [...groups.values()];
+        return order.indexOf(a.group ?? "") - order.indexOf(b.group ?? "");
+      }),
   );
   // Proposed names sit beside catalogue keys in one picker and are split apart on change.
   const options = $derived([
@@ -247,6 +275,16 @@
       />
     {/await}
   {/if}
+{:else if field.id === "dimensions_approximate"}
+  <div class="flex items-center gap-2 text-sm text-fg-muted">
+    <ApproximateToggle
+      label={field.label}
+      pressed={value === true}
+      {disabled}
+      onchange={(checked) => commit(checked || null, "now")}
+    />
+    {value === true ? m.draftApproximate() : m.draftExact()}
+  </div>
 {:else if field.control === "boolean"}
   <CheckField
     label={field.label}
@@ -260,9 +298,11 @@
   <ChoiceGroup
     label={field.label}
     {detail}
-    {hint}
+    {requiredLabel}
+    {help}
     error={shown}
     name={field.id}
+    clearLabel={field.required ? undefined : m.draftClear()}
     variant="inline"
     {options}
     {disabled}
@@ -273,7 +313,8 @@
   <ChoiceGroup
     label={field.label}
     {detail}
-    {hint}
+    {requiredLabel}
+    {help}
     error={shown}
     type="checkbox"
     name={field.id}
@@ -287,7 +328,8 @@
   <Combobox
     label={field.label}
     {detail}
-    {hint}
+    {requiredLabel}
+    {help}
     error={shown}
     name={field.id}
     multiple={field.control === "multi_choice"}
@@ -331,6 +373,7 @@
   />
 {:else if field.control === "credits"}
   <CreditsField
+    {...{ baseUrl, requiredLabel }}
     label={field.label}
     {detail}
     {hint}
@@ -366,13 +409,16 @@
   />
 {:else}
   <TextField
-    label={field.label}
+    label={axis ?? field.label}
+    aria-label={axis ? field.label : undefined}
+    placeholder={calculated}
     {detail}
-    {hint}
+    {requiredLabel}
+    help={axis ? undefined : help}
     error={shown}
-    width={field.control === "number" ? "sm" : "full"}
+    width={!axis && field.control === "number" ? "sm" : "full"}
     inputmode={field.control === "number" ? "numeric" : undefined}
-    suffix={field.unit === "blocks" ? m.draftUnitBlocks() : undefined}
+    suffix={!axis && field.unit === "blocks" ? m.draftUnitBlocks() : undefined}
     maxlength={field.constraints.max_length ?? undefined}
     {disabled}
     value={text}

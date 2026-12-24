@@ -312,6 +312,7 @@ function draftAttachmentScenarios(): Record<
   const limits = {
     max_image_bytes: 20 * 1024 * 1024,
     max_video_bytes: 100 * 1024 * 1024,
+    max_schematic_bytes: 16 * 1024 * 1024,
     max_source_bytes: 200 * 1024 * 1024,
     max_images: 8,
     max_videos: 2,

@@ -6,7 +6,7 @@
   import * as m from "@/locales/messages.gen";
   import SelectField from "@/ui/forms/SelectField.svelte";
   import ConfirmDialog from "@/ui/patterns/ConfirmDialog.svelte";
-  import { DraftForm, type OptionSets } from "./draft-form";
+  import { readStrings, readTags, DraftForm, type OptionSets } from "./draft-form";
   import type { DraftSnapshot, DraftSync } from "./draft-sync";
 
   /**
@@ -39,13 +39,26 @@
     const next = new DraftForm(manifest, { category, origin: draft.origin }, options);
     return form.sections
       .flatMap((section) => section.fields)
-      .filter(
-        (field) =>
-          !form.companion(field) &&
-          next.field(field.id) === undefined &&
-          form.display(field, values[field.id]) !== null,
-      )
-      .map((field) => field.label);
+      .flatMap((field) => {
+        const answer = values[field.id];
+        if (!next.field(field.id))
+          return !form.companion(field) && form.display(field, answer) !== null
+            ? [field.label]
+            : [];
+        const selected =
+          field.control === "showcase_tags"
+            ? readTags(answer).map((tag) => tag.key)
+            : readStrings(answer);
+        return form
+          .options(field)
+          .filter(
+            (option) =>
+              selected.includes(option.value) &&
+              option.applies_to?.length &&
+              !option.applies_to.includes(category),
+          )
+          .map((option) => option.label);
+      });
   });
 
   async function change(): Promise<void> {
