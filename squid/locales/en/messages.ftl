@@ -2301,7 +2301,7 @@ command-layout-review-choice-mode-simulated = simulated
 
 command-layout-review-help = Review together, or operate Alice and Bob yourself in simulated mode.
 
-command-layout-review-mode-help = …
+command-layout-review-mode-help = Simulated: you act as Alice and Bob. Live: other members join.
 
 command-layout-review-mode-name = mode
 

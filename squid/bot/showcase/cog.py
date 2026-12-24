@@ -68,7 +68,11 @@ class LayoutShowcaseCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         ),
     )
     @app_commands.rename(mode=to_locale_str(tr(t"command-layout-review-mode-name = mode")))
-    @app_commands.describe(mode=to_locale_str(tr(t"command-layout-review-mode-help = …")))
+    @app_commands.describe(
+        mode=to_locale_str(
+            tr(t"command-layout-review-mode-help = Simulated: you act as Alice and Bob. Live: other members join.")
+        )
+    )
     @app_commands.choices(
         mode=[
             app_commands.Choice(
