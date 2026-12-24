@@ -37,6 +37,8 @@
     debounceMs?: number;
     labels: SuggestionSource["labels"];
     load: SuggestionSource["load"];
+    /** Use when picking a suggestion also selects an identity. Return the text to insert. */
+    onChoose?: (item: Suggestions["items"][number]) => string;
     width?: FieldMessages["width"];
     clearable?: boolean;
     clearLabel?: string;
@@ -56,6 +58,7 @@
     debounceMs = 250,
     labels,
     load,
+    onChoose,
     clearable = false,
     clearLabel,
     icon: Glyph,
@@ -114,8 +117,9 @@
       replacement.end <= value.length
         ? replacement
         : null;
-    const caret = (span?.start ?? 0) + item.value.length;
-    value = span ? value.slice(0, span.start) + item.value + value.slice(span.end) : item.value;
+    const inserted = onChoose?.(item) ?? item.value;
+    const caret = (span?.start ?? 0) + inserted.length;
+    value = span ? value.slice(0, span.start) + inserted + value.slice(span.end) : inserted;
     dismissed = true;
     await tick();
     input?.focus();

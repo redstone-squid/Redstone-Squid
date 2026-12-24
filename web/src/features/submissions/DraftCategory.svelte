@@ -54,8 +54,8 @@
           .filter(
             (option) =>
               selected.includes(option.value) &&
-              option.applies_to?.length &&
-              !option.applies_to.includes(category),
+              (option.applies_to?.length ?? 0) > 0 &&
+              option.applies_to?.includes(category) === false,
           )
           .map((option) => option.label);
       });

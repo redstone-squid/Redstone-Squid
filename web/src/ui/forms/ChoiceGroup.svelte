@@ -224,7 +224,7 @@
         </div>
       {/if}
     {/each}
-    {#if clearLabel && type === "radio" && !required && value}
+    {#if clearLabel !== undefined && type === "radio" && !required && value}
       <Button size="xs" variant="quiet" {disabled} onclick={() => toggle("", false)}
         >{clearLabel}</Button
       >

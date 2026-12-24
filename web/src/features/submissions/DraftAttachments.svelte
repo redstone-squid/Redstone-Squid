@@ -356,7 +356,8 @@
       if (tooLarge.includes(file)) continue;
       const id = crypto.randomUUID();
       const schematic = isSchematic(file);
-      if (!schematic && URL.createObjectURL) previews.set(id, URL.createObjectURL(file));
+      if (!schematic && typeof URL.createObjectURL === "function")
+        previews.set(id, URL.createObjectURL(file));
       local.set(id, { file, schematic, status: "queued" });
       void upload(id);
     }

@@ -56,10 +56,10 @@
   const ONWARD = "onward";
   let removed = $state<EditionClaims[]>([]);
   let expanded = $state(
-    untrack(() => Boolean(server?.value || entries.some((entry) => entry.claims.length))),
+    untrack(() => (server?.value ?? "") !== "" || entries.some((entry) => entry.claims.length > 0)),
   );
-  const open = $derived(expanded || !!error || !!server?.error);
-  const preset = $derived(server?.options.find((option) => option.value === server?.value));
+  const open = $derived(expanded || error !== undefined || server?.error !== undefined);
+  const preset = $derived(server?.options.find((option) => option.value === server.value));
 
   /** An edition's releases, newest first. */
   const releases = (edition: Edition) =>
@@ -142,7 +142,7 @@
         />
         {#if selected}
           <Text size="sm" tone="muted"
-            >{selected.claims.length
+            >{selected.claims.length > 0
               ? selected.claims.map(claimLabel).join(", ")
               : submitting
                 ? latest
@@ -164,11 +164,11 @@
     {#each entries as { edition, claims } (edition)}
       {@const known = releases(edition)}
       {@const presets = server?.options.filter((item) => item.edition === edition) ?? []}
-      {@const rows:ReleaseClaim[]=[...claims,{kind:"exact",first:""}]}
-      <div class="grid min-w-0 gap-2">
+      {@const rows = [...claims, { kind: "exact" as const, first: "", exclude: false }]}
+      <Layout gap="xs">
         {#if entries.length > 1}<Text weight="semibold">{compatibilityEdition(edition)}</Text>{/if}
         {#each rows as claim, index (index)}
-          <div class="flex min-w-0 items-center gap-2">
+          <Layout pattern="cluster" gap="xs" wrap={false}>
             {#if claim.exclude}
               <Text>{claimLabel(claim)}</Text>
             {:else}
@@ -194,13 +194,13 @@
                 ]}
                 value={claim.first}
                 onchange={(next) => {
-                  if (typeof next !== "string" || !next) return;
-                  const match = presets.find((item) => item.value === next);
+                  if (typeof next !== "string" || next === "") return;
+                  const match = presets.some((item) => item.value === next);
                   if (match) {
                     server?.onedit(next);
                     if (next.startsWith("server-only:")) return;
                     const release = next.split(" ").at(-1);
-                    if (release && known.some((item) => item.value === release))
+                    if (release !== undefined && known.some((item) => item.value === release))
                       setRow(edition, rows, index, release, release);
                     return;
                   }
@@ -229,7 +229,7 @@
                   ]}
                   value={rangeEnd(claim, known)}
                   onchange={(next) => {
-                    if (typeof next === "string" && next)
+                    if (typeof next === "string" && next !== "")
                       setRow(edition, rows, index, claim.first, next);
                   }}
                 />
@@ -250,9 +250,9 @@
                   )}
               />
             {/if}
-          </div>
+          </Layout>
         {/each}
-      </div>
+      </Layout>
     {/each}
     {#if server?.value}
       <Layout pattern="cluster">
@@ -264,7 +264,7 @@
           variant="quiet"
           {disabled}
           label={m.draftRemoveOption({ label: preset?.label ?? m.draftServers() })}
-          onclick={() => server?.onedit(null)}
+          onclick={() => server.onedit(null)}
         />
       </Layout>
     {/if}
@@ -276,11 +276,11 @@
       variant="quiet"
       icon={open ? ChevronUp : ChevronDown}
       aria-expanded={open}
-      disabled={!!error || !!server?.error}
+      disabled={error !== undefined || server?.error !== undefined}
       onclick={() => (expanded = !expanded)}
       >{open
         ? m.draftCompatibilityHide()
-        : server?.options.length
+        : (server?.options.length ?? 0) > 0
           ? m.draftCompatibilitySpecifyServers()
           : m.draftCompatibilitySpecify()}</Button
     >

@@ -2,6 +2,7 @@
   import { isEqual } from "es-toolkit";
   import { untrack, type ComponentProps } from "svelte";
   import * as m from "@/locales/messages.gen";
+  import Layout from "@/ui/layout/Layout.svelte";
   import ApproximateToggle from "@/ui/forms/ApproximateToggle.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";
   import Switch from "@/ui/forms/Switch.svelte";
@@ -100,7 +101,7 @@
       ? undefined
       : (field.help_text ?? undefined),
   );
-  const detail = $derived(measured && !axis ? m.draftMeasured() : undefined);
+  const detail = $derived(measured && axis === undefined ? m.draftMeasured() : undefined);
   const requiredLabel = $derived(field.required ? m.draftRequired() : undefined);
   const help = $derived.by(() => {
     const text =
@@ -111,7 +112,7 @@
           : proposals
             ? m.draftProposalsHelp()
             : hint;
-    if (text) return { label: m.draftHelpAbout({ label: field.label }), text };
+    if (text !== undefined) return { label: m.draftHelpAbout({ label: field.label }), text };
     return undefined;
   });
   const groups = new Map([
@@ -124,7 +125,7 @@
   const catalogue = $derived(
     available
       .map(({ value, label, description, build_count, restriction_type }) => ({
-        group: restriction_type ? groups.get(restriction_type) : undefined,
+        group: restriction_type != null ? groups.get(restriction_type) : undefined,
         value,
         label,
         description: [
@@ -134,8 +135,8 @@
           .filter(Boolean)
           .join(" "),
       }))
-      .sort((a, b) => {
-        const order = [...groups.values()];
+      .toSorted((a, b) => {
+        const order = groups.values().toArray();
         return order.indexOf(a.group ?? "") - order.indexOf(b.group ?? "");
       }),
   );
@@ -278,15 +279,16 @@
     {/await}
   {/if}
 {:else if field.id === "dimensions_approximate"}
-  <div class="flex items-center gap-2 text-sm text-fg-muted">
+  <Layout pattern="cluster" gap="xs" class="text-sm text-fg-muted">
     <ApproximateToggle
       label={field.label}
       pressed={value === true}
+      standalone
       {disabled}
-      onchange={(checked) => commit(checked || null, "now")}
+      onchange={(checked: boolean) => commit(checked ? true : null, "now")}
     />
     {value === true ? m.draftApproximate() : m.draftExact()}
-  </div>
+  </Layout>
 {:else if field.control === "boolean"}
   <CheckField
     label={field.label}
@@ -349,8 +351,6 @@
 {:else if field.control === "links"}
   <LinksField
     label={field.label}
-    {detail}
-    {hint}
     error={shown}
     {disabled}
     {value}
@@ -375,7 +375,8 @@
   />
 {:else if field.control === "credits"}
   <CreditsField
-    {...{ baseUrl, requiredLabel }}
+    {baseUrl}
+    {requiredLabel}
     label={field.label}
     {detail}
     {hint}
@@ -412,15 +413,15 @@
 {:else}
   <TextField
     label={axis ?? field.label}
-    aria-label={axis ? field.label : undefined}
+    aria-label={axis !== undefined ? field.label : undefined}
     placeholder={calculated}
     {detail}
     {requiredLabel}
-    help={axis ? undefined : help}
+    help={axis !== undefined ? undefined : help}
     error={shown}
-    width={!axis && field.control === "number" ? "sm" : "full"}
+    width={axis === undefined && field.control === "number" ? "sm" : "full"}
     inputmode={field.control === "number" ? "numeric" : undefined}
-    suffix={!axis && field.unit === "blocks" ? m.draftUnitBlocks() : undefined}
+    suffix={axis === undefined && field.unit === "blocks" ? m.draftUnitBlocks() : undefined}
     maxlength={field.constraints.max_length ?? undefined}
     {disabled}
     value={text}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import * as m from "@/locales/messages.gen";
+  import Layout from "@/ui/layout/Layout.svelte";
   import FieldGroup from "@/ui/forms/FieldGroup.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import type { DraftField, FieldValue } from "./draft-form";
@@ -39,8 +40,8 @@
     calculated !== undefined &&
       typeof values.reported_volume === "number" &&
       values.reported_volume !== calculated &&
-      !values.reported_volume_approximate &&
-      !values.dimensions_approximate,
+      values.reported_volume_approximate !== true &&
+      values.dimensions_approximate !== true,
   );
 </script>
 
@@ -54,19 +55,25 @@
         text: capture ? m.draftBuildSizeHelp() : m.draftDoorDimensionsHelp(),
       }}
     >
-      <div class="grid items-start gap-3 @lg:grid-cols-[minmax(0,1fr)_10rem]">
-        <div class="grid min-w-0 gap-2">
-          <div class="flex items-start gap-1">
+      <Layout pattern="cluster" gap="sm" align="start">
+        <Layout class="flex-1 basis-64" gap="xs">
+          <Layout pattern="cluster" align="start" gap="2xs" wrap={false}>
             {#each axes as axis, i (axis.id)}
-              {#if i}<span aria-hidden="true" class="pt-8 text-fg-muted">×</span>{/if}
+              {#if i}<span
+                  aria-hidden="true"
+                  class="flex h-control items-center self-end text-fg-muted">×</span
+                >{/if}
               <div class="min-w-0 flex-1">{@render cell(axis, false, labels[i]?.())}</div>
             {/each}
-          </div>
+          </Layout>
           {#if approximate}{@render cell(approximate, false)}{/if}
-        </div>
-        {#if volume}{@render cell(volume, false, volume.label, calculated?.toString())}{/if}
-      </div>
-      {#if conflict}<Notice tone="warning">{m.draftVolumeConflict({ volume: calculated! })}</Notice
+        </Layout>
+        {#if volume}<div class="w-40 max-w-full">
+            {@render cell(volume, false, volume.label, calculated?.toString())}
+          </div>{/if}
+      </Layout>
+      {#if conflict && calculated !== undefined}<Notice tone="warning"
+          >{m.draftVolumeConflict({ volume: calculated })}</Notice
         >{/if}
     </FieldGroup>
   {:else}

@@ -113,7 +113,10 @@ const palette = {
       width={Astro.props.wide ? "wide" : "content"}
       as="main"
       id="main-content"
-      class="grid grid-cols-1 content-start gap-8 py-12"
+      class:list={[
+        "grid grid-cols-1 content-start gap-8",
+        Astro.props.wide ? "py-4 sm:py-6" : "py-12",
+      ]}
     >
       <slot />
     </Container>

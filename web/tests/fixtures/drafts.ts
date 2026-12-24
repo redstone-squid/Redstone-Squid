@@ -9,7 +9,7 @@ import type {
   RecordPreview,
   StoredDraftResponse,
 } from "@/generated/types.gen";
-import { doorManifest } from "@/workbench/submission-fixtures";
+import { doorManifest, doorOptions } from "@/workbench/submission-fixtures";
 
 /**
  * Submission drafts for the fixture API, kept per browser session so tests stay apart. Changes
@@ -18,6 +18,7 @@ import { doorManifest } from "@/workbench/submission-fixtures";
  */
 const drafts = new Map<string, Map<string, StoredDraftResponse>>();
 const manifest = doorManifest("en");
+const options: Record<string, FormOptionSetResponse["options"]> = doorOptions("en");
 const door = manifest.categories.find((category) => category.code === "door");
 const sections = [...manifest.common_sections, ...(door?.sections ?? [])];
 const fields = (door?.section_order ?? [])
@@ -110,13 +111,7 @@ export async function routeDrafts(
       source,
       category: url.searchParams.get("category") ?? "door",
       revision: 1,
-      options:
-        source === "measurements"
-          ? [{ value: "ticks", label: "Tick count", value_type: "numeric" }]
-          : [
-              { value: "java-1.21.4", label: "Java 1.21.4", value_type: null },
-              { value: "java-1.20.6", label: "Java 1.20.6", value_type: null },
-            ],
+      options: options[source] ?? [],
     } satisfies FormOptionSetResponse);
   if (!path.startsWith("/v1/submissions/drafts")) return undefined;
   if (session === null) return json({ status: 401, code: "UNAUTHORIZED", title: "Sign in" }, 401);

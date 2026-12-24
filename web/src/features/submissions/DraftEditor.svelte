@@ -319,7 +319,11 @@
   function editField(field: Field, value: FieldValue | null, when: "idle" | "now"): void {
     touched = true;
     attemptIssues = attemptIssues.filter((issue) => issue.field_id !== field.id);
-    if (value == null && field.approximate_field && values[field.approximate_field]) {
+    if (
+      value == null &&
+      field.approximate_field != null &&
+      values[field.approximate_field] === true
+    ) {
       sync.edit({ field_id: field.approximate_field, kind: "unset" }, "idle");
     }
     sync.edit(
@@ -494,14 +498,15 @@
               id: item.upload_id,
               preview: {
                 kind: item.kind === "video" ? ("video" as const) : ("image" as const),
-                src: baseUrl ? new URL(item.url, baseUrl).href : item.url,
+                src: baseUrl !== "" ? new URL(item.url, baseUrl).href : item.url,
               },
               thumb:
-                item.thumbnail_url || item.kind === "image"
+                item.thumbnail_url != null || item.kind === "image"
                   ? {
-                      src: baseUrl
-                        ? new URL(item.thumbnail_url ?? item.url, baseUrl).href
-                        : (item.thumbnail_url ?? item.url),
+                      src:
+                        baseUrl !== ""
+                          ? new URL(item.thumbnail_url ?? item.url, baseUrl).href
+                          : (item.thumbnail_url ?? item.url),
                     }
                   : undefined,
               status: removedMedia.includes(item.upload_id)
@@ -523,7 +528,7 @@
       ? removedMedia.filter((item) => item !== id)
       : [...removedMedia, id];
     if (!saved)
-      void sync.save().catch((error) => {
+      void sync.save().catch((error: unknown) => {
         failure = errorMessage(ApiError.from(error));
       });
   }
@@ -691,7 +696,7 @@
 
 <!-- The page measures itself, so the preview's place follows the space the editor has. -->
 <div class="@container" bind:clientWidth={width}>
-  <Layout pattern="stack" gap="xl">
+  <Layout pattern="stack" gap="md">
     <PageHeader {title} {eyebrow} pinActions>
       {#snippet meta()}
         <Layout pattern="cluster">
@@ -824,14 +829,15 @@
             panel="compact"
             align="end"
             trigger={{
-              label: required.required ? m.draftProgressShort(required) : m.draftChecklistTitle(),
-              name: required.required ? label : undefined,
+              label:
+                required.required > 0 ? m.draftProgressShort(required) : m.draftChecklistTitle(),
+              name: required.required > 0 ? label : undefined,
               icon: ChevronDown,
               size: "sm",
               variant: "quiet",
             }}
           >
-            <div class="grid gap-1 p-1">
+            <Layout gap="2xs">
               {#if required.required}<Text weight="semibold">{label}</Text>{/if}
               {#each blockers as blocker, i (i)}
                 <Link
@@ -843,7 +849,7 @@
                   }}>{blocker.checklist ?? blocker.message}</Link
                 >
               {/each}
-            </div>
+            </Layout>
           </Popover>
         {/if}
         {#if owner && draft.viewer.can_edit}
@@ -878,9 +884,9 @@
       {/snippet}
       <Layout pattern="stack" gap="xl">
         {#if files}
+          {@const limits = files.media.limits}
           <Section id={FILES_ANCHOR} title={m.draftFilesTitle()} surface>
             {#snippet actions()}
-              {@const limits = files!.media.limits}
               <Popover
                 align="end"
                 trigger={{
@@ -891,7 +897,7 @@
                   label: m.draftFormats(),
                 }}
               >
-                <span class="grid gap-2">
+                <span class="grid">
                   <span
                     >{m.draftSchematicLimit({ size: megabytes(limits.max_schematic_bytes) })}</span
                   >
@@ -1077,7 +1083,7 @@
             else openDetails.add(field.id);
           }
         }}
-        >{rows.length
+        >{rows.length > 0
           ? open
             ? m.draftFewerTimings()
             : m.draftMoreTimings()
@@ -1108,9 +1114,10 @@
           }}
         />
       {:else}
-        {@const server = field.control === "compatibility" && form.field("tested_server")}
+        {@const server =
+          field.control === "compatibility" ? form.field("tested_server") : undefined}
         <DraftField
-          server={server
+          server={server !== undefined
             ? {
                 options: form.options(server),
                 value: typeof values.tested_server === "string" ? values.tested_server : "",

@@ -117,7 +117,7 @@
             type="button"
             class="relative grid aspect-video min-h-24 w-full cursor-pointer place-items-center overflow-hidden rounded-md border border-line bg-surface-muted disabled:cursor-default"
             aria-label={item.name}
-            disabled={!item.preview?.src}
+            disabled={item.preview?.src === undefined}
             onclick={() => (selected = item)}
           >
             {#if item.thumb}
@@ -188,7 +188,7 @@
       closeLabel={gallery.close}
       size="lg"
       onOpenChange={(open) => {
-        if (!open) selected = undefined;
+        if (open === false) selected = undefined;
       }}
     >
       {#if selected.preview.kind === "video"}

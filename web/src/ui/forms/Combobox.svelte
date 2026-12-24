@@ -140,7 +140,7 @@
       )}
     >
       {#each shown as option, index (option.value)}
-        {#if option.group && option.group !== shown[index - 1]?.group}
+        {#if option.group !== undefined && option.group !== shown[index - 1]?.group}
           <div class="px-3 pt-2 pb-1 text-xs font-semibold text-fg-muted">{option.group}</div>
         {/if}
         <Combobox.Item

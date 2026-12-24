@@ -133,7 +133,9 @@ it("keeps a credit's identity while its part changes, and drops the part once cl
   const onedit = vi.fn();
   const linked = { name: "Sam", role: "creator", subject: "42", credit_id: "c1" };
   render(CreditsField, { label: "Credits", value: [linked], onedit });
-  await userEvent.click(screen.getByRole("button", { name: "Change credits" }));
+  screen.getByRole("button", { name: "Person 1" }).focus();
+  await userEvent.keyboard("{Enter}");
+  await userEvent.click(await screen.findByText("Their part"));
   const part = screen.getByRole("textbox", { name: /Their part/ });
 
   await userEvent.type(part, "ROM");
@@ -269,10 +271,9 @@ describe("DraftEditor", () => {
     render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission });
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
     const summary = await screen.findByRole("alert");
-    expect(within(summary).getByRole("link", { name: "Works in: Required." })).toHaveAttribute(
-      "href",
-      "#field-version_compatibility",
-    );
+    expect(
+      within(summary).getByRole("link", { name: "Who can download the schematic: Required." }),
+    ).toHaveAttribute("href", "#field-schematic_visibility");
     expect(started).toBe(false);
   });
 
@@ -280,7 +281,7 @@ describe("DraftEditor", () => {
     const sent = acceptChanges(scenarios.submission.draft);
     render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission });
     const user = userEvent.setup();
-    const width = screen.getByRole("textbox", { name: /Clear opening width/ });
+    const width = screen.getByRole("textbox", { name: /Door width/ });
     await user.clear(width);
     await user.type(width, "600");
     await user.tab();
@@ -321,7 +322,7 @@ describe("DraftEditor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
     const summary = await screen.findByRole("alert");
     expect(
-      within(summary).getByRole("link", { name: "Clear opening width: Must be at most 512." }),
+      within(summary).getByRole("link", { name: "Door width: Must be at most 512." }),
     ).toBeVisible();
     expect(within(summary).getByRole("link", { name: "Upload a schematic." })).toHaveAttribute(
       "href",
@@ -717,13 +718,11 @@ describe("draft fields", () => {
       [linked],
     );
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Change credits" }));
     await user.selectOptions(screen.getByRole("combobox", { name: "Role" }), "designer");
     expect(onedit).toHaveBeenLastCalledWith([{ ...linked, role: "designer" }], "idle");
-    await user.type(screen.getByRole("textbox", { name: "Name" }), "my");
+    await user.type(given(screen.getAllByRole("combobox", { name: "Name" })[0]), "my");
     expect(onedit).toHaveBeenLastCalledWith([{ name: "Sammy", role: "designer" }], "idle");
-    await user.click(screen.getByRole("button", { name: "Add a person" }));
-    await user.type(given(screen.getAllByRole("textbox", { name: "Name" })[1]), "Alex");
+    await user.type(given(screen.getAllByRole("combobox", { name: "Name" })[1]), "Alex");
     expect(onedit).toHaveBeenLastCalledWith(
       [
         { name: "Sammy", role: "designer" },
@@ -771,7 +770,7 @@ describe("DraftEditor states", () => {
       given(document.getElementById("field-capture_width") ?? undefined),
     ).getByRole("textbox");
     await vi.waitFor(() => expect(width).toHaveValue("9"));
-    expect(screen.getByText("(measured)")).toBeVisible();
+    expect(screen.getByText("Filled in from your schematic")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(width).toHaveValue("");
     await vi.waitFor(() =>
@@ -793,7 +792,7 @@ describe("DraftEditor states", () => {
       source_messages: [
         { content: "2x2 door, 8gt", created_at: null, url: "https://discord.test/m/1" },
       ],
-      unresolved_fields: ["version_compatibility"],
+      unresolved_fields: ["schematic_visibility"],
       expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     };
     render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission, draft });

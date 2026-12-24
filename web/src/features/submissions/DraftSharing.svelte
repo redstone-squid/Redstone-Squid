@@ -13,6 +13,7 @@
   import CopyButton from "@/ui/actions/CopyButton.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
+  import Layout from "@/ui/layout/Layout.svelte";
   import Dialog from "@/ui/overlays/Dialog.svelte";
 
   let { api, draftId }: { api: BrowserApi; draftId: string } = $props();
@@ -61,25 +62,26 @@
   closeLabel={m.draftClose()}
   trigger={{ icon: UserPlus, iconOnly: true, label: m.draftShare(), variant: "quiet" }}
   onOpenChange={(open) => {
-    if (open) void update("list");
+    if (open === true) void update("list");
   }}
 >
-  <div class="grid gap-4">
+  <Layout gap="md">
     <form
-      class="flex items-end gap-2"
       onsubmit={(e) => {
         e.preventDefault();
         void update("invite", account.trim());
       }}
     >
-      <TextField class="flex-1" label={m.settingsAccountId()} bind:value={account} required />
-      <Button type="submit" variant="primary" disabled={pending || !account.trim()}
-        >{m.draftInvite()}</Button
-      >
+      <Layout pattern="cluster" gap="xs" align="end" wrap={false}>
+        <TextField class="flex-1" label={m.settingsAccountId()} bind:value={account} required />
+        <Button type="submit" variant="primary" disabled={pending || account.trim() === ""}
+          >{m.draftInvite()}</Button
+        >
+      </Layout>
     </form>
     {#if error}<Notice tone="danger" role="alert">{error}</Notice>{/if}
     {#each editors as editor (editor)}
-      <div class="flex items-center justify-between gap-2 text-sm">
+      <Layout pattern="split" gap="xs" class="text-sm" wrap={false}>
         <span class="wrap-anywhere">{editor}</span>
         <Button
           size="sm"
@@ -90,9 +92,9 @@
           disabled={pending}
           onclick={() => void update("remove", editor)}
         />
-      </div>
+      </Layout>
     {/each}
-  </div>
+  </Layout>
   {#snippet footer()}
     <CopyButton
       value={link}

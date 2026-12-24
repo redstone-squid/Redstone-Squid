@@ -72,7 +72,7 @@
   });
 </script>
 
-{#if changes.length || comment.trim()}
+{#if changes.length > 0 || comment.trim() !== ""}
   <Section title={m.draftChangesTitle()} surface>
     {#if changes.length > 0}
       <Diff

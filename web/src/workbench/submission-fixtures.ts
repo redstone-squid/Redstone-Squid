@@ -424,7 +424,7 @@ const approximately = (id: string, label: string) => field(id, label, "boolean",
 export function doorManifest(locale: Locale): FormManifestResponse {
   return {
     schema_id: "squid.build-submission",
-    revision: 13,
+    revision: 26,
     minimum_protocol: 1,
     maximum_protocol: 1,
     common_sections: [
@@ -460,6 +460,7 @@ export function doorManifest(locale: Locale): FormManifestResponse {
           blocks("capture_width", m.storyDraftBuildWidth(locale), false),
           blocks("capture_height", m.storyDraftBuildHeight(locale), false),
           blocks("capture_depth", m.storyDraftBuildDepth(locale), false),
+          approximately("dimensions_approximate", m.draftApproximate(locale)),
           { ...blocks("reported_volume", m.buildReportedVolume(locale), false), detail: true },
         ],
       },
@@ -467,10 +468,14 @@ export function doorManifest(locale: Locale): FormManifestResponse {
         id: "versions",
         title: m.workbenchMinecraftVersion(locale),
         fields: [
-          field("version_compatibility", m.storyDraftWorksIn(locale), "choice", {
+          field("compatibility", m.workbenchMinecraftVersion(locale), "compatibility", {
             required: true,
-            help_text: m.storyDraftWorksInHelp(locale),
-            option_source: "build_compatibility_versions",
+            default: { editions: [{ edition: "Java", claims: [] }] },
+            option_source: "approved_source_versions",
+          }),
+          field("tested_server", m.draftServers(locale), "choice", {
+            detail: true,
+            option_source: "compatibility_servers",
           }),
         ],
       },
@@ -584,6 +589,9 @@ export function doorManifest(locale: Locale): FormManifestResponse {
               }),
               blocks("opening_width", m.storyDraftOpeningWidth(locale), true),
               blocks("opening_height", m.storyDraftOpeningHeight(locale), true),
+              field("patterns", m.tagsPatterns(locale), "multi_choice", {
+                option_source: "approved_patterns",
+              }),
               field("door_expansion", m.storyDraftExpansion(locale), "door_expansion", {
                 help_text: m.storyDraftExpansionHelp(locale),
               }),
@@ -615,7 +623,7 @@ function storedDraft(overrides: Partial<StoredDraftResponse> = {}): StoredDraftR
     viewer: { role: "owner", can_edit: true, can_discard: true },
     id: "story-draft",
     schema_id: "squid.build-submission",
-    schema_revision: 13,
+    schema_revision: 26,
     category: "door",
     revision: 3,
     status: "editing",
@@ -650,23 +658,28 @@ function storedDraft(overrides: Partial<StoredDraftResponse> = {}): StoredDraftR
     progress: {
       sections: [
         { section_id: "door_geometry", required: 3, filled: 3 },
-        { section_id: "versions", required: 1, filled: 0 },
+        { section_id: "versions", required: 1, filled: 1 },
         { section_id: "identity", required: 1, filled: 1 },
         { section_id: "publishing", required: 2, filled: 1 },
       ],
-      missing: ["version_compatibility", "schematic_visibility"],
+      missing: ["schematic_visibility"],
     },
     ...overrides,
   };
 }
 
-/** The draft editor as a new submission, an edit of a published build, and a shared read-only draft. */
-export function draftEditorScenarios() {
-  const manifest = doorManifest(getLocale());
-  const options = {
-    build_compatibility_versions: [
-      { value: "java-1.21.4", label: "Java 1.21.4", value_type: null },
-      { value: "java-1.20.6", label: "Java 1.20.6", value_type: null },
+export function doorOptions(locale: Locale) {
+  return {
+    compatibility_servers: [
+      {
+        value: "SMP Java 1.21.4",
+        label: "SMP · 1.21.4",
+        edition: "Java" as const,
+        value_type: null,
+      },
+    ],
+    approved_patterns: [
+      { value: "flush", label: m.storyOrientationFlush(locale), value_type: null },
     ],
     approved_source_versions: (
       [
@@ -681,16 +694,31 @@ export function draftEditorScenarios() {
       value_type: null,
     })),
     community_tags: [
-      { value: "compact", label: m.storyCompactTag(), value_type: null, build_count: 12 },
+      { value: "compact", label: m.storyCompactTag(locale), value_type: null, build_count: 12 },
     ],
     measurements: [
-      { value: "piston_count", label: m.storyDraftPistons(), value_type: "numeric" as const },
+      { value: "piston_count", label: m.storyDraftPistons(locale), value_type: "numeric" as const },
     ],
     approved_restrictions: [
-      { value: "slimeless", label: m.storyDraftSlimeless(), value_type: null },
-      { value: "observerless", label: m.storyDraftObserverless(), value_type: null },
+      {
+        value: "slimeless",
+        label: m.storyDraftSlimeless(locale),
+        restriction_type: "component",
+        value_type: null,
+      },
+      {
+        value: "observerless",
+        label: m.storyDraftObserverless(locale),
+        restriction_type: "component",
+        value_type: null,
+      },
     ],
   };
+}
+/** The draft editor as a new submission, an edit of a published build, and a shared read-only draft. */
+export function draftEditorScenarios() {
+  const manifest = doorManifest(getLocale());
+  const options = doorOptions(getLocale());
   const files = draftAttachmentScenarios().uploaded;
   const published = {
     compatibility: {
@@ -717,19 +745,7 @@ export function draftEditorScenarios() {
       manifest: {
         ...manifest,
         revision: 19,
-        common_sections: publicEdit(manifest.common_sections).map((section) =>
-          section.id === "versions"
-            ? {
-                ...section,
-                fields: [
-                  field("compatibility", "Minecraft version", "compatibility", {
-                    required: true,
-                    option_source: "approved_source_versions",
-                  }),
-                ],
-              }
-            : section,
-        ),
+        common_sections: publicEdit(manifest.common_sections),
         categories: manifest.categories.map((category) => ({
           ...category,
           sections: publicEdit(category.sections),

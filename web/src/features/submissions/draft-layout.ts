@@ -4,8 +4,8 @@ import { timingTable, type DraftField, type DraftForm } from "./draft-form";
 
 const OPENING = ["opening_width", "opening_height", "opening_depth"];
 const CAPTURE = ["capture_width", "capture_height", "capture_depth"];
-const SIZES = [...OPENING, ...CAPTURE, "dimensions_approximate", "reported_volume"];
-const TIMINGS = [
+const SIZES = new Set([...OPENING, ...CAPTURE, "dimensions_approximate", "reported_volume"]);
+const TIMINGS = new Set([
   "opening_time",
   "closing_time",
   "visible_opening_time",
@@ -17,7 +17,7 @@ const TIMINGS = [
   "retraction_time",
   "extension_reset_time",
   "retraction_reset_time",
-];
+]);
 
 /** Place fields by ID. A new field keeps its manifest section until the editor places it. */
 export function formCards(form: DraftForm, categoryLabel: string, shown: DraftField[]) {
@@ -38,9 +38,7 @@ export function formCards(form: DraftForm, categoryLabel: string, shown: DraftFi
     },
     {
       id: "build",
-      title: shown.some((field) => TIMINGS.includes(field.id))
-        ? m.draftCardSpec()
-        : m.draftBuildSize(),
+      title: shown.some((field) => TIMINGS.has(field.id)) ? m.draftCardSpec() : m.draftBuildSize(),
       ids: [...CAPTURE, "dimensions_approximate", "reported_volume", ...TIMINGS],
     },
     {
@@ -70,7 +68,7 @@ export function formCards(form: DraftForm, categoryLabel: string, shown: DraftFi
     .filter((card) => card.fields.length > 0)
     .map(({ id, title, fields: all }) => {
       const { rows, rest } = timingTable(all);
-      const [size, normal] = partition(rest, (field) => SIZES.includes(field.id));
+      const [size, normal] = partition(rest, (field) => SIZES.has(field.id));
       const [more, fields] = partition(normal, (field) => field.detail && id !== "versions");
       const [first, after] = partition(fields, (field) =>
         ["door_orientation", "movement_orientation"].includes(field.id),

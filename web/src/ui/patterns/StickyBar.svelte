@@ -13,9 +13,10 @@
 </script>
 
 <div
+  data-wide={fullBleed || undefined}
   class={cn(
     "sticky top-0 z-sticky flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface py-2",
-    fullBleed && "full-bleed gap-x-1",
+    fullBleed && "gap-x-1",
     className,
   )}
 >
@@ -32,16 +33,16 @@
 
 <style>
   /* Extend both edges without widening the bar or introducing a scroll container. */
-  .full-bleed::before {
+  [data-wide]::before {
     content: "";
     position: absolute;
     inset: 0;
-    z-index: -1;
-    background: inherit;
+    pointer-events: none;
+    background: transparent;
     box-shadow: 0 0 0 100vmax var(--color-surface);
     clip-path: inset(0 -100vmax);
   }
-  .full-bleed {
+  [data-wide] {
     border-image: linear-gradient(var(--color-line) 0 0) 0 0 1 / 0 0 1px / 0 100vmax;
   }
 </style>
