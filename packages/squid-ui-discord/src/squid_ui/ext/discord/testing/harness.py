@@ -4,7 +4,7 @@ import inspect
 import itertools
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any, Self, override
+from typing import Any, override
 
 import discord
 from squid_ui.ext.discord.delivery import DeliveryResult, EditHandle, MessageDestination, handle_for
@@ -274,11 +274,6 @@ class MessageHarness:
     @property
     def deletions(self) -> list[CallRecord]:
         return self.delete.records
-
-    def fail_edits_with(self, error: BaseException | None) -> Self:
-        """Inject `error` into subsequent edits, or clear the fault with `None`."""
-        self.edit.error = error
-        return self
 
 
 class InteractionHarness:

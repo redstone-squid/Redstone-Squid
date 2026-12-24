@@ -63,9 +63,6 @@ class ResourceCost:
             if spent > capacity:
                 yield name, spent, capacity
 
-    def cheaper_anywhere(self, other: ResourceCost) -> bool:
-        return any(self.get(name) < other.get(name) for name in {*self.values, *other.values})
-
 
 EMPTY_COST = ResourceCost()
 

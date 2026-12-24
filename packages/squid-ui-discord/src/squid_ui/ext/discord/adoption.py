@@ -695,7 +695,6 @@ class _ProxyResponse:
                 "push one with squid_ui.ext.discord.StackNavigator, or end this one with event.finish_on_success()"
             )
             raise AdoptionError(message)
-        self._proxy.flush_requested = True
         self._done = True
 
     async def defer(self, *_args: Any, **_kwargs: Any) -> None:
@@ -795,7 +794,6 @@ class _InteractionProxy:
         self.component = component
         self.responder = answers
         self.view = view
-        self.flush_requested = False
         self.response = _ProxyResponse(self)
         self.followup = _ProxyFollowup(self)
 
