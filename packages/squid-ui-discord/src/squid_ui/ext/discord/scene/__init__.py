@@ -4,6 +4,8 @@ from squid_ui.ext.discord.scene.codec import DIALECT
 from squid_ui.ext.discord.scene.model import Button as Button
 from squid_ui.ext.discord.scene.model import ClassicMessage as ClassicMessage
 from squid_ui.ext.discord.scene.model import ClassicRow as ClassicRow
+from squid_ui.ext.discord.scene.model import Collapsible as Collapsible
+from squid_ui.ext.discord.scene.model import CollapsibleItem as CollapsibleItem
 from squid_ui.ext.discord.scene.model import ComponentsV2 as ComponentsV2
 from squid_ui.ext.discord.scene.model import Control as Control
 from squid_ui.ext.discord.scene.model import Embed as Embed
@@ -19,11 +21,15 @@ from squid_ui.ext.discord.scene.model import GalleryItem as GalleryItem
 from squid_ui.ext.discord.scene.model import Link as Link
 from squid_ui.ext.discord.scene.model import Node as Node
 from squid_ui.ext.discord.scene.model import Option as Option
+from squid_ui.ext.discord.scene.model import OverflowGroup as OverflowGroup
+from squid_ui.ext.discord.scene.model import OverflowItem as OverflowItem
+from squid_ui.ext.discord.scene.model import OverflowMenu as OverflowMenu
 from squid_ui.ext.discord.scene.model import Panel as Panel
 from squid_ui.ext.discord.scene.model import PremiumButton as PremiumButton
 from squid_ui.ext.discord.scene.model import RoutedButton as RoutedButton
 from squid_ui.ext.discord.scene.model import RoutedSelect as RoutedSelect
 from squid_ui.ext.discord.scene.model import Row as Row
+from squid_ui.ext.discord.scene.model import RowItem as RowItem
 from squid_ui.ext.discord.scene.model import Section as Section
 from squid_ui.ext.discord.scene.model import Select as Select
 from squid_ui.ext.discord.scene.model import Separator as Separator
@@ -49,6 +55,8 @@ __all__ = [
     "ClassicRow",
     "Codec",
     "CodecError",
+    "Collapsible",
+    "CollapsibleItem",
     "ComponentsV2",
     "Control",
     "Embed",
@@ -65,12 +73,16 @@ __all__ = [
     "Link",
     "Node",
     "Option",
+    "OverflowGroup",
+    "OverflowItem",
+    "OverflowMenu",
     "Pager",
     "Panel",
     "PremiumButton",
     "RoutedButton",
     "RoutedSelect",
     "Row",
+    "RowItem",
     "Scene",
     "Section",
     "Select",

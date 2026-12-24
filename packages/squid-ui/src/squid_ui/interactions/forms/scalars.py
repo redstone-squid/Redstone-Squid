@@ -1,13 +1,17 @@
-"""Text, numeric, boolean and scale fields."""
+"""Text, numeric, boolean, color and scale fields."""
 
 import math
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from sys import float_info
-from typing import Literal, override
+from typing import ClassVar, Literal, override
 
 from squid_ui.content.text import TextLike
 from squid_ui.interactions.forms.fields import FormField, FormValueError, _check_bounds, _check_integer_bounds, _invalid
+from squid_ui.palette import Color
+
+_HEX_COLOR = re.compile(r"#?([0-9a-fA-F]{6})")
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,6 +170,31 @@ class ScaleField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](For
             return str(int(str(value).strip()))
         except ValueError:
             return str(value)
+
+
+@dataclass(frozen=True, slots=True)
+class ColorField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](FormField[Color, RequiredT]):
+    """An RGB color such as ``0x3498DB``, entered as ``#3498DB`` where there is no native picker."""
+
+    placeholder: ClassVar[str] = "#RRGGBB"
+
+    @override
+    def parse(self, raw: object) -> Color | None:
+        if self._optional(raw):
+            return None
+        if isinstance(raw, int) and 0 <= raw <= 0xFFFFFF:
+            return raw
+        match = _HEX_COLOR.fullmatch(str(raw).strip())
+        if match is None:
+            _invalid(self.chrome.form_color_format)
+        return int(match[1], 16)
+
+    @override
+    def format(self, value: object) -> str | None:
+        """Write a color as ``#RRGGBB``, keeping other attempted text for a retry."""
+        if self._missing(value):
+            return None
+        return f"#{value:06X}" if isinstance(value, int) else str(value)
 
 
 @dataclass(frozen=True, slots=True)

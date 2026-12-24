@@ -95,6 +95,15 @@ class MediaDraftUploadAuthorization:
 
 
 @dataclass(frozen=True, slots=True)
+class ReviewedUpload:
+    """A staff-selected archive file for an already published build."""
+
+    build_id: int
+    revision: int
+    attachment_id: str
+
+
+@dataclass(frozen=True, slots=True)
 class MediaUploadSubmission:
     """Raw upload bytes, declared content type, and an optional UUID for retries."""
 
@@ -290,7 +299,7 @@ class MediaJobRepository(Protocol):
         upload: MediaUploadMetadata,
         limits: MediaLimits,
         *,
-        authorization: MediaDraftUploadAuthorization,
+        authorization: MediaDraftUploadAuthorization | ReviewedUpload,
     ) -> MediaEnqueueOutcome: ...
 
     async def get(self, upload_id: UUID) -> MediaJobSnapshot | None: ...
@@ -377,7 +386,9 @@ class MediaProcessingJobService:
         """Return the same source and output limits enforced by the worker."""
         return self._limits
 
-    async def submit(self, submission: MediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization) -> UUID:
+    async def submit(
+        self, submission: MediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization | ReviewedUpload
+    ) -> UUID:
         """Stage a raw object and idempotently enqueue its immutable metadata."""
         return await self._submit(submission, authorization=authorization)
 
@@ -391,7 +402,7 @@ class MediaProcessingJobService:
         self,
         submission: MediaUploadSubmission | StagedMediaUploadSubmission,
         *,
-        authorization: MediaDraftUploadAuthorization,
+        authorization: MediaDraftUploadAuthorization | ReviewedUpload,
     ) -> UUID:
         limit = self._limits.max_file_bytes(submission.kind)
         if isinstance(submission, StagedMediaUploadSubmission):

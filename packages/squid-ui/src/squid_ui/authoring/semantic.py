@@ -728,6 +728,22 @@ class ActionRow[ContextT = object](Adaptable[RenderTarget, ContextT]):
 
 
 @dataclass(frozen=True, slots=True)
+class ActionGroup[ContextT = object]:
+    """Secondary commands that belong together, for the ``more`` argument of `actions`."""
+
+    controls: tuple[Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT], ...]
+    label: TextLike | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class MoreGroup:
+    """How many consecutive items of an `Actions` form one group of its overflow menu."""
+
+    size: int
+    label: TextLike | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class Actions[ContextT = object](Adaptable[RenderTarget, ContextT]):
     """A set of controls that the planner lays out together.
 
@@ -746,6 +762,8 @@ class Actions[ContextT = object](Adaptable[RenderTarget, ContextT]):
     key: str
     overflow: ControlOverflow = ControlOverflow.MENU
     flexibility: Flexibility = Flexibility.NORMAL
+    more: tuple[MoreGroup, ...] = ()
+    """Groups covering the last items, which are secondary. Targets with an overflow menu keep them behind one button."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -1281,6 +1299,7 @@ __all__ = [
     "FIRST_OPTION",
     "UNOPENED",
     "Action",
+    "ActionGroup",
     "ActionRow",
     "Actions",
     "Adaptation",

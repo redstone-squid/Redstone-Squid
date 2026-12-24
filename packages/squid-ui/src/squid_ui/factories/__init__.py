@@ -60,6 +60,7 @@ from squid_ui.factories.content import (
 )
 from squid_ui.factories.controls import (
     action,
+    action_group,
     action_row,
     actions,
     choice,
@@ -83,6 +84,7 @@ __all__ = [
     "ChildLike",
     "Conditional",
     "action",
+    "action_group",
     "action_row",
     "actions",
     "article",

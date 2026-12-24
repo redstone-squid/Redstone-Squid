@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from re import fullmatch
 
-from sqlalchemy import func, select, update
+from sqlalchemy import exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
@@ -122,13 +122,18 @@ class PostgresRecordSettings:
             .order_by(Version.edition, Version.sort_order.desc())
             .subquery()
         )
+        outdated = (
+            RecordVersionAlias.name == "up_to_date",
+            RecordVersionAlias.edition == releases.c.edition,
+            RecordVersionAlias.version_id.is_distinct_from(releases.c.id),
+        )
+        # Statement triggers fire even when an update matches no rows, and here they would
+        # discard every cached listing each time the worker polls.
+        if not await session.scalar(select(exists().where(*outdated))):
+            return
         changed = await session.scalars(
             update(RecordVersionAlias)
-            .where(
-                RecordVersionAlias.name == "up_to_date",
-                RecordVersionAlias.edition == releases.c.edition,
-                RecordVersionAlias.version_id.is_distinct_from(releases.c.id),
-            )
+            .where(*outdated)
             .values(version_id=releases.c.id)
             .returning(RecordVersionAlias.edition)
         )

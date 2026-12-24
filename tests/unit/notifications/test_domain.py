@@ -73,10 +73,7 @@ def test_staff_submission_delivery_uses_pending_review_command_not_public_link()
 
     rendered = render_delivery(delivery, "https://example.test")
 
-    assert rendered == (
-        "Build #42 is awaiting staff review.\nOpen it in Discord with `/build id:42`.\n\n"
-        "View your inbox and manage updates with `/notifications`."
-    )
+    assert rendered == ("Awaiting review: Build #42\n-# Manage with `/notifications`")
 
 
 def test_delivery_keeps_the_event_build_label() -> None:
@@ -87,12 +84,11 @@ def test_delivery_keeps_the_event_build_label() -> None:
             "inline": "Observerless 2x2 Door",
         },
         "status": "pending",
-        "ai_generated": True,
     }
     message = NotificationMessage.from_payload(
         NotificationKind.STAFF_BUILD_SUBMITTED, {"build_id": 42, "build_snapshot": snapshot}
     )
-    assert "Pending: Observerless 2x2 Door 🤖" in notification_details(message).resolve()
+    assert notification_details(message).resolve() == "Awaiting review: Observerless 2x2 Door"
 
 
 def test_messages_parse_stored_payloads_and_link_to_their_subject() -> None:

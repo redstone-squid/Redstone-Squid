@@ -15,6 +15,7 @@ from squid_ui.ext.discord.delivery import DeliveryResult
 from squid_ui.ext.discord.entities import entity_ref
 from squid_ui.ext.discord.facade import Scope
 from squid_ui.ext.discord.messages.wiring import _accepts_input, _EntityValues, control_id
+from squid_ui.ext.discord.native_items import ColorPicker, OverflowItem
 from squid_ui.ext.discord.queries import index_tree, query
 from squid_ui.ext.discord.request import Request
 from squid_ui.ext.discord.response import Presented, ResponseOverrides
@@ -99,6 +100,8 @@ class StagedForm:
             elif isinstance(item, discord.ui.RadioGroup):
                 selected = _sequence(value)
                 item._value = str(selected[0]) if selected else None  # pyrefly: ignore[missing-attribute]
+            elif isinstance(item, ColorPicker):
+                item.value = cast(int | None, value)
             elif isinstance(item, discord.ui.Checkbox):
                 item._value = bool(value)  # pyrefly: ignore[missing-attribute]
             elif isinstance(item, discord.ui.Select):
@@ -309,7 +312,7 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
 
     def _selected_button(self, selector: Selector[Any] | str) -> tuple[str, int | None, int | None]:
         button = self.query(selector).one().node
-        if not isinstance(button, discord.ui.Button):
+        if not isinstance(button, discord.ui.Button | OverflowItem):
             message = f"selector {selector!r} did not match a button"
             raise TypeError(message)
         if button.disabled:
@@ -355,7 +358,7 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
         """
         if key is not None and selector is None:
             control, generation, message_id = self._located(key)
-            if control.payload.get("type") != 2:
+            if control.payload.get("type") not in (discord.ComponentType.button.value, OverflowItem.COMPONENT_TYPE):
                 message = f"control {control.key!r} is not a button"
                 raise TypeError(message)
             if control.payload.get("disabled"):

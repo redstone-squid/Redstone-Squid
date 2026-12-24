@@ -20,6 +20,7 @@ from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import Text as TextExpression
 from squid_ui.content.text import TextLike
+from squid_ui.ext.discord.media import ThumbnailSize
 from squid_ui.ext.discord.target_types import ClassicTarget, ComponentsV2Target, DiscordTarget
 from squid_ui.interactions import (
     ActionBinding,
@@ -396,12 +397,50 @@ class Extension[PayloadT = object, RenderTargetT = DiscordTarget](_ExtensionNode
 
 
 @dataclass(frozen=True, slots=True)
+class OverflowItem[ContextT = object](DiscordValue):
+    """One line of an `OverflowMenu`. A danger button is shown in red; other styles look the same."""
+
+    STRUCTURE: ClassVar[Structure] = Structure(query=("control",))
+
+    control: Button[ContextT] | RoutedButton | LinkButton
+    description: TextLike | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class OverflowGroup[ContextT = object](DiscordValue):
+    """Adjacent items of an `OverflowMenu`, separated from other groups and optionally titled."""
+
+    STRUCTURE: ClassVar[Structure] = Structure(query=("items",))
+
+    items: tuple[OverflowItem[ContextT], ...]
+    label: TextLike | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class OverflowMenu[ContextT = object](DiscordNode[ComponentsV2Target, ContextT]):
+    """A "\N{HORIZONTAL ELLIPSIS}" button that opens a list of actions, in a row of buttons or beside a section.
+
+    The menu and each of its items count as components. Routed items only respond if the client's
+    ``on_interaction`` calls `DiscordUIRuntime.dispatch_unmatched_control`.
+    """
+
+    STRUCTURE: ClassVar[Structure] = Structure(query=("groups",))
+
+    groups: tuple[OverflowGroup[ContextT], ...]
+
+    @property
+    def items(self) -> tuple[OverflowItem[ContextT], ...]:
+        """Every item, in display order."""
+        return tuple(item for group in self.groups for item in group.items)
+
+
+@dataclass(frozen=True, slots=True)
 class Row[ContextT = object](DiscordNode[DiscordTarget, ContextT]):
     """An exact target row; invalid local structure is a planning error."""
 
     STRUCTURE: ClassVar[Structure] = Structure(query=("items",))
 
-    items: tuple[LinkButton | PremiumButton | Button[ContextT] | RoutedButton | RawItem, ...]
+    items: tuple[LinkButton | PremiumButton | Button[ContextT] | RoutedButton | OverflowMenu[ContextT] | RawItem, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -410,7 +449,7 @@ class ControlGroup[ContextT = object](DiscordNode[DiscordTarget, ContextT]):
 
     STRUCTURE: ClassVar[Structure] = Structure(query=("items",))
 
-    items: tuple[LinkButton | PremiumButton | Button[ContextT] | RoutedButton | RawItem, ...]
+    items: tuple[LinkButton | PremiumButton | Button[ContextT] | RoutedButton | OverflowMenu[ContextT] | RawItem, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -418,6 +457,7 @@ class Thumbnail(DiscordNode[ComponentsV2Target]):
     url: str
     description: TextLike | None = None
     spoiler: bool = False
+    size: ThumbnailSize = ThumbnailSize.LARGE_RESPONSIVE
 
 
 @dataclass(frozen=True, slots=True)
@@ -469,7 +509,9 @@ class Section[ContextT = object](DiscordNode[ComponentsV2Target, ContextT]):
     STRUCTURE: ClassVar[Structure] = Structure(query=("texts", "accessory"))
 
     texts: tuple[Text | Heading | Footer, ...]
-    accessory: Thumbnail | LinkButton | PremiumButton | Button[ContextT] | RoutedButton | RawItem
+    accessory: (
+        Thumbnail | LinkButton | PremiumButton | Button[ContextT] | RoutedButton | OverflowMenu[ContextT] | RawItem
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -481,6 +523,32 @@ class Panel[ContextT = object](DiscordNode[ComponentsV2Target, ContextT]):
     children: tuple[Node[ContextT], ...]
     accent: Color | None = None
     spoiler: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class CollapsibleItem[ContextT = object](DiscordValue):
+    """A labelled group inside a `Collapsible`. Discord shows the label and description as plain text."""
+
+    STRUCTURE: ClassVar[Structure] = Structure(layout=("children",))
+
+    label: TextLike
+    children: tuple[Node[ContextT], ...]
+    description: TextLike | None = None
+    expanded: bool = False
+    """Whether the item starts open. Each reader can then open and close it without notifying the app."""
+
+
+@dataclass(frozen=True, slots=True)
+class Collapsible[ContextT = object](DiscordNode[ComponentsV2Target, ContextT]):
+    """Items that each reader can expand, at the top level or inside a `Panel`.
+
+    Items cannot hold panels or other collapsibles. Routed controls inside one only respond if the
+    client's ``on_interaction`` calls `DiscordUIRuntime.dispatch_unmatched_control`.
+    """
+
+    STRUCTURE: ClassVar[Structure] = Structure(nested=(("items", "children"),), query=("items",))
+
+    items: tuple[CollapsibleItem[ContextT], ...]
 
 
 class Fidelity(StrEnum):
@@ -642,11 +710,13 @@ type Node[ContextT = object] = (
     | RoutedSelect
     | RoutedButton
     | PremiumButton
+    | OverflowMenu[ContextT]
     | Thumbnail
     | Gallery
     | MediaCollection
     | Section[ContextT]
     | Panel[ContextT]
+    | Collapsible[ContextT]
     | RawItem
     | Boundary[Any, ContextT]
     | Card

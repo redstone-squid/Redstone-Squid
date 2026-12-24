@@ -129,7 +129,22 @@ def index_native(
                 visit(child, root, i)
             visit(value.accessory, root, len(value.texts), name="@accessory")
 
+        case primitive.OverflowMenu():
+            root = add(value, path, parent, atomic=False)
+            for i, item in enumerate(value.items):
+                visit(item.control, root, i)
+
         case primitive.Panel():
+            root = add(value, path, parent, atomic=False)
+            for i, child in enumerate(value.children):
+                visit(child, root, i)
+
+        case primitive.Collapsible():
+            root = add(value, path, parent, atomic=False)
+            for i, item in enumerate(value.items):
+                visit(item, root, i)
+
+        case primitive.CollapsibleItem():
             root = add(value, path, parent, atomic=False)
             for i, child in enumerate(value.children):
                 visit(child, root, i)

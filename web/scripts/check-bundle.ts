@@ -206,6 +206,13 @@ const budgets: EntryBudget[] = [
     ...interactiveBudget,
   },
   {
+    // The menus under a record's title that open it at another size, pattern or restriction.
+    entries: [],
+    deferredEntries: ["src/features/catalogue/RecordVariants.svelte"],
+    label: "Record variants",
+    ...interactiveBudget,
+  },
+  {
     // The release field members report results with on build pages, hydrated when visible.
     entries: [],
     deferredEntries: ["src/features/catalogue/VersionReport.svelte"],
@@ -220,6 +227,13 @@ const budgets: EntryBudget[] = [
     label: "Collection editor",
     ...interactiveBudget,
     initialKiB: 152,
+  },
+  {
+    entries: ["src/pages/review/index.astro?astro&type=script&index=0&lang.ts"],
+    label: "Catalogue attachment review",
+    renderer: false,
+    initialKiB: 2,
+    completeKiB: 2,
   },
   {
     // Staff deciding tag names in place: mostly the combobox primitive and the message catalog.

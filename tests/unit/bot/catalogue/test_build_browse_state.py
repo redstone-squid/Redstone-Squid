@@ -41,6 +41,7 @@ from squid.core.search.application.results import BuildSearchHit, RecordSearchHi
 from squid.core.search.domain import BuildQuery, RecordQuery, SearchMode, SearchScope
 from squid_reactivity.topics import LocalTopicBus
 from squid_ui.ext.discord import Request
+from squid_ui.ext.discord.native_items import OverflowItem
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import stage
 from tests.support.catalogue import catalogue_name
@@ -179,9 +180,8 @@ async def test_search_opens_full_build_and_preserves_results(records: bool, monk
 
         assert "Build #7" in staged.texts()
         assert staged.is_visible("schematic-tools")
-        await staged.press("more-actions")
-        report = staged.query('Button[label="Report"]').all()[0].node
-        assert isinstance(report, discord.ui.Button)
+        report = staged.query('OverflowItem[label="Report"]').one().node
+        assert isinstance(report, OverflowItem)
         assert report.custom_id is not None
         match = BuildReportScreen.open.router.resolve(report.custom_id.removeprefix("ui:"))
         assert match.endpoint is BuildReportScreen.open
@@ -190,7 +190,7 @@ async def test_search_opens_full_build_and_preserves_results(records: bool, monk
         )
         async with stage(opened) as feedback:
             await feedback.press("incorrect-data", expect="form")
-        assert staged.is_visible(selector='Button[custom_id="ui:/builds/7/versions"]')
+        assert staged.is_visible(selector='OverflowItem[custom_id="ui:/builds/7/versions"]')
         assert not staged.is_visible("open-build")
         staged.assert_within_limits()
 
@@ -202,8 +202,7 @@ async def test_search_opens_full_build_and_preserves_results(records: bool, monk
 @pytest.mark.parametrize(("submitter_account_id", "editable"), [(1, True), (2, False)])
 async def test_only_the_submitter_or_an_editor_gets_edit(submitter_account_id: int, editable: bool) -> None:
     async with stage(_screen(submitter_account_id=submitter_account_id)) as staged:
-        await staged.press("more-actions")
-        assert staged.is_visible(selector='Button[custom_id="ui:/builds/7/edit"]') is editable
+        assert staged.is_visible(selector='OverflowItem[custom_id="ui:/builds/7/edit"]') is editable
 
 
 async def test_records_open_holders_and_preserve_the_selected_record() -> None:

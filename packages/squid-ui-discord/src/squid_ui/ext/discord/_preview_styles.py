@@ -123,6 +123,46 @@ PREVIEW_CSS = """
     border-radius: 4px;
 }
 
+.squid-thumbnail--medium {
+    max-width: 64px;
+    max-height: 64px;
+}
+
+.squid-thumbnail--small {
+    max-width: 40px;
+    max-height: 40px;
+}
+
+.squid-overflow>summary {
+    list-style: none;
+}
+
+.squid-overflow__group {
+    display: grid;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+.squid-collapsible {
+    display: grid;
+    gap: 8px;
+}
+
+.squid-collapsible>details {
+    padding: 8px 12px;
+    border: 1px solid #3f4147;
+    border-radius: 4px;
+}
+
+.squid-collapsible summary {
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.squid-collapsible details>:not(summary) {
+    margin-top: 8px;
+}
+
 .squid-gallery {
     display: grid;
     grid-template-columns: repeat(auto-fit,minmax(min(120px,100%),1fr));

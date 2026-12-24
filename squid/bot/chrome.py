@@ -226,6 +226,7 @@ CHROME = ui.chrome.Chrome(
     form_selection_maximum=_form_selection_maximum,
     form_integer_format=tr(t"ui-form-integer-format = Enter a whole number."),
     form_number_format=tr(t"ui-form-number-format = Enter a number."),
+    form_color_format=tr(t"ui-form-color-format = Enter a color such as #3498DB."),
     form_duration_format=tr(t"ui-form-duration-format = Enter a duration such as 30m, 12h, or 7d."),
     form_date_format=tr(t"ui-form-date-format = Enter a date as YYYY-MM-DD."),
     form_time_format=tr(t"ui-form-time-format = Enter a time as HH:MM."),

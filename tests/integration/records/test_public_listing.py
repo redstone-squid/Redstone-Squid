@@ -28,6 +28,8 @@ from squid.core.records.application.read_models import (
     RecordListFilters,
     RecordListSort,
     RecordPage,
+    RecordVariant,
+    RecordVariants,
 )
 from squid.core.records.application.results import RecordStatus
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
@@ -473,6 +475,46 @@ async def test_restriction_match_modes_follow_tiers(
     assert await found((full.slug, semi.slug), SetMatchMode.ALL) == ({ids["full"]},) * 2
     # Every build also holds its unrestricted category.
     assert await found((), SetMatchMode.EXACT) == ({ids["plain"]}, set(ids.values()))
+
+    async def variants(size: int, *restrictions: TagDefinition) -> RecordVariants:
+        """What the smallest record of one category can change to."""
+        async with factory() as uow:
+            page = await uow.record_queries.list_published_records(
+                filters=RecordListFilters(
+                    criteria=(RecordCriterion.SMALLEST,),
+                    door_opening=DoorOpeningFilter.parse(f"{size}x{size}"),
+                    restriction_slugs=tuple(tag.slug for tag in restrictions),
+                    restriction_match=SetMatchMode.EXACT,
+                ),
+                page_size=2,
+            )
+            (listed,) = page.items
+            found = await uow.record_queries.list_variants(listed.result.title_id, RecordVersionShortcut.ALL_TIME)
+        assert found is not None
+        return found
+
+    def opens(options: tuple[RecordVariant, ...]) -> dict[str, tuple[str | None, bool, tuple[str, ...]]]:
+        """Each option's record, whether it is selected, and the restrictions it replaces."""
+        return {
+            option.name: (
+                option.record.catalogue_name.inline if option.record else None,
+                option.selected,
+                option.replaces,
+            )
+            for option in options
+        }
+
+    from_full = await variants(2, full)
+    # Another tier replaces the chosen one, and choosing it again removes it.
+    assert opens(from_full.restrictions) == {
+        "Full Seamless": ("Smallest 2x2 Door", True, ()),
+        "Semi Seamless": ("Smallest Semi Seamless 2x2 Door", False, ("Full Seamless",)),
+    }
+    assert [(size.name, size.selected) for size in from_full.sizes] == [("2x2", True)]
+    from_plain = await variants(4)
+    assert [size.name for size in from_plain.sizes] == ["2x2", "3x3", "4x4"]
+    assert all(option.record is None for option in from_plain.restrictions)
+    assert [(pattern.name, pattern.selected) for pattern in from_plain.patterns] == [("Regular", True)]
 
 
 async def test_pattern_restriction_showcase_and_creator_filters(

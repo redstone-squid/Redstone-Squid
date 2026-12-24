@@ -12,6 +12,7 @@ from squid_ui.ext.discord import _preview_controls as controls
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord._preview_markdown import DISCORD_MARKDOWN
 from squid_ui.ext.discord._preview_styles import PREVIEW_CSS as PREVIEW_CSS
+from squid_ui.ext.discord.media import ThumbnailSize
 from squid_ui.ext.html.assets import AssetUrls
 from squid_ui.ext.html.markup import markdown
 from squid_ui.planning.result import PlanResult
@@ -76,7 +77,7 @@ class DiscordPreviewRenderer:
 
     def _node(
         self,
-        node: scene.Node | scene.Link | scene.PremiumButton | scene.Button | scene.RoutedButton,
+        node: scene.Node,
         assets: AssetUrls,
     ) -> h.Node:
         match node:
@@ -92,6 +93,8 @@ class DiscordPreviewRenderer:
                 return self._separator(node)
             case scene.Panel():
                 return self._panel(node, assets)
+            case scene.Collapsible():
+                return self._collapsible(node, assets)
             case scene.Section():
                 return self._section(node, assets)
             case scene.Row():
@@ -100,6 +103,8 @@ class DiscordPreviewRenderer:
                 return controls.button(node)
             case scene.Link():
                 return controls.link(node)
+            case scene.OverflowMenu():
+                return controls.overflow_menu(node)
             case scene.Select() | scene.RoutedSelect() | scene.EntitySelect():
                 return controls.select(node)
             case scene.Thumbnail():
@@ -164,6 +169,17 @@ class DiscordPreviewRenderer:
             style=f"--squid-accent:#{node.accent:06x}" if node.accent is not None else None,
         )[tuple(self._node(child, assets) for child in node.children)]
 
+    def _collapsible(self, node: scene.Collapsible, assets: AssetUrls) -> h.Element:
+        return h.div(class_="squid-collapsible")[
+            (
+                h.details(open=item.expanded)[
+                    h.summary[item.label, item.description and h.div(class_="squid-subtext")[item.description]],
+                    (self._node(child, assets) for child in item.children),
+                ]
+                for item in node.items
+            )
+        ]
+
     def _section(self, node: scene.Section, assets: AssetUrls) -> h.Element:
         return h.section(class_="squid-section")[
             h.div[tuple(self._node(text, assets) for text in node.texts)],
@@ -182,7 +198,14 @@ class DiscordPreviewRenderer:
         if safe is None:
             return None
         return h.img(
-            class_=["squid-thumbnail", {"squid-spoiler": node.spoiler}],
+            class_=[
+                "squid-thumbnail",
+                {
+                    "squid-spoiler": node.spoiler,
+                    "squid-thumbnail--medium": node.size in (ThumbnailSize.MEDIUM, ThumbnailSize.MEDIUM_RESPONSIVE),
+                    "squid-thumbnail--small": node.size is ThumbnailSize.SMALL,
+                },
+            ],
             src=safe,
             alt=node.description or "",
             tabindex=0 if node.spoiler else None,

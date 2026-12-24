@@ -320,7 +320,11 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
         snapshot = self._current()
         return ui.choices(
             *(
-                ui.choice(key.replace("_", " ").title(), key=key, description=str(value))
+                ui.choice(
+                    key.replace("_", " ").title(),
+                    key=key,
+                    description=f"#{value:06X}" if key == "colour" else str(value),
+                )
                 for key, value in snapshot.settings
             ),
             key="setting",
@@ -403,6 +407,8 @@ def _setting_form(setting: str, value: object) -> ui.forms.FormSpec[Request[Any,
             entity_type=ui.entity.EntityType.CONVERSATION,
             channel_types=(discord.ChannelType.text,),
         )
+    elif setting == "colour":
+        field = ui.forms.ColorField(key="value", label=label, default=cast(int, value))
     elif EDITABLE_SETTINGS[setting] == "boolean":
         field = ui.forms.BoolField(key="value", label=label, default=bool(value))
     elif EDITABLE_SETTINGS[setting] == "threshold":

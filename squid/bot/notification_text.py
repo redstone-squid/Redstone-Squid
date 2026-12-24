@@ -1,10 +1,9 @@
 """Shared notification summaries and details for DMs and the inbox."""
 
-from squid.bot.catalogue.build_label import build_label
 from squid.core.conversations.domain import EventKind
 from squid.core.conversations.reasons import REASONS
 from squid.core.i18n import tr
-from squid.core.notifications.domain import NotificationKind, NotificationMessage
+from squid.core.notifications.domain import NotificationKind, NotificationMessage, NotifiedBuild
 from squid.core.records.domain.events import FrontierGainKind, PublishedPerformance
 from squid_i18n import Text, discord_markup, md_tr, strikethrough
 
@@ -12,23 +11,43 @@ _EXCERPT = 1000
 """Characters of a message a DM quotes. Escaping can grow it, so this leaves room under Discord's 2000."""
 
 
+_RECORDS_SHOWN = 3
+
+
+def _build_name(build: NotifiedBuild) -> Text:
+    if build.given_name is not None:
+        return Text(build.given_name)
+    if build.catalogue_name is not None:
+        return Text(build.catalogue_name.inline)
+    build_id = build.id
+    return tr(t"notifications-build-number = Build #{build_id!s}")
+
+
+def _record_event(message: NotificationMessage) -> Text:
+    several = len(message.records) > 1
+    if message.kind is NotificationKind.RECORD_RETIRED:
+        return tr(t"notifications-records-retired = No eligible builds left")
+    if all(record.frontier_gains for record in message.records):
+        if several:
+            return tr(t"notifications-records-updated = Records updated")
+        return tr(t"notifications-record-updated = Record updated")
+    if several:
+        return tr(t"notifications-records-gained = New records")
+    return tr(t"notifications-record-gained = New record")
+
+
 def notification_summary(message: NotificationMessage) -> Text:
-    if message.build is None:
-        build = tr(t"notifications-build = A build")
-    else:
-        build_id = message.build.id
-        build = tr(t"notifications-build-number = Build #{build_id!s}")
-        if message.build.catalogue_name is not None:
-            build = Text(t"{build} · {build_label(message.build)}")
+    """Say what happened, then to what, so a label cut to Discord's limit keeps the news."""
+    build = tr(t"notifications-build = A build") if message.build is None else _build_name(message.build)
     match message.kind:
         case NotificationKind.BUILD_CONFIRMED:
-            return tr(t"notifications-confirmed-summary = {build} was approved.")
+            return tr(t"notifications-confirmed-summary = Approved: {build}")
         case NotificationKind.BUILD_DENIED:
-            return tr(t"notifications-denied-summary = {build} was rejected.")
+            return tr(t"notifications-denied-summary = Rejected: {build}")
         case NotificationKind.SEARCH_MATCH:
-            return tr(t"notifications-match = {build} matches a saved search.")
+            return tr(t"notifications-match = Matches a saved search: {build}")
         case NotificationKind.CREATOR_BUILD_CONFIRMED:
-            return tr(t"notifications-creator-summary = {build} by a creator you follow was approved.")
+            return tr(t"notifications-creator-summary = New build by a creator you follow: {build}")
         case NotificationKind.DRAFT_SHARED:
             if message.draft is not None and message.draft.title:
                 title = message.draft.title
@@ -37,13 +56,12 @@ def notification_summary(message: NotificationMessage) -> Text:
                 )
             return tr(t"notifications-draft-shared = You were invited to edit a build draft.")
         case NotificationKind.STAFF_BUILD_SUBMITTED:
-            return tr(t"notifications-review-summary = {build} is awaiting staff review.")
-        case NotificationKind.RECORD_GAINED:
-            if any(record.frontier_gains for record in message.records):
-                return tr(t"notifications-frontier-summary = Record results changed for {build}.")
-            return tr(t"notifications-record-holder = {build} is now a record holder.")
-        case NotificationKind.RECORD_RETIRED:
-            return tr(t"notifications-retired-titles = No eligible builds remain for the following titles.")
+            return tr(t"notifications-review-summary = Awaiting review: {build}")
+        case NotificationKind.RECORD_GAINED | NotificationKind.RECORD_RETIRED:
+            event, record = _record_event(message), message.records[0].title
+            if len(message.records) > 1:
+                return tr(t"notifications-record-event-others = {event}: {record} and others")
+            return Text(t"{event}: {record}")
         case NotificationKind.CASE_UPDATE | NotificationKind.STAFF_CASE_REPLY:
             assert message.entry is not None
             author = message.entry.author
@@ -51,9 +69,9 @@ def notification_summary(message: NotificationMessage) -> Text:
                 case EventKind.CHANGES_REQUESTED:
                     return tr(t"notifications-case-changes = Staff asked for changes to {build}.")
                 case EventKind.APPROVED:
-                    return tr(t"notifications-case-edit-approved = Your edit to {build} was approved.")
+                    return tr(t"notifications-case-edit-approved = Edit approved: {build}")
                 case EventKind.REJECTED:
-                    return tr(t"notifications-case-edit-rejected = Your edit to {build} was rejected.")
+                    return tr(t"notifications-case-edit-rejected = Edit rejected: {build}")
                 case _ if author is not None:
                     return md_tr(t"notifications-case-reply = **{author}** wrote about {build}.")
                 case _ if message.kind is NotificationKind.CASE_UPDATE:
@@ -73,11 +91,13 @@ def _performance_text(point: PublishedPerformance) -> Text:
 
 
 def notification_details(message: NotificationMessage) -> Text:
-    """Show record names without letting large record groups overwhelm a message.
+    """Add what a reader needs before deciding to open the notification.
 
-    A case entry adds its reasons and the start of its message, quoted.
+    A case entry adds its reasons and the start of its message, quoted. Several records are
+    listed one per line, and gained ones add their holder's given name and frontier points.
     """
-    lines: list[Text] = [notification_summary(message)]
+    listed = len(message.records) > 1
+    lines: list[Text] = [_record_event(message) if listed else notification_summary(message)]
     if (entry := message.entry) is not None:
         if titles := [REASONS[code].title for code in entry.reasons if code in REASONS]:
             reasons = Text.join(", ", titles)
@@ -85,10 +105,11 @@ def notification_details(message: NotificationMessage) -> Text:
         body = entry.body or ""
         excerpt = body if len(body) <= _EXCERPT else body[: _EXCERPT - 1] + "…"
         lines.extend(discord_markup("> ") + line for line in excerpt.splitlines() if line.strip())
-    for record in message.records[:5]:
-        label = record.catalogue_name.inline if record.catalogue_name else record.historical_label
-        if title := " ".join((label or "").split()):
-            title = title if len(title) <= 120 else title[:119] + "…"
+    if message.records and message.build is not None and (holder := message.build.given_name):
+        lines.append(tr(t"notifications-record-held-by = Held by {holder}"))
+    for record in message.records[:_RECORDS_SHOWN]:
+        if listed:
+            title = record.title
             lines.append(md_tr(t"notifications-record-detail = • {title}"))
         for gain in record.frontier_gains[:2]:
             performance = _performance_text(gain.point)
@@ -107,6 +128,6 @@ def notification_details(message: NotificationMessage) -> Text:
                 lines.append(tr(t"notifications-frontier-displaced = Displaced {displaced}"))
         if (extra := len(record.frontier_gains) - 2) > 0:
             lines.append(tr(t"notifications-more-points = …and {extra} more frontier points."))
-    if len(message.records) > 5:
+    if len(message.records) > _RECORDS_SHOWN:
         lines.append(Text("…"))
     return Text.join("\n", lines)

@@ -290,6 +290,7 @@ class Chrome:
     form_selection_maximum: Callable[[int], TextLike] = _default_form_selection_maximum
     form_integer_format: TextLike = "Enter a whole number."
     form_number_format: TextLike = "Enter a number."
+    form_color_format: TextLike = "Enter a color such as #3498DB."
     form_duration_format: TextLike = "Enter a duration such as 30m, 12h, or 7d."
     form_date_format: TextLike = "Enter a date as YYYY-MM-DD."
     form_time_format: TextLike = "Enter a time as HH:MM."

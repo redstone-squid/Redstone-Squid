@@ -304,6 +304,11 @@ Use `sd.v2.panel(*children)` and `sd.classic.card(*children)` when exact Discord
 These factories promote bare text and omit `None`/`False`; primitive dataclass constructors are not
 deprecated.
 
+Use `sd.v2.collapsible(sd.v2.collapsible_item("Fixes", "…"))` for content each reader opens for
+themselves, and `sd.v2.overflow_menu(...)` in a `row` or beside a `section` for less common actions.
+discord.py cannot see routed controls inside either, so forward `on_interaction` to
+`runtime.dispatch_unmatched_control(interaction)` if you use them there.
+
 DevTools mutations are no longer enabled by default. Preserve the previous operational capability
 set with an explicit allowlist, or opt into every operation:
 

@@ -1,6 +1,6 @@
 """Persistent buttons and direct endpoint calls share the application's delivery path."""
 
-from typing import Literal, Self, cast, override
+from typing import Any, Literal, Self, cast, override
 from unittest.mock import MagicMock
 
 import anyio
@@ -34,10 +34,17 @@ async def test_button_and_direct_call_dispatch_the_same_endpoint() -> None:
     button = dispatch_type(discord.ui.Button(custom_id=vote.custom_id(build_id=12)))
     clicked = InteractionHarness(user_id=77, client=bot)
     await button.callback(clicked.source)
+    # discord.py cannot find a menu item, so the runtime dispatches it.
+    chosen = InteractionHarness(user_id=77, client=bot)
+    chosen_source: Any = chosen.source
+    chosen_source.data = {"component_type": 26, "custom_id": vote.custom_id(build_id=12)}
+    chosen_source.message = MagicMock(components=[], flags=discord.MessageFlags(components_v2=True))
+    await bot.ui.dispatch_unmatched_control(chosen_source)
     direct = InteractionHarness(user_id=77, client=bot)
     await vote(cast(AppRequest, await sd.request(direct.source)), 12)
-    assert seen == [(77, 12), (77, 12)]
+    assert seen == [(77, 12)] * 3
     clicked.response.send_message.assert_awaited_once()
+    chosen.response.send_message.assert_awaited_once()
     direct.response.send_message.assert_awaited_once()
     await bot.ui.close()
     bot.remove_dynamic_items.assert_called_once_with(dispatch_type)

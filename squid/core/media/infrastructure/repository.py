@@ -27,6 +27,7 @@ from sqlalchemy.orm import with_expression
 from whenever import Instant
 
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.models import Build
 from squid.core.media.application.image_mirrors import PREVIEW_VERSION, RetainedPreviewClaim
 from squid.core.media.application.jobs import (
     MEDIA_ARTIFACT_PUBLICATION_LEASE,
@@ -39,6 +40,7 @@ from squid.core.media.application.jobs import (
     MediaJobSnapshot,
     MediaUploadConflictError,
     MediaUploadMetadata,
+    ReviewedUpload,
     StoredMediaArtifact,
     TerminalMediaSource,
 )
@@ -241,16 +243,33 @@ class PostgresMediaJobRepository(MediaJobRepository):
         upload: MediaUploadMetadata,
         limits: MediaLimits,
         *,
-        authorization: MediaDraftUploadAuthorization,
+        authorization: MediaDraftUploadAuthorization | ReviewedUpload,
     ) -> MediaEnqueueOutcome:
         """Reserve aggregate draft capacity, or accept an identical retry."""
         session = self._active_session()
         await lock_uuid(session, upload.id, namespace=AdvisoryLockNamespace.MEDIA_UPLOAD_REGISTRATION)
         draft_status, current = await self._lock_submission_draft(upload.draft_id, require_editable=False)
-        if current.owner_account_id != authorization.owner_account_id:
-            raise MediaDraftNotFoundError(upload.draft_id)
-        if current.draft_revision != authorization.draft_revision:
-            raise MediaDraftRevisionConflictError(expected=authorization.draft_revision, current=current.draft_revision)
+        if isinstance(authorization, ReviewedUpload):
+            approved = await session.scalar(
+                select(Build.id)
+                .where(
+                    Build.id == authorization.build_id,
+                    Build.revision == authorization.revision,
+                    Build.source_submission_draft_id == upload.draft_id,
+                    Build.submission_status == BuildStatus.APPROVED,
+                    Build.extra_info["attachment_failures"].contains([{"attachment_id": authorization.attachment_id}]),
+                )
+                .with_for_update()
+            )
+            if approved is None:
+                raise MediaDraftNotFoundError(upload.draft_id)
+        else:
+            if current.owner_account_id != authorization.owner_account_id:
+                raise MediaDraftNotFoundError(upload.draft_id)
+            if current.draft_revision != authorization.draft_revision:
+                raise MediaDraftRevisionConflictError(
+                    expected=authorization.draft_revision, current=current.draft_revision
+                )
         existing = await session.get(MediaUploadRecord, upload.id)
         if existing is not None:
             existing_job = await session.get(MediaProcessingJobRecord, upload.id)
@@ -261,7 +280,10 @@ class PostgresMediaJobRepository(MediaJobRepository):
                 raise MediaUploadConflictError(upload.id)
             return MediaEnqueueOutcome(created=False, status=existing_job.status)
 
-        if draft_status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
+        if not isinstance(authorization, ReviewedUpload) and draft_status not in {
+            DraftStatus.EDITING,
+            DraftStatus.NEEDS_ATTENTION,
+        }:
             raise MediaDraftStateConflictError(draft_status)
         intent = await session.get(SubmissionSuppliedAttachment, (upload.draft_id, upload.id))
         totals = (
@@ -295,7 +317,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
                 draft_id=upload.draft_id, upload_id=upload.id, discarded=intent is not None and intent.discarded
             )
         )
-        if intent is None:
+        if intent is None and not isinstance(authorization, ReviewedUpload):
             await self._membership_changed(upload.draft_id)
         return MediaEnqueueOutcome(created=True, status=MediaJobStatus.PENDING)
 

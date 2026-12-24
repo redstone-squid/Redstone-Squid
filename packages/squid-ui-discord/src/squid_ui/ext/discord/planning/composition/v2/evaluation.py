@@ -1,5 +1,7 @@
 """Realize and measure candidate Components V2 scenes."""
 
+from typing import cast
+
 from squid_i18n import tree
 from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
 from squid_ui.content.assets import Asset
@@ -7,7 +9,7 @@ from squid_ui.content.text import Markup
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import V2Limits
-from squid_ui.ext.discord.planning.composition.constraints import button_violations
+from squid_ui.ext.discord.planning.composition.constraints import button_violations, collapsible_violations
 from squid_ui.ext.discord.planning.composition.controls import ButtonRows, ControlProjection
 from squid_ui.ext.discord.planning.composition.projection import (
     discord_sequence,
@@ -19,10 +21,13 @@ from squid_ui.ext.discord.planning.native_extensions import NativeComposition, N
 from squid_ui.ext.discord.planning.realizations import (
     CardRealization,
     ClassicContentRealization,
+    CollapsibleItemRealization,
+    CollapsibleRealization,
     FileRealization,
     GalleryRealization,
     NativeSectionRealization,
     OpaqueRealization,
+    OverflowRealization,
     PremiumRealization,
     SeparatorRealization,
     ThumbnailRealization,
@@ -142,20 +147,45 @@ class CandidateEvaluator[RenderTargetT]:
                     or any(not isinstance(node, scene.Text) for node in children)
                 ):
                     self.violations.append(ConstraintViolation(identity, "section text slots exceed native limits"))
-                if len(accessories) != 1 or not isinstance(
-                    accessories[0],
-                    scene.Thumbnail
-                    | scene.Button
-                    | scene.RoutedButton
-                    | scene.Link
-                    | scene.PremiumButton
-                    | scene.Extension,
-                ):
+                if len(accessories) != 1 or not isinstance(accessories[0], scene.Thumbnail | scene.RowItem):
                     self.violations.append(ConstraintViolation(identity, "section needs one accessory"))
                     return ()
                 return (
                     scene.Section(tuple(node for node in children if isinstance(node, scene.Text)), accessories[0]),
                 )
+            case OverflowRealization(groups=groups):
+                self.components += 1 if in_row else 2
+                controls = iter(
+                    [node for child in part.children for node in self.visit(child, in_panel=in_panel, in_row=True)]
+                )
+                menu = scene.OverflowMenu(
+                    tuple(
+                        scene.OverflowGroup(
+                            tuple(
+                                scene.OverflowItem(cast(scene.Button, next(controls)), description)
+                                for description in descriptions
+                            ),
+                            label,
+                        )
+                        for label, descriptions in groups
+                    )
+                )
+                self.check_overflow(menu, part.offer.occurrence.identity)
+                return (menu,) if in_row else (scene.Row((menu,)),)
+            case CollapsibleRealization():
+                self.components += 1
+                items: list[scene.CollapsibleItem] = []
+                for child in part.children:
+                    item = child.offer.payload
+                    assert isinstance(item, CollapsibleItemRealization)
+                    contents = self.visit(child, in_panel=in_panel)
+                    items.append(scene.CollapsibleItem(item.label, contents, item.description, item.expanded))
+                collapsible = scene.Collapsible(tuple(items))
+                self.violations.extend(collapsible_violations(collapsible, self.limits, part.offer.occurrence.identity))
+                return (collapsible,)
+            case CollapsibleItemRealization():
+                # Items accept the same native extensions as a panel.
+                return tuple(node for child in part.children for node in self.visit(child, in_panel=True))
             case ThumbnailRealization(node=node):
                 self.components += 1
                 if not in_row:
@@ -179,8 +209,8 @@ class CandidateEvaluator[RenderTargetT]:
                 self.components += 1 if in_row else 2
                 button = self.projection.button(control, part.offer.occurrence.identity)
                 return (button,) if in_row else (scene.Row((button,)),)
-            case ActionsRealization():
-                return self.action_rows(part, in_panel=in_panel)
+            case ActionsRealization(more=more):
+                return self.action_rows(part, more, in_panel=in_panel)
             case RowRealization():
                 return self.button_row(part, in_panel=in_panel, in_accessory=in_accessory)
             case (EntityRealization() | SelectRealization()) as menu:
@@ -355,30 +385,53 @@ class CandidateEvaluator[RenderTargetT]:
                 )
                 return ()
 
+    def check_overflow(self, menu: scene.OverflowMenu, identity: OccurrenceId) -> None:
+        self.violations.extend(
+            ConstraintViolation(identity, problem) for problem in self.limits.overflow_problems(menu.outline)
+        )
+
     def action_rows(
-        self, part: CandidateComposition[RenderTargetT, Realization], *, in_panel: bool
+        self,
+        part: CandidateComposition[RenderTargetT, Realization],
+        more: tuple[tuple[str | None, frozenset[SemanticRef]], ...],
+        *,
+        in_panel: bool,
     ) -> tuple[scene.Node, ...]:
         output: list[scene.Node] = []
 
-        def emit(
-            items: tuple[scene.Button | scene.RoutedButton | scene.Link | scene.PremiumButton | scene.Extension, ...],
-        ) -> None:
+        def emit(items: tuple[scene.RowItem, ...]) -> None:
             output.append(scene.Row(items))
             self.components += 1
 
         packed = ButtonRows(self.limits.components.row_buttons, emit)
+        folded: list[list[scene.OverflowItem]] = [[] for _ in more]
         for child in part.children:
+            reference = child.offer.occurrence.reference
+            group = next(
+                (items for items, (_, members) in zip(folded, more, strict=True) if reference in members), None
+            )
             if isinstance(child.offer.payload, ActionsRealization):
                 packed.flush()
             for item in self.visit(child, in_panel=in_panel, in_row=True):
-                if isinstance(
-                    item,
-                    scene.Button | scene.RoutedButton | scene.Link | scene.PremiumButton | scene.Extension,
-                ):
+                if group is not None and isinstance(item, scene.Button | scene.RoutedButton | scene.Link):
+                    group.append(scene.OverflowItem(item))
+                elif isinstance(item, scene.RowItem):
                     packed.append(item)
                 else:
                     packed.flush()
                     output.append(item)
+        if any(folded):
+            # A page may hold only some of the groups.
+            menu = scene.OverflowMenu(
+                tuple(
+                    scene.OverflowGroup(tuple(items), label)
+                    for items, (label, _) in zip(folded, more, strict=True)
+                    if items
+                )
+            )
+            self.components += 1
+            self.check_overflow(menu, part.offer.occurrence.identity)
+            packed.append(menu)
         packed.flush()
         return tuple(output)
 
@@ -397,13 +450,10 @@ class CandidateEvaluator[RenderTargetT]:
                     self.limits.components.row_buttons,
                 )
             )
-        items: list[scene.Button | scene.RoutedButton | scene.Link | scene.PremiumButton | scene.Extension] = []
+        items: list[scene.RowItem] = []
         for child in part.children:
             for item in self.visit(child, in_panel=in_panel, in_row=True):
-                if not isinstance(
-                    item,
-                    scene.Button | scene.RoutedButton | scene.Link | scene.PremiumButton | scene.Extension,
-                ):
+                if not isinstance(item, scene.RowItem):
                     message = "navigation row contains a non-button"
                     raise DrawInvariantError(message)
                 items.append(item)

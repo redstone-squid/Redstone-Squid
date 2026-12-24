@@ -22,29 +22,26 @@ export async function loadBuildListing(
 ) {
   const client = context.locals.api;
   const address = readPageAddress(context.url.searchParams);
-  const filters = omit(query, ["sort", "opening"]);
-  // Both reject an opening they cannot parse, so they are retried together.
-  const search = (opening: BuildsQuery["opening"]) =>
+  const { opening: requested, ...filters } = omit(query, ["sort"]);
+  const loadAll = (opening: BuildsQuery["opening"]) =>
     Promise.all([
       load(buildsList({ client, query: { ...query, opening, ...address } })),
       load(buildsChoices({ client, query: { ...filters, opening } })),
+      filters.category?.includes("Door") ? load(buildsOpenings({ client, query: filters })) : [],
     ]);
   let openingError: string | undefined;
-  const [[listing, choices], openings] = await Promise.all([
-    search(query.opening).catch((caught: unknown) => {
-      if (
-        !(caught instanceof ApiError) ||
-        caught.status !== 400 ||
-        (query.opening ?? "") === "" ||
-        caught.problem?.code !== "INVALID_QUERY" ||
-        !caught.fieldErrors.some((issue) => issue.field === "opening")
-      )
-        throw caught;
-      openingError = caught.message;
-      return search(undefined);
-    }),
-    filters.category?.includes("Door") ? load(buildsOpenings({ client, query: filters })) : [],
-  ]);
+  const [listing, choices, openings] = await loadAll(requested).catch((caught: unknown) => {
+    if (
+      !(caught instanceof ApiError) ||
+      caught.status !== 400 ||
+      (requested ?? "") === "" ||
+      caught.problem?.code !== "INVALID_QUERY" ||
+      !caught.fieldErrors.some((issue) => issue.field === "opening")
+    )
+      throw caught;
+    openingError = caught.message;
+    return loadAll(undefined);
+  });
   const { last, ...pagination } = pageLinks(context.url, address, listing);
   // An old link, or a listing that shrank, can ask for a page past the end.
   const lastPage = listing.items.length === 0 ? last : null;

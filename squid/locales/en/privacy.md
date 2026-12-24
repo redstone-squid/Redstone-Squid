@@ -1,5 +1,5 @@
 ---
-description: Last updated 28 November 2026
+description: Last updated 23 December 2026
 ---
 
 Redstone Squid stores your Discord user ID, plus your Minecraft UUID and username if you link one, so it can recognise you across both.
@@ -11,3 +11,5 @@ Submitting a build publishes it. Its specifications, media and creator credit be
 Your creator page is public by default. You can hide it, or any linked account on it; published credit names remain searchable when you hide your profile. Notifications are covered by this notice, but every channel stays off until you turn it on.
 
 Automatic indexing is off by default. If you turn it on, Redstone Squid adds your builds from participating Discord channels to the catalogue and copies their attachments. Turning it off stops future indexing. Builds already in the catalogue stay there.
+
+The website uses cookies to keep you signed in, keep the site secure, and remember your preferences. We don't use them for advertising or tracking. Some pages use third-party services, such as Cloudflare, which may set their own cookies.

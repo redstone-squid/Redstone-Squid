@@ -29,6 +29,7 @@ from squid_ui.ext.discord.limits import (
     V2Limits,
 )
 from squid_ui.ext.discord.messages.payload import MessageMode, MessagePayload
+from squid_ui.ext.discord.native_items import Collapsible, OverflowItem, OverflowMenu
 from squid_ui.planning.resources import ResourceCost
 
 type Path = tuple[int, ...]
@@ -55,6 +56,8 @@ class ViolationCode(StrEnum):
     GALLERY_ITEMS = "gallery_items"
     GALLERY_ITEM_DESCRIPTION = "gallery_item_description"
     SECTION_TEXTS = "section_texts"
+    COLLAPSIBLE = "collapsible"
+    OVERFLOW_MENU = "overflow_menu"
     ROW_BUTTONS = "row_buttons"
     CLASSIC_PAYLOAD = "classic_payload"
 
@@ -362,6 +365,15 @@ def audit_items(
                 _audit_media_description(item.description, item, path, limits, violations)
             case discord.ui.Section():
                 _audit_section(item, path, limits, violations)
+            case OverflowItem():
+                violations.extend(_audit_control(item.button, path, limits.components))
+            case OverflowMenu():
+                violations.extend(
+                    Violation(ViolationCode.OVERFLOW_MENU, problem, repairable=False, path=path, item=item)
+                    for problem in limits.overflow_problems(item.outline)
+                )
+            case Collapsible():
+                violations.extend(_audit_collapsible(item, path, limits))
             case discord.ui.ActionRow():
                 _audit_row(item, path, limits.components, violations)
             case _:
@@ -554,8 +566,21 @@ def _audit_section(section: discord.ui.Section, path: Path, limits: V2Limits, vi
         )
 
 
+def _audit_collapsible(collapsible: Collapsible, path: Path, limits: V2Limits) -> Iterator[Violation]:
+    def broken(problem: str) -> Violation:
+        return Violation(ViolationCode.COLLAPSIBLE, problem, repairable=False, path=path, item=collapsible)
+
+    if not 1 <= len(collapsible.items) <= limits.collapsible_items:
+        yield broken(f"{len(collapsible.items)} collapsible items outside 1-{limits.collapsible_items} (not clampable)")
+    for item in collapsible.items:
+        if not item.label or not item.children:
+            yield broken("collapsible items need a label and content (not clampable)")
+        for name, used, cap in limits.collapsible_overflows(item.label, item.description):
+            yield broken(f"{name} {used} > {cap} (not clampable)")
+
+
 def _audit_row(row: discord.ui.ActionRow, path: Path, limits: ComponentLimits, violations: list[Violation]) -> None:
-    buttons = [child for child in row.children if isinstance(_native_item(child), discord.ui.Button)]
+    buttons = [child for child in row.children if isinstance(_native_item(child), discord.ui.Button | OverflowMenu)]
     if len(buttons) > limits.row_buttons:
         violations.append(
             Violation(

@@ -40,7 +40,7 @@
 ## Schematic rendering
 
 - [ ] Decouple on-demand bot rendering from automatic preview publication.
-  - `SQUID_SCHEMATIC_RENDER_ENABLED` should gate renderer availability and `/build schematic render` without
+  - `SQUID_SCHEMATIC_RENDER_ENABLED` should gate renderer availability and on-demand rendering without
     requiring a public API URL.
   - Make automatic preview publication explicit and require `SQUID_SCHEMATIC_RENDER_PUBLIC_BASE_URL` only for
     that publication path.

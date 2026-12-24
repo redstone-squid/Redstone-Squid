@@ -1367,10 +1367,6 @@ browse-query-all-records = All records
 
 browse-query-summary = { $query } · { $sort }
 
-build-actions-less = Less
-
-build-actions-more = More
-
 build-attachment-type-rejected = `{ $filename }` is not a file type this command accepts.
 
 build-attachment-types-help = Attach an image, a video, or a Minecraft schematic file.
@@ -2173,8 +2169,6 @@ command-build-collection = collection
 
 command-build-collection-help = Collection link or ID
 
-command-build-name = build
-
 command-build-saved-help = Open bookmarks or a collection
 
 command-build-submit-build-size-name = build_dimensions
@@ -2222,6 +2216,8 @@ command-build-submit-patterns-name = patterns
 command-build-submit-restrictions-name = restrictions
 
 command-build-submit-versions-name = versions
+
+command-builds-name = builds
 
 command-compare-build-help = The build to compare with. Pick one or type its name.
 
@@ -3913,6 +3909,8 @@ moderation-mirror = Image mirror failed
 
 moderation-missing = One of these builds no longer exists.
 
+moderation-notes = Inference notes
+
 moderation-open = Review
 
 moderation-pair = Compare builds
@@ -3936,6 +3934,8 @@ moderation-view = Open build
 moderation-volume = { $reported } blocks reported, { $calculated } from dimensions
 
 moderation-warning = Copies credits to #{ $keep }, including creator edit access. Files and history stay on each build.
+
+moderation-web = Review on web
 
 navigation-build-unavailable = That build is unavailable.
 
@@ -3977,9 +3977,9 @@ notifications-build-number = Build #{ $build_id }
 
 notifications-case-changes = Staff asked for changes to { $build }.
 
-notifications-case-edit-approved = Your edit to { $build } was approved.
+notifications-case-edit-approved = Edit approved: { $build }
 
-notifications-case-edit-rejected = Your edit to { $build } was rejected.
+notifications-case-edit-rejected = Edit rejected: { $build }
 
 notifications-case-reasons = **Reasons:** { $reasons }
 
@@ -3993,9 +3993,9 @@ notifications-case-reply-submitter = The submitter wrote about { $build }.
 
 notifications-channel-preferences = Open your inbox, follows, and delivery preferences
 
-notifications-confirmed-summary = { $build } was approved.
+notifications-confirmed-summary = Approved: { $build }
 
-notifications-creator-summary = { $build } by a creator you follow was approved.
+notifications-creator-summary = New build by a creator you follow: { $build }
 
 notifications-delivery-claim-limit = delivery claim limit must be between 1 and 100
 
@@ -4003,7 +4003,7 @@ notifications-delivery-heading = Where notifications arrive
 
 notifications-delivery-help = Choose your delivery channels. Changes save immediately.
 
-notifications-denied-summary = { $build } was rejected.
+notifications-denied-summary = Rejected: { $build }
 
 notifications-dm-delivery-suspended = Discord rejected a DM, so DMs are suspended until you re-enable them.
 
@@ -4065,8 +4065,6 @@ notifications-frontier-performance = { $volume } blocks · { $ticks } gt
 
 notifications-frontier-restored = Now on the frontier · { $performance }
 
-notifications-frontier-summary = Record results changed for { $build }.
-
 notifications-frontier-unknown-timing = { $volume } blocks · Timing unknown
 
 notifications-frontier-unknown-volume = Volume unknown · { $ticks } gt
@@ -4083,17 +4081,15 @@ notifications-invalid-exact-tag-value = invalid exact tag value
 
 notifications-list-nonempty-strings = { $name } must be a list of non-empty strings
 
-notifications-manage-hint = View your inbox and manage updates with { $notifications }.
+notifications-manage-hint = Manage with { $notifications }
 
-notifications-match = { $build } matches a saved search.
+notifications-match = Matches a saved search: { $build }
 
 notifications-more-points = …and { $extra } more frontier points.
 
 notifications-open-build = Open build
 
 notifications-open-draft-button = Open draft
-
-notifications-open-in-discord-build = Open it in Discord with `/build id:{ $build_id }`.
 
 notifications-opening = Door opening
 
@@ -4109,6 +4105,8 @@ notifications-presence-predicates-include = presence predicates cannot include a
 
 notifications-record-detail = • { $title }
 
+notifications-record-event-others = { $event }: { $record } and others
+
 notifications-record-filter-door-sizes = door sizes can only be combined with doors
 
 notifications-record-filter-predicate-limit = a record filter must contain at least one predicate
@@ -4117,13 +4115,21 @@ notifications-record-filter-required = Choose at least one record filter.
 
 notifications-record-filter-single-predicate = record filters may contain only one predicate per tag
 
-notifications-record-holder = { $build } is now a record holder.
+notifications-record-gained = New record
+
+notifications-record-held-by = Held by { $holder }
+
+notifications-record-updated = Record updated
+
+notifications-records-gained = New records
+
+notifications-records-retired = No eligible builds left
+
+notifications-records-updated = Records updated
 
 notifications-retention-days-positive = retention_days must be positive
 
-notifications-retired-titles = No eligible builds remain for the following titles.
-
-notifications-review-summary = { $build } is awaiting staff review.
+notifications-review-summary = Awaiting review: { $build }
 
 notifications-saved-search = Saved search
 
@@ -4140,6 +4146,8 @@ notifications-tag-predicate-operator = tag predicate operator must be 'present' 
 notifications-tag-predicates-objects = tag predicates must be objects
 
 notifications-tags-list = tags must be a list
+
+notifications-view-on-site = View on the website
 
 open-account = Your account
 
@@ -5897,6 +5905,8 @@ ui-chrome-undo = Undo
 ui-chrome-waitlist = Waitlist
 
 ui-chrome-withdraw = Withdraw
+
+ui-form-color-format = Enter a color such as #3498DB.
 
 ui-form-date-format = Enter a date as YYYY-MM-DD.
 

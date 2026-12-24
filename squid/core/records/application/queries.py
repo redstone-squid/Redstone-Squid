@@ -1,13 +1,12 @@
 """Public catalogue queries for published and retired records."""
 
-from collections import OrderedDict
 from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from time import monotonic
 from typing import Self
 
 from squid.core.builds.application.queries import PublicBuildMention
+from squid.core.cache import TtlCache
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import FIRST_PAGE, PageSelector
 from squid.core.records.application.computation.planning import category_identity
@@ -20,6 +19,7 @@ from squid.core.records.application.ports import (
 )
 from squid.core.records.application.read_models import (
     ALL_RECORDS,
+    ListedResult,
     OpeningRegions,
     PublicRecordDetail,
     PublicRecordSummary,
@@ -30,6 +30,7 @@ from squid.core.records.application.read_models import (
     RecordListFilters,
     RecordListSort,
     RecordPage,
+    RecordVariants,
 )
 from squid.core.records.domain import (
     BuildKind,
@@ -43,11 +44,20 @@ from squid.core.tags.domain.models import TagLink
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.domain import Edition
 
-# Tag and credit edits change choices without a publication, so a cached answer still expires.
-CHOICES_TTL_SECONDS = 300.0
-_CHOICES_LIMIT = 512
+# Tag and credit edits change listings without a publication, so a cached answer still expires.
+_LISTING_TTL_SECONDS = 300.0
 
-type RecordChoiceCache = OrderedDict[tuple[RecordListFilters, Hashable], tuple[float, RecordCategoryChoices]]
+
+@dataclass(frozen=True, slots=True)
+class RecordListingCache:
+    """One process's record listing pages and filter choices, keyed by request and publication marker."""
+
+    pages: TtlCache[Hashable, RecordPage[ListedResult]] = field(
+        default_factory=lambda: TtlCache(ttl_seconds=_LISTING_TTL_SECONDS, max_entries=256)
+    )
+    choices: TtlCache[Hashable, RecordCategoryChoices] = field(
+        default_factory=lambda: TtlCache(ttl_seconds=_LISTING_TTL_SECONDS, max_entries=512)
+    )
 
 
 class PublicRecordQueryService:
@@ -58,11 +68,11 @@ class PublicRecordQueryService:
         builds: RecordBuildReader,
         *,
         uow_factory: UnitOfWorkFactory[PublicRecordUnitOfWork],
-        choices: RecordChoiceCache | None = None,
+        listings: RecordListingCache | None = None,
     ) -> None:
         self._uow_factory = uow_factory
         self._builds = builds
-        self._choices: RecordChoiceCache = OrderedDict() if choices is None else choices
+        self._listings = listings or RecordListingCache()
 
     async def build_titles(self, build_id: int) -> BuildRecords:
         """Return the headline titles a build holds or held; a build that is not approved has none."""
@@ -109,11 +119,21 @@ class PublicRecordQueryService:
         """Return one page of current results in display order, with one summary load for the page.
 
         With `group_by`, each group's records stay together and on one page; see `RecordGrouping`.
+        Results are cached like `choices`, except for searches and lookups by record ID.
+        Holder summaries are always current.
         """
-        async with self._uow_factory() as uow:
-            page = await uow.record_queries.list_published_records(
-                selector=selector, sort=sort, filters=filters, page_size=page_size, group_by=group_by
-            )
+
+        async def load() -> RecordPage[ListedResult]:
+            async with self._uow_factory() as uow:
+                return await uow.record_queries.list_published_records(
+                    selector=selector, sort=sort, filters=filters, page_size=page_size, group_by=group_by
+                )
+
+        if filters.query or filters.record_ids:
+            page = await load()
+        else:
+            key = (selector, sort, filters, page_size, group_by, await self._publication_marker())
+            page = await self._listings.pages.get(key, load)
         holder_ids = tuple(
             dict.fromkeys(build_id for listed in page.items for build_id in listed.result.holder_build_ids)
         )
@@ -127,6 +147,11 @@ class PublicRecordQueryService:
         """Return a record's current result in one scope as listings show it. Retired records have none."""
         page = await self.list_page(filters=RecordListFilters(record_ids=(record_id,), version=version), page_size=1)
         return next(iter(page.items), None)
+
+    async def variants(self, record_id: int, *, version: str) -> RecordVariants | None:
+        """Return the records one change away from a record in one scope, or None for an unknown record."""
+        async with self._uow_factory() as uow:
+            return await uow.record_queries.list_variants(record_id, version)
 
     async def pattern_examples(self, tag_ids: Sequence[int]) -> dict[int, PatternExample]:
         """Choose the newest visible holder with a preview for each pattern."""
@@ -160,20 +185,18 @@ class PublicRecordQueryService:
         """Return what a record listing in this scope could be narrowed to.
 
         Each choice list ignores its own filter, so picking one option keeps the others offered.
-        Answers are cached until records are published, an alias moves, or `CHOICES_TTL_SECONDS` pass.
+        Answers are cached until records are published, an alias moves, or five minutes pass.
         """
+
+        async def load() -> RecordCategoryChoices:
+            async with self._uow_factory() as uow:
+                return await uow.record_queries.record_category_choices(filters=filters)
+
+        return await self._listings.choices.get((filters, await self._publication_marker()), load)
+
+    async def _publication_marker(self) -> Hashable:
         async with self._uow_factory() as uow:
-            key = (filters, await uow.record_queries.publication_marker())
-            cached = self._choices.get(key)
-            if cached is not None and monotonic() - cached[0] < CHOICES_TTL_SECONDS:
-                self._choices.move_to_end(key)
-                return cached[1]
-            choices = await uow.record_queries.record_category_choices(filters=filters)
-        self._choices[key] = (monotonic(), choices)
-        self._choices.move_to_end(key)
-        while len(self._choices) > _CHOICES_LIMIT:
-            self._choices.popitem(last=False)
-        return choices
+            return await uow.record_queries.publication_marker()
 
     async def holder_changes(
         self, *, filters: RecordListFilters = ALL_RECORDS, limit: int = 5

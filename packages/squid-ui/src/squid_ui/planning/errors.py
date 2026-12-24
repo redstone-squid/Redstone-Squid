@@ -2,7 +2,12 @@
 
 from squid_ui.errors import LayoutError, LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.planning.allocation_policy import SearchDiagnostics
-from squid_ui.planning.composition import CandidateViolation, CapacityExceeded, LocalCapacityExceeded
+from squid_ui.planning.composition import (
+    CandidateViolation,
+    CapacityExceeded,
+    ConstraintViolation,
+    LocalCapacityExceeded,
+)
 
 
 class CompositionRejectedError(LayoutError):
@@ -28,13 +33,20 @@ class CompositionInfeasibleError(UnsolvableLayoutError):
             context["local_limits"] = [
                 {"limit": limit, "used": used, "capacity": capacity} for limit, used, capacity in limits
             ]
+        constraints = tuple(
+            dict.fromkeys(
+                violation.constraint
+                for violation in diagnostics.violations
+                if isinstance(violation, ConstraintViolation)
+            )
+        )[:8]
         if diagnostics.unavoidable_overflow:
             context["minimum_costs"] = [
                 {"axis": limit.axis, "minimum": limit.used, "capacity": limit.capacity}
                 for limit in diagnostics.unavoidable_overflow
             ]
         super().__init__(
-            "no declared composition is feasible",
+            ": ".join(filter(None, ("no declared composition is feasible", "; ".join(constraints)))),
             context=context or None,
         )
 

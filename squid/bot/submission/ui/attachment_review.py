@@ -1,15 +1,12 @@
 """Private moderation of attachment warnings on saved builds."""
 
 import asyncio
-import hashlib
 import io
-import json
 import logging
 import os
 from dataclasses import replace
 from functools import partial
 from typing import Literal, Self, override
-from uuid import UUID
 
 import discord
 
@@ -20,7 +17,9 @@ from squid.bot.submission.attachment_display import attachment_issue_line
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import allows
 from squid.config import attachment_review_archive_root
+from squid.core.builds.archive import preview_type, retained_bytes
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.models import AttachmentFailureInfo
 from squid.core.builds.models import Build
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT
 from squid_ui.ext.discord import PressEvent, Request, ResponseSpec, Screen, ScreenNode
@@ -49,34 +48,21 @@ def warn_if_attachment_archive_unavailable() -> None:
         )
 
 
-def retained_bytes(identity: str, filename: str) -> bytes:
-    """Read the verified archived original, addressed only by source UUID."""
-    root = attachment_review_archive_root()
-    key = str(UUID(identity))
-    with (root / "retained-files.jsonl").open() as manifest:
-        for line in manifest:
-            entry = json.loads(line)
-            if entry["source_id"] != key or not entry.get("retained") or entry["filename"] != filename:
-                continue
-            path = root / "retained-files" / key
-            if entry["byte_size"] > 100_000_000:
-                msg = "Archived original exceeds the 100 MB review limit"
-                raise ValueError(msg)
-            if path.stat().st_size != entry["byte_size"]:
-                msg = "Archived original size does not match the manifest"
-                raise ValueError(msg)
-            data = path.read_bytes()
-            if hashlib.sha256(data).hexdigest() == entry["sha256"]:
-                return data
-            msg = "Archived original checksum does not match the manifest"
-            raise ValueError(msg)
-    msg = "No retained manifest entry matches the attachment ID and filename"
-    raise ValueError(msg)
+async def original_preview(item: AttachmentFailureInfo, *, limit: int) -> ui.assets.Asset | None:
+    filename = item["filename"]
+    if not (kind := preview_type(filename)):
+        return None
+    try:
+        data = await asyncio.to_thread(retained_bytes, item["attachment_id"], filename, limit=limit)
+    except OSError, ValueError, KeyError, TypeError:
+        return None
+    return ui.file(data, filename=f"{item['attachment_id']}.{filename.rsplit('.', 1)[-1]}", media_type=kind)
 
 
 class AttachmentReview(Screen[None]):
     policy = ResponseSpec(audience="personal", timeout=900)
     build: Build | None = ui.state(None, opaque=True)
+    preview: ui.assets.Asset | None = ui.state(None, opaque=True)
     index: int = ui.state(0)
 
     def __init__(self, request: AppRequest) -> None:
@@ -92,7 +78,16 @@ class AttachmentReview(Screen[None]):
         if screen.build is None or screen.build.submission_status is not BuildStatus.APPROVED:
             msg = tr(t"attachment-review-unavailable = This build is unavailable for attachment review.")
             raise ScreenUnavailable(msg)
+        await screen._load_preview()
         return screen
+
+    async def _load_preview(self) -> None:
+        self.preview = None
+        failures = self.build.extra_info.get("attachment_failures", []) if self.build else []
+        if not failures:
+            return
+        item = failures[self.index]
+        self.preview = await original_preview(item, limit=10 * 1024 * 1024)
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
@@ -114,6 +109,8 @@ class AttachmentReview(Screen[None]):
             item = failures[self.index]
             issue = attachment_issue_line(item)
             nodes.append(ui.paragraph(f"{self.index + 1}/{len(failures)} · {issue}").truncate())
+            if self.preview:
+                nodes.append(ui.media(self.preview, key="original"))
             links = []
             for message in build.source_messages:
                 if message.guild_id and message.link:
@@ -197,6 +194,7 @@ class AttachmentReview(Screen[None]):
                     if issue["attachment_id"] == attachment_id:
                         self.build = candidate
                         self.index = index
+                        await self._load_preview()
                         return
         await event.notice(
             tr(
@@ -208,6 +206,7 @@ class AttachmentReview(Screen[None]):
         assert self.build is not None
         assert "attachment_failures" in self.build.extra_info
         self.index = (self.index + 1) % len(self.build.extra_info["attachment_failures"])
+        await self._load_preview()
 
     async def _next(self, event: ui.PressEvent) -> None:
         if not await allows(self.request, BUILD_SUBMISSION_EDIT):
@@ -217,6 +216,7 @@ class AttachmentReview(Screen[None]):
         identity = await builds.next_attachment_review(self.build.id or 0 if self.build else 0)
         self.build = await builds.get(identity) if identity else None
         self.index = 0
+        await self._load_preview()
 
     async def _review(
         self,
@@ -290,6 +290,7 @@ class AttachmentReview(Screen[None]):
             source="attachment_review_" + action,
         )
         self.index = 0
+        await self._load_preview()
         await request.client.refresh_posts("build", str(self.build.id))
 
 

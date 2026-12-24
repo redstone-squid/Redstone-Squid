@@ -22,8 +22,11 @@ from squid_ui.ext.discord.planning.composition.v2.validation import validate_sce
 from squid_ui.ext.discord.planning.native_offers import gallery_offers
 from squid_ui.ext.discord.planning.policy import DiscordOfferPolicy
 from squid_ui.ext.discord.planning.realizations import (
+    CollapsibleItemRealization,
+    CollapsibleRealization,
     FileRealization,
     NativeSectionRealization,
+    OverflowRealization,
     PremiumRealization,
     SeparatorRealization,
     ThumbnailRealization,
@@ -102,6 +105,7 @@ class V2CompositionRules[RenderTargetT]:
             native_v2=True,
             row_controls=self.limits.components.row_buttons,
             select_options_per_page=self.limits.components.select_options or None,
+            overflow_items=self.limits.overflow_items,
         )
 
     def text_flow_cost(
@@ -227,6 +231,7 @@ class V2CompositionRules[RenderTargetT]:
                     | primitive.RoutedButton
                     | primitive.LinkButton
                     | primitive.PremiumButton
+                    | primitive.OverflowMenu
                     | primitive.Thumbnail,
                 )
                 return replace(
@@ -241,6 +246,8 @@ class V2CompositionRules[RenderTargetT]:
                 | FileRealization()
                 | ImageRealization()
                 | DownloadRealization()
+                | CollapsibleRealization()
+                | OverflowRealization()
             ):
                 count = 1
             case SelectRealization() | EntityRealization():
@@ -262,7 +269,8 @@ class V2CompositionRules[RenderTargetT]:
                             | primitive.Button
                             | primitive.RoutedButton
                             | primitive.LinkButton
-                            | primitive.PremiumButton,
+                            | primitive.PremiumButton
+                            | primitive.OverflowMenu,
                         )
                         for child in offer.children
                     )
@@ -298,7 +306,7 @@ class V2CompositionRules[RenderTargetT]:
                 prefix = tuple(accumulate((len(row) + separator for row in rows), initial=0))
                 weights = PageWeights(Axis.DISPLAY_TEXT, prefix, -separator)
                 return replace(offer, region=replace(offer.region, weights=weights), minimum_cost=COMPONENT_COSTS[0])
-            case FlowRealization() | TextSequenceRealization():
+            case FlowRealization() | TextSequenceRealization() | CollapsibleItemRealization():
                 count = 0
             case _:
                 return offer

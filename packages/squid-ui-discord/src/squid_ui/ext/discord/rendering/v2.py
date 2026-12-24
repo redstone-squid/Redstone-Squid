@@ -8,7 +8,7 @@ routed controls carry their route ID and are dispatched separately by a Router.
 
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 import discord
 from squid_ui.content.text import discord_text
@@ -21,6 +21,16 @@ from squid_ui.ext.discord.conformance import LimitViolationError, conform
 from squid_ui.ext.discord.limits import LIMITS, V2Limits
 from squid_ui.ext.discord.messages.attachments import attachment_assets
 from squid_ui.ext.discord.messages.payload import MessagePayload
+from squid_ui.ext.discord.native_items import (
+    ActionRow,
+    Collapsible,
+    CollapsibleItem,
+    OverflowGroup,
+    OverflowItem,
+    OverflowMenu,
+    Section,
+    SizedThumbnail,
+)
 from squid_ui.ext.discord.rendering.cache import RenderProgramCache
 from squid_ui.ext.discord.rendering.controls import Control as Control
 from squid_ui.ext.discord.rendering.controls import RoutedItem as RoutedItem
@@ -33,9 +43,7 @@ from squid_ui.planning.resources import ResourceIdentity
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AdapterProfileView
 
-type Accessory = (
-    scene.Thumbnail | scene.Link | scene.PremiumButton | scene.Button | scene.RoutedButton | scene.Extension
-)
+type Accessory = scene.Thumbnail | scene.RowItem
 """What may sit beside a section or inside a row -- `scene.Section.accessory`'s own type."""
 type ViewFactory = Callable[[], discord.ui.LayoutView]
 
@@ -57,15 +65,22 @@ class _V2Section:
     accessory: Accessory
 
 
+@dataclass(frozen=True, slots=True)
+class _V2Collapsible:
+    items: tuple[tuple[scene.CollapsibleItem, tuple[_V2Instruction, ...]], ...]
+
+
 type _V2Instruction = (
     _V2Text
     | _V2Panel
+    | _V2Collapsible
     | _V2Section
     | scene.File
     | scene.Separator
     | scene.Row
     | scene.Gallery
     | scene.Thumbnail
+    | scene.OverflowMenu
     | scene.Control
 )
 """Text and nested layouts are compiled once. Leaf controls and media already carry their drawing inputs."""
@@ -97,6 +112,8 @@ def _compile_item(node: scene.Node) -> _V2Instruction:
             return _V2Text((node.prefix or "") + node.display)
         case scene.Panel(children=children):
             return _V2Panel(node, tuple(map(_compile_item, children)))
+        case scene.Collapsible(items=items):
+            return _V2Collapsible(tuple((item, tuple(map(_compile_item, item.children))) for item in items))
         case scene.Section(texts=texts, accessory=accessory):
             return _V2Section(
                 tuple(discord_text(text) for text in texts),
@@ -115,6 +132,7 @@ def _compile_item(node: scene.Node) -> _V2Instruction:
             | scene.PremiumButton()
             | scene.Button()
             | scene.RoutedButton()
+            | scene.OverflowMenu()
             | scene.Extension()
         ):
             return node
@@ -129,6 +147,8 @@ def _opaque(instruction: _V2Instruction) -> bool:
             return True
         case _V2Panel(children=children):
             return any(map(_opaque, children))
+        case _V2Collapsible(items=items):
+            return any(_opaque(child) for _, children in items for child in children)
         case scene.Row(items=items):
             return any(map(_opaque, items))
         case _V2Section(accessory=accessory):
@@ -256,22 +276,53 @@ class V2Renderer:
                 return discord.ui.File(f"attachment://{instruction.name}", spoiler=instruction.spoiler)
             case _V2Panel():
                 return self._draw_panel(instruction, plan=plan, wire=wire)
+            case _V2Collapsible(items=items):
+                return Collapsible(
+                    [
+                        CollapsibleItem(
+                            item.label,
+                            tuple(self._execute(child, plan=plan, wire=wire) for child in children),
+                            item.description,
+                            item.expanded,
+                        )
+                        for item, children in items
+                    ]
+                )
             case _V2Section():
                 return self._draw_section(instruction, plan=plan, wire=wire)
             case scene.Separator():
                 return self._draw_separator(instruction)
             case scene.Row(items=items):
-                return discord.ui.ActionRow(*(self._execute(child, plan=plan, wire=wire) for child in items))
+                return ActionRow(*(self._execute(child, plan=plan, wire=wire) for child in items))
             case scene.Select() | scene.EntitySelect() | scene.RoutedSelect():
                 return discord.ui.ActionRow(draw_control(instruction, plan=plan, wire=wire))
             case scene.Gallery():
                 return self._draw_gallery(instruction)
             case scene.Thumbnail():
-                return discord.ui.Thumbnail(
-                    instruction.url, description=instruction.description, spoiler=instruction.spoiler
+                return SizedThumbnail(
+                    instruction.url,
+                    description=instruction.description,
+                    spoiler=instruction.spoiler,
+                    size=instruction.size,
                 )
             case scene.Link() | scene.PremiumButton() | scene.Button() | scene.RoutedButton():
                 return draw_control(instruction, plan=plan, wire=wire)
+            case scene.OverflowMenu(groups=groups):
+                return OverflowMenu(
+                    [
+                        OverflowGroup(
+                            tuple(
+                                OverflowItem(
+                                    cast(discord.ui.Button[Any], draw_control(item.control, plan=plan, wire=wire)),
+                                    item.description,
+                                )
+                                for item in group.items
+                            ),
+                            group.label,
+                        )
+                        for group in groups
+                    ]
+                )
             case scene.Extension():
                 return self._extension(instruction, plan)
 
@@ -287,7 +338,7 @@ class V2Renderer:
     def _draw_section(
         self, instruction: _V2Section, plan: PlanResult[scene.ComponentsV2] | None, wire: Wire | None
     ) -> discord.ui.Item[Any]:
-        return discord.ui.Section(
+        return Section(
             *(discord.ui.TextDisplay(text) for text in instruction.texts),
             accessory=self._execute(instruction.accessory, plan=plan, wire=wire),
         )

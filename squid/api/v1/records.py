@@ -66,6 +66,7 @@ from squid.core.records.application.read_models import (
     RecordListFilters,
     RecordListSort,
     RecordReleaseAlias,
+    RecordVariants,
 )
 from squid.core.records.application.results import RecordStatus
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
@@ -235,6 +236,24 @@ async def get_record_summary(
     if summary is None:
         raise RecordNotFoundError(record_id)
     return summary
+
+
+@get(
+    "/{record_id:int}/variants",
+    responses=responses(404, 422, 503),
+    operation_id="records_variants",
+    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
+    security=[ANONYMOUS, WEB],
+    opt=contract(cli=transport_only()),
+)
+async def get_record_variants(
+    record_id: FromPath[int], records: PublicRecords, version: RecordVersionParam = RecordVersionShortcut.ALL_TIME
+) -> RecordVariants:
+    """List the records at another size, door type, pattern or restriction, changing one at a time."""
+    variants = await records.variants(record_id, version=version)
+    if variants is None:
+        raise RecordNotFoundError(record_id)
+    return variants
 
 
 @get(
@@ -683,6 +702,7 @@ router = Router(
         export_records,
         get_record,
         get_record_summary,
+        get_record_variants,
         list_records,
         get_record_choices,
         list_holder_changes,

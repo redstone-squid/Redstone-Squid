@@ -230,6 +230,10 @@ class HtmlFormRenderer:
                 input_type, prefill, extra = _temporal_input(field, _scalar(prefill))
                 if isinstance(field, form_types.DateTimeField | form_types.ZonedDateTimeField):
                     label_text += (scene.HtmlText(f" ({field.timezone})"),)
+            elif isinstance(field, form_types.ColorField):
+                # A color input always submits a color, so use one only when it cannot invent an answer.
+                if field.requires_input and re.fullmatch("#[0-9A-Fa-f]{6}", _scalar(prefill) or ""):
+                    input_type = "color"
             elif isinstance(field, form_types.BoolField):
                 input_type = "checkbox"
                 extra = _attributes((scene.HtmlAttributeName.CHECKED, True if prefill else None))

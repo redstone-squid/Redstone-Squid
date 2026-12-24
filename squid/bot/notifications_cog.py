@@ -17,7 +17,7 @@ from squid.core.notifications import PendingNotificationDelivery
 from squid.core.notifications.domain import NotificationKind
 from squid.core.worker_context import worker_execution
 from squid.runtime import JobHandle
-from squid_i18n import Text, discord_text, md_tr, resolve_text
+from squid_i18n import Text, discord_text, resolve_text
 from squid_ui.content.text import localization_scope
 from squid_ui.ext.discord import Cog, Request
 
@@ -122,11 +122,10 @@ def render_delivery(
     locale: str = DEFAULT_LOCALE,
     commands: sd.CommandTree[Any] | None = None,
 ) -> str:
-    """Localize a delivery and append its public link when available.
+    """Localize a delivery, ending in one small line with its public link and `/notifications`.
 
-    Staff-review notifications retain their Discord instructions and do not receive
-    a site link, even when `site_url` is configured. With `commands`, the instructions
-    mention the commands they name.
+    Staff-review notifications get no site link, since staff review in Discord. With `commands`,
+    the last line mentions the command.
     """
 
     def mention(name: str) -> Text:
@@ -140,27 +139,14 @@ def render_delivery(
                 resolve_text(notification_details(message), localization), escape=discord.utils.escape_markdown
             )
         ]
-        if site_url and message.kind is not NotificationKind.STAFF_BUILD_SUBMITTED and (href := message.href):
-            lines.append(f"{site_url.rstrip('/')}{href}")
-        elif message.build is not None:
-            build_id = message.build.id
-            lines.append(
-                md_tr(
-                    t"notifications-open-in-discord-build = Open it in Discord with `/build id:{build_id!s}`."
-                ).resolve()
-            )
         notifications = mention("notifications")
-        lines.extend(
-            (
-                "",
-                discord_text(
-                    resolve_text(
-                        tr(t"notifications-manage-hint = View your inbox and manage updates with {notifications}."),
-                        localization,
-                    )
-                ),
-            )
-        )
+        footer = [
+            discord_text(resolve_text(tr(t"notifications-manage-hint = Manage with {notifications}"), localization))
+        ]
+        if site_url and message.kind is not NotificationKind.STAFF_BUILD_SUBMITTED and (href := message.href):
+            view = resolve_text(tr(t"notifications-view-on-site = View on the website"), localization).plain()
+            footer.insert(0, f"[{view}]({site_url.rstrip('/')}{href})")
+        lines.append(f"-# {' · '.join(footer)}")
         return "\n".join(lines)
 
 

@@ -35,8 +35,10 @@ from squid_ui.ext.discord.messages.presenter import _acknowledge
 from squid_ui.ext.discord.messages.root import MessageRoot
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.messages.wiring import _MOUNTED_DISPATCH
+from squid_ui.ext.discord.native_items import discord_py_finds
 from squid_ui.ext.discord.request import Request, request
 from squid_ui.ext.discord.response import Presented, ResponseSpec, Sent
+from squid_ui.ext.discord.routing import RouteComponent, routers
 from squid_ui.ext.discord.sessions import SessionManager
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.factories import paragraph
@@ -120,11 +122,15 @@ class DiscordUIRuntime[ClientT: discord.Client]:
 
     @staticmethod
     async def dispatch_unmatched_control(interaction: discord.Interaction) -> None:
-        """Route a click whose mounted view was replaced before discord.py could match it.
+        """Dispatch a click that discord.py could not match. Call this from ``on_interaction``.
 
-        The click goes to its live root, which judges it by the generation it was drawn in.
-        When that root has finished or cannot identify the control, the click is only
-        acknowledged, so Discord does not report it as failed.
+        A mounted control goes unmatched when its view was replaced first. The click goes to
+        its live root, which judges it by the generation it was drawn in. When that root has
+        finished or cannot identify the control, the click is only acknowledged, so Discord
+        does not report it as failed.
+
+        A routed control goes unmatched when it sits inside a component discord.py does not
+        know, such as a collapsible.
         """
         if interaction.type is not discord.InteractionType.component or _MOUNTED_DISPATCH in interaction.extras:
             return
@@ -142,6 +148,22 @@ class DiscordUIRuntime[ClientT: discord.Client]:
             except discord.NotFound as error:
                 if error.code != 10062:  # Discord already expired the click.
                     raise
+            return
+        payload = cast(dict[str, Any], data)
+        component_type = payload.get("component_type", 0)
+        if interaction.message is None or discord_py_finds(interaction.message, component_type, custom_id):
+            return
+        runtime = Lifetime.installations.get(interaction.client)
+        if runtime is not None and runtime.routes is not None and custom_id.startswith("ui:"):
+            await AddressControl(discord.ui.Button(custom_id=custom_id)).callback(interaction)
+            return
+        select = component_type == discord.ComponentType.select.value
+        component = RouteComponent.SELECT if select else RouteComponent.BUTTON
+        for router in routers(interaction.client):
+            if router.owns(custom_id, component=component):
+                values = tuple(payload.get("values", ()))
+                await router.dispatch(interaction, custom_id, component=component, values=values)
+                return
 
     @asynccontextmanager
     async def running(self) -> AsyncGenerator[None]:

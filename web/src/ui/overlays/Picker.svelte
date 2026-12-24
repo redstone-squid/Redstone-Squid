@@ -24,6 +24,9 @@
    * description; arrow keys move between the box and the links, and Enter in the box follows
    * the first match. With several `sets`, a switch picks the list: a link to the set's page
    * without JavaScript, and in place once hydrated, so picking from another set is one load.
+   *
+   * `onopen` lets a caller load the items on demand, with `status` standing in for the list
+   * until they arrive. `footer` is a link below the list, always there to follow.
    */
   type Props = {
     trigger: OverlayTrigger;
@@ -32,8 +35,11 @@
     align?: "start" | "end";
     /** `sets` names the switch; `more` is the link to a set's `restHref`. */
     labels: { search: string; empty: string; sets?: string; more?: string };
+    onopen?: () => void;
+    status?: string;
+    footer?: { label: string; href: string };
   } & ({ items: PickerItem[]; sets?: never } | { sets: PickerSet[]; items?: never });
-  let { trigger, label, align = "end", labels, ...list }: Props = $props();
+  let { trigger, label, align = "end", labels, onopen, status, footer, ...list }: Props = $props();
   const id = $props.id();
 
   let hydrated = $state(false);
@@ -73,7 +79,9 @@
   const links = () => [...(panel?.querySelectorAll<HTMLAnchorElement>("[data-pick]") ?? [])];
 
   function opened(event: ToggleEvent): void {
-    if (event.newState === "open") search?.focus();
+    if (event.newState !== "open") return;
+    onopen?.();
+    search?.focus();
   }
 
   // The links form one list: arrows step through it, and up from the first returns to the box.
@@ -163,13 +171,16 @@
         </div>
       {/if}
       <ul id={`${id}-list`} aria-label={set.label} class="max-h-[min(24rem,60vh)] overflow-y-auto">
-        {#each shown as item (item.href)}
+        {#each shown as item (item.href ?? item.label)}
           <li>
+            <!-- Without href an anchor is a placeholder link, which can't be focused or followed. -->
             <a
               href={item.href}
-              data-pick
+              data-pick={item.href === undefined ? undefined : ""}
+              aria-disabled={item.href === undefined ? "true" : undefined}
+              role={item.href === undefined ? "link" : undefined}
               aria-current={item.current === true ? "true" : undefined}
-              class={itemClass}
+              class={cn(itemClass, item.href === undefined && "text-fg-muted hover:bg-transparent")}
             >
               <span class="flex-1">{item.label}</span>
               {#if item.description !== undefined}
@@ -183,7 +194,15 @@
           </li>
         {/each}
       </ul>
-      {#if shown.length === 0}<p class="px-3 py-2 text-fg-muted">{labels.empty}</p>{/if}
+      {#if status !== undefined || (hydrated && shown.length === 0)}
+        <p role="status" class="px-3 py-2 text-fg-muted">{status ?? labels.empty}</p>
+      {/if}
+      {#if footer}
+        <a href={footer.href} class={cn(itemClass, "border-t border-line text-accent")}>
+          <span class="flex-1">{footer.label}</span>
+          <ArrowRight class="size-4 shrink-0" aria-hidden="true" />
+        </a>
+      {/if}
       {#if !hydrated && set.restHref !== undefined && (set.rest?.length ?? 0) > 0}
         <a href={set.restHref} class={cn(itemClass, "border-t border-line text-accent")}>
           <span class="flex-1">{labels.more}</span>

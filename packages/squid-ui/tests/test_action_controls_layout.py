@@ -117,3 +117,43 @@ def test_controls_keep_their_emoji_as_buttons_and_menu_options() -> None:
             case _:
                 pytest.fail(f"unexpected {child!r}")
     assert [emoji and emoji.name for emoji in shown] == ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣"]
+
+
+@pytest.mark.parametrize(("count", "folds"), [(1, False), (2, True), (8, True), (9, False)])
+def test_secondary_actions_fold_into_a_menu_that_fits(count: int, folds: bool) -> None:
+    secondary = [ui.link(f"More {n}", "https://example.invalid", key=f"more-{n}") for n in range(count)]
+    node = ui.actions(ui.action("Save", _pressed, key="save"), key="actions", overflow="wrap", more=secondary)
+
+    body = ui.planning.plan(node, target=V2).scene.body
+    assert isinstance(body, discord_scene.ComponentsV2)
+    [first, *rest] = [item for row in body.children if isinstance(row, discord_scene.Row) for item in row.items]
+    assert isinstance(first, discord_scene.Button)
+    if folds:
+        [menu] = rest
+        assert isinstance(menu, discord_scene.OverflowMenu)
+        assert [label for _, items in menu.outline for label, _ in items] == [f"More {n}" for n in range(count)]
+    else:
+        assert _labels(tuple(rest)) == [f"More {n}" for n in range(count)]
+
+
+def test_secondary_groups_keep_their_titles_and_order() -> None:
+    def link(name: str) -> ui.semantic.Link:
+        return ui.link(name, "https://example.invalid", key=name)
+
+    node = ui.actions(
+        key="actions",
+        overflow="wrap",
+        more=(link("a"), link("b"), ui.action_group(), ui.action_group(link("c"), label="Danger"), link("d")),
+    )
+
+    body = ui.planning.plan(node, target=V2).scene.body
+    assert isinstance(body, discord_scene.ComponentsV2)
+    [row] = body.children
+    assert isinstance(row, discord_scene.Row)
+    [menu] = row.items
+    assert isinstance(menu, discord_scene.OverflowMenu)
+    assert [(label, [name for name, _ in items]) for label, items in menu.outline] == [
+        (None, ["a", "b"]),
+        ("Danger", ["c"]),
+        (None, ["d"]),
+    ]

@@ -12,7 +12,7 @@ API references for checking the defaults:
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, fields, is_dataclass, replace
 from typing import Literal, Self, override
 
@@ -252,6 +252,46 @@ class V2Limits(MessageLimits):
     """TextDisplay children per Section, excluding the accessory."""
     gallery_items: int = 10
     gallery_item_description: int = 1024
+
+    # Collapsible.
+    collapsible_items: int = 10
+    collapsible_label: int = 100
+    collapsible_description: int = 100
+
+    def collapsible_overflows(self, label: str, description: str | None) -> Iterator[tuple[str, int, int]]:
+        if len(label) > self.collapsible_label:
+            yield "collapsible.label", len(label), self.collapsible_label
+        if description and len(description) > self.collapsible_description:
+            yield "collapsible.description", len(description), self.collapsible_description
+
+    # Overflow menu.
+    overflow_groups: int = 8
+    overflow_items: int = 8
+    """Items across every group of one menu."""
+    overflow_group_label: int = 80
+    overflow_description: int = 100
+
+    def overflow_problems(
+        self, groups: Sequence[tuple[str | None, Sequence[tuple[str | None, str | None]]]]
+    ) -> Iterator[str]:
+        """Check a menu given each group's label and its items' labels and descriptions."""
+        if not 1 <= len(groups) <= self.overflow_groups:
+            yield f"overflow menu has {len(groups)} groups (expected 1-{self.overflow_groups})"
+        if (count := sum(len(items) for _, items in groups)) > self.overflow_items:
+            yield f"overflow menu has {count} items (limit {self.overflow_items})"
+        for group_label, items in groups:
+            if not items:
+                yield "overflow menu group needs an item"
+            if group_label is not None and not 1 <= len(group_label) <= self.overflow_group_label:
+                yield f"overflow menu group label is {len(group_label)} chars (expected 1-{self.overflow_group_label})"
+            for label, description in items:
+                if not label:
+                    yield "overflow menu item needs a label"
+                if description is not None and not 1 <= len(description) <= self.overflow_description:
+                    yield (
+                        f"overflow menu item description is {len(description)} chars "
+                        f"(expected 1-{self.overflow_description})"
+                    )
 
     @property
     @override

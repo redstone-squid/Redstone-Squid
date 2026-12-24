@@ -47,6 +47,7 @@ from squid_ui.ext.discord.messages.wiring import (
     _disable_controls,
     _Wiring,
 )
+from squid_ui.ext.discord.native_items import OverflowItem
 from squid_ui.ext.discord.planning.discord import CLASSIC_TARGET_ID, V2_TARGET_ID
 from squid_ui.ext.discord.primitives.nodes import Button, Row
 from squid_ui.ext.discord.rendering.classic import ClassicRenderer
@@ -217,6 +218,8 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                 children = view.walk_children() if isinstance(view, discord.ui.LayoutView) else view.children
                 for item in children:
                     target = item.item if isinstance(item, discord.ui.DynamicItem) else item
+                    if isinstance(target, OverflowItem):
+                        target = target.button
                     if isinstance(target, RoutedItem | RoutedSelectItem):
                         target.disabled = False
         return candidate

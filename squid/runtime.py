@@ -148,6 +148,8 @@ class ApiApplication:
 
     build_compatibility: BuildCompatibilityService
     builds: BuildService
+    build_moderation: BuildModeration
+    messages: MessageService
     error_reports: ErrorReportService
     api_keys: ApiKeyService | None
     web_auth: WebSessionService | None

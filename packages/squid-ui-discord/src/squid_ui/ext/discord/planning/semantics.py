@@ -59,6 +59,14 @@ class DiscordSemantics:
                 boundary = (len(value.items),)
             case p.Panel():
                 boundary = (value.accent, value.spoiler)
+            case p.OverflowMenu():
+                boundary = tuple(
+                    (group.label, tuple(item.description for item in group.items)) for group in value.groups
+                )
+            case p.Collapsible():
+                boundary = ()
+            case p.CollapsibleItem():
+                boundary = (value.label, value.description, value.expanded)
             case p.Card():
                 boundary = (
                     value.url,
@@ -96,12 +104,24 @@ class DiscordSemantics:
         return navigation_candidate(value, occurrence, context)
 
     def namespace(self, value: NativeValue, prefix: str) -> NativeValue:
-        def item(node):
+        def item(node: Any) -> Any:
+            if isinstance(node, p.OverflowMenu):
+                return self.namespace(node, prefix)
             return replace(node, key=f"{prefix}.{node.key}") if isinstance(node, p.Button) else node
 
         match value:
             case p.Row() | p.ControlGroup():
                 return replace(value, items=tuple(item(node) for node in value.items))
+            case p.OverflowMenu():
+                return replace(
+                    value,
+                    groups=tuple(
+                        replace(
+                            group, items=tuple(replace(entry, control=item(entry.control)) for entry in group.items)
+                        )
+                        for group in value.groups
+                    ),
+                )
             case p.Section():
                 return replace(
                     value,
@@ -121,6 +141,12 @@ class DiscordSemantics:
             return False
         match left, right:
             case p.Panel(), p.Panel():
+                return replace(left, children=()) == replace(right, children=()) and comparison.same_children(
+                    left.children, right.children
+                )
+            case p.Collapsible(), p.Collapsible():
+                return comparison.same_children(left.items, right.items)
+            case p.CollapsibleItem(), p.CollapsibleItem():
                 return replace(left, children=()) == replace(right, children=()) and comparison.same_children(
                     left.children, right.children
                 )

@@ -1,6 +1,7 @@
 """A rejected form preserves the reader's answers on each native form surface."""
 
 from collections.abc import Callable, Mapping
+from typing import Any, cast
 
 import discord
 import pytest
@@ -10,6 +11,7 @@ import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui.ext.discord.modal import build_form_modal
+from squid_ui.ext.discord.native_items import ColorPicker
 from squid_ui.interactions import forms
 
 
@@ -21,21 +23,26 @@ async def _discord_submit(_interaction: discord.Interaction, _values: dict[str, 
 
 def _discord_answers(spec: forms.FormSpec) -> dict[str, object]:
     modal = build_form_modal(spec, on_submit=_discord_submit)
-    name, public, group = [label.component for label in modal.children if isinstance(label, discord.ui.Label)]
+    name, public, group, color = [label.component for label in modal.children if isinstance(label, discord.ui.Label)]
     assert isinstance(name, discord.ui.TextInput) and name.required
     assert isinstance(public, discord.ui.Checkbox)
     assert isinstance(group, discord.ui.RadioGroup | discord.ui.Select) and not group.required
+    assert isinstance(color, ColorPicker)
+    assert modal.to_dict()["components"][3]["component"]["type"] == 28
+    raw = {"type": 28, "custom_id": "color", "value": color.default}
+    modal._refresh(cast(discord.Interaction, None), cast(Any, [{"type": 18, "component": raw}]), {})
     return {
         "name": name.default,
         "public": public.default,
         "group": next((option.value for option in group.options if option.default), None),
+        "color": color.value,
     }
 
 
 def _slack_answers(spec: forms.FormSpec) -> dict[str, object]:
     result = ui.planning.plan(ui.form_trigger("Save", spec, key="edit"), target=squid_ui.ext.slack.modal())
     view = squid_ui.ext.slack.ModalRenderer().draw(result.scene, plan=result)
-    name, public, group = view.to_dict()["blocks"]
+    name, public, group, color = view.to_dict()["blocks"]
     assert name["element"]["type"] == "plain_text_input" and not name.get("optional")
     assert public["element"]["type"] == "checkboxes" and public["optional"]
     assert group["element"]["type"] == "static_select" and group["optional"]
@@ -43,6 +50,7 @@ def _slack_answers(spec: forms.FormSpec) -> dict[str, object]:
         "name": name["element"].get("initial_value"),
         "public": [option["value"] for option in public["element"].get("initial_options", [])],
         "group": group["element"].get("initial_option", {}).get("value"),
+        "color": color["element"].get("initial_value"),
     }
 
 
@@ -59,7 +67,13 @@ def _html_answers(spec: forms.FormSpec) -> dict[str, object]:
     # A browser selects the first option of a single select when none is marked selected.
     selected = group.select_one("option[selected]") or group.select_one("option")
     assert selected is not None
-    values: dict[str, object] = {"name": name.get("value"), "group": selected.get("value")}
+    color = page.select_one("input[name=color][type=color]")
+    assert color is not None
+    values: dict[str, object] = {
+        "name": name.get("value"),
+        "group": selected.get("value"),
+        "color": color.get("value"),
+    }
     if public.has_attr("checked"):
         values["public"] = "on"
     return values
@@ -84,16 +98,17 @@ async def test_validation_retry_preserves_cleared_answers(
                 required=False,
                 options=(forms.ChoiceOption("club", "Club", 42), forms.ChoiceOption("team", "Team", 56)),
             ),
+            forms.ColorField("Color", "color", default=0x3498DB),
         ),
         validator=validate,
         on_submit=_submit,
     )
     initial = await spec.evaluate(answers(spec))
     assert not initial.errors
-    assert initial.values == {"name": "Original", "public": True, "group": 42}
+    assert initial.values == {"name": "Original", "public": True, "group": 42, "color": 0x3498DB}
 
     # A transport can omit an unchecked box or a cleared selection entirely.
-    rejected = await spec.evaluate({"name": "Taken"})
+    rejected = await spec.evaluate({"name": "Taken", "color": 0xE67E22})
     assert len(rejected.errors) == 1
     retry = spec.for_retry(rejected)
     restored = answers(retry)
@@ -101,4 +116,4 @@ async def test_validation_retry_preserves_cleared_answers(
 
     accepted = await retry.evaluate({**restored, "name": "Available"})
     assert not accepted.errors
-    assert accepted.values == {"name": "Available", "public": False, "group": None}
+    assert accepted.values == {"name": "Available", "public": False, "group": None, "color": 0xE67E22}

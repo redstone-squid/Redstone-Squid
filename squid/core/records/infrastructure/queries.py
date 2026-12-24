@@ -25,12 +25,13 @@ from sqlalchemy import (
     text,
     true,
     tuple_,
+    union_all,
 )
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.dialects.postgresql import ARRAY, JSONPATH
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
-from sqlalchemy.sql.selectable import ScalarSelect
+from sqlalchemy.sql.selectable import LateralFromClause, ScalarSelect
 from whenever import Instant
 
 from squid.core.accounts.models import CreatorAlias
@@ -64,6 +65,7 @@ from squid.core.records.application.read_models import (
     RecordListSort,
     RecordPage,
     RecordReleaseAlias,
+    RecordVariants,
     ReleaseRun,
 )
 from squid.core.records.application.results import RecordOutcome, RecordStatus, TitleResult
@@ -80,6 +82,7 @@ from squid.core.records.infrastructure.reads import (
     title_definitions,
     title_result,
 )
+from squid.core.records.infrastructure.variants import record_variants
 from squid.core.records.models import RecordDefinition, RecordRecomputeQueueItem, RecordVersionAlias
 from squid.core.records.timeline_models import (
     RecordCategory,
@@ -202,6 +205,10 @@ class PostgresRecordQueries:
     async def list_title_criteria(self, title_id: int) -> tuple[RecordCriterionTab, ...]:
         return await title_criteria(self._active_session(), title_id)
 
+    async def list_variants(self, title_id: int, version: str) -> RecordVariants | None:
+        scope = await self._scope(RecordListFilters(version=version))
+        return await record_variants(self._active_session(), title_id, scope)
+
     async def category_tags(self, tag_ids: Collection[int]) -> tuple[Mapping[int, str], tuple[TagLink, ...]]:
         rows = await self._active_session().scalars(select(TagDefinition).where(TagDefinition.id.in_(tag_ids)))
         tags = {tag.id: tag for tag in rows}
@@ -279,7 +286,10 @@ class PostgresRecordQueries:
                 )
                 listing = listing.outerjoin(latest, true())
                 name = func.lower(latest.c.inline_name, type_=String)
-                key = RecordCategory.catalogue_order + name if sort is RecordListSort.CATALOGUE else name
+                key = name
+                if sort is RecordListSort.CATALOGUE:
+                    # Locale rules make sorting the whole catalogue about twice as slow.
+                    key = (RecordCategory.catalogue_order + name).collate("C")
             case RecordListSort.RECENTLY_CHANGED:
                 key = _changed_at()
             case RecordListSort.ID:
@@ -323,11 +333,9 @@ class PostgresRecordQueries:
             .correlate(RecordCategory)
             .lateral()
         )
-        listing = listing.join(series, true())
         if group_by is not None:
-            return await self._grouped_page(
-                listing, order, group_by, series.c.series_id, selector.offset or 0, page_size
-            )
+            return await self._grouped_page(listing, order, group_by, series, selector.offset or 0, page_size)
+        listing = listing.join(series, true())
         total = await session.scalar(select(func.count()).select_from(current.subquery())) or 0
         page = await order.page(
             session, listing.add_columns(series.c.series_id), selector, page_size=page_size, total=total
@@ -343,7 +351,7 @@ class PostgresRecordQueries:
         listing: Select[int, int, Version],
         order: KeysetOrder,
         group_by: RecordGrouping,
-        series_id: ColumnElement[int],
+        series: LateralFromClause,
         offset: int,
         page_size: int,
     ) -> RecordPage[ListedResult]:
@@ -353,7 +361,15 @@ class PostgresRecordQueries:
         stable and each page within one group of `page_size` records.
         """
         session = self._active_session()
-        group = RecordCategory.id if group_by is RecordGrouping.CATEGORY else series_id
+        # Hashing the series columns avoids looking up every record's series to list one page.
+        group = (
+            RecordCategory.id
+            if group_by is RecordGrouping.CATEGORY
+            else func.hash_record_extended(
+                func.row(*(getattr(RecordCategory, key) for key in RecordCategory.SERIES_COLUMNS)),
+                literal(0, BigInteger),
+            )
+        )
         criteria = case(
             {criterion.value: rank for rank, criterion in enumerate(RecordCriterion)}, value=TimelineCurrent.criterion
         )
@@ -361,45 +377,65 @@ class PostgresRecordQueries:
             TimelineCurrent.title_id,
             TimelineCurrent.outcome_id,
             Version.id.label("version_id"),
-            series_id,
+            RecordCategory.id.label("category_id"),
             group.label("group_id"),
-            (func.max if order.descending else func.min)(order.key).over(partition_by=group).label("group_key"),
+            order.key.label("key"),
             RecordCategory.catalogue_order.label("size"),
             criteria.label("criterion"),
-        ).subquery()
-        group_key = members.c.group_key.desc() if order.descending else members.c.group_key.asc()
-        # Rank ties at the first row of each group. Both windows can use the same sort.
-        group_order = (group_key.nulls_last(), members.c.group_id)
-        position = func.row_number().over(
-            order_by=(*group_order, members.c.size, members.c.criterion, members.c.title_id)
+        ).cte("members")
+        first = func.max if order.descending else func.min
+        groups = (
+            select(
+                members.c.group_id,
+                first(members.c.key).label("key"),
+                func.min(members.c.category_id).label("category_id"),
+                func.count().label("records"),
+            )
+            .group_by(members.c.group_id)
+            .subquery()
+        )
+        group_key = groups.c.key.desc() if order.descending else groups.c.key.asc()
+        through = func.sum(groups.c.records).over(
+            order_by=(group_key.nulls_last(), groups.c.category_id), rows=(None, 0)
         )
         starts = select(
-            members,
-            (position - 1).label("position"),
-            (func.rank().over(order_by=group_order) - 1).label("start"),
+            groups.c.group_id,
+            sql_cast(through - groups.c.records, BigInteger).label("start"),
+            sql_cast(func.sum(groups.c.records).over(), BigInteger).label("total"),
         ).subquery()
         # A group bigger than a page would leave the next page empty, so pages are numbered
         # by the page-sized stretches that groups start in.
         paged = select(
             starts, (func.dense_rank().over(order_by=starts.c.start // page_size) - 1).label("page")
         ).subquery()
-        ranked = select(
-            paged.c.title_id,
-            paged.c.outcome_id,
-            paged.c.version_id,
-            paged.c.series_id,
-            paged.c.position,
-            paged.c.page,
-            func.count().over().label("total"),
-            func.max(paged.c.page).over().label("last_page"),
-        ).subquery()
+        numbered = select(paged, func.max(paged.c.page).over().label("last_page")).subquery()
+        within_group = func.row_number().over(
+            partition_by=numbered.c.start, order_by=(members.c.size, members.c.criterion, members.c.title_id)
+        )
+        position = (numbered.c.start + within_group - 1).label("position")
         index = offset // page_size
-        # Keep the first row for totals even when the requested page is past the end.
-        statement = select(ranked).where(or_(ranked.c.page == index, ranked.c.position == 0))
-        rows = (await session.execute(statement.order_by(ranked.c.position))).all()
+        # Keep the first group for totals even when the requested page is past the end.
+        statement = (
+            select(
+                members.c.title_id,
+                members.c.outcome_id,
+                members.c.version_id,
+                series.c.series_id,
+                position,
+                numbered.c.page,
+                numbered.c.total,
+                numbered.c.last_page,
+            )
+            .select_from(numbered)
+            .join(members, members.c.group_id == numbered.c.group_id)
+            .join(RecordCategory, RecordCategory.id == members.c.category_id)
+            .join(series, true())
+            .where(or_(numbered.c.page == index, numbered.c.start == 0))
+            .order_by(position)
+        )
+        rows = (await session.execute(statement)).all()
         summary = rows[0] if rows else None
-        if index:
-            rows = rows[1:]
+        rows = [row for row in rows if row.page == index]
         total, last_page = (summary.total, summary.last_page) if summary is not None else (0, -1)
         pages = min(last_page + 1, MAX_PAGE_OFFSET // page_size + 1)
         releases = {
@@ -522,14 +558,7 @@ class PostgresRecordQueries:
 
         return RecordCategoryChoices(
             criteria=tuple(criterion for criterion in RecordCriterion if criterion in criteria),
-            series_criterion=next(
-                (
-                    criterion
-                    for criterion in (RecordCriterion.SMALLEST, RecordCriterion.FASTEST, *RecordCriterion)
-                    if criterion in criteria
-                ),
-                RecordCriterion.SMALLEST,
-            ),
+            series_criterion=RecordCriterion.default({RecordCriterion(criterion) for criterion in criteria}),
             openings=tuple(suggestions),
             door_orientations=tuple(door_type for door_type in DOOR_ORIENTATION_NAMES if door_type in orientations),
             extender_directions=tuple(direction for direction in EXTENDER_DIRECTIONS if direction in orientations),
@@ -667,13 +696,21 @@ class PostgresRecordQueries:
         self, filters: RecordListFilters, selection: _RecordSelection
     ) -> tuple[set[int], set[int]]:
         """The type and restriction IDs of the categories matching `filters`."""
-        types: set[int] = set()
-        restrictions: set[int] = set()
-        rows = selection.current(filters).with_only_columns(RecordCategory.type_ids, RecordCategory.restriction_ids)
-        for type_ids, restriction_ids in await self._active_session().execute(rows.distinct()):
-            types.update(type_ids)
-            restrictions.update(restriction_ids)
-        return types, restrictions
+        category = RecordCategory
+        # Collect the IDs in SQL, since a broad listing has tens of thousands of tag combinations.
+        matching = (
+            selection.current(filters).with_only_columns(category.type_ids, category.restriction_ids).distinct().cte()
+        )
+        rows = await self._active_session().execute(
+            union_all(
+                select(true().label("is_type"), func.unnest(matching.c.type_ids).label("tag_id")).distinct(),
+                select(false(), func.unnest(matching.c.restriction_ids)).distinct(),
+            )
+        )
+        found: dict[bool, set[int]] = {True: set(), False: set()}
+        for is_type, tag_id in rows:
+            found[is_type].add(tag_id)
+        return found[True], found[False]
 
     async def list_holder_changes(
         self, *, filters: RecordListFilters = ALL_RECORDS, limit: int

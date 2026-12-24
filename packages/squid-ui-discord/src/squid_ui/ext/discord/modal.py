@@ -24,6 +24,7 @@ from squid_ui.ext.discord.form_fields import FileField as FileField
 from squid_ui.ext.discord.form_planning import (
     BooleanControl,
     ChoiceControl,
+    ColorControl,
     DiscordFormPlan,
     EntityControl,
     FieldPlan,
@@ -33,6 +34,7 @@ from squid_ui.ext.discord.form_planning import (
     plan_form,
 )
 from squid_ui.ext.discord.limits import COMPONENT_LIMITS, ComponentLimits
+from squid_ui.ext.discord.native_items import ColorPicker
 from squid_ui.ext.discord.target_types import DiscordPyAdapter
 from squid_ui.interactions.forms import FormSpec, FormText, UploadedFile
 from squid_ui.planning.target import AdapterProfileView
@@ -194,6 +196,9 @@ def _render_control(field: FieldPlan) -> tuple[discord.ui.Item[Any], Callable[[]
         return component, lambda: component.values
     if isinstance(control, BooleanControl):
         component = discord.ui.Checkbox(custom_id=field.key, default=control.default)
+        return component, lambda: component.value
+    if isinstance(control, ColorControl):
+        component = ColorPicker(custom_id=field.key, required=field.required, default=control.default)
         return component, lambda: component.value
     if isinstance(control, EntityControl):
         select_type = {

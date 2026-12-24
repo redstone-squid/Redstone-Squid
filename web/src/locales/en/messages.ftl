@@ -1848,6 +1848,11 @@ record-held-range = Held from { DATETIME($from, dateStyle: "medium") } to { DATE
 record-history-range = { DATETIME($from, dateStyle: "medium") } to { DATETIME($until, dateStyle: "medium") }
 record-history-metric = { $label }: { $value }
 record-criteria = Criteria
+record-variant-length = Length
+record-variant-remove = Remove
+record-variant-none = No builds
+record-variant-replaces = Replaces { $names }
+record-variant-listing = Browse this category in records
 record-frontier-chart = { $fact } by volume
 record-frontier-chart-description = The fastest build at each size. Moving right trades size for speed.
 record-frontier-volume-axis = Volume (blocks)
@@ -2372,7 +2377,8 @@ notifications-record-gained = { $count ->
     [one] New record
    *[other] New records
 }
-notifications-record-gained-detail = { $records }, held by { $build }
+notifications-records-others = others
+notifications-record-held-by = { $record }, held by { $build }
 notifications-record-retired = { $count ->
     [one] A record you follow was retired
    *[other] Records you follow were retired
@@ -2641,3 +2647,27 @@ saved-filters-edit-title = Edit saved filter
 saved-filters-delete = Delete
 saved-filters-empty = No saved filters yet
 saved-filters-empty-detail = Filter the builds or records, then choose “{ saved-filters-save }” at the top of the page.
+review-tab-issues = Catalogue issues
+issue-saved = Decision saved.
+issue-processing = Preparing the original. If you leave this page, select Assign again to finish.
+issue-source = Discord message
+issue-edit = Edit build
+issue-skip = Skip build
+issue-reported = Reported volume
+issue-calculated = Calculated volume
+issue-conflict = The volumes disagree. Correct the measurements or clear the reported total to keep the dimensions.
+issue-width = Width
+issue-height = Height
+issue-depth = Depth
+issue-measurements = Save measurements
+issue-attachments = Unassigned files
+issue-assign = Assign to this build
+issue-exclude = Exclude
+issue-reason = Reason for exclusion
+issue-notes = Inference notes
+issue-resolve = Mark reviewed
+issue-evidence = Source evidence
+issue-published = Published media
+issue-ticks = Game ticks
+issue-unavailable = Preview unavailable. Check the original Discord message.
+issue-retry = Could not finish. Refresh the page and check the attachment before retrying.
