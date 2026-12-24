@@ -3,7 +3,7 @@
   import Library from "@lucide/svelte/icons/library";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Trash2 from "@lucide/svelte/icons/trash-2";
-  import { onMount, type Snippet } from "svelte";
+  import { onMount, tick, type Snippet } from "svelte";
   import { ApiError, type ApiResult } from "@/api-client/api-error";
   import { BrowserApi, errorMessage } from "@/api-client/mutation";
   import {
@@ -30,6 +30,7 @@
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
+  import { focusAfterRemoval } from "@/ui/lib/focus";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import { buildsRoute } from "./builds-route";
@@ -207,7 +208,42 @@
     const data = new FormData(form, event.submitter);
     if (data.get("action") === "delete") return;
     event.preventDefault();
-    run(() => apply(data));
+    const { submitter } = event;
+    run(async () => {
+      const before = collection.entries.map(({ id }) => id);
+      try {
+        await apply(data);
+      } finally {
+        await tick();
+        if (submitter instanceof HTMLButtonElement) keepFocus(submitter, before);
+      }
+    });
+  }
+
+  // Moving or removing the pressed button's row drops focus to the page. Put it back where the
+  // owner was working, unless they have moved on.
+  function keepFocus(pressed: HTMLButtonElement, before: string[]) {
+    const { activeElement } = document;
+    if (activeElement !== document.body && activeElement !== pressed) return;
+    if (pressed.isConnected) {
+      // At either end of the list the pressed arrow is disabled, but the other one is not.
+      const next = pressed.disabled
+        ? pressed.form?.querySelector<HTMLElement>("button[name=move]:enabled")
+        : pressed;
+      next?.focus();
+      return;
+    }
+    const after = collection.entries.map(({ id }) => id);
+    // The entry now missing, or the one Undo brought back.
+    const changed =
+      after.length < before.length
+        ? before.findIndex((id) => !after.includes(id))
+        : after.findIndex((id) => !before.includes(id));
+    focusAfterRemoval(
+      after.map((id) => document.querySelector<HTMLElement>(`#entry-${id} button[value=remove]`)),
+      changed,
+      document.querySelector("h1"),
+    );
   }
 
   // A note saves when its field loses focus.
