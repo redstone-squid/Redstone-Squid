@@ -418,6 +418,11 @@ class PostgresCaseForum:
         assert recorded is not None
         return recorded
 
+    async def detach(self, thread_id: int) -> None:
+        await self._active_session().execute(
+            delete(ConversationThread).where(ConversationThread.thread_id == thread_id)
+        )
+
     async def claim(self, entry_id: int, thread_id: int) -> bool:
         """Record that the entry is about to be sent; False when it already was."""
         inserted = await self._active_session().scalar(

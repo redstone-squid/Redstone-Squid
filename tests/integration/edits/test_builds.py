@@ -693,6 +693,8 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     assert case.submission_id == submission_id
     assert {item.conversation_id for item in pending} == {conversation_id}
     assert thread is None
+    assert await forum.attach(conversation_id, 333) == 333
+    await forum.detach(333)
     assert await forum.attach(conversation_id, 111) == 111
     assert await forum.attach(conversation_id, 222) == 111
     first = pending[0].entry.id

@@ -217,14 +217,19 @@ class CaseCog(Cog):
         conversation_id: int,
         thread_id: int | None,
     ) -> discord.Thread:
-        """The conversation's post, opening it with the case's build, link and Reply button if needed.
+        """The conversation's post, opening it with the case's build, link and Reply button if it
+        has none or its post was deleted.
 
         `application` acts as the case forum worker.
         """
         if thread_id is not None:
-            existing = self.bot.get_channel(thread_id) or await self.bot.fetch_channel(thread_id)
-            if isinstance(existing, discord.Thread):
-                return existing
+            try:
+                existing = self.bot.get_channel(thread_id) or await self.bot.fetch_channel(thread_id)
+            except discord.NotFound:
+                await application.case_forum.detach(thread_id)
+            else:
+                if isinstance(existing, discord.Thread):
+                    return existing
         build = await application.build_queries.get(case.build_id)
         name = _plain(build_label(build)) if build is not None else str(case.build_id)
         lines = [

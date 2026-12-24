@@ -62,6 +62,8 @@ class CaseForumRepository(Protocol):
 
     async def attach(self, conversation_id: int, thread_id: int) -> int: ...
 
+    async def detach(self, thread_id: int) -> None: ...
+
     async def claim(self, entry_id: int, thread_id: int) -> bool: ...
 
     async def unsent(self, *, older_than: Instant, limit: int) -> tuple[int, ...]: ...
@@ -297,6 +299,13 @@ class CaseForum:
             recorded = await uow.case_forum.attach(conversation_id, thread_id)
             await uow.commit()
             return recorded
+
+    async def detach(self, thread_id: int) -> None:
+        """Forget a deleted post, so its conversation can get another. Entries posted there stay posted."""
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            await uow.case_forum.detach(thread_id)
+            await uow.commit()
 
     async def claim(self, entry_id: int, thread_id: int) -> bool:
         """Record an entry as about to be sent; False when another sender has it."""
