@@ -503,7 +503,7 @@ class OperationalInspector(ui.Component):
                 ui.stack(
                     ui.bullets(*rows[start : start + PAGE_SIZE], key=f"records-{start}"),
                     ui.choices(
-                        *(ui.choice(record.key, key=record.key, description=record.scope) for record in shown),
+                        *(ui.choice(record.key, key=record.key, description=record.scope[:100]) for record in shown),
                         key=f"records-pick-{start}",
                         selection=tuple(key for key in self.selected_records if key in keys),
                         on_change=partial(self._select_records, keys),
