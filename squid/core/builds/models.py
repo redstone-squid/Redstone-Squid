@@ -506,7 +506,7 @@ class Build(Base, kw_only=True):
         elif isinstance(self, Extender):
             for name in EXTENDER_TIMINGS:
                 if (ticks := getattr(self, name)) is not None:
-                    yield TIMING_FIELDS[name], ticks, False
+                    yield TIMING_FIELDS[name], ticks, getattr(self, f"{name}_approximate")
 
     @property
     def catalogue_name(self) -> CatalogueName:
@@ -916,6 +916,12 @@ class Extender(Build, kw_only=True):
     retraction_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
     extension_reset_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
     retraction_reset_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    extension_time_approximate: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    retraction_time_approximate: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    extension_reset_time_approximate: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    retraction_reset_time_approximate: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
 
     @override
     def _details_spec(self) -> ExtenderSpec:
@@ -927,6 +933,10 @@ class Extender(Build, kw_only=True):
             retraction_time=self.retraction_time,
             extension_reset_time=self.extension_reset_time,
             retraction_reset_time=self.retraction_reset_time,
+            extension_time_approximate=self.extension_time_approximate,
+            retraction_time_approximate=self.retraction_time_approximate,
+            extension_reset_time_approximate=self.extension_reset_time_approximate,
+            retraction_reset_time_approximate=self.retraction_reset_time_approximate,
         )
 
     @override
@@ -939,6 +949,10 @@ class Extender(Build, kw_only=True):
         self.retraction_time = details.retraction_time
         self.extension_reset_time = details.extension_reset_time
         self.retraction_reset_time = details.retraction_reset_time
+        self.extension_time_approximate = details.extension_time_approximate
+        self.retraction_time_approximate = details.retraction_time_approximate
+        self.extension_reset_time_approximate = details.extension_reset_time_approximate
+        self.retraction_reset_time_approximate = details.retraction_reset_time_approximate
 
 
 class Utility(Build, kw_only=True):

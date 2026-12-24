@@ -2326,6 +2326,10 @@ export type ExtenderChanges = {
     retraction_time?: number | null;
     extension_reset_time?: number | null;
     retraction_reset_time?: number | null;
+    extension_time_approximate?: boolean;
+    retraction_time_approximate?: boolean;
+    extension_reset_time_approximate?: boolean;
+    retraction_reset_time_approximate?: boolean;
 };
 
 /**
@@ -2341,6 +2345,10 @@ export type ExtenderDetails = {
     retraction_time: number | null;
     extension_reset_time: number | null;
     retraction_reset_time: number | null;
+    extension_time_approximate?: boolean;
+    retraction_time_approximate?: boolean;
+    extension_reset_time_approximate?: boolean;
+    retraction_reset_time_approximate?: boolean;
 };
 
 /**
@@ -2354,6 +2362,10 @@ export type ExtenderSpec = {
     retraction_time?: number | null;
     extension_reset_time?: number | null;
     retraction_reset_time?: number | null;
+    extension_time_approximate?: boolean;
+    retraction_time_approximate?: boolean;
+    extension_reset_time_approximate?: boolean;
+    retraction_reset_time_approximate?: boolean;
 };
 
 /**

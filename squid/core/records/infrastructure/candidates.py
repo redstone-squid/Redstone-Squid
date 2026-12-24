@@ -451,10 +451,10 @@ def extender_candidate(
         return None
     timing = TimingVariant(
         (
-            extender.retraction_time,
-            extender.extension_time,
-            extender.retraction_reset_time,
-            extender.extension_reset_time,
+            None if extender.retraction_time_approximate else extender.retraction_time,
+            None if extender.extension_time_approximate else extender.extension_time,
+            None if extender.retraction_reset_time_approximate else extender.retraction_reset_time,
+            None if extender.extension_reset_time_approximate else extender.extension_reset_time,
         )
     )
     restrictions = _eligible_restrictions(extender, definitions)

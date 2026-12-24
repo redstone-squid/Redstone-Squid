@@ -262,6 +262,8 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/tag_definitions_id_seq.sql
 \ir public/TABLES/tag_record_thresholds.sql
 \ir public/TABLES/tag_relations.sql
+\ir public/TABLES/tag_review_actions.sql
+\ir public/SEQUENCES/tag_review_actions_id_seq.sql
 \ir public/TABLES/tag_slugs.sql
 \ir public/TABLES/tag_translations.sql
 \ir public/TABLES/tag_units.sql

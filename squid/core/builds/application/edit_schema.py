@@ -64,6 +64,10 @@ class ExtenderChanges(_Changes):
     retraction_time: int | None = None
     extension_reset_time: int | None = None
     retraction_reset_time: int | None = None
+    extension_time_approximate: bool = False
+    retraction_time_approximate: bool = False
+    extension_reset_time_approximate: bool = False
+    retraction_reset_time_approximate: bool = False
 
 
 class BuildChanges(_Changes):

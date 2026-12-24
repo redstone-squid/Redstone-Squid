@@ -6,7 +6,11 @@ CREATE TABLE public.extenders (
     extension_time bigint,
     retraction_time bigint,
     extension_reset_time bigint,
-    retraction_reset_time bigint
+    retraction_reset_time bigint,
+    extension_time_approximate boolean DEFAULT false NOT NULL,
+    retraction_time_approximate boolean DEFAULT false NOT NULL,
+    extension_reset_time_approximate boolean DEFAULT false NOT NULL,
+    retraction_reset_time_approximate boolean DEFAULT false NOT NULL
 );
 
 COMMENT ON TABLE public.extenders IS 'An extender build.';

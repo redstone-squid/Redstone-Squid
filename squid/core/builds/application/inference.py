@@ -258,7 +258,9 @@ class InferredBuild(BaseModel):
                     orientation=self.extender_orientation,
                     extension_length=self.extension_length,
                     extension_time=(self.extension_time or _UNSTATED).ticks,
+                    extension_time_approximate=(self.extension_time or _UNSTATED).approximate,
                     retraction_time=(self.retraction_time or _UNSTATED).ticks,
+                    retraction_time_approximate=(self.retraction_time or _UNSTATED).approximate,
                 )
             case _:
                 return None

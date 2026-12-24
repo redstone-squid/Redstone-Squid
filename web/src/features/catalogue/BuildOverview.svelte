@@ -84,25 +84,25 @@
           key: "extension_time",
           label: m.buildExtension(),
           value: details.extension_time,
-          approximate: false,
+          approximate: details.extension_time_approximate,
         },
         {
           key: "retraction_time",
           label: m.buildRetraction(),
           value: details.retraction_time,
-          approximate: false,
+          approximate: details.retraction_time_approximate,
         },
         {
           key: "extension_reset_time",
           label: recordFactLabel("extension_reset"),
           value: details.extension_reset_time,
-          approximate: false,
+          approximate: details.extension_reset_time_approximate,
         },
         {
           key: "retraction_reset_time",
           label: recordFactLabel("retraction_reset"),
           value: details.retraction_reset_time,
-          approximate: false,
+          approximate: details.retraction_reset_time_approximate,
         },
       );
     }

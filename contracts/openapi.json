@@ -72907,6 +72907,22 @@
                 "type": "null"
               }
             ]
+          },
+          "extension_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "retraction_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "extension_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "retraction_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
@@ -72995,6 +73011,22 @@
                 "type": "null"
               }
             ]
+          },
+          "extension_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "retraction_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "extension_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "retraction_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
@@ -73081,6 +73113,22 @@
                 "type": "null"
               }
             ]
+          },
+          "extension_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "retraction_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "extension_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "retraction_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",

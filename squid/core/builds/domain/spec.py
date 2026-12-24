@@ -19,7 +19,7 @@ from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import BuildCategory, DoorOrientationLiteral, MediaTypeLiteral
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.tags import RestrictionField, UnresolvedTags
-from squid.core.builds.domain.timing import ENTRANCE_TIMINGS, TimingConvention
+from squid.core.builds.domain.timing import ENTRANCE_TIMINGS, EXTENDER_TIMINGS, TimingConvention
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.errors import JSONValue, ValidationError
 
@@ -137,6 +137,15 @@ class ExtenderSpec:
     retraction_time: int | None = None
     extension_reset_time: int | None = None
     retraction_reset_time: int | None = None
+    extension_time_approximate: bool = False
+    retraction_time_approximate: bool = False
+    extension_reset_time_approximate: bool = False
+    retraction_reset_time_approximate: bool = False
+
+    def __post_init__(self) -> None:
+        for name in EXTENDER_TIMINGS:
+            if getattr(self, name) is None:
+                object.__setattr__(self, f"{name}_approximate", False)
 
 
 def _category_tag(value: object) -> str:

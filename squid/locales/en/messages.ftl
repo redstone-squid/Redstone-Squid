@@ -5486,11 +5486,11 @@ submissions-claim-limit = finalization claim limit must be between 1 and { $maxi
 
 submissions-claimed-finalization-metadata-invalid = claimed submission finalization metadata is invalid
 
-submissions-clear-opening-depth = Clear opening depth
+submissions-clear-opening-depth = Entrance depth
 
-submissions-clear-opening-height = Clear opening height
+submissions-clear-opening-height = Entrance height
 
-submissions-clear-opening-width = Clear opening width
+submissions-clear-opening-width = Entrance width
 
 submissions-client-instance-id = client_instance_id has an invalid format
 
@@ -5500,11 +5500,11 @@ submissions-closing-reset-time-approximate = Closing reset time is approximate
 
 submissions-closing-time-approximate = Closing time is approximate
 
-submissions-completion-date-context = When it was finished
+submissions-completion-date-context = Completion date
 
 submissions-completion-date-help = A year, month or day, such as 2019, 2019-03 or 2019-03-14.
 
-submissions-completion-evidence = How you know
+submissions-completion-evidence = Completion evidence
 
 submissions-completion-evidence-help = Such as the video or message it was first shown in.
 
@@ -5518,11 +5518,17 @@ submissions-credits = Credits
 
 submissions-dimensions-approximate = Dimensions are approximate
 
+submissions-door-depth = Door depth
+
 submissions-door-expansion = Other sizes
 
 submissions-door-expansion-help = For a design that can be built wider, taller or deeper than your schematic.
 
+submissions-door-height = Door height
+
 submissions-door-type-opening = Door type and size
+
+submissions-door-width = Door width
 
 submissions-draft-account-required = No linked account was found for this request.
 
@@ -5573,6 +5579,10 @@ submissions-earlier-version-help = The published build this one improves on, if 
 submissions-enter-game-ticks = Include a unit: 30gt, 15rt, or 1.5s.
 
 submissions-exact-source-minecraft = Minecraft version
+
+submissions-extension-reset-time-approximate = Extension reset time is approximate
+
+submissions-extension-time-approximate = Extension time is approximate
 
 submissions-external-links = External links
 
@@ -5685,6 +5695,10 @@ submissions-reported-volume = Volume
 submissions-reported-volume-approximate = Volume is approximate
 
 submissions-restrictions-tags = Restrictions and tags
+
+submissions-retraction-reset-time-approximate = Retraction reset time is approximate
+
+submissions-retraction-time-approximate = Retraction time is approximate
 
 submissions-retry-retention-limits = finalization retry and retention limits must be positive
 
