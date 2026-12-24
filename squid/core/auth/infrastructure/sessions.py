@@ -26,7 +26,12 @@ class PostgresWebSessionRepository(WebSessionRepository):
 
     @override
     async def save_state(self, state: OAuthState) -> None:
+        """Store a login attempt, clearing out expired ones that never reached the callback."""
         session = self._active_session()
+        expired = (
+            select(OAuthState.state).where(OAuthState.expires_at <= Instant.now()).with_for_update(skip_locked=True)
+        )
+        await session.execute(delete(OAuthState).where(OAuthState.state.in_(expired)))
         session.add(state)
         await session.flush()
 
