@@ -117,14 +117,8 @@ class CreatorPage(Screen[None, Any, RedstoneSquid]):
         return tuple(nodes)
 
     async def _open_name(self, event: ChoiceEvent[RedstoneSquid]) -> None:
-        """Search the catalogue for one name, including builds by others who share it."""
-        name = self.profile.aliases[int(event.selected[0])].name
-        alias = await event.context.client.current_application().accounts.get_creator_alias(name)
-        if alias:
-            await PortfolioScreen.credited(event.context, alias_id=alias.id)
-            return
-        query = f"creator:{render_value(name, quoted=True)}"
-        await event.context.respond(await BuildBrowseScreen.create_search(event.context, query=query, typed=False))
+        """Show one name's builds, including builds by others who share it."""
+        await PortfolioScreen.open_name(event.context, self.profile.aliases[int(event.selected[0])].name)
 
 
 class CreditedNamePage(Screen[None, Any, RedstoneSquid]):

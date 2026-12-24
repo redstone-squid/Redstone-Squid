@@ -97,6 +97,15 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
         name = tr(t"portfolio-credit-title = Credited as {credit}").resolve()
         return cls(name, portfolio, f"creator:{render_value(alias.name, quoted=True)}", credited_name=True)
 
+    @classmethod
+    async def open_name(cls, request: AppRequest, name: str) -> None:
+        """Open a credited name's portfolio, or search the catalogue when no stored credit has that name."""
+        if alias := await request.client.current_application().accounts.get_creator_alias(name):
+            await cls.credited(request, alias_id=alias.id)
+            return
+        query = f"creator:{render_value(name, quoted=True)}"
+        await request.respond(await BuildBrowseScreen.create_search(request, query=query, typed=False))
+
     async def _builds(self, event: PressEvent[RedstoneSquid]) -> None:
         await event.context.respond(await BuildBrowseScreen.create_search(event.context, query=self.query, typed=False))
 
@@ -110,11 +119,8 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
             person = self.portfolio.builds.collaborators[index]
             if person.account_id:
                 await request.client.ui_router.dispatch(request, f"/creators/{person.account_id}")
-            elif alias := await request.client.current_application().accounts.get_creator_alias(person.name):
-                await PortfolioScreen.credited(request, alias_id=alias.id)
             else:
-                query = f"creator:{render_value(person.name, quoted=True)}"
-                await request.respond(await BuildBrowseScreen.create_search(request, query=query, typed=False))
+                await self.open_name(request, person.name)
         else:
             title = (self.portfolio.current if tab == "current" else self.portfolio.former)[index]
             await HistoryScreen.open(
