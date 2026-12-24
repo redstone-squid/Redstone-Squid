@@ -4,8 +4,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from squid.core.builds.domain import BuildCategory, ShowcaseTag, UnresolvedTags
+from squid.core.builds.domain import ShowcaseTag, UnresolvedTags
 from squid.core.builds.domain.compatibility import BuildEditions
+from squid.core.builds.domain.tags import REGULAR_CATEGORIES, REGULAR_PATTERN
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import Build
 from squid.core.errors import ValidationError
@@ -70,9 +71,7 @@ async def apply_build_tags(build: Build, resolver: BuildTagResolver) -> None:
         ],
         patterns=build.patterns,
     )
-    patterns = list(requested.patterns) or (
-        ["Regular"] if build.category in {BuildCategory.DOOR, BuildCategory.EXTENDER} else []
-    )
+    patterns = list(requested.patterns) or ([REGULAR_PATTERN] if build.category in REGULAR_CATEGORIES else [])
     resolution = await resolver.resolve_tags(
         build_kind=build.category.value, restrictions=requested.restriction_names(), patterns=patterns
     )

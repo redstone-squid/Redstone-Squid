@@ -19,12 +19,13 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, WorkerActor
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.builds.models import BuildVersion, Door, Entrance, Utility
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.snapshots import RecordSnapshot
-from squid.core.records.application.preview import CandidateCache, RecordPreviews
+from squid.core.records.application.preview import BuildProposal, CandidateCache, PreviewInputs, RecordPreviews
 from squid.core.records.application.results import RecordHolder, RecordOutcome
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
@@ -264,9 +265,25 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
 ) -> None:
     sessions = migrated_session_factory
     incumbent = await seed_door(sessions)
+    async with sessions.begin() as session:
+        await sync_official_tags(session, OFFICIAL_TAGS)
+        regular = await session.scalar(select(TagDefinition.id).where(TagDefinition.stable_key == "regular"))
+        assert regular is not None
+    async with build_edit_session(sessions) as session:
+        door = await session.get_one(Door, incumbent)
+        door.normal_opening_time, door.timing_convention = 10, TimingConvention.OLDEST
+        await session.execute(
+            text(
+                "INSERT INTO build_tag_assignments (build_id,tag_id,value_type,origin) VALUES (:id,:tag,'none','submitted')"
+            ),
+            {"id": incumbent, "tag": regular},
+        )
+        await session.flush()
+        revision = door.revision
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     computation = partial(
         RecordComputationService,
-        uow_factory=partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER),
+        uow_factory=factory,
         compute_limiter=anyio.CapacityLimiter(1),
     )
     ctx = ActingContext.direct(AnonymousActor())
@@ -277,9 +294,13 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
         computation(actor=ctx.effective),
         drafts,
         views,
-        uow_factory=partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER),
+        uow_factory=factory,
         candidates=CandidateCache(),
     )
+    async with factory() as uow:
+        captured = await uow.record_previews.capture(BuildProposal(incumbent, revision, {}), CandidateCache())
+    assert isinstance(captured, PreviewInputs)
+    assert captured.candidate.candidate.timing_variants[0].values[0] == 12
     now = Instant.now()
     key = uuid4()
     drafts.get_accessible.return_value = StoredDraft(
@@ -314,7 +335,10 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
     async with sessions() as session:
         title = await session.get(TimelineTitle, smallest.record_id, options=[selectinload(TimelineTitle.category)])
     assert title is not None
-    assert (title.category.identity, title.base_title) == (CategoryIdentity(DoorShape("2x2", "Door")), "smallest")
+    assert (title.category.identity, title.base_title) == (
+        CategoryIdentity(DoorShape("2x2", "Door", (regular,))),
+        "smallest",
+    )
     assert smallest.edition == "Java"
     assert [holder.build_id for holder in smallest.current_holders] == [incumbent]
     assert next(delta.difference for delta in smallest.current_holders[0].deltas if delta.metric == "volume") == -94
