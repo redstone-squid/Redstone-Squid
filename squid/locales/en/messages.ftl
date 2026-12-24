@@ -902,8 +902,6 @@ bot-settings-view-changed-the-bot-language = Changed the bot language
 
 bot-settings-view-choose-a-role = Choose a role
 
-bot-settings-view-confirm-reset = Confirm reset
-
 bot-settings-view-confirmed-builds = Approved builds
 
 bot-settings-view-deleted-role = _Deleted role_ ({ $role_id })
@@ -5333,6 +5331,10 @@ settings-tab-diagnostics = Diagnostics
 settings-tab-server = Server
 
 settings-vote-multiplier-invalid = A vote multiplier must be a positive number, such as 1.5.
+
+settings-voting-reset-question = Remove the emojis and role multipliers set for **{ $kind_label }**?
+
+settings-voting-reset-title = Reset voting
 
 showcase-tags-needs-value-short = Needs a value
 

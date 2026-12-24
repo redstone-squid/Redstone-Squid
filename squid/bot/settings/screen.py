@@ -11,7 +11,7 @@ import squid_ui_widgets as widgets
 from squid.bot.chrome import CHROME
 from squid.bot.diagnostics.permissions import GuildPermissionDiagnostics
 from squid.bot.edit_controller import EditController
-from squid.bot.frame import ScreenFrame
+from squid.bot.frame import Confirmation, ScreenFrame
 from squid.bot.i18n import localization_for
 from squid.bot.settings.vote_emoji_editor import VoteEmojiEditor
 from squid.bot.ui import tr
@@ -120,8 +120,13 @@ class SettingsPanel(Screen):
         self.settings = SettingsEditor(client, guild.id, grants, actor)
         self.edits = self.settings.edits
         self.server = ServerSettings(self.settings, guild, editable=SETTINGS_SERVER_EDIT in grants)
+        self.confirmation = Confirmation(grants)
         self.voting = VotingSettings(
-            self.settings, guild, editable=SETTINGS_VOTING_EDIT in grants, owner_guild_id=owner_guild_id
+            self.settings,
+            self.confirmation,
+            guild,
+            editable=SETTINGS_VOTING_EDIT in grants,
+            owner_guild_id=owner_guild_id,
         )
         self._build_tabs()
 
@@ -157,6 +162,7 @@ class SettingsPanel(Screen):
     def render(self) -> ScreenFrame:
         return ScreenFrame(
             body=self.tabs,
+            interrupt=self.confirmation.pending,
             edits=self.edits,
             actions=(
                 ui.routed_action(
@@ -168,9 +174,6 @@ class SettingsPanel(Screen):
     async def _tab_changed(self, event: widgets.TransitionEvent[widgets.TabsState, Request]) -> None:
         """Reload the settings each tab shows. Stay put if diagnostics are no longer allowed."""
         match event.state.selected:
-            case "voting":
-                self.voting.confirming_reset = False
-                await self.settings.refresh()
             case "diagnostics":
                 if not await self.grants.confirm(event.source, SETTINGS_SERVER_VIEW, SETTINGS_SERVER_EDIT):
                     assert self.tabs is not None
@@ -373,20 +376,21 @@ class ServerSettings(ui.Component[ComponentsV2Target, Request]):
 
 
 class VotingSettings(ui.Component[ComponentsV2Target, Request]):
-    """Own voting kind selection, configuration forms, and reset confirmation."""
+    """Own voting kind selection and configuration forms."""
 
     kind: VoteKind = ui.state(VoteKind.BUILD)
-    confirming_reset: bool = ui.state(False)
 
     def __init__(
         self,
         settings: SettingsEditor,
+        confirmation: Confirmation,
         guild: discord.Guild,
         *,
         editable: bool,
         owner_guild_id: int | None,
     ) -> None:
         self._settings = settings
+        self._confirmation = confirmation
         self._guild = guild
         self._editable = editable
         self._owner_guild_id = owner_guild_id
@@ -438,14 +442,7 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
                         key="edit-emojis",
                         emphasis=ui.semantic.Emphasis.STRONG,
                     ),
-                    ui.action(
-                        tr(t"bot-settings-view-confirm-reset = Confirm reset")
-                        if self.confirming_reset
-                        else tr(t"bot-settings-view-reset = Reset"),
-                        self._reset,
-                        key="reset",
-                        tone=ui.Tone.DANGER if self.confirming_reset else ui.Tone.NEUTRAL,
-                    ),
+                    ui.action(tr(t"bot-settings-view-reset = Reset"), self._reset, key="reset"),
                 )
             )
         children.append(ui.actions(*actions, key="voting-actions", overflow="menu"))
@@ -525,10 +522,20 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
 
     @requires_grant(SETTINGS_VOTING_EDIT)
     async def _reset(self, event: ui.PressEvent) -> None:
-        if self.confirming_reset:
-            await self.reset_voting()
-        else:
-            self.arm_reset()
+        kind = self.kind
+        kind_label = KIND_LABELS[kind]
+
+        async def confirmed(_event: ui.ActionEvent[Any]) -> None:
+            await self._save_voting(kind, VoteConfiguration(None, ()))
+
+        self._confirmation.ask(
+            tr(t"settings-voting-reset-title = Reset voting"),
+            md_tr(t"settings-voting-reset-question = Remove the emojis and role multipliers set for **{kind_label}**?"),
+            confirm=tr(t"bot-settings-view-reset = Reset"),
+            on_confirm=confirmed,
+            requires=(SETTINGS_VOTING_EDIT,),
+            key="reset-voting",
+        )
 
     async def set_weight(self, role_id: int, multiplier: float | None) -> None:
         if self._settings.snapshot is None:
@@ -538,23 +545,14 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
         weights = tuple(weight for weight in before.weights if weight.role_id != role_id)
         if multiplier is not None:
             weights += (RoleWeight(self._guild.id, self.kind, role_id, multiplier),)
-        await self._save_voting(replace(before, weights=tuple(sorted(weights, key=lambda weight: weight.role_id))))
+        await self._save_voting(
+            self.kind, replace(before, weights=tuple(sorted(weights, key=lambda weight: weight.role_id)))
+        )
 
-    async def _save_voting(self, after: VoteConfiguration) -> None:
+    async def _save_voting(self, kind: VoteKind, after: VoteConfiguration) -> None:
         assert self._settings.snapshot is not None
-        value = self._settings.snapshot.model_copy(
-            update={"voting": self._settings.snapshot.voting | {self.kind: after}}
-        )
-        await self._settings.save(
-            EditValues.of({"voting": value.model_dump(mode="json")["voting"]}), KIND_LABELS[self.kind]
-        )
-        self.confirming_reset = False
-
-    def arm_reset(self) -> None:
-        self.confirming_reset = True
-
-    async def reset_voting(self) -> None:
-        await self._save_voting(VoteConfiguration(None, ()))
+        value = self._settings.snapshot.model_copy(update={"voting": self._settings.snapshot.voting | {kind: after}})
+        await self._settings.save(EditValues.of({"voting": value.model_dump(mode="json")["voting"]}), KIND_LABELS[kind])
 
     def _voting_fields(self) -> list[ui.semantic.Field]:
         preset = self.configuration.preset
@@ -604,7 +602,6 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
     async def _kind_changed(self, event: ui.ChoiceEvent) -> None:
         self.kind = VoteKind(event.selected[0])
         await self._settings.refresh()
-        self.confirming_reset = False
 
 
 class _VoteWeightForm(ui.forms.Form[Request[Any, Any]]):
