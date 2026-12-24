@@ -288,8 +288,8 @@ def detect_door(data: bytes, *, source_format: SchematicFormat) -> DoorDetection
 
     Native snapshots contain only non-air states. GameTest import subtracts the
     schematic minimum on every axis, including for negative-coordinate regions.
-    Restore that offset before resolving Insign coordinates or reporting any
-    geometry. The origin supplied to the engine controls world-position hashing.
+    Restore that offset before reporting any geometry. The origin supplied to
+    the engine controls world-position hashing.
 
     Each use gets a bounded settling interval. An unresolved control or an
     unfinished transition leaves the original static analysis available.
@@ -306,8 +306,8 @@ def detect_door(data: bytes, *, source_format: SchematicFormat) -> DoorDetection
         return DoorDetection(reason="The starting state did not settle.")
     initial = _world_snapshot(simulation, origin)
     controls = [
-        _SnapshotBlock(pos=p, state=s)
-        for p, s in initial.items()
+        _SnapshotBlock(pos=(x - ox, y - oy, z - oz), state=s)
+        for (x, y, z), s in initial.items()
         if s.partition("[")[0].endswith((":lever", "_button"))
     ]
     if not controls:
@@ -316,10 +316,9 @@ def detect_door(data: bytes, *, source_format: SchematicFormat) -> DoorDetection
         control, _ = _resolve_simulation_input(schematic, controls, None)
     except AmbiguousSimulationInputError:
         return DoorDetection(reason="Several possible door controls were found.")
-    local = control[0] - ox, control[1] - oy, control[2] - oz
     endpoints = []
     for _ in range(2):
-        simulation.use_block(*local)
+        simulation.use_block(*control)
         if not simulation.run_until_quiescent(budget):
             return DoorDetection(reason="The input cycle did not settle.")
         endpoints.append(_world_snapshot(simulation, origin))
@@ -478,7 +477,10 @@ def _resolve_simulation_input(
     snapshot: Sequence[_SnapshotBlock],
     manual: Vector3 | None,
 ) -> tuple[Vector3, Literal["insign", "heuristic", "manual"]]:
-    """Choose one actuator without ever guessing between ambiguous controls."""
+    """Choose one actuator without ever guessing between ambiguous controls.
+
+    The snapshot, `manual`, and the result count from the schematic's lowest corner, as the simulator does.
+    """
     controls: dict[Vector3, str] = {}
     for entry in snapshot:
         state = entry.state
@@ -493,8 +495,9 @@ def _resolve_simulation_input(
         return manual, "manual"
 
     compiled = _json_object(schematic.compile_insign_json(), "Insign annotations")
-    annotated = _insign_input_positions(compiled)
-    annotated_controls = sorted(position for position in annotated if position in controls)
+    ox, oy, oz, *_ = _engine_json(schematic.bounding_box_json(), _BOUNDS_WIRE, "schematic bounds")
+    annotated = {(x - ox, y - oy, z - oz) for x, y, z in _insign_input_positions(compiled)}
+    annotated_controls = sorted(annotated & controls.keys())
     if len(annotated_controls) == 1:
         return annotated_controls[0], "insign"
     if len(controls) == 1:
