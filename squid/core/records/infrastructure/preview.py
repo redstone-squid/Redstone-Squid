@@ -8,6 +8,7 @@ from typing import Any
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 from whenever import Instant
 
 from squid.core.builds.application.edit_answers import BuildAnswers
@@ -78,7 +79,12 @@ class PostgresPreviewReader:
         candidates = PostgresRecordCandidateRepository(self._active_session)
         await candidates.begin_computation()
         definitions = {
-            d.id: d for d in await session.scalars(select(TagDefinition).options(*definition_display_options()))
+            d.id: d
+            for d in await session.scalars(
+                select(TagDefinition).options(
+                    *definition_display_options(), selectinload(TagDefinition.applicabilities)
+                )
+            )
         }
         approved = {
             d.stable_key: d

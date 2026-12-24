@@ -73,7 +73,7 @@ export function readCredits(value: FieldValue): Credit[] {
 }
 
 /** Credits as one line, such as "Sam (Designer: Layout) and Alex (Creator)". */
-export function creditsText(credits: Credit[]): string {
+function creditsText(credits: Credit[]): string {
   return formatList(
     credits.map((credit) =>
       typeof credit.display_role === "string"
@@ -167,6 +167,7 @@ export function readStrings(value: FieldValue): string[] {
  * An edit draft also leaves out fields its source answers lack, which its editor may not see.
  */
 export class DraftForm {
+  readonly category: string;
   readonly sections: readonly FormSectionResponse[];
   readonly #fields: ReadonlyMap<string, DraftField>;
   /** Companion fields by ID, each with the field whose control shows it. */
@@ -179,6 +180,7 @@ export class DraftForm {
       Partial<Pick<StoredDraftResponse, "source_answers">>,
     options: OptionSets,
   ) {
+    this.category = draft.category;
     const category = manifest.categories.find((item) => item.code === draft.category);
     const byId = new Map(
       [...manifest.common_sections, ...(category?.sections ?? [])].map((s) => [s.id, s] as const),
@@ -265,7 +267,7 @@ export class DraftForm {
       : field.options;
   }
 
-  /** The choices for the editions the build works in, and any already picked. */
+  /** The choices for the category and the editions the build works in, and any already picked. */
   available(
     field: DraftField,
     value: FieldValue,
@@ -277,10 +279,9 @@ export class DraftForm {
         : readStrings(value);
     return this.options(field).filter(
       (option) =>
-        option.edition == null ||
-        editions.length === 0 ||
-        editions.includes(option.edition) ||
-        picked.includes(option.value),
+        picked.includes(option.value) ||
+        ((option.edition == null || editions.length === 0 || editions.includes(option.edition)) &&
+          ((option.applies_to?.length ?? 0) === 0 || option.applies_to?.includes(this.category))),
     );
   }
 
