@@ -94,6 +94,9 @@ class Guild:
     def get_member(self, user_id: int) -> discord.Member:
         return cast(discord.Member, Member(self, id=user_id))
 
+    async def fetch_member(self, user_id: int) -> discord.Member:
+        return self.get_member(user_id)
+
 
 @dataclass
 class Reaction:

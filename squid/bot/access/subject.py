@@ -176,7 +176,7 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         actor: UserActor | RolePermissionSubject
         if guild is None:
             assert self._member_id is not None
-            user = access.bot.get_user(self._member_id) or await access.bot.fetch_user(self._member_id)
+            user = await access.bot.fetch_user(self._member_id)
             actor = await access.bot.actors.resolve(user, account_id=self._account_id)
         elif self._discord_role_id is not None:
             if guild.get_role(self._discord_role_id) is None:
@@ -331,8 +331,7 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
             )
             self._account_id, self._discord_role_id = account, None
             self._member_id = target.id
-            user = guild.get_member(target.id) if guild else event.context.client.get_user(target.id)
-            self._subject_label = user.display_name if user else mention(target.id)
+            self._subject_label = mention(target.id)
         self._target_chosen = True
         await self._reset_selection(new_subject=True)
 

@@ -335,7 +335,7 @@ class CaseCog(Cog):
         outside: list[discord.User | int] = []
         for discord_id in sorted(discord_id for discord_id, member in members.items() if member is None):
             try:
-                outside.append(self.bot.get_user(discord_id) or await self.bot.fetch_user(discord_id))
+                outside.append(await self.bot.fetch_user(discord_id))
             except discord.HTTPException:
                 outside.append(discord_id)
         return outside

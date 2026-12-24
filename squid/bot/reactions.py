@@ -106,7 +106,7 @@ class ReactionResolver:
             return message
 
     async def member(self, guild_id: int | None, user_id: int) -> discord.Member | None:
-        """Reuse payload or cached membership, fetching only when needed.
+        """Reuse the payload's membership, fetching only when it has none.
 
         Missing membership is memoized; lookup errors that propagate are not.
         """
@@ -115,8 +115,6 @@ class ReactionResolver:
                 return self._member
             member = self._member
             guild = self._bot.get_guild(guild_id) if guild_id is not None else None
-            if member is None and guild is not None:
-                member = guild.get_member(user_id)
             if member is None and guild is not None:
                 with contextlib.suppress(discord.NotFound, discord.Forbidden):
                     member = await guild.fetch_member(user_id)
@@ -535,11 +533,7 @@ class ReactionRouter:
                     self._log_deferred_recovery(item, reason="accepted_shutdown_timeout")
 
     async def _dispatch_action(self, kind: Literal["add", "remove"], payload: discord.RawReactionActionEvent) -> None:
-        member = payload.member
-        if member is None and payload.guild_id is not None:
-            guild = self._bot.get_guild(payload.guild_id)
-            member = guild.get_member(payload.user_id) if guild is not None else None
-        event = ReactionEvent(payload, str(payload.emoji), ReactionResolver(self._bot, member))
+        event = ReactionEvent(payload, str(payload.emoji), ReactionResolver(self._bot, payload.member))
         await self._dispatch(
             _QueuedReaction(
                 kind,

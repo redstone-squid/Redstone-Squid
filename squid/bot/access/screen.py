@@ -157,17 +157,11 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
         if not ids:
             return {}
         accounts = await self.bot.current_application().accounts.get_accounts(tuple(ids))
-        guild = self.guild
         names: dict[int, ui.TextLike] = {}
         for key, account in accounts.items():
             identity = account.most_recent_identity_for(IdentityProvider.DISCORD)
-            member = guild.get_member(int(identity.subject)) if guild and identity else None
-            names[key] = (
-                member.display_name
-                if member
-                else next(
-                    (i.display_name for i in account.identities if i.display_name),
-                    mention(int(identity.subject)) if identity else tr(t"access-unlinked-account = Unlinked account"),
-                )
+            names[key] = next(
+                (i.display_name for i in account.identities if i.display_name),
+                mention(int(identity.subject)) if identity else tr(t"access-unlinked-account = Unlinked account"),
             )
         return names

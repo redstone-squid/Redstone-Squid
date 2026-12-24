@@ -420,8 +420,7 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
                 role = guild.get_role(int(ref.id)) if guild else None
                 names.append(role.name if role else mention(int(ref.id), kind="role"))
             else:
-                user = guild.get_member(int(ref.id)) if guild else self._roles.access.bot.get_user(int(ref.id))
-                names.append(user.display_name if user else mention(int(ref.id)))
+                names.append(mention(int(ref.id)))
         return tuple(names)
 
     def _form(self, role: PermissionRole, names: tuple[ui.TextLike, ...]) -> ui.forms.FormSpec[Request[Any, Any]]:
