@@ -3007,8 +3007,6 @@ fn write_failure(
     }
 }
 
-/// Prefer --locale, then SQUID_LOCALE, then the process locale environment.
-/// This lookup runs before profile loading and does not consult the saved profile locale.
 /// Choose `--locale`, then `SQUID_LOCALE`, then the active profile's locale for a command that
 /// connects with it, and finally the system locale.
 fn resolve_locale(explicit: Option<&str>, command: &Command) -> Result<Locale, CommandFailure> {
