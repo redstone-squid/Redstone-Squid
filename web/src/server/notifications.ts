@@ -12,7 +12,7 @@ import {
 } from "@/generated/sdk.gen";
 import { notificationsRoute, openNotificationRoute } from "@/navigation/notifications";
 import { load } from "./api";
-import { pageLinks, readPageAddress } from "./pagination";
+import { cursorLinks } from "./pagination";
 import { requireSession, returnPath, writeHeaders } from "./session";
 
 /**
@@ -46,31 +46,29 @@ export async function loadInbox(context: Context) {
     }
   }
 
-  const unread = notificationsRoute.read(context.url).unread === "1";
-  const address = readPageAddress(context.url.searchParams);
+  const { unread: filter, cursor } = notificationsRoute.read(context.url);
+  const unread = filter === "1";
   const [inbox, preferences] = await Promise.all([
     load(
       notificationInboxList({
         client,
         headers,
-        query: { ...address, unread_only: unread || undefined },
+        // Numbered pages would skip items: dismissing or reading a row moves later ones up.
+        query: { cursor, page_size: 20, unread_only: unread || undefined },
       }),
     ),
     load(notificationPreferencesGet({ client, headers })),
   ]);
-  const { last, ...pagination } = pageLinks(context.url, address, inbox);
-  // An old link, or an inbox that shrank as items expired, can ask for a page past the end.
-  if (inbox.items.length === 0 && address.offset > 0) {
-    if (last === null) return context.redirect(navigation.update({ page: null }), 303);
-    return context.redirect(last.href, 303);
-  }
+  // A cursor whose page emptied as items were dismissed starts again from the newest.
+  if (inbox.items.length === 0 && cursor !== undefined)
+    return context.redirect(navigation.update({ cursor: null }), 303);
   return {
     items: inbox.items,
     unreadCount: inbox.unread_count,
     unread,
     inboxOff: !preferences.web_enabled,
-    pagination,
-    filterHref: (only: boolean) => navigation.update({ unread: only ? "1" : null, page: null }),
+    pagination: cursorLinks(context.url, inbox),
+    filterHref: (only: boolean) => navigation.update({ unread: only ? "1" : null, cursor: null }),
     failure,
   };
 }
