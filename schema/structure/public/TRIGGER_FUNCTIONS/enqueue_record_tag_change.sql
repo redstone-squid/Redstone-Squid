@@ -6,8 +6,9 @@ BEGIN
     SELECT build_kind, build_kind, '["tag_change"]'::jsonb
     FROM public.record_input_generations ORDER BY build_kind
     ON CONFLICT (scope_key) DO UPDATE SET
-        enqueued_at = now(), available_at = now(),
-        claimed_at = NULL, claim_token = NULL;
+        reasons = EXCLUDED.reasons,
+        enqueued_at = now(), available_at = now(), attempts = 0,
+        claimed_at = NULL, claim_token = NULL, last_error = NULL;
     RETURN NULL;
 END;
 $$;

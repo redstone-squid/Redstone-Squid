@@ -983,8 +983,9 @@ BEGIN
     SELECT build_kind, build_kind, '["tag_change"]'::jsonb
     FROM public.record_input_generations ORDER BY build_kind
     ON CONFLICT (scope_key) DO UPDATE SET
-        enqueued_at = now(), available_at = now(),
-        claimed_at = NULL, claim_token = NULL;
+        reasons = EXCLUDED.reasons,
+        enqueued_at = now(), available_at = now(), attempts = 0,
+        claimed_at = NULL, claim_token = NULL, last_error = NULL;
     RETURN NULL;
 END;
 $$;
@@ -12612,10 +12613,24 @@ CREATE TRIGGER tag_aliases_enqueue_search AFTER INSERT OR DELETE OR UPDATE ON pu
 
 
 --
--- Name: tag_definitions tag_definitions_enqueue_records; Type: TRIGGER; Schema: public; Owner: -
+-- Name: tag_definitions tag_definitions_enqueue_records_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER tag_definitions_enqueue_records AFTER INSERT OR DELETE OR UPDATE ON public.tag_definitions FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_tag_change();
+CREATE TRIGGER tag_definitions_enqueue_records_delete AFTER DELETE ON public.tag_definitions FOR EACH ROW WHEN (((old.authority = 'official'::text) AND (old.semantic_kind <> 'showcase'::text))) EXECUTE FUNCTION public.enqueue_record_tag_change();
+
+
+--
+-- Name: tag_definitions tag_definitions_enqueue_records_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER tag_definitions_enqueue_records_insert AFTER INSERT ON public.tag_definitions FOR EACH ROW WHEN (((new.authority = 'official'::text) AND (new.semantic_kind <> 'showcase'::text))) EXECUTE FUNCTION public.enqueue_record_tag_change();
+
+
+--
+-- Name: tag_definitions tag_definitions_enqueue_records_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER tag_definitions_enqueue_records_update AFTER UPDATE ON public.tag_definitions FOR EACH ROW WHEN ((((old.authority = 'official'::text) AND (old.semantic_kind <> 'showcase'::text)) OR ((new.authority = 'official'::text) AND (new.semantic_kind <> 'showcase'::text)))) EXECUTE FUNCTION public.enqueue_record_tag_change();
 
 
 --
