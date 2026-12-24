@@ -319,10 +319,18 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
         for node in regions:
             contract = node.candidate.offer.region
             assert contract is not None
-            required = contract.required_ends or (
-                tuple(range(contract.per, len(node.units), contract.per)) if contract.per else ()
-            )
-            required = tuple(end for end in required if end < len(node.units))
+            required = tuple(end for end in contract.required_ends if end < len(node.units))
+            if contract.per and not required:
+                cuts: list[int] = []
+                start = 0
+                while len(node.units) - start > contract.per and node.legal_ends:
+                    # Break at the last legal end within the limit, or after a longer kept group.
+                    index = bisect_right(node.legal_ends, start + contract.per) - 1
+                    if index < 0 or node.legal_ends[index] <= start:
+                        index += 1
+                    start = node.legal_ends[index]
+                    cuts.append(start)
+                required = tuple(end for end in cuts if end < len(node.units))
             fixed = self.fixed_cuts.get(node.candidate.offer.occurrence.identity)
             ends = (*required, len(node.units)) if fixed is None else fixed
             if contract.weights is not None and len(contract.weights.prefix) != len(node.units) + 1:
@@ -339,8 +347,10 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
                     message = "region cuts must cover every unit at legal boundaries"
                     raise LayoutInvariantError(message)
             initial.append(ends)
-        cuts = tuple(initial)
-        task = PartitionTask(next(self.assignment_ids), candidate, choices, regions, cuts, probe=True, repair=repair)
+        partition = tuple(initial)
+        task = PartitionTask(
+            next(self.assignment_ids), candidate, choices, regions, partition, probe=True, repair=repair
+        )
         if repeated := self._repeated_text(task):
             task = replace(task, repeated_text=repeated)
         yield task
@@ -352,7 +362,7 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
         ):
             for index, node in enumerate(regions):
                 if node.candidate.offer.occurrence.identity not in self.fixed_cuts and len(node.legal_ends) <= 64:
-                    unilateral = (*cuts[:index], node.legal_ends or (0,), *cuts[index + 1 :])
+                    unilateral = (*partition[:index], node.legal_ends or (0,), *partition[index + 1 :])
                     yield replace(task, cuts=unilateral, repair=False)
 
     def refine_probe(

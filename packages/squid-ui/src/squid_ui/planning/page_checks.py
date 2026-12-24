@@ -78,8 +78,9 @@ def allocation_checks[RenderTargetT, PayloadT, ResourceT, PreparationT](
                     )
             if (
                 contract.per is not None
-                and coverage.end > coverage.start
-                and coverage.start // contract.per != (coverage.end - 1) // contract.per
+                and coverage.end - coverage.start > contract.per
+                # Units kept together stay on one page even past the limit.
+                and any(coverage.start < end < coverage.end for end in node.legal_ends)
             ):
                 violations.append(ConstraintViolation(identity, "authored item page boundary"))
             if any(coverage.start < boundary < coverage.end for boundary in contract.required_ends):

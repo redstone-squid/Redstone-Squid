@@ -151,6 +151,7 @@ class RegionContract[RenderTargetT, PayloadT]:
     owner: PageOwnership = FIRST_PAGE
     cursor_key: str | None = None
     per: int | None = None
+    """Most units per page. Units that must stay together can pass it."""
     required_ends: tuple[int, ...] = ()
     max_units: int | None = None
     """Hard maximum source units per page, independent of page contents and chrome."""
