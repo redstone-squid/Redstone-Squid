@@ -107,9 +107,10 @@ class DraftMediaLimitsResponse(StrictSchema):
     max_images: int
     max_videos: int
     max_output_bytes: int
+    max_schematic_bytes: int
 
     @classmethod
-    def from_domain(cls, limits: MediaLimits) -> Self:
+    def from_domain(cls, limits: MediaLimits, max_schematic_bytes: int) -> Self:
         return cls(
             max_image_bytes=limits.max_image_bytes,
             max_video_bytes=limits.max_video_bytes,
@@ -117,6 +118,7 @@ class DraftMediaLimitsResponse(StrictSchema):
             max_images=limits.max_images,
             max_videos=limits.max_videos,
             max_output_bytes=limits.max_output_bytes,
+            max_schematic_bytes=max_schematic_bytes,
         )
 
 

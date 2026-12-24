@@ -556,7 +556,9 @@ async def open_edit_draft(
         draft, await drafts.progress(draft), context.effective.require_account_id()
     )
     return EditDraftResponse(
-        draft=content, saved=saved, media_limits=DraftMediaLimitsResponse.from_domain(attachments.limits)
+        draft=content,
+        saved=saved,
+        media_limits=DraftMediaLimitsResponse.from_domain(attachments.limits, attachments.max_schematic_bytes),
     )
 
 
@@ -580,6 +582,7 @@ async def draft_build_preview(
     finalization: Finalization,
     attachments: DraftAttachments,
     context: SubmissionContext,
+    removed_media: FromQuery[list[UUID] | None] = None,
 ) -> BuildDetail:
     """Show the build page a draft would make, or for an edit draft, the edited build.
 
@@ -596,7 +599,9 @@ async def draft_build_preview(
         for snapshot in await attachments.list(draft_id)
         if (media := BuildMedia.from_draft(DraftMediaResponse.from_snapshot(snapshot))) is not None
     ]
-    return replace(detail, media=[*uploads, *detail.media])
+    removed = set(removed_media or ())
+    kept = [item for item in detail.media if item.upload_id not in removed]
+    return replace(detail, media=[*uploads, *kept])
 
 
 @get(

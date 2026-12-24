@@ -50741,6 +50741,28 @@
             },
             "required": true,
             "deprecated": false
+          },
+          {
+            "name": "removed_media",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
           }
         ],
         "responses": {
@@ -67741,6 +67763,23 @@
               }
             ]
           },
+          "restriction_type": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "applies_to": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
           "value_type": {
             "oneOf": [
               {
@@ -71203,6 +71242,9 @@
           },
           "max_output_bytes": {
             "type": "integer"
+          },
+          "max_schematic_bytes": {
+            "type": "integer"
           }
         },
         "type": "object",
@@ -71210,6 +71252,7 @@
           "max_image_bytes",
           "max_images",
           "max_output_bytes",
+          "max_schematic_bytes",
           "max_source_bytes",
           "max_video_bytes",
           "max_videos"

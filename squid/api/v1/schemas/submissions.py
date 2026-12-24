@@ -110,6 +110,8 @@ class ChoiceOptionResponse(StrictSchema):
     release: ReleaseOption | None = Field(default=None, exclude_if=lambda value: value is None)
     description: str | None = Field(default=None, exclude_if=lambda value: value is None)
     build_count: int | None = Field(default=None, exclude_if=lambda value: value is None)
+    restriction_type: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    applies_to: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
     value_type: OptionValueType | None
     """The value a showcase tag option takes with it; null when it takes none."""
 
@@ -122,6 +124,8 @@ class ChoiceOptionResponse(StrictSchema):
             release=option.release,
             description=option.description,
             build_count=option.build_count,
+            restriction_type=option.restriction_type,
+            applies_to=option.applies_to,
             # ChoiceOption validates its value type against the same three names.
             value_type=cast(OptionValueType | None, option.value_type),
         )

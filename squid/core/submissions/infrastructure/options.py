@@ -72,6 +72,8 @@ class ApprovedSubmissionOptionCatalog(FormOptionCatalog):
                 definition.display_name,
                 None if definition.value_type is TagValueType.NONE else definition.value_type.value,
                 definition.edition,
+                restriction_type=definition.restriction_type,
+                applies_to=tuple(kind.value.lower() for kind in definition.applies_to),
                 description=definition.description if semantic_kind == TagSemanticKind.SHOWCASE else None,
                 build_count=definition.build_count if semantic_kind == TagSemanticKind.SHOWCASE else None,
             )

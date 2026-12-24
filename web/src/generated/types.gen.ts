@@ -873,6 +873,8 @@ export type ChoiceOptionResponse = {
     release?: ReleaseOption | null;
     description?: string | null;
     build_count?: number | null;
+    restriction_type?: string | null;
+    applies_to?: Array<string>;
     value_type: 'text' | 'numeric' | 'boolean' | null;
 };
 
@@ -1894,6 +1896,7 @@ export type DraftMediaLimitsResponse = {
     max_images: number;
     max_videos: number;
     max_output_bytes: number;
+    max_schematic_bytes: number;
 };
 
 /**
@@ -18702,7 +18705,9 @@ export type SubmissionDraftBuildPreviewData = {
     path: {
         draft_id: string;
     };
-    query?: never;
+    query?: {
+        removed_media?: Array<string> | null;
+    };
     url: '/v1/submissions/drafts/{draft_id}/build-preview';
 };
 

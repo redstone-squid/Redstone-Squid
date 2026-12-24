@@ -157,6 +157,8 @@ class ChoiceOption:
     release: ReleaseOption | None = None
     description: str | None = None
     build_count: int | None = None
+    restriction_type: str | None = None
+    applies_to: tuple[str, ...] = ()
 
     @classmethod
     def for_release(cls, version: MinecraftVersion, rank: int) -> Self:

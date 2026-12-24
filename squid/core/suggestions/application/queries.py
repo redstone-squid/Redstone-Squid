@@ -22,6 +22,8 @@ class TagEntry:
     value_type: str | None = None
     description: str | None = None
     build_count: int | None = None
+    restriction_type: str | None = None
+    applies_to: tuple[str, ...] = ()
     authority: str = "official"
     edition: Edition | None = None
 
