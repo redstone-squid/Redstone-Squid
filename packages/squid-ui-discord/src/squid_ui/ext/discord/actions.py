@@ -87,8 +87,7 @@ class ActionResponder:
                 message = "a parallel-read form submission cannot record history"
                 raise ValueError(message)
             label = capture_label(label or spec.title)
-        current = self.message_root.plan
-        binding = None if current is None else current.form_bindings.get(key)
+        binding = self.message_root._presenter.publication.form_bindings.get(key)
         modal = self._form_modal(
             spec,
             key,
@@ -129,8 +128,7 @@ class ActionResponder:
             except Exception as error:
                 await self.message_root._dispatch_failed(interaction, error, f"form:{key}")
 
-        current = self.message_root.plan
-        prepared = None if current is None else current.form_plans.get(key)
+        prepared = self.message_root._presenter.publication.form_plan(key)
         # Equal rather than identical: each handler-binding pass scopes the declared spec afresh.
         if (
             isinstance(prepared, DiscordFormPlan)

@@ -263,6 +263,14 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
             return {}
         return self._adopted.planned.form_bindings
 
+    def form_plan(self, key: str) -> object | None:
+        """The modal prepared with the message that shows this form's trigger."""
+        if key not in self.form_bindings or self._adopted is None:
+            return None
+        return next(
+            (plan for message in self._adopted.planned.messages if (plan := message.plan.form_plans.get(key))), None
+        )
+
     @property
     def assets(self) -> tuple[Asset, ...]:
         confirmed = self.messages[0].confirmed
