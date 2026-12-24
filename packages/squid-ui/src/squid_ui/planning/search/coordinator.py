@@ -31,6 +31,7 @@ from squid_ui.planning.composition import (
     CertificateScope,
     OccurrenceId,
     PlanningContext,
+    RealizationOffer,
     SemanticOccurrence,
     TargetRules,
     TextFlowRules,
@@ -107,6 +108,7 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             rules if isinstance(rules, TextFlowRules) else None,
         )
         self.text_flow_widths: tuple[int, ...] = ()
+        self.assigned: set[tuple[tuple[OccurrenceId, str], ...]] = set()
         self.turn_limits: dict[int, int] = {}
         """The page turns that an assignment's remaining partitions must not exceed. -1 rules them all out."""
         self.packed: set[int] = set()
@@ -132,7 +134,8 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                     advanced = self.offers.advance_forced(task)
                     if isinstance(advanced, AssignmentTask):
                         self._enqueue(self.offers.branch(advanced))
-                    else:
+                    elif self._mark_assigned(advanced) or task.repair is not None:
+                        # A repair continues from an assignment even if another probe already rejected it.
                         self._enqueue(
                             self.partitions.seed(advanced, self.frontier.qualities(), repair=task.repair is not None)
                         )
@@ -223,6 +226,15 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                 if rejection is not None:
                     message = "additive text measurements admitted a layout rejected by the target"
                     raise LayoutInvariantError(message)
+        return True
+
+    def _mark_assigned(self, choices: tuple[tuple[RealizationOffer[RenderTargetT, PayloadT], int], ...]) -> bool:
+        """Record a complete assignment, returning False if a probe already reached it."""
+        key = tuple((offer.occurrence.identity, offer.key) for offer, _ in choices)
+        self.context.work.consume(len(key))
+        if key in self.assigned:
+            return False
+        self.assigned.add(key)
         return True
 
     def _can_split(self, task: PartitionTask[RenderTargetT, PayloadT], turns: int) -> bool:
