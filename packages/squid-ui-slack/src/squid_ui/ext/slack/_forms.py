@@ -97,13 +97,17 @@ class SlackFormRenderer:
             field,
             forms.TextField | forms.ColorField | forms.DurationField | forms.DateTimeField | forms.ZonedDateTimeField,
         ):
+            minimum, maximum = (field.minimum, field.maximum) if isinstance(field, forms.TextField) else (None, None)
+            if maximum is not None:
+                # Slack accepts no more than this, whatever the field allows.
+                maximum = min(maximum, self.limits.components.text_input_length)
             return scene.SlackTextInput(
                 field.key,
                 initial,
                 placeholder,
                 multiline=isinstance(field, forms.TextAreaField),
-                minimum_length=field.minimum if isinstance(field, forms.TextField) else None,
-                maximum_length=field.maximum if isinstance(field, forms.TextField) else None,
+                minimum_length=minimum,
+                maximum_length=maximum,
             )
         if isinstance(field, forms.IntField | forms.FloatField) or (
             isinstance(field, forms.ScaleField)
