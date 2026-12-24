@@ -285,6 +285,9 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             self.assets.extend(cached.assets)
             return cached
 
+        # If this render raises, a fallback may still complete the tree. Leave no old result
+        # behind that a later expansion could mistake for this one.
+        render_cache.pop((component, path), None)
         local_context = dict(inherited_context)
         with (
             render_context(local_context, component._plugins) as frame,
