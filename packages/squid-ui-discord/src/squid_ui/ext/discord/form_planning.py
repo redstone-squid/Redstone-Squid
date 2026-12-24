@@ -310,8 +310,10 @@ def plan_form(
             continue
         planner.identifier(field.key, limits.custom_id, f"form field {field.key!r} key")
         description = field.description
-        if description is None and isinstance(field, ZonedDateTimeField):
-            description = field.timezone
+        if isinstance(field, DateTimeField | ZonedDateTimeField):
+            # First, so that trimming a long description keeps it.
+            zone = str(field.timezone)
+            description = zone if description is None else f"{zone} · {resolve_text(description, localization).plain()}"
         items.append(
             FieldPlan(
                 field.key,
