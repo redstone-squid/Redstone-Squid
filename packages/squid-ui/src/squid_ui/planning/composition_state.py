@@ -27,6 +27,7 @@ from squid_ui.planning.structure import disclosure_state, opened_item
 from squid_ui.presentation_state import (
     ActivePagers,
     FormsUpdate,
+    NodeValue,
     PartDelivered,
     PresentationState,
     RegionAllocation,
@@ -55,6 +56,8 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
     metrics: PlanMetrics
     graph: SemanticGraph[RenderTargetT, Any] = field(repr=False, compare=False)
     fingerprint: str
+    node_values: Mapping[str, NodeValue] = field(repr=False, compare=False)
+    """What the reader had opened or navigated to when the allocation was certified."""
     _cursor_fingerprints: dict[OccurrenceId, str] = field(default_factory=dict, repr=False, compare=False)
 
     @classmethod
@@ -80,6 +83,7 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
             metrics,
             graph,
             fingerprint,
+            dict(request.presentation.node_values),
         )
 
     def try_reuse(
@@ -93,6 +97,7 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
             request.allocation_key() != self.environment
             or not isinstance(getattr(request.nav, "version", 0), int)
             or request.presentation is not self.request.presentation
+            or request.presentation.node_values != self.node_values
             or replace(options, pages={}) != self.options
         ):
             return None

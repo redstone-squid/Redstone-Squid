@@ -25,7 +25,11 @@ type AllocationNode = (
 
 @dataclass(slots=True)
 class AllocationMatch:
-    """Changes that preserve page cuts. Control identities refer to the current document."""
+    """Changes that preserve page cuts. Control identities refer to the current document.
+
+    This compares authored content only. The caller checks what the presentation state remembers,
+    such as which details are open.
+    """
 
     moved: bool = False
     rebind: set[int] = field(default_factory=set)
@@ -48,8 +52,6 @@ class AllocationMatch:
         if type(left) is not type(right):
             return False
         match left, right:
-            case sem.Details(), _ if not isinstance(left.open, Controlled):
-                return False
             case sem.Container() | sem.Details() | sem.Item() | adaptations.Wrapper() | sem.List(), _:
                 # Compare metadata in place. Some classes reject empty child slots.
                 layout = Structure.of(left).layout
@@ -111,13 +113,7 @@ class AllocationMatch:
                     left.controls, right.controls
                 )
             case sem.Items(), sem.Items():
-                return (
-                    isinstance(left.opened, Controlled)
-                    and replace(left, items=right.items) == right
-                    and self.same_children(left.items, right.items)
-                )
-            case sem.Navigation(), sem.Navigation():
-                return isinstance(left.current, Controlled) and left == right
+                return replace(left, items=right.items) == right and self.same_children(left.items, right.items)
             case Alternatives(), Alternatives():
                 # Alternate realizations can remap source identities. Until rebinding
                 # carries that correspondence, their handlers remain allocation inputs.
@@ -154,6 +150,7 @@ class AllocationMatch:
                 | sem.Table()
                 | sem.RoutedAction()
                 | sem.Link()
+                | sem.Navigation()
                 | TextPresentation(),
                 _,
             ):
