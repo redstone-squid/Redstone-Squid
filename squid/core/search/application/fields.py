@@ -172,6 +172,9 @@ class FieldRegistry:
         if field.value_type is FieldType.NUMBER:
             try:
                 number = _coerce_decimal(raw, field)
+            except ValidationError:
+                # Already says what is wrong; it is a ValueError too.
+                raise
             except (DecimalException, ValueError) as error:
                 field_name = field.name
                 raise ValidationError(md_tr(t"search-expects-number = {field_name} expects a number")) from error
