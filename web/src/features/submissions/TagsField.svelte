@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SvelteSet } from "svelte/reactivity";
+  import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import { untrack } from "svelte";
   import type { ChoiceOptionResponse, CommunityTag } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
@@ -23,19 +23,20 @@
    * its value once chosen, and a name nobody has used yet asks when the new tag applies.
    *
    * The draft keeps community tags, measurements and new tags as three answers, so each has
-   * its own value and edit callback; one the form lacks is left out. `onerror` reports a new
-   * tag that can't be saved yet.
+   * its own value and edit callback; one the form lacks is left out. `onerror` reports a
+   * measurement or new tag that can't be saved yet.
    */
   type Answer<Value> = {
     value: FieldValue;
     onedit: (value: Value, when: "idle" | "now") => void;
+    onerror?: (message: string | null) => void;
   };
   type Props = {
     error?: string;
     disabled?: boolean;
     community?: Answer<string[]> & { options: ChoiceOptionResponse[] };
     measurements?: Answer<ShowcaseTag[]> & { options: ChoiceOptionResponse[] };
-    created?: Answer<CommunityTag[]> & { onerror: (message: string | null) => void };
+    created?: Answer<CommunityTag[]>;
   };
   let { error, disabled = false, community, measurements, created }: Props = $props();
 
@@ -44,7 +45,8 @@
   const measurementOptions = $derived(measurements?.options ?? []);
   let measured = $derived(readTags(measurements?.value));
   let fresh = $state(untrack(() => readDefinitions(created?.value)));
-  const invalid = $state<Record<string, boolean>>({});
+  /** What was typed for a measurement that isn't the number it needs, by key. */
+  const invalid = new SvelteMap<string, string>();
 
   const chosen = $derived([
     ...readStrings(community?.value),
@@ -72,6 +74,8 @@
           (typeOf(key) === "boolean" ? { key, value: "false" } : { key }),
       );
     if (measures.length !== measured.length) {
+      for (const { key } of measured) if (!keys.includes(key)) invalid.delete(key);
+      reportNumbers();
       measured = measures;
       measurements?.onedit(measures, "now");
     }
@@ -85,16 +89,24 @@
     }
   }
 
+  const reportNumbers = () =>
+    measurements?.onerror?.(invalid.size > 0 ? m.draftErrorNumber() : null);
+
   function setValue(key: string, raw: string | boolean): void {
     let next: ShowcaseTag["value"];
     if (typeof raw === "boolean") next = String(raw);
     else if (raw.trim() !== "") next = raw.trim();
     if (typeOf(key) === "numeric" && typeof next === "string") {
       const number = Number(next.replace(",", "."));
-      invalid[key] = !Number.isFinite(number);
-      if (invalid[key]) return;
+      if (!Number.isFinite(number)) {
+        invalid.set(key, String(raw));
+        reportNumbers();
+        return;
+      }
       next = String(number);
-    } else invalid[key] = false;
+    }
+    invalid.delete(key);
+    reportNumbers();
     measured = measured.map((tag) =>
       tag.key === key ? (next === undefined ? { key } : { key, value: next }) : tag,
     );
@@ -109,11 +121,11 @@
     }));
     const names = new SvelteSet(choices.map((choice) => fold(choice.name)));
     for (const tag of tags) {
-      if (names.has(fold(tag.name))) return created?.onerror(m.draftTagDuplicate());
-      if (tag.description === "") return created?.onerror(m.draftTagMissing({ name: tag.name }));
+      if (names.has(fold(tag.name))) return created?.onerror?.(m.draftTagDuplicate());
+      if (tag.description === "") return created?.onerror?.(m.draftTagMissing({ name: tag.name }));
       names.add(fold(tag.name));
     }
-    created?.onerror(null);
+    created?.onerror?.(null);
     created?.onedit(tags, when);
   }
 </script>
@@ -151,9 +163,9 @@
         label={m.draftTagValueLabel({ tag: labelOf(tag.key) })}
         width={typeOf(tag.key) === "numeric" ? "xs" : "md"}
         inputmode={typeOf(tag.key) === "numeric" ? "decimal" : undefined}
-        error={invalid[tag.key] ? m.draftErrorNumber() : undefined}
+        error={invalid.has(tag.key) ? m.draftErrorNumber() : undefined}
         {disabled}
-        value={tag.value === undefined ? "" : String(tag.value)}
+        value={invalid.get(tag.key) ?? (tag.value === undefined ? "" : String(tag.value))}
         oninput={(event) => setValue(tag.key, event.currentTarget.value)}
       />
     {/if}

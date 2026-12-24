@@ -1108,7 +1108,10 @@
             .find((message) => message !== undefined)}
           disabled={readonly}
           community={tagAnswer(field)}
-          measurements={measures && tagAnswer(measures)}
+          measurements={measures && {
+            ...tagAnswer(measures),
+            onerror: (message) => setLocalError(measures, message),
+          }}
           created={created && {
             ...tagAnswer(created),
             onerror: (message) => setLocalError(created, message),
