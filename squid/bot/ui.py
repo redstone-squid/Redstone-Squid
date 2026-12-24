@@ -8,9 +8,6 @@ the layout and handle delivery, using the caller's render-time localization.
 
 from collections.abc import Sequence
 from enum import IntEnum
-from typing import Any
-
-import discord
 
 import squid_ui as ui
 import squid_ui.ext.discord as sd
@@ -53,7 +50,6 @@ __all__ = [
     "error_node",
     "info_node",
     "link_node",
-    "render_item",
     "render_payload",
     "text_node",
     "tr",
@@ -78,22 +74,6 @@ PALETTES = ui.PaletteRegistry(
     },
     default="squid",
 )
-
-
-def render_item(
-    node: ui.LayoutNode[ComponentsV2Target, Request],
-    *,
-    localization: ui.text.Localization = ui.text.NEUTRAL,
-    reservation: ResourceCost = EMPTY_COST,
-) -> discord.ui.Item[Any]:
-    """Render one node to a detached item through the bot's chrome and catalogue."""
-    return sd.rendering.render_item(
-        node,
-        chrome=CHROME,
-        localization=localization,
-        palette=PALETTES.resolve(),
-        reservation=reservation,
-    )
 
 
 def render_payload(
