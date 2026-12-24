@@ -157,16 +157,14 @@
       case "restore": {
         if (removed === null) return;
         const { target, note, before } = removed;
-        const added = await send((headers) =>
+        await send((headers) =>
           collectionsEntriesAdd({
             client,
             headers,
             path,
-            body: { target, note },
+            body: { target, note, before_entry_id: before },
           }),
         );
-        const restored = added.entries.at(-1)?.id;
-        if (before !== null && restored !== undefined) await moveEntry(restored, before);
         removed = null;
         return;
       }
