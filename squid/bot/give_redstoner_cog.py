@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Awaitable, Callable
-from typing import TYPE_CHECKING, Any, Self
+from typing import TYPE_CHECKING, Any, Self, override
 
 import anyio
 import discord
@@ -116,6 +116,7 @@ class RedstonerScreen(Screen):
         self.grants = grants
         self._publish_panel = publish_panel
 
+    @override
     def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         role_mention = ui.mention(self._role_id, kind="role")
         source_channel_mention = ui.mention(self._source_channel_id, kind="channel")

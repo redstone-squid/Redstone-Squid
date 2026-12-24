@@ -1,6 +1,7 @@
 """Query text and builder controls edit the same expression."""
 
 from types import SimpleNamespace
+from typing import override
 from unittest.mock import AsyncMock
 
 import anyio
@@ -38,6 +39,7 @@ class _Host(ui.Component[ComponentsV2Target, AppRequest]):
     def __init__(self, editor: GuidedSearch) -> None:
         self.editor = editor
 
+    @override
     def render(self) -> tuple[AppNode, ...]:
         return (ui.actions(ui.action("Start", self._start, key="start"), key="host", overflow="menu"), self.editor)
 

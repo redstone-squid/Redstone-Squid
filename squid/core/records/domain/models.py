@@ -5,7 +5,7 @@ from collections.abc import Collection
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
-from typing import Self, override
+from typing import override
 
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
@@ -23,7 +23,7 @@ class RecordCriterion(StrEnum):
     FRONTIER = "frontier"
 
     @classmethod
-    def default(cls, available: Collection[Self]) -> Self:
+    def default(cls, available: Collection[RecordCriterion]) -> RecordCriterion:
         """The criterion to open when the visitor chose none of `available`, smallest when it is offered."""
         return next(
             (criterion for criterion in (cls.SMALLEST, cls.FASTEST, *cls) if criterion in available), cls.SMALLEST

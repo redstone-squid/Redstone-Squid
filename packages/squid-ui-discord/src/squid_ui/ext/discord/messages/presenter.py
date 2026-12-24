@@ -3,6 +3,9 @@
 Delivery settles each candidate before the presenter follows visible resources.
 """
 
+# BasedPyright thinks a task group may swallow an exception, so names bound inside one look unbound.
+# pyright: reportPossiblyUnboundVariable=false
+
 import asyncio
 import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
@@ -616,7 +619,8 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             settled = await settle()
             painted = await busy.close()
             tasks.cancel_scope.cancel()
-        if painted and redrawn is not PresentationStatus.WRITTEN:
+        # `redraw` rebinds it.
+        if painted and redrawn is not PresentationStatus.WRITTEN:  # pyright: ignore[reportUnnecessaryComparison]
             await busy.restore()
         return settled
 

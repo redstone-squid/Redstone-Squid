@@ -2,6 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from functools import partial
+from typing import Any
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
@@ -235,7 +236,7 @@ def _entry(label: ui.TextLike, value: ui.TextLike) -> Fields:
 
 
 @ui.offer(select(Stack).key("entries"))
-def compact(entries: Stack[ComponentsV2Target, AppRequest]) -> ui.Offered:
+def compact(entries: Stack[Any, Any]) -> ui.Offered:
     """Put the whole reference in one text block when its fields cost too many components."""
     lines: list[ui.TextLike] = []
     for entry in entries.children:

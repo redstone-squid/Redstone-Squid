@@ -12,7 +12,7 @@ from collections.abc import Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from itertools import batched
-from typing import Any, Self, cast
+from typing import Any, Self, cast, override
 
 from squid_ui import scene
 from squid_ui.authoring.adaptations import Wrapper
@@ -71,6 +71,7 @@ class Part:
     path: tuple[str, ...]
     name: str
 
+    @override
     def __str__(self) -> str:
         return self.name
 
@@ -84,6 +85,7 @@ class Overflow:
     capacity: int
     minimum: bool = False
 
+    @override
     def __str__(self) -> str:
         quantity = f"{self.used}, limit {self.capacity}"
         return f"{self.limit}: at least {quantity}" if self.minimum else f"{self.limit}: {quantity} in the closest try"
@@ -115,6 +117,7 @@ class Conflict:
         """Whether removing any one of `parts` was shown to make the rest fit."""
         return bool(self.parts) and not self.unverified
 
+    @override
     def __str__(self) -> str:
         verdict = {
             Failure.INFEASIBLE: "cannot fit" + (" together" if len(self.parts) > 1 else ""),
@@ -142,6 +145,7 @@ class FormChange:
     after: str | None
     worse: bool
 
+    @override
     def __str__(self) -> str:
         return f"{self.part}: {self.before or 'absent'} → {self.after or 'absent'}"
 
@@ -171,6 +175,7 @@ class FormExplanation:
     """Content the preferred form would omit, shorten, or change elsewhere."""
     extra_pages: int = 0
 
+    @override
     def __str__(self) -> str:
         head = f"{self.part} is {self.chosen}, not {self.preferred}: "
         match self.outcome:
@@ -200,6 +205,7 @@ class Explanation:
     unexplained: tuple[Part, ...] = ()
     """Parts left out because the explanation ran out of work."""
 
+    @override
     def __str__(self) -> str:
         if self.conflict is not None:
             return str(self.conflict)
@@ -632,7 +638,7 @@ class _Names:
                 return f"changes {source}"
 
     def part(self, path: tuple[str, ...], value: object) -> Part:
-        while isinstance(value, Wrapper) and value.node is not None:
+        while isinstance(value, Wrapper):
             value = value.node
         kind = _KINDS.get(type(value), type(value).__name__.lower())
         keys = _authored(path[1:])

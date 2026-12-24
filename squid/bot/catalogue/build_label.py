@@ -67,7 +67,7 @@ def build_subtitle(build: LabelledBuild, *, render_name: Callable[[str], Text] =
     Screens about a build show it; record rows leave it out because the record names the category.
     """
     name = build.catalogue_name
-    return render_name(name.inline) if name is not None and _given_name(build, name) else None
+    return render_name(name.inline) if _given_name(build, name) else None
 
 
 def _given_name(build: LabelledBuild, name: CatalogueName) -> str | None:

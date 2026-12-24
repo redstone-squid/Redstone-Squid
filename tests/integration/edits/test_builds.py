@@ -557,7 +557,7 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
         before = await session.scalar(select(func.max(DomainEvent.id)))
     with pytest.raises(ValidationError):
         await reviews.decide(submission_id, build.revision, "request_changes", uuid4())
-    asked = [ReasonChoice(code="incomplete", fields=("description",))]
+    asked = [ReasonChoice(code="incomplete", fields=["description"])]
     result = await reviews.decide(submission_id, build.revision, "request_changes", uuid4(), reasons=asked)
 
     assert result.submission.status == "changes_requested"

@@ -561,7 +561,7 @@ class PostgresBuildRepository:
             if definition.value_type != assignment.definition.value_type:
                 msg = f"Tag {definition.stable_key} value type changed while the build was being edited."
                 raise InvalidBuildError(msg, context={"tag_id": definition.id})
-            existing = assignment.build_id is not None
+            existing = assignment.build_id is not None  # pyright: ignore[reportUnnecessaryComparison]
             if not existing and (definition.withdrawn or definition.moderation_status != "approved"):
                 msg = "This tag is no longer available."
                 raise InvalidBuildError(msg)

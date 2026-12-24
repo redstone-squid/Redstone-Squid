@@ -443,8 +443,10 @@ def _markdown(nodes: tuple[Node, ...], escaped: bool) -> str:
     protect_raw(stream)
     # Our parser enables strikethrough and tables. The full GFM plugin
     # treats an ordinary link labelled [x] as a task-list checkbox.
-    renderers = dict.fromkeys(("em", "strong", "u", "s", "spoiler"), render_style)
-    renderers["subtext"] = render_subtext
+    renderers: dict[str, Callable[[RenderTreeNode, RenderContext], str]] = {
+        **dict.fromkeys(("em", "strong", "u", "s", "spoiler"), render_style),
+        "subtext": render_subtext,
+    }
     if escaped:
         renderers.update(text=render_literal, paragraph=render_children)
     plugin = SimpleNamespace(

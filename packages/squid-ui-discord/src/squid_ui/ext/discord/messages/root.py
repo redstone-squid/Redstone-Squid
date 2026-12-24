@@ -596,7 +596,7 @@ class MessageRoot[
         data = cast(Mapping[str, Any], interaction.data or {})
         match data.get("component_type"):
             case discord.ComponentType.button.value | OverflowItem.COMPONENT_TYPE:
-                values = None
+                values: list[str] | None = None
             case discord.ComponentType.select.value:
                 values = list(data.get("values", ()))
             case _:

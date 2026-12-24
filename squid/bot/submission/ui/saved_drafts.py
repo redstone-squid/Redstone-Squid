@@ -168,7 +168,7 @@ def _draft_line(draft: StoredDraft) -> Text:
     answers = draft.snapshot.answers
     credits = answers.get("credits")
     names = (
-        [c["name"] for c in credits if isinstance(c, dict) and isinstance(c.get("name"), str)]
+        [credited for c in credits if isinstance(c, dict) and isinstance(credited := c.get("name"), str)]
         if isinstance(credits, list)
         else []
     )

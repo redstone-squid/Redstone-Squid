@@ -1,7 +1,7 @@
 """The builds and records filters an account can save, independent of the page or command that runs them."""
 
 from abc import ABC, abstractmethod
-from typing import Annotated, Literal
+from typing import Annotated, Literal, override
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -90,6 +90,7 @@ class BuildsFilter(_ListingFilter):
     version_id: RowId | None = None
     sort: BuildListSort = BuildListSort.NEWEST
 
+    @override
     def criteria(self) -> BuildListFilters:
         return BuildListFilters(
             categories=() if self.kind is None else (BuildCategory(self.kind.value.capitalize()),),
@@ -122,6 +123,7 @@ class RecordsFilter(_ListingFilter):
     """How the website lays the records out."""
     sort: RecordListSort = RecordListSort.CATALOGUE
 
+    @override
     def criteria(self) -> RecordListFilters:
         return RecordListFilters(
             query=self.q,

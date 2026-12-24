@@ -15,8 +15,8 @@ from squid.core.errors import ValidationError
         ([ReasonChoice(code="unknown")], ReasonUse.REJECT, None),
         ([ReasonChoice(code="conduct")], ReasonUse.REQUEST_CHANGES, None),
         ([ReasonChoice(code="community_vote")], ReasonUse.REJECT, None),
-        ([ReasonChoice(code="rules", fields=("description",))], ReasonUse.REJECT, None),
-        ([ReasonChoice(code="incomplete", fields=("no_such_field",))], ReasonUse.REJECT, None),
+        ([ReasonChoice(code="rules", fields=["description"])], ReasonUse.REJECT, None),
+        ([ReasonChoice(code="incomplete", fields=["no_such_field"])], ReasonUse.REJECT, None),
         ([ReasonChoice(code="incomplete", build_id=3)], ReasonUse.REJECT, None),
         ([ReasonChoice(code="media"), ReasonChoice(code="media")], ReasonUse.REJECT, None),
         ([ReasonChoice(code="other")], ReasonUse.REJECT, "  "),
@@ -30,7 +30,7 @@ def test_unsuitable_reasons_are_refused(choices: list[ReasonChoice], use: Reason
 def test_squid_gives_its_own_reasons_and_staff_point_at_fields() -> None:
     duplicate = ReasonChoice(code="duplicate", build_id=3)
     assert check_reasons([duplicate], ReasonUse.REJECT, None, category=BuildCategory.DOOR, system=True) == (duplicate,)
-    incomplete = ReasonChoice(code="incomplete", fields=("description", "opening_width"))
+    incomplete = ReasonChoice(code="incomplete", fields=["description", "opening_width"])
     assert check_reasons([incomplete], ReasonUse.REQUEST_CHANGES, None, category=BuildCategory.DOOR) == (incomplete,)
 
 

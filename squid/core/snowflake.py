@@ -21,7 +21,7 @@ type Snowflake = Annotated[
 ]
 """A Discord ID: an `int` in Python and a string in JSON, because browsers round numbers this large."""
 
-OPTIONAL_SNOWFLAKE: TypeAdapter[int | None] = TypeAdapter(Snowflake | None)
+OPTIONAL_SNOWFLAKE: TypeAdapter[int | None] = TypeAdapter(Snowflake | None)  # pyright: ignore[reportArgumentType]
 """Converts an ID for types that write their own JSON."""
 
 DELETED_DISCORD_USER_ID = 456226577798135808
