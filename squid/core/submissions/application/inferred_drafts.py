@@ -45,11 +45,7 @@ async def materialize_candidate(
         source_files=candidate.source_files,
         source_issues=prefill.unresolved,
         inference_run_id=candidate.run_id,
-        client_capabilities=frozenset(
-            field.required_capability
-            for field in manifest.fields_for(prefill.category)
-            if field.required_capability is not None
-        ),
+        client_capabilities=manifest.capabilities_for(prefill.category),
         locale=None,
     )
     stored = await drafts.create(composed)

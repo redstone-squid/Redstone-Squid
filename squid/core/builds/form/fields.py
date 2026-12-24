@@ -630,6 +630,12 @@ class FormManifest:
         """Return common and category fields in renderer order."""
         return tuple(item for section in self.sections(category) for item in section.fields)
 
+    def capabilities_for(self, category: str) -> frozenset[str]:
+        """Return every capability a category's fields ask for, as a client that renders them all declares."""
+        return frozenset(
+            item.required_capability for item in self.fields_for(category) if item.required_capability is not None
+        )
+
     def unsupported_required_capabilities(
         self,
         category: str,

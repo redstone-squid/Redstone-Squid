@@ -88,15 +88,10 @@ class VariationScreen(Screen[None, Any, RedstoneSquid]):
             raise ScreenUnavailable(tr(t"variation-unavailable = Variations are unavailable."))
         category = self.build.category.value.lower()
         manifest = await application.submission_forms.manifest(locale=None)
-        capabilities = frozenset(
-            field.required_capability
-            for field in manifest.fields_for(category)
-            if field.required_capability is not None
-        )
         draft = await editor.create(
             self.build.id,
             category,
-            capabilities,
+            manifest.capabilities_for(category),
             None,
             iteration_note=str(event.values["changes"]),
             origin=SubmissionOrigin.DISCORD,
@@ -217,11 +212,7 @@ async def open_submission_form(
             owner_account_id=uploader_account_id,
             category=category_code,
             origin=SubmissionOrigin.DISCORD,
-            client_capabilities=frozenset(
-                field.required_capability
-                for field in manifest.fields_for(category_code)
-                if field.required_capability is not None
-            ),
+            client_capabilities=manifest.capabilities_for(category_code),
             locale=None,
         )
     )
