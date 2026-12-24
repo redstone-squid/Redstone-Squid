@@ -437,8 +437,8 @@
     if (message === null) local.delete(field.id);
     else {
       local.set(field.id, message);
-      // A release under construction is separate from the last applied declaration.
-      if (field.control !== "compatibility") sync.revert(field.id);
+      // A door's sizes are several inputs; those that are valid still save.
+      if (field.control !== "door_expansion") sync.revert(field.id);
     }
   }
 

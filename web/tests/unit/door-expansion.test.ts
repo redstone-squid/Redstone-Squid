@@ -56,6 +56,18 @@ describe("ExpansionField", () => {
     await userEvent.tab();
     expect(onerror).toHaveBeenLastCalledWith(m.draftExpansionUnreachable());
     expect(onedit).not.toHaveBeenCalled();
+
+    // Saving another axis still reports the size held back, so it can't be submitted without it.
+    const axis = (name: string, kind: string) =>
+      within(
+        screen.getByRole("group", { name: m.draftExpansionAxisKind({ axis: name }) }),
+      ).getByRole("radio", { name: kind });
+    await userEvent.click(axis(m.draftExpansionHeight(), m.draftExpansionAdjustable()));
+    expect(onedit).toHaveBeenCalled();
+    expect(onerror).toHaveBeenLastCalledWith(m.draftExpansionUnreachable());
+    onerror.mockClear();
+    await userEvent.click(axis(m.draftExpansionWidth(), m.draftExpansionFixed()));
+    expect(onerror).not.toHaveBeenCalled();
   });
 
   it("shows the title the facts give and whether they cover the schematic", async () => {

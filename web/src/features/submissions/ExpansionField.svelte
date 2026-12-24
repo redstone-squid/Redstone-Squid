@@ -134,8 +134,18 @@
     return Number.isInteger(number) && number >= 1 ? number : undefined;
   }
 
+  /** Save the document, and keep reporting any input elsewhere whose text can't be saved. */
   function save(next: DoorParameterization | null): void {
     onedit(next && { measured, axis_edits: {}, ...next });
+    if (next === null) problems.clear();
+    for (const axis of OPENING_AXES) {
+      if (readAxis(next, axis).kind === "adjustable") continue;
+      // Its inputs are gone, and their problems with them.
+      for (const part of ["minimum", "maximum", "step", "range"])
+        problems.delete(`${axis}.${part}`);
+    }
+    const [problem] = problems.values();
+    if (problem !== undefined) onerror(problem);
   }
 
   function setKind(axis: OpeningAxis, index: number, kind: string): void {
