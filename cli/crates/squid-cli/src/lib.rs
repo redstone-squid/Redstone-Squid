@@ -393,7 +393,7 @@ pub fn main_entry() -> ExitCode {
     let cli = Cli::parse();
     let format = cli.output;
     let command_name = command_name(&cli.command);
-    let locale = match resolve_locale(cli.locale.as_deref()) {
+    let locale = match resolve_locale(cli.locale.as_deref(), &cli.command) {
         Ok(locale) => locale,
         Err(failure) => {
             let fallback = Locale::from_environment();
@@ -3009,7 +3009,9 @@ fn write_failure(
 
 /// Prefer --locale, then SQUID_LOCALE, then the process locale environment.
 /// This lookup runs before profile loading and does not consult the saved profile locale.
-fn resolve_locale(explicit: Option<&str>) -> Result<Locale, CommandFailure> {
+/// Choose `--locale`, then `SQUID_LOCALE`, then the active profile's locale for a command that
+/// connects with it, and finally the system locale.
+fn resolve_locale(explicit: Option<&str>, command: &Command) -> Result<Locale, CommandFailure> {
     if let Some(value) = explicit {
         return Locale::from_str(value).map_err(|_error| {
             CommandFailure::new(
@@ -3028,7 +3030,16 @@ fn resolve_locale(explicit: Option<&str>) -> Result<Locale, CommandFailure> {
             )
         });
     }
-    Ok(Locale::from_environment())
+    let profile_locale = match command {
+        Command::Completion { .. } | Command::Profile { .. } | Command::Version => None,
+        // The command itself reports a configuration that does not load.
+        _ => ProfileStore::discover()
+            .and_then(|store| store.load())
+            .ok()
+            .and_then(|config| config.resolve(None).ok()?.1.locale.clone())
+            .and_then(|value| Locale::from_str(&value).ok()),
+    };
+    Ok(profile_locale.unwrap_or_else(Locale::from_environment))
 }
 
 const fn command_name(command: &Command) -> &'static str {
