@@ -3,11 +3,9 @@
   import * as m from "@/locales/messages.gen";
   import { draftPreviewRoute } from "@/navigation/builds";
   import Button from "@/ui/actions/Button.svelte";
-  import Text from "@/ui/content/Text.svelte";
   import Card from "@/ui/data/Card.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import Spinner from "@/ui/feedback/Spinner.svelte";
-  import Layout from "@/ui/layout/Layout.svelte";
   import { swapRegion } from "@/ui/lib/page-swap";
 
   /**
@@ -53,13 +51,8 @@
   });
 </script>
 
-{#if !saved}
-  <Text tone="muted">{m.draftPreviewUnsaved()}</Text>
-{:else if status === "loading"}
-  <Layout pattern="cluster" gap="xs">
-    <Spinner />
-    <Text tone="muted">{m.draftPreviewLoading()}</Text>
-  </Layout>
+{#if status === "loading"}
+  <Spinner label={m.draftPreviewLoading()} />
 {:else if status === "failed" || stale}
   <Notice tone="warning" role="status">
     {stale ? m.draftPreviewStale() : m.draftPreviewFailed()}

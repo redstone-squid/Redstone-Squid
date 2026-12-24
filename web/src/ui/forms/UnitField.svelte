@@ -99,8 +99,11 @@
         {disabled}
         inputmode="decimal"
         autocomplete="off"
-        bind:value={text}
-        oninput={() => (value = parse(text))}
+        value={text}
+        oninput={(event) => {
+          text = event.currentTarget.value;
+          value = parse(text);
+        }}
         class={cn(boxInputClass, "px-3 py-2")}
       />
       <span class="relative flex shrink-0 border-s border-line-strong">
@@ -108,8 +111,11 @@
           name={unitName}
           aria-label={labels.unit}
           {disabled}
-          bind:value={unit}
-          onchange={() => (text = shown(value))}
+          value={unit}
+          onchange={(event) => {
+            unit = event.currentTarget.value;
+            text = shown(value);
+          }}
           class="cursor-pointer appearance-none bg-transparent ps-3 pe-8 text-fg focus-visible:outline-none disabled:cursor-not-allowed"
         >
           {#each units as option (option.id)}<option value={option.id}>{option.label}</option

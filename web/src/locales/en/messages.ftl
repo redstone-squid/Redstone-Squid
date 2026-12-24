@@ -1544,7 +1544,6 @@ review-claim-approve = Approve checked credits
 review-claim-reject = Reject claim
 review-claim-approved = Claim approved.
 review-claim-rejected = Claim rejected.
-submission-records-explanation = Compared with the builds approved today. New approvals and rule changes can change this.
 submission-records = Records
 submission-records-holds = Would hold
 submission-records-shares = Would share
@@ -1865,7 +1864,6 @@ record-frontier-holders =
        *[other] Record-holding builds
     }
 record-more-holders = { $count } more
-submission-records-missing-fields = Add { $fields } to see every record.
 submission-records-delta = { $holder } → { $candidate }
 submission-records-better = { $amount } better
 submission-records-worse = { $amount } worse
@@ -2024,7 +2022,6 @@ draft-preview-loading = Loading the preview…
 draft-preview-failed = Couldn’t load the preview.
 draft-preview-stale = The preview couldn’t update, so it shows your earlier answers.
 draft-detail-answered = { $label }: { $value }
-draft-preview-unsaved = The build page appears here after your first change.
 draft-save-unchanged = No changes yet
 draft-category = Build kind
 draft-category-change = Change to { $category }?

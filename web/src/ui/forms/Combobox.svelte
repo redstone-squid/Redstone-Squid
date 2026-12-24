@@ -88,7 +88,7 @@
     seen.get(item) ??
     item;
 
-  const query = $derived(filtering ? search.trim() : "");
+  const query = $derived(search.trim());
   const remote = new QueryLoader<ComboboxOption[]>(() => {
     const request = load;
     if (!request || !open) return null;

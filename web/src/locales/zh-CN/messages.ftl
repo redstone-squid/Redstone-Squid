@@ -1488,7 +1488,6 @@ review-claim-approve = 批准已勾选的署名
 review-claim-reject = 拒绝认领
 review-claim-approved = 已批准认领。
 review-claim-rejected = 已拒绝认领。
-submission-records-explanation = 与当前已批准的作品比较。新作品获批或规则调整可能改变结果。
 submission-records = 纪录
 submission-records-holds = 预计独占纪录
 submission-records-shares = 预计共享纪录
@@ -1776,7 +1775,6 @@ record-frontier-holders =
        *[other] 保持纪录的作品
     }
 record-more-holders = 另外 { $count } 个
-submission-records-missing-fields = 补充{ $fields }后即可查看全部纪录。
 submission-records-delta = { $holder } → { $candidate }
 submission-records-better = 优 { $amount }
 submission-records-worse = 差 { $amount }
@@ -1888,7 +1886,6 @@ draft-preview-loading = 正在加载预览…
 draft-preview-failed = 无法加载预览。
 draft-preview-stale = 预览未能更新，显示的是之前的内容。
 draft-detail-answered = { $label }：{ $value }
-draft-preview-unsaved = 第一次修改后，这里会显示作品页面。
 draft-save-unchanged = 尚无更改
 draft-category = 作品类型
 draft-category-change = 改为{ $category }？
