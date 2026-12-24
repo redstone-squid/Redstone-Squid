@@ -89,19 +89,7 @@ class FeedbackCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             # A personal install cannot post in the channel, so only the owner sees the report.
             user = mention(request.user.id)
             context = tr(t"feedback-context-personal = Sent by {user} through a personal install.")
-            if await self._dm_owner(request, owner_id, report + "\n\n" + context):
-                await request.respond(
-                    text_node(tr(t"feedback-sent-to-owner = Sent to the bot owner. Thanks!")), audience="personal"
-                )
-            else:
-                await request.respond(
-                    text_node(
-                        tr(
-                            t"feedback-owner-unreachable = I couldn't reach the bot owner. Please contact them directly."
-                        )
-                    ),
-                    audience="personal",
-                )
+            await self._report_privately(request, owner_id, report + "\n\n" + context)
             return
 
         channel = request.channel
@@ -114,31 +102,27 @@ class FeedbackCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 
         owner_visible = await owner_can_view(channel, owner_id)
         content = mention(owner_id) + "\n" + report if owner_visible else report
-        # Ordinary channel messages do not expose the invoking user through interaction metadata.
-        await sd.delivery.send_to(
-            channel,
-            allowed_mentions=discord.AllowedMentions(
-                users=[discord.Object(owner_id)] if owner_visible else False,
-                roles=False,
-                everyone=False,
-                replied_user=False,
-            ),
-        )(render_payload([text_node(content)], localization=request.localization))
+        try:
+            # Ordinary channel messages do not expose the invoking user through interaction metadata.
+            await sd.delivery.send_to(
+                channel,
+                allowed_mentions=discord.AllowedMentions(
+                    users=[discord.Object(owner_id)] if owner_visible else False,
+                    roles=False,
+                    everyone=False,
+                    replied_user=False,
+                ),
+            )(render_payload([text_node(content)], localization=request.localization))
+        except discord.Forbidden:
+            # Commands also work in channels where the bot may not post.
+            await self._report_privately(request, owner_id, report + "\n\n" + _context(request))
+            return
         if owner_visible:
             if request.interaction is not None:
                 await request.interaction.delete_original_response()
             return
 
-        if request.guild is not None and isinstance(request.channel, GuildMessageable):
-            server = request.guild.name
-            url = f"https://discord.com/channels/{request.guild.id}/{request.channel.id}"
-            context = tr(t"""
-                feedback-context-server = Server: {server}
-                    {url}
-                """)
-        else:
-            context = tr(t"feedback-context-dm = Submitted in a direct message.")
-        if not await self._dm_owner(request, owner_id, report + "\n\n" + context):
+        if not await self._dm_owner(request, owner_id, report + "\n\n" + _context(request)):
             await request.respond(
                 text_node(
                     tr(
@@ -151,6 +135,14 @@ class FeedbackCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         if request.interaction is not None:
             await request.interaction.delete_original_response()
 
+    async def _report_privately(self, request: Request[Self, BotT], owner_id: int, content: Text) -> None:
+        """Send feedback only to the bot owner, and tell the sender whether it arrived."""
+        if await self._dm_owner(request, owner_id, content):
+            result = tr(t"feedback-sent-to-owner = Sent to the bot owner. Thanks!")
+        else:
+            result = tr(t"feedback-owner-unreachable = I couldn't reach the bot owner. Please contact them directly.")
+        await request.respond(text_node(result), audience="personal")
+
     async def _dm_owner(self, request: Request[Self, BotT], owner_id: int, content: Text) -> bool:
         try:
             owner = await self.bot.create_dm(discord.Object(owner_id))
@@ -161,6 +153,18 @@ class FeedbackCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             logger.warning("Could not DM feedback to bot owner %s", owner_id, exc_info=True)
             return False
         return True
+
+
+def _context(request: Request) -> Text:
+    """Tell the owner which server and channel feedback came from."""
+    if request.guild is not None and isinstance(request.channel, GuildMessageable):
+        server = request.guild.name
+        url = f"https://discord.com/channels/{request.guild.id}/{request.channel.id}"
+        return tr(t"""
+            feedback-context-server = Server: {server}
+                {url}
+            """)
+    return tr(t"feedback-context-dm = Submitted in a direct message.")
 
 
 async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
