@@ -1,5 +1,6 @@
 """Discord transport boundary for opening build-edit screens."""
 
+from functools import partial
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
@@ -10,6 +11,7 @@ from squid.core.actors import Actor
 from squid.core.builds.domain import EditAccess
 from squid.core.builds.form import ChoiceOption
 from squid.core.builds.models import Build
+from squid.core.concurrency import run_all
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_RECLASSIFY
 from squid_ui.ext.discord import Presented, Request, SessionKey
 
@@ -41,12 +43,15 @@ async def prepare_build_editor(
         ).allowed
         return current.edit_access(current_actor.linked_account_id, may_edit_any=may_edit_any)
 
-    # The editor keeps the scope it opened with; losing full access closes it rather than narrowing it.
-    scope = await access(build)
+    # Resolving the actor fetches the member from Discord, so resolve it once to open the editor.
     opener_actor = await actor()
     opener = client.application_for(opener_actor)
-    is_moderator = (await opener.permissions.check(opener_actor, BUILD_SUBMISSION_EDIT)).allowed
-    can_reclassify = (await opener.permissions.check(opener_actor, BUILD_SUBMISSION_RECLASSIFY)).allowed
+    allowed = (
+        await opener.permissions.check(opener_actor, BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_RECLASSIFY)
+    ).allowed_nodes
+    is_moderator = BUILD_SUBMISSION_EDIT.name in allowed
+    # The editor keeps the scope it opened with; losing full access closes it rather than narrowing it.
+    scope = build.edit_access(opener_actor.linked_account_id, may_edit_any=is_moderator)
 
     async def authorize() -> bool:
         current = await access(build if prepared is None else prepared.build)
@@ -68,10 +73,13 @@ async def prepare_build_editor(
     # Load every catalogue now: the restriction and pattern catalogues decide which of the build's
     # names are resolved, and the others label its saved answers in the overview.
     sources = sorted({field.option_source for field in manifest.fields_for(category) if field.option_source})
+    option_sets = await run_all(
+        [partial(opener.submission_forms.options, source, category, locale=None) for source in sources]
+    )
     workspace = BuildEditWorkspace(
         build,
         manifest,
-        {source: await load_options(source) for source in sources},
+        {loaded.source: loaded.options for loaded in option_sets},
         load_options=load_options,
         is_moderator=is_moderator,
     )
@@ -86,7 +94,7 @@ async def prepare_build_editor(
         changes=client.topic_bus.topic("build", str(build.id)),
         recovered=recovered,
         session_id=session,
-        can_reclassify=can_reclassify,
+        can_reclassify=BUILD_SUBMISSION_RECLASSIFY.name in allowed,
     )
     return prepared
 
