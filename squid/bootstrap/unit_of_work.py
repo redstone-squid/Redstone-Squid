@@ -48,6 +48,7 @@ from squid.core.permissions.infrastructure.repository import (
     PostgresPermissionRepository,
 )
 from squid.core.persistence.provenance import PostgresWorkActivityRepository
+from squid.core.persistence.review_history import PostgresReviewArchive
 from squid.core.persistence.unit_of_work import SessionUnitOfWork
 from squid.core.posts.infrastructure.repository import PostgresPostRepository
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
@@ -127,6 +128,10 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
             await self.impersonation.count_commit(self._impersonation_use)
 
     @cached_property
+    def review_archive(self) -> PostgresReviewArchive:
+        return PostgresReviewArchive(self._active_session)
+
+    @property
     def viewer(self) -> PostgresViewerRepository:
         return PostgresViewerRepository(self._active_session)
 

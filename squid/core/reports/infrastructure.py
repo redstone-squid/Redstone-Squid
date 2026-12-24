@@ -19,6 +19,16 @@ from squid.core.reports.models import CatalogueReport, ReportGroup
 _GROUP = (CatalogueReport.kind, func.coalesce(CatalogueReport.build_id, CatalogueReport.record_id))
 
 
+def visible_report(submitter_id: int | None) -> ColumnElement[bool]:
+    visible = Build.submission_status == BuildStatus.APPROVED
+    if submitter_id is not None:
+        visible = visible | (Build.submitter_account_id == submitter_id)
+    return (
+        CatalogueReport.record_id.is_not(None)
+        | select(Build.id).where(Build.id == CatalogueReport.build_id, visible).exists()
+    )
+
+
 class PostgresCatalogueReportRepository:
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
@@ -61,13 +71,7 @@ class PostgresCatalogueReportRepository:
     def _visible_groups(self, all_builds: bool, submitter_id: int | None):
         keys = self._group_keys()
         if not all_builds:
-            visible = Build.submission_status == BuildStatus.APPROVED
-            if submitter_id is not None:
-                visible = visible | (Build.submitter_account_id == submitter_id)
-            keys = keys.where(
-                CatalogueReport.record_id.is_not(None)
-                | select(Build.id).where(Build.id == CatalogueReport.build_id, visible).exists()
-            )
+            keys = keys.where(visible_report(submitter_id))
         return keys
 
     async def inbox_group(

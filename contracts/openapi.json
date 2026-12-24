@@ -3173,15 +3173,118 @@
         }
       }
     },
+    "/v1/accounts/me/credited-names": {
+      "get": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "CreditedNames",
+        "description": "Return names currently credited to this account on published builds.",
+        "operationId": "account_credited_names",
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CreditedAlias"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": []
+          },
+          {
+            "DeviceSession": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
     "/v1/accounts/me/claims": {
       "get": {
         "tags": [
           "accounts"
         ],
         "summary": "OwnCreditClaims",
-        "description": "Return the caller's credit claims and their outcomes.",
+        "description": "Return pending claims, or resolved claims when history is requested.",
         "operationId": "account_credit_claims",
         "parameters": [
+          {
+            "name": "history",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "claim_id",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
           {
             "name": "offset",
             "in": "query",
@@ -42153,6 +42256,216 @@
         }
       }
     },
+    "/v1/review-queues/{queue_key}/history": {
+      "get": {
+        "tags": [
+          "catalogue"
+        ],
+        "summary": "ListHistory",
+        "description": "Page past decisions or case conversations, including those waiting on their author.",
+        "operationId": "review_queue_history",
+        "parameters": [
+          {
+            "name": "queue_key",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "maximum": 10000,
+              "description": "Number of items to skip. Excludes cursor."
+            },
+            "description": "Number of items to skip. Excludes cursor.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset."
+            },
+            "description": "An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "maximum": 50.0,
+              "minimum": 1.0,
+              "description": "Maximum number of items to return.",
+              "default": 20
+            },
+            "description": "Maximum number of items to return.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "waiting",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "item",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_squid.core.review_queues.ReviewRecord_"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": []
+          },
+          {
+            "DeviceSession": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
     "/v1/review-queues": {
       "get": {
         "tags": [
@@ -48612,6 +48925,24 @@
             "allowReserved": false
           },
           {
+            "name": "history",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "offset",
             "in": "query",
             "schema": {
@@ -49299,6 +49630,29 @@
         "summary": "ListDrafts",
         "description": "Return at most ten compact active drafts the signed-in account owns or edits.",
         "operationId": "submission_drafts_list",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "maximum": 10000,
+              "description": "Number of items to skip. Excludes cursor."
+            },
+            "description": "Number of items to skip. Excludes cursor.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          }
+        ],
         "responses": {
           "200": {
             "description": "Request fulfilled, document follows",
@@ -49393,6 +49747,27 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
                 }
               }
             },
@@ -67400,6 +67775,31 @@
         "title": "ChronologicalSort",
         "default": "newest"
       },
+      "ClaimResolvedNotification": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "claim_resolved"
+          },
+          "name": {
+            "type": "string"
+          },
+          "approved": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approved",
+          "kind",
+          "name",
+          "total"
+        ],
+        "title": "ClaimResolvedNotification"
+      },
       "ClaimSelection": {
         "properties": {
           "credit_id": {
@@ -68663,6 +69063,21 @@
           "name": {
             "type": "string"
           },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolved_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "$ref": "#/components/schemas/ClaimStatus"
           },
@@ -68694,9 +69109,11 @@
         "type": "object",
         "required": [
           "approved_credit_ids",
+          "created_at",
           "credits",
           "id",
           "name",
+          "resolved_at",
           "status"
         ],
         "title": "CreditClaimDetail"
@@ -70710,6 +71127,9 @@
           "can_create": {
             "type": "boolean"
           },
+          "total": {
+            "type": "integer"
+          },
           "drafts": {
             "items": {
               "$ref": "#/components/schemas/DraftSummaryResponse"
@@ -70722,7 +71142,8 @@
         "required": [
           "can_create",
           "drafts",
-          "limit"
+          "limit",
+          "total"
         ],
         "title": "DraftListResponse"
       },
@@ -73915,6 +74336,9 @@
                 "$ref": "#/components/schemas/CreatorBuildNotification"
               },
               {
+                "$ref": "#/components/schemas/ClaimResolvedNotification"
+              },
+              {
                 "$ref": "#/components/schemas/DraftSharedNotification"
               },
               {
@@ -77057,6 +77481,47 @@
         ],
         "title": "Page[ReviewItem]"
       },
+      "Page_squid.core.review_queues.ReviewRecord_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewRecord"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prev": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next",
+          "prev",
+          "total"
+        ],
+        "title": "Page[ReviewRecord]"
+      },
       "Page_squid.core.submissions.application.reviews.PortfolioBuild_": {
         "properties": {
           "items": {
@@ -79179,6 +79644,16 @@
               }
             ]
           },
+          "history_path": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "submit_path": {
             "oneOf": [
               {
@@ -79192,6 +79667,7 @@
         },
         "type": "object",
         "required": [
+          "history_path",
           "key",
           "pending_path",
           "submit_path"
@@ -79799,6 +80275,22 @@
             },
             "type": "object"
           },
+          "status": {
+            "$ref": "#/components/schemas/RecalculationProposalStatus"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "applied_at": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "expires_at": {
             "type": "string"
           },
@@ -79816,10 +80308,12 @@
         "type": "object",
         "required": [
           "after",
+          "applied_at",
           "applied_revision",
           "before",
           "build",
           "build_id",
+          "created_at",
           "expected_revision",
           "expires_at",
           "id",
@@ -79828,7 +80322,8 @@
           "source_content",
           "source_link",
           "source_message_id",
-          "spec"
+          "spec",
+          "status"
         ],
         "title": "RecalculationProposalResponse"
       },
@@ -79836,6 +80331,7 @@
         "type": "string",
         "enum": [
           "id",
+          "decided",
           "oldest"
         ],
         "title": "RecalculationProposalSort",
@@ -82030,10 +82526,160 @@
         "title": "ReviewKind",
         "description": "A vote that reviews a build: its submission or an edit to it."
       },
+      "ReviewRecord": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "filed": {
+            "type": "boolean",
+            "default": false
+          },
+          "reviewer": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "participant": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "build_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "record_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "submission_id": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "batch": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "accepted": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "default": []
+          },
+          "declined": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "occurred_at",
+          "outcome"
+        ],
+        "title": "ReviewRecord"
+      },
       "ReviewSort": {
         "type": "string",
         "enum": [
           "id",
+          "decided",
           "newest",
           "oldest"
         ],
@@ -82192,6 +82838,17 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "closed_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "submitted_by": {
             "oneOf": [

@@ -882,6 +882,16 @@ export type ChoiceOptionResponse = {
 export type ChronologicalSort = 'id' | 'newest' | 'oldest';
 
 /**
+ * ClaimResolvedNotification
+ */
+export type ClaimResolvedNotification = {
+    kind: 'claim_resolved';
+    name: string;
+    approved: number;
+    total: number;
+};
+
+/**
  * ClaimSelection
  */
 export type ClaimSelection = {
@@ -1287,6 +1297,8 @@ export type CreditClaimApproval = {
 export type CreditClaimDetail = {
     id: number;
     name: string;
+    created_at: string;
+    resolved_at: string | null;
     status: ClaimStatus;
     credits: Array<ClaimSelection>;
     approved_credit_ids: Array<string>;
@@ -1850,6 +1862,7 @@ export type DraftEditorsResponse = {
 export type DraftListResponse = {
     limit: number;
     can_create: boolean;
+    total: number;
     drafts: Array<DraftSummaryResponse>;
 };
 
@@ -2682,7 +2695,7 @@ export type InboxNotificationDetail = {
     created_at: string;
     read_at: string | null;
     href: string | null;
-    payload: BuildOutcomeNotification | SearchMatchNotification | CreatorBuildNotification | DraftSharedNotification | StaffSubmissionNotification | RecordGainedNotification | RecordRetiredNotification | CaseNotification;
+    payload: BuildOutcomeNotification | SearchMatchNotification | CreatorBuildNotification | ClaimResolvedNotification | DraftSharedNotification | StaffSubmissionNotification | RecordGainedNotification | RecordRetiredNotification | CaseNotification;
 };
 
 /**
@@ -3567,6 +3580,16 @@ export type PageSquidCoreReviewQueuesReviewItem = {
 };
 
 /**
+ * Page[ReviewRecord]
+ */
+export type PageSquidCoreReviewQueuesReviewRecord = {
+    items: Array<ReviewRecord>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+};
+
+/**
  * Page[PortfolioBuild]
  */
 export type PageSquidCoreSubmissionsApplicationReviewsPortfolioBuild = {
@@ -4093,6 +4116,7 @@ export type PublishedRecordLookup = DoorPointQuery | DoorRecordQuery;
 export type QueueLinks = {
     key: string;
     pending_path: string | null;
+    history_path: string | null;
     submit_path: string | null;
 };
 
@@ -4252,6 +4276,9 @@ export type RecalculationProposalResponse = {
     after: {
         [key: string]: JsonValue;
     };
+    status: RecalculationProposalStatus;
+    created_at: string;
+    applied_at: string | null;
     expires_at: string;
     applied_revision: number | null;
 };
@@ -4261,7 +4288,7 @@ export type RecalculationProposalResponse = {
  *
  * Display order of a proposal listing. `ID` is the order for full traversal.
  */
-export type RecalculationProposalSort = 'id' | 'oldest';
+export type RecalculationProposalSort = 'id' | 'decided' | 'oldest';
 
 /**
  * RecalculationProposalStatus
@@ -4943,11 +4970,34 @@ export type ReviewItem = {
 export type ReviewKind = 'build' | 'build_edit';
 
 /**
+ * ReviewRecord
+ */
+export type ReviewRecord = {
+    id: number;
+    outcome: string;
+    occurred_at: string;
+    filed?: boolean;
+    reviewer?: string | null;
+    subject?: string | null;
+    participant?: string | null;
+    build_id?: number | null;
+    record_id?: number | null;
+    submission_id?: string | null;
+    revision?: number | null;
+    batch?: string | null;
+    note?: string | null;
+    kind?: string | null;
+    target?: string | null;
+    accepted?: Array<number>;
+    declined?: Array<number>;
+};
+
+/**
  * ReviewSort
  *
  * Review listing orders. Session IDs follow creation.
  */
-export type ReviewSort = 'id' | 'newest' | 'oldest';
+export type ReviewSort = 'id' | 'decided' | 'newest' | 'oldest';
 
 /**
  * ReviewVoteSummary
@@ -4972,6 +5022,7 @@ export type ReviewVoteSummary = {
     viewer?: VoteViewer | null;
     build: PublicBuildSummary | null;
     created_at: string;
+    closed_at?: string | null;
     submitted_by: HistoryActor | null;
 };
 
@@ -7535,10 +7586,37 @@ export type AccountExportResponses = {
 
 export type AccountExportResponse = AccountExportResponses[keyof AccountExportResponses];
 
+export type AccountCreditedNamesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/accounts/me/credited-names';
+};
+
+export type AccountCreditedNamesErrors = {
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type AccountCreditedNamesError = AccountCreditedNamesErrors[keyof AccountCreditedNamesErrors];
+
+export type AccountCreditedNamesResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<CreditedAlias>;
+};
+
+export type AccountCreditedNamesResponse = AccountCreditedNamesResponses[keyof AccountCreditedNamesResponses];
+
 export type AccountCreditClaimsData = {
     body?: never;
     path?: never;
     query?: {
+        history?: boolean;
+        claim_id?: number | null;
         /**
          * Number of items to skip. Excludes cursor.
          */
@@ -16453,6 +16531,56 @@ export type ReviewQueueItemsResponses = {
 
 export type ReviewQueueItemsResponse = ReviewQueueItemsResponses[keyof ReviewQueueItemsResponses];
 
+export type ReviewQueueHistoryData = {
+    body?: never;
+    path: {
+        queue_key: string;
+    };
+    query?: {
+        /**
+         * Number of items to skip. Excludes cursor.
+         */
+        offset?: number | null;
+        /**
+         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
+         */
+        cursor?: string | null;
+        /**
+         * Maximum number of items to return.
+         */
+        page_size?: number;
+        waiting?: boolean;
+        item?: number | null;
+    };
+    url: '/v1/review-queues/{queue_key}/history';
+};
+
+export type ReviewQueueHistoryErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type ReviewQueueHistoryError = ReviewQueueHistoryErrors[keyof ReviewQueueHistoryErrors];
+
+export type ReviewQueueHistoryResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: PageSquidCoreReviewQueuesReviewRecord;
+};
+
+export type ReviewQueueHistoryResponse = ReviewQueueHistoryResponses[keyof ReviewQueueHistoryResponses];
+
 export type ReviewQueueListData = {
     body?: never;
     path?: never;
@@ -18136,6 +18264,7 @@ export type SubmissionsListData = {
     path?: never;
     query?: {
         status?: Array<SubmissionStatus> | null;
+        history?: boolean | null;
         /**
          * Number of items to skip. Excludes cursor.
          */
@@ -18302,7 +18431,12 @@ export type SubmissionCorrectionInboxResponse = SubmissionCorrectionInboxRespons
 export type SubmissionDraftsListData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Number of items to skip. Excludes cursor.
+         */
+        offset?: number | null;
+    };
     url: '/v1/submissions/drafts';
 };
 
@@ -18315,6 +18449,10 @@ export type SubmissionDraftsListErrors = {
      * Forbidden
      */
     403: ProblemDetail;
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
     /**
      * Too Many Requests
      */
