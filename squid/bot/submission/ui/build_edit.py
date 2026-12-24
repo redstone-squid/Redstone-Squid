@@ -568,6 +568,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         self.confirming = False
 
     async def _discard(self, event: PressEvent) -> None:
+        self.saved = False
         self.workspace.discard(event.transaction)
 
     async def _set_comment(self, event: SubmitEvent) -> None:
@@ -614,6 +615,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         self.comment = ""
         self.confirming = False
         self.conflict = False
+        self.saved = False
         self._base_revision = current.revision
         if self._seed is not None:
             self._seed = current
