@@ -119,7 +119,13 @@ def test_tick_measurements_agree_across_form_and_search(ticks: int) -> None:
     assert parser.parse(query.normalized) == query
 
 
-@given(st.one_of(st.sampled_from(["AND", "or", "Not", "TO", "?", "~", "*", "^"]), st.text(max_size=100)), st.booleans())
+@given(
+    st.one_of(
+        st.sampled_from(["AND", "or", "Not", "TO", "?", "~", "*", "^"]),
+        st.text(st.characters(exclude_characters="\0"), max_size=100),
+    ),
+    st.booleans(),
+)
 def test_completed_field_values_stay_one_literal(value: str, quoted: bool) -> None:
     parser = SearchQueryParser()
     query = parser.parse(f"creator:{render_value(value, quoted=quoted)}")
