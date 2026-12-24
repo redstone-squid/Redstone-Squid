@@ -20,8 +20,8 @@ squid profile use production
 ```
 
 Plain HTTP is accepted only for literal IPv4 or IPv6 loopback addresses. Profile configuration is
-non-secret; device credentials and encrypted recovery state use separate stores. Removing a
-profile purges those local stores before deleting its configuration.
+non-secret; device credentials and encrypted recovery state use separate stores, which profiles for
+the same origin share. Removing the last profile for an origin purges those stores first.
 
 Device signing keys and draft-cache keys use Windows Credential Manager, macOS Keychain, or the
 Linux Secret Service. If native storage is unavailable, callers must explicitly permit the

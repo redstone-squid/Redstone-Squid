@@ -2478,12 +2478,21 @@ fn run_profile(
                 )?;
                 return Ok(());
             }
+            // Profiles for the same origin share its credentials and state.
+            let origin_shared = current
+                .profiles
+                .iter()
+                .any(|(other, profile)| other != name.as_str() && profile.origin == origin);
             // Purge origin-scoped state before dropping the profile reference. If cleanup fails,
             // the profile remains available for retry; earlier purge steps are not rolled back.
-            let encrypted_state = EncryptedStateStore::new(store.paths(), &origin);
-            encrypted_state.purge().map_err(encrypted_state_failure)?;
-            let credentials = CredentialVault::system(store.paths(), &origin);
-            let purged_backend = credentials.purge().map_err(credential_failure)?;
+            let purged_backend = if origin_shared {
+                None
+            } else {
+                let encrypted_state = EncryptedStateStore::new(store.paths(), &origin);
+                encrypted_state.purge().map_err(encrypted_state_failure)?;
+                let credentials = CredentialVault::system(store.paths(), &origin);
+                Some(credentials.purge().map_err(credential_failure)?)
+            };
             let config = store
                 .remove(&name)
                 .map_err(|error| profile_failure(error, Some(name.as_str())))?;
@@ -2496,7 +2505,7 @@ fn run_profile(
                     name: String::from(name.as_str()),
                     active_profile: config.active_profile,
                     removed: true,
-                    purged_credential_backend: Some(credential_backend_name(purged_backend)),
+                    purged_credential_backend: purged_backend.map(credential_backend_name),
                 },
                 output,
             )?;
