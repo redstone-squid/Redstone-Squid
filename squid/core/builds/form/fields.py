@@ -845,12 +845,13 @@ class FormManifest:
     ) -> dict[str, JSONValue]:
         """Apply defaults, then keep only answers to fields visible for these answers and origin.
 
-        A hidden field's stale answer, such as a license kept after the schematic was made
-        private, or a source version a client was never asked for, must not reach the build.
+        A null answer counts as no answer. A hidden field's stale answer, such as a license kept
+        after the schematic was made private, or a source version a client was never asked for,
+        must not reach the build.
         """
         normalized = self.apply_defaults(category, answers, origin=origin)
         visible = {item.id for item in self.fields_for(category) if item.is_visible(normalized, origin)}
-        return {field_id: value for field_id, value in normalized.items() if field_id in visible}
+        return {field_id: value for field_id, value in normalized.items() if field_id in visible and value is not None}
 
 
 def _sections_for(
