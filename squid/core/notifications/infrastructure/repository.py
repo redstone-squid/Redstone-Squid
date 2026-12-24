@@ -171,28 +171,35 @@ class _RecordGain:
     door_size: str | None = None
     title_parts: list[StoredTitleTerm] | None = None
     frontier_gains: tuple[FrontierGain, ...] = ()
-    version_id: int | None = None
+    version: Version | None = None
     """The scope a link to the title opens: None for all-time, otherwise the newest changed release."""
     version_keys: frozenset[str] = frozenset({"all_time"})
     """Every scope key the change covers, for matching subscriptions."""
     edition: Edition = field(kw_only=True)
 
-    def at(self, releases: tuple[int, ...] | None, aliases: Mapping[int, set[str]]) -> _RecordGain:
-        """This title as changed at `releases`, or at all-time when None."""
+    def at(
+        self, releases: tuple[int, ...] | None, versions: Mapping[int, Version], aliases: Mapping[int, set[str]]
+    ) -> _RecordGain:
+        """This title as changed at `releases`, or at all-time when None or none of them exists any more."""
         if releases is None:
-            return replace(self, version_id=None, version_keys=frozenset({"all_time"}))
+            return replace(self, version=None, version_keys=frozenset({"all_time"}))
         keys = {key for id_ in releases for key in (str(id_), *aliases.get(id_, ()))}
-        return replace(self, version_id=max(releases), version_keys=frozenset(keys))
+        known = [versions[id_] for id_ in releases if id_ in versions]
+        newest = max(known, key=lambda version: version.sort_order, default=None)
+        return replace(self, version=newest, version_keys=frozenset(keys))
 
     def merge(self, other: _RecordGain | None) -> _RecordGain:
         """Combine two changes of the same title, linking all-time when either covers it."""
         if other is None:
             return self
-        all_time = "all_time" in self.version_keys | other.version_keys
+        version_keys = self.version_keys | other.version_keys
+        known = [version for version in (self.version, other.version) if version is not None]
         return replace(
             self,
-            version_id=None if all_time else max(self.version_id or 0, other.version_id or 0),
-            version_keys=self.version_keys | other.version_keys,
+            version=None
+            if "all_time" in version_keys
+            else max(known, key=lambda version: version.sort_order, default=None),
+            version_keys=version_keys,
             frontier_gains=tuple(dict.fromkeys((*other.frontier_gains, *self.frontier_gains))),
         )
 
@@ -950,7 +957,11 @@ class PostgresNotificationRepository:
             return
         changes = _record_changes(event.payload)
         records, categories = await self._record_facts(session, {change.title_id for change in changes})
-        aliases = await _release_aliases(session, {id_ for change in changes for id_ in change.releases or ()})
+        release_ids = {id_ for change in changes for id_ in change.releases or ()}
+        versions = {
+            version.id: version for version in await session.scalars(select(Version).where(Version.id.in_(release_ids)))
+        }
+        aliases = await _release_aliases(session, release_ids)
         gains: dict[int, dict[int, _RecordGain]] = defaultdict(dict)
         gained_scopes: dict[int, list[tuple[int, str, CategoryIdentity, int | None]]] = defaultdict(list)
         retired: dict[int, tuple[_RecordGain, tuple[int, ...]]] = {}
@@ -958,7 +969,7 @@ class PostgresNotificationRepository:
             facts = records.get(change.title_id)
             if facts is None:
                 continue
-            scoped = facts.at(change.releases, aliases)
+            scoped = facts.at(change.releases, versions, aliases)
             if change.kind == "retired":
                 before, previous = retired.get(change.title_id, (None, ()))
                 retired[change.title_id] = (
@@ -1430,7 +1441,7 @@ def _record_entry(record: _RecordGain) -> dict[str, object]:
         "title_parts": record.title_parts,
         "base_title": record.criterion,
         "build_kind": record.build_kind,
-        "version_id": record.version_id,
+        "version_id": None if record.version is None else record.version.id,
         "edition": record.edition,
         **({"frontier_gains": [asdict(gain) for gain in record.frontier_gains]} if record.frontier_gains else {}),
     }
