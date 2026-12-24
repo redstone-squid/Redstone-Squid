@@ -240,7 +240,8 @@ class OfferScope[RenderTargetT]:
     ) -> Offers[RenderTargetT]:
         """Offer `full` plus each shorter cut of its text that fits the capacity.
 
-        `permission` defaults to the enclosing `keep`; None offers only the full text.
+        `permission` defaults to the enclosing `keep`. None offers only the full text, as does a
+        request that must preserve content.
         """
         occurrence, context = self.occurrence, self.context
         if full.fragments is None and payload.role in ("paragraph", "code"):
@@ -249,7 +250,7 @@ class OfferScope[RenderTargetT]:
             permission = self.keep
         text_capacity = self.text_capacity
         heading_limit = self.policy.heading_limit
-        if permission is None or text_capacity is None:
+        if permission is None or text_capacity is None or context.preserve_content:
             return (full,)
         if feature := _unsupported(payload.nodes):
             return OfferDiscovery((full,), DiscoveryCompletion.UNSUPPORTED, f"shortening inline {feature}")

@@ -315,7 +315,7 @@ class _Planner[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         try:
             with work.allowance(phase) if phase is not None else nullcontext():
                 return _plan_once(document, request, self.rules, options, work=work)
-        except CompositionInfeasibleError as error:
+        except (CompositionInfeasibleError, CompositionUnsupportedError) as error:
             if scope is CertificateScope.VIEW or error.diagnostics.unavoidable_overflow:
                 raise
         request = replace(request, certificate_scope=CertificateScope.VIEW, inspect_layout=True)
@@ -323,7 +323,7 @@ class _Planner[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
             try:
                 with work.allowance(phase) if phase is not None else nullcontext():
                     return _plan_once(document, request, self.rules, options, work=work, delivered_cuts=cuts)
-            except CompositionInfeasibleError:
+            except CompositionInfeasibleError, CompositionUnsupportedError:
                 # What follows the last page does not fit. Later content still might.
                 pass
         with work.allowance(phase) if phase is not None else nullcontext():
