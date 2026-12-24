@@ -1843,13 +1843,9 @@ builds-errors-build-not-found = Build not found.
 
 builds-errors-build-revision-mismatch = Build revision mismatch
 
-builds-errors-restriction-not-found = Restriction not found.
-
 builds-errors-wait-for-the-other-edit-to-finish = Wait for the other edit to finish and try again.
 
 builds-not-dataclass = { $class_name } is not a dataclass
-
-builds-restriction-does-not-exist = Restriction “{ $name }” does not exist.
 
 builds-revision-conflict = The build changed after it was read.
 

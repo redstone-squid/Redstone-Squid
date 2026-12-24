@@ -100,7 +100,6 @@ const errorMessages = {
   RATE_LIMITED: m.errorRateLimited,
   RECENT_SIGN_IN_REQUIRED: null,
   RECORD_NOT_FOUND: m.errorGone,
-  RESTRICTION_NOT_FOUND: m.errorGone,
   REVISION_CONFLICT: m.errorConflict,
   REVISION_REQUIRED: m.errorConflict,
   SCHEMATIC_INVALID: null,

@@ -6,7 +6,6 @@ from typing import Protocol
 
 from squid.core.builds.domain import RestrictionTypeLiteral
 from squid.core.cache import TtlCache
-from squid.core.edits.domain import Revision
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 
@@ -25,19 +24,15 @@ class RestrictionReader(Protocol):
 class RestrictionRepository(RestrictionReader, Protocol):
     """Restriction metadata and alias writes in the caller's transaction."""
 
-    async def alias_revision(self, restriction: str) -> Revision: ...
-
     async def lock_alias(self, alias: str) -> None: ...
 
     async def has_alias(self, tag_id: int, alias: str) -> bool: ...
-
-    async def add_alias(self, restriction: str, alias: str) -> None: ...
 
     async def replace_alias(self, restriction: str, alias: str, expected: bool, replacement: bool) -> bool: ...
 
 
 class RestrictionService:
-    """Application operations for restriction names and aliases.
+    """Read the approved restriction names.
 
     `definitions` caches the approved restrictions for the process; it never expires on its own.
     """
@@ -50,17 +45,6 @@ class RestrictionService:
     ) -> None:
         self._uow_factory = uow_factory
         self._definitions = definitions
-
-    async def add_alias(self, restriction: str, alias: str) -> None:
-        """Save an alias and invalidate this process's cached restriction list."""
-        async with self._uow_factory() as uow:
-            await uow.restrictions.add_alias(restriction, alias)
-            await uow.commit()
-        self._definitions.invalidate()
-
-    async def alias_revision(self, restriction: str) -> Revision:
-        async with self._uow_factory() as uow:
-            return await uow.restrictions.alias_revision(restriction)
 
     async def fetch_all_restrictions(self) -> Sequence[RestrictionDefinition]:
         """Return cached approved restriction names and their classifications."""

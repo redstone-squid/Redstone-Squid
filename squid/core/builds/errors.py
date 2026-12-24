@@ -3,7 +3,6 @@
 from squid.core.errors import ConflictError, ErrorCode, NotFoundError, StaleRevisionError, ValidationError
 from squid.core.i18n import tr
 from squid.core.validation import RuleIssue, ValidationIssue
-from squid_i18n import md_tr
 
 
 class InvalidBuildError(ValidationError):
@@ -74,22 +73,6 @@ class BuildRevisionMismatchError(StaleRevisionError):
 
     def __init__(self, build_id: int, *, expected: int | None, current: int | None = None) -> None:
         super().__init__(expected, current, public_context={"build_id": build_id})
-
-
-class RestrictionNotFoundError(NotFoundError):
-    """A restriction name or alias could not be found."""
-
-    default_message = tr(t"builds-errors-restriction-not-found = Restriction not found.")
-    default_code = ErrorCode.RESTRICTION_NOT_FOUND
-    default_resource = "restriction"
-
-    def __init__(self, name: str) -> None:
-        super().__init__(
-            md_tr(t"builds-restriction-does-not-exist = Restriction “{name}” does not exist."),
-            context={"name": name},
-            public_context={"name": name},
-        )
-        self.name = name
 
 
 class AliasAlreadyAddedError(ConflictError):

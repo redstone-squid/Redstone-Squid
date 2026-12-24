@@ -4,14 +4,12 @@ from collections.abc import Callable
 from typing import cast
 
 from sqlalchemy import func, or_, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.builds.application import RestrictionDefinition
 from squid.core.builds.domain import RestrictionTypeLiteral
 from squid.core.builds.domain.tags import normalize_tag_name
-from squid.core.builds.errors import AliasAlreadyAddedError, AliasInUseError, RestrictionNotFoundError
-from squid.core.edits.domain import EditTarget, Revision
+from squid.core.builds.errors import AliasAlreadyAddedError, AliasInUseError
 from squid.core.tags.models import TagAlias, TagDefinition
 
 
@@ -42,15 +40,6 @@ class PostgresRestrictionRepository:
             for row in rows
         ]
 
-    async def alias_revision(self, restriction: str) -> Revision:
-        session = self._active_session()
-        tag_id = await get_restriction_id(session, restriction)
-        if tag_id is None:
-            raise RestrictionNotFoundError(restriction)
-        revision = await session.scalar(select(TagDefinition.revision).where(TagDefinition.id == tag_id))
-        assert revision is not None
-        return Revision(EditTarget("tag", str(tag_id)), revision)
-
     async def lock_alias(self, alias: str) -> None:
         await self._active_session().execute(
             select(
@@ -67,30 +56,6 @@ class PostgresRestrictionRepository:
             )
             is not None
         )
-
-    async def add_alias(self, restriction: str, alias: str) -> None:
-        """Add a normalized alias in a savepoint; the caller commits the transaction."""
-        normalized_alias = normalize_tag_name(alias)
-        session = self._active_session()
-        await self.lock_alias(alias)
-        restriction_id = await get_restriction_id(session, restriction)
-        alias_restriction_id = await get_restriction_id(session, alias)
-        if restriction_id is None:
-            raise RestrictionNotFoundError(restriction)
-        if alias_restriction_id == restriction_id:
-            raise AliasAlreadyAddedError(alias, restriction_id)
-        if alias_restriction_id is not None:
-            raise AliasInUseError(alias, alias_restriction_id)
-
-        definition = await session.get(TagDefinition, restriction_id, with_for_update=True)
-        assert definition is not None
-        try:
-            async with session.begin_nested():
-                session.add(TagAlias(definition=definition, alias=alias.strip(), normalized_alias=normalized_alias))
-                definition.revision += 1
-                await session.flush()
-        except IntegrityError as error:
-            raise AliasAlreadyAddedError(alias, restriction_id) from error
 
     async def replace_alias(self, restriction: str, alias: str, expected: bool, replacement: bool) -> bool:
         session = self._active_session()
@@ -110,7 +75,14 @@ class PostgresRestrictionRepository:
         if (row is not None) != expected:
             return False
         if replacement and row is None:
-            await self.add_alias(restriction, alias)
+            holder_id = await get_restriction_id(session, alias)
+            if holder_id == restriction_id:
+                raise AliasAlreadyAddedError(alias, restriction_id)
+            if holder_id is not None:
+                raise AliasInUseError(alias, holder_id)
+            session.add(TagAlias(definition=definition, alias=alias.strip(), normalized_alias=normalized))
+            definition.revision += 1
+            await session.flush()
         elif not replacement and row is not None:
             await session.delete(row)
             definition.revision += 1

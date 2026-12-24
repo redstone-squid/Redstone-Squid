@@ -1,6 +1,5 @@
 """Tag library edits: alias, proposal, and moderation history against current authority."""
 
-import math
 from functools import partial
 
 import pytest
@@ -9,9 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
-from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.history import HistoryActor
-from squid.core.cache import TtlCache
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError, ConflictError, InvalidStateError
@@ -34,7 +31,7 @@ from squid.core.tags.models import TagAlias, TagDefinition
 from tests.support.database import TEST_WORKER, acting_as, edit_executor
 
 
-async def test_alias_history_fences_legacy_writers_and_current_permissions(
+async def test_alias_history_fences_later_edits_and_current_permissions(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
@@ -53,11 +50,10 @@ async def test_alias_history_fences_legacy_writers_and_current_permissions(
         session.add(definition)
     permissions = PermissionService(uow_factory=factory)
     executor = edit_executor(factory, {ALIAS_EDIT: TagAliasEdit(permissions)})
-    restrictions = RestrictionService(uow_factory=factory, definitions=TtlCache(ttl_seconds=math.inf))
     actor = UserActor(discord_user_id=1, is_bot_owner=True)
     command = EditCommand(
         ALIAS_EDIT,
-        (await restrictions.alias_revision("Restriction"),),
+        (Revision(tag_target(definition.id), definition.revision),),
         AliasValues(alias="Alternate").edit_values(),
     )
     saved = await executor(actor=actor).execute(command)
@@ -71,7 +67,9 @@ async def test_alias_history_fences_legacy_writers_and_current_permissions(
         assert not await uow.restrictions.has_alias(definition.id, "Alternate")
     redone = await executor(actor=actor).execute(saved.receipt.redo(undone.outcome.revisions))
     assert redone.receipt is not None
-    await restrictions.add_alias("Restriction", "Other alias")
+    await executor(actor=actor).execute(
+        EditCommand(ALIAS_EDIT, redone.outcome.revisions, AliasValues(alias="Other alias").edit_values())
+    )
     tags = TagService(uow_factory=factory)
     context = ActingContext.direct(AnonymousActor())
     detail = await tags.public_definition(definition.id)

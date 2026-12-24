@@ -71705,7 +71705,6 @@
           "RATE_LIMITED",
           "RECENT_SIGN_IN_REQUIRED",
           "RECORD_NOT_FOUND",
-          "RESTRICTION_NOT_FOUND",
           "REVISION_CONFLICT",
           "REVISION_REQUIRED",
           "SCHEMATIC_INVALID",
