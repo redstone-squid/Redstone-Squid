@@ -37,27 +37,21 @@ class PostgresRecordSettings:
     async def active_rules_revision_id(self) -> int:
         """Return the active rules revision, activating it and queuing full recomputes when needed."""
         session = self._active_session()
+        current = select(RulesRevision).where(
+            RulesRevision.rules_source_digest == RULES_SOURCE_DIGEST,
+            RulesRevision.ranking_version == RANKING_VERSION,
+            RulesRevision.title_format_version == TITLE_FORMAT_VERSION,
+        )
+        # Publications hold this lock until they commit, so take it only to activate. Whoever
+        # publishes under the returned revision checks again that it is active.
+        rules_revision = await session.scalar(current)
+        if rules_revision is not None and rules_revision.activated_at is not None:
+            return rules_revision.id
         await session.execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended("record-rules-revision-activation", 0)))
         )
-        active_id = (
-            await session.execute(
-                select(RulesRevision.id)
-                .where(RulesRevision.activated_at.is_not(None))
-                .order_by(RulesRevision.activated_at.desc(), RulesRevision.id.desc())
-                .limit(1)
-            )
-        ).scalar_one_or_none()
-        rules_revision = (
-            await session.execute(
-                select(RulesRevision).where(
-                    RulesRevision.rules_source_digest == RULES_SOURCE_DIGEST,
-                    RulesRevision.ranking_version == RANKING_VERSION,
-                    RulesRevision.title_format_version == TITLE_FORMAT_VERSION,
-                )
-            )
-        ).scalar_one_or_none()
-        if rules_revision is not None and rules_revision.id == active_id:
+        rules_revision = await session.scalar(current.execution_options(populate_existing=True))
+        if rules_revision is not None and rules_revision.activated_at is not None:
             return rules_revision.id
 
         now = Instant.now()
