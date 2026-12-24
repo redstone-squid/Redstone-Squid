@@ -194,10 +194,12 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                 # Only a full expansion passes through every error boundary above the failure.
                 spliced = None
             if spliced is None:
-                # The splice found nothing reusable, so the partial state it left behind is
-                # discarded rather than carried into the full expansion below.
+                # Keep the attempt's renders but discard its partial state. Their ancestors'
+                # cached subtrees still describe the old content, so if this expansion is
+                # interrupted too, the next one must not splice into them.
                 incremental.dirty.difference_update(attempted_splices)
                 incremental.forced.difference_update(attempted_splices)
+                incremental.subtree_cache.pop("$", None)
                 self._reset()
                 nodes = tuple(self.expand(self.root, "$", self.context))
             else:
