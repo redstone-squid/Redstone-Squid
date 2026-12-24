@@ -1,7 +1,7 @@
 """Build and validate a Slack modal's portable form fields without another planner."""
 
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, time
 from string.templatelib import Template
 from typing import Any
@@ -76,6 +76,8 @@ class SlackFormRenderer:
             message = f"{path}: adapted form field has no label"
             raise LayoutInvariantError(message)
         label = self.plain(field.label)
+        if isinstance(field, forms.DateTimeField | forms.ZonedDateTimeField):
+            label = replace(label, content=f"{label.content} ({field.timezone})")
         hint = None if field.description is None else self.plain(field.description)
         prefill = spec.prefill_for(field)
         element = self._form_element(field, prefill, path)
