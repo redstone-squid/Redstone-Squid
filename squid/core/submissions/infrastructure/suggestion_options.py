@@ -10,6 +10,7 @@ from functools import partial
 from typing import override
 
 from anyio import fail_after
+from dns.exception import DNSException
 from mcstatus import JavaServer
 
 from squid.config import CompatibilityServerPreset
@@ -101,6 +102,6 @@ class SuggestionFormOptionCatalog(FormOptionCatalog):
             if re.fullmatch(r"(?:Java )?(?:Beta )?\d{1,5}\.\d{1,5}(?:\.\d{1,5})?(?:_\d+)?", name) is None:
                 return None
             release = MinecraftVersion.parse(name)
-        except OSError, EOFError, ValueError:
+        except OSError, EOFError, TypeError, ValueError, DNSException:
             return None
         return str(release) if release.edition == "Java" else None
