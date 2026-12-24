@@ -27,7 +27,14 @@
     onRetry?: () => void;
     class?: string;
   };
-  let { state: saveState, labels, savedAt, onRetry, class: className }: Props = $props();
+  let {
+    state: saveState,
+    labels,
+    compact = false,
+    savedAt,
+    onRetry,
+    class: className,
+  }: Props = $props();
 
   const looks = {
     idle: { icon: undefined, class: "text-fg-muted" },

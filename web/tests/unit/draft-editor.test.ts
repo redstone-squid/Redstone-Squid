@@ -360,7 +360,7 @@ describe("DraftEditor", () => {
       },
     });
     const user = userEvent.setup();
-    await user.click(screen.getByRole("checkbox", { name: "Remove Demonstration" }));
+    await user.click(screen.getByRole("button", { name: "Remove Demonstration" }));
     const changes = screen.getByRole("table", { name: /Changes to/ });
     expect(within(changes).getByText("Demonstration")).toBeVisible();
     expect(within(changes).getByText("copper-bolt.schem")).toBeVisible();
@@ -656,7 +656,6 @@ describe("draft fields", () => {
       control: "links",
       value_kind: "link_list",
     });
-    await userEvent.click(screen.getByRole("button", { name: "Add a link" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Address" }), "https://youtu.be/abc");
     expect(onedit).toHaveBeenLastCalledWith(
       [{ url: "https://youtu.be/abc", kind: "video" }],
@@ -958,6 +957,7 @@ describe("DraftAttachments states", () => {
     max_image_bytes: 10,
     max_video_bytes: 10,
     max_source_bytes: 10,
+    max_schematic_bytes: 10,
     max_images: 2,
     max_videos: 1,
     max_output_bytes: 10,

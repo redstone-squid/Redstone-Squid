@@ -1,5 +1,6 @@
 ---
 import { submissionDraftBuildPreview } from "@/generated/sdk.gen";
+import { draftPreviewRoute } from "@/navigation/builds";
 import { load } from "@/server/api";
 import { requireSession } from "@/server/session";
 import BuildPreview from "@/pages/drafts/_BuildPreview.astro";
@@ -7,11 +8,14 @@ import BuildPreview from "@/pages/drafts/_BuildPreview.astro";
 // The draft editor swaps this region in when Preview opens.
 export const partial = true;
 
+const id = Astro.params.id ?? "";
+const { removed_media } = draftPreviewRoute({ id }).read(Astro.url);
 const build = await load(
   submissionDraftBuildPreview({
     client: Astro.locals.api,
     headers: { Cookie: requireSession(Astro) },
-    path: { draft_id: Astro.params.id ?? "" },
+    path: { draft_id: id },
+    query: { removed_media: [...removed_media] },
   }),
 );
 ---

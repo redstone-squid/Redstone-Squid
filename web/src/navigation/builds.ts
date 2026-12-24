@@ -1,4 +1,4 @@
-import { integer, oneOf, text } from "./query";
+import { integer, oneOf, repeated, text } from "./query";
 import { defineDynamicRoute, defineRoute } from "./route";
 
 export const buildRoute = defineDynamicRoute("/builds/:id", {
@@ -11,7 +11,9 @@ export const buildReportRoute = defineDynamicRoute("/builds/:id/report");
 export const buildCategoryRoute = defineDynamicRoute("/builds/:id/category");
 export const draftRoute = defineDynamicRoute("/drafts/:id");
 export const draftRecordsRoute = defineDynamicRoute("/drafts/:id/records");
-export const draftPreviewRoute = defineDynamicRoute("/drafts/:id/preview");
+export const draftPreviewRoute = defineDynamicRoute("/drafts/:id/preview", {
+  removed_media: repeated,
+});
 export const submissionRoute = defineDynamicRoute("/submissions/:id", {
   review_session_id: text,
 });

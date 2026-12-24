@@ -13,8 +13,9 @@
    * `onFiles` receives the files that match `accept` and `maxBytes`, then the rest, so the
    * feature can explain why a file was skipped. Without `multiple`, a drop keeps one file.
    */
-  type Props = Omit<FieldMessages, "width" | "labelVisibility"> & {
+  type Props = Omit<FieldMessages, "width"> & {
     name?: string;
+    compact?: boolean;
     accept?: string;
     multiple?: boolean;
     maxBytes?: number;
@@ -25,6 +26,7 @@
   };
   let {
     name,
+    compact = false,
     accept,
     multiple = false,
     maxBytes,
@@ -54,6 +56,7 @@
       "relative grid min-w-0 justify-items-center gap-2 rounded-md border-2 border-dashed px-4 py-6 text-center",
       "transition-[border-color,background-color] duration-fast ease-standard",
       "has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-focus",
+      compact && "gap-1 px-2 py-4",
       disabled
         ? "cursor-not-allowed border-line bg-surface-muted text-fg-muted"
         : dragging
@@ -81,7 +84,8 @@
     }}
   >
     <Upload class="size-6 text-fg-muted" aria-hidden="true" />
-    <span class="text-sm text-fg-muted">{labels.drop}</span>
+    {#if !compact}<span class="text-sm text-fg-muted pointer-coarse:hidden">{labels.drop}</span
+      >{/if}
     <span
       class={cn(
         "inline-flex min-h-control-sm items-center rounded-sm border px-3 text-sm font-medium",

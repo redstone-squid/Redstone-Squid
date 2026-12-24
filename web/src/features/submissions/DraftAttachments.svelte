@@ -56,6 +56,8 @@
     baseUrl: string;
     draftId: string;
     save?: () => Promise<void>;
+    published?: MediaItem[];
+    onpublished?: (id: string) => void;
     editable?: boolean;
     schematics: DraftSchematicResponse[];
     media: DraftMediaListResponse;
@@ -68,6 +70,8 @@
     baseUrl,
     draftId,
     save,
+    published = [],
+    onpublished,
     editable = true,
     schematics: initialSchematics,
     media: initialMedia,
@@ -123,6 +127,14 @@
               error: item.error,
               removable: item.status === "failed",
               thumb: localThumb(id),
+              preview: schematic
+                ? undefined
+                : {
+                    kind: item.file.type.startsWith("video/")
+                      ? ("video" as const)
+                      : ("image" as const),
+                    src: previews.get(id),
+                  },
             },
           ]
         : [],
@@ -149,10 +161,12 @@
       })),
     ...pendingFor(true),
   ]);
+  const source = (url: string) => (baseUrl === "" ? url : new URL(url, baseUrl).href);
   const mediaItems = $derived<MediaItem[]>([
     ...media.media
       .filter((item) => item.status !== "discarded")
       .map((item, index) => {
+        const output = item.artifacts.find((a) => a.role === "output");
         const preview =
           item.artifacts.find((a) => a.role === "video_thumbnail") ??
           item.artifacts.find((a) => a.role === "output" && a.content_type.startsWith("image/"));
@@ -164,9 +178,11 @@
               ? m.draftVideoName({ n: index + 1 })
               : m.draftImageName({ n: index + 1 })),
           status: live(MEDIA_STATUS[item.status], item.id),
+          preview: { kind: item.kind, src: output ? source(output.url) : previews.get(item.id) },
+          retryable: local.has(item.id),
           thumb: preview
             ? {
-                src: baseUrl === "" ? preview.url : new URL(preview.url, baseUrl).href,
+                src: source(preview.url),
                 width: preview.width,
                 height: preview.height,
               }
@@ -323,29 +339,31 @@
   function choose(files: File[], rejected: File[]): void {
     const tooLarge = files.filter(
       (file) =>
-        !isSchematic(file) &&
         file.size >
-          (file.type.startsWith("video/")
+        (isSchematic(file)
+          ? media.limits.max_schematic_bytes
+          : file.type.startsWith("video/")
             ? media.limits.max_video_bytes
             : media.limits.max_image_bytes),
     );
     error =
       rejected.length + tooLarge.length > 0
         ? [...rejected, ...tooLarge].some(isSchematic)
-          ? m.draftSchematicRejected()
+          ? m.draftSchematicLimit({ size: megabytes(media.limits.max_schematic_bytes) })
           : m.draftMediaRejected()
         : "";
     for (const file of files) {
       if (tooLarge.includes(file)) continue;
       const id = crypto.randomUUID();
       const schematic = isSchematic(file);
-      if (file.type.startsWith("image/")) previews.set(id, URL.createObjectURL(file));
+      if (!schematic && URL.createObjectURL) previews.set(id, URL.createObjectURL(file));
       local.set(id, { file, schematic, status: "queued" });
       void upload(id);
     }
   }
 
   function remove(id: string): void {
+    if (published.some((item) => item.id === id)) return onpublished?.(id);
     if (local.has(id) && !listed(id)) {
       local.delete(id);
       return;
@@ -383,6 +401,7 @@
   }
 
   function undo(id: string): void {
+    if (published.some((item) => item.id === id)) return onpublished?.(id);
     clearTimeout(removing.get(id));
     removing.delete(id);
   }
@@ -429,16 +448,11 @@
   {#if error}<Notice tone="danger" role="alert">{error}</Notice>{/if}
   <MediaUploader
     label={m.draftFiles()}
-    limitsLabel={m.draftMediaLimits({
-      images: media.limits.max_images,
-      videos: media.limits.max_videos,
-      imageMegabytes: megabytes(media.limits.max_image_bytes),
-      videoMegabytes: megabytes(media.limits.max_video_bytes),
-      totalMegabytes: megabytes(media.limits.max_source_bytes),
-    })}
-    accept={`${SCHEMATIC_TYPES},image/*,video/*`}
+    gallery={{ close: m.draftClose() }}
+    hint={schematicItems.length === 0 ? m.draftPrefill() : undefined}
+    accept={`${SCHEMATIC_TYPES},image/png,image/apng,image/jpeg,image/gif,image/webp,video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-msvideo,video/mpeg`}
     disabled={!editable}
-    items={[...schematicItems, ...mediaItems]}
+    items={[...published, ...schematicItems, ...mediaItems]}
     {labels}
     onFiles={choose}
     onRetry={(id) => void upload(id)}

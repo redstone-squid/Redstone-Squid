@@ -3,6 +3,7 @@
   import Trash from "@lucide/svelte/icons/trash-2";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import Info from "@lucide/svelte/icons/info";
   import Popover from "@/ui/overlays/Popover.svelte";
   import DraftSharing from "./DraftSharing.svelte";
   import Eye from "@lucide/svelte/icons/eye";
@@ -491,7 +492,22 @@
         : [
             {
               id: item.upload_id,
-              url: item.url,
+              preview: {
+                kind: item.kind === "video" ? ("video" as const) : ("image" as const),
+                src: baseUrl ? new URL(item.url, baseUrl).href : item.url,
+              },
+              thumb:
+                item.thumbnail_url || item.kind === "image"
+                  ? {
+                      src: baseUrl
+                        ? new URL(item.thumbnail_url ?? item.url, baseUrl).href
+                        : (item.thumbnail_url ?? item.url),
+                    }
+                  : undefined,
+              status: removedMedia.includes(item.upload_id)
+                ? ("removed" as const)
+                : ("ready" as const),
+              removable: owner,
               name:
                 item.alt ??
                 (item.kind === "video"
@@ -501,6 +517,16 @@
           ],
     ),
   );
+  const megabytes = (bytes: number) => Math.floor(bytes / (1024 * 1024));
+  function togglePublished(id: string) {
+    removedMedia = removedMedia.includes(id)
+      ? removedMedia.filter((item) => item !== id)
+      : [...removedMedia, id];
+    if (!saved)
+      void sync.save().catch((error) => {
+        failure = errorMessage(ApiError.from(error));
+      });
+  }
   const planned = $derived(
     (edit?.schematics ?? []).flatMap((item) => {
       const plan = plans[item.id] ?? KEEP;
@@ -845,6 +871,7 @@
             {saved}
             shown={wide || view === "preview"}
             revision={snapshot.status === "saved" ? sync.revision : null}
+            removed={removedMedia}
             files={fileChanges}>{@render preview?.()}</DraftPreview
           >
         </Layout>
@@ -852,21 +879,34 @@
       <Layout pattern="stack" gap="xl">
         {#if files}
           <Section id={FILES_ANCHOR} title={m.draftFilesTitle()} surface>
-            {#each publishedMedia as item (item.id)}
-              <Layout pattern="cluster" gap="sm">
-                <CheckField
-                  disabled={readonly || !owner}
-                  label={m.draftFileRemove({ name: item.name })}
-                  checked={removedMedia.includes(item.id)}
-                  onchange={() => {
-                    removedMedia = !removedMedia.includes(item.id)
-                      ? [...removedMedia, item.id]
-                      : removedMedia.filter((id) => id !== item.id);
-                  }}
-                />
-                <Link href={item.url}>{item.name}</Link>
-              </Layout>
-            {/each}
+            {#snippet actions()}
+              {@const limits = files!.media.limits}
+              <Popover
+                align="end"
+                trigger={{
+                  icon: Info,
+                  iconOnly: true,
+                  variant: "quiet",
+                  size: "sm",
+                  label: m.draftFormats(),
+                }}
+              >
+                <span class="grid gap-2">
+                  <span
+                    >{m.draftSchematicLimit({ size: megabytes(limits.max_schematic_bytes) })}</span
+                  >
+                  <span
+                    >{m.draftMediaLimits({
+                      images: limits.max_images,
+                      videos: limits.max_videos,
+                      imageMegabytes: megabytes(limits.max_image_bytes),
+                      videoMegabytes: megabytes(limits.max_video_bytes),
+                      totalMegabytes: megabytes(limits.max_source_bytes),
+                    })}</span
+                  >
+                </span>
+              </Popover>
+            {/snippet}
             {#each edit?.schematics ?? [] as item (item.id)}
               <SchematicSharingField
                 schematic={item}
@@ -897,6 +937,8 @@
             {/if}
             <DraftAttachments
               bind:this={attachments}
+              published={publishedMedia}
+              onpublished={togglePublished}
               {baseUrl}
               {draftId}
               save={() => sync.save()}

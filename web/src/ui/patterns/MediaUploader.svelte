@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Play from "@lucide/svelte/icons/play";
+  import X from "@lucide/svelte/icons/x";
+  import Dialog from "@/ui/overlays/Dialog.svelte";
   import FileIcon from "@lucide/svelte/icons/file";
   import Star from "@lucide/svelte/icons/star";
   import Trash from "@lucide/svelte/icons/trash-2";
@@ -22,6 +25,7 @@
   type Props = {
     items: MediaItem[];
     label: string;
+    gallery?: { close: string };
     hint?: string;
     error?: string;
     /** The limits in words, such as "Up to 10 images, 8 MB each". */
@@ -41,6 +45,7 @@
   let {
     items,
     label,
+    gallery,
     hint,
     error,
     limitsLabel,
@@ -58,6 +63,9 @@
   }: Props = $props();
   const id = $props.id();
   let list = $state<HTMLElement>();
+  let selected = $state<MediaItem>();
+  const tiles = $derived(gallery ? items.filter((item) => item.preview) : []);
+  const rows = $derived(gallery ? items.filter((item) => !item.preview) : items);
 
   async function act(itemId: string, run: (id: string) => void, focus: "undo" | "remove") {
     run(itemId);
@@ -88,21 +96,122 @@
   onDestroy(() => clearTimeout(timer));
 </script>
 
-<div class={cn("grid min-w-0 gap-3", className)}>
-  <FileDrop
-    {label}
-    hint={[hint, limitsLabel].filter(Boolean).join(" ")}
-    {error}
-    {accept}
-    {maxBytes}
-    {multiple}
-    {disabled}
-    labels={{ drop: labels.drop, browse: labels.browse }}
-    {onFiles}
-  />
-  {#if items.length > 0}
-    <ul bind:this={list} class="divide-y divide-line rounded-md border border-line bg-surface">
-      {#each items as item (item.id)}
+<div bind:this={list} class={cn("grid min-w-0 gap-3", className)}>
+  <div class={cn(tiles.length > 0 && "grid grid-cols-fill-tile items-start gap-3")}>
+    {#each tiles as item (item.id)}
+      <div data-media={item.id} class="relative grid min-w-0 gap-1">
+        {#if item.status === "removed"}
+          <div
+            class="grid min-h-24 place-items-center rounded-md bg-surface-muted p-2 text-sm text-fg-muted"
+          >
+            <span class="wrap-anywhere line-through">{item.name}</span>
+            <Button
+              size="sm"
+              {disabled}
+              data-undo
+              onclick={() => act(item.id, onUndoRemove, "remove")}>{labels.undo}</Button
+            >
+          </div>
+        {:else}
+          <button
+            type="button"
+            class="relative grid aspect-video min-h-24 w-full cursor-pointer place-items-center overflow-hidden rounded-md border border-line bg-surface-muted disabled:cursor-default"
+            aria-label={item.name}
+            disabled={!item.preview?.src}
+            onclick={() => (selected = item)}
+          >
+            {#if item.thumb}
+              <img
+                src={item.thumb.src}
+                class="absolute inset-0 size-full object-cover"
+                alt=""
+                loading="lazy"
+                {@attach hideWhenBroken}
+              />
+            {:else if item.preview?.kind !== "video"}<FileIcon
+                class="size-6"
+                aria-hidden="true"
+              />{/if}
+            {#if item.preview?.kind === "video"}<Play
+                class="relative size-9 rounded-full bg-surface/90 p-2 text-fg"
+                aria-hidden="true"
+              />{/if}
+          </button>
+          {#if !disabled && item.removable !== false}
+            <Button
+              class="absolute end-1 top-1 bg-surface"
+              variant="secondary"
+              iconOnly
+              icon={X}
+              size="sm"
+              label={labels.remove(item.name)}
+              data-remove
+              onclick={() => act(item.id, onRemove, "undo")}
+            />
+          {/if}
+          {#if item.status !== "ready"}
+            <div class="grid gap-1 text-sm">
+              <span class="wrap-anywhere">{item.name}</span>
+              {#if item.status === "failed"}
+                <span class="text-danger">{item.error ?? labels.status.failed}</span>
+                {#if item.retryable !== false}<Button
+                    size="sm"
+                    {disabled}
+                    onclick={() => onRetry(item.id)}>{labels.retry}</Button
+                  >{/if}
+              {:else}
+                <Progress label={labels.status[item.status]} value={item.progress} />
+              {/if}
+            </div>
+          {/if}
+        {/if}
+      </div>
+    {/each}
+    <FileDrop
+      {label}
+      compact={tiles.length > 0}
+      labelVisibility={gallery ? "hidden" : "visible"}
+      hint={[hint, limitsLabel].filter(Boolean).join(" ")}
+      {error}
+      {accept}
+      {maxBytes}
+      {multiple}
+      {disabled}
+      labels={{ drop: labels.drop, browse: labels.browse }}
+      {onFiles}
+    />
+  </div>
+  {#if gallery && selected?.preview?.src}
+    <Dialog
+      open
+      title={selected.name}
+      closeLabel={gallery.close}
+      size="lg"
+      onOpenChange={(open) => {
+        if (!open) selected = undefined;
+      }}
+    >
+      {#if selected.preview.kind === "video"}
+        <!-- svelte-ignore a11y_media_has_caption (Local previews show the original upload.) -->
+        <video
+          src={selected.preview.src}
+          controls
+          preload="metadata"
+          aria-label={selected.name}
+          class="max-h-[70dvh] w-full object-contain"
+        ></video>
+      {:else}
+        <img
+          src={selected.preview.src}
+          alt={selected.name}
+          class="max-h-[70dvh] w-full object-contain"
+        />
+      {/if}
+    </Dialog>
+  {/if}
+  {#if rows.length > 0}
+    <ul class="divide-y divide-line rounded-md border border-line bg-surface">
+      {#each rows as item (item.id)}
         <li data-media={item.id} class="flex min-w-0 items-center gap-3 px-4 py-3">
           {#if item.status === "removed"}
             <p class="min-w-0 flex-1 text-sm text-fg-muted">

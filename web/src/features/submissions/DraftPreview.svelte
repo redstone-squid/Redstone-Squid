@@ -22,9 +22,10 @@
     revision: number | null;
     /** Counts changes to the draft's files, which don't change its revision. */
     files: number;
+    removed: string[];
     children?: Snippet;
   };
-  let { draftId, saved, shown, revision, files, children }: Props = $props();
+  let { draftId, saved, shown, revision, files, removed, children }: Props = $props();
 
   let status = $state<"empty" | "loading" | "ready" | "failed">("empty");
   /** The last refresh failed, so the region still shows earlier answers. */
@@ -34,7 +35,7 @@
   let request: AbortController | undefined;
   $effect(() => {
     if (!saved || !shown || revision === null) return;
-    const key = `${revision}:${files}:${retries}`;
+    const key = `${revision}:${files}:${retries}:${removed.join(",")}`;
     if (key === loadedKey) return;
     loadedKey = key;
     request?.abort();
@@ -42,7 +43,11 @@
     untrack(() => {
       if (status !== "ready") status = "loading";
     });
-    void swapRegion(draftPreviewRoute({ id: draftId }).href(), "preview", signal).then((region) => {
+    void swapRegion(
+      draftPreviewRoute({ id: draftId }).href({ query: { removed_media: removed } }),
+      "preview",
+      signal,
+    ).then((region) => {
       if (signal.aborted) return;
       stale = region === null && status === "ready";
       if (region !== null) status = "ready";
