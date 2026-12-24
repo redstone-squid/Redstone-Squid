@@ -3,6 +3,7 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from math import prod
+from typing import Any
 
 from squid_ui.authoring.adaptations import Budgeted
 from squid_ui.interactions import ActionBinding
@@ -57,10 +58,39 @@ class FamilyRejection:
 
 
 @dataclass(frozen=True, slots=True)
+class MeasuredView:
+    """What one view uses, whether or not it fits the message."""
+
+    visible: CandidateComposition[Any, Any]
+    cost: ResourceCost
+    """Usage of the whole message, including space held back by budgets."""
+
+    region_costs: Mapping[OccurrenceId, ResourceCost]
+    """What each region's page uses, leaving out the characters of its page controls."""
+
+    shared: bool
+    """Whether a region uses a resource that another part of the message could share."""
+
+
+def _only_oversized(visible: CandidateComposition[Any, Any], violations: tuple[CandidateViolation, ...]) -> bool:
+    root = visible.offer.occurrence.identity
+    return all(isinstance(violation, CapacityExceeded) and violation.occurrence == root for violation in violations)
+
+
+@dataclass(frozen=True, slots=True)
 class _MeasuredPage[ResourceT, BodyT, PreparationT]:
     built: BuiltComposition[ResourceT, BodyT, PreparationT]
     costs: Mapping[OccurrenceId, ResourceCost]
     break_shortfalls: Mapping[tuple[OccurrenceId, int], int]
+
+
+@dataclass(frozen=True, slots=True)
+class _AllocationChecks:
+    violations: tuple[CandidateViolation, ...]
+    costs: dict[OccurrenceId, ResourceCost]
+    break_shortfalls: dict[tuple[OccurrenceId, int], int]
+    reserved: ResourceCost
+    """Space that budgets and goals hold back beyond what the view uses."""
 
 
 def _allocation_checks[RenderTargetT, PayloadT, ResourceT, PreparationT](
@@ -70,7 +100,7 @@ def _allocation_checks[RenderTargetT, PayloadT, ResourceT, PreparationT](
     regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
     policies: Mapping[OccurrenceId, RegionPolicy],
     context: PlanningContext,
-) -> tuple[tuple[CandidateViolation, ...], dict[OccurrenceId, ResourceCost], dict[tuple[OccurrenceId, int], int]]:
+) -> _AllocationChecks:
     violations: list[CandidateViolation] = []
     costs: dict[OccurrenceId, ResourceCost] = {}
     break_shortfalls: dict[tuple[OccurrenceId, int], int] = {}
@@ -172,7 +202,7 @@ def _allocation_checks[RenderTargetT, PayloadT, ResourceT, PreparationT](
         CapacityExceeded(visible.offer.occurrence.identity, axis, used, cap)
         for axis, used, cap in (evaluation.cost + extra).over(context.capacities)
     )
-    return tuple(violations), costs, break_shortfalls
+    return _AllocationChecks(tuple(violations), costs, break_shortfalls, extra)
 
 
 def _portable_navigation[R, P](page: CandidateComposition[R, P]) -> bool:
@@ -243,19 +273,7 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         pages: list[CertifiedPage[OutputT]] = []
         selected: dict[OccurrenceId, int] | None = None
         if self.context.certificate_scope is CertificateScope.VIEW:
-            # Certify only the view the reader will see, chosen as presentation will choose it.
-            reveals = PendingReveals.resolve(
-                family.root.offer.occurrence.graph, self.context.presentation, family.regions, self.context.work.consume
-            ).pages
-            coordinator = CursorCoordinator(self.context.presentation, self.context.positions)
-            selected = {
-                identity: coordinator.grant(
-                    MaterializedCursorRequest(region.cursor_key, len(region.pages), owner=region.owner),
-                    page=self.context.page_overrides.get(identity),
-                    reveal=reveals.get(identity),
-                ).page
-                for identity, region in family.regions.items()
-            }
+            selected = self.shown_pages(family)
         layout = FamilyLayout(family, self.context, selected) if family.regions or self.context.inspect_layout else None
         snapshot = layout.snapshot if layout is not None and self.context.inspect_layout else None
         for coordinates, visible in family.combinations(self.context, selected):
@@ -293,6 +311,21 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
             self.certified_combinations += 1
         return FamilyCertificate(peaks, page_violations, tuple(pages))
 
+    def shown_pages(self, family: PageFamily[RenderTargetT, PayloadT]) -> dict[OccurrenceId, int]:
+        """Return the page of each region that the reader will see, chosen as presentation will choose it."""
+        reveals = PendingReveals.resolve(
+            family.root.offer.occurrence.graph, self.context.presentation, family.regions, self.context.work.consume
+        ).pages
+        coordinator = CursorCoordinator(self.context.presentation, self.context.positions)
+        return {
+            identity: coordinator.grant(
+                MaterializedCursorRequest(region.cursor_key, len(region.pages), owner=region.owner),
+                page=self.context.page_overrides.get(identity),
+                reveal=reveals.get(identity),
+            ).page
+            for identity, region in family.regions.items()
+        }
+
     def page_fits(
         self,
         family: PageFamily[RenderTargetT, PayloadT],
@@ -306,7 +339,39 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         admitted = self._admit_page(visible, regions)
         return (
             not isinstance(admitted, FamilyRejection)
-            and not (_allocation_checks(visible, admitted.evaluation, family, regions, self.policies, self.context)[0])
+            and not _allocation_checks(
+                visible, admitted.evaluation, family, regions, self.policies, self.context
+            ).violations
+        )
+
+    def measure_view(
+        self,
+        family: PageFamily[RenderTargetT, PayloadT],
+        regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
+        selected: Mapping[OccurrenceId, int],
+    ) -> MeasuredView | None:
+        """Measure the view at the selected pages, even one too large for the message.
+
+        Return None when it breaks any limit besides the capacity of the whole message.
+        """
+        layout = FamilyLayout(family, self.context)
+        ((_, visible),) = family.combinations(self.context, selected)
+        visible = family.contextualize(visible, layout.for_view(selected), self.context)
+        admitted = self._evaluate_page(visible, regions)
+        evaluation = admitted.evaluation if isinstance(admitted, AdmittedComposition) else admitted
+        if not _only_oversized(visible, evaluation.violations):
+            return None
+        checks = _allocation_checks(visible, evaluation, family, regions, self.policies, self.context)
+        if not _only_oversized(visible, checks.violations):
+            return None
+        return MeasuredView(
+            visible,
+            evaluation.cost + checks.reserved,
+            checks.costs,
+            any(
+                resources and any(path[: len(identity.path)] == identity.path for identity in regions)
+                for path, resources in ((scope.path, used) for scope, used in evaluation.scoped_resources.items())
+            ),
         )
 
     def _admit_page(
@@ -315,25 +380,32 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
     ) -> AdmittedComposition[ResourceT, PreparationT] | FamilyRejection:
         """Check whole-message limits, recording the scoped costs that local checks need."""
+        admitted = self._evaluate_page(visible, regions)
+        if isinstance(admitted, Evaluation):
+            self.context.work.consume(len(admitted.violations))
+            return FamilyRejection(admitted.violations)
+        return admitted
+
+    def _evaluate_page(
+        self,
+        visible: CandidateComposition[RenderTargetT, PayloadT],
+        regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
+    ) -> AdmittedComposition[ResourceT, PreparationT] | Evaluation[ResourceT, PreparationT]:
         context = (
             replace(self.context, measure_scopes=True) if regions and not self.context.measure_scopes else self.context
         )
         try:
-            admitted = evaluate_composition(visible, self.rules, context)
+            return evaluate_composition(visible, self.rules, context)
         except SharedResourceConflictError as error:
             # Conflict is contextual: separate pages may use different
             # values of one identity. Only coexistence is forbidden.
-            admitted = Evaluation(
+            return Evaluation(
                 violations=(
                     ConstraintViolation(
                         visible.offer.occurrence.identity, f"shared resource conflict: {error.identity}"
                     ),
                 )
             )
-        if isinstance(admitted, Evaluation):
-            self.context.work.consume(len(admitted.violations))
-            return FamilyRejection(admitted.violations)
-        return admitted
 
     def _measure_page(
         self,
@@ -348,13 +420,13 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         # additionally need their local allocations checked before construction.
         if not regions and not admitted.has_budgets:
             return _MeasuredPage(construct_composition(admitted, self.rules, self.context), {}, {})
-        failures, costs, shortfalls = _allocation_checks(
-            visible, admitted.evaluation, family, regions, self.policies, self.context
+        checks = _allocation_checks(visible, admitted.evaluation, family, regions, self.policies, self.context)
+        if checks.violations:
+            self.context.work.consume(len(checks.violations))
+            return FamilyRejection(checks.violations)
+        return _MeasuredPage(
+            construct_composition(admitted, self.rules, self.context), checks.costs, checks.break_shortfalls
         )
-        if failures:
-            self.context.work.consume(len(failures))
-            return FamilyRejection(failures)
-        return _MeasuredPage(construct_composition(admitted, self.rules, self.context), costs, shortfalls)
 
     def _parts(
         self,

@@ -62,6 +62,7 @@ from squid_ui.planning.realizations import (
 )
 from squid_ui.planning.resources import ResourceCost
 from squid_ui.planning.semantic_index import StructuralGroup
+from squid_ui.planning.separable_regions import regions_are_separable
 from squid_ui.target_types import Axis
 
 
@@ -124,6 +125,9 @@ class V2CompositionRules[RenderTargetT]:
             rendered = discord_text(offer.payload, context.escape_text)
             return (len(rendered), int(bool(rendered)))
         return None
+
+    def separates_regions(self, root: CandidateComposition[RenderTargetT, Realization]) -> bool:
+        return regions_are_separable(root)
 
     def independent_page_parts(
         self, root: CandidateComposition[RenderTargetT, Realization], context: PlanningContext

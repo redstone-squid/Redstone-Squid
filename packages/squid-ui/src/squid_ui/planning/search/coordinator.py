@@ -11,6 +11,7 @@ Opaque payloads and scalar resource envelopes never establish dominance.
 from collections import Counter
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
+from enum import Enum, auto
 from heapq import heappop, heappush
 from itertools import count
 
@@ -32,6 +33,7 @@ from squid_ui.planning.composition import (
     OccurrenceId,
     PlanningContext,
     SemanticOccurrence,
+    SeparableRegionRules,
     TargetRules,
     TextFlowRules,
     UnsupportedCapability,
@@ -44,6 +46,7 @@ from squid_ui.planning.errors import (
 from squid_ui.planning.search.offers import AssignmentTask, OfferExplorer, Pending
 from squid_ui.planning.search.page_flow import PageFlow
 from squid_ui.planning.search.partitions import PartitionExplorer, PartitionTask
+from squid_ui.planning.search.region_packing import NotSeparableError, OnlyShortPagesError, RegionPacker
 from squid_ui.planning.search.text_flow import TextFlow
 
 
@@ -52,6 +55,14 @@ class CompositionSearchResult[OutputT]:
     allocation: AllocationSnapshot[OutputT]
     diagnostics: SearchDiagnostics
     nondominated: tuple[AllocationQuality, ...]
+
+
+class PackingOutcome(Enum):
+    """What measuring an assignment's pages settled about its cuts."""
+
+    BEST = auto()
+    IMPOSSIBLE = auto()
+    UNDECIDED = auto()
 
 
 class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, OutputT]:
@@ -142,6 +153,7 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                 if best is not None and turns > best:
                     continue
                 can_split = best is None or turns < best
+                impossible = False
                 if (oversized := self.partitions.oversized_page(task)) is not None:
                     if can_split:
                         if (ideal := self.partitions.preferred_partition(task, oversized)) is not None:
@@ -152,11 +164,16 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                             if satisfied:
                                 satisfied_turns[task.assignment] = len(ideal.cuts[0]) - 1
                                 continue
-                        if self._pack_pages(task):
+                        packing = self._pack_pages(task)
+                        if packing is PackingOutcome.UNDECIDED:
+                            self._enqueue(self.partitions.refine_oversized(task, oversized))
+                        else:
                             satisfied_turns[task.assignment] = -1
-                            continue
-                        self._enqueue(self.partitions.refine_oversized(task, oversized))
-                    continue
+                        impossible = packing is PackingOutcome.IMPOSSIBLE
+                    if not impossible:
+                        continue
+                    # Certify the page anyway, to report why it fails and to try other presentations.
+                    can_split = False
                 if task.expand_only:
                     if can_split:
                         self._enqueue(self.partitions.expand(task))
@@ -169,10 +186,14 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                     if self._solve_text_flow(task):
                         break
                     self._enqueue(self.offers.delivered_probe(task.choices))
-                if rejection is not None and can_split and self._pack_pages(task):
-                    # Every remaining cut of this assignment has more turns or emptier early pages.
-                    satisfied_turns[task.assignment] = -1
-                    continue
+                if not satisfied and can_split:
+                    packing = self._pack_pages(task)
+                    if packing is not PackingOutcome.UNDECIDED:
+                        # No remaining cut of this assignment fits, or all have more turns or emptier early pages.
+                        satisfied_turns[task.assignment] = -1
+                        can_split = False
+                    if packing is PackingOutcome.BEST:
+                        continue
                 if rejection is not None and (task.repair or not self.offers.repair_started):
                     self._enqueue(self.offers.repair(task.choices))
                 if satisfied:
@@ -223,37 +244,59 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                     raise LayoutInvariantError(message)
         return True
 
-    def _pack_pages(self, task: PartitionTask[RenderTargetT, PayloadT]) -> bool:
-        """Fill one region's pages by measuring them, once per assignment.
+    def _pack_pages(self, task: PartitionTask[RenderTargetT, PayloadT]) -> PackingOutcome:
+        """Choose pages by measuring them, once per assignment.
 
-        Return whether the packing is this assignment's best partition. One that is not proven
-        best is still retained, and ordinary cuts can improve on it.
+        A packing that is not proven best is still retained, and ordinary cuts can improve on it.
         """
         if (
             task.assignment in self.packed
-            or len(task.regions) != 1
-            or len(task.regions[0].legal_ends) < 2
+            or not any(len(node.legal_ends) > 1 for node in task.regions)
             or self.policy
             or self.partitions.fixed_cuts
-            or self.context.certificate_scope is CertificateScope.VIEW
         ):
-            return False
-        contract = task.regions[0].candidate.offer.region
-        assert contract is not None
-        if not contract.chrome.counts_only:
-            return False
+            return PackingOutcome.UNDECIDED
+        if any(
+            (region := node.candidate.offer.region) is None or not region.chrome.counts_only for node in task.regions
+        ):
+            return PackingOutcome.UNDECIDED
         self.packed.add(task.assignment)
+        if len(task.regions) > 1 or self.context.certificate_scope is CertificateScope.VIEW:
+            return self._pack_regions(task)
         # Leave room for ordinary cuts in case no page can hold some unit.
         try:
             with self.context.work.allowance(self.context.work.remaining // 2):
                 packing = PageFlow(task, self.certifier, self.context).pack()
         except LayoutSearchExhaustedError:
-            return False
+            return PackingOutcome.UNDECIDED
         if packing is None:
-            return False
+            return PackingOutcome.UNDECIDED
         self.generated += 1
         rejection, satisfied = self._certify(replace(task, cuts=(packing.cuts,), probe=False))
-        return rejection is None and satisfied and packing.fewest
+        best = rejection is None and satisfied and packing.fewest
+        return PackingOutcome.BEST if best else PackingOutcome.UNDECIDED
+
+    def _pack_regions(self, task: PartitionTask[RenderTargetT, PayloadT]) -> PackingOutcome:
+        """Choose the pages of all regions together, if the target promises that their costs add up."""
+        if not isinstance(self.rules, SeparableRegionRules):
+            return PackingOutcome.UNDECIDED
+        # Leave room for ordinary cuts in case the regions turn out not to be separable.
+        try:
+            with self.context.work.allowance(self.context.work.remaining // 2):
+                packer = RegionPacker(task, self.certifier, self.rules)
+                try:
+                    cuts = packer.pack()
+                except OnlyShortPagesError:
+                    # Retain a layout that fits, and leave ordinary cuts to find better breaks.
+                    packer.allow_short_pages()
+                    cuts = packer.pack()
+        except LayoutSearchExhaustedError, NotSeparableError:
+            return PackingOutcome.UNDECIDED
+        if cuts is None:
+            return PackingOutcome.IMPOSSIBLE
+        self.generated += 1
+        rejection, satisfied = self._certify(replace(task, cuts=cuts, probe=False))
+        return PackingOutcome.BEST if rejection is None and satisfied else PackingOutcome.UNDECIDED
 
     def _enqueue(
         self,

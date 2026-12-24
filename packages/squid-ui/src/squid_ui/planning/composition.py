@@ -628,6 +628,26 @@ class IndependentPageRules[RenderTargetT, PayloadT, BodyT](Protocol):
         ...
 
 
+@runtime_checkable
+class SeparableRegionRules[RenderTargetT, PayloadT](Protocol):
+    """Optional target rules for paged regions whose costs add up.
+
+    Pages of several regions can then be chosen from separate measurements. The chosen
+    pages are still certified together.
+    """
+
+    def separates_regions(self, root: CandidateComposition[RenderTargetT, PayloadT]) -> bool:
+        """Whether every region under `root` costs the same whatever its siblings show.
+
+        This also promises that regions only affect each other through whole-message
+        capacities, that a page never gets cheaper or more acceptable by holding more, and
+        that any page controls under `root` add to their page without rearranging it. Adding
+        costs up may come out too low, which certification catches, but never too high.
+        The planner checks for shared resources itself.
+        """
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class BuiltComposition[ResourceT, BodyT, PreparationT = None]:
     body: BodyT
