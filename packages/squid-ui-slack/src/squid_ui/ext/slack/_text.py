@@ -45,7 +45,11 @@ def spans(nodes: Sequence[tree.Node]) -> tuple[scene.SlackSpan, ...] | None:
                 strike=style.strike or added.strike,
             )
         elif node.kind == "link":
-            style = replace(style, url=dict(node.attrs).get("href", ""))
+            attrs = dict(node.attrs)
+            style = replace(style, url=attrs["href"])
+            if not tree.plain(node).strip():
+                # Slack drops an empty link, and nobody can see a blank one.
+                return visit(tree.literal((attrs.get("title") or "").strip() or attrs["href"]), style)
         elif node.kind not in ("inline", "sequence", "subtext"):
             return False
         return all(visit(child, style) for child in node.children)
