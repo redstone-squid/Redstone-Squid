@@ -2373,7 +2373,8 @@ fn run_profile(
                 })
                 .transpose()?;
             let mut profile = Profile::new(origin);
-            profile.ca_certificate = ca_certificate;
+            // Commands may later run from another directory.
+            profile.ca_certificate = ca_certificate.map(std::path::absolute).transpose()?;
             profile.locale = default_locale;
             profile.editor = editor.into();
             profile.update_checks = !no_update_checks;

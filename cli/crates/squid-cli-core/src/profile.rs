@@ -60,10 +60,25 @@ impl Profile {
         }
     }
 
-    /// Check explicit trust, the locale, and whether a custom CA path is a regular file.
+    /// Check the stored settings, and that a custom CA path is a regular file.
     ///
     /// Certificate parsing happens later when the HTTP client is built.
     pub fn validate(&self) -> Result<(), ProfileError> {
+        self.validate_settings()?;
+        if let Some(path) = &self.ca_certificate {
+            let metadata = fs::symlink_metadata(path).map_err(|error| match error.kind() {
+                io::ErrorKind::NotFound => ProfileError::InvalidCaCertificate,
+                _ => ProfileError::Io(error),
+            })?;
+            if metadata.file_type().is_symlink() || !metadata.is_file() {
+                return Err(ProfileError::InvalidCaCertificate);
+            }
+        }
+        Ok(())
+    }
+
+    /// Check explicit trust and the locale without reading the file a CA path names.
+    fn validate_settings(&self) -> Result<(), ProfileError> {
         if !self.trusted {
             return Err(ProfileError::TrustRequired);
         }
@@ -71,12 +86,6 @@ impl Profile {
             locale
                 .parse::<Locale>()
                 .map_err(|_error| ProfileError::UnsupportedLocale)?;
-        }
-        if let Some(path) = &self.ca_certificate {
-            let metadata = fs::symlink_metadata(path).map_err(ProfileError::Io)?;
-            if metadata.file_type().is_symlink() || !metadata.is_file() {
-                return Err(ProfileError::InvalidCaCertificate);
-            }
         }
         Ok(())
     }
@@ -206,7 +215,8 @@ impl ProfileStore {
     /// Load and validate a snapshot while holding a shared advisory lock.
     ///
     /// A missing config file returns an empty configuration. Reading may create its parent
-    /// directory and lock file.
+    /// directory and lock file. A profile whose CA certificate has gone still loads, so that it
+    /// can be removed; connecting with it fails.
     pub fn load(&self) -> Result<ProfileConfig, ProfileError> {
         self.prepare_parent()?;
         let lock = self.open_lock()?;
@@ -319,7 +329,7 @@ impl ProfileStore {
             return Err(ProfileError::UnsupportedSchema(document.schema_version));
         }
         for profile in document.profiles.values() {
-            profile.validate()?;
+            profile.validate_settings()?;
         }
         if let Some(active) = &document.active_profile {
             ProfileName::parse(active)?;
