@@ -21,7 +21,7 @@ from typing import Self, override
 from squid_reactivity._access import _CURRENT_TRANSACTION
 from squid_reactivity._cells import CellAddress
 from squid_reactivity._runtime import _runtime
-from squid_reactivity._tracking import Dependencies, _equal, _recording, capture_reads, observe_reads
+from squid_reactivity._tracking import FRAME, Dependencies, _equal, _FirstReads, _recording, observe_reads
 from squid_reactivity.topics import DependencyAddress, Topic
 from squid_reactivity.transactions._context import continuation_callback
 
@@ -327,7 +327,8 @@ class Effect(_QueuedConsumer):
         self._clean_up()
         if self._run is None:
             return
-        with capture_reads() as dependencies:
+        dependencies = _FirstReads()
+        with FRAME.get().collecting(dependencies):
             try:
                 cleanup = _listener_result(self._run(), "effect")
                 if cleanup is not None and not callable(cleanup):

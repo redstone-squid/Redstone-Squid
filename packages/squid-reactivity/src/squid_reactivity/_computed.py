@@ -24,7 +24,7 @@ from typing import Any, overload, override
 from squid_reactivity._access import _CURRENT_TRANSACTION, _READ_CONSISTENCY, ReactiveStateOwner, _active
 from squid_reactivity._errors import AtomicResourcePending
 from squid_reactivity._runtime import _runtime
-from squid_reactivity._tracking import FRAME, Dependencies, _equal, _LoadInputs, _ReactiveSource, _recording, read_only
+from squid_reactivity._tracking import FRAME, Dependencies, _equal, _FirstReads, _ReactiveSource, _recording, read_only
 from squid_reactivity.resources import Failed, _AtomicResourceDescriptor
 
 
@@ -110,7 +110,7 @@ class _ComputedNode(_ReactiveSource):
             self._record_failed_inputs()
             raise
         collector = FRAME.get().collector
-        if isinstance(collector, _LoadInputs):
+        if isinstance(collector, _FirstReads):
             collector.record(_ComputedInput(self, cache.value, cache.version), cache.version)
         elif collector is not None:
             collector.record(self, cache.version)

@@ -44,7 +44,7 @@ from squid_reactivity._runtime import _runtime
 from squid_reactivity._tracking import (
     FRAME,
     Dependencies,
-    _LoadInputs,
+    _FirstReads,
     _ReactiveSource,
     _Revision,
     _WriteVersion,
@@ -566,7 +566,7 @@ class _Load:
         factory = _LOAD_SCOPE_FACTORY.get()
         self.scope = factory() if factory is not None else None
         self.completion = Completion[None]()
-        self.inputs = _LoadInputs()
+        self.inputs = _FirstReads()
 
     def supersede(self) -> None:
         if self.scope is not None:

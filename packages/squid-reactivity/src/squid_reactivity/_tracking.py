@@ -124,8 +124,8 @@ class Dependencies:
 
 
 @dataclass(slots=True)
-class _LoadInputs(Dependencies):
-    """Keep the first version so a second read after an await cannot hide a change."""
+class _FirstReads(Dependencies):
+    """Keep the first version, so reading again after an await or a write cannot hide a change."""
 
     @override
     def record(self, source: _ReactiveSource, version: _Revision) -> None:
