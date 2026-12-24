@@ -328,7 +328,7 @@ class _Dispatch:
             error = TypeError(f"access policy returned unsupported decision {type(decision).__name__}")
             await self._fail(error, "access", DispatchDisposition.ACCESS_FAILED)
             return False
-        self.presenter.delivery.touch(self.interaction)
+        self.presenter.delivery.touch()
         if root.status is not None:
             root.status = None
             root.invalidate()

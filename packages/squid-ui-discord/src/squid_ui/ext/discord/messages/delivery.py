@@ -75,12 +75,12 @@ class _MessageDelivery[RenderTargetT: DiscordTarget]:
             return None
         return max(0.0, self.root.timeout - (self.root.clock() - self.active))
 
-    def touch(self, interaction: discord.Interaction | None = None) -> None:
-        """Restart the idle timeout for a send or an accepted press."""
+    def touch(self) -> None:
+        """Restart the idle timeout for a send or an accepted interaction."""
         self.active = self.root.clock()
-        if interaction is not None and self.message_index(interaction) and self.publication.view is not None:
-            # discord.py restarts a view's idle timer only for presses on that view, and
-            # the first message's view is the one that times this root out.
+        if self.publication.view is not None:
+            # The first message's view times this root out. discord.py restarts its timer only
+            # for presses on that view, and only with the time that was left when it was drawn.
             self.publication.view.timeout = self.remaining_timeout()
 
     def note_address(self, message: discord.Message | None) -> None:
