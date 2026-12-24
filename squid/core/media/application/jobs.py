@@ -738,6 +738,8 @@ class MediaProcessingJobRunner:
                         error.exit_code,
                         exc_info=True,
                     )
+                else:
+                    logger.exception("Media processing failed unexpectedly for upload %s", job.upload.id)
                 await self._jobs.fail(job, error, terminal=_is_terminal(error))
 
     async def _maintain_claim(self, job: ClaimedMediaJob, claim_lost: asyncio.Event) -> None:
