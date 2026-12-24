@@ -234,6 +234,11 @@
     if (dragged !== null && entryOf(event.target) !== null) event.preventDefault();
   }
 
+  // A drag cancelled or dropped elsewhere must not leave its entry to the next thing dropped here.
+  function ondragend() {
+    dragged = null;
+  }
+
   // Dropping on an entry puts the dragged one where that entry was.
   function ondrop(event: DragEvent) {
     const over = entryOf(event.target);
@@ -377,7 +382,15 @@
     </EmptyState>
   {:else}
     <!-- Forms and drags inside bubble here, so one handler serves every entry. -->
-    <div role="presentation" {onsubmit} {onfocusout} {ondragstart} {ondragover} {ondrop}>
+    <div
+      role="presentation"
+      {onsubmit}
+      {onfocusout}
+      {ondragstart}
+      {ondragover}
+      {ondragend}
+      {ondrop}
+    >
       <List as="ol" label={collection.title} divided surface>
         {#each collection.entries as entry, index (entry.id)}
           {@const ids = collection.entries.map((other) => other.id)}
