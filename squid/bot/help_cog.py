@@ -26,35 +26,6 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 if TYPE_CHECKING:
     import squid.bot.app
 
-DIRECTORY_CATEGORIES: tuple[tuple[Any, frozenset[str]], ...] = (
-    (tr(t"help-build = Build"), frozenset({"add", "builds", "submit"})),
-    (
-        tr(t"help-discover = Discover"),
-        frozenset({"compare", "creator", "daily", "random", "records", "saved", "search", "tags"}),
-    ),
-    (tr(t"help-account = Account"), frozenset({"account", "notifications", "settings"})),
-    (tr(t"help-community = Community"), frozenset({"poll", "recount"})),
-    (
-        tr(t"help-administration-setup = Administration & setup"),
-        frozenset(
-            {
-                "access",
-                "connection",
-                "errors",
-                "merge",
-                "review",
-                "redstoner",
-                "runtime-settings",
-                "server-settings",
-                "starboard",
-            }
-        ),
-    ),
-    (tr(t"help-information = Information"), frozenset({"help"})),
-)
-"""Top-level command categories, kept separate so tests can check registered command names."""
-
-
 type AnyCommand = Command[Any, ..., Any] | app_commands.Command[Any, ..., Any] | app_commands.Group
 type _Content = (
     ui.LayoutNode[ComponentsV2Target, Request] | Sequence[ui.Conditional[ui.LayoutNode[ComponentsV2Target, Request]]]

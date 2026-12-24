@@ -3415,23 +3415,11 @@ guided-search-value-placeholder = Choose { $name }
 
 guided-search-yes = Yes
 
-help-account = Account
-
-help-administration-setup = Administration & setup
-
-help-build = Build
-
 help-command-not-found = Command not found
 
 help-command-unavailable = No command named `{ $needle }` is available.
 
-help-community = Community
-
-help-discover = Discover
-
 help-documentation = Documentation
-
-help-information = Information
 
 help-invite = Invite
 
