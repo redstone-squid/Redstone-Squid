@@ -577,6 +577,12 @@ class DraftSubmitRequest(StrictSchema):
     comment: str | None = Field(default=None, max_length=1000)
 
 
+class DraftDuplicateRequest(StrictSchema):
+    """Copy a draft for a client that supports these form capabilities."""
+
+    client_capabilities: set[StableIdentifier] = Field(default_factory=set, max_length=64)
+
+
 class DraftCategoryRequest(StrictSchema):
     """Move a draft to another build category."""
 

@@ -110,16 +110,16 @@ Show the edit summary and submission issues after these cards when relevant.
 - Use Completion date with a calendar, Today and support for year-only and month-only
   entries. Rename “How you know” to Completion evidence.
 
-## Open decisions
+## Decisions
 
-- Which patterns can name an Entrance or Utility on their own? Classify category-specific
-  tags and agree on examples before changing shared catalogue titles.
-- Confirm wording for Expandable and Tileable, how they interact with restriction tags,
-  and when to ask for ranges or formulas. Avoid asking for the same classification twice.
-- Decide how records compare overlapping dates of different precision. If adding time
-  down to seconds, preserve the entered precision and timezone and compare in UTC.
-- Decide what Duplicate should copy for a reusable draft template, particularly files,
-  collaborators and credits.
+- Entrances share the Glass, Full Lamp, Hidden Lamp and Hidden Sand patterns with doors.
+  Every existing Entrance and Utility pattern stays.
+- A door is Expandable, Tileable or neither. The choice sets the matching restriction tags,
+  which the restriction picker then leaves out, and reveals the tier and the other sizes.
+- A year or month of completion counts from its end, so a more specific date within it
+  holds the record. A year and its December still tie.
+- Duplicate copies a draft's answers, credits, files and links. It leaves out the completion
+  date, its evidence and the draft's editors. Edits of published builds cannot be duplicated.
 
 ## Verification
 

@@ -187,6 +187,14 @@ export async function routeDrafts(
     owned.set(draft.id, next);
     return json({ draft: next, replayed: false });
   }
+  if (rest === "/duplicate") {
+    const answers = { ...draft.answers };
+    delete answers.completion_date;
+    delete answers.completion_evidence;
+    const copy = { ...draft, id: crypto.randomUUID(), revision: 1, answers };
+    owned.set(copy.id, copy);
+    return json(copy, 201);
+  }
   if (rest === "/category") {
     const { category } = (await request.json()) as DraftCategoryRequest;
     const form = manifest.categories.find((item) => item.code === category);

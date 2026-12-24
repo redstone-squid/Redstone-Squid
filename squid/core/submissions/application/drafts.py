@@ -409,14 +409,18 @@ class SubmissionDraftService:
         Saving one with the ID of a saved draft returns that draft, and saving an edit draft
         returns the owner's edit draft of the same build if they have one.
         """
-        owner = draft.snapshot.owner_account_id
-        limit = self._inferred_capacity if draft.inferred else await self._capacity.limit_for(owner)
         async with self._uow_factory() as uow:
-            if draft_actor_id(self._actor) != owner:
-                await self._require_staff(uow, self._actor)
-            result = await uow.submission_drafts.create(draft, capacity=limit)
+            result = await self.create_in(uow, draft)
             await uow.commit()
             return result
+
+    async def create_in(self, uow: DraftUnitOfWork, draft: StoredDraft) -> StoredDraft:
+        """Save a draft as `create` does, within the caller's transaction."""
+        owner = draft.snapshot.owner_account_id
+        limit = self._inferred_capacity if draft.inferred else await self._capacity.limit_for(owner)
+        if draft_actor_id(self._actor) != owner:
+            await self._require_staff(uow, self._actor)
+        return await uow.submission_drafts.create(draft, capacity=limit)
 
     async def capacity(self) -> tuple[int, bool]:
         account_id = self._actor.require_account_id()

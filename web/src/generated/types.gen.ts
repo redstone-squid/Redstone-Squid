@@ -1834,6 +1834,13 @@ export type DraftCreateRequest = {
 };
 
 /**
+ * DraftDuplicateRequest
+ */
+export type DraftDuplicateRequest = {
+    client_capabilities?: Array<string>;
+};
+
+/**
  * DraftEditResult
  */
 export type DraftEditResult = {
@@ -19055,6 +19062,67 @@ export type SubmissionDraftChangeCategoryResponses = {
 };
 
 export type SubmissionDraftChangeCategoryResponse = SubmissionDraftChangeCategoryResponses[keyof SubmissionDraftChangeCategoryResponses];
+
+export type SubmissionDraftDuplicateData = {
+    body: DraftDuplicateRequest;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        draft_id: string;
+    };
+    query?: never;
+    url: '/v1/submissions/drafts/{draft_id}/duplicate';
+};
+
+export type SubmissionDraftDuplicateErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type SubmissionDraftDuplicateError = SubmissionDraftDuplicateErrors[keyof SubmissionDraftDuplicateErrors];
+
+export type SubmissionDraftDuplicateResponses = {
+    /**
+     * Document created, URL follows
+     */
+    201: StoredDraftResponse;
+};
+
+export type SubmissionDraftDuplicateResponse = SubmissionDraftDuplicateResponses[keyof SubmissionDraftDuplicateResponses];
 
 export type SubmissionAttemptsListData = {
     body?: never;

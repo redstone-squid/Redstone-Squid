@@ -2,6 +2,7 @@
   import { draftRoute, myBuildsRoute } from "@/navigation/builds";
   import Trash from "@lucide/svelte/icons/trash-2";
   import ExternalLink from "@lucide/svelte/icons/external-link";
+  import Copy from "@lucide/svelte/icons/copy";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Info from "@lucide/svelte/icons/info";
   import Popover from "@/ui/overlays/Popover.svelte";
@@ -21,6 +22,7 @@
     buildsList,
     buildsGet,
     submissionDraftDelete,
+    submissionDraftDuplicate,
     submissionDraftRebase,
     submissionFinalizationStart,
   } from "@/generated/sdk.gen";
@@ -188,6 +190,8 @@
   let failure = $state<string | null>(null);
   let stale = $state(false);
   let submitting = $state(false);
+  let duplicating = $state(false);
+  let duplicateFailure = $state<string | null>(null);
   let summaryKey = $state(0);
 
   const owner = draft.viewer.role !== "editor";
@@ -337,6 +341,34 @@
         ),
       ),
   };
+  /** Copy the draft with its latest answers and open the copy. */
+  async function duplicate(): Promise<void> {
+    duplicating = true;
+    duplicateFailure = null;
+    try {
+      await sync.flush();
+      if (snapshot.status !== "saved") {
+        duplicateFailure = m.draftCategoryUnsaved();
+        duplicating = false;
+        return;
+      }
+      const { data } = await api.mutate(
+        (headers) =>
+          submissionDraftDuplicate({
+            client: api.client,
+            headers,
+            path: { draft_id: draftId },
+            body: { client_capabilities: WEB_CAPABILITIES },
+          }),
+        { idempotencyKey: crypto.randomUUID() },
+      );
+      location.assign(draftRoute({ id: data.id }).href());
+    } catch (caught) {
+      duplicateFailure = errorMessage(ApiError.from(caught));
+      duplicating = false;
+    }
+  }
+
   function editField(field: Field, value: FieldValue | null, when: "idle" | "now"): void {
     touched = true;
     attemptIssues = attemptIssues.filter((issue) => issue.field_id !== field.id);
@@ -749,6 +781,15 @@
           />
         {:else if saved && draft.viewer.role === "owner" && draft.viewer.can_edit}
           <DraftSharing {api} {draftId} />
+          <Button
+            variant="quiet"
+            icon={Copy}
+            iconOnly
+            label={m.draftDuplicate()}
+            title={m.draftDuplicateHelp()}
+            pending={duplicating}
+            onclick={() => void duplicate()}
+          />
         {/if}
         {#if saved && draft.viewer.can_discard}
           <ConfirmDialog
@@ -776,6 +817,9 @@
     {/if}
     {#if !draft.viewer.can_edit}
       <Notice>{m.draftReadOnly()}</Notice>
+    {/if}
+    {#if duplicateFailure !== null}
+      <Notice tone="danger" role="alert">{duplicateFailure}</Notice>
     {/if}
     {#if edit?.requested}
       <Notice tone="warning" title={m.draftChangesRequested()}>

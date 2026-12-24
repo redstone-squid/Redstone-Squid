@@ -68,6 +68,7 @@ from squid.api.v1.schemas.submissions import (
     DraftChangeRequest,
     DraftChangeResponse,
     DraftCreateRequest,
+    DraftDuplicateRequest,
     DraftEditorRequest,
     DraftEditorsResponse,
     DraftListResponse,
@@ -104,6 +105,7 @@ from squid.core.submissions.application import (
 from squid.core.submissions.application.decisions import Decision
 from squid.core.submissions.application.edits import change_command, draft_target
 from squid.core.submissions.application.finalization import DraftEditor
+from squid.core.submissions.application.intake import SubmissionAttachmentIntake
 from squid.core.submissions.application.reviews import (
     ACTIVE_SUBMISSIONS,
     COMPLETED_SUBMISSIONS,
@@ -217,6 +219,10 @@ def get_submission_drafts(application: SubmissionApplication) -> SubmissionDraft
 
 def get_submission_finalization(application: SubmissionApplication) -> SubmissionFinalizationCommands:
     return application.submission_finalization
+
+
+def get_submission_intake(application: Application) -> SubmissionAttachmentIntake:
+    return application.submission_intake
 
 
 class SubmissionFinalizationNotFoundError(NotFoundError):
@@ -727,6 +733,47 @@ async def change_draft_category(
         draft, await drafts.progress(draft), context.effective.require_account_id()
     )
     return Response(content, headers={"ETag": revision_etag(Revision(draft_target(content.id), content.revision))})
+
+
+@post(
+    "/drafts/{draft_id:uuid}/duplicate",
+    responses=responses(400, 401, 403, 404, 409, 422, 503),
+    response_headers=[EDIT_ETAG],
+    operation_id="submission_draft_duplicate",
+    security=[WEB_WRITE],
+    opt=contract(cli=transport_only()),
+    status_code=status.HTTP_201_CREATED,
+    dependencies={
+        "_reservation": Provide(reserve_idempotent_request),
+        "drafts": Provide(get_submission_drafts, sync_to_thread=False),
+        "intake": Provide(get_submission_intake, sync_to_thread=False),
+        "context": Provide(authenticated_submission_context),
+    },
+)
+@private_response
+async def duplicate_draft(
+    draft_id: FromPath[UUID],
+    data: JSONBody[DraftDuplicateRequest],
+    request: Request,
+    drafts: Drafts,
+    intake: NamedDependency[SkipValidation[SubmissionAttachmentIntake]],
+    context: SubmissionContext,
+    *,
+    _reservation: NamedDependency[SkipValidation[None]],
+) -> Response[StoredDraftResponse]:
+    """Copy an owned draft, sharing its files, as the start of another build.
+
+    The copy leaves out when the build was finished, the evidence for it, and the draft's editors. A draft that edits a published build cannot be copied.
+    """
+    draft = await intake.duplicate(
+        draft_id, client_capabilities=frozenset(data.client_capabilities), locale=locale_for_request(request)
+    )
+    content = StoredDraftResponse.from_domain(
+        draft, await drafts.progress(draft), context.effective.require_account_id()
+    )
+    return Response(
+        content, status_code=201, headers={"ETag": revision_etag(Revision(draft_target(content.id), content.revision))}
+    )
 
 
 @post(
@@ -1245,6 +1292,7 @@ router = Router(
         change_draft,
         rebase_draft,
         change_draft_category,
+        duplicate_draft,
         submit_draft,
         get_draft_submission,
         list_draft_attempts,
