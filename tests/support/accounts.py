@@ -154,7 +154,7 @@ class FakeAccountRepository:
 
     async def peek_merge_ticket(self, code: str) -> MergeTicket | None:
         ticket = self.merge_tickets.get(code)
-        return ticket if ticket is not None and ticket.is_live_at(NOW) else None
+        return ticket if ticket is not None and ticket.expires_at > NOW else None
 
     async def consume_merge_ticket(self, code: str) -> MergeTicket | None:
         ticket = await self.peek_merge_ticket(code)
@@ -176,7 +176,7 @@ class FakeAccountRepository:
 
     async def peek_merge_offer(self, *, surviving_account_id: int, absorbed_account_id: int) -> MergeTicket | None:
         ticket = self.merge_offers.get(absorbed_account_id)
-        if ticket is None or ticket.offered_to_account_id != surviving_account_id or not ticket.is_live_at(NOW):
+        if ticket is None or ticket.offered_to_account_id != surviving_account_id or ticket.expires_at <= NOW:
             return None
         return ticket
 

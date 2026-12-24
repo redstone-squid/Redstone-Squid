@@ -9,7 +9,6 @@ from squid.core.media.application import (
 )
 from squid.core.media.domain import (
     MediaArtifact,
-    MediaBatchTotals,
     MediaKind,
     MediaLimitMeasure,
     MediaLimits,
@@ -164,15 +163,6 @@ async def test_source_changes_during_decode_are_rejected(tmp_path: Path) -> None
 
     assert raised.value.reason is MediaFailureReason.SOURCE_CHANGED
     assert len(processor.discard_calls) == 1
-
-
-def test_submission_wide_image_and_video_counts_are_enforced() -> None:
-    service = MediaProcessingService(FakeMediaProcessor(video_probe()))
-
-    with pytest.raises(MediaLimitExceededError) as raised:
-        service.validate_batch(MediaBatchTotals(image_count=11, video_count=3))
-
-    assert raised.value.violations[0].measure is MediaLimitMeasure.IMAGE_COUNT
 
 
 async def test_processor_output_budget_is_checked_before_result_is_returned(tmp_path: Path) -> None:

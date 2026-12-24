@@ -37,11 +37,6 @@ class MediaProcessingService:
         """Return the limits transports should advertise before accepting bytes."""
         return self._limits
 
-    def validate_batch(self, totals: MediaBatchTotals) -> None:
-        """Validate submission-wide counts and byte reservations."""
-        if violations := self._limits.batch_violations(totals):
-            raise MediaLimitExceededError(violations)
-
     async def process(self, request: MediaProcessingRequest) -> MediaProcessingResult:
         """Probe and process a regular file, then check the returned report.
 

@@ -271,9 +271,6 @@ async def test_capacity_and_single_owner_are_enforced() -> None:
             )
         )
     with pytest.raises(DraftAccessDeniedError):
-        await service(actor=UserActor(account_id=8)).get_owned(DRAFT_ID)
-
-    with pytest.raises(DraftAccessDeniedError):
         await service(actor=UserActor(account_id=8)).delete(DRAFT_ID)
     await service(actor=UserActor(account_id=7)).delete(DRAFT_ID)
     assert DRAFT_ID not in repository.drafts
@@ -334,7 +331,7 @@ async def test_expired_draft_is_inaccessible_even_to_replayed_mutations() -> Non
     repository.replays[(DRAFT_ID, "operation-0001")] = AppliedDraftChange(expired, replayed=True)
 
     with pytest.raises(DraftStateConflictError) as access_error:
-        await service(actor=UserActor(account_id=7)).get_owned(DRAFT_ID)
+        await service(actor=UserActor(account_id=7)).get_accessible(DRAFT_ID)
     with pytest.raises(DraftStateConflictError):
         await service(actor=UserActor(account_id=7)).apply_change(DRAFT_ID, _change(), locale="en")
     with pytest.raises(DraftStateConflictError):

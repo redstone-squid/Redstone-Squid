@@ -444,14 +444,6 @@ class SubmissionDraftService:
             now = self._now()
             return await uow.submission_drafts.list_attention(selector=selector, page_size=page_size, now=now)
 
-    async def get_owned(self, draft_id: UUID) -> StoredDraft:
-        """Return one unexpired draft under strict owner authority."""
-        account_id = self._actor.require_account_id()
-        async with self._uow_factory() as uow:
-            draft = await self.get_accessible_in(uow, draft_id, self._actor)
-        self._require_owner(draft, account_id)
-        return draft
-
     async def get_accessible(
         self, draft_id: UUID, *, access: DraftAccess = DraftAccess.COLLABORATORS_OR_STAFF
     ) -> StoredDraft:

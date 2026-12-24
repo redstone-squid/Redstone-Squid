@@ -16,7 +16,7 @@ from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import MediaTypeLiteral
 from squid.core.builds.form import SubmissionOrigin
-from squid.core.builds.models import OtherBuild
+from squid.core.builds.models import BuildLink, OtherBuild
 from squid.core.media.application.build_media import PublishedBuildMedia, PublishedMediaItem
 from squid.core.media.application.image_mirrors import LinkedVideo
 from squid.core.media.domain import MediaKind
@@ -114,8 +114,7 @@ async def _retained_build(
             )
 
     build = OtherBuild(submitter_account_id=owner_id, source_submission_draft_id=draft_id)
-    for media_type, url in links:
-        build.add_link(media_type, url)
+    build.links.extend(BuildLink(url=url, media_type=media_type) for media_type, url in links)
     async with factory() as uow, uow.builds.editing(actor="test_fixture", source="fixture"):
         await uow.builds.save(build)
         await uow.commit()
@@ -233,7 +232,7 @@ async def test_a_looked_up_short_link_plays_and_previews_the_build(
         await session.flush()
         account_id = account.id
     build = OtherBuild(submitter_account_id=account_id)
-    build.add_link("video", "https://b23.tv/a1B2c3D")
+    build.replace_links("video", ["https://b23.tv/a1B2c3D"])
     async with factory() as uow, uow.builds.editing(actor="test_fixture", source="fixture"):
         await uow.builds.save(build)
         await uow.commit()

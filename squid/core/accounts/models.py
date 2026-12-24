@@ -544,10 +544,6 @@ class MergeTicket(CreatedAtMixin, Base, kw_only=True):
     )
     """End of the authentication proof window in which the ticket can be redeemed."""
 
-    def is_live_at(self, now: Instant) -> bool:
-        """Whether this ticket may still be redeemed."""
-        return now < self.expires_at
-
 
 class ProfileClearAudit(CreatedAtMixin, Base, kw_only=True):
     """Retain staff attribution without retaining the removed profile content."""

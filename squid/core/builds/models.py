@@ -365,11 +365,6 @@ class Build(Base, kw_only=True):
         """The URLs of one media type, in link order."""
         return tuple(link.url for link in self.links if link.media_type == media_type)
 
-    def add_link(self, media_type: MediaTypeLiteral, url: str) -> None:
-        """Attach one media URL, ignoring exact duplicates."""
-        if not any(link.url == url and link.media_type == media_type for link in self.links):
-            self.links.append(BuildLink(url=url, media_type=media_type))
-
     def replace_links(self, media_type: MediaTypeLiteral, urls: Iterable[str]) -> None:
         """Replace every link of one media type, preserving the others."""
         kept = [link for link in self.links if link.media_type != media_type]
