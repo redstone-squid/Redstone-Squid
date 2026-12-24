@@ -274,7 +274,7 @@ class CaseCog(Cog):
         channel = message.channel
         if message.author.bot or not isinstance(channel, discord.Thread) or not message.content.strip():
             return
-        if message.type is not discord.MessageType.default:
+        if message.type not in (discord.MessageType.default, discord.MessageType.reply):
             return
         if not await self._in_forum(channel):
             return
