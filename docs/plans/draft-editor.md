@@ -4,6 +4,18 @@ Follow-up to the [submission form redesign](submission-form-redesign.md). This p
 new submissions and edits to existing builds. Keep layout in the web client and shared
 rules in core. Each section can ship separately.
 
+## Form order
+
+1. **Files and links** can prefill answers before the user starts typing.
+2. **Compatibility** sets the editions used to filter tag choices.
+3. **Door** groups type, door dimensions, expandability, patterns and restrictions.
+   Adapt this card to the build kind. Keep the facts that name the build together.
+4. **Size and timing** groups overall build dimensions, volume and movement timings.
+5. **About the build** holds the name, description, community tags and measurements.
+6. **Credits and completion** covers contributors, completion date and evidence.
+
+Show the edit summary and submission issues after these cards when relevant.
+
 ## 1. Fix editing and preview errors first
 
 - Reproduce lost keystrokes in `UnitField` on mobile. Check the first digit, decimal input,
@@ -68,9 +80,13 @@ rules in core. Each section can ship separately.
 
 ## 5. Simplify versions and classification
 
-- Start with one Java version. Use compact Edition, From and To rows for both editions
-  and rare split ranges. Offer a single version, a specific end or an open end. Explain
-  how the newest release carries forward. Preserve exclusions when editing.
+- Let people choose Java, Bedrock or both and move on. Keep Java selected on new web
+  drafts. Show the effective release beside each selection. The web submission default
+  is the latest release of each selected edition.
+- Put specific versions, ranges and servers behind one disclosure. Open it for existing
+  details or errors. Use compact From and To rows per selected edition, with a trailing
+  blank row for split ranges. Support exact and open-ended claims, explain how the newest
+  release carries forward and preserve exclusions when editing.
 - Include server presets in version search. Show the selected server as a removable
   attribution and preserve server-only evidence separately from general compatibility.
 - Group restrictions by wiring placement, animated, component and miscellaneous. Expose
