@@ -8,10 +8,11 @@ import {
   tagsList,
   tagsLookup,
 } from "@/generated/sdk.gen";
-import type { TagSemanticKind, TagSummary, TagsListData } from "@/generated/types.gen";
+import type { TagSemanticKind, TagsListData } from "@/generated/types.gen";
 import { officialTagRoute, tagsRoute } from "@/navigation/tags";
 import { load } from "./api";
 import { apiSessionCookie } from "./cookies";
+import { loadEveryPage } from "./pagination";
 import { signInHref, writeHeaders } from "./session";
 
 /**
@@ -23,17 +24,10 @@ type Context = Pick<APIContext, "cookies" | "locals" | "request" | "url" | "redi
 type Official = Extract<TagSemanticKind, "pattern" | "restriction">;
 
 /** Every published tag matching `query`, across pages. */
-export async function allTags(context: Context, query: NonNullable<TagsListData["query"]>) {
-  const items: TagSummary[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await load(
-      tagsList({ client: context.locals.api, query: { ...query, cursor, page_size: 50 } }),
-    );
-    items.push(...page.items);
-    cursor = page.next?.cursor ?? undefined;
-  } while (cursor !== undefined);
-  return items;
+export function allTags(context: Context, query: NonNullable<TagsListData["query"]>) {
+  return loadEveryPage((cursor) =>
+    load(tagsList({ client: context.locals.api, query: { ...query, cursor, page_size: 50 } })),
+  );
 }
 
 /** Search in rules order, keeping whole restriction families together. */

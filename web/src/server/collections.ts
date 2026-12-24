@@ -14,15 +14,10 @@ import {
   collectionsMemberships,
   collectionsUpdate,
 } from "@/generated/sdk.gen";
-import type {
-  CatalogueTarget,
-  CollectionSummary,
-  CollectionVisibility,
-  CreatorTarget,
-} from "@/generated/types.gen";
+import type { CatalogueTarget, CollectionVisibility, CreatorTarget } from "@/generated/types.gen";
 import { addToCollectionRoute, collectionRoute, myCollectionsRoute } from "@/navigation/accounts";
 import { load } from "./api";
-import { cursorLinks } from "./pagination";
+import { cursorLinks, loadEveryPage } from "./pagination";
 import { requireSession, requireWriteSession, returnPath } from "./session";
 
 /**
@@ -239,25 +234,20 @@ function addTarget(url: URL): Target | null {
 }
 
 /** Every collection the visitor owns, reading each page; an account has at most 200. */
-async function allCollections(
+function allCollections(
   context: Context,
   headers: { Cookie: string },
   query: ReturnType<typeof targetQuery>,
 ) {
-  const items: CollectionSummary[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await load(
+  return loadEveryPage((cursor) =>
+    load(
       collectionsList({
         client: context.locals.api,
         headers,
         query: { ...query, cursor, page_size: 50 },
       }),
-    );
-    items.push(...page.items);
-    cursor = page.next?.cursor ?? undefined;
-  } while (cursor !== undefined);
-  return items;
+    ),
+  );
 }
 
 const targetQuery = (target: Target) =>

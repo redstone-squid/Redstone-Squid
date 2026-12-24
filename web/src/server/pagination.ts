@@ -86,6 +86,20 @@ export function pageLinks(
   }
 }
 
+/** Every item of a cursor listing, one page after another. */
+export async function loadEveryPage<T>(
+  loadPage: (cursor: string | undefined) => Promise<{ items: T[]; next: PageAnchor | null }>,
+): Promise<T[]> {
+  const items: T[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await loadPage(cursor);
+    items.push(...page.items);
+    cursor = page.next?.cursor ?? undefined;
+  } while (cursor !== undefined);
+  return items;
+}
+
 /** Previous and next links for a cursor listing, keeping its other query fields. */
 export function cursorLinks(
   url: URL,

@@ -38,12 +38,11 @@ import type {
   ReviewItem,
   ReviewedNameView,
   ReviewVoteSummary,
-  TagProposalDetail,
   TagSummary,
 } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import { load } from "./api";
-import { pageHref, pageLinks, readPageAddress } from "./pagination";
+import { loadEveryPage, pageHref, pageLinks, readPageAddress } from "./pagination";
 import { requireSession, writeHeaders } from "./session";
 import { allTags } from "./tags";
 
@@ -238,16 +237,10 @@ export async function loadReviewQueue(context: Context) {
 
   async function communityManagement(id: number) {
     async function definitions(status: "approved" | "archived") {
-      const tags: TagProposalDetail[] = [];
-      let cursor: string | undefined;
-      do {
-        const page = await load(
-          tagProposalsList({ client, headers, query: { status, cursor, page_size: 50 } }),
-        );
-        tags.push(...page.items.filter((item) => item.value_type === "none"));
-        cursor = page.next?.cursor ?? undefined;
-      } while (cursor !== undefined);
-      return tags;
+      const tags = await loadEveryPage((cursor) =>
+        load(tagProposalsList({ client, headers, query: { status, cursor, page_size: 50 } })),
+      );
+      return tags.filter((item) => item.value_type === "none");
     }
     const [active, archived] = await Promise.all([
       definitions("approved"),
