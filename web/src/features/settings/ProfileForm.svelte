@@ -130,6 +130,7 @@
   onbeforeunload={(event) => {
     if (dirty && !submitting) event.preventDefault();
   }}
+  onpageshow={() => (submitting = false)}
 />
 
 <form method="post" onsubmit={() => (submitting = true)}>
