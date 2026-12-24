@@ -28,7 +28,7 @@ from squid.core.builds.domain.community import CommunityTag, TagUse
 from squid.core.builds.domain.tags import normalize_tag_name
 from squid.core.builds.errors import AliasAlreadyAddedError
 from squid.core.edits.application import EditRunner
-from squid.core.edits.domain import EditCommand, EditValues, LatestRevision, Revision
+from squid.core.edits.domain import EditCommand, EditValues, Revision
 from squid.core.errors import ConflictError, ValidationError
 from squid.core.i18n import tr
 from squid.core.pagination import Page, PageSelector, offset_page
@@ -324,7 +324,9 @@ class TagReview:
                 if not changes:
                     continue
                 changes["comment"] = comment
-                command = EditCommand(BUILD_EDIT, (LatestRevision(build_target(build_id)),), EditValues.of(changes))
+                command = EditCommand(
+                    BUILD_EDIT, (Revision(build_target(build_id), build.revision),), EditValues.of(changes)
+                )
                 await self._edits.execute(command)
             except ConflictError, ValidationError:
                 failed.append(build_id)
