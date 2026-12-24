@@ -133,11 +133,15 @@ class _TransactionEngine:
             except BaseException as error:
                 with _runtime.hold():
                     self.rollback(error)
+                    self.release()
                 raise
 
             # Deliver queued listeners only after notifications and result hooks.
             with _runtime.hold():
-                self.commit()
+                try:
+                    self.commit()
+                finally:
+                    self.release()
 
     def commit(self) -> None:
         """Publish staged work and deliver its outcome, preserving the commit on later failure."""
@@ -259,6 +263,18 @@ class _TransactionEngine:
         self.resource_views.clear()
         _runtime.listeners.update(self.deferred_listeners)
         self.deferred_listeners.clear()
+
+    def release(self) -> None:
+        """Forget the finished work. A child task's context can keep this engine alive much longer."""
+        self.writes.clear()
+        self.participant_writes.clear()
+        self.observed.clear()
+        self.strong.clear()
+        self.preconditions.clear()
+        self.changed.clear()
+        self.born.clear()
+        self.hooks.clear()
+        self.participants = _Participants()
 
     def _deliver_result(self, result: TransactionResult, *, run_hooks: bool = True) -> None:
         self.handle._result = result
