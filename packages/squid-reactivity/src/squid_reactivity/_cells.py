@@ -164,13 +164,11 @@ class _Cell[ValueT](_ReactiveSource):
         self.track(self.revision)
         return self.value
 
-    def staged_value(self) -> ValueT | _Missing:
-        """Return the active transaction's pending value, or _MISSING if none is staged."""
+    def peek(self) -> ValueT | _Missing:
+        """Return what read() would, without recording it. _MISSING may itself be the staged value."""
         current = _active()
-        if current is None:
-            return _MISSING
-        entry = current.staged(self)
-        return _MISSING if entry is None else entry.value
+        entry = None if current is None else current.staged(self)
+        return self.value if entry is None else entry.value
 
     def write(self, value: ValueT | _Missing) -> None:
         self.value = value

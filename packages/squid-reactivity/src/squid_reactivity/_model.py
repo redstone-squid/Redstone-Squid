@@ -191,9 +191,7 @@ class _State[ValueT]:
         _check_write(instance, self.public_name)
         cell: _Cell[ValueT] | None = instance.__dict__.get(self._name)
         if cell is not None:
-            held = cell.staged_value()
-            if held is _MISSING:
-                held = cell.value
+            held = cell.peek()
             # Opaque fields compare by identity: their values are collaborators, and `==` on
             # one is the author's code, not a cheap settled-value check.
             if held is value if self.opaque else _equal(held, value):
@@ -228,7 +226,7 @@ class _State[ValueT]:
     def is_set(self, instance: ReactiveStateOwner) -> bool:
         """Whether this field currently holds a value of its own rather than its default."""
         cell: _Cell[ValueT] | None = instance.__dict__.get(self._name)
-        return cell is not None and (cell.value is not _MISSING or cell.staged_value() is not _MISSING)
+        return cell is not None and cell.peek() is not _MISSING
 
     def mutated(self, instance: ReactiveStateOwner) -> None:
         """Stage a version change for an opaque value that was mutated in place.
@@ -238,13 +236,10 @@ class _State[ValueT]:
         __set__ because its identity comparison would discard this same-object write.
         """
         cell = self.cell(instance)
-        held = cell.staged_value()
-        if held is _MISSING:
-            held = cell.value
         reversible = cell.reversible
         cell.reversible = False
         try:
-            _write(instance, self._name, cell, held)
+            _write(instance, self._name, cell, cell.peek())
         finally:
             cell.reversible = reversible
 
