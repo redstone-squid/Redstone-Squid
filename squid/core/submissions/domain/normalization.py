@@ -74,9 +74,7 @@ def normalize_submission(
         ),
         schematic_policy=policy,
         ai_generated=ai_generated,
-        sponsor_attribution=(
-            _required_bool(answers, "sponsor_attribution") if origin is SubmissionOrigin.PAPER else False
-        ),
+        sponsor_attribution=origin is SubmissionOrigin.PAPER and answers.get("sponsor_attribution") is True,
         artifacts=readiness.artifacts,
         source_installation_id=source_installation_id,
         sponsor=sponsor,

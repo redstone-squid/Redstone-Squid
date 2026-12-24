@@ -39,6 +39,7 @@ from squid.core.records.timeline_models import RecordCategory, TimelineCurrent, 
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.reviews import SubmissionDetail, SubmissionStatus, SubmissionSummary
 from squid.core.submissions.domain import DraftSnapshot
+from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.infrastructure.official import sync_official_tags
 from squid.core.tags.models import TagDefinition, UnitDefinition
 from squid.core.tags.official import OFFICIAL_TAGS
@@ -248,6 +249,18 @@ async def test_tag_changes_advance_all_input_generations(
     async with sessions() as session:
         before = dict(
             (await session.execute(select(RecordInputGeneration.build_kind, RecordInputGeneration.generation))).all()
+        )
+    async with sessions.begin() as session:
+        # Records never compare community tags, so this one advances nothing.
+        session.add(
+            TagDefinition(
+                stable_key="community_test",
+                display_name="Test",
+                authority=TagAuthority.USER,
+                semantic_kind=TagSemanticKind.SHOWCASE,
+                value_type=TagValueType.NONE,
+                moderation_status=TagModerationStatus.APPROVED,
+            )
         )
     async with sessions.begin() as session:
         session.add(UnitDefinition(key="test_record_unit", dimension="length", symbol="t", scale_to_base=Decimal(2)))

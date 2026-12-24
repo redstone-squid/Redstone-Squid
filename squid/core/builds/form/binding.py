@@ -177,7 +177,7 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
         compatibility=BuildCompatibility.from_json(answers["compatibility"])
         if answers.get("compatibility") is not None
         else None,
-        credits=tuple(read_credits(answers.get("credits", []))),
+        credits=tuple(read_credits(answers.get("credits") or [])),
         links=tuple({link.url: link for link in links()}.values()),
         completion_time=text("completion_date") or text("completion"),
         completion_evidence=text("completion_evidence"),

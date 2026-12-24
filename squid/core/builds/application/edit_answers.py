@@ -151,7 +151,7 @@ class BuildAnswers:
         if changed(("community_tags", "measurements")):
             showcase_tags = (
                 *(ShowcaseTag(key) for key in _strings(after.get("community_tags"))),
-                *read_showcase_tags(after.get("measurements", [])),
+                *read_showcase_tags(after.get("measurements") or []),
             )
         verified = state.verified or (
             self.answers.get("details_verified") is False and after.get("details_verified") is True
@@ -164,7 +164,7 @@ class BuildAnswers:
         if not isinstance(eligible, bool):
             raise ValidationError
         new_tags = (
-            CommunityTag.read(after.get("new_community_tags", []))
+            CommunityTag.read(after.get("new_community_tags") or [])
             if changed(("new_community_tags",))
             else state.new_community_tags
         )
