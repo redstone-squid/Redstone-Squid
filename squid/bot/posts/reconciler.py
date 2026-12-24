@@ -19,7 +19,7 @@ import discord
 import squid_ui.ext.discord as sd
 from squid.bot._types import GuildMessageable
 from squid.bot.message_adapter import to_message_snapshot
-from squid.bot.posts.renderer import DesiredPost, PostRenderer
+from squid.bot.posts.renderer import DesiredPost, KeptPost, PostRenderer
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.concurrency import DISCORD_FANOUT_LIMIT, TaskFailure, run_all, settle_all
 from squid.core.posts.domain import ResourceKind
@@ -77,6 +77,7 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
             await self._remove_all(existing)
             return
         wanted_channels = {post.channel_id for post in desired}
+        desired = [post for post in desired if not isinstance(post, KeptPost)]
         suppressed = {post.channel_id for post in existing if not post.is_live}
 
         # Edits only read the shared layout. Finish them before sending new posts,

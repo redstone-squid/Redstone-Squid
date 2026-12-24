@@ -9,7 +9,7 @@ import discord
 import squid_ui.ext.discord as sd
 from squid.bot._types import GuildMessageable
 from squid.bot.i18n import resolve_locale
-from squid.bot.posts.renderer import DesiredPost, PostRenderer
+from squid.bot.posts.renderer import DesiredPost, KeptPost, PostRenderer
 from squid.bot.starboard.render import starboard_layout
 from squid.core.posts.domain import ResourceKind, StarboardEntryKey
 from squid.core.starboard.domain import entry_should_be_posted
@@ -32,7 +32,7 @@ class StarboardEntryRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         self.bot = bot
 
     @override
-    async def desired(self, resource_key: str, live_channels: Set[int]) -> Sequence[DesiredPost] | None:
+    async def desired(self, resource_key: str, live_channels: Set[int]) -> Sequence[DesiredPost | KeptPost] | None:
         key = StarboardEntryKey.parse(resource_key)
         application = self.bot.current_application()
         state = await application.starboards.entry_state(key.starboard_id, key.origin_message_id)
@@ -47,12 +47,17 @@ class StarboardEntryRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         ):
             return ()
 
+        # Without its source a mirror cannot be rendered again, only left alone.
+        kept = [KeptPost(channel_id) for channel_id in live_channels]
+        if not state.origin.present:
+            return kept
         message_destination = await self._channel(state.config.channel_id)
         lookup = await self.bot.lookup_message(state.origin.channel_id, state.origin.id)
         if lookup.gone:
-            # Deleted while the bot was offline. Recording it lets each board's entry apply its
-            # link_deletes setting; the database queues those entries for another render.
+            # Deleted while the bot was offline. Recording it queues the other boards' entries
+            # for a render that applies their own link_deletes settings.
             await application.starboards.mark_origin_deleted(state.origin.id)
+            return () if state.config.link_deletes else kept
         origin = lookup.message
         if message_destination is None or origin is None or _unsafe_nsfw(origin.channel, message_destination):
             return ()

@@ -21,6 +21,13 @@ class DesiredPost:
     allowed_mentions: discord.AllowedMentions = field(default_factory=sd.delivery.no_mentions)
 
 
+@dataclass(frozen=True, slots=True)
+class KeptPost:
+    """A live post to leave as it is, because its content can no longer be rendered."""
+
+    channel_id: int
+
+
 class PostRenderer(Protocol):
     """Choose destinations and content for one resource kind.
 
@@ -37,8 +44,8 @@ class PostRenderer(Protocol):
     Starboard mirrors allow replacement; build and vote cards preserve removal.
     """
 
-    async def desired(self, resource_key: str, live_channels: Set[int]) -> Sequence[DesiredPost] | None:
-        """Return at most one desired post per channel, or `None` if the resource is gone.
+    async def desired(self, resource_key: str, live_channels: Set[int]) -> Sequence[DesiredPost | KeptPost] | None:
+        """Return at most one post per channel, or `None` if the resource is gone.
 
         Both `None` and an empty sequence remove the resource's existing posts.
         """

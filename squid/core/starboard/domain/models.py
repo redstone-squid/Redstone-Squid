@@ -101,8 +101,7 @@ def entry_should_be_posted(
 
     At or below `required_remove`, remove the post. At or above `required`, create
     it. Between those bounds, preserve `currently_posted`. If the origin is gone,
-    retain an existing post only when `link_deletes` is disabled; this decision
-    does not establish whether Discord can still supply content for rendering.
+    retain an existing post only when `link_deletes` is disabled.
     """
     if not origin_present:
         # A deleted source removes its mirror only where the board links deletions.
