@@ -404,13 +404,13 @@ class SchematicService:
     async def _compare_candidate(
         self, ingested: IngestedSchematic, left: bytes, stored: StoredSchematic, deadline: float
     ) -> SchematicComparison | None:
-        right = await self._store.get_file(stored.file_sha256)
-        if right is None:
-            return None
-        remaining = deadline - anyio.current_time()
-        if remaining <= 0:
-            return None
         try:
+            right = await self._store.get_file(stored.file_sha256)
+            if right is None:
+                return None
+            remaining = deadline - anyio.current_time()
+            if remaining <= 0:
+                return None
             return await self._analyzer.compare(
                 left,
                 right,
