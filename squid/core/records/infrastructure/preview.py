@@ -17,6 +17,7 @@ from squid.core.builds.application.queries import BuildQueries
 from squid.core.builds.domain import BuildCategory, UnresolvedTags
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE
+from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.form import ChoiceOption
 from squid.core.builds.history_models import BuildHistorySnapshot
@@ -327,7 +328,10 @@ def _historical_build(history: dict[str, Any], definitions: dict[int, TagDefinit
     build.reported_volume_approximate = common.get("reported_volume_approximate", False)
     build.release_declaration = common.get("release_declaration")
     build.version_spec = common.get("version_spec")
+    if convention := common.get("timing_convention"):
+        build.timing_convention = TimingConvention(convention)
     build.extra_info = common.get("extra_info") or {}
+    build.completion_time = common.get("completion_time")
     build.completion_at = (
         Instant(datetime.fromisoformat(common["completion_at"])) if common.get("completion_at") else None
     )
