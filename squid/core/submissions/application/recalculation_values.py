@@ -34,6 +34,7 @@ class RecalculationProposalSort(StrEnum):
     """Display order of a proposal listing. `ID` is the order for full traversal."""
 
     ID = "id"
+    DECIDED = "decided"
     OLDEST = "oldest"
 
 
@@ -61,6 +62,12 @@ class RecalculationProposal:
     expires_at: Instant
     approved_by_account_id: int | None = None
     applied_revision: int | None = None
+    applied_at: Instant | None = None
+
+    def status_at(self, now: Instant) -> RecalculationProposalStatus:
+        if self.applied_revision is not None:
+            return RecalculationProposalStatus.APPLIED
+        return RecalculationProposalStatus.EXPIRED if self.expires_at <= now else RecalculationProposalStatus.PENDING
 
     def applied_to(self, build: Build) -> BuildState:
         """The build's state with what inference found, never clearing what it did not find.

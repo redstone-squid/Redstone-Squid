@@ -1,6 +1,7 @@
 """Stored reports against published builds and records."""
 
 from dataclasses import dataclass
+from uuid import UUID
 
 from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -79,6 +80,7 @@ class CatalogueReport(Base, kw_only=True):
     reviewer_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
     )
+    resolution_id: Mapped[UUID | None] = mapped_column(default=None)
     resolved_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
 
 

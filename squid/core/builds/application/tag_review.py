@@ -105,6 +105,9 @@ class UnofficialTagQueries(Protocol):
 
 
 class CommunityRepository(Protocol):
+    def record_review(
+        self, reviewer: int, kind: str, name: str, action: str, target: str | None, mapped: list[int], failed: list[int]
+    ) -> None: ...
     async def community_for_update(self, tag_id: int, revision: int) -> TagDefinition: ...
     async def revise_community(self, tag: TagDefinition, change: CommunityTag) -> None: ...
     async def community_uses(self, tag_id: int) -> list[TagUse]: ...
@@ -247,6 +250,7 @@ class TagReview:
             tag.display_name,
             lambda state, name: mapped_state(state, "showcase", name, tag),
             tag.display_name,
+            approved=True,
         )
 
     async def map(self, kind: UnofficialKind, name: str, tag_key: str) -> MappingResult:
@@ -302,6 +306,8 @@ class TagReview:
         name: str,
         change: Callable[[BuildState, str], BuildState],
         tag_name: str | None,
+        *,
+        approved: bool = False,
     ) -> MappingResult:
         async with self._factory() as uow:
             holders = await uow.build_queries.unofficial_holders(kind, name)
@@ -330,6 +336,11 @@ class TagReview:
                 failed.append(build_id)
             else:
                 mapped.append(build_id)
+        # Individual builds commit independently. Keep the outcome of the whole review together.
+        action = "approved" if approved else "mapped" if tag_name else "dropped"
+        async with self._factory() as uow:
+            uow.tags.record_review(self._actor.require_account_id(), kind, name, action, tag_name, mapped, failed)
+            await uow.commit()
         return MappingResult(tuple(mapped), tuple(failed))
 
 

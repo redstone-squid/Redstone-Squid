@@ -13,6 +13,7 @@ from litestar.di import NamedDependency, Provide
 from litestar.params import FromPath, FromQuery, JSONBody, SkipValidation
 from msgspec import Meta
 from pydantic import BaseModel, Field
+from whenever import Instant
 
 from squid.api.contract import DEVICE, WEB, WEB_WRITE, contract, transport_only
 from squid.api.dependencies import Application, CurrentCaller
@@ -55,6 +56,9 @@ class RecalculationProposalResponse(BaseModel):
     expected_revision: int | None
     before: dict[str, JSONValue]
     after: dict[str, JSONValue]
+    status: RecalculationProposalStatus
+    created_at: str
+    applied_at: str | None
     expires_at: str
     applied_revision: int | None
 
@@ -85,6 +89,9 @@ class RecalculationProposalResponse(BaseModel):
                     expected_revision=proposal.expected_revision,
                     before=proposal.before,
                     after=proposal.after,
+                    status=proposal.status_at(Instant.now()),
+                    created_at=proposal.created_at.format_iso(),
+                    applied_at=proposal.applied_at.format_iso() if proposal.applied_at else None,
                     expires_at=proposal.expires_at.format_iso(),
                     applied_revision=proposal.applied_revision,
                 )

@@ -1143,6 +1143,9 @@ class BuildVersionReport(Base, kw_only=True):
         server_default=VersionResultStatus.CONFIRMED.value,
     )
     """Only confirmed reports decide which releases the build works in."""
+    settlement_id: Mapped[uuid.UUID | None] = mapped_column(UUID, default=None)
+    settled_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
+    settlement: Mapped[str | None] = mapped_column(Text, default=None)
     reviewer_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
     )

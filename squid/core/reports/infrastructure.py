@@ -1,6 +1,7 @@
 """Report queries bound to the current transaction."""
 
 from collections.abc import Callable, Sequence
+from uuid import uuid4
 
 from sqlalchemy import ColumnElement, func, select, text, true, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
@@ -137,7 +138,7 @@ class PostgresCatalogueReportRepository:
         query = (
             update(CatalogueReport)
             .where(*conditions, CatalogueReport.status == ReportStatus.OPEN)
-            .values(status=status, reviewer_id=reviewer_id, resolved_at=func.now())
+            .values(status=status, reviewer_id=reviewer_id, resolved_at=func.now(), resolution_id=uuid4())
             .returning(CatalogueReport)
             .execution_options(synchronize_session=False)
         )
