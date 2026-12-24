@@ -9,7 +9,7 @@ from squid.bot.catalogue.build_label import BUILD_CATEGORY_EMOJI
 from squid.bot.routes import AppRequest
 from squid.bot.submission.ingestion import admit_candidates
 from squid.bot.submission.ui import controls as build_controls
-from squid.bot.submission.ui.drafts import DraftEditorScreen
+from squid.bot.submission.ui.drafts.panel import DraftEditorScreen
 from squid.bot.ui import tr
 from squid.core.builds.domain import BuildCategory
 from squid.core.errors import SquidError

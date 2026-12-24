@@ -862,6 +862,18 @@ def _dimensions_entry(
     )
 
 
+def field_names(manifest: FormManifest, category: str, field_ids: Iterable[str]) -> Text:
+    """Join field labels for a sentence, naming each group of dimensions once."""
+    labels = {field.id: field.label for field in manifest.fields_for(category)}
+    names: list[TextLike] = []
+    for field_id in field_ids:
+        group = next((group for group in DIMENSION_GROUPS if field_id in group.field_ids), None)
+        name = group.label if group is not None else md(t"{(labels.get(field_id, field_id))}")
+        if name not in names:
+            names.append(name)
+    return Text.join(", ", names)
+
+
 def modal_chunks(section: EditorSection) -> tuple[FormSection, ...]:
     """The modals for a part's typed fields, never mixing form sections; catalogue fields are left out."""
     return tuple(chunk for part in section.parts for chunk in _split_section(part))

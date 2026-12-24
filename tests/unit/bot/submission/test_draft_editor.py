@@ -15,7 +15,8 @@ from whenever import Instant
 
 import squid_ui as ui
 from squid.bot.submission.build_card import build_card
-from squid.bot.submission.ui.drafts import DraftCategoryScreen, DraftEditorScreen
+from squid.bot.submission.ui.drafts.category import DraftCategoryScreen
+from squid.bot.submission.ui.drafts.panel import DraftEditorScreen
 from squid.core.actors import Actor, UserActor
 from squid.core.builds.form import (
     CURRENT_SUBMISSION_SCHEMA,

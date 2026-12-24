@@ -8,7 +8,7 @@ import discord
 from squid.bot.app import RedstoneSquid
 from squid.bot.i18n import to_locale_str
 from squid.bot.submission.ui.controls import edit_build
-from squid.bot.submission.ui.drafts import DraftEditorScreen
+from squid.bot.submission.ui.drafts.panel import DraftEditorScreen
 from squid.bot.ui import text_node
 from squid.core.errors import AuthorizationError, ValidationError
 from squid_i18n import tr

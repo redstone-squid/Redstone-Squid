@@ -1,22 +1,19 @@
 """Schematic checks and file tools for the draft editor."""
 
 from collections.abc import Iterator
-from typing import TYPE_CHECKING, override
+from typing import override
 
 import anyio
 from anyio.abc import TaskStatus
 
 import squid_ui as ui
 from squid.bot.submission import draft
+from squid.bot.submission.ui.drafts.workspace import DraftWorkspace
 from squid.core.i18n import tr
 from squid.core.submissions.domain.schematics import DraftSchematicState
 from squid_reactivity import transaction
 from squid_ui.content.text import TextLike
 from squid_ui.ext.discord import PressEvent, ScreenNode
-
-if TYPE_CHECKING:
-    from squid.bot.submission.ui.drafts import DraftWorkspace
-
 
 _POLL_SECONDS = 2
 _READING_LIMIT_SECONDS = 180

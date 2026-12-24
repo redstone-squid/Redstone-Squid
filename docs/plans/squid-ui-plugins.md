@@ -116,9 +116,9 @@ so [BuildLineage](../../squid/bot/submission/ui/lineage.py) can skip the
 successor query until then. [BuildReview](../../squid/bot/catalogue/build_review.py)
 owns the confirmation that replaces the controls during review.
 
-[DraftSchematics](../../squid/bot/submission/ui/draft_tools.py) contributes
+[DraftSchematics](../../squid/bot/submission/ui/drafts/schematics.py) contributes
 to [`draft.checks` and `draft.file_tools`](../../squid/bot/submission/draft.py).
-The [draft editor](../../squid/bot/submission/ui/drafts.py) and
+The [draft editor](../../squid/bot/submission/ui/drafts/panel.py) and
 [saved build editor](../../squid/bot/submission/ui/build_edit.py) both install
 [RecordImpact](../../squid/bot/submission/ui/impact.py). Each places
 `ui.use(self.impact).action` in its own row and supplies its own preview loader.

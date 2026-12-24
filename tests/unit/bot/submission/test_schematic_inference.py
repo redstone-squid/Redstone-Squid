@@ -9,7 +9,7 @@ from uuid import uuid4
 import anyio
 import pytest
 
-from squid.bot.submission.ui.drafts import FilesEditorScreen
+from squid.bot.submission.ui.drafts.files import FilesEditorScreen
 from squid.core.records.application.preview import RecordPreview, RecordPreviews
 from squid.core.schematics.domain.doors.detection import detect_cycle
 from squid.core.submissions.application.intake import SuppliedAttachment

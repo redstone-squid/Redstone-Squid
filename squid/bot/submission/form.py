@@ -17,7 +17,8 @@ from squid.bot.submission.build_card import BuildCard
 from squid.bot.submission.draft_intake import receive_attachments
 from squid.bot.submission.input import optional_text, split_values
 from squid.bot.submission.parse import parse_dimensions, parse_hallway_dimensions
-from squid.bot.submission.ui.drafts import DraftEditorScreen, field_names
+from squid.bot.submission.ui.drafts.panel import DraftEditorScreen
+from squid.bot.submission.ui.sections import field_names
 from squid.bot.ui import error_node
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorOrientationLiteral
 from squid.core.builds.domain.models import BuildCategoryLiteral

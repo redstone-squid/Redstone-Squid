@@ -12,7 +12,8 @@ from squid.bot.app import RedstoneSquid
 from squid.bot.frame import ScreenFrame
 from squid.bot.page_source import PageListing, PageSource, page_batch
 from squid.bot.routes import AppContent, AppRequest, AppRoutes, ScreenUnavailable
-from squid.bot.submission.ui import drafts as draft_ui
+from squid.bot.submission.ui.drafts.panel import DraftEditorScreen
+from squid.bot.submission.ui.drafts.recovery import DraftRecoveryScreen
 from squid.bot.submission.ui.inference import reopen_inference
 from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
@@ -128,18 +129,18 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
             ui.action_row(
                 ui.routed_action(
                     tr(t"build-drafts-open = Open"),
-                    draft_ui.DraftEditorScreen.open_draft.custom_id(draft_id=draft.snapshot.id),
+                    DraftEditorScreen.open_draft.custom_id(draft_id=draft.snapshot.id),
                     key=f"open-draft-{draft.snapshot.id}",
                 ),
                 ui.routed_action(
                     tr(t"draft-recovery-help = Get help"),
-                    draft_ui.DraftRecoveryScreen.open.custom_id(draft_id=draft.snapshot.id, mode="help"),
+                    DraftRecoveryScreen.open.custom_id(draft_id=draft.snapshot.id, mode="help"),
                     key=f"help-{draft.snapshot.id}",
                 ),
                 draft.viewer(self.account_id).can_discard
                 and ui.routed_action(
                     tr(t"draft-recovery-delete = Delete draft"),
-                    draft_ui.DraftRecoveryScreen.open.custom_id(draft_id=draft.snapshot.id, mode="delete"),
+                    DraftRecoveryScreen.open.custom_id(draft_id=draft.snapshot.id, mode="delete"),
                     key=f"delete-{draft.snapshot.id}",
                 ),
             ),

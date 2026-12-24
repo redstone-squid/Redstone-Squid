@@ -14,7 +14,7 @@ from squid.bot.edit_controller import EditController
 from squid.bot.lookup import pick
 from squid.bot.notification_text import notification_details, notification_summary
 from squid.bot.page_source import PageSource
-from squid.bot.submission.ui.drafts import DraftEditorScreen
+from squid.bot.submission.ui.drafts.panel import DraftEditorScreen
 from squid.bot.ui import tr
 from squid.core.actors import Actor
 from squid.core.builds.domain.opening_filter import DoorOpeningFilter
