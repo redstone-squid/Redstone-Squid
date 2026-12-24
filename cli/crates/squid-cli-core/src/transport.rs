@@ -10,7 +10,6 @@ use std::io::{self, Read};
 use std::path::Path;
 use std::time::Duration;
 
-use reqwest::StatusCode;
 use reqwest::blocking::{Client, Response};
 use reqwest::header::{
     ACCEPT, ACCEPT_LANGUAGE, AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue, RETRY_AFTER,
@@ -767,17 +766,12 @@ impl TransportError {
 
 /// Map an HTTP status to the CLI's stable error class without interpreting localized text.
 #[must_use]
-pub const fn status_class(status: StatusCode) -> crate::exit::ExitStatus {
-    status_code_class(status.as_u16())
-}
-
-/// Map a raw HTTP status to the CLI's stable error class.
-#[must_use]
 pub const fn status_code_class(status: u16) -> crate::exit::ExitStatus {
     match status {
         401 => crate::exit::ExitStatus::Authentication,
         403 => crate::exit::ExitStatus::Authorization,
-        409 => crate::exit::ExitStatus::Conflict,
+        // The API answers 412 when a draft or setting changed since the client read it.
+        409 | 412 => crate::exit::ExitStatus::Conflict,
         429 => crate::exit::ExitStatus::RateLimited,
         500..=599 => crate::exit::ExitStatus::Unavailable,
         _ => crate::exit::ExitStatus::ServerRejection,
@@ -796,8 +790,8 @@ mod tests {
     use serde_json::Value;
 
     use super::{
-        ApiClient, ApiMethod, ApiRequest, ClientInstanceId, TransportError, status_class,
-        status_code_class, validate_endpoint_path,
+        ApiClient, ApiMethod, ApiRequest, ClientInstanceId, TransportError, status_code_class,
+        validate_endpoint_path,
     };
     use crate::exit::ExitStatus;
     use crate::form::RendererCapabilities;
@@ -924,26 +918,12 @@ mod tests {
 
     #[test]
     fn maps_http_statuses_to_stable_exit_classes() {
-        assert_eq!(
-            status_class(reqwest::StatusCode::UNAUTHORIZED),
-            ExitStatus::Authentication
-        );
-        assert_eq!(
-            status_class(reqwest::StatusCode::FORBIDDEN),
-            ExitStatus::Authorization
-        );
-        assert_eq!(
-            status_class(reqwest::StatusCode::CONFLICT),
-            ExitStatus::Conflict
-        );
-        assert_eq!(
-            status_class(reqwest::StatusCode::TOO_MANY_REQUESTS),
-            ExitStatus::RateLimited
-        );
-        assert_eq!(
-            status_class(reqwest::StatusCode::SERVICE_UNAVAILABLE),
-            ExitStatus::Unavailable,
-        );
+        assert_eq!(status_code_class(401), ExitStatus::Authentication);
+        assert_eq!(status_code_class(403), ExitStatus::Authorization);
+        assert_eq!(status_code_class(409), ExitStatus::Conflict);
+        assert_eq!(status_code_class(429), ExitStatus::RateLimited);
+        assert_eq!(status_code_class(503), ExitStatus::Unavailable);
+        assert_eq!(status_code_class(412), ExitStatus::Conflict);
         assert_eq!(status_code_class(422), ExitStatus::ServerRejection);
     }
 

@@ -108,7 +108,7 @@ path and bytes are never copied into CLI state:
 
 ```console
 squid media upload DRAFT_ID image screenshot.png --wait
-squid media upload DRAFT_ID video demonstration.mp4 --strip-audio
+squid media upload DRAFT_ID video demonstration.mp4
 squid media list DRAFT_ID
 squid media status DRAFT_ID UPLOAD_ID
 squid media discard DRAFT_ID UPLOAD_ID
