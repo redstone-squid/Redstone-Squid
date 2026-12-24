@@ -1,5 +1,6 @@
 package com.redstonesquid.minecraft.core.auth
 
+import com.redstonesquid.minecraft.core.http.BackendApiException
 import com.redstonesquid.minecraft.core.http.BackendHttpMethod
 import com.redstonesquid.minecraft.core.http.BackendRequest
 import com.redstonesquid.minecraft.core.http.BackendTransport
@@ -21,16 +22,20 @@ import java.time.Instant
 import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.atomic.AtomicInteger
 
-/** A challenge to display and poll until approval or expiry; implementations retain exchange secrets. */
-public sealed interface PendingPlayerAuthorization {
-    public val challengeId: UUID
-    public val javaUuid: UUID
-    public val userCode: String
-    public val expiresAt: Instant
-    public val pollingIntervalSeconds: Int
-    public val verificationUri: String?
-    public val verificationUriComplete: String?
+/** A challenge to display and poll until approval or expiry; subclasses retain exchange secrets. */
+public sealed class PendingPlayerAuthorization {
+    public abstract val challengeId: UUID
+    public abstract val javaUuid: UUID
+    public abstract val userCode: String
+    public abstract val expiresAt: Instant
+    public abstract val pollingIntervalSeconds: Int
+    public abstract val verificationUri: String?
+    public abstract val verificationUriComplete: String?
+
+    /** Polls the backend has answered as still pending; it numbers the next poll's idempotency key. */
+    internal val answeredPolls: AtomicInteger = AtomicInteger()
 }
 
 public class PendingPaperAuthorization internal constructor(
@@ -44,16 +49,14 @@ public class PendingPaperAuthorization internal constructor(
     public val installationKey: PaperInstallationKey,
     internal val installationId: UUID,
     private val deviceCode: String,
-    internal val exchangeIdempotencyKey: String,
-) : PendingPlayerAuthorization {
+) : PendingPlayerAuthorization() {
     internal fun <T> useDeviceCode(action: (String) -> T): T = action(deviceCode)
 
     override fun toString(): String =
         "PendingPaperAuthorization(challengeId=$challengeId, javaUuid=$javaUuid, userCode=$userCode, " +
             "expiresAt=$expiresAt, pollingIntervalSeconds=$pollingIntervalSeconds, " +
             "installationKey=$installationKey, verificationUri=$verificationUri, " +
-            "verificationUriComplete=$verificationUriComplete, deviceCode=<redacted>, " +
-            "exchangeIdempotencyKey=<redacted>)"
+            "verificationUriComplete=$verificationUriComplete, deviceCode=<redacted>)"
 }
 
 public class PendingFabricAuthorization internal constructor(
@@ -66,8 +69,7 @@ public class PendingFabricAuthorization internal constructor(
     override val verificationUriComplete: String?,
     private val deviceCode: String,
     private val pkceVerifier: String,
-    internal val exchangeIdempotencyKey: String,
-) : PendingPlayerAuthorization {
+) : PendingPlayerAuthorization() {
     internal fun <T> useSecrets(action: (deviceCode: String, pkceVerifier: String) -> T): T =
         action(deviceCode, pkceVerifier)
 
@@ -75,7 +77,7 @@ public class PendingFabricAuthorization internal constructor(
         "PendingFabricAuthorization(challengeId=$challengeId, javaUuid=$javaUuid, userCode=$userCode, " +
             "expiresAt=$expiresAt, pollingIntervalSeconds=$pollingIntervalSeconds, " +
             "verificationUri=$verificationUri, verificationUriComplete=$verificationUriComplete, " +
-            "deviceCode=<redacted>, pkceVerifier=<redacted>, exchangeIdempotencyKey=<redacted>)"
+            "deviceCode=<redacted>, pkceVerifier=<redacted>)"
 }
 
 public data class AuthorizedPlayer(
@@ -129,15 +131,7 @@ public class MinecraftDeviceAuthorizationClient(
         val body = pending.useDeviceCode { deviceCode ->
             MinecraftAuthProtocolJson.encodePaperExchange(PaperChallengeExchangeRequest(deviceCode))
         }
-        return transport.executeJson(
-            authRequest(
-                MinecraftAuthApiPaths.PAPER_EXCHANGE,
-                body,
-                installation.headers() + mapOf("Idempotency-Key" to pending.exchangeIdempotencyKey),
-            ),
-            "Paper player grant response",
-            MinecraftAuthProtocolJson::decodeGrant,
-        ).thenApply { response ->
+        return poll(pending, MinecraftAuthApiPaths.PAPER_EXCHANGE, body, installation.headers()).thenApply { response ->
             storeGrant(
                 response,
                 expectedJavaUuid = pending.javaUuid,
@@ -164,21 +158,35 @@ public class MinecraftDeviceAuthorizationClient(
         val body = pending.useSecrets { deviceCode, verifier ->
             MinecraftAuthProtocolJson.encodeFabricExchange(FabricChallengeExchangeRequest(deviceCode, verifier))
         }
-        return transport.executeJson(
-            authRequest(
-                MinecraftAuthApiPaths.FABRIC_EXCHANGE,
-                body,
-                mapOf("Idempotency-Key" to pending.exchangeIdempotencyKey),
-            ),
-            "Fabric player grant response",
-            MinecraftAuthProtocolJson::decodeGrant,
-        ).thenApply { response ->
+        return poll(pending, MinecraftAuthApiPaths.FABRIC_EXCHANGE, body).thenApply { response ->
             storeGrant(
                 response,
                 expectedJavaUuid = pending.javaUuid,
                 expectedOrigin = MinecraftOrigin.FABRIC,
                 expectedInstallationId = null,
             )
+        }
+    }
+
+    /**
+     * The backend replays the stored answer for a repeated key, "still pending" included, so each answered
+     * poll moves to a new key. An unanswered poll keeps its key, since the backend issues the grant only once.
+     */
+    private fun poll(
+        pending: PendingPlayerAuthorization,
+        path: String,
+        body: String,
+        headers: Map<String, String> = emptyMap(),
+    ): CompletableFuture<IssuedPlayerGrantResponse> {
+        val key = "minecraft-exchange:${pending.challengeId}:${pending.answeredPolls.get()}"
+        return transport.executeJson(
+            authRequest(path, body, headers + ("Idempotency-Key" to key)),
+            "player grant response",
+            MinecraftAuthProtocolJson::decodeGrant,
+        ).whenComplete { _, failure ->
+            if ((failure?.cause as? BackendApiException)?.minecraftAuthCode == "authorization_pending") {
+                pending.answeredPolls.incrementAndGet()
+            }
         }
     }
 
@@ -199,7 +207,6 @@ public class MinecraftDeviceAuthorizationClient(
             installationKey = installationKey,
             installationId = installationId,
             deviceCode = deviceCode,
-            exchangeIdempotencyKey = "minecraft-exchange:${response.id}",
         ).also(::requirePending)
     }
 
@@ -218,7 +225,6 @@ public class MinecraftDeviceAuthorizationClient(
             verificationUriComplete = response.verificationUriComplete,
             deviceCode = deviceCode,
             pkceVerifier = verifier,
-            exchangeIdempotencyKey = "minecraft-exchange:${response.id}",
         ).also(::requirePending)
     }
 

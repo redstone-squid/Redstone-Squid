@@ -1,5 +1,6 @@
 package com.redstonesquid.minecraft.core.auth
 
+import com.redstonesquid.minecraft.core.http.BackendTransportException
 import com.redstonesquid.minecraft.core.http.RecordingBackendTransport
 import com.redstonesquid.minecraft.core.http.jsonResponse
 import com.redstonesquid.minecraft.protocol.MinecraftAuthApiPaths
@@ -10,6 +11,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.Base64
 import java.util.UUID
+import java.util.concurrent.CompletionException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -17,6 +19,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -26,27 +29,35 @@ class MinecraftDeviceAuthorizationTest {
     private val installationId = UUID.fromString("123e4567-e89b-12d3-a456-426614174010")
 
     @Test
-    fun `Paper flow authenticates installation and persists a correctly bound grant`() {
+    fun `Paper flow authenticates installation, polls until approval, and persists a correctly bound grant`() {
         val store = InMemoryMinecraftSecretStore()
         val installationKey = PaperInstallationKey("paper:main")
         val installationSecret = "abcdefghijklmnopqrstuvwxyzABCDE_123456"
         store.saveInstallation(installationKey, PaperInstallationCredential(installationId, installationSecret))
+        val polls = ArrayDeque(
+            listOf(
+                { jsonResponse(409, """{"title":"Conflict","status":409,"context":{"minecraft_auth_code":"authorization_pending"}}""") },
+                { throw BackendTransportException("lost response") },
+                { jsonResponse(body = grantJson("paper", installationId)) },
+            ),
+        )
         val transport = RecordingBackendTransport { request ->
             when (request.pathAndQuery) {
                 MinecraftAuthApiPaths.PAPER_CHALLENGES -> jsonResponse(201, challengeJson())
-                MinecraftAuthApiPaths.PAPER_EXCHANGE -> jsonResponse(body = grantJson("paper", installationId))
+                MinecraftAuthApiPaths.PAPER_EXCHANGE -> polls.removeFirst()()
                 else -> error("unexpected path")
             }
         }
         val client = client(transport, store)
 
         val pending = client.beginPaper(playerId, installationKey).join()
+        repeat(2) { assertFailsWith<CompletionException> { client.exchangePaper(pending).join() } }
         val authorized = client.exchangePaper(pending).join()
 
         assertEquals(MinecraftOrigin.PAPER, authorized.key.origin)
         assertNotNull(store.loadPlayerGrant(authorized.key))
         assertEquals(
-            listOf(MinecraftAuthApiPaths.PAPER_CHALLENGES, MinecraftAuthApiPaths.PAPER_EXCHANGE),
+            listOf(MinecraftAuthApiPaths.PAPER_CHALLENGES) + List(3) { MinecraftAuthApiPaths.PAPER_EXCHANGE },
             transport.requests.map { it.pathAndQuery },
         )
         transport.requests.forEach { request ->
@@ -57,10 +68,10 @@ class MinecraftDeviceAuthorizationTest {
             assertFalse(installationSecret in request.toString())
             assertTrue(request.requireNoStoreResponse)
         }
-        assertEquals(
-            "minecraft-exchange:123e4567-e89b-12d3-a456-426614174020",
-            transport.requests.last().headers["Idempotency-Key"],
-        )
+        // The backend replays the pending answer for its key, but the unanswered poll may have issued the grant.
+        val (pendingKey, lostKey, grantKey) = transport.requests.drop(1).map { it.headers["Idempotency-Key"] }
+        assertNotEquals(pendingKey, lostKey)
+        assertEquals(lostKey, grantKey)
     }
 
     @Test
@@ -113,7 +124,7 @@ class MinecraftDeviceAuthorizationTest {
         val client = client(transport, store)
         val pending = client.beginFabric(playerId).join()
 
-        val failure = assertFailsWith<java.util.concurrent.CompletionException> {
+        val failure = assertFailsWith<CompletionException> {
             client.exchangeFabric(pending).join()
         }
 
