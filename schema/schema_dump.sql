@@ -223,7 +223,7 @@ CREATE FUNCTION public.build_history_snapshot_v1(target_build_id bigint) RETURNS
     SET "TimeZone" TO 'UTC'
     AS $$
 SELECT jsonb_build_object(
-    'build', jsonb_build_object('submission_status', b.submission_status, 'extra_info', b.extra_info, 'retained_media_ids', b.retained_media_ids, 'width', b.width, 'height', b.height, 'depth', b.depth, 'reported_volume', b.reported_volume, 'reported_volume_approximate', b.reported_volume_approximate, 'dimensions_approximate', b.dimensions_approximate, 'completion_time', b.completion_time, 'submission_time', b.submission_time, 'category', b.category, 'ai_generated', b.ai_generated, 'record_eligible', b.record_eligible, 'release_declaration', b.release_declaration, 'version_spec', b.version_spec, 'timing_convention', b.timing_convention, 'completion_at', b.completion_at, 'completion_evidence', b.completion_evidence, 'description', b.description, 'submitter_account_id', b.submitter_account_id, 'display_name', b.display_name, 'server_address', b.server_address, 'server_coordinates', b.server_coordinates, 'server_command', b.server_command, 'source_submission_draft_id', b.source_submission_draft_id, 'sponsor_installation_id', b.sponsor_installation_id, 'sponsor_display_name', b.sponsor_display_name, 'sponsor_address', b.sponsor_address, 'sponsor_description', b.sponsor_description, 'sponsor_website_url', b.sponsor_website_url),
+    'build', jsonb_build_object('submission_status', b.submission_status, 'extra_info', b.extra_info, 'retained_media_ids', b.retained_media_ids, 'width', b.width, 'height', b.height, 'depth', b.depth, 'reported_volume', b.reported_volume, 'reported_volume_approximate', b.reported_volume_approximate, 'dimensions_approximate', b.dimensions_approximate, 'completion_time', b.completion_time, 'submission_time', b.submission_time, 'category', b.category, 'ai_generated', b.ai_generated, 'record_eligible', b.record_eligible, 'release_declaration', b.release_declaration, 'version_spec', b.version_spec, 'timing_convention', b.timing_convention, 'completion_at', b.completion_at, 'completion_evidence', b.completion_evidence, 'description', b.description, 'submitter_account_id', b.submitter_account_id, 'display_name', b.display_name, 'server_address', b.server_address, 'server_coordinates', b.server_coordinates, 'server_command', b.server_command, 'source_submission_draft_id', b.source_submission_draft_id, 'sponsor_installation_id', b.sponsor_installation_id, 'sponsor_display_name', b.sponsor_display_name, 'sponsor_address', b.sponsor_address, 'sponsor_description', b.sponsor_description, 'sponsor_website_url', b.sponsor_website_url, 'predecessor_id', b.predecessor_id, 'iteration_note', b.iteration_note),
     'doors', (SELECT jsonb_build_object('orientation', d.orientation, 'door_width', d.door_width, 'door_height', d.door_height, 'door_depth', d.door_depth, 'expansion', d.parameterization, 'normal_opening_time', d.opening_time, 'normal_closing_time', d.closing_time, 'visible_opening_time', d.opening_visible_time, 'visible_closing_time', d.closing_visible_time, 'opening_reset_time', d.opening_reset_time, 'closing_reset_time', d.closing_reset_time, 'normal_opening_time_approximate', d.opening_time_approximate, 'normal_closing_time_approximate', d.closing_time_approximate, 'visible_opening_time_approximate', d.opening_visible_time_approximate, 'visible_closing_time_approximate', d.closing_visible_time_approximate, 'opening_reset_time_approximate', d.opening_reset_time_approximate, 'closing_reset_time_approximate', d.closing_reset_time_approximate) FROM (SELECT e.*, door.orientation, door.parameterization FROM public.entrances e JOIN public.doors door USING (build_id)) d WHERE d.build_id = b.id),
     'extenders', (SELECT jsonb_build_object('orientation', d.orientation, 'extension_length', d.extension_length, 'extender_type', d.extender_type, 'extension_time', d.extension_time, 'retraction_time', d.retraction_time, 'extension_reset_time', d.extension_reset_time, 'retraction_reset_time', d.retraction_reset_time, 'extension_time_approximate', d.extension_time_approximate, 'retraction_time_approximate', d.retraction_time_approximate, 'extension_reset_time_approximate', d.extension_reset_time_approximate, 'retraction_reset_time_approximate', d.retraction_reset_time_approximate) FROM public.extenders d WHERE d.build_id = b.id),
     'creators', COALESCE((SELECT jsonb_agg(jsonb_build_object('alias_id', a.id, 'name', a.name, 'account_id', c.account_id) ORDER BY a.id) FROM public.build_credits c JOIN public.creator_aliases a ON a.id = c.alias_id WHERE c.build_id = b.id), '[]'::jsonb),
@@ -3417,6 +3417,23 @@ CREATE TABLE public.build_vote_sessions (
 --
 
 COMMENT ON TABLE public.build_vote_sessions IS 'Link a build review to its target and recorded changes.';
+
+
+--
+-- Name: case_staff_role_holders; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.case_staff_role_holders (
+    role_id bigint NOT NULL,
+    discord_user_id bigint NOT NULL
+);
+
+
+--
+-- Name: TABLE case_staff_role_holders; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.case_staff_role_holders IS 'A Discord user the bot gave the case staff role, so it knows whom to take it from.';
 
 
 --
@@ -8241,34 +8258,6 @@ ALTER TABLE public.vote_sessions ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDE
 
 
 --
--- Name: voter_guild_members; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.voter_guild_members (
-    guild_id bigint NOT NULL,
-    account_id integer NOT NULL,
-    discord_user_id bigint NOT NULL,
-    role_ids bigint[] DEFAULT '{}'::bigint[] NOT NULL,
-    manage_server boolean DEFAULT false NOT NULL,
-    synced_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-
---
--- Name: TABLE voter_guild_members; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.voter_guild_members IS 'A consented voter''s roles in one guild, as the bot last saw them.';
-
-
---
--- Name: COLUMN voter_guild_members.synced_at; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.voter_guild_members.synced_at IS 'When the bot last saw this membership; a complete guild sync forgets older rows.';
-
-
---
 -- Name: votes; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -8703,6 +8692,14 @@ ALTER TABLE ONLY public.build_vote_sessions
 
 ALTER TABLE ONLY public.builds
     ADD CONSTRAINT builds_source_submission_draft_id_key UNIQUE (source_submission_draft_id);
+
+
+--
+-- Name: case_staff_role_holders case_staff_role_holders_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.case_staff_role_holders
+    ADD CONSTRAINT case_staff_role_holders_pkey PRIMARY KEY (role_id, discord_user_id);
 
 
 --
@@ -10266,14 +10263,6 @@ ALTER TABLE ONLY public.vote_sessions
 
 
 --
--- Name: voter_guild_members voter_guild_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.voter_guild_members
-    ADD CONSTRAINT voter_guild_members_pkey PRIMARY KEY (guild_id, account_id);
-
-
---
 -- Name: votes votes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -11822,13 +11811,6 @@ CREATE INDEX vote_ballot_events_session_idx ON public.vote_ballot_events USING b
 --
 
 CREATE INDEX vote_sessions_author_idx ON public.vote_sessions USING btree (author_account_id);
-
-
---
--- Name: voter_guild_members_discord_user_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX voter_guild_members_discord_user_idx ON public.voter_guild_members USING btree (guild_id, discord_user_id);
 
 
 --
@@ -14432,14 +14414,6 @@ ALTER TABLE ONLY public.vote_session_options
 
 ALTER TABLE ONLY public.vote_sessions
     ADD CONSTRAINT vote_sessions_author_account_id_fkey FOREIGN KEY (author_account_id) REFERENCES public.accounts(id) ON DELETE RESTRICT;
-
-
---
--- Name: voter_guild_members voter_guild_members_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.voter_guild_members
-    ADD CONSTRAINT voter_guild_members_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
 
 
 --
