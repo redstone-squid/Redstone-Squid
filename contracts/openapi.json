@@ -51953,7 +51953,7 @@
           "submissions"
         ],
         "summary": "ChangeDraftCategory",
-        "description": "Move a draft to another category, deleting the answers that category does not ask for.\n\nA draft that edits or builds on a published build keeps its category.",
+        "description": "Move a draft to another category, deleting the answers that category does not ask for.\n\nSubmitting an edit draft in another category moves its build, or proposes the move for review.\nA draft for a new version of a published build keeps that build's category.",
         "operationId": "submission_draft_change_category",
         "parameters": [
           {

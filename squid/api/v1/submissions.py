@@ -699,6 +699,7 @@ async def change_draft(
     dependencies={
         "_reservation": Provide(reserve_idempotent_request),
         "drafts": Provide(get_submission_drafts, sync_to_thread=False),
+        "finalization": Provide(get_submission_finalization, sync_to_thread=False),
         "context": Provide(authenticated_submission_context),
     },
 )
@@ -707,15 +708,21 @@ async def change_draft_category(
     draft_id: FromPath[UUID],
     data: JSONBody[DraftCategoryRequest],
     drafts: Drafts,
+    finalization: Finalization,
     context: SubmissionContext,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[StoredDraftResponse]:
     """Move a draft to another category, deleting the answers that category does not ask for.
 
-    A draft that edits or builds on a published build keeps its category.
+    Submitting an edit draft in another category moves its build, or proposes the move for review.
+    A draft for a new version of a published build keeps that build's category.
     """
-    draft = await drafts.change_category(draft_id, data.category, base_revision=data.base_revision)
+    changes = drafts
+    if (await drafts.get_accessible(draft_id)).edit_source is not None:
+        changes = finalization.editor
+        assert changes is not None
+    draft = await changes.change_category(draft_id, data.category, base_revision=data.base_revision)
     content = StoredDraftResponse.from_domain(
         draft, await drafts.progress(draft), context.effective.require_account_id()
     )

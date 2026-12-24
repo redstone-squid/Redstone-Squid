@@ -670,6 +670,19 @@ class Build(Base, kw_only=True):
         copied.effective_version_names = self.effective_version_names
         return copied
 
+    def recategorized(self, category: BuildCategory) -> Build:
+        """Create an unsaved copy in another category, keeping the facts both categories share."""
+        original = self.copy_for_edit()
+        shared = {item.name for item in fields(Build) if item.init and item.compare} - {"category"}
+        copied = BUILD_CLASS_BY_CATEGORY[category](**{name: getattr(original, name) for name in shared})
+        copied.credited_creator_account_ids = self.credited_creator_account_ids
+        copied.compatibility_attestation = self.compatibility_attestation
+        copied.release_catalogue = self.release_catalogue
+        copied.compatibility_evidence = self.compatibility_evidence
+        copied.effective_version_names = self.effective_version_names
+        copied.apply_spec(self.spec().with_category(category))
+        return copied
+
     def diff[T: Any](self, other: Build, *, allow_different_id: bool = False) -> list[tuple[str, T, T]]:
         """Return changed fields as (name, old value, new value) tuples.
 

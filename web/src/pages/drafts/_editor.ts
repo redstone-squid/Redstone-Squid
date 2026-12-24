@@ -122,11 +122,17 @@ export async function loadDraftEditor(
       editing ? loadRequestedChanges(client, headers, sourceId) : null,
     ],
   );
+  const own = manifest.categories.find((item) => item.code === build?.category.toLowerCase());
+  const moved = own !== undefined && own.code !== draft.category;
   const edit: EditTarget | undefined = build
     ? {
         name: buildName(build),
         href: buildRoute({ id: build.id }).href(),
-        mode: build.viewer?.edit_mode ?? "propose",
+        mode:
+          moved && !build.viewer?.can_change_category
+            ? "propose"
+            : (build.viewer?.edit_mode ?? "propose"),
+        ...(moved ? { category: { before: own.label, after: categoryLabel } } : {}),
         media: build.media.filter((item) => item.upload_id != null),
         schematics,
         testedReleases: (build.compatibility_evidence ?? []).flatMap((run) =>

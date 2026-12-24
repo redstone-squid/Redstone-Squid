@@ -4091,7 +4091,8 @@ export const submissionDraftRebase = <ThrowOnError extends boolean = false>(opti
  *
  * Move a draft to another category, deleting the answers that category does not ask for.
  *
- * A draft that edits or builds on a published build keeps its category.
+ * Submitting an edit draft in another category moves its build, or proposes the move for review.
+ * A draft for a new version of a published build keeps that build's category.
  */
 export const submissionDraftChangeCategory = <ThrowOnError extends boolean = false>(options: Options<SubmissionDraftChangeCategoryData, ThrowOnError>): RequestResult<SubmissionDraftChangeCategoryResponses, SubmissionDraftChangeCategoryErrors, ThrowOnError> => (options.client ?? client).post<SubmissionDraftChangeCategoryResponses, SubmissionDraftChangeCategoryErrors, ThrowOnError>({
     security: [{

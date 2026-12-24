@@ -24,7 +24,7 @@ from squid.core.builds.errors import BuildNotFoundError, BuildRevisionMismatchEr
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.form.manifest import LOCATION_FIELDS
 from squid.core.builds.models import Build
-from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionConflictError
+from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionConflictError, require_revision
 from squid.core.errors import AuthorizationError, JSONValue, ValidationError
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_CREATE
@@ -39,7 +39,8 @@ from squid.core.submissions.application.forms import SubmissionFormService
 from squid.core.submissions.application.prefill import prefill_submission
 from squid.core.submissions.domain import DraftRevisionConflictError, DraftStatus
 from squid.core.submissions.domain.build_edit import DraftEditResult, DraftEditSource, DraftFileEdit, EditFileSelection
-from squid.core.submissions.errors import DraftStateConflictError
+from squid.core.submissions.domain.finalization import SubmissionCategory
+from squid.core.submissions.errors import DraftCategoryFixedError, DraftStateConflictError
 from squid.core.tags.domain import TagModerationStatus
 from squid.core.unit_of_work import UnitOfWorkFactory
 
@@ -47,6 +48,22 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 class EditDraftRepository(DraftRepository, Protocol):
     async def active_edit(self, account_id: int, build_id: int) -> StoredDraft | None:
         """The account's newest unexpired, unsubmitted edit draft of the build."""
+
+    @override
+    async def change_category(
+        self,
+        draft_id: UUID,
+        category: str,
+        answers: Mapping[str, JSONValue],
+        *,
+        source_issues: tuple[str, ...],
+        base_revision: int,
+        updated_at: Instant,
+        expires_at: Instant | None,
+        edit_source: DraftEditSource | None = None,
+    ) -> StoredDraft:
+        """Move a draft as `DraftRepository` does, replacing the source answers of an edit draft."""
+        ...
 
     async def lineage_confirmed(self, build_id: int, revision: int) -> bool: ...
 
@@ -232,10 +249,10 @@ class BuildDraftEditor:
         build = await self.builds.get(source.build_id)
         if build is None:
             raise BuildNotFoundError(source.build_id)
-        saved = self.public_answers(build, location=source.answers.keys() >= LOCATION_FIELDS)
+        unresolved = UnresolvedTags.read(build.extra_info)
         state = BuildState.of(build)
         declared = build.compatibility
-        await self.builds.stage(build, await self._edited(draft, state, saved.unresolved, locale))
+        build = await self.builds.stage(build, await self._edited(draft, state, unresolved, locale))
         if build.compatibility != declared:
             build.project_releases()
         return build
@@ -243,9 +260,10 @@ class BuildDraftEditor:
     async def _edited(
         self, draft: StoredDraft, state: BuildState, unresolved: UnresolvedTags, locale: str | None
     ) -> BuildState:
-        """Return `state` edited by an edit draft's answers."""
+        """Return `state` in an edit draft's category, edited by its answers."""
         source = draft.edit_source
         assert source is not None
+        state = state.recategorized(SubmissionCategory(draft.snapshot.category).build_category)
         answers = draft.snapshot.answers
         # Editing an unofficial name also rebuilds the corresponding list of approved names.
         options = {
@@ -302,11 +320,7 @@ class BuildDraftEditor:
                 raise BuildNotFoundError(source.build_id)
             if build.revision == source.revision:
                 return current
-            newer = DraftEditSource(
-                build.id,
-                build.revision,
-                self.public_answers(build, location=source.answers.keys() >= LOCATION_FIELDS).answers,
-            )
+            newer = self._source_in(build, source, current.snapshot.category)
             rebased = await uow.submission_drafts.rebase_edit(
                 draft_id,
                 account_id,
@@ -317,6 +331,59 @@ class BuildDraftEditor:
             )
             await uow.commit()
             return rebased
+
+    async def change_category(self, draft_id: UUID, category: str, *, base_revision: int) -> StoredDraft:
+        """Move an edit draft to another category, keeping its changes to the fields both categories have.
+
+        Submitting the draft then moves the build too, or proposes it. Changes nothing when the draft
+        already has the category.
+        """
+        actor = self._actor
+        build_category = SubmissionCategory(category).build_category
+        async with self.factory() as uow:
+            current = await uow.submission_drafts.lock_edit(draft_id)
+            await self.drafts.get_accessible_in(uow, draft_id, actor)
+            await self.permissions.require(actor, BUILD_SUBMISSION_CREATE, uow=uow)
+            source = current.edit_source
+            if source is None:
+                raise DraftCategoryFixedError
+            if current.snapshot.category == category:
+                return current
+            build = await uow.builds.get_for_update(source.build_id)
+            if build is None or build.submission_status is not BuildStatus.APPROVED:
+                raise BuildNotFoundError(source.build_id)
+            require_revision(Revision(build_target(build.id), source.revision), build.revision)
+            newer = self._source_in(build, source, category)
+            manifest = await self.forms.edit_manifest(locale=None)
+            answers = source.rebase(current.snapshot.answers, newer)
+            if build_category is not build.category:
+                # Tags the new category cannot have become removals, which the submitter sees.
+                carried = manifest.carried_answers(category, answers, origin=current.origin)
+                answers |= {key: carried[key] for key in ("restrictions", "patterns") if key in carried}
+            now = Instant.now()
+            moved = await uow.submission_drafts.change_category(
+                draft_id,
+                category,
+                answers,
+                source_issues=(),
+                base_revision=base_revision,
+                updated_at=now,
+                expires_at=current.expires_at,
+                edit_source=newer,
+            )
+            await uow.commit()
+            return moved
+
+    def _source_in(self, build: Build, source: DraftEditSource, category: str) -> DraftEditSource:
+        """Read the saved build again as answers to the form of `category`."""
+        own = build.category.value.lower()
+        moved = build if category == own else build.recategorized(SubmissionCategory(category).build_category)
+        return DraftEditSource(
+            build.id,
+            build.revision,
+            self.public_answers(moved, location=source.answers.keys() >= LOCATION_FIELDS).answers,
+            category=None if category == own else own,
+        )
 
     async def finish(
         self,
@@ -344,8 +411,8 @@ class BuildDraftEditor:
             if build is None or build.submission_status is not BuildStatus.APPROVED:
                 raise BuildNotFoundError(source.build_id)
             expected = Revision(build_target(build.id), source.revision)
-            saved = self.public_answers(build, location=source.answers.keys() >= LOCATION_FIELDS)
             if build.revision != source.revision:
+                saved = self._source_in(build, source, current.snapshot.category)
                 changes = [
                     {"field": key, "before": source.answers.get(key), "after": saved.answers.get(key)}
                     for key in sorted(source.answers.keys() | saved.answers.keys())
@@ -359,13 +426,14 @@ class BuildDraftEditor:
             file_edit = await uow.submission_drafts.file_edit(
                 draft_id, build.id, files or EditFileSelection(), author_account_id=actor.linked_account_id
             )
-            if answers == source.answers and file_edit is None:
+            moves = current.snapshot.category != build.category.value.lower()
+            if answers == source.answers and not moves and file_edit is None:
                 result = DraftEditResult(build_id=build.id, revision=build.revision, review_vote_id=None)
                 await uow.submission_drafts.finish_edit(draft_id, result, Instant.now())
                 await uow.commit()
                 return result
             state = BuildState.of(build)
-            changeset = state.diff(await self._edited(current, state, saved.unresolved, locale))
+            changeset = state.diff(await self._edited(current, state, UnresolvedTags.read(build.extra_info), locale))
             if comment:
                 changeset["comment"] = comment
             command = EditCommand(BUILD_EDIT, (expected,), EditValues.of(changeset), draft_id)

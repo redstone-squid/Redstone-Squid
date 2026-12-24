@@ -12,6 +12,7 @@ from squid.core.builds.form import (
     CURRENT_SUBMISSION_SCHEMA_REVISION,
     FormManifest,
     SubmissionOrigin,
+    build_edit_manifest,
     build_submission_manifest,
 )
 from squid.core.errors import JSONValue
@@ -52,6 +53,10 @@ class Forms(SubmissionFormService):
     @override
     async def manifest(self, *, locale: str | None) -> FormManifest:
         return build_submission_manifest()
+
+    @override
+    async def edit_manifest(self, *, locale: str | None) -> FormManifest:
+        return build_edit_manifest()
 
     @override
     async def manifest_revision(self, schema_id: str, revision: int, *, locale: str | None) -> FormManifest | None:

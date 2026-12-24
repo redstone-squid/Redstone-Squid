@@ -11,6 +11,7 @@
 
   type Props = {
     name: string;
+    category?: { before: string; after: string };
     answers: ReturnType<DraftForm["changes"]>;
     removed: { name: string }[];
     additions?: AttachmentSelection;
@@ -22,6 +23,7 @@
   };
   let {
     name,
+    category,
     answers,
     removed,
     additions,
@@ -41,6 +43,7 @@
         });
   const changes = $derived.by(() => {
     const rows = [...answers];
+    if (category) rows.unshift({ label: m.draftCategory(), ...category, kind: "changed" });
     for (const [label, deleted, added] of [
       [m.draftMedia(), removed, additions?.media ?? []],
       [

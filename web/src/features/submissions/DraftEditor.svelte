@@ -994,6 +994,7 @@
         {#if edit}
           <DraftEditChanges
             name={edit.name}
+            category={edit.category}
             answers={form.changes(draft.source_answers ?? {}, values)}
             removed={publishedMedia.filter((item) => removedMedia.includes(item.id))}
             {additions}

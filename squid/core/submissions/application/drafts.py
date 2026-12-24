@@ -629,7 +629,8 @@ class SubmissionDraftService:
         """Move a draft to another category, keeping the answers both categories ask for.
 
         The rest are deleted; `FormManifest.carried_answers` tells which beforehand. Moving a draft
-        to the category it already has changes nothing, so a retry is safe.
+        to the category it already has changes nothing, so a retry is safe. Edit drafts move with
+        `BuildDraftEditor.change_category`, which also knows the saved build.
         """
         async with self._uow_factory() as uow:
             current = await self.get_accessible_in(uow, draft_id, self._actor)

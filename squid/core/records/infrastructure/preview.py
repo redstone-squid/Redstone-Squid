@@ -40,6 +40,7 @@ from squid.core.records.timeline_models import RecordCategory, TimelineTitle
 from squid.core.submissions.application.build_target import preview_build
 from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.application.reviews import SubmissionDetail
+from squid.core.submissions.domain.finalization import SubmissionCategory
 from squid.core.tags.domain import TagModerationStatus
 from squid.core.tags.infrastructure.loading import definition_display_options
 from squid.core.tags.models import TagAssignment, TagDefinition
@@ -123,13 +124,18 @@ class PostgresPreviewReader:
                     original = BuildAnswers(subject.edit_source.answers, UnresolvedTags.read(build.extra_info))
                     labels = tuple(ChoiceOption(d.stable_key, d.display_name) for d in approved.values())
                     options = {"approved_restrictions": labels, "approved_patterns": labels}
-                    changes = state.diff(original.edited(state, subject.snapshot.answers, options))
+                    category = SubmissionCategory(subject.snapshot.category).build_category
+                    changes = state.diff(
+                        original.edited(state.recategorized(category), subject.snapshot.answers, options)
+                    )
                 elif isinstance(subject, BuildProposal):
                     changes = {k: v for k, v in subject.changes.items() if k not in {"credits", "showcase_tags"}}
                 elif subject.submission.kind == "edit":
                     changes = {k: v for k, v in subject.facts.items() if k not in {"credits", "showcase_tags"}}
                 if changes:
                     edited = state.edited(changes)
+                    if (category := edited.spec.category) is not None and category is not build.category:
+                        build = build.recategorized(category)
                     build.apply_spec(edited.spec)
                     build.record_eligible = edited.record_eligible
         if not isinstance(build, Entrance | Extender | Utility):

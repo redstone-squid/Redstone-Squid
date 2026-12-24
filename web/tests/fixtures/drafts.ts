@@ -195,10 +195,19 @@ export async function routeDrafts(
         section.fields.map((field) => field.id),
       ),
     );
-    const answers = Object.fromEntries(
-      Object.entries(draft.answers).filter(([field]) => known.has(field)),
-    );
-    const next = { ...draft, category, answers, revision: draft.revision + 1 };
+    const source = draft.source_answers;
+    // An edit draft has every field of its form, so the ones the new category adds start empty.
+    const carry = (from: typeof draft.answers) => ({
+      ...(source == null ? {} : Object.fromEntries([...known].map((field) => [field, null]))),
+      ...Object.fromEntries(Object.entries(from).filter(([field]) => known.has(field))),
+    });
+    const next = {
+      ...draft,
+      category,
+      answers: carry(draft.answers),
+      ...(source == null ? {} : { source_answers: carry(source) }),
+      revision: draft.revision + 1,
+    };
     owned.set(draft.id, next);
     return json(next);
   }

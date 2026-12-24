@@ -41,11 +41,11 @@ def test_clearing_measurements_clears_their_approximation_flags() -> None:
     assert not build.normal_opening_time_approximate
 
 
-def test_unknown_fields_and_category_changes_are_rejected() -> None:
+def test_unknown_fields_and_categories_are_rejected() -> None:
     with pytest.raises(ValidationError):
         BuildState.of(Door()).edited({"extra_user_info": "notes"})
     with pytest.raises(ValidationError):
-        BuildState.of(Door()).edited({"category": "Extender"})
+        BuildState.of(Door()).edited({"category": "Bridge"})
     with pytest.raises(InvalidBuildError):
         Door().apply_spec(Extender().spec())
 

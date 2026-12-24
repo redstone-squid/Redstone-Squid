@@ -931,6 +931,7 @@ build-edit-versions-help = 例如 1.21+ 或 1.16-1.20.4。留空则使用提交�
 build-edit-versions-label = 可用版本
 build-edit-editions = 版本
 build-edit-field-approximate = { $base }（估算）
+build-edit-field-category = 作品类型
 build-edit-field-closing = 关闭耗时
 build-edit-field-credits = 署名
 build-edit-field-description = 说明

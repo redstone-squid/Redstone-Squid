@@ -8,7 +8,7 @@ from pydantic import TypeAdapter
 from pydantic import ValidationError as PydanticValidationError
 
 from squid.core.builds.application.input import normalize_extender_orientation
-from squid.core.builds.domain import BuildSpec, ShowcaseTag, UnresolvedTags, read_showcase_tags
+from squid.core.builds.domain import BuildCategory, BuildSpec, ShowcaseTag, UnresolvedTags, read_showcase_tags
 from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS
@@ -70,18 +70,25 @@ class BuildState:
     def edited(self, changes: Mapping[str, JSONValue]) -> Self:
         """Apply some keys of an edit document.
 
+        A new `category` is applied first and drops the details it does not share, so `details`
+        holds fields of the new category.
+
         `details` may hold only the detail fields that change. An extender's orientation
         accepts the short forms `normalize_extender_orientation` does. A restriction or pattern
         list replaces the unresolved names of its kind too, unless `unresolved` is supplied.
 
         Raises:
-            ValidationError: If a key is unknown or changes the category, a value has the wrong
+            ValidationError: If a key is unknown or the category does not exist, a value has the wrong
                 shape, or `details` names a field the category does not have.
         """
         document = self.document()
-        unknown = sorted(changes.keys() - document.keys())
-        if unknown or changes.get("category", document["category"]) != document["category"]:
-            message = "Unknown or uneditable build fields: {fields}".format(fields=", ".join(unknown or ["category"]))
+        if (category := changes.get("category", document["category"])) != document["category"]:
+            if category not in BuildCategory:
+                message = f"Unknown build category: {category}"
+                raise ValidationError(message)
+            return self.recategorized(BuildCategory(category)).edited(changes)
+        if unknown := sorted(changes.keys() - document.keys()):
+            message = "Unknown or uneditable build fields: {fields}".format(fields=", ".join(unknown))
             raise ValidationError(message)
         eligible = changes.get("record_eligible", self.record_eligible)
         if not isinstance(eligible, bool):
@@ -137,6 +144,9 @@ class BuildState:
         return type(self)(
             spec, showcase_tags, self.verified or verified, eligible, CommunityTag.read(merged["new_community_tags"])
         )
+
+    def recategorized(self, category: BuildCategory) -> Self:
+        return replace(self, spec=self.spec.with_category(category))
 
     def diff(self, other: BuildState) -> dict[str, JSONValue]:
         """The edit document that turns this state into `other`.

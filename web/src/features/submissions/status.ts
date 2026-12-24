@@ -5,6 +5,7 @@ import { recordFactLabel } from "@/locales/vocabulary.gen";
 import type { SubmissionChange } from "@/generated/types.gen";
 
 const FIELD_LABELS: Record<string, () => string> = {
+  category: m.draftCategory,
   title: m.submissionFieldTitle,
   display_name: m.submissionFieldTitle,
   description: m.submissionFieldDescription,

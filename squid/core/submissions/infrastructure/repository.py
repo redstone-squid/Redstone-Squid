@@ -399,12 +399,15 @@ class PostgresDraftRepository(DraftRepository):
         base_revision: int,
         updated_at: Instant,
         expires_at: Instant | None,
+        edit_source: DraftEditSource | None = None,
     ) -> StoredDraft:
         session = self._active_session()
         model = await self._locked(session, draft_id)
         moved = _to_stored(model).snapshot.recategorize(category, answers, base_revision=base_revision)
         model.category = moved.category
         model.answers = _json_object(moved.answers)
+        if edit_source is not None:
+            model.edit_source = _EDIT_SOURCE.dump_python(edit_source, mode="json")
         model.source_issues = list(source_issues)
         model.revision = moved.revision
         model.status = moved.status

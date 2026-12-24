@@ -387,6 +387,7 @@ async def test_submission_routes_map_forms_and_owned_draft_operations() -> None:
     assert list_response.status_code == 200
     assert list_response.json() == {
         "limit": 10,
+        "total": 1,
         "can_create": True,
         "drafts": [
             {

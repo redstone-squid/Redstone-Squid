@@ -1531,6 +1531,8 @@ build-edit-editions = Editions
 
 build-edit-field-approximate = { $base } is approximate
 
+build-edit-field-category = Build kind
+
 build-edit-field-closing = Closing time
 
 build-edit-field-credits = Credits
