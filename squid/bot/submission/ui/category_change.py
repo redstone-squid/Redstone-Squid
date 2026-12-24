@@ -100,7 +100,7 @@ class BuildCategoryEditor(Screen[int]):
         )
         if change is not None:
             destination = change.category.value
-            staged = change.target(self.build)
+            staged = Build.from_spec(change.spec(self.build))
             nodes.append(
                 ui.paragraph(
                     Text.join(
@@ -157,7 +157,7 @@ class BuildCategoryEditor(Screen[int]):
             return
         if base.category is BuildCategory.DOOR:
             door = base.door or DoorChanges()
-            staged = base.target(self.build)
+            staged = Build.from_spec(base.spec(self.build))
             assert isinstance(staged, Door)
             width, height, depth = staged.door_dimensions
             fields = (
