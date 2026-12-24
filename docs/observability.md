@@ -6,9 +6,10 @@ Check `/livez` for the process and `/readyz` for the database and schema. In
 Compose the API listens on port 8000, the bot on 8001 and the worker on 8002.
 The API can fall back to local rate limiting during a Redis outage.
 
-Worker readiness also checks the scheduler, the age and retry count of pending
-record refreshes, and progress on active rebuilds. A claimed rebuild retries
-after 15 minutes without a checkpoint or four hours of running.
+Worker readiness also checks that its critical jobs are still scheduled. It does
+not detect a stalled queue. The worker logs a warning when a record refresh has
+waited an hour or been tried three times. A claimed rebuild retries after 15
+minutes without a checkpoint or four hours of running.
 
 ## Trace a request
 
