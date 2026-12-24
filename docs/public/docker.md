@@ -6,8 +6,7 @@ in your Discord server if you want to contribute to that server's catalogue.
 ## Prepare Discord and the environment
 
 Create a bot in the [Discord Developer Portal](https://discord.com/developers/applications).
-Enable the **Server Members Intent** and **Message Content Intent** on its **Bot**
-page. Install it in your Discord server with the `bot` and `applications.commands`
+Enable the **Message Content Intent** on its **Bot** page. Install it in your Discord server with the `bot` and `applications.commands`
 scopes. Under **Installation**, keep **Guild Install** enabled and enable
 **User Install** with only the `applications.commands` scope. Choose the Discord
 Provided Link and configure the guild scopes above as the default guild install.

@@ -160,7 +160,7 @@ class RedstoneSquid(Bot):
         extensions = (*EXTENSIONS, *DEVELOPMENT_EXTENSIONS) if development_mode else EXTENSIONS
         self.extension_manager = ExtensionManager(extensions)
         description = f"{config.bot_name} v{config.bot_version}".strip()
-        intents = discord.Intents(guilds=True, members=True, messages=True, message_content=True, reactions=True)
+        intents = discord.Intents(guilds=True, moderation=True, messages=True, message_content=True, reactions=True)
         super().__init__(
             command_prefix=commands.when_mentioned_or(config.prefix),
             owner_id=config.owner_id,
