@@ -74,7 +74,7 @@ impl DraftMedia {
             )
             || self.artifacts.len() > 2
             || self.artifacts.iter().any(|artifact| {
-                !matches!(artifact.role.as_str(), "output" | "poster")
+                !matches!(artifact.role.as_str(), "output" | "video_thumbnail")
                     || artifact.width == 0
                     || artifact.height == 0
             })
