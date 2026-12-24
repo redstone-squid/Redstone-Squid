@@ -164,6 +164,9 @@ class SearchQueryParser:
     def _parse(self, source: str) -> SearchQuery:
         if len(source) > self._max_length:
             _fail(f"query exceeds {self._max_length} characters", self._max_length)
+        if "\0" in source:
+            # PostgreSQL text cannot hold one, even as a value to compare.
+            _fail("queries cannot contain null characters", source.index("\0"))
         self._tokens = self._expand_record_prefix(self._tokenize(source))
         self._index = 0
         if self._peek().kind is _TokenKind.END:
@@ -250,7 +253,7 @@ class SearchQueryParser:
     def _tokenize(self, source: str) -> tuple[_Token, ...]:
         tokens: list[_Token] = []
         index = 0
-        in_list = False
+        in_list = in_range = False
         while index < len(source):
             character = source[index]
             if character.isspace():
@@ -274,6 +277,8 @@ class SearchQueryParser:
                 )
             elif character == ")":
                 in_list = False
+            elif character in "[]":
+                in_range = character == "["
             if character in _PUNCTUATION:
                 tokens.append(_Token(_PUNCTUATION[character], character, index))
                 index += 1
@@ -308,6 +313,8 @@ class SearchQueryParser:
                 index += 1
             value = source[start:index]
             keyword = _KEYWORDS.get(value.upper())
+            if keyword is _TokenKind.TO and not in_range:
+                keyword = None
             tokens.append(_Token(keyword or _TokenKind.WORD, value, start))
         tokens.append(_Token(_TokenKind.END, "", len(source)))
         return tuple(tokens)

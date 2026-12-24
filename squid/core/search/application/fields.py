@@ -19,6 +19,7 @@ from squid.core.search.domain.query import (
     FieldExpression,
     RangeValue,
     ScalarValue,
+    typed_value,
 )
 from squid.core.search.domain.scope import CATALOGUE_SCOPES, SearchScope
 from squid_i18n import Text, md_tr, plain
@@ -176,6 +177,8 @@ class FieldRegistry:
             return number
         if field.value_type is FieldType.TIMESTAMP:
             try:
+                # An offset can move a date outside the years an instant covers.
+                typed_value(raw, field.value_type)
                 return datetime.fromisoformat(raw).isoformat()
             except ValueError as error:
                 field_name = field.name
@@ -253,6 +256,9 @@ _NUMBER_RANGE = re.compile(r"\s*\.\.\s*|\s+to\s+|(?<=[^\s-])\s*-\s*", re.IGNOREC
 def _written_scalar(value: ScalarValue) -> str:
     return str(value).lower() if isinstance(value, bool) else str(value)
 
+
+_MAX_EXPONENT = 1_000
+"""Larger or smaller magnitudes measure nothing, and PostgreSQL rejects the most extreme ones."""
 
 _GAME_TICK_UNITS = (("gt", Decimal(1)), ("s", Decimal(20)))
 
@@ -534,6 +540,8 @@ def _coerce_decimal(raw: str, field: FieldDefinition) -> Decimal:
     if not value.is_finite():
         msg = tr(t"search-search-numbers-finite = Search numbers must be finite")
         raise ValidationError(msg)
+    if abs(value.adjusted()) > _MAX_EXPONENT:
+        raise ValueError(raw)
     if field.numeric_step is not None and value % field.numeric_step != 0:
         field_name = field.name
         step = str(field.numeric_step)
