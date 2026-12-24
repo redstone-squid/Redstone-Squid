@@ -228,6 +228,15 @@ export class DraftSync {
     this.#changed();
   }
 
+  /** Forget every edit that is not on the server, once the draft itself is deleted. */
+  clear(): void {
+    clearTimeout(this.#timer);
+    this.#inFlight = null;
+    this.#pending.clear();
+    this.#conflicts.clear();
+    this.#changed();
+  }
+
   /**
    * Send now: the batch waiting on a failure, else the pending edits, and keep sending until
    * nothing is pending or a request fails. While a request is in flight this returns the same

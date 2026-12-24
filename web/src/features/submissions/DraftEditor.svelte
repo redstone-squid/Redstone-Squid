@@ -713,6 +713,7 @@
       discardError = errorMessage(ApiError.from(caught));
       throw caught;
     }
+    sync.clear();
     location.assign(myBuildsRoute.href({ query: { done: "deleted" } }));
   }
 
