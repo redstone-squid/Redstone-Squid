@@ -2,6 +2,7 @@
 import CollectionAction from "@/layouts/CollectionAction.astro";
 import TagPage from "@/features/catalogue/TagPage.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { localizePath } from "@/locales/locale";
 import { addToCollectionRoute } from "@/navigation/accounts";
 import { loadTagPage } from "@/server/tags";
 
@@ -25,7 +26,7 @@ if (page instanceof Response) return page;
       slot="collections"
       target={{ kind: "tag", id: page.tag.id }}
       fallbackHref={addToCollectionRoute.href({
-        query: { tag: page.tag.id, return: page.canonicalPath },
+        query: { tag: page.tag.id, return: localizePath(page.canonicalPath) },
       })}
     />
   </TagPage>

@@ -1,4 +1,5 @@
 ---
+import { localizePath } from "@/locales/locale";
 import { addToCollectionRoute, creatorRoute } from "@/navigation/accounts";
 import { ApiError } from "@/api-client/api-error";
 import BuildFilters from "@/features/catalogue/BuildFilters.svelte";
@@ -48,7 +49,7 @@ const avatar = page.stats && previewUrl({ url: page.profile.avatar_url ?? "" });
       slot="collections"
       target={{ kind: "creator", id: page.profile.id }}
       fallbackHref={addToCollectionRoute.href({
-        query: { creator: page.profile.id, return: page.canonicalPath },
+        query: { creator: page.profile.id, return: localizePath(page.canonicalPath) },
       })}
     />
     {page.builds && (
