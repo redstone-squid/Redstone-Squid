@@ -258,7 +258,7 @@ class PostgresImageMirrorRepository:
             {"attempts": claim.attempts, "id": claim.id, "until": until},
         )
 
-    async def back_off(self, claim: MirrorClaim, host: str | None, delay: timedelta) -> None:
+    async def _pause_host(self, host: str | None, delay: timedelta) -> None:
         await self._active_session().execute(
             text("""
             INSERT INTO image_mirror_host_cooldowns (host,retry_at)
@@ -267,6 +267,10 @@ class PostgresImageMirrorRepository:
         """),
             {"host": host, "delay": delay},
         )
+
+    async def back_off(self, claim: MirrorClaim, host: str | None, delay: timedelta) -> None:
+        """Pause a host that refused a request for its rate, without counting the attempt."""
+        await self._pause_host(host, delay)
         await self._active_session().execute(
             text("""
             UPDATE build_image_mirrors SET attempts=attempts-1, retry_at=now()+CAST(:delay AS interval)
@@ -329,8 +333,22 @@ class PostgresImageMirrorRepository:
             },
         )
 
+    async def back_off_preview(self, claim: MirrorClaim, host: str | None, delay: timedelta) -> None:
+        """Do as `back_off` does for a claim from `claim_thumbnail`."""
+        await self._pause_host(host, delay)
+        await self._active_session().execute(
+            text("""
+            UPDATE build_image_mirrors SET thumbnail_attempts = thumbnail_attempts - 1
+            WHERE id = :id AND thumbnail_attempts = :attempts
+        """),
+            {"id": claim.id, "attempts": claim.attempts},
+        )
+
     async def claim_thumbnail(self) -> tuple[MirrorClaim, bytes | None] | None:
-        """Claim an approved image, render, or video cover, including links mirrored before thumbnails existed."""
+        """Claim an approved image, render, or video cover, including links mirrored before thumbnails existed.
+
+        A link without a mirrored copy waits while its host is paused.
+        """
         row = (
             await self._active_session().execute(
                 text("""
@@ -346,6 +364,9 @@ class PostgresImageMirrorRepository:
                 AND (m.medium_content IS NULL OR m.preview_version < :version)
                 AND coalesce(m.thumbnail_attempts, 0) < 3
                 AND (m.thumbnail_retry_at IS NULL OR m.thumbnail_retry_at <= now())
+                AND (m.content IS NOT NULL OR NOT EXISTS (
+                    SELECT FROM image_mirror_host_cooldowns c WHERE c.retry_at > now()
+                        AND c.host = lower(split_part(coalesce(m.cover_url, l.url), '/', 3))))
             ORDER BY l.build_id DESC, l.media_type DESC, l.url LIMIT 1
             ON CONFLICT (build_id, url) DO UPDATE SET
                 thumbnail_attempts = build_image_mirrors.thumbnail_attempts + 1,

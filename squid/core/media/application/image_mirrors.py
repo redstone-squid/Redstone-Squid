@@ -75,6 +75,10 @@ class ImageHostRateLimited(Exception):
             except TypeError, ValueError, OverflowError:
                 pass
 
+    def host_to_pause(self, claim: MirrorClaim) -> str | None:
+        """The linked host, whose redirects may lead to the one that refused, or Discord's proxy."""
+        return self.host if self.host in DISCORD_IMAGE_PROXIES else URL(claim.url).host
+
 
 class ImageMirrorDeferred(Exception):
     pass
@@ -92,6 +96,8 @@ class ImageMirrorRepository(Protocol):
     async def defer(self, claim: MirrorClaim, until: datetime) -> None: ...
 
     async def back_off(self, claim: MirrorClaim, host: str | None, delay: timedelta) -> None: ...
+
+    async def back_off_preview(self, claim: MirrorClaim, host: str | None, delay: timedelta) -> None: ...
 
     async def store(self, claim: MirrorClaim, content: bytes, content_type: str, public_url: str) -> None: ...
 
@@ -162,9 +168,7 @@ class BuildMediaWorker:
             return
         except ImageHostRateLimited as exc:
             async with self._uow_factory() as uow:
-                await uow.image_mirrors.back_off(
-                    claim, exc.host if exc.host in DISCORD_IMAGE_PROXIES else URL(claim.url).host, exc.delay
-                )
+                await uow.image_mirrors.back_off(claim, exc.host_to_pause(claim), exc.delay)
                 await uow.commit()
             return
         except (
@@ -219,11 +223,15 @@ class BuildMediaWorker:
                 else:
                     await anyio.Path(source).write_bytes(mirrored)
                 square_content, medium_content = await self._encode_previews(source)
+        except ImageHostRateLimited as exc:
+            async with self._uow_factory() as uow:
+                await uow.image_mirrors.back_off_preview(claim, exc.host_to_pause(claim), exc.delay)
+                await uow.commit()
+            return
         except (
             ValueError,
             aiohttp.ClientError,
             TimeoutError,
-            ImageHostRateLimited,
             MediaProcessingError,
         ) as exc:
             logger.info("Linked image preview %s attempt %s failed (%s)", claim.id, claim.attempts, type(exc).__name__)

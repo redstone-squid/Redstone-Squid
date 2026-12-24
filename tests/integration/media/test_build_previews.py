@@ -1,11 +1,13 @@
 """Preview availability across the two published build media sources."""
 
 from collections.abc import Callable
+from datetime import timedelta
 from functools import partial
 from hashlib import sha256
 from pathlib import Path
 from uuid import UUID, uuid4
 
+from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
@@ -21,7 +23,13 @@ from squid.core.media.application.build_media import PublishedBuildMedia, Publis
 from squid.core.media.application.image_mirrors import LinkedVideo
 from squid.core.media.domain import MediaKind
 from squid.core.media.domain.jobs import MediaArtifactRole
-from squid.core.media.models import MediaArtifactObjectRecord, MediaArtifactRecord, MediaUploadRecord
+from squid.core.media.models import (
+    BuildImageMirror,
+    ImageMirrorHostCooldown,
+    MediaArtifactObjectRecord,
+    MediaArtifactRecord,
+    MediaUploadRecord,
+)
 from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.domain.finalization import FinalizationJobStatus
 from squid.core.submissions.models.entities import SubmissionDraft
@@ -249,6 +257,19 @@ async def test_a_looked_up_short_link_plays_and_previews_the_build(
     assert pending is not None
     cover, _ = pending
     assert cover.url == video.cover_url
+
+    # A rate limit pauses the host without using up one of the preview's attempts.
+    await transact(
+        factory,
+        lambda uow: uow.image_mirrors.back_off_preview(cover, "i0.hdslb.com", timedelta(hours=1)),
+        commit=True,
+    )
+    async with migrated_session_factory.begin() as session:
+        await session.execute(update(BuildImageMirror).values(thumbnail_retry_at=None))
+    assert await transact(factory, lambda uow: uow.image_mirrors.claim_thumbnail(), commit=True) is None
+    async with migrated_session_factory.begin() as session:
+        await session.execute(delete(ImageMirrorHostCooldown))
+    assert await transact(factory, lambda uow: uow.image_mirrors.claim_thumbnail(), commit=True) == pending
     thumbnail = "https://media.example/thumbnail"
     await transact(
         factory, lambda uow: uow.image_mirrors.store_previews(cover, b"square", b"medium", thumbnail), commit=True
