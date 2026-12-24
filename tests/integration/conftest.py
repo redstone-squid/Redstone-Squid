@@ -22,7 +22,10 @@ def postgres_container() -> Generator[PostgresContainer]:
     try:
         # These databases are discarded with the container. Flushing every clone to disk
         # adds substantial setup time and only matters for recovery after a server crash.
-        postgres = PostgresContainer("pgvector/pgvector:0.8.1-pg17", driver="psycopg2")
+        postgres = PostgresContainer(
+            "pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782",
+            driver="psycopg2",
+        )
         with postgres.with_command("postgres -c fsync=off") as container:
             yield container
     finally:

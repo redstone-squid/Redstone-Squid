@@ -12,7 +12,9 @@ from squid.api.rate_limit import RateLimitPolicy, RateLimitRequest, RedisSliding
 
 @pytest.fixture(scope="module")
 def redis_container() -> Generator[RedisContainer]:
-    with RedisContainer("redis:8.8.0-alpine") as container:
+    with RedisContainer(
+        "redis:8.8.4-alpine@sha256:1273af45b299d2b8b60d0e400d90aa6c2c5b1794f01d6a7ca60ff3ba6e65efb5"
+    ) as container:
         yield container
 
 
