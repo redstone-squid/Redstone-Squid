@@ -1,4 +1,4 @@
-"""Run with uv run scripts/benchmarks/region_pagination.py; timings are informational."""
+"""Time planning (best of ten) and page turns. Run with uv run scripts/benchmarks/region_pagination.py."""
 
 from dataclasses import replace
 from time import perf_counter
@@ -17,6 +17,10 @@ def region(key: str, count: int) -> ui.semantic.Paginated:
     return ui.paginated(*(ui.paragraph("x" * 80, key=str(i)) for i in range(count)), key=key, title=key)
 
 
+def card(index: int) -> ui.semantic.Section:
+    return ui.section(ui.paragraph("x" * 120), title=f"Build {index}", key=str(index))
+
+
 def main() -> None:
     target = components_v2_target(AdapterProfile(DiscordAdapter, "benchmark", ">=1"))
     r = OccurrenceId(("root", "r"))
@@ -30,6 +34,11 @@ def main() -> None:
             {outer: (1, 2), inner: (5, 10, 15, 20)},
         ),
         ("competing-limits", region("r", 12), {}),
+        (
+            "packed-cards",
+            ui.stack(ui.heading("Catalogue"), ui.paginated(*map(card, range(60)), key="r", title="Builds")),
+            {},
+        ),
         ("long-text", ui.paginated(ui.paragraph("word " * 1500, key="text"), key="r", title="Text"), {}),
     )
     print("scenario,plan_ms,turn_ms,work,completion")
@@ -39,12 +48,14 @@ def main() -> None:
             if name == "competing-limits"
             else target
         )
-        options = CompositionOptions(automatic=True, partitions=partitions, work_limit=200_000)
+        options = CompositionOptions(automatic=True, partitions=partitions, work_limit=50_000)
         session = PresentationState()
-        plan(document, target=effective, composition=options, nav=default_nav)
-        start = perf_counter()
+        samples = []
+        for _ in range(10):
+            start = perf_counter()
+            plan(document, target=effective, composition=options, nav=default_nav)
+            samples.append((perf_counter() - start) * 1000)
         result = plan(document, target=effective, composition=options, session=session, nav=default_nav)
-        plan_ms = (perf_counter() - start) * 1000
         session.apply_updates(result.session_updates)
         assert result.certificate is ui.planning.CertificateScope.FAMILY
         start = perf_counter()
@@ -57,7 +68,7 @@ def main() -> None:
             assert turn.metrics.work_used == turn.metrics.target_evaluations == 0
         turn_ms = (perf_counter() - start) * 1000 / 50
         assert result.report.search is not None
-        print(f"{name},{plan_ms:.2f},{turn_ms:.2f},{result.metrics.work_used},{result.report.search.completion}")
+        print(f"{name},{min(samples):.2f},{turn_ms:.2f},{result.metrics.work_used},{result.report.search.completion}")
 
 
 if __name__ == "__main__":
