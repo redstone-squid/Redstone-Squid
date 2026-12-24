@@ -83,7 +83,6 @@ class _Flow[ResultT, OwnerT, ClientT: discord.Client]:
     claimed: bool = False
     opened: bool = False
     closing: bool = False
-    pending: bool = False
     closing_task: int | None = None
 
 
@@ -299,17 +298,18 @@ class Screen[ResultT = None, OwnerT = Any, ClientT: discord.Client = discord.Cli
     def _screen_stage_outcome(self, event: ActionEvent[ClientT], outcome: Completed[ResultT] | Cancelled) -> None:
         responder = self._screen_validate_event(event)
         state = self._screen_flow
-        if state.pending or state.outcome is not None:
+        root = self._screen_require_root()
+        if root.resolving or state.outcome is not None:
             msg = "a screen result is already pending or accepted"
             raise RuntimeError(msg)
-        state.pending = True
+        root.resolving = True
 
         def rolled_back(*_args: object) -> None:
-            state.pending = False
+            root.resolving = False
 
         async def accept() -> None:
             try:
-                if state.closing or self._screen_require_root().finished:
+                if state.closing or root.finished:
                     return
                 parent = state.parent
                 if isinstance(outcome, Completed) and parent is not None:
@@ -336,14 +336,13 @@ class Screen[ResultT = None, OwnerT = Any, ClientT: discord.Client = discord.Cli
                         # Rendering can fail after the parent accepted the result. Its
                         # committed outcome still closes the child and cannot be retried.
                         if state.outcome is outcome:
-                            await self._screen_require_root().finish()
+                            await root.finish()
                         raise
                     if not accepted:
                         if parent_root.finished or parent._screen_flow.closing:
                             await self._screen_close(ScreenCancelReason.PARENT_CLOSED)
                         return
                 state.outcome = outcome
-                root = self._screen_require_root()
                 if parent is not None and root.ephemeral:
                     # The parent now holds the result. Delete the private child message rather
                     # than leave it behind with disabled controls; nobody else can see it.
@@ -351,13 +350,13 @@ class Screen[ResultT = None, OwnerT = Any, ClientT: discord.Client = discord.Cli
                 else:
                     await root.finish()
             finally:
-                state.pending = False
+                root.resolving = False
 
         try:
             event.transaction.after_rollback(rolled_back)
             responder.on_success(accept, name=f"{type(self).__qualname__}.resolve")
         except BaseException:
-            state.pending = False
+            root.resolving = False
             raise
 
     async def open_child[ChildResultT](

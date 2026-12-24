@@ -299,14 +299,7 @@ class _Dispatch:
         # what it carries is where the question was answered.
         if not self.resumed:
             self.presenter.delivery.note_address(self.interaction.message)
-        if root.finished:
-            # A finished mount can still be on screen with live controls: its disable-edit
-            # may have failed, or a replacement may have taken over the session while this
-            # message stayed visible. Say so rather than running a handler against state
-            # nobody will see again.
-            await self._refuse(
-                root.chrome.session_ended, "message_root_finished", DispatchDisposition.MESSAGE_ROOT_FINISHED
-            )
+        if await self.refuse_finished():
             return False
         try:
             with self.profile.operation.span(
@@ -332,6 +325,19 @@ class _Dispatch:
         if root.status is not None:
             root.status = None
             root.invalidate()
+        return True
+
+    async def refuse_finished(self) -> bool:
+        """Say so when the root has closed, rather than run a handler against state nobody will see.
+
+        A finished root can still be on screen with live controls: its disable-edit may have
+        failed, or a replacement may have taken over the session while this message stayed visible.
+        """
+        if not self.root.finished:
+            return False
+        await self._refuse(
+            self.root.chrome.session_ended, "message_root_finished", DispatchDisposition.MESSAGE_ROOT_FINISHED
+        )
         return True
 
     async def outsider(self) -> None:
@@ -365,6 +371,14 @@ class _Dispatch:
                 await self.actions.lock.acquire()
             self._locked = True
         try:
+            # The action this one waited for may have closed the root, or committed the
+            # Screen result that is about to.
+            if self._locked:
+                if await self.refuse_finished():
+                    return
+                if self.root.resolving:
+                    await self.reject(_ControlDisposition.STALE)
+                    return
             disposition, decision = publication.decide_action(
                 0 if self.control_message is None else self.control_message,
                 self.generation,

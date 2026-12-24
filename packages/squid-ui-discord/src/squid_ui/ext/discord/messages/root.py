@@ -251,6 +251,8 @@ class MessageRoot[
         self.access = access
         self.answer_outsider: OutsiderAnswer | None = None
         """Answers a press by someone the access policy calls an outsider; a Screen sets it."""
+        self.resolving = False
+        """Whether a Screen has staged the result that will close this root."""
         self.on_error = config.on_error
         self._actions = _Actions.of(config.middleware)
         if (profiler := config.profiler) is not None:
