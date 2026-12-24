@@ -16,6 +16,7 @@ import * as m from "@/locales/messages.gen";
 import { load } from "./api";
 import { loadBuildListing, type BuildsQuery } from "./builds";
 import { apiSessionCookie } from "./cookies";
+import { loadEveryPage } from "./pagination";
 import { signInHref, writeHeaders } from "./session";
 
 /**
@@ -107,12 +108,15 @@ export async function loadAccountPage(context: Context, id: string, builds: Buil
 
   const [stats, collections, listing, editor] = await Promise.all([
     load(accountCreatorStats({ client, path: { account_id: profile.id } })),
-    load(
-      accountPublicCollections({
-        client,
-        path: { account_id: profile.id },
-        query: { page_size: 50 },
-      }),
+    // An account has at most 200 collections.
+    loadEveryPage((cursor) =>
+      load(
+        accountPublicCollections({
+          client,
+          path: { account_id: profile.id },
+          query: { cursor, page_size: 50 },
+        }),
+      ),
     ),
     loadBuildListing(context, { ...builds, account_id: [profile.id] }),
     // Clearing sends the revision staff saw, so a later edit by the owner is not lost.

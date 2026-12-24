@@ -57,7 +57,7 @@
     lastPage?: { page: number; href: string } | null;
     signInHref: string;
     moderation: { etag: string; confirming: boolean } | null;
-    publicCollections?: { items: CollectionSummary[]; total: number } | null;
+    publicCollections?: CollectionSummary[] | null;
     /** The Add to collection picker, beside the follow button. */
     collections?: Snippet;
     /** The builds' filter bar, `BuildFilters`. */
@@ -281,13 +281,13 @@
         </Layout>
       </Section>
     {/if}
-    {#if publicCollections && publicCollections.items.length > 0}
+    {#if publicCollections && publicCollections.length > 0}
       <Section title={m.collectionsTitle()} surface>
         <Layout pattern="stack" gap="sm">
-          {@render collectionLinks(publicCollections.items.slice(0, 6))}
-          {#if publicCollections.items.length > 6}
-            <Disclosure summary={m.creatorAllCollections({ count: publicCollections.total })}>
-              {@render collectionLinks(publicCollections.items.slice(6))}
+          {@render collectionLinks(publicCollections.slice(0, 6))}
+          {#if publicCollections.length > 6}
+            <Disclosure summary={m.creatorAllCollections({ count: publicCollections.length })}>
+              {@render collectionLinks(publicCollections.slice(6))}
             </Disclosure>
           {/if}
         </Layout>
