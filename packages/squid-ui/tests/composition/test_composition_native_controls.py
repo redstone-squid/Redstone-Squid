@@ -7,6 +7,7 @@ import pytest
 import squid_ui as ui
 import squid_ui.ext.html
 from squid_ui import scene
+from squid_ui.content.emoji import Emoji
 from squid_ui.content.entity import EntityKind, EntityRef, EntityType
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
@@ -41,7 +42,7 @@ def rows(body: scene.Body) -> tuple[tuple[discord_scene.Node, ...], ...]:
 def test_native_rows_preserve_keys_emoji_and_routed_controls(target: Target[Any, Any, Any, Any]) -> None:
     controls = native.Row(
         (
-            native.Button(None, untouched, "emoji", emoji=native.Emoji("✅")),
+            native.Button(None, untouched, "emoji", emoji=Emoji("✅")),
             native.RoutedButton("Route", "test.route", disabled=True),
             native.LinkButton("Docs", "https://example.com", disabled=True),
         )
