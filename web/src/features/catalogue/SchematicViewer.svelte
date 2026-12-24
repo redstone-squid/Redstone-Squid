@@ -59,7 +59,7 @@
       if (canvas === undefined) return;
       renderer = new SchematicRenderer(
         canvas,
-        { schematic: () => Promise.resolve(schematic) },
+        {},
         { textures: () => Promise.resolve(pack) },
         {
           singleSchematicMode: true,
@@ -68,6 +68,10 @@
           resourcePackOptions: { enableUI: false, showMissingPackNotice: false },
           definitionRegionOptions: { showOnLoad: false },
           callbacks: {
+            // Given to the constructor, a schematic it cannot parse would only be logged.
+            onRendererInitialized: ({ schematicManager }) => {
+              schematicManager?.loadSchematic("schematic", schematic).catch(fail);
+            },
             onSchematicRendered: () => {
               status = "ready";
               // It would otherwise wait for the first pointer move (Schem-at/schematic-renderer#13).
@@ -77,9 +81,13 @@
         },
       );
     } catch {
-      close();
-      status = "failed";
+      fail();
     }
+  }
+
+  function fail(): void {
+    close();
+    status = "failed";
   }
 </script>
 
