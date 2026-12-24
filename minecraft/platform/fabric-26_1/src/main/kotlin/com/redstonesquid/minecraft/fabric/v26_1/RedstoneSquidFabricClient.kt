@@ -7,6 +7,7 @@ import com.redstonesquid.minecraft.core.command.CommandAccess
 import com.redstonesquid.minecraft.core.command.CommandActions
 import com.redstonesquid.minecraft.core.command.SquidCommandAction
 import com.redstonesquid.minecraft.core.command.SquidCommandTree
+import com.redstonesquid.minecraft.core.command.SquidSuggestions
 import com.redstonesquid.minecraft.core.http.BoundedJdkHttpTransport
 import com.redstonesquid.minecraft.core.http.MinecraftClientEndpoints
 import com.redstonesquid.minecraft.core.submission.MinecraftSubmissionWorkflow
@@ -41,7 +42,12 @@ public class RedstoneSquidFabricClient : ClientModInitializer {
         ClientCommandRegistrationCallback.EVENT.register { dispatcher, _ ->
             val actions: CommandActions<FabricClientCommandSource> = initialized?.let(::FabricCommandActions)
                 ?: UnavailableFabricCommandActions
-            dispatcher.register(SquidCommandTree.build(MinecraftOrigin.FABRIC, CommandAccess { _, _ -> true }, actions))
+            val suggestions = SquidSuggestions<FabricClientCommandSource> { source, slot, field ->
+                initialized?.suggestions(source.player.uuid, slot, field).orEmpty()
+            }
+            dispatcher.register(
+                SquidCommandTree.build(MinecraftOrigin.FABRIC, CommandAccess { _, _ -> true }, actions, suggestions),
+            )
         }
         ClientLifecycleEvents.CLIENT_STOPPING.register { workflow?.close() }
     }

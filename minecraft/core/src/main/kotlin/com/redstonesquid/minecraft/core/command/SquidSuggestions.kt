@@ -32,6 +32,3 @@ public enum class SuggestionSlot {
 public fun interface SquidSuggestions<S> {
     public fun candidates(source: S, slot: SuggestionSlot, field: String?): List<SquidSuggestion>
 }
-
-/** Offer nothing, so a platform can register the tree before wiring suggestions. */
-public fun <S> noSuggestions(): SquidSuggestions<S> = SquidSuggestions { _, _, _ -> emptyList() }

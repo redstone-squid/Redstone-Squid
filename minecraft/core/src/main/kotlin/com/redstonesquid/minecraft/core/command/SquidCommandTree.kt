@@ -52,7 +52,7 @@ public object SquidCommandTree {
         origin: MinecraftOrigin,
         access: CommandAccess<S>,
         actions: CommandActions<S>,
-        suggestions: SquidSuggestions<S> = noSuggestions(),
+        suggestions: SquidSuggestions<S>,
     ): LiteralArgumentBuilder<S> {
         val root = LiteralArgumentBuilder.literal<S>("squid")
         SquidCommandAction.entries

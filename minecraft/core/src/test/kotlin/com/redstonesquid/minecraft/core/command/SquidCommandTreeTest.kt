@@ -107,7 +107,7 @@ class SquidCommandTreeTest {
     }
 
     private fun dispatcher(
-        suggestions: SquidSuggestions<TestSource> = noSuggestions(),
+        suggestions: SquidSuggestions<TestSource> = SquidSuggestions { _, _, _ -> emptyList() },
         origin: MinecraftOrigin = MinecraftOrigin.PAPER,
         actions: CommandActions<TestSource>,
     ): CommandDispatcher<TestSource> =

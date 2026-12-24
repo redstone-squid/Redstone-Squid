@@ -9,6 +9,7 @@ import com.redstonesquid.minecraft.core.command.CommandActions
 import com.redstonesquid.minecraft.core.command.CommandAudience
 import com.redstonesquid.minecraft.core.command.SquidCommandAction
 import com.redstonesquid.minecraft.core.command.SquidCommandTree
+import com.redstonesquid.minecraft.core.command.SquidSuggestions
 import com.redstonesquid.minecraft.core.http.BoundedJdkHttpTransport
 import com.redstonesquid.minecraft.core.submission.MinecraftSubmissionWorkflow
 import com.redstonesquid.minecraft.protocol.MinecraftOrigin
@@ -40,9 +41,12 @@ public class RedstoneSquidPaperPlugin : JavaPlugin() {
         val capture = PaperSchematicCapture()
         server.pluginManager.registerEvents(capture, this)
         val actions = PaperCommandActions(initialized, capture)
+        val suggestions = SquidSuggestions<CommandSourceStack> { source, slot, field ->
+            (source.sender as? Player)?.let { initialized.suggestions(it.uniqueId, slot, field) }.orEmpty()
+        }
         lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) { event ->
             event.registrar().register(
-                SquidCommandTree.build(MinecraftOrigin.PAPER, PaperCommandAccess, actions).build(),
+                SquidCommandTree.build(MinecraftOrigin.PAPER, PaperCommandAccess, actions, suggestions).build(),
                 "Create and edit a synchronized Redstone Squid draft",
             )
         }
