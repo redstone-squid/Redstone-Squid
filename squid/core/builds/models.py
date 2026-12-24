@@ -60,7 +60,7 @@ from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import PublicBuildPreview, freeze_fields, frozen_field
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import BuildSpec, DoorSpec, EntranceSpec, ExtenderSpec, MediaLink
-from squid.core.builds.domain.tags import RESTRICTION_FIELDS
+from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE, RESTRICTION_FIELDS
 from squid.core.builds.domain.timing import (
     ENTRANCE_MOVEMENTS,
     ENTRANCE_TIMINGS,
@@ -79,6 +79,7 @@ from squid.core.messages.domain import MessageRef
 from squid.core.persistence.base import Base
 from squid.core.persistence.types import InstantUTC, IntEnumSmallInt, StrEnumText
 from squid.core.sponsors import PublicSponsor
+from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.models import TagAssignment
 from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import ReleaseCatalogue, ReleaseRange
@@ -273,6 +274,7 @@ class Build(Base, kw_only=True):
     links: Mapped[list[BuildLink]] = relationship(  # type: ignore[bad-override]
         # SQLAlchemy exposes the same list as the media mixin through a descriptor.
         back_populates="build",
+        order_by=lambda: BuildLink.url,
         default_factory=list,
         lazy="raise_on_sql",
         cascade="all, delete-orphan",
@@ -360,6 +362,19 @@ class Build(Base, kw_only=True):
         return {
             name: [value for value in values or () if value not in hidden] for name, values in self.restrictions.items()
         }
+
+    def derive_tag_names(self) -> None:
+        """Sort the tags and fill the restriction and pattern names from them.
+
+        Loading and saving both use this, so an edit lists a tag only when it changed.
+        """
+        self.tags.sort(key=lambda tag: tag.listing_key)
+        definitions = [tag.definition for tag in self.tags]
+        for restriction_type, name in RESTRICTION_FIELD_BY_TYPE.items():
+            setattr(
+                self, name, [item.display_name for item in definitions if item.restriction_type == restriction_type]
+            )
+        self.patterns = [item.display_name for item in definitions if item.semantic_kind is TagSemanticKind.PATTERN]
 
     def urls_of(self, media_type: MediaTypeLiteral) -> tuple[str, ...]:
         """The URLs of one media type, in link order."""

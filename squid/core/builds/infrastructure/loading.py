@@ -33,7 +33,6 @@ from squid.core.media.domain.models import VIDEO_CONTENT_TYPES
 from squid.core.messages.domain import MessageRef
 from squid.core.messages.models import Message
 from squid.core.sponsors import PublicSponsor
-from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.infrastructure.loading import assignment_display_options
 from squid.core.versions.domain import ReleaseCatalogue
 from squid.core.versions.infrastructure.catalogue import ReleaseSnapshot
@@ -204,6 +203,7 @@ class BuildLoader:
             select(BuildVersion.build_id, Version.edition, Version.label)
             .join(Version, BuildVersion.version_id == Version.id)
             .where(BuildVersion.build_id.in_(build_ids))
+            .order_by(Version.edition, Version.sort_order)
         ):
             versions[build_id].append(f"{edition} {label}")
 
@@ -333,17 +333,7 @@ class BuildLoader:
         )
         source_messages = tuple(values.source_messages.get(sql_build.id, ()))
 
-        tags = list(sql_build.tags)
-        restrictions = [
-            assignment.definition
-            for assignment in tags
-            if assignment.definition.semantic_kind is TagSemanticKind.RESTRICTION
-        ]
-        patterns = [
-            assignment.definition.display_name
-            for assignment in tags
-            if assignment.definition.semantic_kind is TagSemanticKind.PATTERN
-        ]
+        sql_build.derive_tag_names()
         sql_build.versions = list(values.versions.get(sql_build.id, ()))
         sql_build.compatibility_evidence = tuple(values.compatibility.get(sql_build.id, ()))
         sql_build.release_catalogue = values.catalogue
@@ -351,15 +341,6 @@ class BuildLoader:
             item.version
             for item in sql_build.compatibility_evidence
             if item.origin != "incompatible" and not item.server_only
-        ]
-        sql_build.patterns = patterns
-        sql_build.wiring_placement_restrictions = [
-            r.display_name for r in restrictions if r.restriction_type == "wiring-placement"
-        ]
-        sql_build.animated_restrictions = [r.display_name for r in restrictions if r.restriction_type == "animated"]
-        sql_build.component_restrictions = [r.display_name for r in restrictions if r.restriction_type == "component"]
-        sql_build.miscellaneous_restrictions = [
-            r.display_name for r in restrictions if r.restriction_type == "miscellaneous"
         ]
         sql_build.credits = list(values.credits.get(sql_build.id, ()))
         sql_build.credited_creator_account_ids = frozenset(values.credited_creator_accounts.get(sql_build.id, ()))

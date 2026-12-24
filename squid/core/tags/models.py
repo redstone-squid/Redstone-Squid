@@ -469,6 +469,12 @@ class TagAssignment(AuditTimestampsMixin, Base, kw_only=True, init=False):
         self.created_at = self.updated_at = Instant.now()
 
     @property
+    def listing_key(self) -> tuple[bool, int, str, int]:
+        """Sorts a build's tags the way they are listed."""
+        order = self.display_order
+        return order is None, order or 0, self.definition.normalized_name, self.definition.id
+
+    @property
     def presentation_unit(self) -> UnitDefinition | None:
         """The requested display unit, falling back to the definition's default and canonical unit."""
         return (
