@@ -2224,7 +2224,21 @@ fn enroll_cli_device(
             api.exchange_enrollment(identity, &enrollment, idempotency_key)
         }) {
             Ok(response) => return Ok(response.data),
-            Err(error) if is_authorization_pending(&error) => {
+            Err(error) => {
+                let delay = match &error {
+                    pending if is_authorization_pending(pending) => polling_interval,
+                    // Polling alone can use up the request quota before the user approves.
+                    CliAuthError::Transport(TransportError::Http {
+                        status: 429,
+                        retry_after,
+                        ..
+                    }) => retry_after
+                        .as_deref()
+                        .and_then(|seconds| seconds.parse().ok())
+                        .map_or(polling_interval, Duration::from_secs)
+                        .max(polling_interval),
+                    _ => return Err(auth_api_failure(error).into()),
+                };
                 let elapsed = started.elapsed();
                 if elapsed >= timeout {
                     return Err(CommandFailure::new(
@@ -2235,9 +2249,8 @@ fn enroll_cli_device(
                     .with_suggested_action(MessageKey::SuggestedApproveDevice)
                     .into());
                 }
-                thread::sleep(polling_interval.min(timeout - elapsed));
+                thread::sleep(delay.min(timeout - elapsed));
             }
-            Err(error) => return Err(auth_api_failure(error).into()),
         }
     }
 }
