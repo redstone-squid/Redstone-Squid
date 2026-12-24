@@ -6,6 +6,7 @@ import logging
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from enum import Enum, auto
+from functools import partial
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -23,6 +24,7 @@ from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.form import ChoiceOption, FormField, FormManifest, SubmissionOrigin
 from squid.core.builds.form.fields import is_empty
 from squid.core.builds.form.manifest import SCHEMATIC_RIGHTS_FIELDS
+from squid.core.concurrency import run_all, task_group
 from squid.core.errors import JSONValue, SquidError
 from squid.core.i18n import tr
 from squid.core.submissions.application import FinalizationJobSnapshot, StoredDraft
@@ -267,8 +269,10 @@ class DraftWorkspace(ui.Reactive):
         actor = await self.resolve_actor()
         application = self.client.application_for(actor)
         draft = await application.submission_drafts.get_accessible(self.draft_id)
-        attachments = await application.submission_intake.list(self.draft_id)
-        result = await application.submission_finalization.status(self.draft_id)
+        async with task_group() as tasks:
+            listing = tasks.start_soon(application.submission_intake.list, self.draft_id)
+            status = tasks.start_soon(application.submission_finalization.status, self.draft_id)
+        attachments, result = listing.return_value, status.return_value
         evidence = DraftEvidence.assess(draft, None, ())
         if any(file.kind == "schematic" and file.status == IntakeStatus.READY for file in attachments):
             try:
@@ -287,11 +291,9 @@ class DraftWorkspace(ui.Reactive):
     async def load_options(self, fields: Iterable[FormField]) -> None:
         """Fetch the current catalogue for each catalogue field, replacing any earlier copy."""
         sources = {field.option_source for field in fields if field.option_source is not None}
-        loaded = dict(self.option_sets)
         forms = (await self.application()).submission_forms
-        for source in sources:
-            loaded[source] = (await forms.options(source, self.category, locale=None)).options
-        self.option_sets = loaded
+        loaded = await run_all([partial(forms.options, source, self.category, locale=None) for source in sources])
+        self.option_sets = {**self.option_sets, **{options.source: options.options for options in loaded}}
 
     async def save_values(
         self, transaction: Transaction, values: Mapping[str, JSONValue], *, base_revision: int | None = None

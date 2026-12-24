@@ -15,6 +15,7 @@ from squid.bot.routes import AppContent, AppRequest, AppRoutes, ScreenUnavailabl
 from squid.bot.submission.ui.drafts.panel import DraftEditorScreen
 from squid.bot.submission.ui.drafts.recovery import DraftRecoveryScreen
 from squid.bot.submission.ui.inference import reopen_inference
+from squid.core.concurrency import task_group
 from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.submissions.application import StoredDraft
@@ -91,11 +92,14 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
         async def run_page(selector: PageSelector, size: int) -> Page[UUID]:
             return await inference.list_active(inbox=inbox, selector=selector, page_size=size)
 
+        async with task_group() as tasks:
+            first_drafts = tasks.start_soon(draft_page, FIRST_PAGE, _PAGE_SIZE)
+            first_runs = tasks.start_soon(run_page, FIRST_PAGE, _PAGE_SIZE)
         screen = cls(
             actor.require_account_id(),
             inbox=inbox,
-            drafts=(draft_page, await draft_page(FIRST_PAGE, _PAGE_SIZE)),
-            runs=(run_page, await run_page(FIRST_PAGE, _PAGE_SIZE)),
+            drafts=(draft_page, first_drafts.return_value),
+            runs=(run_page, first_runs.return_value),
         )
         if screen.tabs is None:
             raise ScreenUnavailable(screen._empty(request.mention))
