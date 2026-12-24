@@ -8,11 +8,12 @@ from squid_i18n import tree
 from squid_i18n.text import unix_seconds
 from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
 from squid_ui.authoring.semantic import TimeStyle
-from squid_ui.content.assets import Asset, http_url
+from squid_ui.content.assets import Asset
 from squid_ui.content.entity import ConversationType, EntityType
 from squid_ui.content.text import resolve_text
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.slack import scene
+from squid_ui.ext.slack._text import mrkdwn, notification, spans, unstyled
 from squid_ui.ext.slack.audit import BlockAudit, LimitExceeded, Problem, action_id
 from squid_ui.ext.slack.limits import SlackAxis
 from squid_ui.ext.slack.surfaces import SlackSurface
@@ -71,61 +72,6 @@ _DATE_TOKENS = {
     TimeStyle.LONG_NUMERIC: "{date_num} {time_secs}",
     TimeStyle.RELATIVE: "{ago}",
 }
-
-
-_PLAIN_LEAVES = frozenset({"text", "mention", "emoji", "discord_markup", "timestamp", "softbreak", "hardbreak"})
-
-
-def _plain(nodes: tuple[tree.Node, ...]) -> str | None:
-    parts: list[str] = []
-    for node in nodes:
-        if node.kind in _PLAIN_LEAVES or node.kind == "command":
-            parts.append(tree.plain(node))
-        elif node.kind in ("inline", "sequence"):
-            child = _plain(node.children)
-            if child is None:
-                return None
-            parts.append(child)
-        else:
-            return None
-    return "".join(parts)
-
-
-def _mrkdwn(nodes: tuple[tree.Node, ...]) -> str | None:
-    """Encode supported inline structure without treating literal punctuation as markup."""
-    parts: list[str] = []
-    for node in nodes:
-        if node.kind in _PLAIN_LEAVES:
-            literal = tree.plain(node)
-            if any(marker in literal for marker in ("*", "_", "~", "`")):
-                return None
-            parts.append(escape(literal, quote=False))
-        elif node.kind in ("code_inline", "command"):
-            code = tree.plain(node) if node.kind == "command" else node.content
-            if "`" in code:
-                return None
-            parts.append("`" + escape(code, quote=False) + "`")
-        else:
-            children = _mrkdwn(node.children)
-            if children is None:
-                return None
-            # mrkdwn has no underline or small text; underline falls back to italics.
-            # It cannot hide spoilers either, so a spoiler falls through to unsupported.
-            if node.kind in ("inline", "sequence", "subtext"):
-                parts.append(children)
-            elif node.kind in ("strong", "em", "u", "s"):
-                marker = {"strong": "*", "em": "_", "u": "_", "s": "~"}[node.kind]
-                parts.append(marker + children + marker)
-            elif node.kind == "link":
-                url = dict(node.attrs).get("href", "")
-                # Slack interprets relative destinations such as !here or
-                # @U123 as notifications when wrapped in angle brackets.
-                if http_url(url) is None or any(char in url for char in ("|", ">", "<")):
-                    return None
-                parts.append(f"<{escape(url, quote=False)}|{children}>")
-            else:
-                return None
-    return "".join(parts)
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,11 +182,29 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
         self.texts.extend(_block_texts(new, self.context))
         self.violations.extend(_attributed(identity, BlockAudit(self.limits).blocks(new)))
 
+    def _spans(self, identity: OccurrenceId, nodes: tuple[tree.Node, ...]) -> tuple[scene.SlackSpan, ...]:
+        value = spans(nodes)
+        if value is None:
+            self.violations.append(UnsupportedCapability(identity, "Slack cannot show this text structure"))
+        return value or ()
+
     def _text(self, identity: OccurrenceId, nodes: tuple[tree.Node, ...]) -> str | None:
-        value = _plain(nodes)
+        value = unstyled(self._spans(identity, nodes))
         if value is None:
             self.violations.append(UnsupportedCapability(identity, "rich Slack text"))
         return value
+
+    def _prose(self, identity: OccurrenceId, value: tuple[scene.SlackSpan, ...]) -> None:
+        """Show text in a plain section, or in rich text when it has styles or links."""
+        if not value:
+            return
+        plain = unstyled(value)
+        self._emit(
+            identity,
+            scene.SlackRichText(value)
+            if plain is None
+            else scene.SlackSection(scene.SlackText(plain, scene.SlackTextKind.PLAIN, emoji=False)),
+        )
 
     def _sections(self, identity: OccurrenceId, sequence: TextSequenceRealization) -> None:
         pending = [sequence]
@@ -259,12 +223,10 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                 tree.literal(sequence.suffix),
                 *((tree.literal("\n"), *sequence.notice) if sequence.notice else ()),
             )
-            plain = _plain(nodes)
-            rendered = plain if plain is not None else _mrkdwn(nodes)
-            # A menu of 100 valid options can exceed a single section.
-            # Split only between rows, preserving markup within each one.
+            value = self._spans(identity, nodes)
+            # A menu of 100 valid options can exceed a single section. Split only between rows.
             if (
-                (rendered is None or len(rendered) > self.limits.components.section_text)
+                sum(len(span.content) for span in value) > self.limits.components.section_text
                 and sequence.separator == "\n"
                 and len(items) > 1
             ):
@@ -272,16 +234,8 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                 middle = len(items) // 2
                 pending.append(replace(sequence, items=items[middle:], prefix=""))
                 pending.append(replace(sequence, items=items[:middle], suffix="", notice=()))
-            elif rendered is None:
-                self.violations.append(
-                    UnsupportedCapability(identity, "Slack text has no lossless mrkdwn representation")
-                )
-            elif rendered:
-                kind = scene.SlackTextKind.PLAIN if plain is not None else scene.SlackTextKind.MARKDOWN
-                self._emit(
-                    identity,
-                    scene.SlackSection(scene.SlackText(rendered, kind, emoji=False if plain is not None else None)),
-                )
+            else:
+                self._prose(identity, value)
 
     def _realize(self, part: CandidateComposition[RenderTargetT, Realization]) -> None:
         self.context.work.consume()
@@ -388,53 +342,40 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                 self._sections(identity, sequence)
                 self._visit_all(part.children)
             case TimeRealization() as time:
-                prefix = _mrkdwn(time.prefix)
-                if prefix is None:
-                    self.violations.append(UnsupportedCapability(identity, "Slack time label markup"))
+                if time.timezone is None:
+                    token = _DATE_TOKENS[time.style or TimeStyle.SHORT_DATETIME]
+                    shown = scene.SlackSpan(time.display, date=scene.SlackDate(unix_seconds(time.instant), token))
                 else:
-                    display = escape(time.display, quote=False)
-                    if time.timezone is None:
-                        token = _DATE_TOKENS[time.style or TimeStyle.SHORT_DATETIME]
-                        epoch = unix_seconds(time.instant)
-                        display = f"<!date^{epoch}^{token}|{display}>"
-                    else:
-                        display = f"`{time.display}`"
-                    rendered = prefix + display
-                    self._emit(identity, scene.SlackSection(scene.SlackText(rendered, scene.SlackTextKind.MARKDOWN)))
+                    shown = scene.SlackSpan(time.display, code=True)
+                self._emit(identity, scene.SlackRichText((*self._spans(identity, time.prefix), shown)))
             case TextRealization() as payload:
                 nodes = payload.visible_nodes
-                if payload.shortening is not None and not nodes:
+                if payload.role == "code":
+                    if code := "".join(map(tree.plain, nodes)):
+                        shape = scene.SlackRichTextShape.PREFORMATTED
+                        self._emit(identity, scene.SlackRichText((scene.SlackSpan(code),), shape))
                     return
-                plain = _plain(nodes)
-                rendered = plain if plain is not None else _mrkdwn(nodes)
-                kind = scene.SlackTextKind.PLAIN if plain is not None else scene.SlackTextKind.MARKDOWN
-                if payload.role == "heading":
-                    if plain is None:
-                        self.violations.append(UnsupportedCapability(identity, "Slack headers require plain text"))
-                elif payload.role == "code":
-                    code = "".join(tree.plain(node) for node in nodes)
-                    if "```" in code:
-                        self.violations.append(UnsupportedCapability(identity, "embedded Slack code fence"))
-                    rendered = "```\n" + escape(code, quote=False) + "\n```"
-                    kind = scene.SlackTextKind.MARKDOWN
-                elif payload.role == "quote":
-                    quoted = _mrkdwn(nodes)
-                    rendered = "\n".join("> " + line for line in quoted.splitlines()) if quoted is not None else None
-                    kind = scene.SlackTextKind.MARKDOWN
-                if rendered is None:
-                    self.violations.append(
-                        UnsupportedCapability(identity, "Slack text has no lossless mrkdwn representation")
-                    )
-                elif rendered:
-                    value = scene.SlackText(rendered, kind, emoji=False if kind == scene.SlackTextKind.PLAIN else None)
+                value = self._spans(identity, nodes)
+                if not value:
+                    return
+                plain = unstyled(value)
+                if payload.role == "heading" and plain is not None:
                     self._emit(
-                        identity,
-                        scene.SlackHeader(value)
-                        if payload.role == "heading"
-                        else scene.SlackContext((value,))
-                        if payload.role == "note"
-                        else scene.SlackSection(value),
+                        identity, scene.SlackHeader(scene.SlackText(plain, scene.SlackTextKind.PLAIN, emoji=False))
                     )
+                elif payload.role == "heading":
+                    # A header block takes only plain text.
+                    self._prose(identity, tuple(replace(span, bold=True) for span in value))
+                elif payload.role == "quote":
+                    self._emit(identity, scene.SlackRichText(value, scene.SlackRichTextShape.QUOTE))
+                elif payload.role == "note" and plain is not None:
+                    self._emit(
+                        identity, scene.SlackContext((scene.SlackText(plain, scene.SlackTextKind.PLAIN, emoji=False),))
+                    )
+                elif payload.role == "note" and (marked := mrkdwn(value)) is not None:
+                    self._emit(identity, scene.SlackContext((scene.SlackText(marked),)))
+                else:
+                    self._prose(identity, value)
             case TableRealization() as table:
                 self.context.work.consume(len(table.columns) + sum(1 + len(row.cells) for row in table.rows))
                 if table.form == TableForm.NATIVE:
@@ -450,12 +391,7 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                     self._emit(identity, scene.SlackTable(tuple(prepared_rows)))
                 else:
                     for nodes in record_text(table):
-                        rendered = self._text(identity, nodes)
-                        if rendered:
-                            self._emit(
-                                identity,
-                                scene.SlackSection(scene.SlackText(rendered, scene.SlackTextKind.PLAIN, emoji=False)),
-                            )
+                        self._prose(identity, self._spans(identity, nodes))
             case ActionsRealization():
                 start = len(self.prepared_blocks)
                 packed: list[scene.SlackBlock] = []
@@ -526,13 +462,7 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                     ),
                 )
                 if download.description:
-                    description = _mrkdwn(download.description)
-                    if description is None:
-                        self.violations.append(UnsupportedCapability(identity, "download description markup"))
-                    else:
-                        self._emit(
-                            identity, scene.SlackSection(scene.SlackText(description, scene.SlackTextKind.MARKDOWN))
-                        )
+                    self._prose(identity, self._spans(identity, download.description))
             case ImageRealization() as media:
                 if isinstance(media.source, Asset) or media.spoiler:
                     self.violations.append(
@@ -550,13 +480,7 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
             case FieldsRealization(notice=notice):
                 self._visit_all(part.children)
                 if notice:
-                    rendered_notice = _mrkdwn(notice)
-                    if rendered_notice is None:
-                        self.violations.append(UnsupportedCapability(identity, "Slack spill notice markup"))
-                    else:
-                        self._emit(
-                            identity, scene.SlackSection(scene.SlackText(rendered_notice, scene.SlackTextKind.MARKDOWN))
-                        )
+                    self._prose(identity, self._spans(identity, notice))
             case DividerRealization():
                 self._emit(identity, scene.SlackDivider())
             case FlowRealization():
@@ -574,6 +498,8 @@ def _block_texts(blocks: tuple[scene.SlackBlock, ...], context: PlanningContext)
         match node:
             case scene.SlackText(content=value, kind=kind):
                 texts.append(escape(value, quote=False) if kind is scene.SlackTextKind.PLAIN else value)
+            case scene.SlackRichText(spans=value):
+                texts.append(notification(value))
             case scene.SlackTable(rows=rows):
                 texts.extend(" | ".join(escape(cell.content, quote=False) for cell in row) for row in rows)
             case scene.SlackButton(label=label, url=str(url)):

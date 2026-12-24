@@ -58,9 +58,10 @@ def test_message_compiles_text_actions_dates_and_accessible_fallback() -> None:
     assert "Build **review**" in result.scene.body.text
     assert any(isinstance(block, slack_scene.SlackHeader) for block in result.scene.body.blocks)
     assert any(
-        isinstance(block, slack_scene.SlackSection) and block.text is not None and "<!date^" in block.text.content
+        isinstance(block, slack_scene.SlackRichText) and any(span.date is not None for span in block.spans)
         for block in result.scene.body.blocks
     )
+    assert "<!date^" in result.scene.body.text
     assert "Set status\nApproved\nNotify &lt;reviewers&gt; &amp; publish\nRejected" in result.scene.body.text
     actions = result.scene.body.blocks[-1]
     assert isinstance(actions, slack_scene.SlackActions)
@@ -126,11 +127,13 @@ def test_block_reservation_and_strict_degradation() -> None:
 
 def test_slack_keeps_literal_markdown_punctuation_literal() -> None:
     name = "*Ada*"
-    value = ui.md_tr(t"Hello **{name}**", key="hello")
-    result = ui.planning.plan(ui.fallback(ui.paragraph(value), ui.paragraph("Hello *Ada*")), target=MESSAGE)
-    section = result.scene.body.blocks[0]
-    assert isinstance(section, slack_scene.SlackSection)
-    assert section.text is not None
-    assert section.text.kind is slack_scene.SlackTextKind.PLAIN
-    assert section.text.content == "Hello *Ada*"
-    assert any(event.code == "composition.effect" for event in result.report.events)
+    result = ui.planning.plan(ui.paragraph(ui.md_tr(t"Hello **{name}**", key="hello")), target=MESSAGE)
+
+    assert result.scene.body.blocks == (
+        slack_scene.SlackRichText((slack_scene.SlackSpan("Hello "), slack_scene.SlackSpan("*Ada*", bold=True))),
+    )
+
+
+def test_slack_refuses_links_it_would_read_as_mentions() -> None:
+    with pytest.raises(CompositionInfeasibleError):
+        ui.planning.plan(ui.note(ui.md("**See** [everyone](!here)")), target=MESSAGE)

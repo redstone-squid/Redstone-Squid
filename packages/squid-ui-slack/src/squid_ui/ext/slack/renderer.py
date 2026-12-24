@@ -41,6 +41,12 @@ from slack_sdk.models.blocks import (
     PlainTextObject,
     RadioButtonsElement,
     RawTextObject,
+    RichTextBlock,
+    RichTextElement,
+    RichTextElementParts,
+    RichTextPreformattedElement,
+    RichTextQuoteElement,
+    RichTextSectionElement,
     SectionBlock,
     StaticMultiSelectElement,
     StaticSelectElement,
@@ -109,6 +115,31 @@ def _plain(value: scene.SlackText) -> PlainTextObject:
     return PlainTextObject(text=value.content, emoji=value.emoji)
 
 
+_RICH_TEXT_SHAPES = {
+    scene.SlackRichTextShape.SECTION: RichTextSectionElement,
+    scene.SlackRichTextShape.QUOTE: RichTextQuoteElement,
+    scene.SlackRichTextShape.PREFORMATTED: RichTextPreformattedElement,
+}
+
+
+def _span(value: scene.SlackSpan) -> RichTextElement:
+    flags = {
+        "bold": value.bold,
+        "italic": value.italic,
+        "underline": value.underline,
+        "strike": value.strike,
+        "code": value.code,
+    }
+    style = {name: True for name, chosen in flags.items() if chosen} or None
+    if value.date is not None:
+        return RichTextElementParts.Date(
+            timestamp=value.date.timestamp, format=value.date.format, fallback=value.content, style=style
+        )
+    if value.url is not None:
+        return RichTextElementParts.Link(url=value.url, text=value.content, style=style)
+    return RichTextElementParts.Text(text=value.content, style=style)
+
+
 class _Drawer[BodyT: scene.SlackBody]:
     """Mechanically translate one validated Slack scene into SDK objects."""
 
@@ -133,6 +164,8 @@ class _Drawer[BodyT: scene.SlackBody]:
         match value:
             case scene.SlackSection():
                 return self._section(value)
+            case scene.SlackRichText(spans=spans, shape=shape):
+                return RichTextBlock(elements=[_RICH_TEXT_SHAPES[shape](elements=[_span(span) for span in spans])])
             case scene.SlackHeader(text=text):
                 return HeaderBlock(text=_plain(text))
             case scene.SlackContext(elements=elements):

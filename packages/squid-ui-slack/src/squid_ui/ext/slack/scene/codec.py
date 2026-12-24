@@ -33,6 +33,7 @@ _ELEMENT_TYPES: tuple[type[SlackElement], ...] = (
 )
 _BLOCK_TYPES: tuple[type[SlackBlock], ...] = (
     m.SlackSection,
+    m.SlackRichText,
     m.SlackHeader,
     m.SlackContext,
     m.SlackDivider,
@@ -56,6 +57,7 @@ SCHEMA = SceneSchema[SlackBody](
         (m.SlackCheckboxes, "slack_checkboxes", "checkboxes"),
         (m.SlackRadioButtons, "slack_radio_buttons", "radio_buttons"),
         (m.SlackSection, "slack_section", "section"),
+        (m.SlackRichText, "slack_rich_text", "rich_text"),
         (m.SlackHeader, "slack_header", "header"),
         (m.SlackContext, "slack_context", "context"),
         (m.SlackDivider, "slack_divider", "divider"),
@@ -73,12 +75,16 @@ SCHEMA = SceneSchema[SlackBody](
     bodies=(m.SlackMessage, m.SlackModalView, m.SlackHomeView),
     plain=(
         ("slack_text", m.SlackText),
+        ("slack_span", m.SlackSpan),
+        ("slack_date", m.SlackDate | None),
         ("slack_option", m.SlackOption),
         ("slack_action", m.SlackActionRef | None),
         ("slack_route", m.SlackRouteRef | None),
     ),
     required={
         m.SlackText: ("content", "kind", "emoji", "verbatim"),
+        m.SlackSpan: ("content", "bold", "italic", "underline", "strike", "code", "url", "date"),
+        m.SlackDate: ("timestamp", "format"),
         m.SlackOption: ("label", "value", "description"),
         m.SlackActionRef: ("action", "mode"),
         m.SlackRouteRef: ("route_id",),

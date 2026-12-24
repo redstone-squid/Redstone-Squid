@@ -13,6 +13,7 @@ from squid_ui.ext.slack.scene.model import SlackCard as SlackCard
 from squid_ui.ext.slack.scene.model import SlackCarousel as SlackCarousel
 from squid_ui.ext.slack.scene.model import SlackCheckboxes as SlackCheckboxes
 from squid_ui.ext.slack.scene.model import SlackContext as SlackContext
+from squid_ui.ext.slack.scene.model import SlackDate as SlackDate
 from squid_ui.ext.slack.scene.model import SlackDatePicker as SlackDatePicker
 from squid_ui.ext.slack.scene.model import SlackDivider as SlackDivider
 from squid_ui.ext.slack.scene.model import SlackElement as SlackElement
@@ -26,10 +27,13 @@ from squid_ui.ext.slack.scene.model import SlackModalView as SlackModalView
 from squid_ui.ext.slack.scene.model import SlackNumberInput as SlackNumberInput
 from squid_ui.ext.slack.scene.model import SlackOption as SlackOption
 from squid_ui.ext.slack.scene.model import SlackRadioButtons as SlackRadioButtons
+from squid_ui.ext.slack.scene.model import SlackRichText as SlackRichText
+from squid_ui.ext.slack.scene.model import SlackRichTextShape as SlackRichTextShape
 from squid_ui.ext.slack.scene.model import SlackRouteRef as SlackRouteRef
 from squid_ui.ext.slack.scene.model import SlackSection as SlackSection
 from squid_ui.ext.slack.scene.model import SlackSelect as SlackSelect
 from squid_ui.ext.slack.scene.model import SlackSelectKind as SlackSelectKind
+from squid_ui.ext.slack.scene.model import SlackSpan as SlackSpan
 from squid_ui.ext.slack.scene.model import SlackTable as SlackTable
 from squid_ui.ext.slack.scene.model import SlackText as SlackText
 from squid_ui.ext.slack.scene.model import SlackTextInput as SlackTextInput

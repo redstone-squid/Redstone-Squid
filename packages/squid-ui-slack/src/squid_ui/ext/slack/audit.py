@@ -216,6 +216,16 @@ class BlockAudit:
                     self.length("section.field", field.content, components.section_field_text, required=True)
                 if accessory is not None:
                     self.element(accessory)
+            case scene.SlackRichText(spans=spans):
+                # Slack documents no limit for rich text, so hold it to a section's.
+                self.count("rich_text.text", sum(len(span.content) for span in spans), components.section_text)
+                if not spans or not all(span.content for span in spans):
+                    self.shape("Slack rich text cannot be empty")
+                for span in spans:
+                    if span.url is not None:
+                        self.length("rich_text.url", span.url, components.url)
+                        if http_url(span.url) is None:
+                            self.shape("Slack links require an absolute HTTP or HTTPS URL")
             case scene.SlackHeader(text=text):
                 self.plain("header.text", text, components.header_text)
             case scene.SlackContext(elements=elements):

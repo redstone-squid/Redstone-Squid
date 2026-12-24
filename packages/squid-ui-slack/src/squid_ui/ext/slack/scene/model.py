@@ -36,6 +36,31 @@ class SlackText(SceneNode):
 
 
 @dataclass(frozen=True, slots=True)
+class SlackDate(SceneNode):
+    """An instant Slack shows in each reader's timezone, using its date tokens."""
+
+    timestamp: Annotated[int, Field(strict=True)]
+    format: str
+
+
+@dataclass(frozen=True, slots=True)
+class SlackSpan(SceneNode):
+    """A run of rich text that shares one style and link. Its content needs no escaping.
+
+    With a date, the content is what Slack shows if it cannot format the instant.
+    """
+
+    content: str
+    bold: Annotated[bool, Field(strict=True)] = False
+    italic: Annotated[bool, Field(strict=True)] = False
+    underline: Annotated[bool, Field(strict=True)] = False
+    strike: Annotated[bool, Field(strict=True)] = False
+    code: Annotated[bool, Field(strict=True)] = False
+    url: Annotated[str, Field(max_length=3000)] | None = None
+    date: SlackDate | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class SlackOption(SceneNode):
     """One static-select, radio, or checkbox option."""
 
@@ -256,6 +281,24 @@ class SlackSection(SceneNode):
     accessory: SlackElement | None = None
 
 
+class SlackRichTextShape(StrEnum):
+    """How a rich text block sets its text apart."""
+
+    SECTION = "section"
+    QUOTE = "quote"
+    PREFORMATTED = "preformatted"
+
+
+@dataclass(frozen=True, slots=True)
+class SlackRichText(SceneNode):
+    """Formatted text. Unlike mrkdwn, literal punctuation can never become markup."""
+
+    DISPLAY_FIELDS: ClassVar[tuple[str, ...]] = ("spans",)
+
+    spans: tuple[SlackSpan, ...]
+    shape: SlackRichTextShape = SlackRichTextShape.SECTION
+
+
 @dataclass(frozen=True, slots=True)
 class SlackHeader(SceneNode):
     """A plain-text header block."""
@@ -371,6 +414,7 @@ class SlackAlert(SceneNode):
 
 type SlackBlock = (
     SlackSection
+    | SlackRichText
     | SlackHeader
     | SlackContext
     | SlackDivider
@@ -450,6 +494,7 @@ __all__ = [
     "SlackCarousel",
     "SlackCheckboxes",
     "SlackContext",
+    "SlackDate",
     "SlackDatePicker",
     "SlackDivider",
     "SlackElement",
@@ -463,10 +508,13 @@ __all__ = [
     "SlackNumberInput",
     "SlackOption",
     "SlackRadioButtons",
+    "SlackRichText",
+    "SlackRichTextShape",
     "SlackRouteRef",
     "SlackSection",
     "SlackSelect",
     "SlackSelectKind",
+    "SlackSpan",
     "SlackTable",
     "SlackText",
     "SlackTextInput",

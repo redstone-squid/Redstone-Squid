@@ -2043,6 +2043,9 @@
           "$ref": "#/$defs/SlackSection"
         },
         {
+          "$ref": "#/$defs/SlackRichText"
+        },
+        {
           "$ref": "#/$defs/SlackHeader"
         },
         {
@@ -2304,6 +2307,26 @@
         "kind",
         "elements"
       ],
+      "type": "object"
+    },
+    "SlackDate": {
+      "additionalProperties": false,
+      "description": "An instant Slack shows in each reader's timezone, using its date tokens.",
+      "properties": {
+        "format": {
+          "title": "Format",
+          "type": "string"
+        },
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "timestamp",
+        "format"
+      ],
+      "title": "SlackDate",
       "type": "object"
     },
     "SlackDatePicker": {
@@ -2817,6 +2840,41 @@
       ],
       "type": "object"
     },
+    "SlackRichText": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "rich_text"
+        },
+        "shape": {
+          "$ref": "#/$defs/SlackRichTextShape",
+          "default": "section"
+        },
+        "spans": {
+          "items": {
+            "$ref": "#/$defs/SlackSpan"
+          },
+          "title": "Spans",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "spans",
+        "shape"
+      ],
+      "type": "object"
+    },
+    "SlackRichTextShape": {
+      "description": "How a rich text block sets its text apart.",
+      "enum": [
+        "section",
+        "quote",
+        "preformatted"
+      ],
+      "title": "SlackRichTextShape",
+      "type": "string"
+    },
     "SlackRouteRef": {
       "additionalProperties": false,
       "description": "Reference to one host-owned stateless route.",
@@ -2997,6 +3055,77 @@
       ],
       "title": "SlackSelectKind",
       "type": "string"
+    },
+    "SlackSpan": {
+      "additionalProperties": false,
+      "description": "A run of rich text that shares one style and link. Its content needs no escaping.\n\nWith a date, the content is what Slack shows if it cannot format the instant.",
+      "properties": {
+        "bold": {
+          "default": false,
+          "title": "Bold",
+          "type": "boolean"
+        },
+        "code": {
+          "default": false,
+          "title": "Code",
+          "type": "boolean"
+        },
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "date": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SlackDate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "italic": {
+          "default": false,
+          "title": "Italic",
+          "type": "boolean"
+        },
+        "strike": {
+          "default": false,
+          "title": "Strike",
+          "type": "boolean"
+        },
+        "underline": {
+          "default": false,
+          "title": "Underline",
+          "type": "boolean"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "maxLength": 3000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "content",
+        "bold",
+        "italic",
+        "underline",
+        "strike",
+        "code",
+        "url",
+        "date"
+      ],
+      "title": "SlackSpan",
+      "type": "object"
     },
     "SlackTable": {
       "additionalProperties": false,
@@ -4634,6 +4763,9 @@
           "$ref": "#/$defs/SlackSection"
         },
         {
+          "$ref": "#/$defs/SlackRichText"
+        },
+        {
           "$ref": "#/$defs/SlackHeader"
         },
         {
@@ -4886,6 +5018,16 @@
         "elements"
       ],
       "type": "object"
+    },
+    "slack_date": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SlackDate"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "slack_date_picker": {
       "additionalProperties": false,
@@ -5398,6 +5540,31 @@
       ],
       "type": "object"
     },
+    "slack_rich_text": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "rich_text"
+        },
+        "shape": {
+          "$ref": "#/$defs/SlackRichTextShape",
+          "default": "section"
+        },
+        "spans": {
+          "items": {
+            "$ref": "#/$defs/SlackSpan"
+          },
+          "title": "Spans",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "spans",
+        "shape"
+      ],
+      "type": "object"
+    },
     "slack_route": {
       "anyOf": [
         {
@@ -5561,6 +5728,77 @@
         "maximum",
         "select_kind"
       ],
+      "type": "object"
+    },
+    "slack_span": {
+      "additionalProperties": false,
+      "description": "A run of rich text that shares one style and link. Its content needs no escaping.\n\nWith a date, the content is what Slack shows if it cannot format the instant.",
+      "properties": {
+        "bold": {
+          "default": false,
+          "title": "Bold",
+          "type": "boolean"
+        },
+        "code": {
+          "default": false,
+          "title": "Code",
+          "type": "boolean"
+        },
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "date": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SlackDate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "italic": {
+          "default": false,
+          "title": "Italic",
+          "type": "boolean"
+        },
+        "strike": {
+          "default": false,
+          "title": "Strike",
+          "type": "boolean"
+        },
+        "underline": {
+          "default": false,
+          "title": "Underline",
+          "type": "boolean"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "maxLength": 3000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "content",
+        "bold",
+        "italic",
+        "underline",
+        "strike",
+        "code",
+        "url",
+        "date"
+      ],
+      "title": "SlackSpan",
       "type": "object"
     },
     "slack_table": {
