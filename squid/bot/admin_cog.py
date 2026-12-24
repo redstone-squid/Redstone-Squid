@@ -247,10 +247,9 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         setting: str | None = None,
         *,
         value: str | None = None,
-        revision: int | None = None,
     ) -> CommandResult:
         """View or change global runtime settings with JSON values."""
-        return await self._runtime_settings(request, setting, value=value, revision=revision)
+        return await self._runtime_settings(request, setting, value=value)
 
     async def _runtime_settings(
         self,
