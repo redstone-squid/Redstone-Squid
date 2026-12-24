@@ -8,7 +8,7 @@ from pydantic import TypeAdapter
 from pydantic import ValidationError as PydanticValidationError
 
 from squid.core.builds.application.input import normalize_extender_orientation
-from squid.core.builds.domain import BuildSpec, ShowcaseTag, UnresolvedTags, read_showcase_tags
+from squid.core.builds.domain import BuildSpec, MediaLink, ShowcaseTag, UnresolvedTags, read_showcase_tags
 from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS
@@ -108,6 +108,10 @@ class BuildState:
         # Untouched fields keep their values, which JSON does not carry whole, such as the
         # identities of stored credits.
         spec = replace(self.spec, **{name: getattr(decoded, name) for name in changes if hasattr(decoded, name)})
+        if any(not MediaLink.is_web_url(link.url) for link in spec.links if link not in self.spec.links):
+            # The form checks only the kinds of link it can edit.
+            message = "Each link needs a web URL."
+            raise ValidationError(message)
         if changes.get("compatibility") is not None:
             # Full undo documents carry both the declaration and its resolved versions.
             if "versions" not in changes:
