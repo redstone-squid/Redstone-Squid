@@ -24,7 +24,7 @@ from typing import Any, overload, override
 from squid_reactivity._access import _CURRENT_TRANSACTION, _READ_CONSISTENCY, ReactiveStateOwner, _active
 from squid_reactivity._errors import AtomicResourcePending
 from squid_reactivity._runtime import _runtime
-from squid_reactivity._tracking import FRAME, Dependencies, _equal, _LoadInputs, _ReactiveSource, _recording, read_only
+from squid_reactivity._tracking import FRAME, Dependencies, _equal, _FirstReads, _ReactiveSource, _recording, read_only
 from squid_reactivity.resources import Failed, _AtomicResourceDescriptor
 
 
@@ -110,7 +110,7 @@ class _ComputedNode(_ReactiveSource):
             self._record_failed_inputs()
             raise
         collector = FRAME.get().collector
-        if isinstance(collector, _LoadInputs):
+        if isinstance(collector, _FirstReads):
             collector.record(_ComputedInput(self, cache.value, cache.version), cache.version)
         elif collector is not None:
             collector.record(self, cache.version)
@@ -165,10 +165,12 @@ class _ComputedNode(_ReactiveSource):
         # be recomputed rather than holding a value nothing verified.
         cache.settled = False
         cache.epoch = -1
-        cache.inputs.sources = {}
         start = perf_counter_ns() if recording else 0
         try:
             with FRAME.get().computing(self, cache.inputs):
+                # Only after the cycle check. A re-entrant read must leave the outer run's inputs
+                # alone, as they are what can break the cycle.
+                cache.inputs.sources = {}
                 value = self._function(self.owner)
         except Exception as error:
             if recording:

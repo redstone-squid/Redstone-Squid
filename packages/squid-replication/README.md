@@ -78,5 +78,8 @@ Undoing a replacement or move checks that the action still owns the value.
 Undoing a tree insertion also checks for later changes to its descendants.
 A conflict leaves the entire action unchanged.
 
+Undoing a deletion restores the item or tree node as a new native element. If a peer moved or
+restored it at the same time, every replica shows the same one of the two, and deleting it removes both.
+
 The host owns storage, transport and access control. Authenticate peers before
 importing updates. The checksum detects corruption and cannot verify who sent an update.

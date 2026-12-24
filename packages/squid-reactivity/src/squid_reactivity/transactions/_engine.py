@@ -91,6 +91,8 @@ class _TransactionEngine:
     resource_views: dict[Resource[Any], _ResourceView[Any]] = field(default_factory=dict)
     """Private loads and dependency checks, including in read-only transactions."""
     writes: dict[_Cell[Any], _Staged[Any]] = field(default_factory=dict)
+    source_versions: dict[_Cell[Any], _WriteVersion] = field(default_factory=dict)
+    """Versions of state that participants hold themselves and have staged changes to."""
     participant_writes: set[_Cell[Any]] = field(default_factory=set)
     """Version cells written by participants, checked like ordinary field writes."""
     observed: dict[_Cell[Any], int] = field(default_factory=dict)
@@ -133,11 +135,15 @@ class _TransactionEngine:
             except BaseException as error:
                 with _runtime.hold():
                     self.rollback(error)
+                    self.release()
                 raise
 
             # Deliver queued listeners only after notifications and result hooks.
             with _runtime.hold():
-                self.commit()
+                try:
+                    self.commit()
+                finally:
+                    self.release()
 
     def commit(self) -> None:
         """Publish staged work and deliver its outcome, preserving the commit on later failure."""
@@ -260,6 +266,19 @@ class _TransactionEngine:
         _runtime.listeners.update(self.deferred_listeners)
         self.deferred_listeners.clear()
 
+    def release(self) -> None:
+        """Forget the finished work. A child task's context can keep this engine alive much longer."""
+        self.writes.clear()
+        self.source_versions.clear()
+        self.participant_writes.clear()
+        self.observed.clear()
+        self.strong.clear()
+        self.preconditions.clear()
+        self.changed.clear()
+        self.born.clear()
+        self.hooks.clear()
+        self.participants = _Participants()
+
     def _deliver_result(self, result: TransactionResult, *, run_hooks: bool = True) -> None:
         self.handle._result = result
         emit_causal_event(result, validation=self.validation)
@@ -349,6 +368,12 @@ class _TransactionEngine:
             detail = ConflictDetail(cell.label, existing, version)
             raise ReactiveConflictError(detail, "incompatible inverse preconditions")
         self.preconditions[cell] = version
+
+    def rebase_checks(self, cell: _Cell[Any], before: int) -> None:
+        """Keep the transaction's own write to an object it created from failing its version checks."""
+        for checks in (self.strong, self.preconditions):
+            if checks.get(cell) == before:
+                checks[cell] = cell.version
 
     def stage[ValueT](
         self, owner: ReactiveStateOwner, name: str, cell: _Cell[ValueT], value: ValueT | _Missing
@@ -518,7 +543,10 @@ def _write[ValueT](owner: ReactiveStateOwner, name: str, cell: _Cell[ValueT], va
         current.reject_stale(f"{type(owner).__name__}.{name}")
     if current is None or current.created(owner):
         with _runtime.hold():
+            before = cell.version
             cell.write(value)
+            if current is not None:
+                current.rebase_checks(cell, before)
             # The value is already published, so a failing owner cannot fail the assignment,
             # just as it cannot fail a commit in `finalize_commit`.
             try:

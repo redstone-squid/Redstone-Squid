@@ -180,7 +180,7 @@ class ReplicationChangeToken(RetainsHistory):
         if current != inverse.version or transaction_participant(document) is not None:
             detail = ConflictDetail(document.identity, hash(inverse.version), hash(current))
             raise ReactiveConflictError(detail, "replicated document changed after inverse planning")
-        document._branch(history_revision=inverse.history_revision).stage_inverse(inverse.payload)
+        document._edit(lambda branch: branch.stage_inverse(inverse.payload), history_revision=inverse.history_revision)
 
     @override
     def retain(self) -> ReplicationHistoryLease:
@@ -236,6 +236,7 @@ class _ReplicationParticipant:
     ) -> None:
         self.document = document
         self.branch = document.engine.branch() if remote_payload is None else None
+        self.staged_snapshot: ReplicatedSnapshot | None = None
         self.history_revision = history_revision
         self.remote_payload = remote_payload
         self.remote_update_id = remote_update_id
@@ -318,8 +319,8 @@ class ReplicatedDocument(VersionSource):
         self._owner: weakref.ReferenceType[Replica] | None = None
         self.closed = False
         self._snapshot: ReplicatedSnapshot | None = None
-        self._listeners: set[Callable[[ReplicatedSnapshot], None]] = set()
-        self._update_listeners: set[Callable[[ReplicationUpdate], None]] = set()
+        self._listeners: dict[object, Callable[[ReplicatedSnapshot], None]] = {}
+        self._update_listeners: dict[object, Callable[[ReplicationUpdate], None]] = {}
         self._notifications: deque[Callable[[], None]] = deque()
         self._notifying = False
         self._pending_updates: deque[ReplicationUpdate] = deque(maxlen=_PENDING_UPDATE_LIMIT)
@@ -370,7 +371,9 @@ class ReplicatedDocument(VersionSource):
         self._track_version()
         participant = transaction_participant(self)
         if isinstance(participant, _ReplicationParticipant) and participant.branch is not None:
-            return participant.branch.snapshot()
+            if participant.staged_snapshot is None:
+                participant.staged_snapshot = participant.branch.snapshot()
+            return participant.staged_snapshot
         if self._snapshot is None:
             self._snapshot = self.engine.snapshot()
         return self._snapshot
@@ -475,10 +478,11 @@ class ReplicatedDocument(VersionSource):
         The returned function unsubscribes; closing the document also clears the listener.
         """
         self._ensure_open()
-        self._listeners.add(callback)
+        token = object()
+        self._listeners[token] = callback
 
         def unsubscribe() -> None:
-            self._listeners.discard(callback)
+            self._listeners.pop(token, None)
 
         return unsubscribe
 
@@ -490,10 +494,11 @@ class ReplicatedDocument(VersionSource):
         function unsubscribes, and closing the document clears all listeners.
         """
         self._ensure_open()
-        self._update_listeners.add(callback)
+        token = object()
+        self._update_listeners[token] = callback
 
         def unsubscribe() -> None:
-            self._update_listeners.discard(callback)
+            self._update_listeners.pop(token, None)
 
         return unsubscribe
 
@@ -587,7 +592,8 @@ class ReplicatedDocument(VersionSource):
         self._seen_update_ids.clear()
         self._acknowledged_sequence = self._outbound_sequence
 
-    def _branch(self, *, history_revision: int | None = None) -> ReplicaBranch[Any]:
+    def _edit(self, change: Callable[[ReplicaBranch[Any]], None], *, history_revision: int | None = None) -> None:
+        """Stage one change on this transaction's branch and make its readers look again."""
         self._ensure_open()
         participant = enlist(self, lambda: _ReplicationParticipant(self, history_revision=history_revision))
         if participant is None:
@@ -596,20 +602,22 @@ class ReplicatedDocument(VersionSource):
         if participant.branch is None:
             message = "local edits cannot share a document with a remote import in one transaction"
             raise RuntimeError(message)
-        return participant.branch
+        change(participant.branch)
+        participant.staged_snapshot = None
+        self._stage_version()
 
     def _queue_update(self, update: ReplicationUpdate) -> None:
         # Publish in apply order. A subscriber or another participant's
         # finalizer may commit a dependent edit before our own finalizer runs.
         self._outbound_sequence += 1
         self._pending_updates.append(update)
-        self._notifications.extend(partial(callback, update) for callback in self._update_listeners)
+        self._notifications.extend(partial(callback, update) for callback in self._update_listeners.values())
 
     def _notify(self) -> None:
         self._notifications.append(self._publish_version)
         if self._listeners:
             snapshot = self.snapshot()
-            self._notifications.extend(partial(callback, snapshot) for callback in self._listeners)
+            self._notifications.extend(partial(callback, snapshot) for callback in self._listeners.values())
         if self._notifying:
             return
 
