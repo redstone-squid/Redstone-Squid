@@ -107,6 +107,7 @@
           as="li"
           {run}
           runLabel={record.criterion === "frontier" ? name : m.recordsSeriesShared()}
+          headingLevel={block.series === undefined ? 2 : 3}
           title={run !== undefined && record.criterion === "frontier" ? (slot.title ?? name) : name}
           href={recordHref(record, recordScope)}
           padding="sm"
