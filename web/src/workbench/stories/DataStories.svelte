@@ -253,8 +253,10 @@
         id: 1,
         datetime: "2026-01-12",
         dateLabel: m.story12Jan2026(),
-        title: m.storyCopperBolt55(),
-        href: "#timeline",
+        title: [
+          { label: m.storyCopperBolt55(), href: "#timeline" },
+          { label: m.storyIrisDoor(), href: "#timeline" },
+        ],
         tone: "accent",
         description: m.story8Gt3GtFaster(),
       },

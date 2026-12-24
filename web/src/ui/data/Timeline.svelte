@@ -2,14 +2,18 @@
   import type { Snippet } from "svelte";
   import { cn } from "@/ui/cn";
 
+  type Line = {
+    label: string;
+    href?: string;
+    /** A hover card previewing the destination, from `hoverCard()` in `overlays/hover-card`. */
+    hoverCard?: string;
+  };
   type Entry = {
     id: string | number;
     datetime: string;
     dateLabel: string;
-    title: string;
-    href?: string;
-    /** A hover card previewing the destination, from `hoverCard()` in `overlays/hover-card`. */
-    hoverCard?: string;
+    /** Several lines name several things, such as builds that share a record. */
+    title: string | Line[];
     description?: string;
     tone?: "default" | "accent" | "success" | "warning" | "danger";
   };
@@ -45,11 +49,13 @@
       ></span>
       <div class="grid min-w-0 gap-1">
         <time class="text-xs text-fg-muted" datetime={entry.datetime}>{entry.dateLabel}</time>
-        <p class="font-semibold wrap-break-word">
-          {#if entry.href !== undefined}<a href={entry.href} data-hover-card={entry.hoverCard}
-              >{entry.title}</a
-            >{:else}{entry.title}{/if}
-        </p>
+        {#each typeof entry.title === "string" ? [{ label: entry.title }] : entry.title as line, index (index)}
+          <p class="font-semibold wrap-break-word">
+            {#if line.href !== undefined}<a href={line.href} data-hover-card={line.hoverCard}
+                >{line.label}</a
+              >{:else}{line.label}{/if}
+          </p>
+        {/each}
         {#if entry.description}<p class="text-sm text-fg-muted">{entry.description}</p>{/if}
         {@render details?.(entry)}
       </div>
