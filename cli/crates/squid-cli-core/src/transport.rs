@@ -39,6 +39,8 @@ const MAXIMUM_QUERY_PARAMETERS: usize = 32;
 const MAXIMUM_QUERY_VALUE_BYTES: usize = 1024;
 const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
+/// Slowest upload to wait for (1 Mbit/s); each upload's timeout grows with its file size.
+const MINIMUM_UPLOAD_BYTES_PER_SECOND: u64 = 125_000;
 const PROTOCOL_HEADER: &str = "squid-protocol";
 const CAPABILITIES_HEADER: &str = "squid-renderer-capabilities";
 const INSTANCE_HEADER: &str = "squid-client-instance";
@@ -332,7 +334,8 @@ impl RfcProblemDetail {
 /// A blocking client tied to one origin, protocol, locale, and installation ID.
 ///
 /// Redirects are disabled to keep credentials on the selected origin. Environment proxies are
-/// also disabled. Requests have a ten-second connection timeout and a sixty-second total timeout.
+/// also disabled. Requests have a ten-second connection timeout and a sixty-second total timeout,
+/// which uploads extend by the time their file takes at one Mbit/s.
 /// This layer does not retry failed API operations; callers decide whether recovery is safe.
 #[derive(Clone, Debug)]
 pub struct ApiClient {
@@ -483,6 +486,10 @@ impl ApiClient {
                         CONTENT_TYPE,
                         HeaderValue::from_str(&content_type)
                             .map_err(|_error| TransportError::InvalidUploadContentType)?,
+                    )
+                    .timeout(
+                        DEFAULT_REQUEST_TIMEOUT
+                            + Duration::from_secs(length / MINIMUM_UPLOAD_BYTES_PER_SECOND),
                     )
                     .body(reqwest::blocking::Body::sized(file, length)),
             };
