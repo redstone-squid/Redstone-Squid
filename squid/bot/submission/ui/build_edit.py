@@ -266,7 +266,9 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
     comment: str = ui.state("")
     confirming: bool = ui.state(False)
     saved: bool = ui.state(False)
-    """A save applied directly; shown until the next staged change."""
+    review_vote_id: int | None = ui.state(None)
+    """The vote deciding the last save, when it needed review instead of applying at once."""
+    """The last save went through; shown until the next staged change."""
     conflict: bool = ui.state(False)
     """The build changed after the staged answers were loaded, so they cannot be saved."""
 
@@ -364,6 +366,8 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             description = tr(t"bot-submission-ui-views-no-changes-to-review-yet = No changes to review yet.")
         elif self.confirming:
             description = tr(t"build-editor-review-hint = Review the changed values below.")
+        elif self.saved and not has_changes and (vote_id := self.review_vote_id) is not None:
+            description = tr(t"build-edit-review-queued = Submitted for review as vote #{vote_id}.")
         elif self.saved and not has_changes:
             description = tr(t"build-editor-saved = Changes saved.")
         else:
@@ -597,11 +601,9 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             self.confirming = False
             self.workspace.notice = error.public_text()
         else:
-            if (vote_id := result.outcome.review_vote_id) is not None:
-                self.confirming = False
-                self.workspace.notice = tr(t"build-edit-review-queued = Submitted for review as vote #{vote_id}.")
-            else:
-                self.saved = True
+            self.review_vote_id = result.outcome.review_vote_id
+            self.confirming = False
+            self.saved = True
 
     async def _refresh_saved(self) -> None:
         """Start again from the saved build after a save, an undo of one, or a reload."""
