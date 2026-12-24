@@ -142,10 +142,12 @@ class PageFamily[RenderTargetT, PayloadT]:
         layout: LayoutContext,
         context: PlanningContext,
     ) -> CandidateComposition[RenderTargetT, PayloadT]:
+        if not part.has_pages:
+            return part
         context.work.consume()
         children = tuple(self.contextualize(child, layout, context) for child in part.children)
         coverage = part.offer.occurrence.fragment
-        if coverage is not None and coverage.logical in self.regions:
+        if coverage is not None and coverage.page:
             chrome = self.regions[coverage.logical].contract.chrome
             scoped = layout._evaluating(context.work.consume, containing=coverage.logical)
             output = chrome.content.evaluate(scoped)
@@ -168,6 +170,9 @@ class PageFamily[RenderTargetT, PayloadT]:
             part: CandidateComposition[RenderTargetT, PayloadT],
         ) -> Iterator[tuple[tuple[tuple[OccurrenceId, int], ...], CandidateComposition[RenderTargetT, PayloadT]]]:
             context.work.consume()
+            if not part.has_regions:
+                yield (), part
+                return
             if part.offer.region is not None:
                 occurrence = part.offer.occurrence
                 identity = occurrence.fragment.logical if occurrence.fragment is not None else occurrence.identity
@@ -178,10 +183,6 @@ class PageFamily[RenderTargetT, PayloadT]:
                     context.work.consume()
                     for coordinates, visible in visit(page):
                         yield ((identity, index), *coordinates), visible
-                return
-
-            if not part.children:
-                yield (), part
                 return
 
             # Enumerate the sibling product lazily. Only nesting consumes Python stack.
@@ -211,10 +212,6 @@ class PageFamily[RenderTargetT, PayloadT]:
                 )
                 path.pop()
 
-        if not self.regions:
-            context.work.consume()
-            yield (), self.root
-            return
         yield from visit(self.root)
 
 

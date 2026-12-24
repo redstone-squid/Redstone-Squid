@@ -173,7 +173,7 @@ def slice_fragment[RenderTargetT, PayloadT](
     placed = replace(
         occurrence,
         identity=OccurrenceId((*occurrence.identity.path, *suffix)),
-        fragment=FragmentCoverage(occurrence.identity, start, end, sources, repeated),
+        fragment=FragmentCoverage(occurrence.identity, start, end, sources, repeated, page=offer.region is not None),
     )
     fragment = node.slices[start, end] = CandidateComposition(
         replace(

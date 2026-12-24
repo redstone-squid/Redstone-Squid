@@ -60,6 +60,8 @@ class FragmentCoverage:
     end: int
     sources: frozenset[SemanticRef]
     repeated: frozenset[SemanticRef] = frozenset()
+    page: bool = False
+    """Whether this fragment is a page of its region, not a piece of one."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -335,8 +337,17 @@ class OfferDiscovery[RenderTargetT, PayloadT]:
 class CandidateComposition[RenderTargetT, PayloadT]:
     offer: RealizationOffer[RenderTargetT, PayloadT]
     children: tuple[CandidateComposition[RenderTargetT, PayloadT], ...] = ()
+    has_regions: bool = field(init=False, repr=False, compare=False)
+    """Whether this part is or contains a region whose page is still to be chosen."""
+    has_pages: bool = field(init=False, repr=False, compare=False)
+    """Whether this part is or contains a chosen page, which may need navigation."""
 
     def __post_init__(self) -> None:
+        coverage = self.offer.occurrence.fragment
+        regions = self.offer.region is not None or any(child.has_regions for child in self.children)
+        pages = (coverage is not None and coverage.page) or any(child.has_pages for child in self.children)
+        object.__setattr__(self, "has_regions", regions)
+        object.__setattr__(self, "has_pages", pages)
         expected = tuple(child.identity for child in self.offer.children)
         actual = tuple(child.offer.occurrence.identity for child in self.children)
         if actual != expected:
