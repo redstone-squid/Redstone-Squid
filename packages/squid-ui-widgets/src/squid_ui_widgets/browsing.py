@@ -236,13 +236,9 @@ class BrowseSession[ItemT](Reactive):
         """Fetch current data even if an earlier read of the same page is still running."""
         current = self.snapshot
         if current is None:
-            # Until the first batch arrives, the request owns the starting position.
-            pending = self._request
-            request = (
-                replace(pending, movement="refresh", sequence=next(navigation_sequence))
-                if pending is not None and pending.movement in ("refresh", "seek")
-                else _Request(None, "refresh")
-            )
+            # Until the first batch arrives, the request owns the starting position or item.
+            pending = self._request or _Request(None, "refresh")
+            request = replace(pending, movement="refresh", sequence=next(navigation_sequence))
         else:
             target = current.anchor if self.displayed.sequence <= current.sequence else None
             target = current.focus or target or self._anchor()
