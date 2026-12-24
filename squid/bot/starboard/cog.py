@@ -27,6 +27,7 @@ from squid.core.permissions.domain.catalogue import (
     STARBOARD_EMOJI_EDIT,
     STARBOARD_WEIGHT_EDIT,
 )
+from squid.core.permissions.errors import DiscordMemberServiceUnavailableError
 from squid.core.posts.domain import StarboardEntryKey
 from squid.core.starboard.models import OriginMessage
 from squid_ui.ext.discord import Cog, Request
@@ -124,47 +125,45 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         """Replace one source message's starboard votes with the reactions it has now.
 
         Use this to repair votes lost while the bot was offline. It reads every user of
-        every starboard emoji on the message, and may fetch members missing from the cache,
-        so callers must limit how often it runs.
+        every starboard emoji on the message and looks up their roles, so callers must limit
+        how often it runs.
 
         Returns:
             The entries whose score was recomputed; their posts are refreshed. A message
             outside a guild has no starboards, so it returns an empty tuple.
+
+        Raises:
+            DiscordMemberServiceUnavailableError: If Discord could not look up every voter.
         """
         guild = message.guild
         if guild is None:
             return ()
         relevant = await self.bot.current_application().starboards.relevant_emojis(guild.id)
-        reactions: list[tuple[UserActor, str]] = []
+        reactors: list[tuple[int, str]] = []
         for reaction in message.reactions:
             emoji = str(reaction.emoji)
-            if emoji not in relevant:
-                continue
-            async for user in reaction.users(limit=None):
-                if user.bot:
-                    continue
-                member = user if isinstance(user, discord.Member) else await self._member(guild, user.id)
-                if member is not None:
-                    actor = UserActor(
-                        discord_user_id=member.id,
-                        guild_id=guild.id,
-                        discord_role_ids=frozenset(role.id for role in member.roles),
-                    )
-                    reactions.append((actor, emoji))
-        keys = await self.bot.current_application().starboards.recount(self._origin(message, guild), tuple(reactions))
+            if emoji in relevant:
+                reactors.extend([(user.id, emoji) async for user in reaction.users(limit=None) if not user.bot])
+        user_ids = {user_id for user_id, _ in reactors}
+        members = await self.bot.members.resolve(guild, user_ids)
+        if members.keys() != user_ids:
+            # A partial count would delete the votes of everyone Discord could not find.
+            raise DiscordMemberServiceUnavailableError(context={"guild_id": guild.id})
+        reactions = tuple(
+            (
+                UserActor(
+                    discord_user_id=user_id,
+                    guild_id=guild.id,
+                    discord_role_ids=frozenset(role.id for role in member.roles),
+                ),
+                emoji,
+            )
+            for user_id, emoji in reactors
+            if (member := members[user_id]) is not None
+        )
+        keys = await self.bot.current_application().starboards.recount(self._origin(message, guild), reactions)
         self._schedule(keys)
         return keys
-
-    @staticmethod
-    async def _member(guild: discord.Guild, user_id: int) -> discord.Member | None:
-        """Return a cached or fetched member, or None if they have left the guild."""
-        member = guild.get_member(user_id)
-        if member is not None:
-            return member
-        try:
-            return await guild.fetch_member(user_id)
-        except discord.NotFound:
-            return None
 
     def _schedule(self, keys: Iterable[EntryKey]) -> None:
         for key in keys:

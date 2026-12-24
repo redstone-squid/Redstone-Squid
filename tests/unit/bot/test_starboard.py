@@ -1,14 +1,12 @@
 """Starboard refresh coalescing, owned task lifetimes, and recounts."""
 
-from collections.abc import AsyncIterator, Awaitable, Callable
-from dataclasses import dataclass
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any, cast, override
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, Mock
 
 import anyio
-import discord
 
 from squid.bot.starboard.cog import StarboardCog
 from squid.bot.starboard.debounce import EntryDebouncer, EntryKey
@@ -19,13 +17,6 @@ from squid.runtime import BackgroundTaskSupervisor
 from squid_ui.ext.discord.testing import AsyncCallRecorder, MessageHarness
 from tests.support.discord import FakeClient
 from tests.support.services import bot_application
-
-
-@dataclass
-class RecountGuild:
-    id: int
-    get_member: Callable[[int], Any]
-    fetch_member: Callable[[int], Awaitable[Any]]
 
 
 class RecountService(StarboardService):
@@ -163,14 +154,8 @@ async def test_recount_reads_relevant_reactions_from_humans_with_their_roles() -
 
     cached = SimpleNamespace(id=1, roles=[SimpleNamespace(id=50)])
     fetched = SimpleNamespace(id=2, roles=[])
-    response = MagicMock(status=404, reason="")
-
-    async def fetch_member(user_id: int) -> SimpleNamespace:
-        if user_id == fetched.id:
-            return fetched
-        raise discord.NotFound(response, "left")
-
-    guild = RecountGuild(id=10, get_member={1: cached}.get, fetch_member=fetch_member)
+    guild = SimpleNamespace(id=10)
+    members = Mock(resolve=AsyncMock(return_value={1: cached, 2: fetched, 3: None}))
     message = MessageHarness(message_id=100, channel_id=30).source
     message.guild = guild
     message.author = SimpleNamespace(id=40, bot=False)
@@ -193,7 +178,7 @@ async def test_recount_reads_relevant_reactions_from_humans_with_their_roles() -
         return ((7, origin.id),)
 
     cog = cast(Any, StarboardCog).__new__(StarboardCog)
-    cog.bot = FakeClient.serving(bot_application(starboards=RecountService(relevant_emojis, recount)))
+    cog.bot = FakeClient.serving(bot_application(starboards=RecountService(relevant_emojis, recount)), members=members)
     cog._debouncer = ScheduledEntries(scheduled)
 
     with current_acting_context.set(ActingContext.worker("discord.recount")):

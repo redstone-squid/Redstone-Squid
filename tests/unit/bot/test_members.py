@@ -19,7 +19,7 @@ async def test_gateway_batches_only_uncached_unique_ids() -> None:
 
     async def query(*, user_ids: list[int], limit: int, cache: bool) -> list[Any]:
         assert limit == 100
-        assert cache
+        assert not cache
         return [SimpleNamespace(id=user_id) for user_id in user_ids if user_id != 3]
 
     guild.query_members = AsyncMock(side_effect=query)

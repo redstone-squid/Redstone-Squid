@@ -1,4 +1,4 @@
-"""Resolve cached Discord members and batch gateway lookups for missing IDs."""
+"""Look up Discord members in batches. The bot receives no member events, so its own cache is all but empty."""
 
 import logging
 from collections.abc import Collection
@@ -46,7 +46,8 @@ class DiscordMembers:
             else:
                 try:
                     with anyio.fail_after(10):
-                        members = await guild.query_members(user_ids=list(batch), limit=100, cache=True)
+                        # Nothing would update a cached member, so its roles would go stale.
+                        members = await guild.query_members(user_ids=list(batch), limit=100, cache=False)
                 except discord.DiscordException, TimeoutError, OSError:
                     logger.warning("Discord member batch lookup failed in guild %s", guild.id, exc_info=True)
                 else:
