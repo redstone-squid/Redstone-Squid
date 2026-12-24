@@ -22,6 +22,7 @@ from dataclasses import dataclass, fields
 from enum import Enum
 
 from sqlalchemy import delete, insert, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from whenever import Instant
@@ -137,8 +138,12 @@ async def sync_official_tags(session: AsyncSession, tags: OfficialTags) -> SyncR
             ) FROM tag_definitions WHERE authority = 'official'
         """)
     )
-    session.add(OfficialTagSync(revision=tags.revision))
-    await session.flush()
+    # A rollback applies a revision that was synced before, which must become the newest again.
+    await session.execute(
+        pg_insert(OfficialTagSync)
+        .values(revision=tags.revision, created_at=now)
+        .on_conflict_do_update(index_elements=[OfficialTagSync.revision], set_={"created_at": now})
+    )
     return SyncResult(tags.revision, applied=True)
 
 
