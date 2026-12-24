@@ -379,13 +379,7 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
             else (TagPredicate(tag_id, "present" if tag_value is None else "exact", tag_value),),
         )
         await self._save_follow(SubscriptionTarget(SubscriptionKind.RECORD_FILTER, record_filter=record_filter))
-        await self._followed(
-            event,
-            tr(t"notifications-follow-filter-confirmation = Following records matching that filter."),
-        )
-
-    async def _followed(self, event: SubmitEvent[RedstoneSquid], notice: ui.TextLike) -> None:
-        await event.notice(notice)
+        await event.notice(tr(t"notifications-follow-filter-confirmation = Following records matching that filter."))
 
     @staticmethod
     def _optional_text(value: object) -> str | None:
