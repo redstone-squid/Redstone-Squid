@@ -3,7 +3,10 @@
 use std::collections::BTreeSet;
 use std::io;
 
-use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use crossterm::event::{
+    self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyCode, KeyEvent, KeyEventKind,
+    KeyModifiers,
+};
 use crossterm::execute;
 use crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
@@ -13,7 +16,7 @@ use ratatui::backend::CrosstermBackend;
 use ratatui::layout::{Constraint, Direction, Layout};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Text};
-use ratatui::widgets::{Block, Borders, List, ListItem, Paragraph, Wrap};
+use ratatui::widgets::{Block, Borders, List, ListItem, ListState, Paragraph, Wrap};
 
 use crate::form::{
     ChoiceOption, FormAnswer, FormControl, FormError, FormField, parse_boolean_answer,
@@ -41,6 +44,8 @@ pub fn read_answer_tui(field: &FormField, locale: Locale) -> Result<Option<FormA
         return Err(FormError::Io(error));
     }
     let _guard = TerminalRestoreGuard;
+    // Without this a pasted line break arrives as Enter and submits the field. Old consoles lack it.
+    let _bracketed = execute!(stderr, EnableBracketedPaste);
     let backend = CrosstermBackend::new(stderr);
     let mut terminal = Terminal::new(backend).map_err(FormError::Io)?;
     terminal.clear().map_err(FormError::Io)?;
@@ -58,7 +63,7 @@ pub fn read_answer_tui(field: &FormField, locale: Locale) -> Result<Option<FormA
                     TuiAction::Cancel => return Err(FormError::Cancelled),
                 }
             }
-            Event::Paste(value) => state.insert_text(field, &value),
+            Event::Paste(value) => state.paste(field, &value),
             Event::Resize(_, _) | Event::FocusGained | Event::FocusLost | Event::Mouse(_) => {}
             Event::Key(_) => {}
         }
@@ -71,6 +76,7 @@ struct TerminalRestoreGuard;
 impl Drop for TerminalRestoreGuard {
     fn drop(&mut self) {
         let _left_screen = execute!(io::stderr(), LeaveAlternateScreen);
+        let _bracketed = execute!(io::stderr(), DisableBracketedPaste);
         let _raw_mode = disable_raw_mode();
     }
 }
@@ -198,6 +204,20 @@ impl TuiFieldState {
         self.finish_or_mark_invalid(answer)
     }
 
+    /// Append pasted text, whose line breaks terminals often send as carriage returns.
+    fn paste(&mut self, field: &FormField, value: &str) {
+        let value = value.replace("\r\n", "\n").replace('\r', "\n");
+        let value = value.trim_end_matches('\n');
+        if matches!(
+            field.control,
+            FormControl::MultilineText { .. } | FormControl::RepeatableText { .. }
+        ) {
+            self.insert_text(field, value);
+        } else {
+            self.insert_text(field, &single_line_terminal_text(value));
+        }
+    }
+
     /// Append sanitized input up to the field or global limit, discarding excess characters.
     fn insert_text(&mut self, field: &FormField, value: &str) {
         let maximum = match field.control {
@@ -271,10 +291,13 @@ impl TuiFieldState {
                 self.choice_touched = true;
             }
             KeyCode::Down | KeyCode::Char('j') => {
-                self.option_cursor = self
-                    .option_cursor
-                    .saturating_add(1)
-                    .min(options.len().saturating_sub(1));
+                // The first press on an optional field shows the cursor, on the first option.
+                if field.required || self.choice_touched {
+                    self.option_cursor = self
+                        .option_cursor
+                        .saturating_add(1)
+                        .min(options.len().saturating_sub(1));
+                }
                 self.choice_touched = true;
             }
             KeyCode::Enter => {
@@ -366,11 +389,25 @@ fn draw_field(
     locale: Locale,
 ) {
     let area = frame.area();
+    let help = Paragraph::new(
+        field
+            .description
+            .as_deref()
+            .map(sanitize_terminal_text)
+            .unwrap_or_default(),
+    )
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .title(locale.message(MessageKey::TuiHelpTitle)),
+    )
+    .wrap(Wrap { trim: false });
+    let help_height = wrapped_height(&help, area).clamp(3, (area.height / 2).max(3));
     let sections = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(3),
-            Constraint::Length(3),
+            Constraint::Length(help_height),
             Constraint::Min(5),
             Constraint::Length(3),
         ])
@@ -387,21 +424,7 @@ fn draw_field(
             .style(Style::default().add_modifier(Modifier::BOLD)),
         sections[0],
     );
-    let description = field
-        .description
-        .as_deref()
-        .map(sanitize_terminal_text)
-        .unwrap_or_default();
-    frame.render_widget(
-        Paragraph::new(description)
-            .block(
-                Block::default()
-                    .borders(Borders::ALL)
-                    .title(locale.message(MessageKey::TuiHelpTitle)),
-            )
-            .wrap(Wrap { trim: false }),
-        sections[1],
-    );
+    frame.render_widget(help, sections[1]);
     draw_control(frame, sections[2], field, state, locale);
     let status = if state.validation_error {
         Line::styled(
@@ -417,6 +440,11 @@ fn draw_field(
     );
 }
 
+/// Rows a bordered paragraph needs at this width, including its borders.
+fn wrapped_height(paragraph: &Paragraph<'_>, area: ratatui::layout::Rect) -> u16 {
+    u16::try_from(paragraph.line_count(area.width.saturating_sub(2))).unwrap_or(u16::MAX)
+}
+
 fn draw_control(
     frame: &mut ratatui::Frame<'_>,
     area: ratatui::layout::Rect,
@@ -429,16 +457,16 @@ fn draw_control(
         | FormControl::MultilineText { .. }
         | FormControl::RepeatableText { .. }
         | FormControl::Integer { .. } => {
-            frame.render_widget(
-                Paragraph::new(Text::from(sanitize_terminal_text(&state.input)))
-                    .block(
-                        Block::default()
-                            .borders(Borders::ALL)
-                            .title(locale.message(MessageKey::TuiAnswerTitle)),
-                    )
-                    .wrap(Wrap { trim: false }),
-                area,
-            );
+            let answer = Paragraph::new(Text::from(sanitize_terminal_text(&state.input)))
+                .block(
+                    Block::default()
+                        .borders(Borders::ALL)
+                        .title(locale.message(MessageKey::TuiAnswerTitle)),
+                )
+                .wrap(Wrap { trim: false });
+            // Typing appends, so keep the end in view.
+            let hidden = wrapped_height(&answer, area).saturating_sub(area.height);
+            frame.render_widget(answer.scroll((hidden, 0)), area);
         }
         FormControl::Boolean => {
             let value = state.boolean.map_or_else(
@@ -473,13 +501,14 @@ fn draw_control(
                     single_line_terminal_text(&option.label)
                 ))
             });
-            frame.render_widget(
+            frame.render_stateful_widget(
                 List::new(items).block(
                     Block::default()
                         .borders(Borders::ALL)
                         .title(locale.message(MessageKey::TuiChooseOneTitle)),
                 ),
                 area,
+                &mut ListState::default().with_selected(Some(state.option_cursor)),
             );
         }
         FormControl::MultipleChoice { options, .. } => {
@@ -499,13 +528,14 @@ fn draw_control(
                     single_line_terminal_text(&option.label)
                 ))
             });
-            frame.render_widget(
+            frame.render_stateful_widget(
                 List::new(items).block(
                     Block::default()
                         .borders(Borders::ALL)
                         .title(locale.message(MessageKey::TuiChooseManyTitle)),
                 ),
                 area,
+                &mut ListState::default().with_selected(Some(state.option_cursor)),
             );
         }
     }
