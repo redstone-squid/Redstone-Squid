@@ -250,20 +250,14 @@ class BrowserViews:
                     ballot=ballot,
                 ),
             )
-        if self.application.published_build_media:
-            items = await self._gallery(build)
+        if media := self.application.published_build_media:
+            items = await media.gallery(build)
             detail = replace(
                 detail,
                 media=[BuildMedia.from_item(item) for item in items],
                 preview=PublishedMediaItem.select_preview(items),
             )
         return detail
-
-    async def _gallery(self, build: Build) -> list[PublishedMediaItem]:
-        """Return retained uploads and linked media, or only linked media without the media service."""
-        if media := self.application.published_build_media:
-            return await media.gallery(build)
-        return PublishedMediaItem.linked(build)
 
     async def submission(self, detail: SubmissionDetail, request: Request) -> SubmissionView:
         """Add the conversation, and the reviewed build page while the reviewed revision is still the build's current one."""
