@@ -12,7 +12,7 @@ from squid_ui.content.text import resolve_text
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.html import scene
 from squid_ui.ext.html._forms import HtmlFormRenderer, _attributes, _option
-from squid_ui.ext.html._text import html_code, html_text
+from squid_ui.ext.html._text import has_blocks, html_code, html_text
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
     CandidateComposition,
@@ -56,7 +56,7 @@ from squid_ui.planning.realizations import (
 from squid_ui.planning.resources import ResourceCost
 from squid_ui.target_types import Axis
 
-_INLINE = frozenset(
+_SUPPORTED = frozenset(
     {
         "text",
         "mention",
@@ -76,18 +76,30 @@ _INLINE = frozenset(
         "link",
         "softbreak",
         "hardbreak",
-        "heading",
         "small",
+        "paragraph",
+        "heading",
         "blockquote",
+        "bullet_list",
+        "ordered_list",
+        "list_item",
+        "table",
+        "thead",
+        "tbody",
+        "tr",
+        "th",
+        "td",
         "fence",
+        "code_block",
+        "hr",
     }
 )
 
 
-def _inline_supported(nodes: tuple[tree.Node, ...], context: PlanningContext) -> bool:
+def _text_supported(nodes: tuple[tree.Node, ...], context: PlanningContext) -> bool:
     for node in nodes:
         context.work.consume()
-        if node.kind not in _INLINE or not _inline_supported(node.children, context):
+        if node.kind not in _SUPPORTED or not _text_supported(node.children, context):
             return False
     return True
 
@@ -210,12 +222,17 @@ class _HtmlEvaluation[RenderTargetT]:
         return tuple(node for part in parts for node in self._visit(part))
 
     def _text(self, identity: OccurrenceId, nodes: tuple[tree.Node, ...], *, in_link: bool = False) -> scene.HtmlNode:
-        if not _inline_supported(nodes, self.context):
-            self.violations.append(UnsupportedCapability(identity, "HTML block or entity text"))
+        if not _text_supported(nodes, self.context):
+            self.violations.append(UnsupportedCapability(identity, "HTML text structure"))
             return scene.HtmlText("")
         result = html_text(nodes, in_link=in_link)
         self.texts.extend(_text_leaves(result))
         return result
+
+    def _paragraph(self, identity: OccurrenceId, nodes: tuple[tree.Node, ...]) -> scene.HtmlNode:
+        """Wrap text in a paragraph, unless its own blocks would end that paragraph early."""
+        body = self._text(identity, nodes)
+        return body if has_blocks(nodes) else scene.HtmlElement(scene.HtmlTag.P, (body,))
 
     def _render(self, part: CandidateComposition[RenderTargetT, Realization]) -> tuple[scene.HtmlNode, ...]:
         self.context.work.consume()
@@ -224,6 +241,7 @@ class _HtmlEvaluation[RenderTargetT]:
             self.interactions.update(part.offer.occurrence.sources)
 
         text = partial(self._text, part.offer.occurrence.identity)
+        paragraph = partial(self._paragraph, part.offer.occurrence.identity)
 
         match part.offer.payload:
             case ControlRealization() as control:
@@ -289,7 +307,7 @@ class _HtmlEvaluation[RenderTargetT]:
                     )
                     return (
                         scene.HtmlElement(scene.HtmlTag.OL if sequence.list_ordered else scene.HtmlTag.UL, items),
-                        *((scene.HtmlElement(scene.HtmlTag.P, (text(sequence.notice),)),) if sequence.notice else ()),
+                        *((paragraph(sequence.notice),) if sequence.notice else ()),
                         *self._visit_all(part.children),
                     )
                 rendered = (
@@ -304,7 +322,7 @@ class _HtmlEvaluation[RenderTargetT]:
                     tree.literal(sequence.suffix),
                 )
                 return (
-                    scene.HtmlElement(scene.HtmlTag.P, (text(rendered),)),
+                    paragraph(rendered),
                     *self._visit_all(part.children),
                 )
             case StatusRealization() as status:
@@ -362,20 +380,20 @@ class _HtmlEvaluation[RenderTargetT]:
                         code = (scene.HtmlText("".join(tree.plain(node) for node in payload.visible_nodes)),)
                     self.texts.extend(leaf for node in code for leaf in _text_leaves(node))
                     return (scene.HtmlElement(scene.HtmlTag.PRE, (scene.HtmlElement(scene.HtmlTag.CODE, code),)),)
+                if payload.role not in ("heading", "note", "quote"):
+                    return (paragraph(payload.visible_nodes),)
                 tag = (
                     scene.HtmlTag(f"h{payload.level}")
                     if payload.role == "heading"
                     else scene.HtmlTag.SMALL
                     if payload.role == "note"
                     else scene.HtmlTag.BLOCKQUOTE
-                    if payload.role == "quote"
-                    else scene.HtmlTag.P
                 )
                 return (scene.HtmlElement(tag, (text(payload.visible_nodes),)),)
             case TableRealization() as table:
                 self.context.work.consume(len(table.columns) + sum(1 + len(row.cells) for row in table.rows))
                 if table.form == TableForm.RECORDS:
-                    return tuple(scene.HtmlElement(scene.HtmlTag.P, (text(nodes),)) for nodes in record_text(table))
+                    return tuple(paragraph(nodes) for nodes in record_text(table))
                 heading = scene.HtmlElement(
                     scene.HtmlTag.TR,
                     tuple(scene.HtmlElement(scene.HtmlTag.TH, (text(column.nodes),)) for column in table.columns),
@@ -426,7 +444,7 @@ class _HtmlEvaluation[RenderTargetT]:
             case FieldsRealization(notice=notice):
                 return (
                     *self._visit_all(part.children),
-                    *((scene.HtmlElement(scene.HtmlTag.P, (text(notice),)),) if notice else ()),
+                    *((paragraph(notice),) if notice else ()),
                 )
             case FigureRealization(caption=caption):
                 media = self._visit_all(part.children[:-1] if caption else part.children)
@@ -490,11 +508,7 @@ class _HtmlEvaluation[RenderTargetT]:
                     ),
                     asset=scene.Asset.from_source(asset),
                 )
-                return (
-                    (link, scene.HtmlElement(scene.HtmlTag.P, (text(download.description),)))
-                    if download.description
-                    else (link,)
-                )
+                return (link, paragraph(download.description)) if download.description else (link,)
             case unknown:
                 self.violations.append(UnsupportedCapability(part.offer.occurrence.identity, type(unknown).__name__))
                 return ()

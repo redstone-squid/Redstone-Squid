@@ -1,6 +1,7 @@
 """Lower resolved text structure into the HTML scene's existing safe elements."""
 
 from collections.abc import Iterator
+from dataclasses import replace
 
 from squid_i18n import tree
 from squid_ui.ext.html import scene
@@ -10,7 +11,12 @@ def html_text(nodes: tuple[tree.Node, ...], *, in_link: bool = False) -> scene.H
     children = tuple(child for node in nodes for child in _html_nodes(node, in_link=in_link))
     if len(children) == 1:
         return children[0]
-    return scene.HtmlElement(scene.HtmlTag.SPAN, children)
+    return scene.HtmlElement(scene.HtmlTag.DIV if has_blocks(nodes) else scene.HtmlTag.SPAN, children)
+
+
+def has_blocks(nodes: tuple[tree.Node, ...]) -> bool:
+    """Whether text holds paragraphs, lists or other elements HTML forbids inside a paragraph."""
+    return any(node.block or has_blocks(node.children) for node in nodes)
 
 
 def html_code(nodes: tuple[tree.Node, ...]) -> tuple[scene.HtmlNode, ...]:
@@ -80,4 +86,12 @@ def _html_nodes(node: tree.Node, *, in_link: bool, fallback: Iterator[str] | Non
                 tag = scene.HtmlTag(node.tag)
             except ValueError:
                 return children or (scene.HtmlText(node.content),)
+            if node.hidden:
+                return children
+            if node.kind == "ordered_list" and (start := dict(node.attrs).get("start")):
+                # Browsers number the remaining items from the first one's value.
+                first, *rest = children
+                assert isinstance(first, scene.HtmlElement)
+                value = scene.HtmlAttribute(scene.HtmlAttributeName.VALUE, int(start))
+                children = (replace(first, attributes=(value,)), *rest)
             return (scene.HtmlElement(tag, children),)
