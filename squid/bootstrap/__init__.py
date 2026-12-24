@@ -76,8 +76,6 @@ from squid.core.cli_auth import CliAuthorizationService, CliSecretCodec
 from squid.core.collections.favourites import FavouriteService
 from squid.core.collections.saved_filters import SavedFilterService
 from squid.core.collections.service import CollectionService
-from squid.core.community.application import WelcomeRelayService
-from squid.core.community.domain import WelcomeRelayPolicy
 from squid.core.conversations.application import CaseForum, Conversations
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.door_ranges.application.publication import RangePublicationService
@@ -415,15 +413,6 @@ class Infrastructure:
             adapter = factory(credentials, http, upstreams=self.config.upstream_http)
             providers[adapter.slug] = adapter
         return providers
-
-    @cached_property
-    def welcome_relay(self) -> WelcomeRelayService:
-        return WelcomeRelayService(
-            WelcomeRelayPolicy(
-                welcome_channel_id=RuntimeSettings().welcome_channel_id,
-                forward_chance=RuntimeSettings().welcome_forward_chance,
-            )
-        )
 
 
 class Services:
@@ -1000,7 +989,6 @@ def create_bot_applications(
             case_forum=services.case_forum,
             submission_reviews=services.submission_reviews,
             open_topic_bridge=partial(open_topic_bridge, config.database),
-            welcome_relay=infra.welcome_relay,
             viewer_queries=services.viewer_queries,
         )
 

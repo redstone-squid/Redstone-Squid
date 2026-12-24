@@ -1,19 +1,8 @@
 """Community automation application services."""
 
 import re
-import time
-from collections.abc import Callable
-from random import Random
 
-from squid.core.community.domain import (
-    PendingWelcomeMember,
-    PendingWelcomeMessage,
-    RedstonerDecision,
-    RedstonerDecisionKind,
-    RedstonerPolicy,
-    WelcomeRelayDecision,
-    WelcomeRelayPolicy,
-)
+from squid.core.community.domain import RedstonerDecision, RedstonerDecisionKind, RedstonerPolicy
 
 
 class RedstonerService:
@@ -58,96 +47,3 @@ class RedstonerService:
             member_id=mentioned_user_ids[0],
             source_message_url=match.group(0),
         )
-
-
-class WelcomeRelayService:
-    """Match member joins to Discord welcome messages in either arrival order.
-
-    The bot receives member joins and welcome messages as separate events. A
-    decision supplies the member ID and matching name so the bot can replace that
-    name with a mention when relaying the message to its configured channel.
-
-    Pair events by Discord user ID. Return a decision only when the name to
-    replace appears in the message. Each pending list is bounded. New joins
-    and accepted messages remove entries older than the TTL.
-
-    Sampling happens once when a welcome message arrives. A message rejected by
-    forward_chance is not retained for a later join event.
-    """
-
-    def __init__(
-        self,
-        policy: WelcomeRelayPolicy,
-        *,
-        random_source: Random | None = None,
-        clock: Callable[[], float] = time.monotonic,
-    ):
-        self._policy = policy
-        self._random = random_source or Random()
-        self._clock = clock
-        self._pending_members: list[PendingWelcomeMember] = []
-        self._pending_messages: list[PendingWelcomeMessage] = []
-
-    def configure(self, policy: WelcomeRelayPolicy, *, enabled: bool) -> None:
-        """Apply current policy without re-sampling messages already accepted.
-
-        Disabling or changing the source channel discards pending matches.
-        """
-        if not enabled or policy.welcome_channel_id != self._policy.welcome_channel_id:
-            self._pending_members.clear()
-            self._pending_messages.clear()
-        self._policy = policy
-
-    def record_join(self, user_id: int, username: str) -> WelcomeRelayDecision | None:
-        """Record a member join and return a decision when its message arrived first."""
-        now = self._clock()
-        self._prune(now)
-        self._pending_members.append(PendingWelcomeMember(user_id, username, now))
-        self._trim(self._pending_members)
-
-        matching_messages = [message for message in self._pending_messages if message.user_id == user_id]
-        if len(matching_messages) != 1:
-            return None
-        message = matching_messages[0]
-        decision = self._resolve(message)
-        if decision is not None:
-            self._pending_messages.remove(message)
-        return decision
-
-    def record_message(
-        self, *, channel_id: int, user_id: int, is_new_member_message: bool, system_content: str
-    ) -> WelcomeRelayDecision | None:
-        """Record one eligible message and return a decision when its join arrived first."""
-        if channel_id != self._policy.welcome_channel_id or not is_new_member_message:
-            return None
-        if self._random.random() >= self._policy.forward_chance:
-            return None
-
-        now = self._clock()
-        self._prune(now)
-        message = PendingWelcomeMessage(user_id, system_content, now)
-        decision = self._resolve(message)
-        if decision is not None:
-            return decision
-        self._pending_messages.append(message)
-        self._trim(self._pending_messages)
-        return None
-
-    def _resolve(self, message: PendingWelcomeMessage) -> WelcomeRelayDecision | None:
-        matches = [member for member in self._pending_members if member.user_id == message.user_id]
-        if len(matches) != 1 or matches[0].username not in message.system_content:
-            return None
-
-        member = matches[0]
-        self._pending_members.remove(member)
-        return WelcomeRelayDecision(member.user_id, member.username, message.system_content)
-
-    def _trim[T](self, pending: list[T]) -> None:
-        excess = len(pending) - self._policy.max_pending_members
-        if excess > 0:
-            del pending[:excess]
-
-    def _prune(self, now: float) -> None:
-        cutoff = now - self._policy.pending_ttl_seconds
-        self._pending_members = [member for member in self._pending_members if member.joined_at >= cutoff]
-        self._pending_messages = [message for message in self._pending_messages if message.received_at >= cutoff]
