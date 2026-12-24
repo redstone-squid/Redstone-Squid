@@ -12,7 +12,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from typing import Any
 
-from sqlalchemy import BigInteger, case, func, literal, select, union_all
+from sqlalchemy import BigInteger, case, cast, func, literal, null, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, load_only
 from sqlalchemy.sql.elements import ColumnElement
@@ -143,10 +143,13 @@ class ResultPager:
         elif isinstance(order, FieldDefinition) and order.name == "title":
             statement = statement.add_columns(func.min(units.c.unit_title).label("order_value"))
         elif isinstance(order, FieldDefinition):
-            statement = statement.outerjoin(
-                SearchValue,
-                (SearchValue.document_id == units.c.document_id) & (SearchValue.field_name == order.storage),
-            ).add_columns(self._sort_value(order).label("order_value"))
+            sorted_by = (SearchValue.document_id == units.c.document_id) & (SearchValue.field_name == order.storage)
+            if "holder_id" in units.c:
+                # A tied record indexes every holder's measurements. Sort each build by its own.
+                sorted_by &= SearchValue.holder_build_id.is_(None) | (SearchValue.holder_build_id == units.c.holder_id)
+            statement = statement.outerjoin(SearchValue, sorted_by).add_columns(
+                self._sort_value(order).label("order_value")
+            )
         if requested_sizes:
             statement = statement.add_columns(RecordCategory.door_size.in_(requested_sizes).label("size_match"))
         paged = statement.cte("result_units")
@@ -465,6 +468,7 @@ class ResultPager:
                 build.id.label("unit_id"),
                 document.id.label("document_id"),
                 record_title.label("unit_title"),
+                holder.holder_build_id.label("holder_id"),
             )
             .select_from(document)
             .join(
@@ -479,6 +483,7 @@ class ResultPager:
         )
         if self.holder_filters:
             held = held.where(compile_holder_query(self.query, holder.holder_build_id, self.expansion))
+        own = own.add_columns(cast(null(), holder.holder_build_id.type).label("holder_id"))
         return union_all(own.where(document.resource_kind != "record"), held).cte("matches")
 
     async def related_records(
