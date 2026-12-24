@@ -50,7 +50,7 @@
    * measurements go to `onmeasured`. Those that `describe` still finds missing or different are
    * offered, to use with `onapply`. Each upload first calls `save`, which an unsaved draft needs
    * to exist before it can hold files. `onfiles` is called when the draft gains or loses a
-   * schematic, or an image or video is ready.
+   * schematic, another becomes the main one, or an image or video is ready.
    */
   type Props = {
     baseUrl: string;
@@ -254,7 +254,9 @@
   });
 
   const settled = () => [
-    ...schematics.filter((item) => !item.discarded).map((item) => item.id),
+    ...schematics
+      .filter((item) => !item.discarded)
+      .map((item) => (item.primary ? `${item.id} main` : item.id)),
     ...media.media.filter((item) => item.status === "completed").map((item) => item.id),
   ];
 

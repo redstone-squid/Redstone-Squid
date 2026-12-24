@@ -793,6 +793,44 @@ describe("DraftEditor states", () => {
     );
   });
 
+  it("submits the revision that choosing another main schematic made", async () => {
+    const { files } = scenarios.submission;
+    const draft = { ...scenarios.submission.draft, progress: { sections: [], missing: [] } };
+    const pair = (main: string) =>
+      ["a", "b"].map((id) => ({
+        ...given(files.schematics[0]),
+        id,
+        filename: `${id}.schem`,
+        state: "ready" as const,
+        primary: id === main,
+      }));
+    let main = "a";
+    let submitted: unknown;
+    server.use(
+      http.post(`${drafts}/schematics/b/primary`, () => ((main = "b"), HttpResponse.json({}))),
+      http.get(`${drafts}/schematics`, () => HttpResponse.json(pair(main))),
+      http.get(`${drafts}/media`, () => HttpResponse.json(files.media)),
+      http.get(drafts, () => HttpResponse.json({ ...draft, revision: draft.revision + 1 })),
+      http.post(`${drafts}/attempts`, async ({ request }) => {
+        submitted = await request.json();
+        return HttpResponse.json({ status: "needs_attention", issues: [] }, { status: 202 });
+      }),
+    );
+    render(DraftEditor, {
+      baseUrl,
+      categoryLabel: "Door",
+      ...scenarios.submission,
+      draft,
+      files: { ...files, schematics: pair("a") },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Make b.schem the main schematic" }));
+    await screen.findByRole("button", { name: "Make a.schem the main schematic" });
+    await vi.waitFor(async () => {
+      await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+      expect(submitted).toEqual({ base_revision: draft.revision + 1 });
+    });
+  });
+
   it("explains a draft the bot filled in from Discord", () => {
     const draft = {
       ...scenarios.submission.draft,
