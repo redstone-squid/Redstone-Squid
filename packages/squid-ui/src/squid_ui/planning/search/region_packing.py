@@ -87,6 +87,7 @@ class _Region:
         self.known: dict[int, dict[int, Usage | None]] = {}
         """Usage of the pages measured from each start, by the index of their end."""
         self.controls = cache(self._controls)
+        self.fits_alone = cache(self._fits_alone)
         self.frontier = cache(self._frontier)
 
     def _measure(self, start: int, end: int) -> tuple[Usage, int] | None:
@@ -202,6 +203,10 @@ class _Region:
                 cuts.append(end)
                 choices.append(self._ends(end, len(cuts), count, budget))
         return None
+
+    def _fits_alone(self, count: int) -> bool:
+        """Whether `count` pages fit when every other region shows only its first unit."""
+        return self.fill(self.packer.capacity, count) is not None
 
     def _used(self, cuts: Cuts) -> tuple[Cuts, Usage]:
         peak = self.packer.zero
@@ -381,6 +386,7 @@ class RegionPacker:
         for region in self.regions:
             region.allow_short = True
             region.left_out_short = False
+            region.fits_alone.cache_clear()
             region.frontier.cache_clear()
         self._shared_frontier.cache_clear()
 
@@ -424,7 +430,7 @@ class RegionPacker:
             return
         region = self.regions[-regions]
         for count in range(1, min(len(region.ends), total - regions + 1) + 1):
-            if region.fill(self.capacity, count):
+            if region.fits_alone(count):
                 for others in self._shares(total - count, regions - 1):
                     yield (count, *others)
 
