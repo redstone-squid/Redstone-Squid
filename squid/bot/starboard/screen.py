@@ -33,7 +33,7 @@ from squid.core.starboard.application.edits import (
 from squid.core.starboard.application.snapshots import StarboardSnapshot
 from squid.core.starboard.domain import EDITABLE_SETTINGS, StarboardDirection
 from squid.core.starboard.models import StarboardConfig, StarboardEmoji
-from squid_i18n import Text, emoji_text, md_tr
+from squid_i18n import Text, emoji_text, md_tr, mention
 from squid_ui.ext.discord import Request, ResponseSpec, ScopeKind, Screen, SessionSpec
 from squid_ui.ext.discord.form_fields import EntityField
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -103,7 +103,9 @@ class StarboardScreen(Screen):
             key="boards",
             identity=lambda board: str(board.id),
             label=lambda board: board.name,
-            summary=lambda board: f"{board.name} · #{board.channel_id} · {board.required:g} votes",
+            summary=lambda board: Text(
+                t"{board.name} · {mention(board.channel_id, kind='channel')} · {board.required:g} votes"
+            ),
             detail=self._board_editor,
             pagination=ui.pages.auto(size=10),
             title=tr(t"bot-starboard-screen-starboards = Starboards"),
@@ -367,7 +369,7 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
 
     def _weight_detail(self, item: tuple[int, float]) -> ui.LayoutNode[ComponentsV2Target, Request]:
         return ui.stack(
-            ui.paragraph(f"<@&{item[0]}> · {item[1]:g}x"),
+            ui.paragraph(Text(t"{mention(item[0], kind='role')} · {item[1]:g}x")),
             ui.actions(
                 ui.action(
                     tr(t"starboard-remove-weight = Remove weight"),
@@ -389,7 +391,7 @@ def _board_detail(board: StarboardConfig) -> ui.semantic.Fields:
         or "—"
     )
     return ui.fields(
-        ui.field(tr(t"bot-starboard-screen-channel = Channel"), f"<#{board.channel_id}>"),
+        ui.field(tr(t"bot-starboard-screen-channel = Channel"), mention(board.channel_id, kind="channel")),
         ui.field(tr(t"bot-starboard-screen-post-threshold = Post threshold"), f"{board.required:g}"),
         ui.field(tr(t"bot-starboard-screen-removal-threshold = Removal threshold"), f"{board.required_remove:g}"),
         ui.field(tr(t"bot-starboard-screen-emojis = Emojis"), emojis),
