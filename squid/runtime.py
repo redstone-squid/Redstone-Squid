@@ -86,6 +86,7 @@ from squid.core.records.application import (
 from squid.core.records.application.doors.queries import DoorRecordQueryService
 from squid.core.records.application.preview import RecordPreviews
 from squid.core.reports.application import CatalogueReports
+from squid.core.review_queues import ReviewHistory
 from squid.core.schematics.application import SchematicJobService, SchematicRenderJobService, SchematicService
 from squid.core.search.application import SearchEmbeddingService, SearchService
 from squid.core.settings.application import SettingsService
@@ -189,6 +190,7 @@ class ApiApplication:
     record_previews: RecordPreviews
     submission_reviews: SubmissionReviews
     conversations: Conversations
+    review_history: ReviewHistory
     viewer_queries: ViewerQueries
     published_build_media: PublishedBuildMedia | None = None
 

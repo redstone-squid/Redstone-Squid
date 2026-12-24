@@ -11,7 +11,7 @@ from squid.core.accounts.application import AccountService
 from squid.core.actors import Actor
 from squid.core.builds.application import BuildCompatibilityService, BuildQueryService
 from squid.core.builds.application.moderation import BuildModeration
-from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.builds.application.queries import PublicBuildSummary, private_build_submitter
 from squid.core.builds.application.tag_review import TagReview
 from squid.core.conversations.application import Conversations
 from squid.core.errors import NotFoundError
@@ -61,27 +61,6 @@ class ReviewQueue(ABC):
                 return "/v1/submissions/revisions?status=applied&status=expired&sort=decided"
             case _:
                 return f"/v1/review-queues/{self.key}/history"
-
-    async def history(
-        self,
-        factory: UnitOfWorkFactory[ReviewReader],
-        permissions: PermissionService,
-        selector: PageSelector,
-        page_size: int,
-        *,
-        actor: Actor,
-        waiting: bool,
-        item: int | None,
-    ) -> Page[ReviewRecord]:
-        if self.key in {"attention", "builds", "corrections"} or (waiting and self.key != "cases"):
-            raise NotFoundError
-        await permissions.require(actor, self.read)
-        viewer = actor.require_account_id()
-        all_builds = (await permissions.check(actor, BUILD_SUBMISSION_VIEW_PENDING)).allowed
-        async with factory() as uow:
-            return await uow.review_archive.page(
-                self.key, selector, page_size, viewer=viewer, all_builds=all_builds, waiting=waiting, item=item
-            )
 
     async def items(
         self, sources: QueueSources, selector: PageSelector, page_size: int, *, actor: Actor
@@ -134,7 +113,7 @@ class ReviewArchive(Protocol):
         selector: PageSelector,
         page_size: int,
         *,
-        viewer: int,
+        viewer: int | None,
         all_builds: bool,
         waiting: bool,
         item: int | None,
@@ -144,6 +123,26 @@ class ReviewArchive(Protocol):
 class ReviewReader(ReadUnitOfWork, Protocol):
     @property
     def review_archive(self) -> ReviewArchive: ...
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewHistory:
+    factory: UnitOfWorkFactory[ReviewReader]
+    permissions: PermissionService
+    actor: Actor
+
+    async def page(
+        self, queue: ReviewQueue, selector: PageSelector, page_size: int, *, waiting: bool, item: int | None
+    ) -> Page[ReviewRecord]:
+        if queue.key in {"attention", "builds", "corrections"} or (waiting and queue.key != "cases"):
+            raise NotFoundError
+        await self.permissions.require(self.actor, queue.read)
+        viewer = private_build_submitter(self.actor)
+        all_builds = (await self.permissions.check(self.actor, BUILD_SUBMISSION_VIEW_PENDING)).allowed
+        async with self.factory() as uow:
+            return await uow.review_archive.page(
+                queue.key, selector, page_size, viewer=viewer, all_builds=all_builds, waiting=waiting, item=item
+            )
 
 
 class QueueSources(Protocol):

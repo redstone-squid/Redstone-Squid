@@ -145,6 +145,7 @@ from squid.core.records.application.doors.queries import DoorRecordQueryService
 from squid.core.records.application.preview import CandidateCache
 from squid.core.records.application.queries import RecordListingCache
 from squid.core.reports.application import CatalogueReports
+from squid.core.review_queues import ReviewHistory
 from squid.core.schematics.application import SchematicJobService, SchematicRenderJobService, SchematicService
 from squid.core.search.application import SearchEmbeddingService, SearchService
 from squid.core.search.application.projection import refresh_search_index
@@ -887,6 +888,7 @@ def create_api_applications(
             ),
             account_exports=AccountExports(services.snapshots, actor=context.effective),
             impersonation=services.impersonation,
+            review_history=ReviewHistory(services.uow_factory, services.permissions, context.effective),
             viewer_queries=services.viewer_queries,
             record_previews=services.records.previews,
             submission_reviews=services.submission_reviews,

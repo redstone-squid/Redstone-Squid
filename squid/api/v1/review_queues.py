@@ -329,12 +329,10 @@ async def list_history(
         if queue.key == queue_key:
             await caller.require(application.permissions, queue.read)
             return Page.from_domain(
-                await queue.history(
-                    application.uow_factory,
-                    application.permissions,
+                await application.review_history.page(
+                    queue,
                     resolve_selector(offset=offset, cursor=cursor),
                     page_size,
-                    actor=caller.context().effective,
                     waiting=waiting,
                     item=item,
                 )

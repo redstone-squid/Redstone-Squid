@@ -759,7 +759,7 @@ class PostgresVoteRepository:
         if row is None or row.status is not VoteStatus.OPEN:
             return None
         row.status = VoteStatus.CLOSED
-        row.closed_at = Instant.now()
+        row.closed_at = Instant.now().round("microsecond", mode="floor")
         row.result = result
         row.decided_by_staff = decided_by_staff
         return StoredVoteMutation(
@@ -790,7 +790,7 @@ class PostgresVoteRepository:
         if result is None:
             return False
         row.status = VoteStatus.CLOSED
-        row.closed_at = Instant.now()
+        row.closed_at = Instant.now().round("microsecond", mode="floor")
         row.result = result
         return True
 

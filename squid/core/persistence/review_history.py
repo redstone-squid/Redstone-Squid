@@ -35,13 +35,13 @@ class PostgresReviewArchive:
         selector: PageSelector,
         page_size: int,
         *,
-        viewer: int,
+        viewer: int | None,
         all_builds: bool,
         waiting: bool,
         item: int | None,
     ) -> Page[ReviewRecord]:
         session = self._active_session()
-        query: Select[Any]
+        query: Select[*tuple[Any, ...]]
         match queue:
             case "claims":
                 query = (

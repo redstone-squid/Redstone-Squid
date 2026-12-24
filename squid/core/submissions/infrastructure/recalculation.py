@@ -151,7 +151,7 @@ class PostgresRecalculationProposals:
             raise NotFoundError
         model.approved_by_account_id = account_id
         model.applied_revision = revision
-        model.applied_at = Instant.now()
+        model.applied_at = Instant.now().round("microsecond", mode="floor")
         await session.flush()
         return _snapshot(model)
 
