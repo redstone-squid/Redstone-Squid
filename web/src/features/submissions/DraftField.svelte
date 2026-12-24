@@ -1,6 +1,6 @@
 <script lang="ts">
   import { isEqual } from "es-toolkit";
-  import { untrack } from "svelte";
+  import { untrack, type ComponentProps } from "svelte";
   import * as m from "@/locales/messages.gen";
   import ApproximateToggle from "@/ui/forms/ApproximateToggle.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";
@@ -40,6 +40,7 @@
    */
   type Props = {
     baseUrl?: string;
+    server?: ComponentProps<typeof CompatibilityField>["server"];
     form: DraftForm;
     field: DraftField;
     tabled?: boolean;
@@ -68,6 +69,7 @@
   };
   let {
     baseUrl,
+    server,
     form,
     field,
     tabled = false,
@@ -226,8 +228,8 @@
 {#if field.control === "compatibility"}
   <CompatibilityField
     label={field.label}
-    {detail}
-    {hint}
+    {requiredLabel}
+    {server}
     error={shown}
     {disabled}
     {value}

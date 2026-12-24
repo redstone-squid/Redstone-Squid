@@ -1066,7 +1066,16 @@
           }}
         />
       {:else}
+        {@const server = field.control === "compatibility" && form.field("tested_server")}
         <DraftField
+          server={server
+            ? {
+                options: form.options(server),
+                value: typeof values.tested_server === "string" ? values.tested_server : "",
+                error: fieldError(server),
+                onedit: (choice) => editField(server, choice, "now"),
+              }
+            : undefined}
           {baseUrl}
           {form}
           {field}

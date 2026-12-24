@@ -172,7 +172,7 @@ describe("DraftEditor", () => {
         }),
       ),
     );
-    const release = screen.getByRole("combobox", { name: "Bedrock version" });
+    const release = screen.getByRole("combobox", { name: "From" });
     await userEvent.click(release);
     expect(screen.queryByRole("option", { name: "1.21.4" })).toBeNull();
     await userEvent.type(release, "1.21.50");
@@ -192,9 +192,7 @@ describe("DraftEditor", () => {
   it("saves separate version ranges", async () => {
     const sent = acceptChanges(scenarios.edit.draft);
     render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.edit });
-    await userEvent.click(screen.getByRole("button", { name: "Enter ranges" }));
     expect(screen.getByRole("combobox", { name: "To" })).toHaveValue("1.20.6");
-    await userEvent.click(screen.getByRole("button", { name: "Add another range" }));
     await userEvent.type(given(screen.getAllByRole("combobox", { name: "From" })[1]), "1.21.4");
     await userEvent.click(await screen.findByText("1.21.4", { selector: "span" }));
     await vi.waitFor(() =>

@@ -24,7 +24,7 @@
    * values that `load` has not returned yet. Before hydration, static options render as a
    * native select and async ones as a text input, so the form still submits `name`.
    */
-  type Props = Omit<FieldMessages, "labelVisibility"> & {
+  type Props = FieldMessages & {
     name: string;
     options?: ComboboxOption[];
     load?: (query: string, signal: AbortSignal) => Promise<ComboboxOption[]>;
