@@ -29,6 +29,7 @@ from squid_ui.content.text import TextLike
 from squid_ui.ext.discord._shutdown import cleanup_outside_action
 from squid_ui.ext.discord.delivery import Abandoned, Delivered, MessageDestination, SendResult
 from squid_ui.ext.discord.lifetime import CloseReason, Lifetime
+from squid_ui.ext.discord.locks import KeyedLock
 from squid_ui.ext.discord.messages.defaults import MessageRootDefaults
 from squid_ui.ext.discord.messages.root import MessageRoot
 
@@ -745,8 +746,7 @@ class SessionManager:
         self._lifetime = Lifetime()
         self._by_key: dict[Hashable, list[Session]] = {}
         self._sessions: dict[Session, None] = {}
-        self._locks: dict[Hashable, asyncio.Lock] = {}
-        self._waiting: dict[Hashable, int] = {}
+        self._locks = KeyedLock[Hashable]()
 
     @property
     def defaults(self) -> MessageRootDefaults:
@@ -923,7 +923,7 @@ class SessionManager:
 
     def _member_lock(self, user_id: int) -> AbstractAsyncContextManager[None]:
         """Serialize one user's admissions across every session in this registry."""
-        return self._lock_for(_MemberScope(user_id))
+        return self._locks.hold(_MemberScope(user_id))
 
     def find(self, session_id: str) -> Session | None:
         """Return a live session by its stable diagnostic identity."""
@@ -947,7 +947,7 @@ class SessionManager:
     async def _admission(self, key: Hashable | None) -> AsyncGenerator[list[Session]]:
         """Remove incumbents under the admission lock, then join their shutdown outside it."""
         retiring: list[Session] = []
-        async with self._lock_for(key) if key is not None else nullcontext():
+        async with self._locks.hold(key) if key is not None else nullcontext():
             yield retiring
             if not retiring:
                 return
@@ -1082,21 +1082,3 @@ class SessionManager:
                 occupants.remove(session)
                 if not occupants:
                     del self._by_key[session.key]
-
-    @asynccontextmanager
-    async def _lock_for(self, key: Hashable) -> AsyncGenerator[None]:
-        """Serialize opens on one key, keeping no idle lock objects."""
-        lock = self._locks.get(key)
-        if lock is None:
-            lock = self._locks[key] = asyncio.Lock()
-        self._waiting[key] = self._waiting.get(key, 0) + 1
-        try:
-            async with lock:
-                yield
-        finally:
-            remaining = self._waiting[key] - 1
-            if remaining:
-                self._waiting[key] = remaining
-            else:
-                del self._waiting[key]
-                del self._locks[key]

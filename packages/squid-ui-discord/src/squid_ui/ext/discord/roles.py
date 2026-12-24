@@ -5,11 +5,9 @@ one role; a select replaces the chosen roles for its category. Each action fetch
 member's current roles and preserves roles outside that category when applying the edit.
 """
 
-import asyncio
 import re
 from collections.abc import Awaitable, Callable, Sequence
-from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Protocol, override
 
 import discord
@@ -18,6 +16,7 @@ from squid_ui.authoring.semantic import LayoutNode
 from squid_ui.content.emoji import Emoji, EmojiLike, normalize_emoji
 from squid_ui.content.text import TextLike
 from squid_ui.ext.discord.acknowledgement import defer_once
+from squid_ui.ext.discord.locks import KeyedLock
 from squid_ui.ext.discord.primitives.nodes import (
     ControlGroup,
     Heading,
@@ -257,38 +256,8 @@ type RoleTransitionResult = (
 type RoleNoticeHandler = Callable[[discord.Interaction[Any], RoleTransitionResult], Awaitable[None]]
 
 
-@dataclass(slots=True)
-class _MemberLock:
-    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-    waiters: int = 0
-
-
-_MEMBER_LOCKS: dict[tuple[int, int], _MemberLock] = {}
+_MEMBER_LOCKS = KeyedLock[tuple[int, int]]()
 _DECIMAL_ROLE_ID = re.compile(r"[0-9]+")
-
-
-@asynccontextmanager
-async def _member_lock(key: tuple[int, int]):
-    """Serialize one member while allowing idle lock entries to be collected."""
-    entry = _MEMBER_LOCKS.get(key)
-    if entry is None:
-        entry = _MemberLock()
-        _MEMBER_LOCKS[key] = entry
-    entry.waiters += 1
-    acquired = False
-    try:
-        await entry.lock.acquire()
-        acquired = True
-    finally:
-        entry.waiters -= 1
-        if not acquired and entry.waiters == 0 and not entry.lock.locked():
-            _MEMBER_LOCKS.pop(key, None)
-    try:
-        yield
-    finally:
-        entry.lock.release()
-        if entry.waiters == 0:
-            _MEMBER_LOCKS.pop(key, None)
 
 
 class RoleLike(Protocol):
@@ -545,7 +514,7 @@ class RolePanel(Component[DiscordTarget, Any]):
             return
 
         key = (guild.id, actor.id)
-        async with _member_lock(key):
+        async with _MEMBER_LOCKS.hold(key):
             result = await self._transition_locked(
                 guild,
                 actor,
