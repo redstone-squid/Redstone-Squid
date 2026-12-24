@@ -106,13 +106,4 @@ public data class CaptureBudget(
             add(CaptureBudgetViolation(CaptureBudgetKind.VOLUME, dimensions.volume, maximumVolume))
         }
     }
-
-    public fun requireWithin(dimensions: Dimensions) {
-        val violations = violations(dimensions)
-        require(violations.isEmpty()) {
-            violations.joinToString(prefix = "capture exceeds budget: ") {
-                "${it.kind.name.lowercase()}=${it.actual} (limit ${it.limit})"
-            }
-        }
-    }
 }
