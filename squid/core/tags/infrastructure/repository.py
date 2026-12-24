@@ -23,7 +23,15 @@ from squid.core.tags.application import TagDefinitionRepository, TagProposal
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind
 from squid.core.tags.infrastructure.community import lock_community_names, matching_tag
 from squid.core.tags.infrastructure.loading import definition_display_options
-from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, TagDefinition, TagRelation, TagSlug
+from squid.core.tags.models import (
+    TagAlias,
+    TagApplicability,
+    TagAssignment,
+    TagDefinition,
+    TagRelation,
+    TagReviewAction,
+    TagSlug,
+)
 
 
 class PostgresTagDefinitionRepository(TagDefinitionRepository):
@@ -31,6 +39,15 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
 
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
+
+    def record_review(
+        self, reviewer: int, kind: str, name: str, action: str, target: str | None, mapped: list[int], failed: list[int]
+    ) -> None:
+        self._active_session().add(
+            TagReviewAction(
+                reviewer_id=reviewer, kind=kind, name=name, action=action, target=target, mapped=mapped, failed=failed
+            )
+        )
 
     @override
     async def proposals(self, status: TagModerationStatus) -> Sequence[TagProposal]:

@@ -70,7 +70,13 @@ class ClaimReviewComponent(ui.Component[ComponentsV2Target, Request]):
 
     @override
     def render(self) -> tuple[_Node, ...]:
-        return (self.browser,)
+        site = self._client.notification_site_url
+        if not site:
+            return (self.browser,)
+        history = ui.link(
+            tr(t"claims-review-history = Claim history"), f"{site}/review?tab=claims&view=history", key="claim-history"
+        )
+        return self.browser, ui.action_row(history)
 
     async def decide(
         self,

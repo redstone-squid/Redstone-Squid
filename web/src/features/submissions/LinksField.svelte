@@ -1,9 +1,12 @@
 <script lang="ts">
   import * as m from "@/locales/messages.gen";
-  import ListField from "@/ui/forms/ListField.svelte";
+  import { tick, untrack } from "svelte";
+  import X from "@lucide/svelte/icons/x";
+  import FieldGroup from "@/ui/forms/FieldGroup.svelte";
+  import Layout from "@/ui/layout/Layout.svelte";
+  import Button from "@/ui/actions/Button.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
-  import Layout from "@/ui/layout/Layout.svelte";
   import {
     LINK_KINDS,
     guessLinkKind,
@@ -21,8 +24,6 @@
    */
   type Props = {
     label: string;
-    detail?: string;
-    hint?: string;
     error?: string;
     disabled?: boolean;
     value: FieldValue;
@@ -30,20 +31,27 @@
     onedit: (links: DraftLink[]) => void;
     onerror: (message: string | null) => void;
   };
-  let {
-    label,
-    detail,
-    hint,
-    error,
-    disabled = false,
-    value,
-    max,
-    onedit,
-    onerror,
-  }: Props = $props();
+  let { label, error, disabled = false, value, max, onedit, onerror }: Props = $props();
 
   type Row = { url: string; kind: LinkKind; chosen: boolean };
-  let items = $state<Row[]>(readLinks(value).map((link) => ({ ...link, chosen: true })));
+  const items = $state<Row[]>(
+    untrack(() => readLinks(value).map((link) => ({ ...link, chosen: true }))),
+  );
+  let list = $state<HTMLElement>();
+  let announcement = $state("");
+  function appendBlank() {
+    if (!disabled && items.length < (max ?? Infinity) && items.at(-1)?.url.trim() !== "")
+      items.push({ url: "", kind: "video", chosen: false });
+  }
+  untrack(appendBlank);
+
+  async function remove(index: number) {
+    items.splice(index, 1);
+    changed();
+    announcement = m.draftLinkRemoved({ n: index + 1 });
+    await tick();
+    list?.querySelectorAll("input")[index]?.focus();
+  }
   const kindLabels = {
     video: m.draftLinkVideo,
     image: m.draftLinkImage,
@@ -53,6 +61,7 @@
   const invalid = (row: Row) => row.url.trim() !== "" && !isWebUrl(row.url.trim());
 
   function changed(): void {
+    appendBlank();
     if (items.some(invalid)) {
       onerror(m.draftLinkInvalid());
       return;
@@ -64,48 +73,57 @@
   }
 </script>
 
-<ListField
-  {label}
-  {detail}
-  {hint}
-  {error}
-  bind:items={() => items, (next) => ((items = next), changed())}
-  newItem={(): Row => ({ url: "", kind: "video", chosen: false })}
-  {max}
-  labels={{
-    add: m.draftLinkAdd(),
-    remove: (row) => m.draftLinkRemove({ row }),
-    rowLabel: (n) => m.draftLinkRow({ n }),
-    removed: (n) => m.draftLinkRemoved({ n }),
-  }}
->
-  {#snippet row(item: Row)}
-    <Layout pattern="cluster" align="start">
-      <TextField
-        label={m.draftLinkAddress()}
-        type="url"
-        inputmode="url"
-        width="md"
-        {disabled}
-        error={invalid(item) ? m.draftLinkInvalid() : undefined}
-        value={item.url}
-        oninput={(event) => {
-          item.url = event.currentTarget.value;
-          if (!item.chosen) item.kind = guessLinkKind(item.url.trim());
-          changed();
-        }}
-      />
-      <SelectField
-        label={m.draftLinkKind()}
-        options={kinds}
-        {disabled}
-        value={item.kind}
-        onchange={(event) => {
-          item.kind = event.currentTarget.value as LinkKind;
-          item.chosen = true;
-          changed();
-        }}
-      />
+<FieldGroup {label} labelVisibility="hidden" {error} compound>
+  <div bind:this={list}>
+    <Layout gap="xs">
+      {#each items as item, i (item)}
+        <Layout pattern="cluster" align="start" gap="xs" wrap={false}>
+          <TextField
+            label={m.draftLinkAddress()}
+            labelVisibility="hidden"
+            placeholder={m.draftPasteLink()}
+            type="url"
+            inputmode="url"
+            width="full"
+            class="flex-1"
+            {disabled}
+            error={invalid(item) ? m.draftLinkInvalid() : undefined}
+            value={item.url}
+            oninput={(event) => {
+              item.url = event.currentTarget.value;
+              if (!item.chosen) item.kind = guessLinkKind(item.url.trim());
+              changed();
+            }}
+            onblur={() => {
+              if (item.url.trim() === "" && i < items.length - 1) items.splice(i, 1);
+            }}
+          />
+          {#if item.url.trim()}
+            <SelectField
+              label={m.draftLinkKind()}
+              labelVisibility="hidden"
+              options={kinds}
+              class="w-2/5 max-w-field-sm"
+              {disabled}
+              value={item.kind}
+              onchange={(event) => {
+                item.kind = event.currentTarget.value as LinkKind;
+                item.chosen = true;
+                changed();
+              }}
+            />
+            <Button
+              icon={X}
+              iconOnly
+              variant="quiet"
+              label={m.draftLinkRemove({ row: m.draftLinkRow({ n: i + 1 }) })}
+              {disabled}
+              onclick={() => void remove(i)}
+            />
+          {/if}
+        </Layout>
+      {/each}
     </Layout>
-  {/snippet}
-</ListField>
+  </div>
+  <span class="sr-only" role="status">{announcement}</span>
+</FieldGroup>

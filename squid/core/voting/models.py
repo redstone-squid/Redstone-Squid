@@ -98,6 +98,7 @@ class VoteSession(Base, kw_only=True):
     """Negative net score required for denial, or None for a generic poll."""
     quorum: Mapped[int | None] = mapped_column(SmallInteger, nullable=True, default=None)
     """Ballots required before either threshold decides, or None for a generic poll."""
+    closed_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
     staff_review_at: Mapped[Instant | None] = mapped_column(InstantUTC(), nullable=True, default=None)
     """When a build review still open goes to staff to decide; None for other kinds."""
     created_at: Mapped[Instant] = mapped_column(

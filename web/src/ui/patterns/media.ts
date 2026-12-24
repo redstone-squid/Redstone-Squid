@@ -9,11 +9,13 @@ export type MediaItem = {
   progress?: number;
   /** Size it when known, such as a server thumbnail; a file still uploading has none. */
   thumb?: { src: string; width?: number; height?: number };
+  preview?: { kind: "image" | "video"; src?: string };
   error?: string;
   /** True for the main file and false for files that could become it; leave it out otherwise. */
   primary?: boolean;
   /** False until the server has registered an in-flight upload. */
   removable?: boolean;
+  retryable?: boolean;
 };
 
 /**

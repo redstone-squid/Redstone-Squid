@@ -225,7 +225,7 @@ CREATE FUNCTION public.build_history_snapshot_v1(target_build_id bigint) RETURNS
 SELECT jsonb_build_object(
     'build', jsonb_build_object('submission_status', b.submission_status, 'extra_info', b.extra_info, 'retained_media_ids', b.retained_media_ids, 'width', b.width, 'height', b.height, 'depth', b.depth, 'reported_volume', b.reported_volume, 'reported_volume_approximate', b.reported_volume_approximate, 'dimensions_approximate', b.dimensions_approximate, 'completion_time', b.completion_time, 'submission_time', b.submission_time, 'category', b.category, 'ai_generated', b.ai_generated, 'record_eligible', b.record_eligible, 'release_declaration', b.release_declaration, 'version_spec', b.version_spec, 'timing_convention', b.timing_convention, 'completion_at', b.completion_at, 'completion_evidence', b.completion_evidence, 'description', b.description, 'submitter_account_id', b.submitter_account_id, 'display_name', b.display_name, 'server_address', b.server_address, 'server_coordinates', b.server_coordinates, 'server_command', b.server_command, 'source_submission_draft_id', b.source_submission_draft_id, 'sponsor_installation_id', b.sponsor_installation_id, 'sponsor_display_name', b.sponsor_display_name, 'sponsor_address', b.sponsor_address, 'sponsor_description', b.sponsor_description, 'sponsor_website_url', b.sponsor_website_url),
     'doors', (SELECT jsonb_build_object('orientation', d.orientation, 'door_width', d.door_width, 'door_height', d.door_height, 'door_depth', d.door_depth, 'expansion', d.parameterization, 'normal_opening_time', d.opening_time, 'normal_closing_time', d.closing_time, 'visible_opening_time', d.opening_visible_time, 'visible_closing_time', d.closing_visible_time, 'opening_reset_time', d.opening_reset_time, 'closing_reset_time', d.closing_reset_time, 'normal_opening_time_approximate', d.opening_time_approximate, 'normal_closing_time_approximate', d.closing_time_approximate, 'visible_opening_time_approximate', d.opening_visible_time_approximate, 'visible_closing_time_approximate', d.closing_visible_time_approximate, 'opening_reset_time_approximate', d.opening_reset_time_approximate, 'closing_reset_time_approximate', d.closing_reset_time_approximate) FROM (SELECT e.*, door.orientation, door.parameterization FROM public.entrances e JOIN public.doors door USING (build_id)) d WHERE d.build_id = b.id),
-    'extenders', (SELECT jsonb_build_object('orientation', d.orientation, 'extension_length', d.extension_length, 'extender_type', d.extender_type, 'extension_time', d.extension_time, 'retraction_time', d.retraction_time, 'extension_reset_time', d.extension_reset_time, 'retraction_reset_time', d.retraction_reset_time) FROM public.extenders d WHERE d.build_id = b.id),
+    'extenders', (SELECT jsonb_build_object('orientation', d.orientation, 'extension_length', d.extension_length, 'extender_type', d.extender_type, 'extension_time', d.extension_time, 'retraction_time', d.retraction_time, 'extension_reset_time', d.extension_reset_time, 'retraction_reset_time', d.retraction_reset_time, 'extension_time_approximate', d.extension_time_approximate, 'retraction_time_approximate', d.retraction_time_approximate, 'extension_reset_time_approximate', d.extension_reset_time_approximate, 'retraction_reset_time_approximate', d.retraction_reset_time_approximate) FROM public.extenders d WHERE d.build_id = b.id),
     'creators', COALESCE((SELECT jsonb_agg(jsonb_build_object('alias_id', a.id, 'name', a.name, 'account_id', c.account_id) ORDER BY a.id) FROM public.build_credits c JOIN public.creator_aliases a ON a.id = c.alias_id WHERE c.build_id = b.id), '[]'::jsonb),
     'credits', COALESCE((SELECT jsonb_agg(jsonb_build_object('credit_id', c.id, 'account_id', c.account_id, 'account_source', c.account_source, 'proposed_account_id', c.proposed_account_id, 'kind', c.kind, 'name', c.name, 'username', c.username, 'subject', c.subject, 'role', c.role, 'display_role', c.display_role, 'attribution', c.attribution, 'source_message_id', c.source_message_id, 'alias_id', c.alias_id) ORDER BY c.position) FROM public.build_credits c WHERE c.build_id = b.id), '[]'::jsonb),
     'versions', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', v.id, 'edition', v.edition, 'label', v.label, 'data_version', v.data_version) ORDER BY v.id) FROM public.build_versions bv JOIN public.versions v ON v.id = bv.version_id WHERE bv.build_id = b.id), '[]'::jsonb),
@@ -3340,6 +3340,9 @@ CREATE TABLE public.build_version_reports (
     server_only boolean DEFAULT false NOT NULL,
     status text DEFAULT 'confirmed'::text NOT NULL,
     reviewer_id bigint,
+    settlement_id uuid,
+    settlement text,
+    settled_at timestamp with time zone,
     CONSTRAINT build_version_reports_outcome_check CHECK ((outcome = ANY (ARRAY['attested'::text, 'incompatible'::text, 'submission_date'::text]))),
     CONSTRAINT build_version_reports_server_scope CHECK (((NOT server_only) OR (server_key IS NOT NULL))),
     CONSTRAINT build_version_reports_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'rejected'::text])))
@@ -3453,6 +3456,7 @@ CREATE TABLE public.catalogue_reports (
     resolved_at timestamp with time zone,
     record_id bigint,
     cleanup_revision bigint,
+    resolution_id uuid,
     CONSTRAINT catalogue_reports_category_check CHECK (((kind = 'wrong_category'::text) = (category IS NOT NULL))),
     CONSTRAINT catalogue_reports_cleanup_revision_check CHECK (((cleanup_revision IS NULL) OR ((cleanup_revision > 0) AND (kind = 'incorrect_data'::text) AND (reporter_id IS NULL)))),
     CONSTRAINT catalogue_reports_kind_check CHECK ((kind = ANY (ARRAY['incorrect_data'::text, 'invalid'::text, 'wrong_category'::text, 'better_build'::text]))),
@@ -4656,7 +4660,11 @@ CREATE TABLE public.extenders (
     extension_time bigint,
     retraction_time bigint,
     extension_reset_time bigint,
-    retraction_reset_time bigint
+    retraction_reset_time bigint,
+    extension_time_approximate boolean DEFAULT false NOT NULL,
+    retraction_time_approximate boolean DEFAULT false NOT NULL,
+    extension_reset_time_approximate boolean DEFAULT false NOT NULL,
+    retraction_reset_time_approximate boolean DEFAULT false NOT NULL
 );
 
 
@@ -5271,7 +5279,7 @@ CREATE TABLE public.notifications (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     read_at timestamp with time zone,
     revision bigint DEFAULT 1 NOT NULL,
-    CONSTRAINT notifications_kind_check CHECK ((kind = ANY (ARRAY['build_confirmed'::text, 'build_denied'::text, 'creator_build_confirmed'::text, 'draft_shared'::text, 'record_gained'::text, 'record_retired'::text, 'staff_build_submitted'::text, 'search_match'::text, 'case_update'::text, 'staff_case_reply'::text]))),
+    CONSTRAINT notifications_kind_check CHECK ((kind = ANY (ARRAY['build_confirmed'::text, 'build_denied'::text, 'creator_build_confirmed'::text, 'draft_shared'::text, 'record_gained'::text, 'record_retired'::text, 'staff_build_submitted'::text, 'search_match'::text, 'case_update'::text, 'staff_case_reply'::text, 'claim_resolved'::text]))),
     CONSTRAINT notifications_revision_positive CHECK ((revision > 0))
 );
 
@@ -7514,6 +7522,7 @@ CREATE TABLE public.submission_revision_proposals (
     expires_at timestamp with time zone NOT NULL,
     approved_by_account_id integer,
     applied_revision integer,
+    applied_at timestamp with time zone,
     CONSTRAINT submission_revision_proposals_receipt_check CHECK (((approved_by_account_id IS NULL) = (applied_revision IS NULL))),
     CONSTRAINT submission_revision_proposals_revision_check CHECK (((expected_revision IS NULL) OR (expected_revision >= 0))),
     CONSTRAINT submission_revision_proposals_target_check CHECK (((build_id IS NULL) = (expected_revision IS NULL)))
@@ -7755,6 +7764,37 @@ CREATE TABLE public.tag_relations (
 --
 
 COMMENT ON TABLE public.tag_relations IS 'A semantic relationship between official restrictions.';
+
+
+--
+-- Name: tag_review_actions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tag_review_actions (
+    id bigint NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    reviewer_id integer,
+    kind text NOT NULL,
+    name text NOT NULL,
+    action text NOT NULL,
+    target text,
+    mapped bigint[] NOT NULL,
+    failed bigint[] NOT NULL
+);
+
+
+--
+-- Name: tag_review_actions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.tag_review_actions ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.tag_review_actions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
 
 
 --
@@ -8128,6 +8168,7 @@ CREATE TABLE public.vote_sessions (
     decided_by_staff boolean DEFAULT false NOT NULL,
     quorum smallint,
     staff_review_at timestamp with time zone,
+    closed_at timestamp with time zone,
     CONSTRAINT vote_sessions_kind_check CHECK ((kind = ANY (ARRAY['build'::text, 'build_edit'::text, 'delete_log'::text, 'generic'::text]))),
     CONSTRAINT vote_sessions_result_check CHECK ((result = ANY (ARRAY['approved'::text, 'denied'::text, 'cancelled'::text, 'pending'::text]))),
     CONSTRAINT vote_sessions_status_check CHECK ((status = ANY (ARRAY['open'::text, 'closed'::text, 'counting'::text, 'review'::text, 'void'::text]))),
@@ -10073,6 +10114,14 @@ ALTER TABLE ONLY public.tag_record_thresholds
 
 ALTER TABLE ONLY public.tag_relations
     ADD CONSTRAINT tag_relations_pkey PRIMARY KEY (source_tag_id, relation_kind, target_tag_id);
+
+
+--
+-- Name: tag_review_actions tag_review_actions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tag_review_actions
+    ADD CONSTRAINT tag_review_actions_pkey PRIMARY KEY (id);
 
 
 --
@@ -14275,6 +14324,14 @@ ALTER TABLE ONLY public.tag_relations
 
 ALTER TABLE ONLY public.tag_relations
     ADD CONSTRAINT tag_relations_target_fkey FOREIGN KEY (target_tag_id) REFERENCES public.tag_definitions(id) ON DELETE CASCADE;
+
+
+--
+-- Name: tag_review_actions tag_review_actions_reviewer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tag_review_actions
+    ADD CONSTRAINT tag_review_actions_reviewer_id_fkey FOREIGN KEY (reviewer_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
 
 
 --

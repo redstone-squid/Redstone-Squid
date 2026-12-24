@@ -37,14 +37,25 @@ from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_APPROVE,
     BUILD_SUBMISSION_EDIT,
+    BUILD_SUBMISSION_RECLASSIFY,
     BUILD_SUBMISSION_REJECT,
 )
 from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.unit_of_work import UnitOfWorkFactory
-from squid.core.validation import FieldErrorCode, SimpleIssue
+from squid.core.validation import FieldErrorCode, SimpleIssue, ValidationIssue
 from squid.core.voting.domain import BuildEditVoteTarget
 
 _edit_manifest = cache(build_edit_manifest)
+
+
+def category_issues(build: Build) -> tuple[ValidationIssue, ...]:
+    """What the form of a newly chosen category still needs from a build."""
+    manifest = _edit_manifest()
+    category = build.category.value.lower()
+    fields = {field.id for field in manifest.fields_for(category)}
+    # A reclassification can preserve facts the destination form does not ask for.
+    answers = {key: value for key, value in BuildAnswers.of(build).answers.items() if key in fields}
+    return manifest.answer_issues(category, answers, origin=SubmissionOrigin.DISCORD)
 
 
 class BuildServiceUnitOfWork(BuildUnitOfWork, Protocol):
@@ -236,11 +247,16 @@ class BuildService:
             msg = "Authorized editing requires a permission service."
             raise InvalidStateError(msg)
         is_moderator = (await self._permissions.check(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)).allowed
+        may_reclassify = (
+            "category" in fields
+            and (await self._permissions.check(self._actor, BUILD_SUBMISSION_RECLASSIFY, uow=uow)).allowed
+        )
         return decide_build_edit(
             fields,
             status=build.submission_status,
             is_maintainer=build.is_maintainer(self._actor.linked_account_id),
             is_moderator=is_moderator,
+            may_reclassify=may_reclassify,
         )
 
     async def authorize_edit(self, build: Build, *, uow: BuildUnitOfWork | None = None) -> None:
@@ -249,17 +265,27 @@ class BuildService:
             raise AuthorizationError
 
     async def prepare_edit(self, build: Build, state: BuildState, *, suggestion: bool = False) -> Build:
-        """Write `state` onto `build` without saving.
+        """Return `build` with `state` applied, without saving.
 
-        The writer checks changed fields against the locked build.
+        The writer checks changed fields against the locked build. The result is `build` itself
+        unless the state is for another category.
         """
         if (
             not (suggestion and build.submission_status is BuildStatus.APPROVED)
             and await self.edit_decision(build, set()) is BuildEditDecision.DENY
         ):
             raise AuthorizationError
-        await self._apply_state(build, state)
-        return build
+        return await self._apply_state(build, state)
+
+    @staticmethod
+    async def write_edit(uow: BuildUnitOfWork, build: Build) -> None:
+        """Save a prepared edit in the caller's history scope, first moving the build to its new category."""
+        current = await uow.builds.get_for_update(build.id)
+        if current is None:
+            raise BuildNotFoundError(build.id)
+        if current.category is not build.category:
+            build.revision = await uow.builds.change_category(current, build)
+        await uow.builds.save(build)
 
     async def apply_reviewed_edit(self, target: BuildEditVoteTarget, *, author_account_id: int, vote_id: int) -> bool:
         """Apply the exact reviewed change once, if its base revision still exists."""
@@ -300,7 +326,7 @@ class BuildService:
             patch = dict(target.patch)
             document = patch.pop("draft_files", None)
             files = DRAFT_FILE_EDIT.validate_python(document) if document is not None else None
-            await self._apply_state(build, before.edited(patch))
+            build = await self._apply_state(build, before.edited(patch))
         except ValidationError:
             return False
         changes = before.changes_to(BuildState.of(build))
@@ -316,7 +342,7 @@ class BuildService:
             correlation_kind="vote_session",
             correlation_id=str(vote_id),
         ):
-            await uow.builds.save(build)
+            await self.write_edit(uow, build)
             if files is not None:
                 await uow.builds.apply_files(build, files, author_account_id)
         return True
@@ -436,13 +462,17 @@ class BuildService:
             raise BuildNotFoundError(build_id)
         return build
 
-    async def stage(self, build: Build, state: BuildState) -> None:
+    async def stage(self, build: Build, state: BuildState) -> Build:
         """Apply a state to `build` as an edit does, resolving its tags, without checking or saving it.
+
+        Return `build`, or a copy in the state's category when that differs.
 
         Previews stage an edit on a build they never save.
         """
         showcase_tags = BuildState.of(build).showcase_tags
         declared = build.compatibility
+        if (category := state.spec.category) is not None and category is not build.category:
+            build = build.recategorized(category)
         build.apply_spec(state.spec)
         if (compatibility := build.compatibility) is not None and compatibility != declared:
             # Decide now what the claims reached, since a proposal may be approved after a new release.
@@ -458,20 +488,27 @@ class BuildService:
         if state.showcase_tags != showcase_tags:
             await replace_showcase_tags(build, state.showcase_tags, self._tags)
         await self._prepare_for_persistence(build)
+        return build
 
-    async def _apply_state(self, build: Build, state: BuildState) -> None:
+    async def _apply_state(self, build: Build, state: BuildState) -> Build:
         """Write a state, including the showcase tags the model cannot resolve itself, and prepare derived values."""
         before = BuildAnswers.of(build).answers
         if state.spec.predecessor_id is not None and not (state.spec.iteration_note or "").strip():
             raise BuildEditValidationError((SimpleIssue(field="iteration_note", code=FieldErrorCode.REQUIRED),))
         if state.spec.predecessor_id not in {None, build.predecessor_id}:
             await self._require_earlier_version(build, state.spec.predecessor_id)
-        await self.stage(build, state)
-        problems = _edit_manifest().transition_issues(
-            build.category.value.lower(), before, BuildAnswers.of(build).answers, origin=SubmissionOrigin.DISCORD
+        category = build.category
+        build = await self.stage(build, state)
+        problems = (
+            _edit_manifest().transition_issues(
+                category.value.lower(), before, BuildAnswers.of(build).answers, origin=SubmissionOrigin.DISCORD
+            )
+            if build.category is category
+            else category_issues(build)
         )
         if problems:
             raise BuildEditValidationError(problems)
+        return build
 
     async def _require_earlier_version(self, build: Build, predecessor_id: int | None) -> None:
         """Require a published build that is not `build` or one of its own later versions."""

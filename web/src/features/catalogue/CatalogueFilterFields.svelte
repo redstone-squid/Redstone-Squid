@@ -178,12 +178,13 @@
     ["exact", m.recordsFilterMatchExact],
   ] as const satisfies [SetMatchMode, () => string][];
   // Saved like the theme, so the next listing starts the same way.
-  const remember = (open: boolean) =>
-    void fetch(appearanceRoute.href(), {
+  const remember = (open: boolean) => {
+    fetch(appearanceRoute.href(), {
       method: "POST",
       body: new URLSearchParams({ filters: open ? "open" : "folded" }),
       redirect: "manual",
-    });
+    }).catch(() => undefined);
+  };
 </script>
 
 {#snippet panel(fields: Parameters<typeof form>[0], title: string, children: Snippet)}

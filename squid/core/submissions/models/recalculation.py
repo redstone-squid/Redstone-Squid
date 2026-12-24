@@ -51,5 +51,6 @@ class SubmissionRecalculationProposal(Base, kw_only=True):
     approved_by_account_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("accounts.id", ondelete="RESTRICT"), default=None
     )
+    applied_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
     applied_revision: Mapped[int | None] = mapped_column(Integer, default=None)
     created_at: Mapped[Instant] = mapped_column(InstantUTC(), default_factory=Instant.now, server_default=func.now())

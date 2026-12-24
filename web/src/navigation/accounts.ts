@@ -1,6 +1,13 @@
 import { integer, oneOf, text } from "./query";
 import { defineDynamicRoute, defineRoute } from "./route";
 
+export const requestsRoute = defineRoute("/me/requests", {
+  tab: oneOf(["submissions", "claims"]),
+  view: oneOf(["active"]),
+  claim: integer,
+  page: integer,
+});
+
 const creatorListing = { view: oneOf(["table"]), page: integer };
 
 export const creatorRoute = defineDynamicRoute("/creators/:id", {

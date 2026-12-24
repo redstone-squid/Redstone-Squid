@@ -35,6 +35,7 @@
   let {
     label,
     detail,
+    requiredLabel,
     hint,
     help,
     error,
@@ -83,6 +84,7 @@
   aside={counter && maxlength != null ? count : undefined}
   {label}
   {detail}
+  {requiredLabel}
   {hint}
   {help}
   {error}

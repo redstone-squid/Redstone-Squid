@@ -4,6 +4,7 @@ import hashlib
 import json
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Sequence
+from dataclasses import dataclass
 from itertools import batched
 
 from sqlalchemy import (
@@ -48,6 +49,103 @@ from squid.core.records.timeline_models import (
 type _Releases = tuple[Range[int], ...] | None
 """Stored release runs, or None for all-time."""
 
+type _Result = tuple[int, _Releases]
+"""An outcome ID and the releases it covers."""
+
+type _TitlePeriods = list[tuple[ReleasePeriod, bytes]]
+"""A title's periods, each with the digest of its outcome."""
+
+
+@dataclass(frozen=True, slots=True)
+class _CurrentResults:
+    """The current results of each rewritten title, before and after."""
+
+    before: dict[int, set[_Result]]
+    after: dict[int, set[_Result]]
+
+    def changed(self) -> set[int]:
+        """Titles whose results differ, including those that gain their first or lose their last."""
+        return {id_ for id_ in self.before.keys() | self.after.keys() if self.before.get(id_) != self.after.get(id_)}
+
+
+class _SharedOutcomes:
+    """Outcomes stored once each and shared by titles of every kind.
+
+    Hold `lock` from before the first use of an outcome is removed until the transaction
+    ends, so another publisher cannot adopt an outcome while its last use is removed.
+    """
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+        self._computed: dict[bytes, RecordOutcome] = {}
+        self._ids: dict[bytes, int] = {}
+
+    def add(self, outcome: RecordOutcome) -> bytes:
+        """Remember a computed outcome for `intern`, returning its digest."""
+        digest = _digest(outcome.payload())
+        self._computed.setdefault(digest, outcome)
+        return digest
+
+    async def lock(self) -> None:
+        await self._session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended("record-timeline-outcomes", 0)))
+        )
+
+    async def intern(self, digests: Collection[bytes]) -> dict[bytes, int]:
+        """Return the IDs of added outcomes, storing those that are new with their holders and ties."""
+        for chunk in batched(digests, 1000, strict=False):
+            record_rebuild_checkpoint("publishing release outcomes")
+            rows = await self._session.execute(
+                select(TimelineOutcome.digest, TimelineOutcome.id).where(TimelineOutcome.digest.in_(chunk))
+            )
+            self._ids.update((digest, id_) for digest, id_ in rows)
+            missing = [
+                {"digest": digest, "payload": self._computed[digest].payload()}
+                for digest in chunk
+                if digest not in self._ids
+            ]
+            if not missing:
+                continue
+            rows = (
+                await self._session.execute(
+                    insert(TimelineOutcome).returning(TimelineOutcome.digest, TimelineOutcome.id), missing
+                )
+            ).all()
+            self._ids.update((digest, id_) for digest, id_ in rows)
+            builds = [
+                {"outcome_id": id_, "build_id": build_id, "tied": tied}
+                for digest, id_ in rows
+                for build_id, tied in {
+                    **dict.fromkeys(self._computed[digest].ties, True),
+                    **dict.fromkeys(self._computed[digest].holder_build_ids, False),
+                }.items()
+            ]
+            if builds:
+                await self._session.execute(insert(TimelineOutcomeBuild), builds)
+        return self._ids
+
+    async def load(self, ids: Collection[int]) -> dict[int, RecordOutcome]:
+        """Return the outcomes with these IDs, reading only those `intern` did not store or find."""
+        known = {id_: self._computed[digest] for digest, id_ in self._ids.items()}
+        for chunk in batched(set(ids) - known.keys(), 1000, strict=False):
+            rows = await self._session.execute(
+                select(TimelineOutcome.id, TimelineOutcome.payload).where(TimelineOutcome.id.in_(chunk))
+            )
+            known.update((id_, RecordOutcome.from_payload(payload)) for id_, payload in rows)
+        return known
+
+    async def delete_unused(self, candidates: Collection[int]) -> None:
+        """Delete the candidates that no title or archived result refers to any more."""
+        for chunk in batched(set(candidates) - set(self._ids.values()), 1000, strict=False):
+            await self._session.execute(
+                delete(TimelineOutcome).where(
+                    TimelineOutcome.id.in_(chunk),
+                    ~exists().where(TimelineCurrent.outcome_id == TimelineOutcome.id),
+                    ~exists().where(TimelinePeriod.outcome_id == TimelineOutcome.id),
+                    ~exists().where(TimelinePublishedOutcome.outcome_id == TimelineOutcome.id),
+                )
+            )
+
 
 async def replace_release_timelines(
     session: AsyncSession,
@@ -85,43 +183,18 @@ async def replace_release_timelines(
         await session.execute(update(TimelineTitle).where(*replaced).values(input_generation=run.input_generation))
     titles = await session.scalars(select(TimelineTitle).where(*replaced))
     existing = {(title.category_id, title.base_title): title for title in titles}
-    grouped: dict[tuple[int, str], list[tuple[ReleasePeriod, bytes]]] = defaultdict(list)
-    payloads: dict[bytes, dict[str, object]] = {}
-    outcomes: dict[bytes, RecordOutcome] = {}
+    outcomes = _SharedOutcomes(session)
+    grouped: dict[tuple[int, str], _TitlePeriods] = defaultdict(list)
     for period in periods:
-        if period.category in skip:
-            continue
-        payload = period.outcome.payload()
-        digest = hashlib.sha256(
-            json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
-        ).digest()
-        payloads.setdefault(digest, payload)
-        outcomes.setdefault(digest, period.outcome)
-        grouped[ids[period.category], period.criterion.value].append((period, digest))
+        if period.category not in skip:
+            grouped[ids[period.category], period.criterion.value].append((period, outcomes.add(period.outcome)))
 
-    changed: list[tuple[TimelineTitle, list[tuple[ReleasePeriod, bytes]]]] = []
+    changed: list[tuple[TimelineTitle, _TitlePeriods]] = []
     replaced_ids: list[int] = []
     unheld: list[int] = []
     for key, entries in grouped.items():
         record_rebuild_checkpoint("preparing release timelines")
-        # Include the boundaries and the outcome. Sort the hashes so calculator
-        # iteration order never forces a rewrite of an otherwise identical title.
-        rows = [
-            hashlib.sha256(
-                json.dumps(
-                    [
-                        period.current,
-                        period.held_from.isoformat() if period.held_from else None,
-                        period.held_until.isoformat() if period.held_until else None,
-                        period.releases,
-                        digest.hex(),
-                    ],
-                    separators=(",", ":"),
-                ).encode()
-            ).digest()
-            for period, digest in entries
-        ]
-        fingerprint = hashlib.sha256(b"".join(sorted(rows))).digest()
+        fingerprint = _fingerprint(entries)
         title = existing.pop(key, None)
         if title is None:
             category_id, criterion = key
@@ -159,11 +232,9 @@ async def replace_release_timelines(
             TimelinePublication.title_id == any_(literal(unheld, type_=ARRAY(BigInteger)))
         )
         revived.update(await session.scalars(published.distinct()))
-    # Outcomes are shared across kinds. Serialize interning and garbage collection
-    # so another publisher cannot adopt an outcome while we remove its last use.
-    await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended("record-timeline-outcomes", 0))))
-    orphan_candidates: set[int] = set()
-    previous: dict[int, set[tuple[int, _Releases]]] = defaultdict(set)
+    await outcomes.lock()
+    released: set[int] = set()
+    before: dict[int, set[_Result]] = defaultdict(set)
     for chunk in batched((*replaced_ids, *(title.id for title in retired)), 1000, strict=False):
         for model in (TimelinePeriod, TimelineCurrent):
             removed = await session.execute(
@@ -172,41 +243,71 @@ async def replace_release_timelines(
                 .returning(model.title_id, model.outcome_id, model.releases)
             )
             for title_id, outcome_id, releases in removed:
-                orphan_candidates.add(outcome_id)
+                released.add(outcome_id)
                 if model is TimelineCurrent:
-                    previous[title_id].add((outcome_id, tuple(releases) if releases is not None else None))
+                    before[title_id].add((outcome_id, tuple(releases) if releases is not None else None))
 
-    wanted = {digest for _, entries in changed for _, digest in entries}
-    outcome_ids: dict[bytes, int] = {}
-    for chunk in batched(wanted, 1000, strict=False):
-        record_rebuild_checkpoint("publishing release outcomes")
-        rows = await session.execute(
-            select(TimelineOutcome.digest, TimelineOutcome.id).where(TimelineOutcome.digest.in_(chunk))
-        )
-        outcome_ids.update((digest, id_) for digest, id_ in rows)
-        missing = [{"digest": digest, "payload": payloads[digest]} for digest in chunk if digest not in outcome_ids]
-        if missing:
-            rows = (
-                await session.execute(
-                    insert(TimelineOutcome).returning(TimelineOutcome.digest, TimelineOutcome.id), missing
-                )
-            ).all()
-            outcome_ids.update((digest, id_) for digest, id_ in rows)
-            builds = [
-                {"outcome_id": id_, "build_id": build_id, "tied": tied}
-                for digest, id_ in rows
-                for build_id, tied in {
-                    **dict.fromkeys(outcomes[digest].ties, True),
-                    **dict.fromkeys(outcomes[digest].holder_build_ids, False),
-                }.items()
+    outcome_ids = await outcomes.intern({digest for _, entries in changed for _, digest in entries})
+    results = _CurrentResults(before, await _write_periods(session, changed, outcome_ids))
+    known = await outcomes.load({id_ for rows in before.values() for id_, _ in rows})
+    changes = await _result_changes(
+        session,
+        {title.id: RecordCriterion(title.base_title) for title in (*(title for title, _ in changed), *retired)},
+        results,
+        known,
+        revived=revived,
+        frontier_baselined=frontier_baselined,
+        restoring_all_time=set(replaced_ids) if restore_all_time else set(),
+    )
+    # Every build that held or holds a changed result may gain or lose a broader record.
+    # A full batch rechecks every holder, which also fills a new or repaired table.
+    holders = {
+        build_id
+        for title_id in results.changed()
+        for outcome_id, _ in (*results.before.get(title_id, ()), *results.after.get(title_id, ()))
+        for build_id in known[outcome_id].holder_build_ids
+    }
+    await _refresh_headlines(
+        session, holders | await _current_holders(session, kind) if categories is None else holders
+    )
+    # Archive after comparing, so a revived frontier title finds its last awarded performances.
+    if run is not None:
+        await _archive_results(session, run, results, changes)
+    await outcomes.delete_unused(released)
+    return changes
+
+
+def _digest(value: object) -> bytes:
+    """Hash a JSON value independently of its key order. Digests are stored, so the encoding is fixed."""
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).digest()
+
+
+def _fingerprint(entries: _TitlePeriods) -> bytes:
+    """Hash a title's periods by their boundaries, releases and outcomes, to skip titles that are unchanged."""
+    rows = [
+        _digest(
+            [
+                period.current,
+                period.held_from.isoformat() if period.held_from else None,
+                period.held_until.isoformat() if period.held_until else None,
+                period.releases,
+                outcome.hex(),
             ]
-            if builds:
-                await session.execute(insert(TimelineOutcomeBuild), builds)
+        )
+        for period, outcome in entries
+    ]
+    # Sort the hashes so calculator iteration order never forces a rewrite of an otherwise identical title.
+    return hashlib.sha256(b"".join(sorted(rows))).digest()
 
+
+async def _write_periods(
+    session: AsyncSession, titles: Sequence[tuple[TimelineTitle, _TitlePeriods]], outcome_ids: dict[bytes, int]
+) -> dict[int, set[_Result]]:
+    """Store the periods of flushed titles and return each title's current results."""
     current: list[dict[str, object]] = []
     history: list[dict[str, object]] = []
-    current_by_title: dict[int, set[tuple[int, _Releases]]] = defaultdict(set)
-    for title, entries in changed:
+    results: dict[int, set[_Result]] = defaultdict(set)
+    for title, entries in titles:
         for period, digest in entries:
             ranges = (
                 tuple(Range(start, stop) for start, stop in period.releases) if period.releases is not None else None
@@ -219,7 +320,7 @@ async def replace_release_timelines(
             }
             if period.current:
                 current.append({**values, "category_id": title.category_id, "criterion": title.base_title})
-                current_by_title[title.id].add((outcome_id, ranges))
+                results[title.id].add((outcome_id, ranges))
             else:
                 history.append({**values, "held_during": Range(period.held_from, period.held_until)})
     record_rebuild_checkpoint("writing release timeline periods")
@@ -227,43 +328,7 @@ async def replace_release_timelines(
         await session.execute(insert(TimelineCurrent), current)
     if history:
         await session.execute(insert(TimelinePeriod), history)
-    known = {outcome_ids[digest]: outcome for digest, outcome in outcomes.items() if digest in outcome_ids}
-    changes = await _result_changes(
-        session,
-        {title.id: RecordCriterion(title.base_title) for title in (*(title for title, _ in changed), *retired)},
-        previous,
-        current_by_title,
-        known,
-        revived=revived,
-        frontier_baselined=frontier_baselined,
-        restoring_all_time=set(replaced_ids) if restore_all_time else set(),
-    )
-    # Every build that held or holds a changed result may gain or lose a broader record.
-    # A full batch rechecks every holder, which also fills a new or repaired table.
-    holders = {
-        build_id
-        for title_id in previous.keys() | current_by_title.keys()
-        if previous.get(title_id) != current_by_title.get(title_id)
-        for outcome_id, _ in (*previous.get(title_id, ()), *current_by_title.get(title_id, ()))
-        for build_id in known[outcome_id].holder_build_ids
-    }
-    await _refresh_headlines(
-        session, holders | await _current_holders(session, kind) if categories is None else holders
-    )
-    # Archive after comparing, so a revived frontier title finds its last awarded performances.
-    if run is not None:
-        await _archive_results(session, run, previous, current_by_title, changes)
-
-    for chunk in batched(orphan_candidates - set(outcome_ids.values()), 1000, strict=False):
-        await session.execute(
-            delete(TimelineOutcome).where(
-                TimelineOutcome.id.in_(chunk),
-                ~exists().where(TimelineCurrent.outcome_id == TimelineOutcome.id),
-                ~exists().where(TimelinePeriod.outcome_id == TimelineOutcome.id),
-                ~exists().where(TimelinePublishedOutcome.outcome_id == TimelineOutcome.id),
-            )
-        )
-    return changes
+    return results
 
 
 async def _current_holders(session: AsyncSession, kind: BuildKind) -> set[int]:
@@ -312,15 +377,11 @@ async def _refresh_headlines(session: AsyncSession, build_ids: Collection[int]) 
 async def _archive_results(
     session: AsyncSession,
     run: ComputationRun,
-    previous: dict[int, set[tuple[int, _Releases]]],
-    current: dict[int, set[tuple[int, _Releases]]],
+    results: _CurrentResults,
     changes: Sequence[RecordChange],
 ) -> None:
     gains = {change.record_id for change in changes if set(change.holder_ids) - set(change.previous_holder_ids)}
-    changed = sorted(
-        title_id for title_id in previous.keys() | current.keys() if previous.get(title_id) != current.get(title_id)
-    )
-    for chunk in batched(changed, 1000, strict=False):
+    for chunk in batched(sorted(results.changed()), 1000, strict=False):
         record_rebuild_checkpoint("archiving release results")
         versions = await session.execute(
             insert(TimelinePublication).returning(TimelinePublication.id, TimelinePublication.title_id),
@@ -341,7 +402,7 @@ async def _archive_results(
                 "releases": MultiRange(ranges) if ranges is not None else None,
             }
             for publication_id, title_id in versions
-            for outcome_id, ranges in current.get(title_id, ())
+            for outcome_id, ranges in results.after.get(title_id, ())
         ]
         if states:
             await session.execute(insert(TimelinePublishedOutcome), states)
@@ -350,8 +411,7 @@ async def _archive_results(
 async def _result_changes(
     session: AsyncSession,
     titles: dict[int, RecordCriterion],
-    previous: dict[int, set[tuple[int, _Releases]]],
-    current: dict[int, set[tuple[int, _Releases]]],
+    results: _CurrentResults,
     known: dict[int, RecordOutcome],
     *,
     revived: set[int],
@@ -364,19 +424,13 @@ async def _result_changes(
     A release a title newly covers is compared with the nearest release it covered
     before, so a new Minecraft release whose holders match the last one changes nothing.
     """
-    missing = {id_ for rows in previous.values() for id_, _ in rows} - known.keys()
-    for chunk in batched(missing, 1000, strict=False):
-        rows = await session.execute(
-            select(TimelineOutcome.id, TimelineOutcome.payload).where(TimelineOutcome.id.in_(chunk))
-        )
-        known.update((id_, RecordOutcome.from_payload(payload)) for id_, payload in rows)
     entrants = await _last_frontier_entrants(
         session, [id_ for id_ in revived if titles.get(id_) is RecordCriterion.FRONTIER]
     )
     changes: list[RecordChange] = []
     for title_id, criterion in sorted(titles.items()):
-        before = _by_scope(previous.get(title_id, ()), known)
-        after = _by_scope(current.get(title_id, ()), known)
+        before = _by_scope(results.before.get(title_id, ()), known)
+        after = _by_scope(results.after.get(title_id, ()), known)
         covered = sorted(scope for scope in before if scope is not None)
         grouped: dict[tuple[RecordChangeKind, tuple[int, ...], tuple[int, ...], tuple[FrontierGain, ...]], list[int]]
         grouped = defaultdict(list)
@@ -406,9 +460,7 @@ async def _result_changes(
     return tuple(changes)
 
 
-def _by_scope(
-    rows: Iterable[tuple[int, _Releases]], outcomes: dict[int, RecordOutcome]
-) -> dict[int | None, RecordOutcome]:
+def _by_scope(rows: Iterable[_Result], outcomes: dict[int, RecordOutcome]) -> dict[int | None, RecordOutcome]:
     scopes: dict[int | None, RecordOutcome] = {}
     for outcome_id, releases in rows:
         if releases is None:

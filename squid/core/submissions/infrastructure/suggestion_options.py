@@ -84,6 +84,8 @@ class SuggestionFormOptionCatalog(FormOptionCatalog):
                 item.edition,
                 description=item.description if item.kind == "showcase" else None,
                 build_count=item.build_count,
+                restriction_type=item.restriction_type,
+                applies_to=item.applies_to,
             )
             for rank, item in enumerate(result.items)
         )

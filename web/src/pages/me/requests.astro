@@ -1,0 +1,75 @@
+---
+import { requestsRoute } from "@/navigation/accounts";
+import { accountCreditClaims, submissionsList } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import SubmissionList from "@/features/submissions/SubmissionList.svelte";
+import ClaimRequests from "@/features/account/ClaimRequests.svelte";
+import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import { pageLinks, readPageAddress } from "@/server/pagination";
+import { requireSession } from "@/server/session";
+import Layout from "@/ui/layout/Layout.svelte";
+import EmptyState from "@/ui/feedback/EmptyState.svelte";
+import Pagination from "@/ui/navigation/Pagination.svelte";
+import Tabs from "@/ui/navigation/Tabs.svelte";
+import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+const client = Astro.locals.api;
+const headers = { Cookie: requireSession(Astro) };
+const { tab = "submissions", view, claim } = requestsRoute.read(Astro.url);
+const history = view !== "active";
+const address = readPageAddress(Astro.url.searchParams);
+const query = { ...address, history };
+const page =
+  tab === "claims"
+    ? {
+        tab,
+        ...(await load(
+          accountCreditClaims({ client, headers, query: { ...query, claim_id: claim } }),
+        )),
+      }
+    : { tab, ...(await load(submissionsList({ client, headers, query }))) };
+const title = m.requestsTitle();
+const href = (active: boolean) =>
+  requestsRoute.href({ query: { tab, view: active ? "active" : undefined } });
+---
+
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack" gap="lg">
+    <PageHeader {title} />
+    <Tabs
+      label={title}
+      items={[
+        {
+          label: m.requestsSubmissions(),
+          href: requestsRoute.href({ query: { view } }),
+          current: tab === "submissions",
+        },
+        {
+          label: m.reviewTabClaims(),
+          href: requestsRoute.href({ query: { tab: "claims", view } }),
+          current: tab === "claims",
+        },
+      ]}
+    />
+    <SegmentedControl
+      label={m.reviewFilter()}
+      items={[
+        { label: m.requestsCompleted(), href: href(false), current: history && !claim },
+        { label: m.requestsActive(), href: href(true), current: !history },
+      ]}
+    />
+    {page.items.length === 0 ? (
+      <EmptyState title={history ? m.requestsEmpty() : m.reviewEmpty()} />
+    ) : page.tab === "claims" ? (
+      <ClaimRequests claims={page.items} />
+    ) : (
+      <SubmissionList submissions={page.items} label={m.requestsSubmissions()} showStatus />
+    )}
+    <Pagination
+      {...pageLinks(Astro.url, address, page)}
+      labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
+    />
+  </Layout>
+</CatalogueLayout>

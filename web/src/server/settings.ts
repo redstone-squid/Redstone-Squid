@@ -5,6 +5,7 @@ import { settingRoute } from "@/navigation/accounts";
 import { signInRoute } from "@/navigation/site";
 import * as m from "@/locales/messages.gen";
 import { load } from "./api";
+import { PostedForm } from "./posted-form";
 import { writeHeaders } from "./session";
 
 type Context = Pick<
@@ -23,33 +24,12 @@ export async function loadIntegration<T>(call: Promise<ApiResult<T>>): Promise<T
 }
 
 /** One submitted settings form: its fields, and the headers its API write needs. */
-export class SettingsForm {
+export class SettingsForm extends PostedForm {
   constructor(
-    readonly data: FormData,
+    data: FormData,
     readonly headers: Record<string, string>,
-  ) {}
-
-  /** The trimmed value, or "" when the field is missing. */
-  text(name: string): string {
-    const value = this.data.get(name);
-    return typeof value === "string" ? value.trim() : "";
-  }
-
-  /** The trimmed value, or null when it is blank, which the API reads as "clear". */
-  optional(name: string): string | null {
-    const value = this.text(name);
-    return value === "" ? null : value;
-  }
-
-  checked(name: string): boolean {
-    return this.data.get(name) === "on";
-  }
-
-  /** A positive integer field. Anything else is a malformed form, answered with a 400. */
-  id(name: string): number {
-    const value = Number(this.text(name));
-    if (!Number.isSafeInteger(value) || value <= 0) throw new ApiError(400);
-    return value;
+  ) {
+    super(data);
   }
 
   /**
@@ -66,13 +46,6 @@ export class SettingsForm {
       code: "VALIDATION_ERROR",
       context: { fields: [{ field: "confirm_text", code: "invalid_value" }] },
     });
-  }
-
-  /** A required text field. A missing one is a malformed form, answered with a 400. */
-  required(name: string): string {
-    const value = this.text(name);
-    if (value === "") throw new ApiError(400);
-    return value;
   }
 }
 

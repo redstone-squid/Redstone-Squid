@@ -4,6 +4,7 @@ import type { LucideIcon } from "@lucide/svelte";
 export type FieldMessages = {
   label: string;
   detail?: string;
+  requiredLabel?: string;
   hint?: string | null;
   error?: string | null;
   /**
@@ -48,9 +49,9 @@ export function fieldAttributes(
 }
 
 export type SelectOption = { value: string; label: string; disabled?: boolean };
-export type ComboboxOption = SelectOption & { description?: string };
+export type ComboboxOption = SelectOption & { description?: string; group?: string };
 /** `group` lists the option under that heading in a `ChoiceGroup`. */
-export type ChoiceOption = ComboboxOption & { icon?: LucideIcon; group?: string };
+export type ChoiceOption = ComboboxOption & { icon?: LucideIcon; help?: FieldHelp };
 
 type Suggestion = { value: string; label: string; description?: string | null };
 export type Suggestions = {

@@ -2,7 +2,6 @@
   import type { FormFieldResponse } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
-  import Text from "@/ui/content/Text.svelte";
   import Diff from "@/ui/data/Diff.svelte";
   import TextareaField from "@/ui/forms/TextareaField.svelte";
   import Section from "@/ui/patterns/Section.svelte";
@@ -12,6 +11,7 @@
 
   type Props = {
     name: string;
+    category?: { before: string; after: string };
     answers: ReturnType<DraftForm["changes"]>;
     removed: { name: string }[];
     additions?: AttachmentSelection;
@@ -23,6 +23,7 @@
   };
   let {
     name,
+    category,
     answers,
     removed,
     additions,
@@ -42,6 +43,7 @@
         });
   const changes = $derived.by(() => {
     const rows = [...answers];
+    if (category) rows.unshift({ label: m.draftCategory(), ...category, kind: "changed" });
     for (const [label, deleted, added] of [
       [m.draftMedia(), removed, additions?.media ?? []],
       [
@@ -73,31 +75,31 @@
   });
 </script>
 
-<Section title={m.draftChangesTitle()} surface>
-  {#if changes.length > 0}
-    <Diff
-      rows={changes}
-      caption={m.draftChangesCaption({ build: name })}
-      labels={{
-        field: m.submissionDiffField(),
-        before: m.draftDiffBefore(),
-        after: m.draftDiffAfter(),
-        empty: m.submissionDiffEmpty(),
-        added: m.submissionDiffAdded(),
-        removed: m.submissionDiffRemoved(),
-        changed: m.submissionDiffChanged(),
-        unchanged: m.submissionDiffUnchanged(),
-      }}
-    />
-  {:else}
-    <Text tone="muted">{m.draftNoChanges()}</Text>
-  {/if}
-  {#if canComment}
-    <TextareaField
-      label={m.draftEditComment()}
-      bind:value={comment}
-      maxlength={1000}
-      disabled={readonly}
-    />
-  {/if}
-</Section>
+{#if changes.length > 0 || comment.trim() !== ""}
+  <Section title={m.draftChangesTitle()} surface>
+    {#if changes.length > 0}
+      <Diff
+        rows={changes}
+        caption={m.draftChangesCaption({ build: name })}
+        labels={{
+          field: m.submissionDiffField(),
+          before: m.draftDiffBefore(),
+          after: m.draftDiffAfter(),
+          empty: m.submissionDiffEmpty(),
+          added: m.submissionDiffAdded(),
+          removed: m.submissionDiffRemoved(),
+          changed: m.submissionDiffChanged(),
+          unchanged: m.submissionDiffUnchanged(),
+        }}
+      />
+    {/if}
+    {#if canComment}
+      <TextareaField
+        label={m.draftEditComment()}
+        bind:value={comment}
+        maxlength={1000}
+        disabled={readonly}
+      />
+    {/if}
+  </Section>
+{/if}

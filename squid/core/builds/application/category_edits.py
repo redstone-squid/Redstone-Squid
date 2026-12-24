@@ -1,20 +1,18 @@
 """Revision-checked moderation changes to a build's category."""
 
 from dataclasses import dataclass, replace
-from functools import cache
-from typing import Protocol, Self, override
+from typing import Protocol, Self
 
 from pydantic import BaseModel, ConfigDict, model_validator
 from pydantic_core import PydanticCustomError
 
-from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_schema import DoorChanges, ExtenderChanges
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.edits import build_target
-from squid.core.builds.application.ports import BuildRepository, BuildUnitOfWork
+from squid.core.builds.application.ports import BuildUnitOfWork
+from squid.core.builds.application.services import category_issues
 from squid.core.builds.domain import BuildCategory
 from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundError
-from squid.core.builds.form import SubmissionOrigin, build_edit_manifest
 from squid.core.builds.models import Build
 from squid.core.edits.application import EditUnitOfWork
 from squid.core.edits.domain import EditCommand, EditValues, PreparedEdit, Revision, require_revision
@@ -24,7 +22,6 @@ from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECLASSIFY
 
 _INVALID_VALUE = "value_error"
 BUILD_CATEGORY_EDIT = "build.category"
-_edit_manifest = cache(build_edit_manifest)
 
 
 class BuildCategoryChange(BaseModel):
@@ -58,25 +55,13 @@ class BuildCategoryChange(BaseModel):
             )
         target = Build.from_spec(spec)
         target.id = current.id
-        manifest = _edit_manifest()
-        category = self.category.value.lower()
-        fields = {field.id for field in manifest.fields_for(category)}
-        # A reclassification can preserve facts the destination editor does not expose.
-        answers = {key: value for key, value in BuildAnswers.of(target).answers.items() if key in fields}
-        problems = manifest.answer_issues(category, answers, origin=SubmissionOrigin.DISCORD)
-        if problems:
+        if problems := category_issues(target):
             raise BuildEditValidationError(problems)
         return target
 
 
-class BuildCategoryRepository(BuildRepository, Protocol):
-    async def change_category(self, current: Build, target: Build) -> int: ...
-
-
 class BuildCategoryUnitOfWork(BuildUnitOfWork, EditUnitOfWork, Protocol):
-    @property
-    @override
-    def builds(self) -> BuildCategoryRepository: ...
+    pass
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

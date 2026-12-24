@@ -78,7 +78,7 @@ class DraftNotShareableError(ConflictError):
 
 
 class DraftCategoryFixedError(ConflictError):
-    """The draft edits or builds on a published build, whose category it keeps."""
+    """The draft builds on a published build, whose category it keeps."""
 
     default_message = "A draft based on a published build keeps that build's category."
     default_title = "Category cannot change"

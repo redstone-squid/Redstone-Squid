@@ -8,7 +8,7 @@ from dataclasses import asdict, replace
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Select, and_, func, or_, select
+from sqlalchemy import Select, and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
@@ -106,6 +106,12 @@ class PostgresRecalculationProposals:
             if sort is RecalculationProposalSort.ID
             else KeysetOrder(sort, proposal.created_at, proposal.id, descending=False)
         )
+        if sort is RecalculationProposalSort.DECIDED:
+            key = case(
+                (proposal.applied_revision.is_(None), proposal.expires_at),
+                else_=func.coalesce(proposal.applied_at, proposal.created_at),
+            )
+            order = KeysetOrder(sort, key, proposal.id, descending=True)
         total = await session.scalar(_filtered(select(func.count()).select_from(proposal), filters, now))
         page = await order.page(
             session, _filtered(select(proposal), filters, now), selector, page_size=page_size, total=total or 0
@@ -145,6 +151,7 @@ class PostgresRecalculationProposals:
             raise NotFoundError
         model.approved_by_account_id = account_id
         model.applied_revision = revision
+        model.applied_at = Instant.now().round("microsecond", mode="floor")
         await session.flush()
         return _snapshot(model)
 
@@ -179,4 +186,5 @@ def _snapshot(model: SubmissionRecalculationProposal) -> RecalculationProposal:
         model.expires_at,
         model.approved_by_account_id,
         model.applied_revision,
+        model.applied_at,
     )

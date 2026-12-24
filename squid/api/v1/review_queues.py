@@ -4,7 +4,7 @@ import asyncio
 from typing import Literal, Self
 
 from litestar import Response, Router, get, post
-from litestar.params import FromPath, JSONBody
+from litestar.params import FromPath, FromQuery, JSONBody
 from pydantic import BaseModel, ConfigDict, Field
 from whenever import Instant
 
@@ -27,13 +27,14 @@ from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT, REPOR
 from squid.core.reports.application import ReportCase
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport
-from squid.core.review_queues import REVIEW_QUEUES, ReviewItem
+from squid.core.review_queues import REVIEW_QUEUES, ReviewItem, ReviewRecord
 from squid.core.versions.domain import Edition
 
 
 class QueueLinks(BaseModel):
     key: str
     pending_path: str | None
+    history_path: str | None
     submit_path: str | None
 
 
@@ -138,7 +139,14 @@ async def list_queues(caller: CurrentCaller, application: Application) -> list[Q
             queue.submit_path if queue.submit and await caller.allows(application.permissions, queue.submit) else None
         )
         if pending or submit:
-            result.append(QueueLinks(key=queue.key, pending_path=pending, submit_path=submit))
+            result.append(
+                QueueLinks(
+                    key=queue.key,
+                    pending_path=pending,
+                    history_path=queue.history_path if pending else None,
+                    submit_path=submit,
+                )
+            )
     return result
 
 
@@ -299,6 +307,39 @@ async def list_items(
     raise NotFoundError
 
 
+@get(
+    "/{queue_key:str}/history",
+    operation_id="review_queue_history",
+    security=[WEB, DEVICE],
+    opt=contract(cli=transport_only()),
+)
+async def list_history(
+    queue_key: FromPath[str],
+    caller: CurrentCaller,
+    application: Application,
+    offset: OffsetParam = None,
+    cursor: CursorParam = None,
+    page_size: PageSizeParam = 20,
+    waiting: FromQuery[bool] = False,
+    item: FromQuery[int | None] = None,
+) -> Page[ReviewRecord]:
+    """Page past decisions or case conversations, including those waiting on their author."""
+    caller.require_account_id()
+    for queue in REVIEW_QUEUES:
+        if queue.key == queue_key:
+            await caller.require(application.permissions, queue.read)
+            return Page.from_domain(
+                await application.review_history.page(
+                    queue,
+                    resolve_selector(offset=offset, cursor=cursor),
+                    page_size,
+                    waiting=waiting,
+                    item=item,
+                )
+            )
+    raise NotFoundError
+
+
 class IssueSource(BaseModel):
     link: str
     content: str | None
@@ -442,6 +483,7 @@ router = Router(
         issue_file,
         decide_issue,
         list_items,
+        list_history,
         list_queues,
         submit_report,
         submit_record_report,

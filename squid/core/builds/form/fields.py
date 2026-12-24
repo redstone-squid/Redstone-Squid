@@ -23,6 +23,7 @@ from squid.core.builds.domain.showcase import read_showcase_tags
 from squid.core.builds.domain.spec import MediaLink
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.i18n import tr
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.validation import (
     AboveMaximum,
     AboveMaximumParams,
@@ -157,6 +158,8 @@ class ChoiceOption:
     release: ReleaseOption | None = None
     description: str | None = None
     build_count: int | None = None
+    restriction_type: str | None = None
+    applies_to: tuple[str, ...] = ()
 
     @classmethod
     def for_release(cls, version: MinecraftVersion, rank: int) -> Self:
@@ -814,11 +817,18 @@ class FormManifest:
     def carried_answers(
         self, category: str, answers: Mapping[str, JSONValue], *, origin: SubmissionOrigin
     ) -> dict[str, JSONValue]:
-        """Keep the answers that `category` also asks for and accepts, as when a draft changes category."""
+        """Keep the answers that `category` also asks for and accepts, as when a draft changes category.
+
+        Official restrictions and patterns that do not apply to `category` are dropped from their lists.
+        """
         known = {item.id for item in self.fields_for(category)}
         kept = {field_id: value for field_id, value in answers.items() if field_id in known}
         refused = {issue.field for issue in self.answer_issues(category, kept, origin=origin, require_complete=False)}
-        return {field_id: value for field_id, value in kept.items() if field_id not in refused}
+        carried = {field_id: value for field_id, value in kept.items() if field_id not in refused}
+        for field_id in carried.keys() & {"restrictions", "patterns"}:
+            if isinstance(keys := carried[field_id], list):
+                carried[field_id] = [key for key in keys if isinstance(key, str) and _tag_applies(key, category)]
+        return carried
 
     def visible_answers(
         self,
@@ -850,6 +860,11 @@ def _sections_for(
         title = section.edit_title if purpose is FormPurpose.EDIT and section.edit_title is not None else section.title
         projected.append(replace(section, title=title, fields=fields))
     return tuple(projected)
+
+
+def _tag_applies(key: str, category: str) -> bool:
+    tag = OFFICIAL_TAGS.get(key)
+    return tag is None or category in (kind.lower() for kind in tag.applies_to)
 
 
 def _matches_kind(value: JSONValue, kind: ValueKind) -> bool:

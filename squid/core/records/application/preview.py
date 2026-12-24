@@ -399,7 +399,8 @@ class RecordPreviews:
         draft = await self.drafts.get_accessible(identifier)
         if draft.edit_source is None:
             return await self._submission(draft)
-        original = replace(draft.snapshot, answers=draft.edit_source.answers)
+        source = draft.edit_source
+        original = replace(draft.snapshot, answers=source.answers, category=source.category or draft.snapshot.category)
         return await self._edit(draft, replace(draft, snapshot=original))
 
     async def proposal(self, proposal: BuildProposal) -> RecordPreview:

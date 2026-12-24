@@ -78,6 +78,8 @@ class Suggestion:
 
     value_type: str | None = None
     build_count: int | None = None
+    restriction_type: str | None = None
+    applies_to: tuple[str, ...] = ()
     edition: Edition | None = None
 
 

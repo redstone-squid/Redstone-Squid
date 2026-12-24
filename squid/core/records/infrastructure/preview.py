@@ -1,6 +1,6 @@
 """Read revision-pinned candidate facts without saving or publishing a build."""
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
 from functools import partial
@@ -8,6 +8,7 @@ from typing import Any
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 from whenever import Instant
 
 from squid.core.builds.application.edit_answers import BuildAnswers
@@ -21,6 +22,7 @@ from squid.core.builds.form import ChoiceOption
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Build, Door, Entrance, Extender, Utility
 from squid.core.errors import JSONValue
+from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.preview import BuildProposal, CandidateCache, PreviewInputs, RecordPreview, TitleKey
 from squid.core.records.domain import BuildKind, RecordCriterion
@@ -38,6 +40,7 @@ from squid.core.records.timeline_models import RecordCategory, TimelineTitle
 from squid.core.submissions.application.build_target import preview_build
 from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.application.reviews import SubmissionDetail
+from squid.core.submissions.domain.finalization import SubmissionCategory
 from squid.core.tags.domain import TagModerationStatus
 from squid.core.tags.infrastructure.loading import definition_display_options
 from squid.core.tags.models import TagAssignment, TagDefinition
@@ -77,7 +80,12 @@ class PostgresPreviewReader:
         candidates = PostgresRecordCandidateRepository(self._active_session)
         await candidates.begin_computation()
         definitions = {
-            d.id: d for d in await session.scalars(select(TagDefinition).options(*definition_display_options()))
+            d.id: d
+            for d in await session.scalars(
+                select(TagDefinition).options(
+                    *definition_display_options(), selectinload(TagDefinition.applicabilities)
+                )
+            )
         }
         approved = {
             d.stable_key: d
@@ -116,13 +124,18 @@ class PostgresPreviewReader:
                     original = BuildAnswers(subject.edit_source.answers, UnresolvedTags.read(build.extra_info))
                     labels = tuple(ChoiceOption(d.stable_key, d.display_name) for d in approved.values())
                     options = {"approved_restrictions": labels, "approved_patterns": labels}
-                    changes = state.diff(original.edited(state, subject.snapshot.answers, options))
+                    category = SubmissionCategory(subject.snapshot.category).build_category
+                    changes = state.diff(
+                        original.edited(state.recategorized(category), subject.snapshot.answers, options)
+                    )
                 elif isinstance(subject, BuildProposal):
                     changes = {k: v for k, v in subject.changes.items() if k not in {"credits", "showcase_tags"}}
                 elif subject.submission.kind == "edit":
                     changes = {k: v for k, v in subject.facts.items() if k not in {"credits", "showcase_tags"}}
                 if changes:
                     edited = state.edited(changes)
+                    if (category := edited.spec.category) is not None and category is not build.category:
+                        build = build.recategorized(category)
                     build.apply_spec(edited.spec)
                     build.record_eligible = edited.record_eligible
         if not isinstance(build, Entrance | Extender | Utility):
@@ -159,53 +172,9 @@ class PostgresPreviewReader:
         if not build.record_eligible:
             return RecordPreview(revision, at, (), (), name)
         bedrock = frozenset(id for name, id in versions.items() if name.startswith("Bedrock "))
-        missing = []
-        if build.extra_info.get("unknown_patterns"):
-            missing.append("patterns")
-        if isinstance(build, Door):
-            for field, value in (
-                ("door_orientation", build.orientation),
-                ("opening_width", build.door_width),
-                ("opening_height", build.door_height),
-            ):
-                if value is None and (field == "door_orientation" or build.parameterization is None):
-                    missing.append(field)
-            candidate = (
-                None
-                if missing
-                else door_candidate(
-                    build,
-                    versions=compatible,
-                    bedrock=bedrock,
-                    expansion_tags=approved,
-                    size="variable" if build.parameterization else None,
-                )
-            )
-        elif isinstance(build, Extender):
-            if not build.orientation:
-                missing.append("movement_orientation")
-            if build.extension_length is None:
-                missing.append("extension_length")
-            candidate = (
-                None
-                if missing
-                else extender_candidate(build, versions=compatible, bedrock=bedrock, definitions=approved)
-            )
-        else:
-            if isinstance(build, Entrance):
-                if not build.door_width:
-                    missing.append("opening_width")
-                if not build.door_height:
-                    missing.append("opening_height")
-            candidate = (
-                None
-                if missing
-                else pattern_candidate(build, versions=compatible, bedrock=bedrock, definitions=approved)
-            )
-            if candidate is None and not missing:
-                missing.append("patterns")
-        if candidate is None:
-            return RecordPreview(revision, at, tuple(missing), (), name)
+        candidate = _candidate(build, versions=compatible, bedrock=bedrock, definitions=approved)
+        if isinstance(candidate, tuple):
+            return RecordPreview(revision, at, candidate, (), name)
         kind = candidate.kind
         generation = await self._publication.input_generation(kind)
         snapshot = RecordSnapshot(
@@ -285,6 +254,55 @@ class PostgresPreviewReader:
             for category, criterion, title_id in rows
             if (key := (category.identity, RecordCriterion(criterion))) in keys
         }
+
+
+def _candidate(
+    build: Entrance | Extender | Utility,
+    *,
+    versions: frozenset[int],
+    bedrock: frozenset[int],
+    definitions: Mapping[str, TagDefinition],
+) -> CandidateBuild | tuple[str, ...]:
+    """Return the build as a record candidate, or the form fields it needs before it can compete."""
+    missing: list[str] = []
+    if build.extra_info.get("unknown_patterns"):
+        missing.append("patterns")
+    candidate: CandidateBuild | None = None
+    if isinstance(build, Door):
+        if build.orientation is None:
+            missing.append("door_orientation")
+        # An expandable door's opening varies, so its parameters stand in for one size.
+        if build.parameterization is None:
+            if build.door_width is None:
+                missing.append("opening_width")
+            if build.door_height is None:
+                missing.append("opening_height")
+        if not missing:
+            candidate = door_candidate(
+                build,
+                versions=versions,
+                bedrock=bedrock,
+                expansion_tags=definitions,
+                size="variable" if build.parameterization else None,
+            )
+    elif isinstance(build, Extender):
+        if not build.orientation:
+            missing.append("movement_orientation")
+        if build.extension_length is None:
+            missing.append("extension_length")
+        if not missing:
+            candidate = extender_candidate(build, versions=versions, bedrock=bedrock, definitions=definitions)
+    else:
+        if isinstance(build, Entrance):
+            if not build.door_width:
+                missing.append("opening_width")
+            if not build.door_height:
+                missing.append("opening_height")
+        if not missing:
+            candidate = pattern_candidate(build, versions=versions, bedrock=bedrock, definitions=definitions)
+            if candidate is None:
+                missing.append("patterns")
+    return candidate if candidate is not None else tuple(missing)
 
 
 def _historical_build(history: dict[str, Any], definitions: dict[int, TagDefinition]) -> Build | None:

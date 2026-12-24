@@ -11,6 +11,8 @@ export type EditTarget = {
   name: string;
   href: string;
   mode: BuildEditMode;
+  /** The labels of the build's category and the draft's, when the draft moves the build. */
+  category?: { before: string; after: string };
   media?: BuildMedia[];
   schematics?: SchematicSharingSummary[];
   sharing?: FormFieldResponse[];

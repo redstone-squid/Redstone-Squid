@@ -460,7 +460,12 @@ class PostgresVoteRepository:
         self, filters: ReviewFilters, *, sort: ReviewSort, selector: PageSelector, page_size: int
     ) -> Page[VoteSessionSnapshot]:
         session = self._active_session()
-        order = KeysetOrder(sort, VoteSession.id, VoteSession.id, descending=sort is not ReviewSort.OLDEST)
+        key = (
+            func.coalesce(VoteSession.closed_at, VoteSession.created_at)
+            if sort is ReviewSort.DECIDED
+            else VoteSession.id
+        )
+        order = KeysetOrder(sort, key, VoteSession.id, descending=sort is not ReviewSort.OLDEST)
         total = await session.scalar(_reviews(select(func.count()).select_from(VoteSession), filters))
         page = await order.page(
             session,
@@ -725,6 +730,7 @@ class PostgresVoteRepository:
         if row is None or row.status is not VoteStatus.OPEN:
             return None
         row.status = VoteStatus.CLOSED
+        row.closed_at = Instant.now().round("microsecond", mode="floor")
         row.result = result
         row.decided_by_staff = decided_by_staff
         return StoredVoteMutation(
@@ -755,6 +761,7 @@ class PostgresVoteRepository:
         if result is None:
             return False
         row.status = VoteStatus.CLOSED
+        row.closed_at = Instant.now().round("microsecond", mode="floor")
         row.result = result
         return True
 
@@ -1015,6 +1022,7 @@ class PostgresVoteRepository:
                     votes=signed_votes[row.id],
                     messages=tuple(messages[row.id]),
                     created_at=row.created_at,
+                    closed_at=row.closed_at,
                     menu=VoteMenu(
                         tuple(
                             VoteOption(

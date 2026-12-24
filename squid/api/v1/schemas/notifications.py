@@ -274,6 +274,13 @@ class CreatorBuildNotification(BaseModel):
     account_ids: list[UUID]
 
 
+class ClaimResolvedNotification(BaseModel):
+    kind: Literal[NotificationKind.CLAIM_RESOLVED]
+    name: str
+    approved: int
+    total: int
+
+
 class DraftSharedNotification(BaseModel):
     """The caller was invited to edit a submission draft. draft_title is its build name, if set."""
 
@@ -316,6 +323,7 @@ type NotificationPayload = Annotated[
     BuildOutcomeNotification
     | SearchMatchNotification
     | CreatorBuildNotification
+    | ClaimResolvedNotification
     | DraftSharedNotification
     | StaffSubmissionNotification
     | RecordGainedNotification
@@ -355,6 +363,14 @@ class InboxNotificationDetail(BaseModel):
                 assert build is not None
                 payload = CreatorBuildNotification(
                     kind=message.kind, build=build, account_ids=list(message.account_ids)
+                )
+            case NotificationKind.CLAIM_RESOLVED:
+                assert message.claim is not None
+                payload = ClaimResolvedNotification(
+                    kind=message.kind,
+                    name=message.claim.name,
+                    approved=message.claim.approved,
+                    total=message.claim.total,
                 )
             case NotificationKind.DRAFT_SHARED:
                 assert message.draft is not None

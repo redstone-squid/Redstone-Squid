@@ -33,10 +33,7 @@ BUILD_TOPIC = TopicName("build", "7")
 
 
 class MemoryRenderJobs:
-    """Return the configured render job and record its acknowledgements.
-
-    Every claim returns the same job, even after completion, so tests control retries directly.
-    """
+    """Hand out the configured render job once and record its acknowledgements."""
 
     def __init__(self) -> None:
         self.job = ClaimedRenderJob(7, 0, uuid.uuid4())
@@ -46,7 +43,7 @@ class MemoryRenderJobs:
 
     async def claim(self, *, limit: int) -> tuple[ClaimedRenderJob, ...]:
         self.claims += 1
-        return (self.job,)[:limit]
+        return (self.job,)[:limit] if self.claims == 1 else ()
 
     async def complete(self, job: ClaimedRenderJob) -> bool:
         self.completed.append(job)

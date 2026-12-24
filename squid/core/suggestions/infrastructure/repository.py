@@ -55,6 +55,12 @@ class PostgresSuggestionRepository:
                 TagDefinition.semantic_kind,
                 TagDefinition.authority,
                 TagDefinition.edition,
+                TagDefinition.restriction_type,
+                select(func.array_agg(TagApplicability.build_kind))
+                .where(TagApplicability.tag_id == TagDefinition.id)
+                .correlate(TagDefinition)
+                .scalar_subquery()
+                .label("applies_to"),
                 TagDefinition.value_type,
                 TagDefinition.description,
                 select(func.count())
@@ -92,6 +98,8 @@ class PostgresSuggestionRepository:
                 semantic_kind=row.semantic_kind,
                 authority=row.authority,
                 edition=row.edition,
+                restriction_type=row.restriction_type,
+                applies_to=tuple(sorted(kind.lower() for kind in row.applies_to or ())),
                 aliases=tuple(row.aliases or ()),
                 description=row.description if row.semantic_kind == "showcase" else None,
                 build_count=row.build_count if row.semantic_kind == "showcase" else None,

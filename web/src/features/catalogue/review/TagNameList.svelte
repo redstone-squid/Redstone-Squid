@@ -1,6 +1,6 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { postInPlace } from "@/api-client/post-in-place";
   import { buildHref, linkPreview } from "@/features/catalogue/presentation";
   import type { ReviewedNameView } from "@/generated/types.gen";
@@ -12,6 +12,7 @@
   import List from "@/ui/data/List.svelte";
   import Combobox from "@/ui/forms/Combobox.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
+  import { focusTarget } from "@/ui/lib/focus";
   import { similarTags, type TagChoice } from "@/ui/lib/similar-tags";
 
   /**
@@ -42,6 +43,8 @@
     event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
     const fields = new FormData(form);
+    const listItem = form.closest("li");
+    const { submitter } = event;
     const key = rowKey(item);
     rows[key] = { pending: true };
     try {
@@ -60,6 +63,12 @@
     } catch (caught) {
       rows[key] = { pending: false, error: (caught as Error).message };
     }
+    // Deciding disables the pressed button and may replace it, which drops focus. Unless the
+    // reviewer has moved on, put it back so Tab continues from this row.
+    await tick();
+    if (document.activeElement !== document.body) return;
+    const next = listItem?.querySelector<HTMLElement>("[data-outcome]") ?? submitter;
+    if (next) focusTarget(next);
   }
 </script>
 
@@ -96,7 +105,7 @@
         {/if}
       {/snippet}
       {#if row.done}
-        <div role="status">
+        <div role="status" data-outcome>
           <Layout pattern="cluster" gap="xs">
             <Check class="size-4 text-success" aria-hidden="true" />
             <Text as="span" size="sm" tone="success">{row.done}</Text>

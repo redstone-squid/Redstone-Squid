@@ -458,7 +458,11 @@ class SectionEditorScreen(Screen[None]):
         return tuple(
             option
             for option in self.workspace.option_sets.get(field.option_source or "", ())
-            if editions.allows(option.edition) or option.value in selected
+            if option.value in selected
+            or (
+                editions.allows(option.edition)
+                and (not option.applies_to or self.workspace.category in option.applies_to)
+            )
             if not query or query in option.label.casefold() or query in option.value.casefold()
         )
 

@@ -1,6 +1,7 @@
 """Claim-fenced persistence for inference inputs and stable candidates."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from typing import override
 from uuid import UUID, uuid4
 
@@ -22,6 +23,7 @@ from squid.core.submissions.application.inference_runs import (
     InferenceRunRepository,
     InferenceStatus,
     RetainedCandidates,
+    RunListing,
     candidate_id,
     inference_busy,
 )
@@ -158,7 +160,12 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
         )
         if row is None:
             return None
-        return RetainedCandidates(row.owner_account_id, _candidates(row), awaiting_review=row.expires_at is None)
+        return RetainedCandidates(
+            row.owner_account_id,
+            _candidates(row),
+            awaiting_review=row.expires_at is None,
+            completed=row.state == "completed",
+        )
 
     @override
     async def public_status(self, run_id: UUID) -> InferenceStatus | None:
@@ -194,10 +201,17 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
         return InferenceStatus(bundle.channel_id, bundle.server_id, bundle.primary[0].message_id, row.state, states)
 
     @override
-    async def list_active(self, *, owner: int | None, selector: PageSelector, page_size: int) -> Page[UUID]:
+    async def list_active(self, *, owner: int | None, selector: PageSelector, page_size: int) -> Page[RunListing]:
         session = self._active_session()
         run = SubmissionInferenceRun
-        query = select(run.id).where(run.inputs["purpose"].astext == "submission")
+        bundle = run.inputs["bundle"]
+        query = select(
+            run.id,
+            run.state,
+            bundle["server_id"].astext,
+            bundle["channel_id"].astext,
+            bundle["primary"][0]["message_id"].astext,
+        ).where(run.inputs["purpose"].astext == "submission")
         if owner is None:
             query = query.where(run.expires_at.is_(None))
             order = KeysetOrder("inference_review", run.id, run.id, descending=False)
@@ -205,7 +219,18 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
             query = query.where(run.owner_account_id == owner, run.unexpired(func.now()))
             order = KeysetOrder("inference_active", run.expires_at, run.id, descending=True, nulls_first=True)
         total = await session.scalar(select(func.count()).select_from(query.subquery()))
-        return await order.page(session, query, selector, page_size=page_size, total=total or 0)
+        page = await order.page(session, query, selector, page_size=page_size, total=total or 0)
+        return replace(
+            page,
+            items=tuple(
+                RunListing(
+                    run_id,
+                    completed=state == "completed",
+                    source_url=f"https://discord.com/channels/{guild}/{channel}/{message}" if guild else None,
+                )
+                for run_id, state, guild, channel, message in page.items
+            ),
+        )
 
     @override
     async def finish_review(self, run_id: UUID, *, expires_at: Instant) -> None:

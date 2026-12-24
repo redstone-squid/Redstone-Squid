@@ -1,6 +1,7 @@
 """Persist release reports and refresh the derived build compatibility."""
 
 from collections.abc import Callable
+from uuid import uuid4
 
 from sqlalchemy import (
     case,
@@ -139,7 +140,13 @@ class PostgresVersionReportRepository:
                 BuildVersionReport.version_id == release.id,
                 BuildVersionReport.status == VersionResultStatus.PENDING,
             )
-            .values(status=status, reviewer_id=reviewer_id)
+            .values(
+                status=status,
+                reviewer_id=reviewer_id,
+                settlement_id=uuid4(),
+                settled_at=func.now(),
+                settlement="dismissed" if compatible is None else "compatible" if compatible else "incompatible",
+            )
             .returning(BuildVersionReport.account_id)
             .execution_options(synchronize_session=False)
         )

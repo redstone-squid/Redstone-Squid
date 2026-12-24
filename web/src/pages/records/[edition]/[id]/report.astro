@@ -8,6 +8,7 @@ import { catalogueReportSubmitRecord, recordsGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
+import { PostedForm } from "@/server/posted-form";
 import { requireSession, signInHref, writeHeaders } from "@/server/session";
 import Button from "@/ui/actions/Button.svelte";
 import Link from "@/ui/content/Link.svelte";
@@ -34,13 +35,8 @@ let note = "";
 if (Astro.request.method === "POST") {
   const writes = siteKey === null ? writeHeaders(Astro) : {};
   if (!writes) throw new ApiError(403);
-  const form = await Astro.request.formData();
-  const text = (name: string) => {
-    const value = form.get(name);
-    return typeof value === "string" ? value : "";
-  };
-  note = text("note");
-  if (note.trim() === "") return new Response(null, { status: 400 });
+  const form = await PostedForm.read(Astro.request);
+  note = form.required("note");
   try {
     await load(
       catalogueReportSubmitRecord({
@@ -48,8 +44,8 @@ if (Astro.request.method === "POST") {
         headers: writes,
         path: { record_id: id },
         body: {
-          note: note.trim(),
-          human_proof: siteKey === null ? null : text("cf-turnstile-response"),
+          note,
+          human_proof: siteKey === null ? null : form.text("cf-turnstile-response"),
         },
       }),
     );

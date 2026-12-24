@@ -357,6 +357,14 @@ class RedstoneSquid(Bot):
     async def on_resumed(self) -> None:
         self.gateway_history.record("resume")
 
+    def is_connected(self) -> bool:
+        """Return whether the gateway is connected, which `is_ready` does not say after a disconnect.
+
+        Queue consumers check this before claiming, so an outage does not use up their retries.
+        Call it once the bot is ready.
+        """
+        return self.ws.open
+
     def is_operational(self) -> bool:
         """Return whether Discord and every critical bot-owned job are healthy."""
         return self.is_ready() and self.background_tasks.is_healthy(CRITICAL_BOT_JOBS, max_age_seconds=60)

@@ -131,7 +131,7 @@ class BuildFieldsEdit:
             if not isinstance(comment, str) or len(comment) > 1000:
                 raise ValidationError
             comment = comment.strip() or None
-        await self._builds.prepare_edit(build, before.edited(requested), suggestion=self._suggestions)
+        build = await self._builds.prepare_edit(build, before.edited(requested), suggestion=self._suggestions)
         current = await uow.builds.get_for_update(build_id)
         if current is None:
             raise BuildNotFoundError(build_id)
@@ -197,7 +197,9 @@ class BuildFieldsEdit:
             EditValues.of(after.document() | {"draft_files": requested["draft_files"]}) if files else after.values(),
             files=files,
             comment=comment,
-            final=files is not None or changed == {"details_verified"} or "new_community_tags" in changed,
+            final=files is not None
+            or changed == {"details_verified"}
+            or bool(changed & {"category", "new_community_tags"}),
             build=build,
             revisions=(expected,),
         )
@@ -215,7 +217,7 @@ class BuildFieldsEdit:
             correlation_kind="edit_operation",
             correlation_id=str(command.operation_id),
         ):
-            await uow.builds.save(prepared.build)
+            await self._builds.write_edit(uow, prepared.build)
             if prepared.files is not None:
                 await uow.builds.apply_files(prepared.build, prepared.files, actor.linked_account_id)
         return (Revision(command.expected[0].target, prepared.build.revision),)

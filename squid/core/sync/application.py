@@ -16,6 +16,7 @@ from typing import Protocol
 from squid.core.errors import InvalidStateError
 from squid.core.i18n import tr
 from squid.core.posts.domain import ResourceKind as PostResourceKind
+from squid.core.retries import OUTAGE_ATTEMPTS
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 
@@ -90,7 +91,9 @@ class ReconciliationQueue(Protocol):
 class DiscordReconciliationService:
     """Claim and acknowledge durable Discord refresh requests."""
 
-    def __init__(self, *, uow_factory: UnitOfWorkFactory[ReconciliationUnitOfWork], max_attempts: int = 8) -> None:
+    def __init__(
+        self, *, uow_factory: UnitOfWorkFactory[ReconciliationUnitOfWork], max_attempts: int = OUTAGE_ATTEMPTS
+    ) -> None:
         if max_attempts < 1:
             msg = tr(t"sync-max-attempts-positive = max_attempts must be positive")
             raise InvalidStateError(msg)

@@ -80,6 +80,8 @@ class TagProvider:
                 + ((str(entry.id),) if self._by_id else ()),
                 value_type=entry.value_type,
                 edition=entry.edition,
+                restriction_type=entry.restriction_type,
+                applies_to=entry.applies_to,
             )
             for entry in entries
         )

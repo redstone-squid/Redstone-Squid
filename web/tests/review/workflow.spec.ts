@@ -32,13 +32,11 @@ test.describe("workflow recording", () => {
 
 test("a version range ends only after it starts and in its own edition", async ({ page }) => {
   await page.goto("/design-system/submissions/draft-editor?scenario=edit");
-  const ranges = page.getByRole("button", { name: m.draftCompatibilityUseRanges("en") });
-  await expect(page.locator("astro-island").filter({ has: ranges })).not.toHaveAttribute("ssr");
-  await expect(
-    page.getByRole("checkbox", { name: m.draftCompatibilityOnward("en") }),
-  ).not.toBeChecked();
-  await ranges.click();
-  await page.getByRole("combobox", { name: m.draftCompatibilityTo("en"), exact: true }).click();
+  const end = page.getByRole("combobox", { name: m.draftCompatibilityTo("en"), exact: true });
+  await expect(page.locator("astro-island").filter({ has: end })).not.toHaveAttribute("ssr");
+  await expect(end).toHaveValue("1.20.6");
+  await end.click();
+  await expect(page.getByRole("option", { name: m.draftCompatibilityOnward("en") })).toBeVisible();
   await expect(page.getByRole("option", { name: "1.21.4" })).toBeVisible();
   await expect(page.getByRole("option", { name: "1.21.50" })).toHaveCount(0);
   await page.keyboard.press("Escape");

@@ -1,0 +1,123 @@
+<script lang="ts">
+  import { reviewRoute, type ReviewTab } from "@/navigation/review";
+  import { submissionRoute } from "@/navigation/builds";
+  import { buildHref } from "@/features/catalogue/presentation";
+  import { statusLabel } from "@/locales/review";
+  import type { ReviewRecord } from "@/generated/types.gen";
+  import * as m from "@/locales/messages.gen";
+  import List from "@/ui/data/List.svelte";
+  import ListItem from "@/ui/data/ListItem.svelte";
+  import Badge from "@/ui/feedback/Badge.svelte";
+  import Link from "@/ui/content/Link.svelte";
+  import Layout from "@/ui/layout/Layout.svelte";
+  import Text from "@/ui/content/Text.svelte";
+
+  let {
+    items,
+    tab,
+    label,
+    proposals = false,
+  }: { items: ReviewRecord[]; tab: ReviewTab; label: string; proposals?: boolean } = $props();
+  const outcomes = new Map<string, () => string>([
+    ["actioned", m.reviewActioned],
+    ["dismissed", m.reviewDismissed],
+    ["confirmed", m.reviewConfirmed],
+    ["mapped", m.reviewMapped],
+    ["dropped", m.reviewDropped],
+    ["archived", m.reviewArchived],
+    ["resolve", m.reviewResolved],
+    ["exclude", m.reviewExcluded],
+    ["assign", m.reviewAssigned],
+    ["measurements", m.reviewMeasured],
+  ]);
+  const kinds = new Map<string, () => string>([
+    ["staff", m.reviewWaitingStaff],
+    ["author", m.reviewWaitingAuthor],
+    ["incorrect_data", m.reportsIncorrectData],
+    ["wrong_category", m.reportsWrongCategory],
+    ["invalid", m.reportsInvalid],
+    ["better_build", m.reportsBetterBuild],
+    ["attested", m.reviewCompatible],
+    ["incompatible", m.reviewIncompatible],
+    ["compatible", m.reviewCompatible],
+    ["dismissed", m.reviewDismissed],
+    ["pattern", m.reviewPattern],
+    ["showcase", m.reviewShowcase],
+    ["restriction", m.reviewRestriction],
+  ]);
+</script>
+
+{#snippet builds(ids: number[], heading: string)}
+  {#if ids.length}
+    <Layout pattern="cluster" gap="xs">
+      <Text size="sm">{heading}</Text>
+      {#each ids as id, i (`${id}-${i}`)}
+        <Link href={buildHref(id)}>{m.submissionBuildNumber({ id })}</Link>
+      {/each}
+    </Layout>
+  {/if}
+{/snippet}
+
+<List {label}>
+  {#each items as item (item.id)}
+    {@const subject =
+      item.subject ??
+      (item.record_id != null
+        ? m.reviewRecord({ id: item.record_id })
+        : m.submissionBuildNumber({ id: item.build_id ?? 0 }))}
+    {@const outcome = outcomes.get(item.outcome)?.() ?? statusLabel(item.outcome)}
+    <ListItem
+      title={item.participant != null
+        ? m.reviewParticipant({ name: item.participant, subject })
+        : subject}
+      href={item.submission_id != null
+        ? submissionRoute({ id: item.submission_id }).href()
+        : proposals
+          ? undefined
+          : reviewRoute.href({ query: { tab, view: "history", item: item.id } })}
+      description={item.filed
+        ? m.submissionSubmittedOn({ date: item.occurred_at })
+        : tab === "cases"
+          ? m.reviewUpdated({ date: item.occurred_at })
+          : m.reviewDecidedOn({ date: item.occurred_at })}
+    >
+      {#snippet meta()}
+        <Layout pattern="cluster" gap="xs">
+          {#if tab === "claims" && item.outcome === "approved"}
+            <Badge
+              >{m.settingsClaimApprovedSome({
+                approved: item.accepted?.length ?? 0,
+                count: (item.accepted?.length ?? 0) + (item.declined?.length ?? 0),
+              })}</Badge
+            >
+          {:else}
+            <Badge>{outcome}</Badge>
+          {/if}
+          {#if item.kind}<Badge>{kinds.get(item.kind)?.() ?? item.kind}</Badge>{/if}
+          {#if item.revision}<Badge>{m.reviewTagRevision({ revision: item.revision })}</Badge>{/if}
+          {#if item.reviewer}{m.reviewedBy({ name: item.reviewer })}{/if}
+        </Layout>
+      {/snippet}
+      {#if item.target}<Text
+          >{tab === "versions"
+            ? m.reviewSettlement({ result: kinds.get(item.target)?.() ?? item.target })
+            : m.reviewTagMappedNamed({ tag: item.target })}</Text
+        >{/if}
+      {#if item.note}<Text>{item.note}</Text>{/if}
+      {#if item.build_id != null && item.submission_id == null}<Link href={buildHref(item.build_id)}
+          >{m.submissionBuildNumber({ id: item.build_id })}</Link
+        >{/if}
+      {@render builds(
+        item.accepted ?? [],
+        tab === "tags" ? m.reviewMapped() : m.creatorClaimApproved(),
+      )}
+      {@render builds(
+        item.declined ?? [],
+        tab === "tags" ? m.reviewFailed() : m.creatorClaimRejected(),
+      )}
+      {#if item.batch}<Text size="sm" tone="muted"
+          >{m.reviewBatch({ batch: item.batch.slice(0, 8) })}</Text
+        >{/if}
+    </ListItem>
+  {/each}
+</List>

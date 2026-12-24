@@ -55,19 +55,25 @@ class DraftEditResult:
 
 @dataclass(frozen=True, slots=True)
 class DraftEditSource:
+    """The saved build an edit draft started from, as answers to the form of the draft's category.
+
+    `category` is the build's own category when the draft moves it to another one.
+    """
+
     build_id: int
     revision: int
     answers: dict[str, JSONValue]
     result: DraftEditResult | None = None
+    category: str | None = None
 
     def rebase(self, answers: Mapping[str, JSONValue], newer: DraftEditSource) -> dict[str, JSONValue]:
         """Carry the draft's changes onto a newer source.
 
         A field changed both here and in `newer` takes the newer value, so the draft
-        never silently overwrites someone else's edit.
+        never silently overwrites someone else's edit. Changes to fields `newer` lacks are dropped.
         """
         rebased = dict(newer.answers)
-        for key in answers.keys() | self.answers.keys():
+        for key in newer.answers:
             mine, base = answers.get(key), self.answers.get(key)
             if mine == base or newer.answers.get(key) != base:
                 continue

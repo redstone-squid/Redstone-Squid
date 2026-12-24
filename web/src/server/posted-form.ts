@@ -1,0 +1,41 @@
+import { ApiError } from "@/api-client/api-error";
+
+/** A submitted form's fields. A field a page's own form would always send fails as a 400. */
+export class PostedForm {
+  constructor(readonly data: FormData) {}
+
+  static async read(request: Request): Promise<PostedForm> {
+    return new PostedForm(await request.formData());
+  }
+
+  /** The trimmed value, or "" when the field is missing. */
+  text(name: string): string {
+    const value = this.data.get(name);
+    return typeof value === "string" ? value.trim() : "";
+  }
+
+  /** The trimmed value, or null when it is blank, which the API reads as "clear". */
+  optional(name: string): string | null {
+    const value = this.text(name);
+    return value === "" ? null : value;
+  }
+
+  /** A text field that must be filled in. */
+  required(name: string): string {
+    const value = this.text(name);
+    if (value === "") throw new ApiError(400);
+    return value;
+  }
+
+  /** A positive integer field. */
+  id(name: string): number {
+    const value = Number(this.text(name));
+    if (!Number.isSafeInteger(value) || value <= 0) throw new ApiError(400);
+    return value;
+  }
+
+  /** Whether a checkbox without a value of its own was checked. */
+  checked(name: string): boolean {
+    return this.data.get(name) === "on";
+  }
+}

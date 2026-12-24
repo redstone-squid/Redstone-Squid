@@ -133,6 +133,7 @@ def _edit_field_label(field: str) -> Text:
         base = _edit_field_label(field.removesuffix("_approximate"))
         return tr(t"build-edit-field-approximate = {base} is approximate")
     labels = {
+        "category": tr(t"build-edit-field-category = Build kind"),
         "display_name": tr(t"build-edit-field-display-name = Name"),
         "description": tr(t"build-edit-field-description = Description"),
         "credits": tr(t"build-edit-field-credits = Credits"),

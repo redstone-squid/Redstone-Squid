@@ -9,6 +9,7 @@ import type { BuildCategory, ReportKind } from "@/generated/types.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
+import { PostedForm } from "@/server/posted-form";
 import { requireSession, signInHref, writeHeaders } from "@/server/session";
 import Button from "@/ui/actions/Button.svelte";
 import Link from "@/ui/content/Link.svelte";
@@ -49,13 +50,9 @@ let values = { kind: "", category: "", note: "" };
 if (Astro.request.method === "POST") {
   const writes = siteKey === null ? writeHeaders(Astro) : {};
   if (!writes) throw new ApiError(403);
-  const form = await Astro.request.formData();
-  const text = (name: string) => {
-    const value = form.get(name);
-    return typeof value === "string" ? value : "";
-  };
-  values = { kind: text("kind"), category: text("category"), note: text("note") };
-  const humanProof = siteKey === null ? null : text("cf-turnstile-response");
+  const form = await PostedForm.read(Astro.request);
+  values = { kind: form.text("kind"), category: form.text("category"), note: form.text("note") };
+  const humanProof = siteKey === null ? null : form.text("cf-turnstile-response");
   if (!(values.kind in kinds)) return new Response(null, { status: 400 });
   const kind = values.kind as ReportKind;
   const category = categories.find((item) => item === values.category);
@@ -67,7 +64,7 @@ if (Astro.request.method === "POST") {
         body: {
           build_id: id,
           kind,
-          note: values.note.trim() || null,
+          note: values.note || null,
           category: kind === "wrong_category" ? (category ?? null) : null,
           human_proof: humanProof,
         },

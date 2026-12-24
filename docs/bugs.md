@@ -6,13 +6,18 @@ to investigate a new occurrence.
 
 ## Discord messages
 
-- **Build-log ingestion.** [Inference](../squid/core/builds/application/inference.py)
-  now keeps malformed or mixed-edition version claims for review. That covers
-  `a3f96a34997f` and the seven later malformed specs. Other failures can still
-  leave the author without a card. [Inference runs](../squid/core/submissions/application/inference_runs.py)
-  record a failed attempt and re-raise. [Message intake](../squid/bot/submission/message_intake.py)
-  handles only draft capacity errors before refreshing posts. Give authors a
-  way to recover a failed run using its original message IDs.
+- **Build-log ingestion.** When [inference](../squid/core/builds/application/inference.py)
+  fails, the author can retry from their drafts or by using **Scan Build Message**
+  on the post, but nothing tells them it failed. A failure before
+  [the run is saved](../squid/core/submissions/application/inference_runs.py),
+  including a full intake queue, leaves nothing to retry.
+- **Late acknowledgements.** A guild `/help` request expired with Discord code
+  `10062` (`93240ad042f4`). [Command dispatch](../squid/bot/errors.py) now
+  waits at most a second for the guild locale, and commands that declare `defer`
+  acknowledge before the caller's account is looked up. `/search` and `/builds`
+  have a `private` option, so they acknowledge in [the handler](../squid/bot/submission/cog.py)
+  and still wait for [that lookup](../squid/bot/actors.py) when the account cache
+  is cold.
 
 ## Autocomplete
 
@@ -28,16 +33,3 @@ to investigate a new occurrence.
   Measure connection invalidations under load. Consider a
   shorter database statement timeout or an independently supervised lookup
   that can finish after the dropdown returns empty.
-
-## DNS outages
-
-- [Log capture](../squid/core/diagnostics/log_capture.py) recorded 47 gateway
-  reconnect errors on August 19 (`fc256f2fa85b`, `4ee47ebb17d8`, `ff0faad1da07`).
-  Group repeated `discord.client` reconnects while keeping terminal failures
-  visible. A [reconciliation job](../squid/core/sync/application.py) exhausted
-  its retries during the outage (`3ad3d5bd7b99`). Check the retry window
-  against the outage duration before changing the eight-attempt default.
-- A database connection failed during `schematic-jobs` with `socket.gaierror`
-  (`1da5b8e2f1a8`). [The supervisor](../squid/runtime.py) reports the failed
-  run and waits for the next wake-up. If this delays recovery, retry transient
-  connection acquisition failures with bounded backoff before starting work.

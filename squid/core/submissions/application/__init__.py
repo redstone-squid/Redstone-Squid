@@ -4,7 +4,6 @@ from squid.core.submissions.application.attachments import (
     DraftAttachmentService,
     DraftUploadAuthority,
     StagedUpload,
-    draft_attachment_service,
 )
 from squid.core.submissions.application.drafts import (
     DEFAULT_ACCOUNT_DRAFT_CAPACITY,
@@ -79,5 +78,4 @@ __all__ = [
     "SubmissionRequestResult",
     "SubmissionSponsorResolver",
     "ValidatedDraft",
-    "draft_attachment_service",
 ]

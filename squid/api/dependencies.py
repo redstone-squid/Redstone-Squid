@@ -19,7 +19,7 @@ from squid.core.permissions.application import PermissionAdministrationService, 
 from squid.core.records.application import PublicRecordQueryService, RecordAdministrationService, RecordService
 from squid.core.schematics.application import SchematicService
 from squid.core.search.application import SearchService
-from squid.core.submissions.application import DraftAttachmentService, draft_attachment_service
+from squid.core.submissions.application import DraftAttachmentService
 from squid.core.suggestions.application import SuggestionService
 from squid.core.tags.application import TagService
 from squid.core.versions.application.services import VersionService
@@ -128,10 +128,13 @@ def get_minecraft_player_authorization(application: Application) -> PlayerAuthor
 
 async def get_draft_attachments(application: Application) -> DraftAttachmentService:
     """Return draft attachment services, or raise DraftMediaUnavailableError if media jobs are disabled."""
-    attachments = draft_attachment_service(application.submission_drafts, application.media_jobs)
-    if attachments is None:
+    if application.media_jobs is None:
         raise DraftMediaUnavailableError
-    return attachments
+    return DraftAttachmentService(
+        application.submission_drafts,
+        application.media_jobs,
+        max_schematic_bytes=application.submission_schematics.max_bytes,
+    )
 
 
 Permissions = NamedDependency[SkipValidation[PermissionService]]

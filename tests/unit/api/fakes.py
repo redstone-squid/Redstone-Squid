@@ -99,6 +99,7 @@ from squid.core.records.domain import BuildKind
 from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategorySearch
 from squid.core.reports.application import CatalogueReports
+from squid.core.review_queues import ReviewHistory
 from squid.core.schematics.application import SchematicService
 from squid.core.schematics.application.attachments import AttachmentListSort, PublicSchematicDownload, StoredSchematic
 from squid.core.schematics.application.commands import RenderRequest
@@ -914,6 +915,7 @@ def build_application(
         record_previews=unconfigured(RecordPreviews),
         submission_reviews=unconfigured(SubmissionReviews),
         conversations=unconfigured(Conversations),
+        review_history=unconfigured(ReviewHistory),
         viewer_queries=unconfigured(ViewerQueries),
         settings=RuntimeSettingsStub(),
         edits=MockEditRunner(),

@@ -18,6 +18,7 @@
     id,
     label,
     detail,
+    requiredLabel,
     hint,
     help,
     error,
@@ -48,7 +49,11 @@
       labelVisibility === "hidden" && "sr-only",
     )}
     ><span id={`${attributes.id}-label`}
-      >{label}{#if detail !== undefined}
+      >{label}{#if requiredLabel}<span aria-hidden="true" class="ms-1 text-danger">*</span><span
+          class="sr-only"
+        >
+          {requiredLabel}</span
+        >{/if}{#if detail !== undefined}
         <span class="ms-1 font-normal text-fg-muted">({detail})</span>{/if}</span
     ><FieldHelp {help} /></legend
   >

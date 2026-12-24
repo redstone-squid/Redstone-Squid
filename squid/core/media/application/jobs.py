@@ -741,18 +741,19 @@ class MediaProcessingJobRunner:
                 await self._jobs.fail(job, error, terminal=_is_terminal(error))
 
     async def _maintain_claim(self, job: ClaimedMediaJob, claim_lost: asyncio.Event) -> None:
-        """Renew the claim during processing and block publication if renewal fails."""
+        """Renew the claim during processing and block publication once it is lost."""
         while True:
             await asyncio.sleep(self._heartbeat_interval_seconds)
             try:
                 current = await self._jobs.heartbeat(job)
             except Exception:
-                logger.exception(
-                    "Media job heartbeat failed",
+                # The lease outlasts several missed renewals, and publication checks the claim itself.
+                logger.warning(
+                    "Media job heartbeat failed; retrying",
                     extra={"squid.media.upload_id": str(job.upload.id)},
+                    exc_info=True,
                 )
-                claim_lost.set()
-                return
+                continue
             if not current:
                 claim_lost.set()
                 return

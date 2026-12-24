@@ -13,7 +13,7 @@ from discord.ext.commands import Command, Group
 import squid_ui as ui
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as widgets
-from squid.bot.actors import user_install_only
+from squid.bot.actors import installation_audience, user_install_only
 from squid.bot.frame import ScreenFrame
 from squid.bot.ui import tr
 from squid.bot.utils.autocomplete import AUTOCOMPLETE_CHOICE_LIMIT
@@ -239,6 +239,7 @@ class HelpCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     @sd.command(
         description=tr(t"command-help-help = Show a grouped command directory or focused command details."),
         name=tr(t"command-help-name = help"),
+        defer=installation_audience,
         options={
             "command": Option(
                 name=tr(t"command-help-command-name = command"),
@@ -248,8 +249,6 @@ class HelpCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     )
     async def help(self, request: Request[Self, BotT], command: str | None) -> HelpScreen:
         """Show a grouped command directory or focused command details."""
-        if user_install_only(request.interaction):
-            await request.defer("private")
         return HelpScreen(self.bot, self._all_commands(request.interaction), command, guild=request.guild)
 
     def _all_commands(self, interaction: discord.Interaction[BotT] | None = None) -> list[AnyCommand]:

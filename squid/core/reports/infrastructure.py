@@ -1,6 +1,7 @@
 """Report queries bound to the current transaction."""
 
 from collections.abc import Callable, Sequence
+from uuid import uuid4
 
 from sqlalchemy import ColumnElement, func, select, text, true, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
@@ -16,6 +17,16 @@ from squid.core.reports.models import CatalogueReport, ReportGroup
 # The kind says whether a report names a build or a record, so the kind and whichever ID is set
 # identify its group.
 _GROUP = (CatalogueReport.kind, func.coalesce(CatalogueReport.build_id, CatalogueReport.record_id))
+
+
+def visible_report(submitter_id: int | None) -> ColumnElement[bool]:
+    visible = Build.submission_status == BuildStatus.APPROVED
+    if submitter_id is not None:
+        visible = visible | (Build.submitter_account_id == submitter_id)
+    return (
+        CatalogueReport.record_id.is_not(None)
+        | select(Build.id).where(Build.id == CatalogueReport.build_id, visible).exists()
+    )
 
 
 class PostgresCatalogueReportRepository:
@@ -60,13 +71,7 @@ class PostgresCatalogueReportRepository:
     def _visible_groups(self, all_builds: bool, submitter_id: int | None):
         keys = self._group_keys()
         if not all_builds:
-            visible = Build.submission_status == BuildStatus.APPROVED
-            if submitter_id is not None:
-                visible = visible | (Build.submitter_account_id == submitter_id)
-            keys = keys.where(
-                CatalogueReport.record_id.is_not(None)
-                | select(Build.id).where(Build.id == CatalogueReport.build_id, visible).exists()
-            )
+            keys = keys.where(visible_report(submitter_id))
         return keys
 
     async def inbox_group(
@@ -137,7 +142,7 @@ class PostgresCatalogueReportRepository:
         query = (
             update(CatalogueReport)
             .where(*conditions, CatalogueReport.status == ReportStatus.OPEN)
-            .values(status=status, reviewer_id=reviewer_id, resolved_at=func.now())
+            .values(status=status, reviewer_id=reviewer_id, resolved_at=func.now(), resolution_id=uuid4())
             .returning(CatalogueReport)
             .execution_options(synchronize_session=False)
         )

@@ -8,16 +8,41 @@
    * `end`. It wraps on narrow screens. It is shorter than `--spacing-header`, so anchors that
    * scroll by that margin land below it.
    */
-  type Props = { start?: Snippet; end?: Snippet; class?: string };
-  let { start, end, class: className }: Props = $props();
+  type Props = { start?: Snippet; end?: Snippet; fullBleed?: boolean; class?: string };
+  let { start, end, fullBleed = false, class: className }: Props = $props();
 </script>
 
 <div
+  data-wide={fullBleed || undefined}
   class={cn(
     "sticky top-0 z-sticky flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface py-2",
+    fullBleed && "gap-x-1",
     className,
   )}
 >
   {@render start?.()}
-  <div class="ms-auto flex flex-wrap items-center gap-x-4 gap-y-2">{@render end?.()}</div>
+  <div
+    class={cn(
+      "ms-auto flex flex-wrap items-center gap-y-2",
+      fullBleed ? "gap-x-1 @md:gap-x-3" : "gap-x-4",
+    )}
+  >
+    {@render end?.()}
+  </div>
 </div>
+
+<style>
+  /* Extend both edges without widening the bar or introducing a scroll container. */
+  [data-wide]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: transparent;
+    box-shadow: 0 0 0 100vmax var(--color-surface);
+    clip-path: inset(0 -100vmax);
+  }
+  [data-wide] {
+    border-image: linear-gradient(var(--color-line) 0 0) 0 0 1 / 0 0 1px / 0 100vmax;
+  }
+</style>

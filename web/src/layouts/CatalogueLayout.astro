@@ -17,7 +17,6 @@ import DocumentHead from "./DocumentHead.astro";
 import AppearanceSwitch from "./AppearanceSwitch.astro";
 import { unprefixedPath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
-import headingFont from "@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2?url";
 import "@/ui/app.css";
 import Button from "@/ui/actions/Button.svelte";
 import DiscordLogo from "@/ui/content/DiscordLogo.svelte";
@@ -25,7 +24,7 @@ import SkipLink from "@/ui/content/SkipLink.svelte";
 import Announcer from "@/ui/feedback/Announcer.svelte";
 import Container from "@/ui/layout/Container.svelte";
 import NavBar from "@/ui/patterns/NavBar.svelte";
-type Props = ComponentProps<typeof DocumentHead>;
+type Props = ComponentProps<typeof DocumentHead> & { wide?: boolean };
 const { config } = Astro.locals;
 // Islands call the API at `apiBaseUrl`. Production serves it from the site's own origin, which
 // the policy already allows; tests run it on another one.
@@ -80,18 +79,6 @@ const palette = {
 >
   <head>
     <DocumentHead {...Astro.props} />
-    {
-      // Chinese pages may have no Latin title, so they load the font only when they need it.
-      Astro.locals.locale === "en" && (
-        <link
-          rel="preload"
-          href={headingFont}
-          as="font"
-          type="font/woff2"
-          crossorigin="anonymous"
-        />
-      )
-    }
   </head>
   <body data-command-palette={JSON.stringify(palette)} data-api-base-url={config.apiBaseUrl}>
     <SkipLink href="#main-content" label={m.navSkip()} />
@@ -122,14 +109,22 @@ const palette = {
     </header>
     <!-- An explicit track keeps long pages from measuring all their content's intrinsic width
          on every phone-width layout, as an implicit auto column does. -->
-    <Container as="main" id="main-content" class="grid grid-cols-1 content-start gap-8 py-12">
+    <Container
+      width={Astro.props.wide ? "wide" : "content"}
+      as="main"
+      id="main-content"
+      class:list={[
+        "grid grid-cols-1 content-start gap-8",
+        Astro.props.wide ? "py-4 sm:py-6" : "py-12",
+      ]}
+    >
       <slot />
     </Container>
     <footer class="border-t border-line print:hidden">
       <Container class="flex justify-between gap-8 py-12 max-sm:flex-col">
         <div>
           <a
-            class="inline-flex items-center gap-3 rounded-sm font-heading font-bold whitespace-nowrap no-underline"
+            class="inline-flex items-center gap-3 rounded-sm font-bold whitespace-nowrap no-underline"
             href={homeRoute.href()}
           >
             <Logo class="size-8" width="32" height="32" aria-hidden="true" />

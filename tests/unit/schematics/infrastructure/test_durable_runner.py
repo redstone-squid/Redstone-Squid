@@ -54,7 +54,7 @@ class RecordingJobRepository:
     async def get(self, job_id: int) -> SchematicJobSnapshot | None:
         return None
 
-    async def claim(self, *, limit: int) -> Sequence[ClaimedSchematicJob]:
+    async def claim(self, *, limit: int, renders: bool | None = None) -> Sequence[ClaimedSchematicJob]:
         claimed, self.pending = self.pending[:limit], self.pending[limit:]
         return claimed
 

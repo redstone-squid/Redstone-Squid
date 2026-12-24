@@ -36,11 +36,20 @@ class DomainEventRunner:
         self._events = events
         self._handlers = handlers
 
-    async def process_batch(self, context: ActingContext) -> None:
-        """Process a bounded batch; queue-operation errors propagate and stop the batch."""
+    async def process_batch(self, context: ActingContext, *, limit: int = 20) -> None:
+        """Process up to limit deliveries, oldest first.
+
+        Each delivery is claimed only when its turn comes, so its lease covers its own handlers
+        and stopping the process leaves the rest unclaimed. Queue-operation errors propagate
+        and stop the batch.
+        """
         context.effective.require_worker()
-        for delivery in await self._events(context).claim(self.consumer):
-            await self.process(delivery)
+        events = self._events(context)
+        for _ in range(limit):
+            claimed = await events.claim(self.consumer, limit=1)
+            if not claimed:
+                return
+            await self.process(claimed[0])
 
     async def process(self, delivery: DomainEventDelivery) -> None:
         with worker_execution(f"events.{self.consumer}.{delivery.event.event_type}", delivery.claim_token) as attempt:

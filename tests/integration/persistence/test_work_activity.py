@@ -55,7 +55,7 @@ async def test_worker_effect_traces_to_impersonated_request_after_acknowledgemen
         return DomainEventService(uow_factory=acting_as(factory, run), actor=run.effective)
 
     runner = DomainEventRunner(events, "audit_test", {"test.cause": (publish_followup,)})
-    await runner.process_batch(ActingContext.worker("dispatcher"))
+    await runner.process_batch(ActingContext.worker("dispatcher"), limit=1)
 
     async with migrated_session_factory() as session:
         (effect,) = (

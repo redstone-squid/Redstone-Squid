@@ -19,7 +19,7 @@ import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 from uuid import UUID
 
 from whenever import Instant
@@ -123,6 +123,18 @@ class IdentityDetails:
     provider: IdentityProvider
     subject: str
     display_name: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ClaimResolved:
+    event_type: ClassVar[str] = "credit_claim.resolved"
+    aggregate_kind: ClassVar[str] = "credit_claim"
+    schema_version: ClassVar[int] = 1
+
+    aggregate_id: int
+
+    def payload(self) -> dict[str, object]:
+        return {}
 
 
 class ClaimStatus(StrEnum):

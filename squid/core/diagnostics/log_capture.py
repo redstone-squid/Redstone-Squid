@@ -41,6 +41,16 @@ copies the flag into the stored report.
 
 LOG_SURFACE = "log"
 
+_GATEWAY_LOGGER = "discord.client"
+_GATEWAY_RECONNECT_MESSAGE = "Attempting a reconnect in %.2fs"
+"""What discord.py logs before retrying a lost connection. It raises failures it will not retry."""
+
+_GATEWAY_OUTAGE_GAP_SECONDS = 2048.0
+"""Reconnects further apart than this belong to separate outages.
+
+discord.py resets its backoff after the same interval, and never waits longer than half of it.
+"""
+
 
 @dataclass(frozen=True, slots=True)
 class _Pending:
@@ -61,6 +71,7 @@ class ErrorReportLogHandler(logging.Handler):
     Logging may run on a worker thread. emit gathers the error details, appends
     them to a bounded deque, and wakes the event loop. run performs the database
     writes. When the queue is full, newer failures replace the oldest entries.
+    Only the first gateway reconnect of an outage is queued.
     """
 
     def __init__(self, *, capacity: int = 256) -> None:
@@ -69,6 +80,7 @@ class ErrorReportLogHandler(logging.Handler):
         self._loop: asyncio.AbstractEventLoop | None = None
         self._wake: asyncio.Event | None = None
         self._attached: list[logging.Logger] = []
+        self._last_reconnect = float("-inf")
         self.dropped = 0
         """Overflow count since the drain task last logged and reset it."""
 
@@ -113,6 +125,11 @@ class ErrorReportLogHandler(logging.Handler):
         # Recording a failure can itself log an error. Capturing that error would recurse.
         if record.name.startswith(__package__ or "squid.core.diagnostics"):
             return None
+        if record.name == _GATEWAY_LOGGER and record.msg == _GATEWAY_RECONNECT_MESSAGE:
+            quiet_for = record.created - self._last_reconnect
+            self._last_reconnect = record.created
+            if quiet_for < _GATEWAY_OUTAGE_GAP_SECONDS:
+                return None
 
         correlation = getattr(record, "request_id", None)
         if not isinstance(correlation, str) or not correlation:

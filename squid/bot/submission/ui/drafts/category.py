@@ -51,7 +51,9 @@ class DraftCategoryScreen(Screen[None]):
             kept = ws.manifest.carried_answers(target, stored, origin=ws.origin)
             # A measurement's "approximate" mark goes with the measurement, so it isn't named.
             marks = {field.approximate_field for field in ws.manifest.fields_for(ws.category)}
-            dropped = [key for key in stored if key not in kept and key not in marks and not is_empty(stored[key])]
+            dropped = [
+                key for key in stored if kept.get(key) != stored[key] and key not in marks and not is_empty(stored[key])
+            ]
             if dropped:
                 lost = field_names(ws.manifest, ws.category, dropped)
                 children.append(ui.paragraph(tr(t"draft-category-lost = These answers will be deleted: {lost}.")))

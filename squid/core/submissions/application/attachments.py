@@ -18,14 +18,14 @@ from squid.core.i18n import tr
 from squid.core.media.application.jobs import (
     MediaDraftUploadAuthorization,
     MediaJobSnapshot,
-    MediaProcessingJobService,
     StagedMediaUploadSubmission,
     StoredMediaArtifact,
 )
 from squid.core.media.domain import MediaKind, MediaLimits
 from squid.core.media.domain.jobs import MediaArtifactRole, MediaJobStatus
 from squid.core.media.errors import DraftMediaConflictError, DraftMediaNotFoundError, MediaUploadConflictError
-from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
+from squid.core.schematics.domain.models import SCHEMATIC_FILE_SCHEMA_MAX_BYTES
+from squid.core.submissions.application.drafts import StoredDraft
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +121,14 @@ class StagedUpload:
 class DraftAttachmentService:
     """Authorize, register, inspect, and discard account-owned draft attachments."""
 
-    def __init__(self, drafts: DraftAttachmentOwnership, jobs: DraftAttachmentJobs) -> None:
+    def __init__(
+        self,
+        drafts: DraftAttachmentOwnership,
+        jobs: DraftAttachmentJobs,
+        *,
+        max_schematic_bytes: int = SCHEMATIC_FILE_SCHEMA_MAX_BYTES,
+    ) -> None:
+        self.max_schematic_bytes = max_schematic_bytes
         self._drafts = drafts
         self._jobs = jobs
 
@@ -211,11 +218,3 @@ class DraftAttachmentService:
             if snapshot.upload.id == upload_id and snapshot.upload.draft_id == draft_id:
                 return snapshot
         raise DraftMediaNotFoundError(upload_id)
-
-
-def draft_attachment_service(
-    drafts: SubmissionDraftService,
-    jobs: MediaProcessingJobService | None,
-) -> DraftAttachmentService | None:
-    """Build the API attachment boundary only when media processing is enabled."""
-    return None if jobs is None else DraftAttachmentService(drafts, jobs)

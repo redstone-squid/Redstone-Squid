@@ -419,9 +419,7 @@ def _resources(build: Build, schematic: BuildSchematicSummary | None) -> Iterato
 
 
 def _attachment_review_action(build: Build) -> ui.LayoutNode[ComponentsV2Target, Request] | None:
-    if build.submission_status is BuildStatus.APPROVED and (
-        build.extra_info.get("attachment_failures") or build.extra_info.get("attachment_resolutions")
-    ):
+    if build.submission_status is BuildStatus.APPROVED and build.extra_info.get("attachment_failures"):
         return ui.actions(
             ui.routed_action(
                 tr(t"attachment-review-open = Review attachments"),

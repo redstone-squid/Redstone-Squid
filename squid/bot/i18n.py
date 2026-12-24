@@ -23,9 +23,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-LOCALE_LOOKUP_SECONDS = 1.0
-"""How long to wait for a server's language. Commands are not acknowledged until it is known,
-and Discord allows three seconds for that."""
+INTERACTION_LOCALE_BUDGET_SECONDS = 1.0
+"""How long an interaction waits for the guild's override. Nothing is acknowledged until it has a locale."""
 
 
 async def resolve_locale(
@@ -38,11 +37,21 @@ async def resolve_locale(
     the guild's Discord-reported locale -> the invoking user's Discord
     client locale (interactions only) -> `DEFAULT_LOCALE`. Plain messages and
     prefix/text command invocations have no user-locale tier, since neither
-    carries the author's Discord client locale. An override that cannot be read
-    in time is skipped, so a slow database changes the language, not the reply.
+    carries the author's Discord client locale.
+
+    An override that cannot be read is skipped. So is one that is slow to load for an
+    interaction, since Discord drops an interaction left unanswered for three seconds.
     """
     if isinstance(target, discord.Interaction) and user_install_only(target):
         return negotiate_locale(str(target.locale))
+    # Duck-typed rather than `isinstance(target, discord.Interaction)` so lightweight
+    # test doubles (see tests/support/discord.py) work without subclassing discord types.
+    # A message's `interaction` only names the command it answered and carries no locale.
+    interaction = (
+        None
+        if isinstance(target, discord.Message)
+        else cast(Any, target if hasattr(target, "guild_locale") else getattr(target, "interaction", None))
+    )
     guild = target.guild
     if guild is not None:
         guild_id = guild.id
@@ -57,16 +66,13 @@ async def resolve_locale(
 
         override = None
         try:
-            with anyio.fail_after(LOCALE_LOOKUP_SECONDS):
+            with anyio.fail_after(None if interaction is None else INTERACTION_LOCALE_BUDGET_SECONDS):
                 override = await client.guild_locales.get(guild_id, load_override)
         except Exception:
             logger.warning("Could not read the language of guild %s", guild_id, exc_info=True)
         if override is not None:
             return negotiate_locale(override)
 
-    # Duck-typed rather than `isinstance(target, discord.Interaction)` so lightweight
-    # test doubles (see tests/helpers/discord.py) work without subclassing discord types.
-    interaction = cast(Any, target if hasattr(target, "guild_locale") else getattr(target, "interaction", None))
     if interaction is not None:
         if interaction.guild_locale is not None:
             return negotiate_locale(str(interaction.guild_locale))

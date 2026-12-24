@@ -147,7 +147,7 @@ async def list_draft_media(
     response_headers["Cache-Control"] = _NO_STORE
     return Response(
         content=DraftMediaListResponse(
-            limits=DraftMediaLimitsResponse.from_domain(attachments.limits),
+            limits=DraftMediaLimitsResponse.from_domain(attachments.limits, attachments.max_schematic_bytes),
             media=[DraftMediaResponse.from_snapshot(snapshot) for snapshot in snapshots],
         ),
         headers=response_headers,

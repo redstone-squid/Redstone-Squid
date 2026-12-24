@@ -110,6 +110,8 @@ class ChoiceOptionResponse(StrictSchema):
     release: ReleaseOption | None = Field(default=None, exclude_if=lambda value: value is None)
     description: str | None = Field(default=None, exclude_if=lambda value: value is None)
     build_count: int | None = Field(default=None, exclude_if=lambda value: value is None)
+    restriction_type: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    applies_to: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
     value_type: OptionValueType | None
     """The value a showcase tag option takes with it; null when it takes none."""
 
@@ -122,6 +124,8 @@ class ChoiceOptionResponse(StrictSchema):
             release=option.release,
             description=option.description,
             build_count=option.build_count,
+            restriction_type=option.restriction_type,
+            applies_to=option.applies_to,
             # ChoiceOption validates its value type against the same three names.
             value_type=cast(OptionValueType | None, option.value_type),
         )
@@ -536,6 +540,7 @@ class DraftListResponse(StrictSchema):
 
     limit: int
     can_create: bool
+    total: int
     drafts: list[DraftSummaryResponse] = Field(max_length=10)
 
 
@@ -570,6 +575,12 @@ class DraftSubmitRequest(StrictSchema):
     base_revision: int | None = Field(default=None, ge=0)
     files: EditFileSelection | None = None
     comment: str | None = Field(default=None, max_length=1000)
+
+
+class DraftDuplicateRequest(StrictSchema):
+    """Copy a draft for a client that supports these form capabilities."""
+
+    client_capabilities: set[StableIdentifier] = Field(default_factory=set, max_length=64)
 
 
 class DraftCategoryRequest(StrictSchema):

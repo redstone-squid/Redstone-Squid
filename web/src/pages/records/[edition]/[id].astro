@@ -15,6 +15,7 @@ import { formatList } from "@/locales/format";
 import { recordDetail } from "@/features/catalogue/records-route";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
+import { PostedForm } from "@/server/posted-form";
 import { uniq } from "es-toolkit";
 import { ApiError } from "@/api-client/api-error";
 
@@ -28,7 +29,7 @@ const record = await load(
 );
 const destination = recordDestination(record);
 if (Astro.request.method === "POST") {
-  await writeFavourite(Astro, await Astro.request.formData());
+  await writeFavourite(Astro, await PostedForm.read(Astro.request));
   return Astro.redirect(destination.from(Astro.url), 303);
 }
 const collectionHref = addToCollectionRoute.href({
