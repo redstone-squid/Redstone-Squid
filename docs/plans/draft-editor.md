@@ -1,0 +1,107 @@
+# Draft editor
+
+Follow-up to the [submission form redesign](submission-form-redesign.md). This plan covers
+new submissions and edits to existing builds. Keep layout in the web client and shared
+rules in core. Each section can ship separately.
+
+## 1. Fix editing and preview errors first
+
+- Reproduce lost keystrokes in `UnitField` on mobile. Check the first digit, decimal input,
+  signed reset times, unit changes and autosave. Preserve unfinished input through a save.
+- Reapply the visible search text when a combobox reopens. A selected option's label alone
+  should still let the user browse all options.
+- Trace Door → Entrance → Door from saved answers through the record preview. When width
+  and height survive the switch, the heading and preview should show them too.
+- On a fresh edit, show the existing build immediately. Remove the first-change message.
+  Keep the last good preview visible during refresh and flag failed refreshes.
+- Show Records only when there are results. Drop the disclaimer and missing-field prompts.
+  Keep the submission checklist responsible for missing answers.
+
+## 2. Make room for editing
+
+- Use the wide container (96rem) for the heading and equal columns. Keep Edit/Preview on
+  narrow screens. Extend the sticky bar's background and border to the viewport edges,
+  aligning its controls with the editor. Check anchor jumps clear the bar at every width.
+- Put Share and Delete beside the title as labelled icon buttons. Connect Share to the
+  draft editor list, add and remove operations. Respect viewer permissions and keep delete
+  confirmation.
+- Show Saved (icon only on mobile), a clickable 3/5 indicator and Submit. Keep edit actions
+  explicit about publishing or proposing. Show failures, offline status and conflicts in text.
+  The progress popover links to missing fields and other blockers, switching back to Edit
+  and revealing collapsed fields before focusing them.
+- Remove repeated progress, idle messages and empty change summaries. Keep the public edit
+  comment accessible. Retain actionable errors, staff requests and review consequences.
+- Mark required inputs with an accessible red asterisk. Use tappable info popovers for
+  definitions from the [rules](../door-rules.md). Give optional radio groups a Clear action.
+  Keep disclosure controls below their content even when open. Reveal existing answers
+  and errors automatically and retain answers when collapsed.
+
+## 3. Combine files and links
+
+- One clickable drop zone. Explain that a schematic can prefill build details. Keep undo.
+  List supported formats and limits in the info popover. Expose the configured schematic
+  limit separately from media limits and check it before uploading.
+- Show uploaded and published media together as thumbnails with preview, playback,
+  processing, removal and undo. Reflect pending removals in the preview. Keep schematic
+  rows with primary selection, licensing and sharing controls.
+- Move links here from About. Keep one empty row ready for pasting, infer the type and
+  allow overrides. Use the same trailing empty row for versions and credits. Empty rows
+  never autosave, affect validation or appear in an edit summary.
+
+## 4. Group measurements and timings
+
+- Reuse a single-row width × height × depth control on phones and desktop. Use Door
+  dimensions and Entrance dimensions, with optional depth and individual axis labels.
+- Place volume alongside build dimensions. Derive it until explicitly entered, allow
+  volume alone and flag conflicting exact measurements. Use the existing precision rules.
+  Move the orphaned approximation checkbox to a group-level ≈ toggle for build dimensions.
+  Keep volume precision independent.
+- Keep the main timings visible. Group visible and reset times with timing convention
+  under More timing options where applicable. Explain how each timing is measured.
+- Add independent ≈ toggles for extender extension, retraction and both reset times.
+  Carry flags through the manifest, build spec, storage, edit history, previews and
+  catalogue. Clear a flag with its timing. Follow door record rules by excluding only the
+  approximate measurements from exact comparisons.
+
+## 5. Simplify versions and classification
+
+- Start with one Java version. Use compact Edition, From and To rows for both editions
+  and rare split ranges. Offer a single version, a specific end or an open end. Explain
+  how the newest release carries forward. Preserve exclusions when editing.
+- Include server presets in version search. Show the selected server as a removable
+  attribution and preserve server-only evidence separately from general compatibility.
+- Group restrictions by wiring placement, animated, component and miscellaneous. Expose
+  the group in form options. Search across groups, hide empty headings and shorten the
+  action to “Propose ‘name’”.
+- Scope tag choices and validation by build category. Preview incompatible answers before
+  switching. Use the same catalogue naming rules for the eyebrow, preview and saved build.
+- Bring category changes into the edit form. Preview the destination fields and losses,
+  preserve shared facts and show the change in the diff. Extend proposal review for
+  users without reclassification permission. Only authorized editors can apply a move
+  directly. Preserve the build ID, revision checks and history.
+
+## 6. Make attribution easier
+
+- Keep the submitter prefilled. Search for public creators or enter a plain name. Show
+  linked identities without exposing provider IDs. Preserve credit order, roles, custom
+  contributions, Unknown and Common. A name match alone never establishes ownership.
+- Use Completion date with a calendar, Today and support for year-only and month-only
+  entries. Rename “How you know” to Completion evidence.
+
+## Decisions before implementation of the affected fields
+
+- Which patterns can name an Entrance or Utility on their own? Classify category-specific
+  tags and agree on examples before changing shared catalogue titles.
+- Confirm wording for Expandable and Tileable, how they interact with restriction tags,
+  and when to ask for ranges or formulas. Avoid asking for the same classification twice.
+- Decide how records compare overlapping dates of different precision. If adding time
+  down to seconds, preserve the entered precision and timezone and compare in UTC.
+- Decide what Duplicate should copy for a reusable draft template, particularly files,
+  collaborators and credits.
+
+## Verification
+
+Walk through a new door, an extender, a shared draft and a published edit on a phone and
+desktop. Check keyboard navigation, reload after autosave, and compare the preview with
+the submitted result. Run focused checks for the affected core and web code, including
+the catalogue build and bundle budget.
