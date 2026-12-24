@@ -20,7 +20,7 @@ squid profile use production
 ```
 
 Plain HTTP is accepted only for literal IPv4 or IPv6 loopback addresses. Profile configuration is
-non-secret; device credentials and encrypted recovery state use separate stores, which profiles for
+non-secret; device credentials and the encrypted session use separate stores, which profiles for
 the same origin share. Removing the last profile for an origin purges those stores first.
 
 Device signing keys and draft-cache keys use Windows Credential Manager, macOS Keychain, or the
@@ -28,9 +28,9 @@ Linux Secret Service. If native storage is unavailable, callers must explicitly 
 owner-readable file fallback. That choice is pinned per exact origin and remains detectable so
 every subsequent command can display a warning until the credentials are purged or migrated.
 
-Draft caches, resumable operation records, and short-lived sessions are stored in versioned
-XChaCha20-Poly1305 envelopes. Authentication binds every file to its exact origin and state kind,
-so copied, swapped, or modified ciphertext fails closed.
+Short-lived sessions are stored in versioned XChaCha20-Poly1305 envelopes, encrypted with the
+draft-cache key. Authentication binds each file to its exact origin, so copied or modified
+ciphertext fails closed. Drafts stay on the server.
 
 HTTP clients are constructed only from validated trusted profiles. They never follow redirects or
 inherit ambient proxy settings, require TLS 1.2 or newer outside the literal-loopback development

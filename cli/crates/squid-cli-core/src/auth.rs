@@ -16,7 +16,7 @@ use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use crate::credential::{DeviceIdentity, SecretBytes};
-use crate::encrypted_state::{EncryptedStateError, EncryptedStateStore, StateKind};
+use crate::encrypted_state::{EncryptedStateError, EncryptedStateStore};
 use crate::transport::{
     ApiClient, ApiMethod, ApiRequest, ApiResponse, ClientInstanceId, TransportError,
 };
@@ -256,7 +256,7 @@ pub fn load_or_create_auth_state(
         return Ok(state);
     }
     let state = AuthState::new();
-    store.write(StateKind::Session, key, &state)?;
+    store.write(key, &state)?;
     Ok(state)
 }
 
@@ -267,7 +267,7 @@ pub fn load_auth_state(
     store: &EncryptedStateStore,
     key: &SecretBytes,
 ) -> Result<Option<AuthState>, AuthStateError> {
-    let state = store.read::<AuthState>(StateKind::Session, key)?;
+    let state = store.read::<AuthState>(key)?;
     if let Some(state) = &state {
         state.validate()?;
     }
@@ -281,7 +281,7 @@ pub fn save_auth_state(
     state: &AuthState,
 ) -> Result<(), AuthStateError> {
     state.validate()?;
-    store.write(StateKind::Session, key, state)?;
+    store.write(key, state)?;
     Ok(())
 }
 

@@ -1,10 +1,10 @@
-//! Persist private CLI sessions, draft caches, and pending operations as encrypted JSON.
+//! Persist the CLI's private session as encrypted JSON.
 //!
-//! Callers obtain the draft-cache key from CredentialVault and choose a StateKind. The store
-//! serializes each value, encrypts it, and replaces its file under an advisory lock. Reads
-//! authenticate the origin and state kind before returning JSON, so a file copied into another
-//! origin's directory cannot silently become that server's state. CredentialVault owns the key;
-//! deleting these files does not delete it.
+//! Callers obtain the draft-cache key from CredentialVault. The store serializes a value,
+//! encrypts it, and replaces its file under an advisory lock. Reads authenticate the origin
+//! before returning JSON, so a file copied into another origin's directory cannot silently
+//! become that server's session. CredentialVault owns the key; deleting the file does not
+//! delete it.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
@@ -33,54 +33,34 @@ const HEADER_BYTES: usize = ENVELOPE_MAGIC.len() + size_of::<u16>() + NONCE_BYTE
 const MAXIMUM_PLAINTEXT_BYTES: usize = 16 * 1024 * 1024;
 const MAXIMUM_ENCRYPTED_BYTES: u64 = (MAXIMUM_PLAINTEXT_BYTES + HEADER_BYTES + 16) as u64;
 
-/// Fixed state coordinates; arbitrary filenames are never accepted.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum StateKind {
-    DraftCache,
-    PendingOperations,
-    Session,
-}
+const STATE_NAME: &[u8] = b"session";
+const STATE_FILENAME: &str = "session.state";
 
-impl StateKind {
-    const ALL: [Self; 3] = [Self::DraftCache, Self::PendingOperations, Self::Session];
-
-    const fn name(self) -> &'static str {
-        match self {
-            Self::DraftCache => "draft-cache",
-            Self::PendingOperations => "pending-operations",
-            Self::Session => "session",
-        }
-    }
-
-    fn filename(self) -> String {
-        format!("{}.state", self.name())
-    }
-}
-
-/// Encrypted JSON files for one API origin, protected by a shared advisory lock file.
+/// The encrypted session file for one API origin, protected by an advisory lock file.
 ///
 /// Reads take a shared lock; mutations take an exclusive lock. Both block the calling thread.
-/// Authentication binds each value to its normalized origin and state kind, so moving a file
-/// to another origin or kind fails authentication even when the encryption key is the same.
+/// Authentication binds the value to its normalized origin, so moving the file to another
+/// origin fails authentication even when the encryption key is the same.
 #[derive(Clone, Debug)]
 pub struct EncryptedStateStore {
     directory: PathBuf,
-    associated_data_prefix: Vec<u8>,
+    associated_data: Vec<u8>,
 }
 
 impl EncryptedStateStore {
     /// Isolate state by the same normalized-origin hash used for credentials.
     #[must_use]
     pub fn new(paths: &ProfilePaths, origin: &ApiOrigin) -> Self {
-        let mut associated_data_prefix = b"squid-cli-state-v1\0".to_vec();
-        associated_data_prefix.extend_from_slice(origin.as_str().as_bytes());
-        associated_data_prefix.push(0);
+        let mut associated_data = b"squid-cli-state-v1\0".to_vec();
+        associated_data.extend_from_slice(origin.as_str().as_bytes());
+        associated_data.push(0);
+        associated_data.extend_from_slice(STATE_NAME);
         Self {
             directory: paths
                 .state_directory
                 .join("encrypted")
                 .join(origin.storage_key()),
-            associated_data_prefix,
+            associated_data,
         }
     }
 
@@ -90,13 +70,12 @@ impl EncryptedStateStore {
     /// invalid JSON returns an error rather than an empty value.
     pub fn read<T: DeserializeOwned>(
         &self,
-        kind: StateKind,
         key: &SecretBytes,
     ) -> Result<Option<T>, EncryptedStateError> {
         secure_directory(&self.directory)?;
         let lock = open_lock(&self.directory)?;
         FileExt::lock_shared(&lock).map_err(EncryptedStateError::Io)?;
-        let result = self.read_unlocked(kind, key);
+        let result = self.read_unlocked(key);
         FileExt::unlock(&lock).map_err(EncryptedStateError::Io)?;
         result
     }
@@ -106,97 +85,36 @@ impl EncryptedStateStore {
     /// A later sync or unlock failure can return an error after the replacement is visible.
     pub fn write<T: Serialize>(
         &self,
-        kind: StateKind,
         key: &SecretBytes,
         value: &T,
     ) -> Result<(), EncryptedStateError> {
         secure_directory(&self.directory)?;
         let lock = open_lock(&self.directory)?;
         FileExt::lock_exclusive(&lock).map_err(EncryptedStateError::Io)?;
-        let result = self.write_unlocked(kind, key, value);
+        let result = self.write_unlocked(key, value);
         FileExt::unlock(&lock).map_err(EncryptedStateError::Io)?;
         result
     }
 
-    /// Read, mutate, and replace a JSON value while holding one exclusive lock.
-    ///
-    /// Call `initial` only when no saved value exists. If `mutation` fails, leave the file
-    /// unchanged. Both callbacks run under the lock and must not call this store again.
-    /// External effects of a callback are not rolled back when saving fails.
-    pub fn update<T, R, E>(
-        &self,
-        kind: StateKind,
-        key: &SecretBytes,
-        initial: impl FnOnce() -> T,
-        mutation: impl FnOnce(&mut T) -> Result<R, E>,
-    ) -> Result<R, EncryptedUpdateError<E>>
-    where
-        T: DeserializeOwned + Serialize,
-    {
-        secure_directory(&self.directory).map_err(EncryptedUpdateError::State)?;
-        let lock = open_lock(&self.directory).map_err(EncryptedUpdateError::State)?;
-        FileExt::lock_exclusive(&lock)
-            .map_err(EncryptedStateError::Io)
-            .map_err(EncryptedUpdateError::State)?;
-        let result = (|| {
-            let mut value = self
-                .read_unlocked(kind, key)
-                .map_err(EncryptedUpdateError::State)?
-                .unwrap_or_else(initial);
-            let mutation_result = mutation(&mut value).map_err(EncryptedUpdateError::Mutation)?;
-            self.write_unlocked(kind, key, &value)
-                .map_err(EncryptedUpdateError::State)?;
-            Ok(mutation_result)
-        })();
-        FileExt::unlock(&lock)
-            .map_err(EncryptedStateError::Io)
-            .map_err(EncryptedUpdateError::State)?;
-        result
-    }
-
-    /// Delete one encrypted state value without affecting credentials.
-    pub fn delete(&self, kind: StateKind) -> Result<(), EncryptedStateError> {
-        secure_directory(&self.directory)?;
-        let lock = open_lock(&self.directory)?;
-        FileExt::lock_exclusive(&lock).map_err(EncryptedStateError::Io)?;
-        let result = remove_file_if_present(&self.path(kind), &self.directory);
-        FileExt::unlock(&lock).map_err(EncryptedStateError::Io)?;
-        result
-    }
-
-    /// Delete this origin's known state files without deleting its credential-store key.
-    ///
-    /// Files are removed in sequence; an error may leave the purge partly complete.
+    /// Delete this origin's session without deleting its credential-store key.
     pub fn purge(&self) -> Result<(), EncryptedStateError> {
         secure_directory(&self.directory)?;
         let lock = open_lock(&self.directory)?;
         FileExt::lock_exclusive(&lock).map_err(EncryptedStateError::Io)?;
-        let result = (|| {
-            for kind in StateKind::ALL {
-                remove_file_if_present(&self.path(kind), &self.directory)?;
-            }
-            Ok(())
-        })();
+        let result = remove_file_if_present(&self.path(), &self.directory);
         FileExt::unlock(&lock).map_err(EncryptedStateError::Io)?;
         result
     }
 
-    fn path(&self, kind: StateKind) -> PathBuf {
-        self.directory.join(kind.filename())
-    }
-
-    fn associated_data(&self, kind: StateKind) -> Vec<u8> {
-        let mut value = self.associated_data_prefix.clone();
-        value.extend_from_slice(kind.name().as_bytes());
-        value
+    fn path(&self) -> PathBuf {
+        self.directory.join(STATE_FILENAME)
     }
 
     fn read_unlocked<T: DeserializeOwned>(
         &self,
-        kind: StateKind,
         key: &SecretBytes,
     ) -> Result<Option<T>, EncryptedStateError> {
-        let path = self.path(kind);
+        let path = self.path();
         reject_symlink(&path)?;
         let file = match File::open(path) {
             Ok(file) => file,
@@ -230,7 +148,7 @@ impl EncryptedStateStore {
                 XNonce::from_slice(&envelope[nonce_start..nonce_end]),
                 Payload {
                     msg: &envelope[nonce_end..],
-                    aad: &self.associated_data(kind),
+                    aad: &self.associated_data,
                 },
             )
             .map_err(|_error| EncryptedStateError::AuthenticationFailed)?;
@@ -245,7 +163,6 @@ impl EncryptedStateStore {
 
     fn write_unlocked<T: Serialize>(
         &self,
-        kind: StateKind,
         key: &SecretBytes,
         value: &T,
     ) -> Result<(), EncryptedStateError> {
@@ -261,7 +178,7 @@ impl EncryptedStateStore {
                 XNonce::from_slice(nonce.as_ref()),
                 Payload {
                     msg: &plaintext,
-                    aad: &self.associated_data(kind),
+                    aad: &self.associated_data,
                 },
             )
             .map_err(|_error| EncryptedStateError::EncryptionFailed)?;
@@ -270,7 +187,7 @@ impl EncryptedStateStore {
         envelope.extend_from_slice(&ENVELOPE_VERSION.to_be_bytes());
         envelope.extend_from_slice(nonce.as_ref());
         envelope.extend_from_slice(&ciphertext);
-        atomic_write(&self.path(kind), &envelope)
+        atomic_write(&self.path(), &envelope)
     }
 }
 
@@ -383,13 +300,6 @@ pub enum EncryptedStateError {
     Io(#[source] io::Error),
 }
 
-/// Distinguishes encrypted storage failures from caller-owned mutation failures.
-#[derive(Debug)]
-pub enum EncryptedUpdateError<E> {
-    State(EncryptedStateError),
-    Mutation(E),
-}
-
 #[cfg(test)]
 mod tests {
     use std::error::Error;
@@ -399,13 +309,13 @@ mod tests {
     use serde::{Deserialize, Serialize};
     use tempfile::tempdir;
 
-    use super::{EncryptedStateError, EncryptedStateStore, StateKind};
+    use super::{EncryptedStateError, EncryptedStateStore};
     use crate::credential::SecretBytes;
     use crate::origin::ApiOrigin;
     use crate::profile::ProfilePaths;
 
     #[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
-    struct DraftCache {
+    struct SavedState {
         revision: u64,
         private_answer: String,
     }
@@ -419,12 +329,12 @@ mod tests {
         let directory = tempdir()?;
         let origin = ApiOrigin::parse("https://example.com")?;
         let store = EncryptedStateStore::new(&ProfilePaths::under(directory.path()), &origin);
-        let expected = DraftCache {
+        let expected = SavedState {
             revision: 7,
             private_answer: String::from("hidden"),
         };
-        store.write(StateKind::DraftCache, &key(3), &expected)?;
-        let actual = store.read::<DraftCache>(StateKind::DraftCache, &key(3))?;
+        store.write(&key(3), &expected)?;
+        let actual = store.read::<SavedState>(&key(3))?;
         assert_eq!(actual, Some(expected));
         Ok(())
     }
@@ -436,9 +346,9 @@ mod tests {
         let first_origin = ApiOrigin::parse("https://example.com")?;
         let second_origin = ApiOrigin::parse("https://example.net")?;
         let first = EncryptedStateStore::new(&paths, &first_origin);
-        first.write(StateKind::Session, &key(3), &"token")?;
+        first.write(&key(3), &"token")?;
         assert!(matches!(
-            first.read::<String>(StateKind::Session, &key(4)),
+            first.read::<String>(&key(4)),
             Err(EncryptedStateError::AuthenticationFailed),
         ));
 
@@ -455,7 +365,7 @@ mod tests {
         fs::create_dir_all(&second_directory)?;
         fs::copy(first_path, second_directory.join("session.state"))?;
         assert!(matches!(
-            second.read::<String>(StateKind::Session, &key(3)),
+            second.read::<String>(&key(3)),
             Err(EncryptedStateError::AuthenticationFailed),
         ));
         Ok(())
@@ -467,12 +377,12 @@ mod tests {
         let paths = ProfilePaths::under(directory.path());
         let origin = ApiOrigin::parse("https://example.com")?;
         let store = EncryptedStateStore::new(&paths, &origin);
-        store.write(StateKind::PendingOperations, &key(8), &vec!["one"])?;
+        store.write(&key(8), &vec!["one"])?;
         let path = paths
             .state_directory
             .join("encrypted")
             .join(origin.storage_key())
-            .join("pending-operations.state");
+            .join("session.state");
         let mut contents = fs::read(&path)?;
         let last = contents
             .last_mut()
@@ -480,7 +390,7 @@ mod tests {
         *last ^= 1;
         fs::write(path, contents)?;
         assert!(matches!(
-            store.read::<Vec<String>>(StateKind::PendingOperations, &key(8)),
+            store.read::<Vec<String>>(&key(8)),
             Err(EncryptedStateError::AuthenticationFailed),
         ));
         Ok(())
@@ -495,7 +405,7 @@ mod tests {
         let paths = ProfilePaths::under(directory.path());
         let origin = ApiOrigin::parse("https://example.com")?;
         let store = EncryptedStateStore::new(&paths, &origin);
-        store.write(StateKind::Session, &key(9), &"token")?;
+        store.write(&key(9), &"token")?;
         let state_directory = paths
             .state_directory
             .join("encrypted")

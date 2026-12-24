@@ -1,7 +1,7 @@
 //! Keep the CLI's device signing key and local encryption key for each API origin.
 //!
 //! The signing key proves the enrolled device's identity to the server. The draft-cache key
-//! encrypts local sessions, saved drafts, and pending operations through EncryptedStateStore.
+//! encrypts the local session through EncryptedStateStore; drafts stay on the server.
 //! CredentialVault selects the system credential store, or an explicitly allowed file fallback,
 //! and saves that choice so later calls keep using the same backend for both keys.
 
@@ -431,7 +431,7 @@ pub fn load_or_create_device_identity<N: CredentialStore>(
     Ok((identity, true, backend))
 }
 
-/// Load or create the 256-bit key used for local encrypted state, including sessions and drafts.
+/// Load or create the 256-bit key used to encrypt the local session.
 ///
 /// Return the key, whether it was created, and the selected backend. As with device identities,
 /// callers must serialize concurrent first-time initialization.
