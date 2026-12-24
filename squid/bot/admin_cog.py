@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import re
 from functools import partial
 from typing import TYPE_CHECKING, Literal, Self
@@ -12,12 +13,13 @@ from discord.ext import commands
 from discord.ext.commands import Greedy
 from pydantic import ValidationError
 
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.actors import user_install_only
 from squid.bot.cases_cog import CaseCog
 from squid.bot.reactions import ReactionEvent, ReactionFilter, reaction_handler
 from squid.bot.tags_view import TagsScreen
-from squid.bot.ui import link_node, text_node
+from squid.bot.ui import link_node, render_payload, text_node
 from squid.bot.utils.autocomplete import suggests
 from squid.bot.utils.permissions import Grants, enforce, requires
 from squid.core.accounts.domain import IdentityProvider
@@ -40,6 +42,8 @@ from squid_ui.ext.discord.commands import to_locale_str
 
 if TYPE_CHECKING:
     import squid.bot.app
+
+logger = logging.getLogger(__name__)
 
 
 class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
@@ -167,8 +171,22 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 everyone=False, users=(message.author,), roles=False, replied_user=False
             ),
         )
-        await sent_message.add_reaction("❌")
-        await message.delete()
+        # The copy is public now, so a later failure must not make the moderator paste it again.
+        try:
+            await sent_message.add_reaction("❌")
+        except discord.HTTPException:
+            logger.warning("Could not add the delete reaction to archived copy %s", sent_message.id, exc_info=True)
+        try:
+            await message.delete()
+        except discord.NotFound:
+            pass
+        except discord.HTTPException:
+            logger.warning("Could not delete archived message %s", message.id, exc_info=True)
+            url = ui.text_link(message.jump_url, message.jump_url)
+            remaining = md_tr(
+                t"admin-paste-original-remains = The message was copied, but I could not delete the original. Delete it yourself to finish the move: {url}"
+            )
+            await interaction.followup.send(view=render_payload([text_node(remaining)]).layout, ephemeral=True)
 
     @reaction_handler("add", filter=ReactionFilter(emojis=frozenset({"❌"})), recover=True)
     async def delete_archived_message(self, event: ReactionEvent) -> None:

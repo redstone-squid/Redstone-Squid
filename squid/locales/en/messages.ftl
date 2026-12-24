@@ -712,6 +712,8 @@ admin-open-spreadsheet = Open spreadsheet
 
 admin-paste-empty = Select a message with Apps → Archive Message first.
 
+admin-paste-original-remains = The message was copied, but I could not delete the original. Delete it yourself to finish the move: { $url }
+
 admin-paste-same-channel = Run { $paste } in a different channel to move this message.
 
 admin-paste-server-only = Use /paste in a server channel.
