@@ -378,6 +378,7 @@ class DraftWorkspace(ui.Reactive):
             AttachmentValues(files=(FileMembership(source_id=file_id, present=False),)).edit_values(),
             tr(t"draft-history-remove-file = Remove submission file"),
         )
+        self.notice = ""
 
     async def use_file(self, file_id: UUID) -> None:
         """Download a file found in the build-log post the draft was inferred from."""
@@ -387,6 +388,8 @@ class DraftWorkspace(ui.Reactive):
             self.notice = tr(
                 t"draft-editor-file-download-failed = The file could not be downloaded. Replace or remove it."
             )
+        else:
+            self.notice = ""
         await self.reload()
 
     async def infer_schematic(self, transaction: Transaction) -> None:
@@ -467,6 +470,7 @@ class DraftWorkspace(ui.Reactive):
             AttachmentValues(primary=file_id, select_primary=True).edit_values(),
             tr(t"draft-history-primary = Choose primary schematic"),
         )
+        self.notice = ""
 
     async def replace_file(
         self, file_id: UUID, source: ui.forms.UploadedFile, *, base_revision: int | None = None
