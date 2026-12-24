@@ -6,6 +6,7 @@ the whole query. The result identifies a field value, range, or bare term and
 the span that a selected completion should replace.
 """
 
+import re
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -15,8 +16,7 @@ from squid.core.search.application.parser import render_value as render_value
 _TOKEN_BREAKS = frozenset(" \t\n()[]")
 """Token boundaries outside quotes; field operators stay within the token."""
 
-_OPERATORS = (":", "<=", ">=", "<", ">")
-"""Check two-character comparisons before their one-character forms."""
+_OPERATOR = re.compile(r":|[<>]=?")
 
 BOOLEAN_KEYWORDS = ("AND", "OR", "NOT")
 
@@ -147,11 +147,8 @@ def _open_range(query: str, position: int) -> int | None:
 def _field_before(query: str, bracket: int, registry: FieldRegistry) -> FieldDefinition | None:
     """Resolve the field whose operator immediately precedes an opening bracket."""
     head = query[:bracket]
-    for operator in _OPERATORS:
-        if head.endswith(operator):
-            name = head[: -len(operator)]
-            return registry.resolve(name[_token_start(name, len(name)) :])
-    return None
+    field, _ = _split_field(head[_token_start(head, bracket) :], registry)
+    return field
 
 
 def _split_field(token: str, registry: FieldRegistry) -> tuple[FieldDefinition | None, int]:
@@ -160,12 +157,8 @@ def _split_field(token: str, registry: FieldRegistry) -> tuple[FieldDefinition |
     Return `(None, 0)` for bare terms and unknown field names. Unknown names receive
     field-name suggestions rather than value suggestions.
     """
-    for operator in _OPERATORS:
-        head, separator, _ = token.partition(operator)
-        if not separator:
-            continue
-        field = registry.resolve(head)
-        if field is None:
-            return None, 0
-        return field, len(head) + len(operator)
-    return None, 0
+    operator = _OPERATOR.search(token)
+    if operator is None:
+        return None, 0
+    field = registry.resolve(token[: operator.start()])
+    return (field, operator.end()) if field is not None else (None, 0)
