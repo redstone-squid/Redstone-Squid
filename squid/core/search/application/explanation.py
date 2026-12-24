@@ -17,6 +17,7 @@ test checks that the two agree.
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
+from operator import eq, ge, gt, le, lt
 
 from whenever import Instant
 
@@ -37,7 +38,7 @@ from squid.core.search.domain import (
     TextMatch,
 )
 from squid.core.search.domain.evidence import FieldMatch, FieldValue, SearchEvidence
-from squid.core.search.domain.query import has_holder_clauses, typed_value
+from squid.core.search.domain.query import has_holder_clauses, typed_comparisons
 from squid.core.search.domain.text import TermExpansion, TextAnalysis, is_cjk, normalize_text
 
 type _Truth = bool | None
@@ -280,26 +281,17 @@ def _sequence_spans(value: TextAnalysis, query: TextAnalysis) -> tuple[tuple[int
 
 
 def _compare(value: object, expression: FieldExpression, field_type: FieldType) -> _Truth:
-    """Compare a stored value with a clause as SQL would.
-
-    The stored value and the clause's value both have the field's type, which the
-    checker cannot see through the unions; hence the suppressions below.
-    """
+    """Compare a stored value with a clause as SQL would."""
     if not isinstance(value, Decimal | Instant | bool | str):
         return None
-    target = expression.value
-    if isinstance(target, RangeValue):
-        lower, upper = typed_value(target.lower, field_type), typed_value(target.upper, field_type)
-        return lower <= value <= upper  # type: ignore[operator]
-    compared = typed_value(target, field_type)
-    match expression.operator:
-        case ComparisonOperator.EQUAL:
-            return value == compared
-        case ComparisonOperator.LESS_THAN:
-            return value < compared  # type: ignore[operator]
-        case ComparisonOperator.LESS_THAN_OR_EQUAL:
-            return value <= compared  # type: ignore[operator]
-        case ComparisonOperator.GREATER_THAN:
-            return value > compared  # type: ignore[operator]
-        case ComparisonOperator.GREATER_THAN_OR_EQUAL:
-            return value >= compared  # type: ignore[operator]
+    compare = {
+        ComparisonOperator.EQUAL: eq,
+        ComparisonOperator.LESS_THAN: lt,
+        ComparisonOperator.LESS_THAN_OR_EQUAL: le,
+        ComparisonOperator.GREATER_THAN: gt,
+        ComparisonOperator.GREATER_THAN_OR_EQUAL: ge,
+    }
+    return all(
+        compare[operator](value, compared)
+        for operator, compared in typed_comparisons(expression.operator, expression.value, field_type)
+    )

@@ -119,9 +119,9 @@ def test_parser_normalizes_alias_and_timestamp() -> None:
     assert parsed.expression == FieldExpression(
         _field("completion_at"),
         ComparisonOperator.GREATER_THAN_OR_EQUAL,
-        "2026-07-30T00:00:00",
+        "2026-07-30",
     )
-    assert parsed.normalized == "completion_at>=2026-07-30T00:00:00"
+    assert parsed.normalized == "completion_at>=2026-07-30"
 
 
 def test_parser_coerces_units_for_database_defined_data_tag() -> None:

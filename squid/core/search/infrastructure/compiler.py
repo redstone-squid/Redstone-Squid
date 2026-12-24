@@ -7,7 +7,6 @@ a keyword compares the whole normalized value. Negated clauses never use close
 spellings, so `NOT slime` excludes only what was typed.
 """
 
-from decimal import Decimal
 from itertools import pairwise
 from re import fullmatch
 from typing import cast
@@ -36,7 +35,7 @@ from squid.core.search.domain import (
     TextExpression,
     TextMatch,
 )
-from squid.core.search.domain.query import has_holder_clauses, typed_value
+from squid.core.search.domain.query import ScalarValue, TypedValue, has_holder_clauses, typed_comparisons
 from squid.core.search.domain.text import TermExpansion, is_cjk, normalize_text
 from squid.core.search.models import SearchDocument, SearchValue
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation
@@ -371,26 +370,24 @@ def _comparison(
     column: ColumnElement[object],
     expression: FieldExpression,
     field_type: FieldType,
-    compared: object = None,
+    compared: ScalarValue | RangeValue | None = None,
 ) -> ColumnElement[bool]:
     """Compare a column with the clause's value, or with `compared` when the stored value differs."""
-    target = expression.value if compared is None else compared
-    if isinstance(target, RangeValue):
-        lower = typed_value(target.lower, field_type)
-        upper = typed_value(target.upper, field_type)
-        return column.between(lower, upper)
-    assert isinstance(target, str | int | float | Decimal | bool)
-    value = typed_value(target, field_type)
-    # SQLAlchemy rejects ordering comparisons against a boolean even if we
-    # only use the equality result.
-    match expression.operator:
-        case ComparisonOperator.EQUAL:
-            return column == value
-        case ComparisonOperator.LESS_THAN:
-            return column < value
-        case ComparisonOperator.LESS_THAN_OR_EQUAL:
-            return column <= value
-        case ComparisonOperator.GREATER_THAN:
-            return column > value
-        case ComparisonOperator.GREATER_THAN_OR_EQUAL:
-            return column >= value
+    value = expression.value if compared is None else compared
+
+    def test(operator: ComparisonOperator, bound: TypedValue) -> ColumnElement[bool]:
+        # SQLAlchemy rejects ordering comparisons against a boolean even if we
+        # only use the equality result.
+        match operator:
+            case ComparisonOperator.EQUAL:
+                return column == bound
+            case ComparisonOperator.LESS_THAN:
+                return column < bound
+            case ComparisonOperator.LESS_THAN_OR_EQUAL:
+                return column <= bound
+            case ComparisonOperator.GREATER_THAN:
+                return column > bound
+            case ComparisonOperator.GREATER_THAN_OR_EQUAL:
+                return column >= bound
+
+    return and_(*(test(*part) for part in typed_comparisons(expression.operator, value, field_type)))

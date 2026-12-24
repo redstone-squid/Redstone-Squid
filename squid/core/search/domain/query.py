@@ -7,7 +7,7 @@ converts values before the backend compiles the tree into a filter.
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from enum import StrEnum
 from typing import ClassVar
@@ -68,6 +68,7 @@ class FieldExpression:
     field: FieldDefinition
     operator: ComparisonOperator
     value: ScalarValue | RangeValue
+    """A timestamp is an ISO string; one without a time covers its whole UTC day."""
     phrase: bool = False
 
     def stored(self) -> tuple[str, ScalarValue | RangeValue]:
@@ -288,18 +289,46 @@ def has_holder_clauses(query: SearchQuery) -> bool:
     return not isinstance(query, BuildQuery) and contains(query.expression)
 
 
-def typed_value(value: ScalarValue, field_type: FieldType) -> str | Decimal | bool | Instant:
-    """Convert a query value to the type its field stores.
+type TypedValue = str | Decimal | bool | Instant
 
-    Dates and timestamps without an explicit offset are UTC.
+
+def typed_comparisons(
+    operator: ComparisonOperator, value: ScalarValue | RangeValue, field_type: FieldType
+) -> tuple[tuple[ComparisonOperator, TypedValue], ...]:
+    """Break a clause into comparisons a stored value must all pass, in the type the field stores.
+
+    A date covers its whole UTC day: `<=2025-06-30` keeps that day and `>2025-06-30` starts after it.
+    Timestamps without an explicit offset are UTC.
     """
-    if field_type is FieldType.NUMBER:
-        return Decimal(str(value))
-    if field_type is FieldType.TIMESTAMP:
-        parsed = datetime.fromisoformat(str(value))
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=UTC)
-        return Instant(parsed)
-    if field_type is FieldType.BOOLEAN:
-        return bool(value)
-    return str(value)
+    if isinstance(value, RangeValue):
+        return (
+            *typed_comparisons(ComparisonOperator.GREATER_THAN_OR_EQUAL, value.lower, field_type),
+            *typed_comparisons(ComparisonOperator.LESS_THAN_OR_EQUAL, value.upper, field_type),
+        )
+    match field_type:
+        case FieldType.NUMBER:
+            return ((operator, Decimal(str(value))),)
+        case FieldType.BOOLEAN:
+            return ((operator, bool(value)),)
+        case FieldType.TEXT:
+            return ((operator, str(value)),)
+        case FieldType.TIMESTAMP:
+            pass
+    try:
+        day = date.fromisoformat(str(value))
+    except ValueError:
+        moment = datetime.fromisoformat(str(value))
+        return ((operator, Instant(moment if moment.tzinfo else moment.replace(tzinfo=UTC))),)
+    first = Instant(datetime.combine(day, time.min, UTC))
+    # The database stores microseconds, so this is the day's last moment.
+    last = Instant(datetime.combine(day, time.max, UTC))
+    match operator:
+        case ComparisonOperator.EQUAL:
+            return (
+                (ComparisonOperator.GREATER_THAN_OR_EQUAL, first),
+                (ComparisonOperator.LESS_THAN_OR_EQUAL, last),
+            )
+        case ComparisonOperator.LESS_THAN | ComparisonOperator.GREATER_THAN_OR_EQUAL:
+            return ((operator, first),)
+        case ComparisonOperator.LESS_THAN_OR_EQUAL | ComparisonOperator.GREATER_THAN:
+            return ((operator, last),)

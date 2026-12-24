@@ -83956,7 +83956,7 @@
                 "type": "null"
               }
             ],
-            "description": "The coerced value: numbers in the field's unit, timestamps as ISO 8601. Null for presence."
+            "description": "The coerced value: numbers in the field's unit, timestamps as ISO 8601, and a date alone for that whole UTC day. Null for presence."
           },
           "is_set": {
             "oneOf": [
@@ -84233,7 +84233,7 @@
                 "type": "null"
               }
             ],
-            "description": "The coerced value: numbers in the field's unit, timestamps as ISO 8601. Null for presence."
+            "description": "The coerced value: numbers in the field's unit, timestamps as ISO 8601, and a date alone for that whole UTC day. Null for presence."
           },
           "is_set": {
             "oneOf": [

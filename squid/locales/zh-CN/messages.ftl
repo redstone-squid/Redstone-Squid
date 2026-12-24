@@ -2252,7 +2252,7 @@ search-reference-build-kind = `kind:door` · { $categories }
 search-reference-category-features = `orientation:trapdoor`,`type:"full seamless"`,`restriction:observerless`. 引文名称含空格。
 search-reference-category-size = `door_width`,`door_height>=3`,以及`door_depth`以块测量开口. 使用`extender_length>=4`进行伸展。
 search-reference-credit = `creator:Steve`, `version:"Java 1.20"`
-search-reference-dates = `completion_at>=2025-01-01`.此外,`created_at`(提交)和`updated_at`.
+search-reference-dates-utc = `completion_at>=2025-01-01`。此外还有 `created_at`（提交时间）和 `updated_at`。日期涵盖 UTC 的一整天，因此范围包含最后一天。
 search-reference-empty = - 没有结果? 一次删除一个过滤器。 过滤器永远不会显示隐藏的构造。
 search-reference-example-description = **{ $title }** — `{ $query }`
 search-reference-example-reset = 运行示例可以替换您的当前查询，键和排序。

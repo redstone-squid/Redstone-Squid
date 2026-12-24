@@ -3,7 +3,7 @@
 import re
 from collections.abc import Iterable
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal, DecimalException
 from difflib import get_close_matches
 from enum import StrEnum
@@ -19,7 +19,7 @@ from squid.core.search.domain.query import (
     FieldExpression,
     RangeValue,
     ScalarValue,
-    typed_value,
+    typed_comparisons,
 )
 from squid.core.search.domain.scope import CATALOGUE_SCOPES, SearchScope
 from squid_i18n import Text, md_tr, plain
@@ -151,7 +151,7 @@ class FieldRegistry:
         """Convert a literal to the field's value type.
 
         Numbers accept the field's unit suffixes and must be finite and aligned
-        to its numeric step. Timestamps return normalized ISO strings. Booleans
+        to its numeric step. Dates and timestamps return normalized ISO strings. Booleans
         accept true/false, yes/no, and 1/0 without regard to case.
 
         Raises:
@@ -178,8 +178,11 @@ class FieldRegistry:
         if field.value_type is FieldType.TIMESTAMP:
             try:
                 # An offset can move a date outside the years an instant covers.
-                typed_value(raw, field.value_type)
-                return datetime.fromisoformat(raw).isoformat()
+                typed_comparisons(ComparisonOperator.EQUAL, raw, field.value_type)
+                try:
+                    return date.fromisoformat(raw).isoformat()
+                except ValueError:
+                    return datetime.fromisoformat(raw).isoformat()
             except ValueError as error:
                 field_name = field.name
                 raise ValidationError(

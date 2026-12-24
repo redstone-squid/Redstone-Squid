@@ -235,7 +235,8 @@ class SearchPredicate(BaseModel):
     field: str | None = Field(description="The canonical field name, or null for bare text.")
     operator: ComparisonOperator | None
     value: SearchFilterValue | SearchFilterRange | None = Field(
-        description="The coerced value: numbers in the field's unit, timestamps as ISO 8601. Null for presence."
+        description="The coerced value: numbers in the field's unit, timestamps as ISO 8601, and a date alone for "
+        "that whole UTC day. Null for presence."
     )
     is_set: bool | None = Field(description="For presence clauses, whether the field must have a value.")
 

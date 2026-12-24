@@ -32,7 +32,8 @@ def test_compiler_uses_typed_value_exists_for_numeric_range() -> None:
     sql, parameters = _compile("volume:[10 TO 20]")
 
     assert "EXISTS" in sql
-    assert "search_values.numeric_value BETWEEN" in sql
+    assert "search_values.numeric_value >=" in sql
+    assert "search_values.numeric_value <=" in sql
     assert "search_values.field_name" in sql
     assert "volume" in parameters.values()
     assert "10" in {str(value) for value in parameters.values()}

@@ -5448,7 +5448,7 @@ export type SearchFilter = {
     field: string | null;
     operator: ComparisonOperator | null;
     /**
-     * The coerced value: numbers in the field's unit, timestamps as ISO 8601. Null for presence.
+     * The coerced value: numbers in the field's unit, timestamps as ISO 8601, and a date alone for that whole UTC day. Null for presence.
      */
     value: string | number | number | boolean | SearchFilterRange | null;
     /**
@@ -5535,7 +5535,7 @@ export type SearchPredicate = {
     field: string | null;
     operator: ComparisonOperator | null;
     /**
-     * The coerced value: numbers in the field's unit, timestamps as ISO 8601. Null for presence.
+     * The coerced value: numbers in the field's unit, timestamps as ISO 8601, and a date alone for that whole UTC day. Null for presence.
      */
     value: string | number | number | boolean | SearchFilterRange | null;
     /**

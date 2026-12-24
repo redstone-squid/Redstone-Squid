@@ -5232,7 +5232,7 @@ search-reference-category-size = `door_width`, `door_height>=3`, and `door_depth
 
 search-reference-credit = `creator:Steve`, `version:"Java 1.20"`
 
-search-reference-dates = `completion_at>=2025-01-01`. Also `created_at` (submitted) and `updated_at`.
+search-reference-dates-utc = `completion_at>=2025-01-01`. Also `created_at` (submitted) and `updated_at`. A date covers that whole day in UTC, so ranges include their last day.
 
 search-reference-empty = - No results? Remove filters one at a time. Filters never reveal hidden builds.
 

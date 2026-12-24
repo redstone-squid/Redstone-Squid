@@ -23,7 +23,7 @@ BUILD_EXAMPLES = (
     (tr(t"search-example-compact = Compact doors"), "door width<=5 height<=6"),
     (tr(t"search-example-tags = Narrow builds with either tag"), "width<=5 tag:any(slim,seamless)"),
     (tr(t"search-example-exclude = Exclude a restriction"), "door NOT restriction:observerless"),
-    (tr(t"search-example-dates = Completion date range"), "completion_at:[2025-01-01 TO 2026-01-01]"),
+    (tr(t"search-example-dates = Completion date range"), "completion_at:[2025-01-01 TO 2025-12-31]"),
 )
 RECORD_EXAMPLES = (
     (
@@ -142,8 +142,8 @@ def search_help(
             _entry(
                 tr(t"search-reference-label-dates = Dates"),
                 md_tr(
-                    t"search-reference-dates = `completion_at>=2025-01-01`. Also `created_at` (submitted) and "
-                    t"`updated_at`."
+                    t"search-reference-dates-utc = `completion_at>=2025-01-01`. Also `created_at` (submitted) and "
+                    t"`updated_at`. A date covers that whole day in UTC, so ranges include their last day."
                 ),
             ),
         )
