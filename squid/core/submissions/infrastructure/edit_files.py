@@ -111,6 +111,7 @@ class BuildFileEditor:
 
     async def apply(self, build: Build, files: DraftFileEdit, author_account_id: int) -> None:
         session = self._active_session()
+        lost_primary = False
         if files.media or files.selection.remove_media:
             current = await self.current_media(build.id)
             await session.execute(
@@ -120,7 +121,10 @@ class BuildFileEditor:
             )
         if files.selection.remove_schematics:
             removing = BuildSchematic.id.in_(files.selection.remove_schematics) & (BuildSchematic.build_id == build.id)
-            if await session.scalar(select(BuildSchematic.id).where(removing, BuildSchematic.is_primary)):
+            lost_primary = (
+                await session.scalar(select(BuildSchematic.id).where(removing, BuildSchematic.is_primary)) is not None
+            )
+            if lost_primary:
                 await PostgresSchematicPreviewRepository(self._active_session).featured_attachment_changed(build.id)
             await session.execute(delete(BuildSchematic).where(removing))
         now = Instant.now()
@@ -143,6 +147,18 @@ class BuildFileEditor:
                 update(BuildSchematic)
                 .where(BuildSchematic.id == change.schematic_id, BuildSchematic.build_id == build.id)
                 .values(**values)
+            )
+        if lost_primary and files.primary is None:
+            # The oldest schematic takes over, a downloadable one before one only reviewers see.
+            downloadable = (BuildSchematic.visibility == "public_download") & BuildSchematic.withdrawn_at.is_(None)
+            heir = (
+                select(BuildSchematic.id)
+                .where(BuildSchematic.build_id == build.id)
+                .order_by(downloadable.desc(), BuildSchematic.id)
+                .limit(1)
+            )
+            await session.execute(
+                update(BuildSchematic).where(BuildSchematic.id == heir.scalar_subquery()).values(is_primary=True)
             )
         policy = files.selection.schematic_policy
         publication = SchematicPublication(
