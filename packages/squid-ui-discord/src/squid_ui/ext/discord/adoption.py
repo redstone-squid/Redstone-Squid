@@ -13,6 +13,7 @@ the proxy's message and original-response methods raise AdoptionError.
 """
 
 from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
 from typing import Any, cast, overload, override
 from typing import Never as TypingNever
 
@@ -29,6 +30,7 @@ from squid_ui.ext.discord.entities import CONVERSATION_TYPES, entity_ref
 from squid_ui.ext.discord.inspection import classic_rows
 from squid_ui.ext.discord.limits import ComponentLimits
 from squid_ui.ext.discord.media import ThumbnailSize
+from squid_ui.ext.discord.messages.root import AnyMessageRoot
 from squid_ui.ext.discord.native_items import SizedThumbnail
 from squid_ui.ext.discord.primitives.nodes import (
     Button,
@@ -202,6 +204,8 @@ class _AdoptedView(Component[Any, Any]):
         self._assets = tuple(assets)
         self._asset_by_name, self._asset_by_reference = _index_assets(self._assets)
         self._render_keys: dict[int, str] | None = None
+        self._callbacks: set[object] = set()
+        """Interactions whose legacy callback is running. Each reports the view's mutations when it returns."""
 
     @override
     def render(self) -> list[Node] | Document[ComponentsV2Target, Any]:
@@ -537,6 +541,7 @@ class _AdoptedView(Component[Any, Any]):
 
         answers = _responder(event)
         proxy = cast(discord.Interaction, _InteractionProxy(self, answers, view))
+        self._callbacks.add(proxy)
         try:
             try:
                 if values is not None:
@@ -556,33 +561,55 @@ class _AdoptedView(Component[Any, Any]):
                     raise
                 await view.on_error(proxy, error, item)
         finally:
+            self._callbacks.remove(proxy)
             # In the `finally` on purpose: a check or callback that raised still mutated the view,
             # and `mutated` cannot undo that. Reporting it is what keeps the next render honest.
             self.mutated(view)
             if view.is_finished():
                 answers.finish_on_success()
 
-    def _adopt_modal(self, modal: discord.ui.Modal, message_root: Any) -> None:
-        """Put the proxy in front of a modal's submit, which is a second interaction.
 
-        Without this the modal's own `edit_message(view=self)` reaches Discord directly, which
-        is the live second writer adoption exists to avoid. The submit runs outside the mount's
-        dispatch funnel -- no author lock, no generation check, no transaction -- so the mount
-        is refreshed out of band once it returns, the same bargain routed handlers strike.
-        """
-        view = self._view
+@dataclass(frozen=True)
+class _ModalSubmit:
+    """Put the proxy in front of a modal's submit, which is a second interaction.
+
+    Without this the modal's own `edit_message(view=self)` reaches Discord directly, which
+    is the live second writer adoption exists to avoid. The submit runs outside the mount's
+    dispatch funnel -- no author lock, no generation check, no transaction -- so the mount
+    is refreshed out of band once it returns, the same bargain routed handlers strike.
+    """
+
+    component: _AdoptedView
+    message_root: AnyMessageRoot
+    submit: Callable[[discord.Interaction], Awaitable[None]]
+
+    @classmethod
+    def install(cls, modal: discord.ui.Modal, component: _AdoptedView, message_root: AnyMessageRoot) -> None:
         submit = modal.on_submit
+        if isinstance(submit, cls):
+            # A view can keep one modal and send it again after the reader dismisses it.
+            submit = submit.submit
+        modal.on_submit = cls(component, message_root, submit)
 
-        async def on_submit(interaction: discord.Interaction) -> None:
-            proxy = _InteractionProxy(self, ActionResponder(interaction, message_root), view)
-            try:
-                async with watch_acknowledgement(interaction):
-                    await submit(cast(Any, proxy))
-            finally:
-                self.mutated(view)
-            await message_root.schedule()
-
-        modal.on_submit = on_submit
+    async def __call__(self, interaction: discord.Interaction) -> None:
+        component = self.component
+        view = component._view
+        proxy = _InteractionProxy(component, ActionResponder(interaction, self.message_root), view)
+        try:
+            async with watch_acknowledgement(interaction):
+                await self.submit(cast(Any, proxy))
+        finally:
+            # A running callback may be awaiting `modal.wait()`. It reports the mutation when it
+            # returns; reporting it here as well would conflict with its transaction.
+            reported_by_callback = bool(component._callbacks)
+            if not reported_by_callback:
+                component.mutated(view)
+        if reported_by_callback:
+            return
+        if view.is_finished():
+            await self.message_root.finish()
+        else:
+            await self.message_root.schedule()
 
 
 def _overrides(view: discord.ui.View | discord.ui.LayoutView, name: str) -> bool:
@@ -695,7 +722,7 @@ class _ProxyResponse:
                 "answered; open the modal before deferring or replying"
             )
             raise AdoptionError(message)
-        self._proxy.component._adopt_modal(modal, self._proxy.responder.message_root)
+        _ModalSubmit.install(modal, self._proxy.component, self._proxy.responder.message_root)
         await self._proxy.responder.send_modal(modal)
         self._done = True
 
