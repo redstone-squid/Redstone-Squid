@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable
 from typing import override
 
-from squid_reactivity import state
+from squid_reactivity import state, untracked
 from squid_reactivity.resources import resource
 from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.runtime.definition import Component
@@ -50,7 +50,9 @@ class Suspense[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](Co
     async def loaded(self) -> None:
         """Ready once the child's loads finish; the frontend settles it after delivery."""
         if self._settle is not None:
-            await self._settle()
+            # A child that has appeared stays, even when what its loads read changes.
+            with untracked():
+                await self._settle()
 
     @override
     def on_unmount(self) -> None:
