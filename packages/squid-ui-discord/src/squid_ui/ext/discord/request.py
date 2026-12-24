@@ -310,9 +310,14 @@ class Request(Generic[OwnerT, ClientT]):
         async def send(payload: MessagePayload, files: Sequence[discord.File]) -> DeliveryResult:
             # Loading the screen or the route watchdog can defer after destination creation.
             self._response_overrides({"audience": audience})
-            if not self.responded and self._ledger.deferred is not None:
-                interaction = self.interaction
-                assert interaction is not None  # Only interaction deferral sets this ledger state.
+            interaction = self.interaction
+            if (
+                not self.responded
+                and interaction is not None
+                and self.deferred is not None
+                # An update deferral has no placeholder: its original response is the pressed message.
+                and interaction.response.type is discord.InteractionResponseType.deferred_channel_message
+            ):
                 inner = respond_to(
                     interaction,
                     ephemeral=isinstance(audience, Private) or audience == "personal",
@@ -523,19 +528,21 @@ class Request(Generic[OwnerT, ClientT]):
         """Acknowledge an interaction so the first later response completes it.
 
         Non-interaction sources are unchanged. Repeating a managed defer keeps its original
-        policy; a response already acknowledged outside this request cannot be deferred here.
+        policy. After the watchdog has acknowledged a slow press, this only fixes the audience.
+        Any other response made outside this request cannot be deferred here.
         """
         interaction = self.interaction
-        if interaction is None:
-            return
-        if interaction.response.is_done():
-            if self.deferred is None:
-                message = "the interaction was already acknowledged outside this request ledger"
-                raise RuntimeError(message)
+        if interaction is None or self.deferred is not None:
             return
         async with self._ledger.lock:
-            if await defer_once(interaction, ephemeral=policy == "private"):
+            if (
+                await defer_once(interaction, ephemeral=policy == "private")
+                or interaction.response.type is discord.InteractionResponseType.deferred_message_update
+            ):
                 self._ledger.deferred = policy
+            elif self.deferred is None:
+                message = "the interaction was already acknowledged outside this request ledger"
+                raise RuntimeError(message)
 
     @overload
     async def form[FormT: Form[Any]](
