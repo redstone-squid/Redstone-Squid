@@ -38,9 +38,9 @@ from squid.core.notifications.edits import (
     notification_target,
 )
 from squid.core.pagination import Page, PageSelector
-from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.suggestions.domain import Suggestion
 from squid.core.tags.domain import TagValueType
+from squid.core.vocabulary import BUILD_KINDS, RECORD_CRITERIA, VERSION_SCOPES
 from squid_i18n import md_tr
 from squid_ui.ext.discord import ActionEvent, ChoiceEvent, PressEvent, Request, SubmitEvent, ToggleEvent
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -414,8 +414,7 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
                     label=tr(t"bot-notifications-view-build-kind = Build kind"),
                     required=False,
                     options=tuple(
-                        ui.forms.ChoiceOption(item.value, item.value.replace("_", " ").title(), item.value)
-                        for item in BuildKind
+                        ui.forms.ChoiceOption(item.value, label, item.value) for item, label in BUILD_KINDS.items()
                     ),
                 ),
                 ui.forms.ChoiceField(
@@ -423,8 +422,7 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
                     label=tr(t"bot-notifications-view-base-title = Record criterion"),
                     required=False,
                     options=tuple(
-                        ui.forms.ChoiceOption(item.value, item.value.replace("_", " ").title(), item.value)
-                        for item in RecordCriterion
+                        ui.forms.ChoiceOption(item.value, label, item.value) for item, label in RECORD_CRITERIA.items()
                     ),
                 ),
                 ui.forms.ChoiceField(
@@ -432,8 +430,7 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
                     label=tr(t"bot-notifications-view-version-scope = Version scope"),
                     required=False,
                     options=tuple(
-                        ui.forms.ChoiceOption(item.value, item.value.replace("_", " ").title(), item.value)
-                        for item in RecordVersionShortcut
+                        ui.forms.ChoiceOption(item.value, label, item.value) for item, label in VERSION_SCOPES.items()
                     ),
                 ),
                 ui.forms.TextField(

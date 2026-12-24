@@ -18,7 +18,7 @@ from squid.core.records.domain import BuildKind
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape, PatternShape
 from squid.core.suggestions.domain import Suggestion
 from squid.core.versions.domain import Edition
-from squid.core.vocabulary import RECORD_FACTS
+from squid.core.vocabulary import BUILD_KINDS, RECORD_FACTS
 from squid_i18n import Text
 from squid_ui.ext.discord import ActionEvent, PressEvent, ResponseSpec, ScopeKind, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -293,7 +293,7 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
             key="kind",
             label=tr(t"bot-submission-records-build-kind = Build kind"),
             required=required,
-            options=tuple(ui.forms.ChoiceOption(kind.value, kind.value.title(), kind) for kind in BuildKind),
+            options=tuple(ui.forms.ChoiceOption(kind.value, label, kind) for kind, label in BUILD_KINDS.items()),
         )
 
     async def _choose_restriction(self, event: PressEvent[RedstoneSquid]) -> None:
