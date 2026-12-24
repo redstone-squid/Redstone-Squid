@@ -49,7 +49,6 @@
    */
   type Props = {
     label: string;
-    hint?: string;
     error?: string;
     disabled?: boolean;
     value: FieldValue;
@@ -61,7 +60,6 @@
   };
   let {
     label,
-    hint,
     error,
     disabled = false,
     value,
@@ -371,7 +369,7 @@
   }
 </script>
 
-<FieldGroup {label} {hint} {error} {disabled}>
+<FieldGroup {label} {error} {disabled}>
   {#each OPENING_AXES as axis, index (axis)}
     {@const size = readAxis(doc, axis)}
     <FieldGroup label={axisLabels[axis]()} compound>

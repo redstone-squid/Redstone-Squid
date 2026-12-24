@@ -13,7 +13,6 @@
    */
   type Props = {
     name: string;
-    error?: string;
     disabled?: boolean;
     /** Whether the draft already lists other sizes, which only an expandable or tileable door has. */
     sized: boolean;
@@ -24,7 +23,7 @@
     onchange: (tags: string[], scaling: Scaling | null) => void;
     sizes: Snippet;
   };
-  let { name, error, disabled, sized, unbounded, tags, options, onchange, sizes }: Props = $props();
+  let { name, disabled, sized, unbounded, tags, options, onchange, sizes }: Props = $props();
 
   const scaling = $derived(scalingOf(tags) ?? (sized ? "expandable" : null));
   const labels: Record<Scaling, () => string> = {
@@ -55,7 +54,6 @@
   <ChoiceGroup
     label={m.draftScaling()}
     labelVisibility="hidden"
-    {error}
     name={`${name}-kind`}
     variant="inline"
     clearLabel={m.draftClear()}
