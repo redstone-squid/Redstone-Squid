@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { isEqual } from "es-toolkit";
+  import { untrack } from "svelte";
   import * as m from "@/locales/messages.gen";
   import ListField from "@/ui/forms/ListField.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
@@ -43,7 +45,8 @@
   }: Props = $props();
 
   type Row = { url: string; kind: LinkKind; chosen: boolean };
-  let items = $state<Row[]>(readLinks(value).map((link) => ({ ...link, chosen: true })));
+  const rows = (links: DraftLink[]): Row[] => links.map((link) => ({ ...link, chosen: true }));
+  let items = $state<Row[]>(untrack(() => rows(readLinks(value))));
   const kindLabels = {
     video: m.draftLinkVideo,
     image: m.draftLinkImage,
@@ -52,15 +55,23 @@
   const kinds = LINK_KINDS.map((kind) => ({ value: kind, label: kindLabels[kind]() }));
   const invalid = (row: Row) => row.url.trim() !== "" && !isWebUrl(row.url.trim());
 
+  const links = (): DraftLink[] =>
+    items.flatMap(({ url, kind }) => (url.trim() === "" ? [] : [{ url: url.trim(), kind }]));
+  // Follow links saved elsewhere, but keep an address that can't be sent yet.
+  $effect(() => {
+    const saved = readLinks(value);
+    untrack(() => {
+      if (!items.some(invalid) && !isEqual(links(), saved)) items = rows(saved);
+    });
+  });
+
   function changed(): void {
     if (items.some(invalid)) {
       onerror(m.draftLinkInvalid());
       return;
     }
     onerror(null);
-    onedit(
-      items.flatMap(({ url, kind }) => (url.trim() === "" ? [] : [{ url: url.trim(), kind }])),
-    );
+    onedit(links());
   }
 </script>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isEqual } from "es-toolkit";
   import { tick, untrack } from "svelte";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -60,18 +61,22 @@
     return { name: "", role: "creator", part: "" };
   }
 
-  function changed(): void {
-    onedit(
-      items.flatMap(({ name, role, part, original }) => {
-        const trimmed = name.trim();
-        if (trimmed === "") return [];
-        const credit: Credit =
-          original?.name === trimmed ? { ...original, role } : { name: trimmed, role };
-        delete credit.display_role;
-        return [part.trim() === "" ? credit : { ...credit, display_role: part.trim() }];
-      }),
-    );
-  }
+  const credits = (): Credit[] =>
+    items.flatMap(({ name, role, part, original }) => {
+      const trimmed = name.trim();
+      if (trimmed === "") return [];
+      const credit: Credit =
+        original?.name === trimmed ? { ...original, role } : { name: trimmed, role };
+      delete credit.display_role;
+      return [part.trim() === "" ? credit : { ...credit, display_role: part.trim() }];
+    });
+  // Follow credits saved elsewhere, such as by another editor of the draft.
+  $effect(() => {
+    const saved = readCredits(value);
+    untrack(() => {
+      if (!isEqual(credits(), saved)) items = start();
+    });
+  });
 </script>
 
 <div bind:this={root}>
@@ -92,7 +97,7 @@
       {detail}
       {hint}
       {error}
-      bind:items={() => items, (next) => ((items = next), changed())}
+      bind:items={() => items, (next) => ((items = next), onedit(credits()))}
       newItem={blank}
       {max}
       reorderable
@@ -114,7 +119,7 @@
             value={item.name}
             oninput={(event) => {
               item.name = event.currentTarget.value;
-              changed();
+              onedit(credits());
             }}
           />
           <SelectField
@@ -124,7 +129,7 @@
             value={item.role}
             onchange={(event) => {
               item.role = event.currentTarget.value;
-              changed();
+              onedit(credits());
             }}
           />
           <TextField
@@ -137,7 +142,7 @@
             value={item.part}
             oninput={(event) => {
               item.part = event.currentTarget.value;
-              changed();
+              onedit(credits());
             }}
           />
         </Layout>

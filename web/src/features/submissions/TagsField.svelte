@@ -1,5 +1,6 @@
 <script lang="ts">
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
+  import { isEqual } from "es-toolkit";
   import { untrack } from "svelte";
   import type { ChoiceOptionResponse, CommunityTag } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
@@ -113,21 +114,38 @@
     measurements?.onedit(measured, typeof raw === "boolean" ? "now" : "idle");
   }
 
-  /** Save the new tags once each has a definition and a name of its own. */
-  function define(when: "idle" | "now"): void {
-    const tags = fresh.map(({ name, description }) => ({
+  const definitions = () =>
+    fresh.map(({ name, description }) => ({
       name: name.trim(),
       description: description.trim(),
     }));
+
+  /** Why the new tags can't be saved: each needs a definition and a name of its own. */
+  function definitionProblem(tags: CommunityTag[]): string | null {
     const names = new SvelteSet(choices.map((choice) => fold(choice.name)));
     for (const tag of tags) {
-      if (names.has(fold(tag.name))) return created?.onerror?.(m.draftTagDuplicate());
-      if (tag.description === "") return created?.onerror?.(m.draftTagMissing({ name: tag.name }));
+      if (names.has(fold(tag.name))) return m.draftTagDuplicate();
+      if (tag.description === "") return m.draftTagMissing({ name: tag.name });
       names.add(fold(tag.name));
     }
-    created?.onerror?.(null);
-    created?.onedit(tags, when);
+    return null;
   }
+
+  function define(when: "idle" | "now"): void {
+    const tags = definitions();
+    const problem = definitionProblem(tags);
+    created?.onerror?.(problem);
+    if (problem === null) created?.onedit(tags, when);
+  }
+
+  // Follow new tags saved elsewhere, but keep one that can't be saved yet.
+  $effect(() => {
+    const saved = readDefinitions(created?.value);
+    untrack(() => {
+      const tags = definitions();
+      if (definitionProblem(tags) === null && !isEqual(tags, saved)) fresh = saved;
+    });
+  });
 </script>
 
 <Layout pattern="stack" gap="sm">
