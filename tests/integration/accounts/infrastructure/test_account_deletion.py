@@ -18,7 +18,9 @@ from squid.core.builds.domain.credits import CreditKind
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import BuildCredit, OtherBuild
+from squid.core.submissions.domain import DraftStatus, FinalizationJobStatus
 from squid.core.submissions.models.entities import SubmissionDraft
+from squid.core.submissions.models.finalization import SubmissionFinalizationJob
 from tests.support.build_edits import build_edit_session
 from tests.support.creator_credits import publish_credits
 
@@ -154,6 +156,29 @@ async def test_a_pending_submission_blocks_deletion_and_erases_nothing(
                 category="other",
                 origin=SubmissionOrigin.WEB,
                 expires_at=Instant.now().add(hours=24),
+            )
+        )
+        submitted = SubmissionDraft(
+            owner_account_id=account.id,
+            schema_id="build_submission.v1",
+            schema_revision=1,
+            category="other",
+            origin=SubmissionOrigin.WEB,
+            status=DraftStatus.SUBMITTED,
+        )
+        session.add(submitted)
+        await session.flush()
+        # An attempt sent back for changes is over, so it does not count as pending.
+        session.add(
+            SubmissionFinalizationJob(
+                draft_id=submitted.id,
+                requested_by_account_id=account.id,
+                draft_revision=1,
+                payload={},
+                payload_sha256="0" * 64,
+                status=FinalizationJobStatus.NEEDS_ATTENTION,
+                attention_at=Instant.now(),
+                attention_issues=[{"code": "missing"}],
             )
         )
 

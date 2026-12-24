@@ -19,7 +19,7 @@ from squid.core.submissions.models.finalization import SubmissionFinalizationJob
 from squid.core.submissions.models.reviews import BuildSubmission
 
 _UNSUBMITTED = (DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION, DraftStatus.EXPIRED)
-_UNFINISHED_JOBS = (FinalizationJobStatus.PENDING, FinalizationJobStatus.CLAIMED, FinalizationJobStatus.NEEDS_ATTENTION)
+_UNFINISHED_JOBS = (FinalizationJobStatus.PENDING, FinalizationJobStatus.CLAIMED)
 
 
 async def erase_unsubmitted_drafts(session: AsyncSession, account_id: int) -> None:
