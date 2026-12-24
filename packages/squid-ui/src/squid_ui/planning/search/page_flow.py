@@ -2,6 +2,7 @@
 
 from bisect import bisect_right
 from dataclasses import dataclass, replace
+from itertools import pairwise
 from typing import Any
 
 from squid_ui.errors import LayoutSearchExhaustedError
@@ -58,14 +59,18 @@ class PageFlow[R, P]:
             page = min(len(cuts), count - 1)
             # Every later page needs a unit of its own.
             limit = len(legal) - max(1, count - len(cuts))
-            last = page == count - 1
-            if last and self._fits(start, self.size, page, count):
-                return (*cuts, self.size)
-            if last and stop:
-                return None
-            # A page that does not finish the region has another after it.
-            page = min(page, count - 2)
             guess = bisect_right(legal, self.ends.get(start, start + start - previous)) - 1
+            if page == count - 1:
+                # The rest is often many pages long. Measuring a little more than one page usually rules it out.
+                past = guess + 1
+                if (past >= len(legal) - 1 or self._fits(start, legal[past], page, count)) and self._fits(
+                    start, self.size, page, count
+                ):
+                    return (*cuts, self.size)
+                if stop:
+                    return None
+                # A page that does not finish the region has another after it.
+                page -= 1
             low, high = first - 1, limit + 1
             probe, step = min(max(first, guess), limit), 1
             while high - low > 1:
@@ -83,6 +88,17 @@ class PageFlow[R, P]:
             first = low + 1
         return tuple(cuts)
 
+    def _too_few(self, cuts: tuple[int, ...], count: int) -> bool:
+        """Rule out `count` pages by showing that none could end later than the page at its place in `cuts`.
+
+        This takes one small measurement per page. A false result proves nothing.
+        """
+        legal = self.node.legal_ends
+        return not any(
+            self._fits(start, legal[bisect_right(legal, end)], page, count)
+            for page, (start, end) in enumerate(pairwise((0, *cuts[:count])))
+        )
+
     def pack(self) -> Packing | None:
         """Return the fullest-first cuts, or None when some unit does not fit on any page."""
         count = 2
@@ -94,7 +110,9 @@ class PageFlow[R, P]:
             count = len(cuts)
         try:
             for fewer in range(2, count):
-                if fewer not in failed and (better := self._fill(fewer, stop=True)) is not None:
+                if fewer in failed or self._too_few(cuts, fewer):
+                    continue
+                if (better := self._fill(fewer, stop=True)) is not None:
                     return Packing(better, fewest=True)
         except LayoutSearchExhaustedError:
             return Packing(cuts, fewest=False)
