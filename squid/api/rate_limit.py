@@ -57,6 +57,7 @@ _MINECRAFT_CHALLENGE_EXCHANGE_PATHS = frozenset(
     }
 )
 _MINECRAFT_CHALLENGE_APPROVAL_PATH = "/v1/minecraft/auth/challenges/approval"
+_CLI_ENROLLMENT_EXCHANGE_PATH = "/v1/cli/auth/enrollments/exchange"
 _BYPASS_PATHS = frozenset({"/livez", "/health", "/readyz"})
 _POLICY_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
@@ -176,6 +177,7 @@ class ApiRateLimitPolicies:
     minecraft_challenge_start: RateLimitPolicy
     minecraft_challenge_exchange: RateLimitPolicy
     minecraft_challenge_approval: RateLimitPolicy
+    cli_enrollment_exchange: RateLimitPolicy
     anonymous_report: RateLimitPolicy
 
     @classmethod
@@ -205,6 +207,9 @@ class ApiRateLimitPolicies:
                 "minecraft-challenge-approval",
                 config.minecraft_challenge_approval_requests,
                 window,
+            ),
+            cli_enrollment_exchange=RateLimitPolicy(
+                "cli-enrollment-exchange", config.cli_enrollment_exchange_requests, window
             ),
             anonymous_report=RateLimitPolicy("anonymous-report", config.anonymous_report_requests, 3600),
         )
@@ -495,6 +500,8 @@ async def enforce_route_rate_limits(
         checks.append(RateLimitRequest(policies.minecraft_challenge_exchange, identity))
     elif request_path == _MINECRAFT_CHALLENGE_APPROVAL_PATH:
         checks.append(RateLimitRequest(policies.minecraft_challenge_approval, identity))
+    elif request_path == _CLI_ENROLLMENT_EXCHANGE_PATH:
+        checks.append(RateLimitRequest(policies.cli_enrollment_exchange, identity))
     elif request.method in _WRITE_METHODS:
         checks.append(RateLimitRequest(policies.write, identity))
     if caller.kind == "anonymous" and request.method == "POST" and route_path in _REPORT_PATHS:

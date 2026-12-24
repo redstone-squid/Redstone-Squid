@@ -486,6 +486,8 @@ class RateLimitConfig(_FrozenModel):
     minecraft_challenge_start_requests: int = Field(default=10, ge=1)
     minecraft_challenge_exchange_requests: int = Field(default=120, ge=1)
     minecraft_challenge_approval_requests: int = Field(default=20, ge=1)
+    cli_enrollment_exchange_requests: int = Field(default=120, ge=1)
+    """Polls for sign-in approval per window; the CLI is told to poll every three seconds."""
     anonymous_report_requests: int = Field(default=10, ge=1)
     """Reports one address may file without signing in per hour, rather than per window."""
     redis_timeout_seconds: float = Field(default=0.2, gt=0, le=10)
