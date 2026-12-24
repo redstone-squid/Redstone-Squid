@@ -72,7 +72,11 @@ type ValidationInput = {
   compatibilityIssues: string[];
 };
 
-/** Build inline messages and the submission checklist from the same draft revision. */
+/**
+ * Build inline messages and the submission checklist from the same draft revision. `held` says
+ * whether something the editor can check stops a submission. The issues of an earlier attempt
+ * are listed but don't, since only another attempt tells whether they still stand.
+ */
 export function validateDraft({
   form,
   fields,
@@ -105,26 +109,29 @@ export function validateDraft({
 
   // One line per problem, in form order: values that won't save, missing answers, then the
   // server's issues. The same problem reported twice is listed once.
+  const problems = [
+    ...[...local].map(([id, message]) => ({
+      fieldId: form.anchor(id),
+      field: form.field(id),
+      message,
+      missing: false,
+    })),
+    ...compatibilityIssues.map((message) => ({
+      fieldId: form.anchor("compatibility"),
+      field: compatibility,
+      message,
+      missing: false,
+    })),
+    ...missing.map((field) => ({
+      fieldId: form.anchor(field.id),
+      field,
+      message: m.draftIssueRequired(),
+      missing: true,
+    })),
+  ];
   const blockers = uniqBy(
     [
-      ...[...local].map(([id, message]) => ({
-        fieldId: form.anchor(id),
-        field: form.field(id),
-        message,
-        missing: false,
-      })),
-      ...compatibilityIssues.map((message) => ({
-        fieldId: form.anchor("compatibility"),
-        field: compatibility,
-        message,
-        missing: false,
-      })),
-      ...missing.map((field) => ({
-        fieldId: form.anchor(field.id),
-        field,
-        message: m.draftIssueRequired(),
-        missing: true,
-      })),
+      ...problems,
       ...issues.map((issue) => {
         const field = form.field(issue.field_id);
         return {
@@ -143,5 +150,5 @@ export function validateDraft({
     checklist: field && missing ? field.label : undefined,
   }));
 
-  return { blockers, fieldError };
+  return { blockers, held: problems.length > 0, fieldError };
 }

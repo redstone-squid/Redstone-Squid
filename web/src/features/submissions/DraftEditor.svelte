@@ -259,7 +259,7 @@
   const { selectedEditions, compatibilityIssues, reportConflicts, corrections } = $derived(
     compatibilityConflicts(form, values, visibleFields, edit?.testedReleases),
   );
-  const { blockers, fieldError } = $derived(
+  const { blockers, held, fieldError } = $derived(
     validateDraft({
       form,
       fields: shownFields,
@@ -533,6 +533,7 @@
   /** Uploads change what the preview shows and which answers are required. */
   function filesChanged(): void {
     fileChanges += 1;
+    attemptIssues = attemptIssues.filter((issue) => form.target(issue) !== FILES_ANCHOR);
     // A failed reload is made up for by the next save.
     void sync.refresh().catch(() => undefined);
   }
@@ -613,7 +614,7 @@
         return;
       }
       await finishRemovals();
-      if (blockers.length > 0) {
+      if (held) {
         summaryKey += 1;
         return;
       }

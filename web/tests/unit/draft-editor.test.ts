@@ -300,11 +300,13 @@ describe("DraftEditor", () => {
     expect(screen.queryByText("Must be at most 512.")).toBeNull();
   });
 
-  it("shows the issues that stopped a submission on their fields", async () => {
+  it("shows the issues that stopped a submission on their fields, and lets it be tried again", async () => {
     const draft = { ...scenarios.submission.draft, progress: { sections: [], missing: [] } };
+    let attempts = 0;
     server.use(
-      http.post(`${drafts}/attempts`, () =>
-        HttpResponse.json(
+      http.post(`${drafts}/attempts`, () => {
+        attempts += 1;
+        return HttpResponse.json(
           {
             draft_id: draft.id,
             draft_revision: 3,
@@ -315,8 +317,8 @@ describe("DraftEditor", () => {
             ],
           },
           { status: 202 },
-        ),
-      ),
+        );
+      }),
     );
     render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission, draft });
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
@@ -328,6 +330,8 @@ describe("DraftEditor", () => {
       "href",
       "#draft-files",
     );
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await vi.waitFor(() => expect(attempts).toBe(2));
   });
 
   it("shows an edit's changes against the published build", () => {
