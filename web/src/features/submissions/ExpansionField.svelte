@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isEqual } from "es-toolkit";
   import { untrack } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type {
@@ -196,7 +197,8 @@
     save({ ...doc, branches: branches.filter((_, i) => i !== index) });
   }
 
-  // Timings and parameters are edited as rows kept here, so a half-filled row isn't sent.
+  // Timings and parameters are edited as rows kept here, so a half-filled row stays on screen
+  // without being sent.
   type TimingRow = ExpansionTiming;
   type ParameterRow = {
     name: string;
@@ -279,15 +281,30 @@
     save({ ...doc, parameters: [...kept, ...edited] });
   }
 
+  const filled = (rows: TimingRow[]) => rows.filter((row) => row.expression.trim() !== "");
+  const timingKey = (rows: TimingRow[]) =>
+    rows.map(({ method, expression, unit }) => [method, expression, unit ?? null]);
+  let timingRows = $state<TimingRow[][]>([]);
+  $effect(() => {
+    const saved = branches.map(timingsOf);
+    untrack(() => {
+      timingRows = saved.map((rows, index) => {
+        const kept = timingRows[index] ?? [];
+        return isEqual(timingKey(filled(kept)), timingKey(rows)) ? kept : rows;
+      });
+    });
+  });
+
   function saveTimings(index: number, rows: TimingRow[]): void {
     const branch = branches[index];
     if (!branch) return;
+    timingRows[index] = rows;
     // Timings the server couldn't type stay as they were.
     const untyped = (branch.timings ?? []).filter(
       (timing) => !timingsOf(branch).includes(timing as ExpansionTiming),
     );
     editBranch(index, {
-      timings: [...rows.filter((row) => row.expression.trim() !== ""), ...untyped],
+      timings: [...filled(rows), ...untyped],
     });
   }
 
@@ -521,7 +538,7 @@
               rowLabel: (n) => m.draftExpansionTimingRow({ n }),
               removed: (n) => m.draftExpansionTimingRemoved({ n }),
             }}
-            bind:items={() => timingsOf(branch), (rows) => saveTimings(index, rows)}
+            bind:items={() => timingRows[index] ?? [], (rows) => saveTimings(index, rows)}
           >
             {#snippet row(timing: TimingRow)}
               <Layout pattern="cluster" align="start">
@@ -535,7 +552,7 @@
                   value={timing.method}
                   onchange={(event) => {
                     timing.method = event.currentTarget.value as TimingRow["method"];
-                    saveTimings(index, timingsOf(branch));
+                    saveTimings(index, timingRows[index] ?? []);
                   }}
                 />
                 <TextField
@@ -545,7 +562,7 @@
                   value={timing.expression}
                   onchange={(event) => {
                     timing.expression = event.currentTarget.value.trim();
-                    saveTimings(index, timingsOf(branch));
+                    saveTimings(index, timingRows[index] ?? []);
                   }}
                 />
                 <SelectField
@@ -555,7 +572,7 @@
                   value={timing.unit ?? "unknown"}
                   onchange={(event) => {
                     timing.unit = event.currentTarget.value as TimingRow["unit"];
-                    saveTimings(index, timingsOf(branch));
+                    saveTimings(index, timingRows[index] ?? []);
                   }}
                 />
               </Layout>
