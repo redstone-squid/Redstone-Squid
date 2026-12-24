@@ -109,6 +109,7 @@
           option.label.toLowerCase().includes(query.toLowerCase()),
         ),
   );
+  const shownText = $derived(search !== "" || filtering ? search : labelOf(values[0] ?? ""));
   const creatable = $derived(
     allowCreate &&
       query !== "" &&
@@ -267,9 +268,12 @@
         bind:open
         value={values[0] ?? ""}
         onValueChange={changed}
-        inputValue={search !== "" || filtering ? search : labelOf(values[0] ?? "")}
+        inputValue={shownText}
         onOpenChange={(next) => {
-          if (!next) filtering = false;
+          if (next) return;
+          // Text that chose nothing gives way to the value the form still holds.
+          search = "";
+          filtering = false;
         }}
       >
         <div bind:this={anchor} class={boxClass} data-disabled={disabled === true ? "" : undefined}>
@@ -282,7 +286,10 @@
               search = event.currentTarget.value;
               filtering = true;
             }}
-          />
+          >
+            <!-- bits-ui keeps the last typed text, so the input takes ours. -->
+            {#snippet child({ props })}<input {...props} value={shownText} />{/snippet}
+          </Combobox.Input>
           <Combobox.Trigger
             aria-label={labels.toggle}
             class="grid w-control shrink-0 cursor-pointer place-items-center text-fg-muted hover:text-fg"
