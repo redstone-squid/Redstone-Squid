@@ -326,10 +326,6 @@ class Target[LimitsT: TargetLimits, BodyT: scene.Body, RenderTargetT, AdapterT]:
         """Every message-wide budget by axis, after any reservation."""
         return self.limits.capacities
 
-    def over_capacity(self, cost: ResourceCost) -> tuple[tuple[Axis, int, int], ...]:
-        """Every axis this cost overspends, as (axis, spent, capacity)."""
-        return tuple(cost.over(self.capacities))
-
     def reserve(self, cost: ResourceCost) -> Self:
         """Return this target with every reserved resource withheld from its budget.
 
