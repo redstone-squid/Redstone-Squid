@@ -136,6 +136,8 @@
         name: item.filename,
         status: live(SCHEMATIC_STATUS[item.state], item.id),
         primary: item.primary ?? false,
+        // Only bytes that never arrived can be sent again, and only by the page holding the file.
+        retryable: item.state === "failed" && local.has(item.id),
         error:
           item.state === "rejected" || item.state === "failed"
             ? m.draftSchematicUnreadable()
@@ -166,6 +168,7 @@
               }
             : localThumb(item.id),
           error: item.status === "dead" ? m.draftMediaUnreadable() : undefined,
+          retryable: false,
         };
       }),
     ...pendingFor(false),

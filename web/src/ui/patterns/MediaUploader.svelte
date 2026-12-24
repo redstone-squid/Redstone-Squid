@@ -152,7 +152,7 @@
               </p>
             </div>
             <div class="flex shrink-0 flex-wrap items-center justify-end gap-1">
-              {#if item.status === "failed"}
+              {#if item.status === "failed" && item.retryable !== false}
                 <Button
                   size="sm"
                   {disabled}

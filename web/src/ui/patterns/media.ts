@@ -14,6 +14,8 @@ export type MediaItem = {
   primary?: boolean;
   /** False until the server has registered an in-flight upload. */
   removable?: boolean;
+  /** False for a `failed` file that would fail again, which then has no Retry. */
+  retryable?: boolean;
 };
 
 /**
