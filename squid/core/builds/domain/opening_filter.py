@@ -21,6 +21,8 @@ from squid.core.errors import ErrorCode, ValidationError
 from squid.core.validation import FieldErrorCode, SimpleIssue
 
 MAX_EXPRESSION_LENGTH = 128
+MAX_NUMBER = 999_999_999
+"""The largest number in an expression, which keeps every size it describes within a 64-bit integer."""
 
 _SPELLINGS = str.maketrans(
     {
@@ -36,6 +38,8 @@ _VARIABLE = re.compile(r"[a-wyz]")
 _EXACT = re.compile(r"[1-9]\d{0,8}")
 _RANGE = re.compile(r"([1-9]\d{0,8})-([1-9]\d{0,8})")
 _AT_LEAST = re.compile(r"([1-9]\d{0,8})\+")
+
+_NUMBER_TOO_LARGE = f"Use numbers up to {MAX_NUMBER:,}."
 
 
 class OpeningShape(StrEnum):
@@ -193,6 +197,8 @@ def _side(text: str, parser: ExpressionParser) -> _Side:
     if coefficient.denominator != 1 or constant.denominator != 1 or coefficient <= 0:
         msg = f"Write {text!r} with whole numbers and a positive multiple of {parser.variables[index]}."
         raise ExpressionError(msg)
+    if max(coefficient, abs(constant)) > MAX_NUMBER:
+        raise ExpressionError(_NUMBER_TOO_LARGE)
     return _Linear(parser.variables[index], int(coefficient), int(constant))
 
 
@@ -209,6 +215,8 @@ def _bounds(limits: list[str], parser: ExpressionParser, axes: list[_Side]) -> d
             if variable not in lows:
                 msg = f"{variable} is limited but no side uses it."
                 raise ExpressionError(msg)
+            if any(abs(bound) > MAX_NUMBER for bound in (low, high) if bound is not None):
+                raise ExpressionError(_NUMBER_TOO_LARGE)
             if low is not None:
                 lows[variable] = max(low, lows[variable])
             if high is not None:

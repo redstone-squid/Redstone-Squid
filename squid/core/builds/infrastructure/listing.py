@@ -6,7 +6,20 @@ from collections.abc import Iterator
 from functools import reduce
 from typing import Any, cast
 
-from sqlalchemy import ColumnElement, Select, SQLColumnExpression, Subquery, and_, func, literal, or_, select, true
+from sqlalchemy import (
+    BigInteger,
+    ColumnElement,
+    Select,
+    SQLColumnExpression,
+    Subquery,
+    and_,
+    func,
+    literal,
+    or_,
+    select,
+    true,
+)
+from sqlalchemy import cast as sql_cast
 from sqlalchemy.dialects.postgresql import JSONPATH
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -317,7 +330,8 @@ def _opening_set(
     depth: SQLColumnExpression[int | None],
 ) -> Iterator[ColumnElement[bool]]:
     """`OpeningGrid.contains` and `OpeningCondition.contains` as integer arithmetic."""
-    axes = (width, height, depth)
+    # A formula's multiples can pass the 32-bit columns' range.
+    axes = tuple(sql_cast(axis, BigInteger) for axis in (width, height, depth))
     if (grid := opening.grid) is not None:
         varying: set[int] = set()
         for step in grid.steps:
