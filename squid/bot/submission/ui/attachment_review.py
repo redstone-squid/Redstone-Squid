@@ -255,11 +255,18 @@ class AttachmentReview(Screen[None]):
                 )
                 return
             interaction = event.context.interaction
-            if interaction is not None:
-                await event.acknowledge()
-                await interaction.followup.send(
-                    file=discord.File(io.BytesIO(data), filename=item["filename"]), ephemeral=True
+            assert interaction is not None
+            if len(data) > interaction.filesize_limit:
+                await event.notice(
+                    tr(
+                        t"attachment-review-original-too-large = This original is too large to send on Discord. Open its source message or the review archive."
+                    )
                 )
+                return
+            await event.acknowledge()
+            await interaction.followup.send(
+                file=discord.File(io.BytesIO(data), filename=item["filename"]), ephemeral=True
+            )
             return
 
         info = build.extra_info.copy()

@@ -588,6 +588,7 @@ attachment-review-next-item = 下一个附件
 attachment-review-no-other = 这些消息关联的其他已批准作品均无此附件待审核。
 attachment-review-open = 审核附件
 attachment-review-original-missing = 找不到已验证的原件。请检查来源消息或审核存档。
+attachment-review-original-too-large = 此原件太大，无法通过 Discord 发送。请打开来源消息或审核存档。
 attachment-review-other = 其他候选作品
 attachment-review-permission = 需要作品编辑权限。
 attachment-review-preview = 预览原件

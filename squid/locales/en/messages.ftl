@@ -778,6 +778,8 @@ attachment-review-open = Review attachments
 
 attachment-review-original-missing = The verified original is unavailable. Check the source messages or review archive.
 
+attachment-review-original-too-large = This original is too large to send on Discord. Open its source message or the review archive.
+
 attachment-review-other = Other candidate
 
 attachment-review-permission = Build edit permission is required.
