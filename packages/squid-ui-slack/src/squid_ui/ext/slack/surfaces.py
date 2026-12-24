@@ -135,6 +135,8 @@ class MessageSurface(SlackSurface[scene.SlackMessage]):
     def frame_audit(self, body: scene.SlackMessage) -> BlockAudit:
         audit = SlackSurface.frame_audit(self, body)
         audit.length("fallback.text", body.text, min(self.limits.fallback_text, body.fallback_text_limit))
+        table_text = sum(block.text_length for block in body.blocks if isinstance(block, scene.SlackTable))
+        audit.count("message.table_text", table_text, self.limits.components.table_text)
         return audit
 
 
