@@ -25,7 +25,6 @@ from sqlalchemy import (
     SmallInteger,
     Text,
     UniqueConstraint,
-    false,
     func,
     select,
     text,
@@ -75,7 +74,7 @@ class RecordVersionAlias(Base, kw_only=True):
         if key == "all_time":
             return version_id.is_(None)
         if RELEASE_KEY.fullmatch(key):
-            return version_id == int(key) if 0 < int(key) <= 32767 else false()
+            return version_id == int(key)
         return version_id.in_(select(cls.version_id).where(cls.name == key, cls.version_id.is_not(None)))
 
 

@@ -426,12 +426,7 @@ class RecordSubscriptionFilter:
             )
         _validate_values(self.build_kinds, _BUILD_KINDS, "build kind")
         _validate_values(self.criteria, _RECORD_CRITERIA, "record criterion")
-        invalid_versions = sorted(
-            key
-            for key in self.version_scopes
-            if re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", key) is None
-            and not (RELEASE_KEY.fullmatch(key) and int(key) <= 32767)
-        )
+        invalid_versions = sorted(key for key in self.version_scopes if RECORD_SCOPE_PATTERN.fullmatch(key) is None)
         if invalid_versions:
             name, value = "record version", invalid_versions[0]
             raise ValidationError(md_tr(t"notifications-domain-unsupported = unsupported {name}: {value}"))
