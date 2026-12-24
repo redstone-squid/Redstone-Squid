@@ -363,12 +363,12 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                 if not value:
                     return
                 plain = unstyled(value)
-                if payload.role == "heading" and plain is not None:
+                if payload.role == "heading" and plain is not None and len(plain) <= self.limits.components.header_text:
                     self._emit(
                         identity, scene.SlackHeader(scene.SlackText(plain, scene.SlackTextKind.PLAIN, emoji=False))
                     )
                 elif payload.role == "heading":
-                    # A header block takes only plain text.
+                    # A header block takes only short plain text.
                     self._prose(identity, tuple(replace(span, bold=True) for span in value))
                 elif payload.role == "quote":
                     self._emit(identity, scene.SlackRichText(value, scene.SlackRichTextShape.QUOTE))
