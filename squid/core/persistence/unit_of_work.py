@@ -1,5 +1,6 @@
 """SQLAlchemy transactions that units of work build their repositories on."""
 
+import logging
 from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
@@ -9,15 +10,22 @@ from typing import Generic, Literal, Self, TypeVar
 
 import anyio
 from anyio import CancelScope
+from asyncpg.exceptions import (
+    CharacterNotInRepertoireError,
+    NumericValueOutOfRangeError,
+    UntranslatableCharacterError,
+)
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.actors import ActingContext
-from squid.core.errors import DatabaseUnavailableError, InvalidStateError, ServiceUnavailableError
+from squid.core.errors import DatabaseUnavailableError, InvalidStateError, ServiceUnavailableError, ValidationError
 from squid.core.persistence.provenance import bind_work_attribution
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
+
+logger = logging.getLogger(__name__)
 
 
 class SessionUnitOfWork:
@@ -30,6 +38,9 @@ class SessionUnitOfWork:
     Enter once with `async with`, then explicitly call `commit()` to save changes.
     Exiting without a commit rolls back. Repositories can only be used while the
     unit of work is active; committing ends that access even if the commit fails.
+
+    A value PostgreSQL cannot hold, such as text with a NUL or an integer past 64 bits, leaves
+    the `async with` block as a ValidationError.
     """
 
     def __init__(
@@ -101,6 +112,21 @@ class SessionUnitOfWork:
         self, exc_type: type[BaseException] | None, exc: BaseException | None, traceback: TracebackType | None
     ) -> None:
         await self._close()
+        cause = exc.orig if isinstance(exc, DBAPIError) else None
+        while cause is not None:
+            # asyncpg raises the last two while encoding a value, before sending it.
+            if isinstance(
+                cause,
+                CharacterNotInRepertoireError
+                | NumericValueOutOfRangeError
+                | UntranslatableCharacterError
+                | OverflowError
+                | UnicodeEncodeError,
+            ):
+                # Nearly always bad input, but a mistake of ours could cause one too.
+                logger.warning("The database cannot hold a value it was given", exc_info=exc)
+                raise ValidationError from exc
+            cause = cause.__cause__
 
     async def _close(self) -> None:
         self._state = "finished"
