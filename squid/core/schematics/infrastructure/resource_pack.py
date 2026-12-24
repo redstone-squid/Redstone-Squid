@@ -100,12 +100,15 @@ class ResourcePackLoader:
                 response.raise_for_status()
                 if response.content_length is not None and response.content_length > MAX_RESOURCE_PACK_BYTES:
                     raise SchematicRenderUnavailableError(PACK_TOO_LARGE_MESSAGE)
-                data = await response.content.read(MAX_RESOURCE_PACK_BYTES + 1)
+                content = bytearray()
+                async for chunk in response.content.iter_chunked(1024 * 1024):
+                    content += chunk
+                    if len(content) > MAX_RESOURCE_PACK_BYTES:
+                        raise SchematicRenderUnavailableError(PACK_TOO_LARGE_MESSAGE)
         except (aiohttp.ClientError, TimeoutError) as exc:
             msg = "The configured resource pack could not be downloaded."
             raise SchematicRenderUnavailableError(msg, context={"error": str(exc)}) from exc
-        if len(data) > MAX_RESOURCE_PACK_BYTES:
-            raise SchematicRenderUnavailableError(PACK_TOO_LARGE_MESSAGE)
+        data = bytes(content)
         actual_digest = hashlib.sha256(data).hexdigest()
         if actual_digest != self._expected_sha256:
             raise SchematicRenderUnavailableError(
