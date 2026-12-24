@@ -82,7 +82,7 @@ class BuildCardRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                         schematic_summaries=application.schematic_summaries,
                         published_media=application.published_build_media,
                     )
-                    payloads[localization] = render_payload([card, actions], localization=localization)
+                    payloads[localization] = render_payload([card, actions])
             posts.append(
                 DesiredPost(
                     channel_id=channel_id, guild_id=guild_id, surface="build_card", payload=payloads[localization]

@@ -30,7 +30,7 @@ from squid.core.voting.domain import (
     VoteSessionSnapshot,
     VoteStatus,
 )
-from squid_i18n import NUMBER, Text, current_localization, discord_markup, md_tr
+from squid_i18n import NUMBER, Text, discord_markup, md_tr
 from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -104,7 +104,7 @@ def render_build_review(
     else:
         # Other node types have no container children to extend.
         post = ui.stack(card, *state)
-    return render_payload([post, *vote_controls(snapshot)], localization=current_localization())
+    return render_payload([post, *vote_controls(snapshot)])
 
 
 def render_build_edit(build: Build, target: BuildEditVoteTarget) -> ui.semantic.Section[ComponentsV2Target, Request]:
@@ -248,7 +248,7 @@ def render_delete_log(snapshot: VoteSessionSnapshot, target_content: str) -> sd.
             state = (ui.paragraph(md_tr(t"vote-card-log-final-score = **Final score {final_score}**")),)
     # Only the logged message may shrink: a card without its tally cannot be voted on.
     card = ui.section(ui.paragraph(body).truncate(), *state, title=title, accent=accent_colour)
-    return render_payload([card, *vote_controls(snapshot)], localization=current_localization())
+    return render_payload([card, *vote_controls(snapshot)])
 
 
 def render_generic_poll(
@@ -265,7 +265,7 @@ def render_generic_poll(
     assert poll is not None
     author = discord_ids.get(Voter.account(snapshot.author_account_id))
     card = poll_card(poll.question, author, *_poll_body(snapshot, discord_ids))
-    return render_payload([card, *vote_controls(snapshot)], localization=current_localization())
+    return render_payload([card, *vote_controls(snapshot)])
 
 
 def _poll_body(

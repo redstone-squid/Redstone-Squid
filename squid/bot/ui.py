@@ -17,7 +17,7 @@ import squid_ui.ext.discord as sd
 from squid.bot.chrome import CHROME
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.i18n import tr
-from squid_i18n import NEUTRAL, Text, resolve_text
+from squid_i18n import NEUTRAL, Text, current_localization, resolve_text
 from squid_ui.ext.discord import MessageRootDefaults, Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
@@ -99,16 +99,16 @@ def render_item(
 def render_payload(
     nodes: ui.DocumentLike[ComponentsV2Target, Request],
     *,
-    localization: ui.text.Localization = ui.text.NEUTRAL,
+    localization: ui.text.Localization | None = None,
     strict: bool = False,
     composition: ui.planning.CompositionOptions | None = None,
     reservation: ResourceCost = EMPTY_COST,
 ) -> sd.messages.payload.MessagePayload:
-    """Render a complete Discord payload through the bot's chrome and catalogue."""
+    """Render a complete Discord payload in the bot's chrome, in the enclosing localization scope by default."""
     return sd.rendering.render_static(
         nodes,
         chrome=CHROME,
-        localization=localization,
+        localization=localization or current_localization(),
         palette=PALETTES.resolve(),
         strict=strict,
         composition=composition,
