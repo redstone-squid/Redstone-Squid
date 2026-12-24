@@ -32,8 +32,8 @@
     servers: InstallationResponse[] | null;
     issued: { installation: InstallationResponse; secret: string } | null;
     confirming?: string;
-    /** A failed form, with what it was about, so the message shows beside it. */
-    failure: { intent: string; id: string; message: string } | null;
+    /** A failed form, with what it was about and its fields, so the message shows beside them. */
+    failure: { intent: string; id: string; message: string; typed: Record<string, string> } | null;
   };
   let { servers, issued, confirming, failure }: Props = $props();
 
@@ -125,6 +125,7 @@
               },
             }}
             {@const profile = server.profile}
+            {@const typed = failedOn("listing", server.id) === null ? null : failure?.typed}
             {@const active = server.revoked_at === null}
             <ListItem title={server.label}>
               {#snippet leading()}
@@ -171,13 +172,13 @@
                           name="enabled"
                           label={m.settingsServerListOnAbout()}
                           hint={m.settingsServerListOnAboutHint()}
-                          checked={profile.enabled}
+                          checked={typed ? "enabled" in typed : profile.enabled}
                         />
                         <TextField
                           name="display_name"
                           label={m.settingsServerDisplayName()}
                           detail={m.settingsOptional()}
-                          value={profile.display_name ?? ""}
+                          value={typed?.display_name ?? profile.display_name ?? ""}
                           maxlength={80}
                           width="md"
                         />
@@ -186,7 +187,7 @@
                           label={m.settingsServerAddress()}
                           detail={m.settingsOptional()}
                           placeholder={m.settingsServerAddressExample()}
-                          value={profile.address ?? ""}
+                          value={typed?.address ?? profile.address ?? ""}
                           maxlength={255}
                           width="md"
                           spellcheck="false"
@@ -195,7 +196,7 @@
                           name="description"
                           label={m.settingsServerDescription()}
                           detail={m.settingsOptional()}
-                          value={profile.description ?? ""}
+                          value={typed?.description ?? profile.description ?? ""}
                           maxlength={500}
                           rows={3}
                           counter
@@ -208,14 +209,14 @@
                           type="url"
                           inputmode="url"
                           placeholder={m.settingsUrlExample()}
-                          value={profile.website_url ?? ""}
+                          value={typed?.website_url ?? profile.website_url ?? ""}
                           maxlength={2048}
                         />
                         <CheckField
                           name="sponsor"
                           label={m.settingsServerSponsor()}
                           hint={m.settingsServerSponsorHint()}
-                          checked={profile.sponsor_opt_in ?? false}
+                          checked={typed ? "sponsor" in typed : (profile.sponsor_opt_in ?? false)}
                         />
                         <FormActions>
                           {#snippet primary()}
@@ -254,6 +255,7 @@
             name="label"
             label={m.settingsServerLabel()}
             hint={m.settingsServerLabelHint()}
+            value={failure?.intent === "create" ? failure.typed.label : undefined}
             error={failedOn("create") ?? undefined}
             maxlength={80}
             width="md"

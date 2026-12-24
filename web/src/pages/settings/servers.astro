@@ -75,7 +75,14 @@ const servers = await loadIntegration(
     failure={
       failure === null
         ? null
-        : { intent: failure.intent, id: failure.form.text("id"), message: failure.message }
+        : {
+            intent: failure.intent,
+            id: failure.form.text("id"),
+            message: failure.message,
+            typed: Object.fromEntries(
+              [...failure.form.data].filter(([, value]) => typeof value === "string"),
+            ),
+          }
     }
   />
 </SettingsLayout>
