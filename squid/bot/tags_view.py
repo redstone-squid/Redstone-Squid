@@ -20,6 +20,7 @@ from squid.core.actors import Actor
 from squid.core.builds.application.tag_review import UnofficialKind, UnofficialName
 from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.errors import AliasAlreadyAddedError
+from squid.core.concurrency import task_group
 from squid.core.permissions.domain.catalogue import (
     RESTRICTION_ALIAS_CREATE,
     TAG_PROPOSAL_APPROVE,
@@ -87,7 +88,18 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
 
     async def _refresh(self) -> None:
         application = await self.edits.application()
-        definitions = sorted(await application.tags.public_definitions(), key=lambda tag: tag.rules_order)
+        reviews = TAG_PROPOSAL_LIST in self.grants
+        async with task_group() as tasks:
+            published = tasks.start_soon(application.tags.public_definitions)
+            proposals = (
+                tasks.start_soon(application.tags.list_proposals, TagModerationStatus.PENDING) if reviews else None
+            )
+            unofficial = (
+                tasks.start_soon(application.tag_review.names)
+                if reviews and TAG_PROPOSAL_APPROVE in self.grants
+                else None
+            )
+        definitions = sorted(published.return_value, key=lambda tag: tag.rules_order)
         groups: dict[TagSemanticKind, dict[str, list[TagDefinition]]] = {kind: {} for kind in _KINDS}
         for tag in definitions:
             groups[tag.semantic_kind].setdefault(_group_key(tag), []).append(tag)
@@ -105,8 +117,10 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             )
             for kind, label in _KINDS.items()
         ]
-        if (review := await self._review_tab()) is not None:
-            kind_tabs.append(review)
+        if proposals is not None:
+            kind_tabs.append(
+                self._review_tab(proposals.return_value, None if unofficial is None else unofficial.return_value)
+            )
         self._tab_set("tags", kind_tabs)
 
     def _tag_list(self, key: str, tags: Sequence[TagDefinition]) -> _Browser[TagDefinition]:
@@ -141,29 +155,28 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         )
         return self._tabs[key]
 
-    async def _review_tab(self) -> widgets.Tab[ComponentsV2Target, _Context] | None:
-        application = await self.edits.application()
-        queues: dict[str, tuple[ui.TextLike, _Node]] = {}
-        if TAG_PROPOSAL_LIST in self.grants:
-            proposals = ui.sources.ListSource(
-                await application.tags.list_proposals(TagModerationStatus.PENDING), fixed_groups=True
+    def _review_tab(
+        self, pending: Sequence[TagProposal], unofficial: Sequence[UnofficialName] | None
+    ) -> widgets.Tab[ComponentsV2Target, _Context]:
+        proposals = ui.sources.ListSource(pending, fixed_groups=True)
+        if self._proposals is None:
+            self._proposals = widgets.Browser(
+                proposals,
+                key="tag-proposals",
+                identity=lambda proposal: str(proposal.definition.id),
+                label=lambda proposal: proposal.definition.display_name,
+                summary=_proposal_row,
+                detail=self._proposal_detail,
+                pagination=ui.pages.auto(size=15),
+                empty=tr(t"tags-no-proposals-awaiting-review = No tag proposals are awaiting review."),
             )
-            if self._proposals is None:
-                self._proposals = widgets.Browser(
-                    proposals,
-                    key="tag-proposals",
-                    identity=lambda proposal: str(proposal.definition.id),
-                    label=lambda proposal: proposal.definition.display_name,
-                    summary=_proposal_row,
-                    detail=self._proposal_detail,
-                    pagination=ui.pages.auto(size=15),
-                    empty=tr(t"tags-no-proposals-awaiting-review = No tag proposals are awaiting review."),
-                )
-            else:
-                self._proposals.session.update(proposals)
-            queues["proposals"] = (tr(t"bot-tags-view-proposals = Proposals"), self._proposals)
-        if TAG_PROPOSAL_APPROVE in self.grants:
-            names = ui.sources.ListSource(await application.tag_review.names(), fixed_groups=True)
+        else:
+            self._proposals.session.update(proposals)
+        queues: dict[str, tuple[ui.TextLike, _Node]] = {
+            "proposals": (tr(t"bot-tags-view-proposals = Proposals"), self._proposals)
+        }
+        if unofficial is not None:
+            names = ui.sources.ListSource(unofficial, fixed_groups=True)
             if self._unofficial is None:
                 self._unofficial = widgets.Browser(
                     names,
@@ -178,8 +191,6 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             else:
                 self._unofficial.session.update(names)
             queues["unofficial"] = (tr(t"bot-tags-view-unofficial = Unmatched names"), self._unofficial)
-        if not queues:
-            return None
         return widgets.Tab("review", tr(t"bot-tags-view-review = Review"), self._nest("review", queues))
 
     @override
