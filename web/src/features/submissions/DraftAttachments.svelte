@@ -226,8 +226,9 @@
     return waiting.length > 0;
   }
 
-  const primary = $derived(
-    schematics.find((item) => item.primary && item.state === "ready" && !item.discarded),
+  // The ID alone, because every reload replaces the list's objects.
+  const primaryId = $derived(
+    schematics.find((item) => item.primary && item.state === "ready" && !item.discarded)?.id,
   );
   const offered = $derived(
     (analysis?.suggestions ?? []).flatMap((suggestion) => {
@@ -282,10 +283,10 @@
   });
 
   // A schematic read before this visit may have had its measurements undone or cleared.
-  const openedWith = untrack(() => primary?.id);
+  const openedWith = untrack(() => primaryId);
   // Ask for the main schematic's measurements whenever a different one becomes ready.
   $effect(() => {
-    const id = primary?.id;
+    const id = primaryId;
     analysis = undefined;
     if (id === undefined) return;
     const controller = new AbortController();

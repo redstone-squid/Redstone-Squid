@@ -734,7 +734,9 @@ describe("draft fields", () => {
 });
 
 describe("DraftEditor states", () => {
-  it("fills empty answers from an added schematic, and undoes it", async () => {
+  it("fills empty answers from an added schematic, and undoes it for good", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const sent = acceptChanges(scenarios.submission.draft);
     const files = scenarios.submission.files;
     server.use(
@@ -742,7 +744,13 @@ describe("DraftEditor states", () => {
       http.get(`${drafts}/schematics`, () =>
         HttpResponse.json([{ ...given(files.schematics[0]), primary: true }]),
       ),
-      http.get(`${drafts}/media`, () => HttpResponse.json(files.media)),
+      http.get(`${drafts}/media`, () =>
+        // Still processing, so the page keeps reloading the files.
+        HttpResponse.json({
+          ...files.media,
+          media: [{ ...given(files.media.media[0]), status: "processing" }],
+        }),
+      ),
       http.get(`${drafts}/schematics/door/suggestions`, () =>
         HttpResponse.json({
           upload_id: "door",
@@ -762,7 +770,7 @@ describe("DraftEditor states", () => {
       ...scenarios.submission,
       files: { ...files, schematics: [] },
     });
-    await userEvent.upload(
+    await user.upload(
       screen.getByLabelText("Schematic, images and videos"),
       new File(["s"], "door.schem"),
     );
@@ -771,7 +779,8 @@ describe("DraftEditor states", () => {
     ).getByRole("textbox");
     await vi.waitFor(() => expect(width).toHaveValue("9"));
     expect(screen.getByText("Filled in from your schematic")).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(width).toHaveValue("");
     await vi.waitFor(() =>
       expect(sent.flatMap((change) => change.operations).at(-1)).toMatchObject({
