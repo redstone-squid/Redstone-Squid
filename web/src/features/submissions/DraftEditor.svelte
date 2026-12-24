@@ -1161,8 +1161,7 @@
         </Notice>
       {/if}
       {#each [field, ...form.companions(field)] as item (item.id)}
-        {@const conflict = snapshot.conflicts.get(item.id)}
-        {#if conflict}
+        {#if snapshot.conflicts.has(item.id)}
           <Notice
             tone="warning"
             title={item === field
@@ -1171,7 +1170,7 @@
           >
             <Text>
               {m.draftConflictTheirs({
-                value: form.display(item, conflict.theirs) ?? m.draftEmpty(),
+                value: form.display(item, values[item.id]) ?? m.draftEmpty(),
               })}
             </Text>
             {#snippet actions()}

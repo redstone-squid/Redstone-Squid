@@ -26,14 +26,12 @@ export type DraftEdit = { field_id: string } & (
 /** What `SaveStatus` shows. */
 export type SyncStatus = "saved" | "pending" | "saving" | "offline" | "error" | "conflict";
 
-/** A field both this tab and another client changed. The draft keeps theirs until resolved. */
-export type FieldConflict = { mine: FieldOperationRequest; theirs: FieldValue | undefined };
-
 export type DraftSnapshot = {
   status: SyncStatus;
   /** The stored answers with this tab's unsent edits on top: what the form should show. */
   values: Answers;
-  conflicts: ReadonlyMap<string, FieldConflict>;
+  /** This tab's edits of fields another client also changed. `values` has theirs until resolved. */
+  conflicts: ReadonlyMap<string, FieldOperationRequest>;
   issues: readonly SubmissionAttentionIssueResponse[];
   /** Required answers counted on the last saved revision; null if the server cannot count them. */
   progress: DraftProgressResponse | null;
@@ -66,6 +64,7 @@ type Saved = {
   answers: Answers;
   inFlight: DraftChangeRequest | null;
   pending: FieldOperationRequest[];
+  conflicts?: FieldOperationRequest[];
 };
 
 const TEXT_IDLE_MS = 800;
@@ -80,7 +79,7 @@ const CLIENT_KEY = "squid:draft-client";
  * keeps its idempotency key until the server answers it, so a retry after a lost response
  * replays rather than applying twice. On a revision conflict the queue reloads the draft and
  * rebases unsent operations onto it; a field the other side also changed becomes a conflict.
- * Unsent work survives a reload through `storage`. An unsaved draft is created before its first
+ * Unsent edits and unresolved conflicts survive a reload through `storage`. An unsaved draft is created before its first
  * batch is sent.
  */
 export class DraftSync {
@@ -94,7 +93,7 @@ export class DraftSync {
   #progress: DraftProgressResponse | null;
   #inFlight: DraftChangeRequest | null = null;
   #pending = new Map<string, FieldOperationRequest>();
-  readonly #conflicts = new Map<string, FieldConflict>();
+  readonly #conflicts = new Map<string, FieldOperationRequest>();
   #sending = false;
   #draining: Promise<void> | null = null;
   #error: ApiError | null = null;
@@ -115,12 +114,15 @@ export class DraftSync {
     const saved = this.#read(this.#storageKey);
     const restored = saved === undefined ? undefined : (JSON.parse(saved) as Saved);
     if (restored) {
+      this.#inFlight = restored.inFlight;
+      this.#pending = new Map(restored.pending.map((op) => [op.field_id, op]));
+      for (const op of restored.conflicts ?? []) this.#conflicts.set(op.field_id, op);
+    }
+    if (restored && this.unsent) {
       // The saved base may be older than the page's draft; sending against it then conflicts
       // and rebases, which needs the answers that base had.
       this.#revision = restored.revision;
       this.#answers = restored.answers;
-      this.#inFlight = restored.inFlight;
-      this.#pending = new Map(restored.pending.map((op) => [op.field_id, op]));
     }
     this.#restored = restored !== undefined;
   }
@@ -220,7 +222,7 @@ export class DraftSync {
     if (!conflict) return;
     this.#conflicts.delete(fieldId);
     if (choice === "mine") {
-      this.#pending.set(fieldId, { ...conflict.mine, operation_id: crypto.randomUUID() });
+      this.#pending.set(fieldId, { ...conflict, operation_id: crypto.randomUUID() });
       this.#schedule(0);
     }
     this.#changed();
@@ -273,12 +275,12 @@ export class DraftSync {
 
   /**
    * Start syncing: send edits a previous load left unsent, retry when the browser comes back
-   * online, and ask before leaving while edits are unsent. Returns the cleanup.
+   * online, and ask before leaving while edits are unsent or in conflict. Returns the cleanup.
    */
   connect(target: Window): () => void {
     const online = (): void => void this.flush();
     const leaving = (event: BeforeUnloadEvent): void => {
-      if (this.unsent) event.preventDefault();
+      if (this.unsent || this.#conflicts.size > 0) event.preventDefault();
     };
     target.addEventListener("online", online);
     target.addEventListener("beforeunload", leaving);
@@ -343,7 +345,7 @@ export class DraftSync {
       // A change that already landed, such as our own batch whose response was lost.
       if (isEqual(theirs, op.kind === "set" ? op.value : undefined)) continue;
       if (isEqual(theirs, base[op.field_id])) this.#pending.set(op.field_id, op);
-      else this.#conflicts.set(op.field_id, { mine: op, theirs });
+      else this.#conflicts.set(op.field_id, op);
     }
     this.#accept(remote);
   }
@@ -361,12 +363,13 @@ export class DraftSync {
   }
 
   #changed(): void {
-    if (this.unsent) {
+    if (this.unsent || this.#conflicts.size > 0) {
       const saved: Saved = {
         revision: this.#revision,
         answers: this.#answers,
         inFlight: this.#inFlight,
         pending: this.#pending.values().toArray(),
+        conflicts: this.#conflicts.values().toArray(),
       };
       this.#write(this.#storageKey, JSON.stringify(saved));
     } else {

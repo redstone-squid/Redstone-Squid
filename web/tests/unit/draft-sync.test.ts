@@ -198,20 +198,17 @@ describe("draft autosave queue", () => {
     expect(sync.snapshot.status).toBe("saved");
   });
 
-  it("marks a field both sides changed as a conflict and keeps theirs until resolved", async () => {
+  it("keeps theirs in a conflict until resolved, also after a reload", async () => {
     const server = fakeServer(draft(1, { title: "Door" }));
-    const { sync, latest } = start(server);
+    const { sync } = start(server);
     server.remoteEdit({ title: "Their door" });
     sync.edit({ field_id: "title", kind: "set", value: "My door" }, "now");
     await vi.advanceTimersByTimeAsync(0);
-    expect(latest().status).toBe("conflict");
-    expect(latest().conflicts.get("title")).toMatchObject({
-      theirs: "Their door",
-      mine: { value: "My door" },
-    });
     expect(server.stored.answers.title).toBe("Their door");
 
-    sync.resolve("title", "mine");
+    const { sync: reloaded, latest } = start(server);
+    expect(latest()).toMatchObject({ status: "conflict", values: { title: "Their door" } });
+    reloaded.resolve("title", "mine");
     await vi.advanceTimersByTimeAsync(0);
     expect(server.stored.answers.title).toBe("My door");
     expect(latest().status).toBe("saved");
