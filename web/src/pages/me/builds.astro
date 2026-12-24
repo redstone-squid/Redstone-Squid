@@ -64,7 +64,13 @@ const [manifest, { drafts, can_create }, pending, rejected, published] = await P
   load(submissionFormCurrent({ client })),
   load(submissionDraftsList({ client, headers })),
   // Reviews keep the pending list short; rejections only matter while they are recent.
-  load(submissionsList({ client, headers, query: { status: ["pending"], page_size: 50 } })),
+  load(
+    submissionsList({
+      client,
+      headers,
+      query: { status: ["pending", "changes_requested"], page_size: 50 },
+    }),
+  ),
   load(submissionsList({ client, headers, query: { status: ["rejected"], page_size: 10 } })),
   load(accountBuilds({ client, headers, query: address })),
 ]);
