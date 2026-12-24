@@ -5,7 +5,7 @@ tracks the regions reached by assignments, and yields initial and refined
 partition tasks. The coordinator decides when to certify or enqueue them.
 """
 
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, replace
 from itertools import count, pairwise
@@ -323,9 +323,11 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
             if contract.per and not required:
                 cuts: list[int] = []
                 start = 0
-                while len(node.units) - start > contract.per and node.legal_ends:
+                items = node.items
+                while start < len(node.units) and items[-1] - items[start] >= contract.per:
                     # Break at the last legal end within the limit, or after a longer kept group.
-                    index = bisect_right(node.legal_ends, start + contract.per) - 1
+                    limit = bisect_left(items, items[start] + contract.per)
+                    index = bisect_right(node.legal_ends, limit) - 1
                     if index < 0 or node.legal_ends[index] <= start:
                         index += 1
                     start = node.legal_ends[index]

@@ -8,6 +8,7 @@ when a fragment is materialized.
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
+from itertools import accumulate, pairwise
 
 from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.errors import LayoutInvariantError
@@ -32,10 +33,18 @@ class FragmentTree[RenderTargetT, PayloadT]:
         default_factory=dict, init=False, repr=False, compare=False
     )
     """Fragments already built. Page searches cut the same subtree many times, mostly whole."""
+    _items: list[int] = field(default_factory=list, init=False, repr=False, compare=False)
 
     @property
     def extent(self) -> int:
         return 1 if self.candidate.offer.region is not None else len(self.units)
+
+    @property
+    def items(self) -> list[int]:
+        """The number of the item that each unit belongs to. Text split by character is one item."""
+        if not self._items:
+            self._items.extend(accumulate((a != b for a, b in pairwise(self.units)), initial=0))
+        return self._items
 
 
 def combined_sources(units: Iterable[frozenset[SemanticRef]]) -> frozenset[SemanticRef]:
