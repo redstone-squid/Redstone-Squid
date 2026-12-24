@@ -5598,8 +5598,6 @@ submissions-draft-retention-positive = draft retention must be positive
 
 submissions-draft-staff-unconfigured = Staff access to submission drafts is not configured for this service. Contact the service operator.
 
-submissions-draft-transition = draft cannot transition from { $current } to { $next_status }
-
 submissions-earlier-version = Earlier version
 
 submissions-earlier-version-help = The published build this one improves on, if any.

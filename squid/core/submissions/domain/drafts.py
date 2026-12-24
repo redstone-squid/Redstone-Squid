@@ -256,28 +256,6 @@ class DraftSnapshot:
         if base_revision != self.revision:
             raise DraftRevisionConflictError(expected=base_revision, current=self.revision)
 
-    def transition(self, status: DraftStatus) -> DraftSnapshot:
-        """Return a snapshot with a new lifecycle status, leaving its revision unchanged."""
-        allowed: dict[DraftStatus, frozenset[DraftStatus]] = {
-            DraftStatus.EDITING: frozenset({DraftStatus.PROCESSING, DraftStatus.NEEDS_ATTENTION, DraftStatus.EXPIRED}),
-            DraftStatus.PROCESSING: frozenset(
-                {DraftStatus.SUBMITTED, DraftStatus.NEEDS_ATTENTION, DraftStatus.EXPIRED}
-            ),
-            DraftStatus.NEEDS_ATTENTION: frozenset({DraftStatus.EDITING, DraftStatus.PROCESSING, DraftStatus.EXPIRED}),
-            DraftStatus.SUBMITTED: frozenset(),
-            DraftStatus.EXPIRED: frozenset(),
-        }
-        if status not in allowed[self.status]:
-            current = self.status.value
-            next_status = status.value
-            raise ValidationError(
-                md_tr(
-                    t"submissions-draft-transition = draft cannot transition from {current} to {next_status}",
-                ),
-                resource="submission_draft",
-            )
-        return replace(self, status=status)
-
 
 def _require_json_budget(value: object, *, max_bytes: int, max_depth: int) -> None:
     """Reject oversized or deeply nested JSON before copying or retaining it.

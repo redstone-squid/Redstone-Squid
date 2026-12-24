@@ -108,7 +108,8 @@ def test_draft_lifecycle_prevents_edits_while_processing() -> None:
         schema_id="build_submission.v1",
         schema_revision=2,
         category="other",
-    ).transition(DraftStatus.PROCESSING)
+        status=DraftStatus.PROCESSING,
+    )
 
     with pytest.raises(ValueError, match="cannot be edited"):
         draft.apply(
