@@ -240,12 +240,7 @@ class _QueuedConsumer:
             return
         try:
             previous = self._dependencies
-            try:
-                current = previous is not None and previous.current()
-            except Exception:
-                # The reader may handle a failed computed with a fallback.
-                # Let the normal run follow the inputs of whichever branch it takes.
-                current = False
+            current = previous is not None and previous.current()
             if self._closed:
                 return
             if recording := _recording():

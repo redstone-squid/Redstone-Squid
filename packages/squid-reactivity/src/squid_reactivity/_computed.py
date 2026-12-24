@@ -124,9 +124,9 @@ class _ComputedNode(_ReactiveSource):
     def validated_version(self) -> int:
         try:
             return self._validated_cache().version
-        except AtomicResourcePending:
+        except Exception:
             # Cache validation only asks whether the last successful read is current.
-            # A subsequent read will pass the pending dependency to the renderer.
+            # A subsequent read raises the error where the reader can handle it.
             return -1
 
     def current_cache(self) -> _ComputedCache:
@@ -243,12 +243,7 @@ class _ComputedInput(_ReactiveSource):
 
     @override
     def validated_version(self) -> int:
-        try:
-            version = self.node.validated_version()
-        except Exception:
-            # Rechecking a cache only needs to know that the old result is
-            # stale. An explicit replacement needs a valid baseline below.
-            return -1
+        version = self.node.validated_version()
         if self.version <= 0 or version <= 0 or version == self.version:
             return version
         if _equal(self.value, self.node.current_cache().value):
@@ -257,8 +252,12 @@ class _ComputedInput(_ReactiveSource):
 
     @override
     def baseline(self) -> tuple[_ReactiveSource, int]:
-        version = self.node.validated_version()
-        return _ComputedInput(self.node, self.node.current_cache().value, version), version
+        try:
+            # Unlike a recheck, an explicit replacement needs a result to compare with later.
+            cache = self.node._validated_cache()
+        except AtomicResourcePending:
+            return _ComputedInput(self.node, None, -1), -1
+        return _ComputedInput(self.node, cache.value, cache.version), cache.version
 
 
 class _AsyncComputed:
