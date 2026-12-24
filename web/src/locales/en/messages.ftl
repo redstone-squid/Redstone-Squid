@@ -2671,3 +2671,15 @@ issue-published = Published media
 issue-ticks = Game ticks
 issue-unavailable = Preview unavailable. Check the original Discord message.
 issue-retry = Could not finish. Refresh the page and check the attachment before retrying.
+
+requests-title = My requests
+requests-submissions = Submissions
+requests-completed = Completed
+requests-active = In progress
+requests-all-active = View all in progress
+requests-empty = No completed requests here.
+requests-credited-names = Credited names
+requests-no-pending = No claims awaiting review.
+requests-past-claims = View past claims
+notifications-claim = Credit claim for { $name }
+review-decided-on = Decided { DATETIME($date, dateStyle: "medium", timeStyle: "short") }

@@ -23,5 +23,6 @@ export const submissionRoute = defineDynamicRoute("/submissions/:id", {
 export const myBuildsRoute = defineRoute("/me/builds", {
   done: oneOf(["deleted"]),
   confirm: text,
+  drafts: integer,
   page: integer,
 });

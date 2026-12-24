@@ -1085,7 +1085,9 @@ async function routeRequest(request: Request): Promise<Response> {
     return response;
   }
   if (url.pathname === "/v1/submissions") {
-    const statuses = url.searchParams.getAll("status");
+    const statuses = url.searchParams.has("history")
+      ? [url.searchParams.get("history") === "true" ? "rejected" : "pending"]
+      : url.searchParams.getAll("status");
     const items = [
       submitted,
       {
@@ -1190,19 +1192,24 @@ async function routeRequest(request: Request): Promise<Response> {
       prev: null,
       next: null,
     });
+  if (url.pathname === "/v1/accounts/me/credited-names") return json([]);
   if (url.pathname === "/v1/accounts/me/claims")
     return json({
-      items: claimed.has(cookie(request, "__Host-squid_session") ?? "")
-        ? [
-            {
-              id: 1,
-              name: "CircuitSage",
-              status: "pending",
-              credits: [{ credit_id: creditId, build_id: 2 }],
-              approved_credit_ids: [],
-            },
-          ]
-        : [],
+      items:
+        url.searchParams.get("history") !== "true" &&
+        claimed.has(cookie(request, "__Host-squid_session") ?? "")
+          ? [
+              {
+                id: 1,
+                name: "CircuitSage",
+                created_at: frozenDate,
+                resolved_at: null,
+                status: "pending",
+                credits: [{ credit_id: creditId, build_id: 2 }],
+                approved_credit_ids: [],
+              },
+            ]
+          : [],
       total: 0,
       next: null,
       prev: null,

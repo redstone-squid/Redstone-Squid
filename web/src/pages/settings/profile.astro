@@ -5,7 +5,12 @@ import { searchRoute } from "@/features/catalogue/search-route";
 import CreditClaims from "@/features/settings/CreditClaims.svelte";
 import ProfileForm, { type ProfileValues } from "@/features/settings/ProfileForm.svelte";
 import SettingSwitch from "@/features/settings/SettingSwitch.svelte";
-import { accountCreditClaims, accountGet, accountProfileUpdate } from "@/generated/sdk.gen";
+import {
+  accountCreditedNames,
+  accountCreditClaims,
+  accountGet,
+  accountProfileUpdate,
+} from "@/generated/sdk.gen";
 import SettingsLayout from "@/layouts/SettingsLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { unwrap } from "@/api-client/api-error";
@@ -53,10 +58,10 @@ const result = await handleSettingsPost(Astro, "profile", {
 });
 if (result instanceof Response) return result;
 
-const [response, claims] = await Promise.all([
+const [response, names, claims] = await Promise.all([
   accountGet({ client, headers: { Cookie: cookie } }),
-  // Few people claim more than a handful of names, so claims are not paged.
-  load(accountCreditClaims({ client, headers: { Cookie: cookie }, query: { page_size: 50 } })),
+  load(accountCreditedNames({ client, headers: { Cookie: cookie } })),
+  load(accountCreditClaims({ client, headers: { Cookie: cookie }, query: { page_size: 5 } })),
 ]);
 const account = unwrap(response);
 const etag = response.response?.headers.get("ETag") ?? "";
@@ -123,5 +128,10 @@ const name = Astro.locals.session?.user?.name ?? "";
       checked={profile.hidden}
     />
   </Section>
-  <CreditClaims claims={claims.items} searchHref={searchRoute.href()} />
+  <CreditClaims
+    {names}
+    more={claims.next !== null}
+    claims={claims.items}
+    searchHref={searchRoute.href()}
+  />
 </SettingsLayout>

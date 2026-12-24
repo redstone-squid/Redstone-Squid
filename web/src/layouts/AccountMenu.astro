@@ -1,6 +1,7 @@
 ---
 import { reviewRoute } from "@/navigation/review";
-import { myCollectionsRoute, settingRoute } from "@/navigation/accounts";
+import History from "@lucide/svelte/icons/history";
+import { requestsRoute, myCollectionsRoute, settingRoute } from "@/navigation/accounts";
 import { myBuildsRoute } from "@/navigation/builds";
 import { signInRoute, signOutRoute } from "@/navigation/site";
 import Blocks from "@lucide/svelte/icons/blocks";
@@ -22,6 +23,7 @@ const user = session?.user ?? null;
 const name = user?.name ?? m.navAccount();
 const links = [
   { label: m.accountBuilds(), route: myBuildsRoute, icon: Blocks },
+  { label: m.requestsTitle(), route: requestsRoute, icon: History },
   { label: m.collectionsTitle(), route: myCollectionsRoute, icon: Library },
 ];
 // Null when the viewer can read no review queue.

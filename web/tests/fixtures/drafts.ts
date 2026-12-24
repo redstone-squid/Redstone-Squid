@@ -125,6 +125,7 @@ export async function routeDrafts(
 
   if (path === "/v1/submissions/drafts" && request.method === "GET")
     return json({
+      total: owned.size,
       limit: 10,
       can_create: owned.size < 10,
       drafts: owned.values().map(summary).toArray(),
