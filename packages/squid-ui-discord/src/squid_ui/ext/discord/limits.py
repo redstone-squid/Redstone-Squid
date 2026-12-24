@@ -28,8 +28,6 @@ class DiscordAxis:
     EMBEDS = Axis("embeds")
 
 
-TEXT_AXES = frozenset({Axis.DISPLAY_TEXT, DiscordAxis.CONTENT_TEXT, DiscordAxis.EMBED_TEXT})
-
 ELLIPSIS = "\N{HORIZONTAL ELLIPSIS}"
 
 
@@ -208,26 +206,6 @@ class MessageLimits(ABC):
         before it gets here, so reaching this method with one is already a caller's bug.
         """
 
-    @property
-    @abstractmethod
-    def text_axes(self) -> Mapping[Axis, int]:
-        """Independent text capacities; allocation runs separately for each pool."""
-
-    @abstractmethod
-    def fits_controls(self, controls: int, rows: int) -> bool:
-        """Whether a message of this mode could hold that many controls in that many rows.
-
-        The semantic adapters ask this to decide whether laying actions out individually is
-        even offerable. They must not ask it in one mode's units: a V2 message spends its
-        component budget on rows and buttons alike, while a classic message counts view
-        children and action rows against separate caps.
-        """
-
-    @property
-    @abstractmethod
-    def component_budget(self) -> int:
-        """The most components one page of this mode may spend."""
-
     def digest(self) -> tuple[tuple[str, object], ...]:
         """Every cap these limits hold, by dotted name in name order, for a stable digest.
 
@@ -311,22 +289,6 @@ class V2Limits(MessageLimits):
             attachments=max(0, self.attachments - reductions.get(Axis.ATTACHMENTS, 0)),
         )
 
-    @property
-    @override
-    def text_axes(self) -> Mapping[Axis, int]:
-        # Components V2 charges all display text to one pool.
-        return {Axis.DISPLAY_TEXT: self.total_text}
-
-    @override
-    def fits_controls(self, controls: int, rows: int) -> bool:
-        # An ActionRow and each of its buttons are all components against one total.
-        return controls + rows <= self.total_components
-
-    @property
-    @override
-    def component_budget(self) -> int:
-        return self.total_components
-
 
 @dataclass(frozen=True, slots=True)
 class ClassicLimits(MessageLimits):
@@ -370,20 +332,6 @@ class ClassicLimits(MessageLimits):
             controls=max(0, self.controls - reductions.get(Axis.CONTROLS, 0)),
             attachments=max(0, self.attachments - reductions.get(Axis.ATTACHMENTS, 0)),
         )
-
-    @property
-    @override
-    def text_axes(self) -> Mapping[Axis, int]:
-        return {DiscordAxis.CONTENT_TEXT: self.content, DiscordAxis.EMBED_TEXT: self.embed_text}
-
-    @override
-    def fits_controls(self, controls: int, rows: int) -> bool:
-        return controls <= self.controls and rows <= self.rows
-
-    @property
-    @override
-    def component_budget(self) -> int:
-        return self.controls
 
 
 LIMITS = V2Limits()

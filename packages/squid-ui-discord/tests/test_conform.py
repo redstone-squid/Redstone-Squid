@@ -7,7 +7,6 @@ from hypothesis import strategies as st
 
 from squid_ui.errors import LimitViolationError
 from squid_ui.ext.discord import conform, testing
-from squid_ui.ext.discord.conformance import conform_modal
 from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.testing import assert_within_limits
 
@@ -35,20 +34,6 @@ class TestConformView:
         conform(view)
         values = [o.value for o in select.options]
         assert len(set(values)) == len(values)
-
-
-class TestConformModal:
-    def test_oversized_modal_is_clamped(self):
-        modal = discord.ui.Modal(title="t" * 100, timeout=None)
-        modal.add_item(
-            discord.ui.Label(
-                text="l" * 100,
-                description="d" * 200,
-                component=discord.ui.TextInput(label="i", default="v" * 5000, placeholder="p" * 200),
-            )
-        )
-        assert conform_modal(modal)
-        assert_within_limits(modal)
 
 
 # --- Property tests ------------------------------------------------------------------------

@@ -33,7 +33,6 @@ from squid_reactivity.operations import (
 from squid_ui import paragraph
 from squid_ui.ext.discord.access import Everyone
 from squid_ui.ext.discord.contracts import DocumentContent, FacadeContent, RequestSource
-from squid_ui.ext.discord.modal import ModalSpec
 from squid_ui.ext.discord.request import Deferral, Request, _request_for_binding
 from squid_ui.ext.discord.response import Abandoned, Presented, Rejected, Response, ResponseResult, Sent
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -333,7 +332,7 @@ async def present_return(req: Request[Any, Any], result: CommandResult) -> Respo
     if req.responded:
         message = "a handler explicitly responded and also returned response content"
         raise RuntimeError(message)
-    if isinstance(result, FormSpec | ModalSpec):
+    if isinstance(result, FormSpec):
         message = "command forms need a submission handler. Use request.form(spec, on_submit=...) or return a Modal"
         raise TypeError(message)
     if isinstance(result, discord.ui.Modal):

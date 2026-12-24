@@ -1,4 +1,4 @@
-"""Engine pagination and ModalSpec tests."""
+"""Engine pagination tests."""
 
 from dataclasses import replace
 from typing import override

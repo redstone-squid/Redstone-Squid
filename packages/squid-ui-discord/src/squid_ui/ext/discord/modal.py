@@ -1,4 +1,4 @@
-"""Build native Discord modals from declarative input specs or portable form schemas.
+"""Build native Discord modals from portable form schemas.
 
 Builders clamp supported text lengths and check supported structure. They are not a
 complete validator for every Discord payload constraint. Submission callbacks receive
@@ -7,15 +7,13 @@ raw control values; schema evaluation belongs to the caller.
 
 import logging
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
 from typing import Any, override
 
 import discord
 from squid_ui.content.entity import EntityType
-from squid_ui.content.text import NEUTRAL, Localization, TextLike, discord_text, resolve_text
+from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.ext.discord.adapter import DISCORD_PY_27_ADAPTER, require_discord_py_capability
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
-from squid_ui.ext.discord.conformance import conform_modal
 from squid_ui.ext.discord.emoji import discord_emoji
 from squid_ui.ext.discord.entities import default_value
 from squid_ui.ext.discord.form_fields import CheckboxGroupField as CheckboxGroupField
@@ -36,79 +34,12 @@ from squid_ui.ext.discord.form_planning import (
 from squid_ui.ext.discord.limits import COMPONENT_LIMITS, ComponentLimits
 from squid_ui.ext.discord.native_items import ColorPicker
 from squid_ui.ext.discord.target_types import DiscordPyAdapter
-from squid_ui.interactions.forms import FormSpec, FormText, UploadedFile
+from squid_ui.interactions.forms import FormSpec, UploadedFile
 from squid_ui.planning.target import AdapterProfileView
 
 logger = logging.getLogger(__name__)
 
-type SubmitHandler = Callable[[discord.Interaction, dict[str, str]], Awaitable[None]]
 type FormSubmitHandler = Callable[[discord.Interaction, dict[str, object]], Awaitable[None]]
-
-
-@dataclass(frozen=True, slots=True)
-class TextInputSpec:
-    label: str
-    key: str | None = None
-    default: str | None = None
-    placeholder: str | None = None
-    required: bool = True
-    long: bool = False
-    min_length: int | None = None
-    max_length: int | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class LabelSpec:
-    text: TextLike
-    input: TextInputSpec
-    description: TextLike | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class ModalSpec:
-    title: TextLike
-    items: tuple[LabelSpec | FormText, ...]
-
-
-class _SpecModal(discord.ui.Modal):
-    def __init__(
-        self, spec: ModalSpec, on_submit: SubmitHandler, timeout: float | None, localization: Localization
-    ) -> None:
-        super().__init__(title=resolve_text(spec.title, localization).plain(), timeout=timeout)
-        self._handler = on_submit
-        self._inputs: dict[str, discord.ui.TextInput] = {}
-        for label in spec.items:
-            if isinstance(label, FormText):
-                self.add_item(discord.ui.TextDisplay(discord_text(resolve_text(label.content, localization))))
-                continue
-            field = label.input
-            style = discord.TextStyle.paragraph if field.long else discord.TextStyle.short
-            text_input: discord.ui.TextInput = discord.ui.TextInput(
-                style=style,
-                default=field.default,
-                placeholder=field.placeholder,
-                required=field.required,
-                min_length=field.min_length,
-                max_length=field.max_length,
-            )
-            key = field.key or field.label
-            if key in self._inputs:
-                message = f"duplicate modal input key {key!r}"
-                raise ValueError(message)
-            self._inputs[key] = text_input
-            description = (
-                resolve_text(label.description, localization).plain() if label.description is not None else None
-            )
-            self.add_item(
-                discord.ui.Label(
-                    text=resolve_text(label.text, localization).plain(), description=description, component=text_input
-                )
-            )
-
-    @override
-    async def on_submit(self, interaction: discord.Interaction) -> None:
-        values = {key: text_input.value for key, text_input in self._inputs.items()}
-        await self._handler(interaction, values)
 
 
 class _FormModal(discord.ui.Modal):
@@ -236,28 +167,6 @@ def _uploaded_file(attachment: discord.Attachment) -> UploadedFile:
         url=attachment.url,
         read=attachment.read,
     )
-
-
-def build_modal(
-    spec: ModalSpec,
-    *,
-    on_submit: SubmitHandler,
-    timeout: float | None = None,
-    localization: Localization = NEUTRAL,
-    limits: ComponentLimits = COMPONENT_LIMITS,
-    strict: bool = False,
-    adapter: AdapterProfileView[DiscordPyAdapter] = DISCORD_PY_27_ADAPTER,
-) -> discord.ui.Modal:
-    """Build a modal, truncating supported text fields to their Discord limits.
-
-    Strict mode rejects repairs. Input keys default to their labels and must be unique.
-    """
-    require_discord_py_capability(adapter, DiscordAdapterCapability.MODAL_FORMS, "build a modal form")
-    modal = _SpecModal(spec, on_submit, timeout, localization)
-    interventions = conform_modal(modal, strict=strict, limits=limits)
-    if interventions:
-        logger.warning("modal clamped: %s", "; ".join(interventions))
-    return modal
 
 
 def build_form_modal(

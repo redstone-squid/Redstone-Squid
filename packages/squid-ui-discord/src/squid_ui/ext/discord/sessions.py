@@ -154,16 +154,6 @@ class SessionSnapshot:
         """Free member slots, or `None` when this session is unbounded."""
         return None if self.capacity is None else max(self.capacity - len(self.members), 0)
 
-    @property
-    def is_durable(self) -> bool:
-        """Whether the session has durable ownership/state."""
-        return self.durable
-
-    @property
-    def is_local(self) -> bool:
-        """Whether this process owns the live session."""
-        return self.local
-
 
 @dataclass(frozen=True, slots=True)
 class Opened[SessionT]:
@@ -451,10 +441,6 @@ class Session:
     def domain(self) -> str | None:
         """The membership family this session belongs to; `key.name` unless overridden."""
         return self._domain
-
-    def has_member(self, user_id: int) -> bool:
-        """Whether `user_id` is an explicit member of this session."""
-        return user_id in self._members
 
     @property
     def attachment_actors(self) -> frozenset[int]:
