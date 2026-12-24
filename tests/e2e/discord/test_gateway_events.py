@@ -109,12 +109,14 @@ async def test_a_public_poll_takes_reactions_until_its_author_confirms_closing_i
         assert posts.posts[card.id].channel_id == channel.id
         session = replace(session, messages=(VoteMessage(card.id, channel.id, env.guild.id),))
 
-        def cast(session_id: int, option_id: str, *, emoji: str) -> CastVoteResult:
+        def cast(session_id: int, option_id: str, *, emoji: str, toggle: bool) -> CastVoteResult:
             nonlocal session
             assert session_id == session.id
             actor = votes.acting_actor().require_user()
             previous = session.selection_for(Voter.of(actor))
-            selections = () if previous else (VoteSelection(Voter.of(actor), actor.guild_id, option_id, emoji, 1),)
+            selections = (
+                () if toggle and previous else (VoteSelection(Voter.of(actor), actor.guild_id, option_id, emoji, 1),)
+            )
             session = replace(session, selections=selections)
             return CastVoteResult(session)
 

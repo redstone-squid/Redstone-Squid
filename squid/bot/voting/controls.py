@@ -5,7 +5,6 @@ existing account without creating one. The shared card labels are fixed; persona
 replies use the caller's locale.
 """
 
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any, cast
 
 import discord
@@ -15,14 +14,13 @@ from squid.bot.cases_cog import discuss_submission
 from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.submission.ui.impact import RecordImpact
 from squid.bot.ui import text_node
-from squid.bot.voting.actors import describe_rejection, resolve_actor
+from squid.bot.voting.actors import describe_rejection, find_ballot, resolve_actor
 from squid.core.actors import Actor, UserActor
 from squid.core.i18n import tr
 from squid.core.voting.domain import (
     BuildEditVoteTarget,
     BuildVoteTarget,
     VoteChoice,
-    Voter,
     VoteRejection,
     VoteSelection,
     VoteSessionSnapshot,
@@ -258,13 +256,4 @@ async def _ballot(request: AppRequest, snapshot: VoteSessionSnapshot) -> tuple[U
         return None
     bot = request.client
     account_id = await bot.account_ids.resolve(lambda: bot.current_application().accounts, member.id)
-    actor = await resolve_actor(bot, member, account_id=account_id)
-    selection = snapshot.selection_for(Voter.of(actor))
-    if selection is None and account_id is not None:
-        # A ballot cast before the account existed stays under the Discord ID until the
-        # account votes in the session, so that voter is the one to withdraw.
-        discord_actor = replace(actor, account_id=None)
-        selection = snapshot.selection_for(Voter.of(discord_actor))
-        if selection is not None:
-            actor = discord_actor
-    return actor, selection
+    return find_ballot(snapshot, await resolve_actor(bot, member, account_id=account_id))

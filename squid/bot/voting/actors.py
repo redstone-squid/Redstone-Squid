@@ -13,7 +13,7 @@ from squid.core.permissions.domain.catalogue import (
     VOTE_POLL_CLOSE_ANY,
     VOTE_POLL_RECOUNT,
 )
-from squid.core.voting.domain import VoteRejection
+from squid.core.voting.domain import Voter, VoteRejection, VoteSelection, VoteSessionSnapshot
 from squid_ui.content.text import Text
 
 if TYPE_CHECKING:
@@ -65,3 +65,18 @@ async def resolve_actor(
         )
     ).allowed_nodes
     return replace(subject, capabilities=capabilities)
+
+
+def find_ballot(snapshot: VoteSessionSnapshot, actor: UserActor) -> tuple[UserActor, VoteSelection | None]:
+    """Return the actor's ballot and the actor to withdraw it as.
+
+    A ballot cast before the account existed stays under the Discord ID until the
+    account votes in the session, so that ballot is withdrawn without the account.
+    """
+    selection = snapshot.selection_for(Voter.of(actor))
+    if selection is None and actor.account_id is not None and actor.discord_user_id is not None:
+        discord_actor = replace(actor, account_id=None)
+        selection = snapshot.selection_for(Voter.of(discord_actor))
+        if selection is not None:
+            return discord_actor, selection
+    return actor, selection
