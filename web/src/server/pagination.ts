@@ -24,9 +24,16 @@ export function pageHref(url: URL, anchor: PageAnchor, pageSize = defaultPageSiz
   return numberHref(url, (anchor.offset ?? 0) / pageSize + 1);
 }
 
+/** What a page reports once after a form, such as "Tag approved"; another page must not repeat it. */
+const outcome = { done: null, failed: null, mapped: null, removed: null };
+type PageQuery = { page: number; cursor: string; offset: number } & Record<
+  keyof typeof outcome,
+  string
+>;
+
 function numberHref(url: URL, page: number): string {
-  const nav = new RouteNavigation<{ page: number; cursor: string; offset: number }>(url);
-  return nav.update({ page: page === 1 ? null : page, cursor: null, offset: null });
+  const nav = new RouteNavigation<PageQuery>(url);
+  return nav.update({ ...outcome, page: page === 1 ? null : page, cursor: null, offset: null });
 }
 
 /**
@@ -105,8 +112,8 @@ export function cursorLinks(
   url: URL,
   listing: { prev: PageAnchor | null; next: PageAnchor | null },
 ) {
-  const nav = new RouteNavigation<{ cursor: string; page: number }>(url);
+  const nav = new RouteNavigation<PageQuery>(url);
   const href = (anchor: PageAnchor | null) =>
-    anchor?.cursor == null ? null : nav.update({ cursor: anchor.cursor, page: null });
+    anchor?.cursor == null ? null : nav.update({ ...outcome, cursor: anchor.cursor, page: null });
   return { prevHref: href(listing.prev), nextHref: href(listing.next) };
 }

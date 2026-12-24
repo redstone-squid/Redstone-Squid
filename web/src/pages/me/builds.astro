@@ -131,10 +131,14 @@ const { done, confirm } = myBuildsRoute.read(Astro.url);
     )}
     <Pagination
       prevHref={
-        draftPage > 1 ? myBuildsRoute.at(Astro.url).update({ drafts: draftPage - 1 }) : null
+        draftPage > 1
+          ? myBuildsRoute.at(Astro.url).update({ drafts: draftPage - 1, done: null })
+          : null
       }
       nextHref={
-        offset + 10 < total ? myBuildsRoute.at(Astro.url).update({ drafts: draftPage + 1 }) : null
+        offset + 10 < total
+          ? myBuildsRoute.at(Astro.url).update({ drafts: draftPage + 1, done: null })
+          : null
       }
       labels={{ nav: m.draftsContinue(), previous: m.commonPrevious(), next: m.commonNext() }}
     />

@@ -194,11 +194,9 @@ export async function loadReviewQueue(context: Context) {
   if (listing.items.length === 0 && address.offset > 0) {
     // Only ever go to an earlier page, so a wrong total cannot redirect forever.
     const { last } = links;
-    const target =
-      last !== null && last.page <= address.offset / address.page_size
-        ? last.href
-        : navigation.update({ page: null });
-    return context.redirect(target, 303);
+    const page = last !== null && last.page <= address.offset / address.page_size ? last.page : 1;
+    // Not `last.href`, which leaves out the decision's outcome.
+    return context.redirect(navigation.update({ page: page === 1 ? null : page }), 303);
   }
   const pagination = {
     prevHref: listing.prev && pageHref(context.url, listing.prev, address.page_size),
