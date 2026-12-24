@@ -62,6 +62,7 @@ def notification_subscriptions(
         Subscription("notifications", "build.confirmed", frozenset({1, 2, 3}), deliver),
         Subscription("notifications", "build.denied", frozenset({1, 2, 3}), deliver),
         Subscription("notifications", "record_run.published", frozenset({2}), deliver),
+        Subscription("notifications", "credit_claim.resolved", frozenset({1}), deliver),
         Subscription("notifications", "submission_draft.editor_added", frozenset({1}), deliver),
         Subscription("notifications", "conversation.entry_added", frozenset({1}), deliver),
     )

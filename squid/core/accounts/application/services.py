@@ -29,6 +29,7 @@ from squid.core.accounts.domain import (
     PublicCreatorProfile,
     RecentAccountProof,
 )
+from squid.core.accounts.domain.models import ClaimResolved
 from squid.core.accounts.errors import (
     AccountAlreadyLinkedError,
     AccountNotFoundError,
@@ -793,6 +794,7 @@ class AccountService:
             except AliasAlreadyClaimedError as conflict:
                 # A reviewer needs to know who holds the name they are being stopped from granting.
                 raise await self._name_the_holder(uow, conflict) from None
+            await uow.emit(ClaimResolved(result.id))
             await uow.commit()
             return result
 

@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.infrastructure.attribution import attributed_credits
 from squid.core.accounts.infrastructure.names import account_names
-from squid.core.accounts.models import Account, AccountIdentity
+from squid.core.accounts.models import Account, AccountIdentity, AliasClaim, CreatorAlias
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build
@@ -532,6 +532,36 @@ class PostgresNotificationRepository:
             await self._materialize_build_outcome(session, event)
         elif event.event_type == "record_run.published":
             await self._materialize_record_changes(session, event)
+        elif event.event_type == "credit_claim.resolved":
+            row = (
+                await session.execute(
+                    select(AliasClaim, CreatorAlias.name)
+                    .join(CreatorAlias, CreatorAlias.id == AliasClaim.alias_id)
+                    .where(AliasClaim.id == event.aggregate_id, AliasClaim.resolved_at.is_not(None))
+                )
+            ).one_or_none()
+            if row:
+                claim, name = row
+                kind = NotificationKind.CLAIM_RESOLVED
+                await self._insert_candidates(
+                    session,
+                    event=event,
+                    candidates=(
+                        NotificationCandidate(
+                            account_id=claim.account_id,
+                            kind=kind,
+                            source_key=NotificationSource(event.id, kind).key_for(claim.account_id),
+                            payload={
+                                "claim": {
+                                    "id": claim.id,
+                                    "name": name,
+                                    "approved": len(claim.approved_credit_ids),
+                                    "total": len(claim.selected_credits),
+                                }
+                            },
+                        ),
+                    ),
+                )
         elif event.event_type == "submission_draft.editor_added":
             await self._materialize_draft_shared(session, event)
         elif event.event_type == "conversation.entry_added":

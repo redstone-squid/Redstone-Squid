@@ -48,6 +48,12 @@ def notification_summary(message: NotificationMessage) -> Text:
             return tr(t"notifications-match = Matches a saved search: {build}")
         case NotificationKind.CREATOR_BUILD_CONFIRMED:
             return tr(t"notifications-creator-summary = New build by a creator you follow: {build}")
+        case NotificationKind.CLAIM_RESOLVED:
+            assert message.claim is not None
+            name, approved, total = message.claim.name, message.claim.approved, message.claim.total
+            if not approved:
+                return tr(t"notifications-claim-rejected = Credit claim for {name} was declined.")
+            return tr(t"notifications-claim-approved = Credit claim for {name} · {approved} of {total} approved")
         case NotificationKind.DRAFT_SHARED:
             if message.draft is not None and message.draft.title:
                 title = message.draft.title
