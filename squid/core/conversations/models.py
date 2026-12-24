@@ -106,6 +106,15 @@ class ConversationThread(Base, kw_only=True):
     created_at: Mapped[Instant] = mapped_column(InstantUTC(), server_default=func.now(), init=False)
 
 
+class CaseStaffRoleHolder(Base, kw_only=True):
+    """A Discord user the bot gave the case staff role, so it knows whom to take it from."""
+
+    __tablename__ = "case_staff_role_holders"
+
+    role_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    discord_user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+
+
 class ConversationDelivery(Base, kw_only=True):
     """An entry's message in its case forum post.
 

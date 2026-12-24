@@ -12,6 +12,7 @@ from squid.api.idempotency import reserve_idempotent_before_request
 from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.v1.schemas.votes import ReviewVoteSummary, VoteSessionDetail, VoteViewer
 from squid.core.errors import AuthorizationError, ConflictError, ValidationError
+from squid.core.permissions.errors import DiscordMemberServiceUnavailableError
 from squid.core.voting.domain import (
     BuildEditVoteTarget,
     BuildVoteTarget,
@@ -108,7 +109,8 @@ async def get_vote_session(
 ) -> VoteSessionDetail:
     """Return aggregate vote state without exposing ballot identities.
 
-    A signed-in caller with a consented account also sees whether they may vote and their weight.
+    A signed-in caller with a consented account also sees whether they may vote and their weight,
+    unless Discord cannot say which roles they have.
     """
     session = await votes.get_session(vote_session_id)
     if session is None:
@@ -116,7 +118,10 @@ async def get_vote_session(
     detail = VoteSessionDetail.from_domain(session, caller_account_id=caller.account_id)
     if caller.kind != "account" or caller.account_id is None or not session.is_open:
         return detail
-    weight = await votes.base_weight(vote_session_id)
+    try:
+        weight = await votes.base_weight(vote_session_id)
+    except DiscordMemberServiceUnavailableError:
+        return detail
     match weight:
         case VoteRejection.NOT_ELIGIBLE | VoteRejection.WRONG_GUILD | VoteRejection.OWN_REVIEW:
             viewer = VoteViewer(eligible=False, weight=None)

@@ -383,7 +383,7 @@ class Infrastructure:
 
     @cached_property
     def discord_guild_members(self) -> DiscordRestGuildMembers | None:
-        """Live guild roles over REST, for permission explanations and worker recounts."""
+        """Live guild roles over REST, for build votes, permission explanations and worker recounts."""
         client = self.discord_rest_client
         if client is None:
             return None
@@ -737,6 +737,7 @@ class Services:
         return VoteService(
             uow_factory=self.uow_factory,
             build_owner_guild_id=BotIdentityConfig().owner_server_id,
+            members=self.infra.discord_guild_members,
             actor=self.context.effective,
         )
 

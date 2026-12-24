@@ -326,10 +326,21 @@ class CaseCog(Cog):
         if guild is None:
             return []
         _, staff = await self.bot.open(ActingContext.worker("case-forum")).case_forum.staff()
-        return [self.bot.get_user(i) or i for i in sorted(staff | await self._owners()) if guild.get_member(i) is None]
+        members = await self.bot.members.resolve(guild, staff | await self._owners())
+        outside: list[discord.User | int] = []
+        for discord_id in sorted(discord_id for discord_id, member in members.items() if member is None):
+            try:
+                outside.append(self.bot.get_user(discord_id) or await self.bot.fetch_user(discord_id))
+            except discord.HTTPException:
+                outside.append(discord_id)
+        return outside
 
     async def sync_staff_role(self, context: ActingContext) -> None:
-        """Give the staff role to everyone who may discuss cases, and take it from everyone else."""
+        """Give the staff role to everyone who may discuss cases, and take it back when they no longer may.
+
+        Without member events the bot cannot list who holds a role, so it leaves alone anyone
+        else who was given it by hand.
+        """
         await self.bot.wait_until_ready()
         application = self.bot.open(context)
         settings = await application.settings.get_runtime()
@@ -348,17 +359,24 @@ class CaseCog(Cog):
             return
         staff |= await self._owners()
         reason = _plain(tr(t"case-staff-role-reason = Follows who may discuss cases"))
-        members = [guild.get_member(discord_id) for discord_id in staff]
-        changes = [
-            *(member.remove_roles for member in role.members if member.id not in staff and not member.bot),
-            *(member.add_roles for member in members if member is not None and role not in member.roles),
-        ]
-        for change in changes:
-            try:
-                await change(role, reason=reason)
-            except discord.HTTPException:
-                # Usually a member who left or outranks the bot, so leave it to the next sweep.
-                logger.warning("Could not change a member's case staff role", exc_info=True)
+        held = await application.case_forum.role_holders(role.id)
+        members = await self.bot.members.resolve(guild, staff | held)
+        for discord_id, member in members.items():
+            keep = discord_id in staff and member is not None
+            if keep and discord_id not in held:
+                await application.case_forum.set_role_holder(role.id, discord_id, holds=True)
+            if member is not None and keep != (role in member.roles):
+                try:
+                    await (member.add_roles if keep else member.remove_roles)(role, reason=reason)
+                except discord.HTTPException:
+                    # Usually a member who left or outranks the bot, so leave it to the next sweep.
+                    logger.warning("Could not change a member's case staff role", exc_info=True)
+                    continue
+            if not keep and discord_id in held:
+                await application.case_forum.set_role_holder(role.id, discord_id, holds=False)
+        if members.keys() != staff | held:
+            # Discord could not look everyone up, so do not wait for the next sweep.
+            return
         self._synced = epoch, now
 
 
@@ -451,7 +469,7 @@ async def _discuss(request: AppRequest, opening: CaseOpening) -> None:
         return
     case, thread = opened
     site = bot.notification_site_url
-    if thread.guild.get_member(request.user.id) is None and site:
+    if site and (await bot.members.resolve(thread.guild, (request.user.id,))).get(request.user.id) is None:
         # The forum is only visible in the home server; elsewhere the website shows the case.
         link = f"{site.rstrip('/')}/submissions/{case.submission_id}"
         await request.respond(

@@ -1,4 +1,4 @@
-"""Voting commands, and the gateway listeners that keep voter memberships current."""
+"""Voting commands, and the listener that voids a banned member's ballots."""
 
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
@@ -11,14 +11,13 @@ from whenever import Instant
 import squid_ui.ext.discord as sd
 from squid.bot._types import GuildMessageable
 from squid.bot.accounts.identity import ensure_account
-from squid.bot.actors import has_manage_server, invocation_context
+from squid.bot.actors import invocation_context
 from squid.bot.events.spec import DomainEventSubscriptions
 from squid.bot.events.spec import extension as domain_events_extension
 from squid.bot.ui import error_node, text_node
 from squid.bot.voting.actors import resolve_actor
 from squid.bot.voting.controls import close_poll, confirm_close_poll, my_vote, withdraw_vote
 from squid.bot.voting.event_handlers import DeleteVotedMessageHandler, PostSubmittedBuildHandler
-from squid.bot.voting.members import VoterMemberSync
 from squid.bot.voting.poll_composer import (
     DEFAULT_POLL_CHOICES,
     SCOPE_CHOICES,
@@ -58,8 +57,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         self._domain_events = domain_events
         self._detach_domain_events: Callable[[], Awaitable[None]] | None = None
         self.publisher = DiscordPollPublisher(bot)
-        self.members = VoterMemberSync(bot)
-        self.reactions = VoteReactionHandler(bot, self.members)
+        self.reactions = VoteReactionHandler(bot)
 
     @override
     async def cog_load(self) -> None:
@@ -78,23 +76,6 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             await self._detach_domain_events()
             self._detach_domain_events = None
         await self.reactions.close()
-
-    @Cog.listener()
-    async def on_guild_available(self, guild: discord.Guild) -> None:
-        await self.members.reconcile(guild)
-
-    @Cog.listener()
-    async def on_member_join(self, member: discord.Member) -> None:
-        await self.members.record((member,))
-
-    @Cog.listener()
-    async def on_member_update(self, before: discord.Member, after: discord.Member) -> None:
-        if before.roles != after.roles or has_manage_server(before) != has_manage_server(after):
-            await self.members.record((after,))
-
-    @Cog.listener()
-    async def on_raw_member_remove(self, payload: discord.RawMemberRemoveEvent) -> None:
-        await self.members.forget(payload.guild_id, payload.user.id)
 
     @Cog.listener()
     async def on_member_ban(self, guild: discord.Guild, user: discord.User | discord.Member) -> None:

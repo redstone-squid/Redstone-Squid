@@ -25,7 +25,7 @@ from squid.bot.reactions import (
 )
 from squid.bot.ui import render_payload, text_node
 from squid.bot.voting.actors import describe_rejection, find_ballot, resolve_actor
-from squid.bot.voting.members import ReactingMembers, VoterMemberSync
+from squid.bot.voting.members import ReactingMembers
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import UserActor
 from squid.core.locks import KeyedLock
@@ -60,9 +60,8 @@ class VoteReactionHandler:
 
     reaction_filter: ClassVar[ReactionFilter] = ReactionFilter(guild_only=True)
 
-    def __init__(self, bot: squid.bot.app.RedstoneSquid, members: VoterMemberSync) -> None:
+    def __init__(self, bot: squid.bot.app.RedstoneSquid) -> None:
         self.bot = bot
-        self._members = members
         self._background_tasks: set[JobHandle] = set()
         self._session_locks: KeyedLock[int] = KeyedLock()
         self._recounting: dict[int, int] = {}
@@ -140,8 +139,6 @@ class VoteReactionHandler:
         account_id = await self.bot.current_application().accounts.account_id_for_identity(
             IdentityProvider.DISCORD, str(member.id)
         )
-        # Build reviews are weighed from stored owner-guild roles; keep this member's current.
-        await self._members.record((member,))
         actor = await resolve_actor(self.bot, member, account_id=account_id)
         _, previous = find_ballot(snapshot, actor)
         if (

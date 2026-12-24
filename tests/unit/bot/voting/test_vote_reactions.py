@@ -28,7 +28,6 @@ from squid.core.settings.application import SettingsService
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
     CastVoteResult,
-    GuildMember,
     VoteKind,
     VoteMessage,
     Voter,
@@ -210,11 +209,6 @@ class Votes(ActorBound, VoteService):
     casts: list[tuple[Actor, str, str | None]] = field(default_factory=list)
     failure: Exception | None = None
     rejection: VoteRejection | None = None
-    recorded_members: list[tuple[int, GuildMember]] = field(default_factory=list)
-
-    @override
-    async def record_members(self, guild_id: int, members: Sequence[GuildMember], *, complete: bool = False) -> None:
-        self.recorded_members.extend((guild_id, member) for member in members)
 
     @override
     async def get_session(self, vote_session_id: int) -> VoteSessionSnapshot | None:

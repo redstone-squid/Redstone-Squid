@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from functools import partial
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from whenever import Instant
@@ -98,9 +99,6 @@ class FakeVoteRepository:
         self.session = session
         self.cast_calls: list[CastVoteCall] = []
         self.clear_calls: list[tuple[int, Voter, BallotChange]] = []
-        self.members: dict[tuple[int, int], GuildMember] = {}
-        """Stored memberships by guild and account."""
-        self.member_lookups: list[tuple[int, int]] = []
         self.mutation: StoredVoteMutation | None = None
         self.role_weights: dict[tuple[int, VoteKind], list[RoleWeight]] = {}
         self.role_weight_lookups: list[tuple[int, VoteKind]] = []
@@ -275,16 +273,6 @@ class FakeVoteRepository:
         pass
 
     async def reset_configuration(self, guild_id: int, kind: VoteKind | None = None) -> None:
-        pass
-
-    async def get_member(self, guild_id: int, account_id: int) -> GuildMember | None:
-        self.member_lookups.append((guild_id, account_id))
-        return self.members.get((guild_id, account_id))
-
-    async def record_members(self, guild_id: int, members: Sequence[GuildMember], *, complete: bool) -> None:
-        pass
-
-    async def forget_member(self, guild_id: int, discord_user_id: int) -> None:
         pass
 
 
@@ -518,21 +506,24 @@ async def test_closing_a_poll_requires_the_creator_or_the_close_any_capability()
     assert creator.just_closed
 
 
-async def test_a_web_ballot_selects_the_option_without_a_card() -> None:
+async def test_a_web_ballot_selects_the_option_and_weighs_the_voters_current_roles() -> None:
     initial = snapshot()
     repository = FakeVoteRepository(initial)
-    repository.members = {(OWNER_GUILD_ID, 7): GuildMember(70)}
+    repository.role_weights = {(OWNER_GUILD_ID, VoteKind.BUILD): [RoleWeight(OWNER_GUILD_ID, VoteKind.BUILD, 5, 3.0)]}
+    members = Mock(account_member=AsyncMock(return_value=GuildMember(70, frozenset({5}))))
     repository.mutation = StoredVoteMutation(initial, None, 1.0, just_closed=False)
     service = VoteService(
         build_owner_guild_id=OWNER_GUILD_ID,
         uow_factory=lambda: VoteUnitOfWork(repository),
+        members=members,
         actor=UserActor(account_id=7),
     )
 
     result = await service.cast_vote(12, "deny")
 
     assert result.accepted
-    assert repository.cast_calls == [CastVoteCall(12, 7, None, "deny", None, 1.0)]
+    assert repository.cast_calls == [CastVoteCall(12, 7, None, "deny", None, 3.0)]
+    members.account_member.assert_awaited_once_with(OWNER_GUILD_ID, 7, fresh=True)
 
 
 @pytest.mark.parametrize(("guild_id", "voided"), [(OWNER_GUILD_ID, True), (VOTING_GUILD_ID, False)])

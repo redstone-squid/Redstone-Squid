@@ -12,7 +12,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, BuildCredit
@@ -26,7 +25,6 @@ from squid.core.settings.models import ServerSetting
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.voting.domain import (
-    GuildMember,
     ReviewFilters,
     ReviewSort,
     StoredVoteMutation,
@@ -43,7 +41,6 @@ from squid.core.voting.models import (
     GenericVoteSession,
     Vote,
     VoteBallotEvent,
-    VoterGuildMember,
     VoteSession,
     VoteSessionOption,
     VoteSessionOptionAlias,
@@ -68,7 +65,6 @@ _TABLES: tuple[Table, ...] = with_foreign_key_targets(
         VoteSessionOption,
         VoteSessionOptionAlias,
         VoteBallotEvent,
-        VoterGuildMember,
         AccountIdentity,
         BuildVoteSession,
         BuildSubmission,
@@ -531,34 +527,6 @@ async def test_ballot_cannot_reference_an_option_its_session_lacks(
                 ),
                 {"session": session_id, "guild": GUILD_ID},
             )
-
-
-async def test_linked_accounts_have_their_guild_roles_stored_regardless_of_notice_receipt(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    consented, pending = VOTER_ACCOUNT_IDS
-    async with async_session_factory.begin() as session:
-        await session.execute(
-            update(Account)
-            .where(Account.id == consented)
-            .values(privacy_notice_version=PRIVACY_NOTICE_VERSION, privacy_notice_acknowledged_at=Instant.now())
-        )
-        await session.execute(update(Account).where(Account.id == pending).values(created_at=Instant.now()))
-        for account_id in (consented, pending):
-            session.add(
-                AccountIdentity(account_id=account_id, provider=IdentityProvider.DISCORD, subject=str(account_id * 10))
-            )
-    members = (GuildMember(70, frozenset({5}), manage_server=True), GuildMember(80, frozenset({6})), GuildMember(90))
-
-    await transact(repository, lambda uow: uow.votes.record_members(GUILD_ID, members, complete=False), commit=True)
-
-    assert await transact(repository, lambda uow: uow.votes.get_member(GUILD_ID, consented)) == members[0]
-    assert await transact(repository, lambda uow: uow.votes.get_member(GUILD_ID, pending)) == members[1]
-
-    # A complete sync without the member forgets them.
-    await transact(repository, lambda uow: uow.votes.record_members(GUILD_ID, (), complete=True), commit=True)
-    assert await transact(repository, lambda uow: uow.votes.get_member(GUILD_ID, consented)) is None
 
 
 async def test_concurrent_deletion_requests_share_one_session(

@@ -9,6 +9,7 @@ from typing import Any, cast
 from unittest.mock import AsyncMock
 
 import anyio
+import discord
 import pytest
 from aiohttp import ClientResponse
 from discord.errors import Forbidden, HTTPException, NotFound
@@ -18,6 +19,7 @@ from squid.core.permissions.errors import DiscordMemberServiceUnavailableError
 from squid.core.permissions.infrastructure.discord_members import (
     DiscordRestGuildMembers,
 )
+from squid.core.voting.domain import GuildMember
 from squid.discord_rest import RestOnlyClient, rest_client
 
 
@@ -47,6 +49,13 @@ class StubHTTPClient:
         if isinstance(result, BaseException):
             raise result
         return result
+
+    async def get_guild(self, guild_id: int, *, with_counts: bool) -> Any:
+        manage = discord.Permissions(manage_guild=True).value
+        return {
+            "owner_id": "1",
+            "roles": [{"id": str(guild_id), "permissions": "0"}, {"id": "22", "permissions": str(manage)}],
+        }
 
     async def close(self) -> None:
         self.closes += 1
@@ -156,6 +165,21 @@ async def test_concurrent_first_requests_wait_for_completed_login(monkeypatch: p
         assert len(members) == 2
     finally:
         await client.close()
+
+
+@pytest.mark.parametrize(
+    ("user_id", "role", "manages"),
+    [
+        pytest.param(7, "22", True, id="manager role"),
+        pytest.param(7, "11", False, id="ordinary member"),
+        pytest.param(1, "11", True, id="owner"),
+    ],
+)
+async def test_a_member_manages_the_guild_through_a_role_or_by_owning_it(
+    user_id: int, role: str, manages: bool
+) -> None:
+    member = await resolver_for(StubHTTPClient({"roles": [role]})).member(10, user_id)
+    assert member == GuildMember(user_id, frozenset({int(role)}), manages)
 
 
 async def test_cached_membership_does_not_cache_the_account() -> None:

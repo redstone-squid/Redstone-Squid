@@ -13,7 +13,6 @@ from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
     DEFAULT_VOTE_MENU,
     EmojiPreset,
-    GuildMember,
     PollScope,
     VoteKind,
     VoteMenu,
@@ -65,10 +64,6 @@ class CommunityVotes(ActorBound, VoteService):
     @override
     async def attach_message(self, vote_session_id: int, message_id: int) -> None:
         await self.poll_attachments(vote_session_id, message_id)
-
-    @override
-    async def record_members(self, guild_id: int, members: Sequence[GuildMember], *, complete: bool = False) -> None:
-        del guild_id, members, complete
 
     @override
     async def emoji_preset(self, guild_id: int, kind: VoteKind) -> EmojiPreset:

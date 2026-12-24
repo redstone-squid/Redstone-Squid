@@ -78,6 +78,10 @@ class CaseForumRepository(Protocol):
 
     async def staff_candidates(self) -> dict[int, int]: ...
 
+    async def role_holders(self, role_id: int) -> frozenset[int]: ...
+
+    async def set_role_holder(self, role_id: int, discord_user_id: int, *, holds: bool) -> None: ...
+
 
 class ConversationUnitOfWork(PermissionUnitOfWork, Protocol):
     @property
@@ -330,3 +334,16 @@ class CaseForum:
                 if (await self._permissions.check(actor, BUILD_SUBMISSION_DISCUSS, uow=uow)).allowed:
                     staff.add(discord_id)
             return epoch, frozenset(staff)
+
+    async def role_holders(self, role_id: int) -> frozenset[int]:
+        """The Discord IDs the bot gave the case staff role and has not taken it from."""
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            return await uow.case_forum.role_holders(role_id)
+
+    async def set_role_holder(self, role_id: int, discord_user_id: int, *, holds: bool) -> None:
+        """Record giving the role before doing so, and taking it only once it is gone."""
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            await uow.case_forum.set_role_holder(role_id, discord_user_id, holds=holds)
+            await uow.commit()

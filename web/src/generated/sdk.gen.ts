@@ -5440,7 +5440,8 @@ export const voteSessionList = <ThrowOnError extends boolean = false>(options?: 
  *
  * Return aggregate vote state without exposing ballot identities.
  *
- * A signed-in caller with a consented account also sees whether they may vote and their weight.
+ * A signed-in caller with a consented account also sees whether they may vote and their weight,
+ * unless Discord cannot say which roles they have.
  */
 export const voteSessionGet = <ThrowOnError extends boolean = false>(options: Options<VoteSessionGetData, ThrowOnError>): RequestResult<VoteSessionGetResponses, VoteSessionGetErrors, ThrowOnError> => (options.client ?? client).get<VoteSessionGetResponses, VoteSessionGetErrors, ThrowOnError>({
     security: [

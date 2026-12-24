@@ -133,7 +133,7 @@ class VoteSessionDetail(BaseModel):
     own_selection: OwnVoteSelection | None
     voters: list[VoteVoter] | None
     viewer: VoteViewer | None = None
-    """Null for anonymous callers and sessions that no longer accept ballots."""
+    """Null for anonymous callers, sessions that no longer accept ballots, and while Discord cannot be asked."""
 
     @classmethod
     def from_domain(cls, session: VoteSessionSnapshot, *, caller_account_id: int | None = None) -> VoteSessionDetail:

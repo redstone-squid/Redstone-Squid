@@ -679,7 +679,7 @@ class EmojiPreset:
 
 @dataclass(frozen=True, slots=True)
 class GuildMember:
-    """A voter's roles in one guild, as a frontend last saw them."""
+    """A voter's roles in one guild."""
 
     discord_user_id: int
     role_ids: frozenset[int] = frozenset()

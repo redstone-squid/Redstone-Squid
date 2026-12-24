@@ -29,6 +29,20 @@ from squid.core.voting.domain import (
 from squid.core.voting.domain.models import VoteConfiguration
 
 
+class AccountGuildMembers(Protocol):
+    """Look up an account's Discord roles in a guild."""
+
+    async def account_member(self, guild_id: int, account_id: int, *, fresh: bool = False) -> GuildMember | None:
+        """Return the account's member, or None when it has none there or the bot is not in the guild.
+
+        `fresh` ignores a recent answer.
+
+        Raises:
+            DiscordMemberServiceUnavailableError: If Discord cannot answer now.
+        """
+        ...
+
+
 class VoteRepository(Protocol):
     """Storage operations used by VoteService to manage voting sessions.
 
@@ -148,19 +162,9 @@ class VoteRepository(Protocol):
 
     async def list_due(self, now: Instant) -> Sequence[VoteSessionSnapshot]: ...
 
-    async def get_member(self, guild_id: int, account_id: int) -> GuildMember | None:
-        """Return the account's stored membership in a guild, or None if none is stored."""
-        ...
-
     async def list_build_maintainers(self, build_id: int) -> frozenset[int]:
         """Return the build's submitter and the accounts linked to its creator credits."""
         ...
-
-    async def record_members(self, guild_id: int, members: Sequence[GuildMember], *, complete: bool) -> None:
-        """Store memberships of existing accounts; with `complete`, forget the guild's other members."""
-        ...
-
-    async def forget_member(self, guild_id: int, discord_user_id: int) -> None: ...
 
     async def lock_configuration(self, guild_id: int) -> None: ...
 

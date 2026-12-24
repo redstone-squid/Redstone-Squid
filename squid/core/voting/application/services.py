@@ -25,7 +25,7 @@ from squid.core.permissions.domain.catalogue import (
     VOTE_POLL_RECOUNT,
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
-from squid.core.voting.application.ports import VoteUnitOfWork
+from squid.core.voting.application.ports import AccountGuildMembers, VoteUnitOfWork
 from squid.core.voting.domain import (
     DEFAULT_GENERIC_EMOJIS,
     DEFAULT_VOTE_MENU,
@@ -77,8 +77,8 @@ class VoteService:
     """Check voter eligibility and manage voting sessions through the repository.
 
     A ballot is weighed once, when it is cast. Discord-only sessions use the roles
-    the voter reacts with; build reviews use stored roles in the network's owner
-    guild, which adapters keep current with `record_members`, so every frontend
+    the voter reacts with; build reviews use the voter's roles in the network's owner
+    guild, which `members` looks up for votes cast elsewhere, so every frontend
     weighs them alike. Role changes afterwards do not move a ballot, so a result
     can be explained from the ballots alone. The repository stores a ballot and any threshold closure
     together; this service commits the transaction.
@@ -92,12 +92,14 @@ class VoteService:
         *,
         uow_factory: UnitOfWorkFactory[VoteUnitOfWork],
         build_owner_guild_id: int | None = None,
+        members: AccountGuildMembers | None = None,
         actor: Actor,
     ):
         self._actor = actor
         self._uow_factory = uow_factory
         self._permissions = PermissionService(uow_factory=uow_factory)
         self._build_owner_guild_id = build_owner_guild_id
+        self._members = members
 
     def _owner_guild_id(self, snapshot: VoteSessionSnapshot) -> int | None:
         """Return the guild whose role weights govern this session.
@@ -111,15 +113,33 @@ class VoteService:
             return self._build_owner_guild_id
         return snapshot.home_guild_id
 
+    async def _home_member(
+        self, actor: UserActor, snapshot: VoteSessionSnapshot, *, fresh: bool = False
+    ) -> GuildMember | None:
+        """Return the actor as a member of the guild that weighs the session, if they are one.
+
+        Someone acting in that guild brings their current roles along. For a build review
+        opened anywhere else, Discord is asked about their account. Call this before opening
+        a unit of work, so that no transaction waits for Discord.
+        """
+        guild_id = self._owner_guild_id(snapshot)
+        if guild_id is None:
+            return None
+        if actor.guild_id == guild_id and actor.discord_user_id is not None:
+            return GuildMember(actor.discord_user_id, actor.discord_role_ids, actor.discord_guild_admin)
+        if snapshot.home_guild_id is not None or actor.account_id is None or self._members is None:
+            return None
+        return await self._members.account_member(guild_id, actor.account_id, fresh=fresh)
+
     async def _voter(
-        self, uow: VoteUnitOfWork, actor: UserActor, snapshot: VoteSessionSnapshot
+        self, uow: VoteUnitOfWork, actor: UserActor, snapshot: VoteSessionSnapshot, member: GuildMember | None
     ) -> UserActor | VoteRejection:
-        """Return the actor as a member of the guild that weighs the session, if they may vote in it.
+        """Return the actor as `member` of the guild that weighs the session, if they may vote in it.
 
         A Discord-only session takes the roles the voter reacts with in its guild, so it
-        refuses votes from anywhere else. A build review takes the voter's stored roles
-        in the network's owner guild; a voter without an account has none stored, so
-        only the roles they react with there count. A network poll belongs to no guild
+        refuses votes from anywhere else. A build review takes the voter's roles in the
+        network's owner guild; without an account they can only be known when the voter
+        reacts there. A network poll belongs to no guild
         and takes the actor as they are.
 
         The kind's cast permission is checked on that member, so a deny in the owner
@@ -128,19 +148,8 @@ class VoteService:
         owner_guild_id = self._owner_guild_id(snapshot)
         voter = actor
         if owner_guild_id is not None:
-            live = (
-                GuildMember(actor.discord_user_id, actor.discord_role_ids, actor.discord_guild_admin)
-                if actor.guild_id == owner_guild_id and actor.discord_user_id is not None
-                else None
-            )
-            if snapshot.home_guild_id is not None:
-                if live is None:
-                    return VoteRejection.WRONG_GUILD
-                member = live
-            elif actor.account_id is not None:
-                member = await uow.votes.get_member(owner_guild_id, actor.account_id)
-            else:
-                member = live
+            if member is None and snapshot.home_guild_id is not None:
+                return VoteRejection.WRONG_GUILD
             voter = UserActor(
                 account_id=actor.account_id,
                 discord_user_id=None if member is None else member.discord_user_id,
@@ -162,7 +171,7 @@ class VoteService:
         return voter
 
     async def _weigh(
-        self, uow: VoteUnitOfWork, actor: UserActor, snapshot: VoteSessionSnapshot
+        self, uow: VoteUnitOfWork, actor: UserActor, snapshot: VoteSessionSnapshot, member: GuildMember | None
     ) -> float | VoteRejection:
         """Return the actor's base weight in a session, before the option multiplier.
 
@@ -170,7 +179,7 @@ class VoteService:
         `_voter` finds applies, or 1 when none has one. Staff vote at the same weight as everyone
         else; they settle a review with a decision instead.
         """
-        voter = await self._voter(uow, actor, snapshot)
+        voter = await self._voter(uow, actor, snapshot, member)
         if isinstance(voter, VoteRejection):
             return voter
         guild_id = self._owner_guild_id(snapshot)
@@ -186,24 +195,10 @@ class VoteService:
             return VoteRejection.NOT_FOUND
         if not snapshot.is_open:
             return VoteRejection.CLOSED
+        actor = self._actor.require_user()
+        member = await self._home_member(actor, snapshot)
         async with self._uow_factory() as uow:
-            return await self._weigh(uow, self._actor.require_user(), snapshot)
-
-    async def record_members(self, guild_id: int, members: Sequence[GuildMember], *, complete: bool = False) -> None:
-        """Store what an adapter saw of guild members' roles, for weighing their ballots.
-
-        Only members with an account are kept. With `complete`, `members`
-        is the whole guild and stored members missing from it are forgotten.
-        """
-        async with self._uow_factory() as uow:
-            await uow.votes.record_members(guild_id, members, complete=complete)
-            await uow.commit()
-
-    async def forget_member(self, guild_id: int, discord_user_id: int) -> None:
-        """Forget a member who left a guild; their later ballots weigh as a non-member's."""
-        async with self._uow_factory() as uow:
-            await uow.votes.forget_member(guild_id, discord_user_id)
-            await uow.commit()
+            return await self._weigh(uow, actor, snapshot, member)
 
     async def ensure_build_submission_vote(
         self,
@@ -425,8 +420,9 @@ class VoteService:
         if option is None or (actor.guild_id is not None and alias is None):
             return CastVoteResult(session=snapshot, rejection=VoteRejection.INVALID_OPTION)
 
+        member = await self._home_member(actor, snapshot, fresh=True)
         async with self._uow_factory() as uow:
-            weight = await self._weigh(uow, actor, snapshot)
+            weight = await self._weigh(uow, actor, snapshot, member)
             if isinstance(weight, VoteRejection):
                 return CastVoteResult(snapshot, weight)
             weight *= option.multiplier
@@ -464,8 +460,9 @@ class VoteService:
             return CastVoteResult(session=snapshot, rejection=VoteRejection.CLOSED)
         if actor.guild_id is not None and actor.guild_id not in {message.guild_id for message in snapshot.messages}:
             return CastVoteResult(session=snapshot, rejection=VoteRejection.WRONG_GUILD)
+        member = await self._home_member(actor, snapshot, fresh=True)
         async with self._uow_factory() as uow:
-            if isinstance(rejection := await self._voter(uow, actor, snapshot), VoteRejection):
+            if isinstance(rejection := await self._voter(uow, actor, snapshot, member), VoteRejection):
                 return CastVoteResult(snapshot, rejection)
             mutation = await uow.votes.clear_vote(vote_session_id, voter)
             await uow.commit()

@@ -63636,7 +63636,7 @@
           "vote sessions"
         ],
         "summary": "GetVoteSession",
-        "description": "Return aggregate vote state without exposing ballot identities.\n\nA signed-in caller with a consented account also sees whether they may vote and their weight.",
+        "description": "Return aggregate vote state without exposing ballot identities.\n\nA signed-in caller with a consented account also sees whether they may vote and their weight,\nunless Discord cannot say which roles they have.",
         "operationId": "vote_session_get",
         "parameters": [
           {

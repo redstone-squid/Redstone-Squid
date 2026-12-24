@@ -40,6 +40,7 @@ from squid.core.conversations.domain import (
     WaitingCase,
 )
 from squid.core.conversations.models import (
+    CaseStaffRoleHolder,
     Conversation,
     ConversationDelivery,
     ConversationEntry,
@@ -485,6 +486,21 @@ class PostgresCaseForum:
             .join(Conversation, CASE_SUBMISSION)
             .join(ConversationThread, ConversationThread.conversation_id == Conversation.id)
             .where(ConversationThread.thread_id == thread_id)
+        )
+
+    async def role_holders(self, role_id: int) -> frozenset[int]:
+        query = select(CaseStaffRoleHolder.discord_user_id).where(CaseStaffRoleHolder.role_id == role_id)
+        return frozenset(await self._active_session().scalars(query))
+
+    async def set_role_holder(self, role_id: int, discord_user_id: int, *, holds: bool) -> None:
+        await self._active_session().execute(
+            insert(CaseStaffRoleHolder)
+            .values(role_id=role_id, discord_user_id=discord_user_id)
+            .on_conflict_do_nothing()
+            if holds
+            else delete(CaseStaffRoleHolder).where(
+                CaseStaffRoleHolder.role_id == role_id, CaseStaffRoleHolder.discord_user_id == discord_user_id
+            )
         )
 
     async def staff_candidates(self) -> dict[int, int]:

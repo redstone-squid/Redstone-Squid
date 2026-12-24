@@ -51,7 +51,6 @@ ERASED_REFERENCES = (
     AccountReference("notification_profiles", "account_id"),
     AccountReference("permission_grants", "subject_account_id"),
     AccountReference("permission_role_assignments", "subject_account_id"),
-    AccountReference("voter_guild_members", "account_id"),
     AccountReference("submission_draft_editors", "account_id"),
 )
 """Rows that exist only for the account and are deleted outright."""
