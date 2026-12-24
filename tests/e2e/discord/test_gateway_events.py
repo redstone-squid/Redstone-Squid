@@ -39,11 +39,11 @@ async def test_message_edit_and_delete_reach_tracking_and_starboard(monkeypatch:
     messages, boards = ObservedMessages(), Boards()
     edit = AsyncCallRecorder(result=True)
     delete = AsyncCallRecorder(result=True)
-    refresh = AsyncCallRecorder(result=())
+    edited_origin = AsyncCallRecorder(result=())
     delete_origin = AsyncCallRecorder(result=())
     monkeypatch.setattr(messages, "record_edit", edit)
     monkeypatch.setattr(messages, "mark_deleted", delete)
-    monkeypatch.setattr(boards, "refresh", refresh)
+    monkeypatch.setattr(boards, "entries_linking_edits", edited_origin)
     monkeypatch.setattr(boards, "mark_origin_deleted", delete_origin)
     application = bot_application(messages=messages, starboards=boards)
     async with command_environment("squid.bot.messages_cog", starboard_extension, application=application) as (_, env):
@@ -53,7 +53,7 @@ async def test_message_edit_and_delete_reach_tracking_and_starboard(monkeypatch:
 
         await builder.edit(message, "Corrected dimensions")
         edit.assert_awaited_once_with(message.id, "Corrected dimensions")
-        refresh.assert_awaited_once_with(message.id, force=True)
+        edited_origin.assert_awaited_once_with(message.id)
 
         await builder.delete(message)
         delete.assert_awaited_once_with(message.id)

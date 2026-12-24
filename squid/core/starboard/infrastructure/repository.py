@@ -199,10 +199,18 @@ class PostgresStarboardRepository:
         starboard_ids = set(await session.scalars(statement.returning(StarboardVote.starboard_id)))
         return await self._refresh_locked(session, (origin_message_id,), starboard_ids, force=False)
 
-    async def refresh(self, origin_message_id: int, *, force: bool = False) -> Sequence[EntryKey]:
-        session = self._active_session()
-        await self._lock(session, origin_message_id)
-        return await self._refresh_locked(session, (origin_message_id,), None, force=force)
+    async def entries_linking_edits(self, origin_message_id: int) -> Sequence[EntryKey]:
+        rows = await self._active_session().execute(
+            select(StarboardEntry.starboard_id, StarboardEntry.origin_message_id)
+            .join(StarboardConfig, StarboardConfig.id == StarboardEntry.starboard_id)
+            .where(
+                StarboardEntry.origin_message_id == origin_message_id,
+                StarboardConfig.link_edits,
+                ~StarboardConfig.archived,
+            )
+            .order_by(StarboardEntry.starboard_id)
+        )
+        return [(starboard_id, message_id) for starboard_id, message_id in rows]
 
     async def mark_origins_deleted(self, origin_message_ids: Sequence[int]) -> Sequence[EntryKey]:
         session = self._active_session()

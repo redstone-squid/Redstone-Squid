@@ -149,12 +149,10 @@ class StarboardService:
             await uow.commit()
             return result
 
-    async def refresh(self, origin_message_id: int, *, force: bool = False) -> tuple[EntryKey, ...]:
-        self._actor.require_worker()
+    async def entries_linking_edits(self, origin_message_id: int) -> tuple[EntryKey, ...]:
+        """Return the entries to render again after their source message was edited."""
         async with self._uow_factory() as uow:
-            result = tuple(await uow.starboards.refresh(origin_message_id, force=force))
-            await uow.commit()
-            return result
+            return tuple(await uow.starboards.entries_linking_edits(origin_message_id))
 
     async def mark_origin_deleted(self, origin_message_id: int) -> tuple[EntryKey, ...]:
         return await self.mark_origins_deleted((origin_message_id,))

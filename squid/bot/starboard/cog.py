@@ -107,7 +107,7 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 
     @Cog.listener()
     async def on_raw_message_edit(self, payload: discord.RawMessageUpdateEvent) -> None:
-        self._schedule(await self.bot.current_application().starboards.refresh(payload.message_id, force=True))
+        self._schedule(await self.bot.current_application().starboards.entries_linking_edits(payload.message_id))
 
     @Cog.listener()
     async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent) -> None:
