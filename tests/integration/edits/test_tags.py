@@ -127,6 +127,9 @@ async def test_proposals_keep_identity_through_undo_and_moderation_is_final(
     assert await tags.pending() == ()
     assert (await executor(actor=actor).execute(command)).replayed
     assert await tags.pending() == ()
+    # A withdrawn proposal gives its query name up until it is restored.
+    async with factory() as uow:
+        assert await uow.tags.query_name_available("compact", 0)
     redone = await executor(actor=actor).execute(created.receipt.redo(undone.outcome.revisions))
     assert redone.receipt is not None
     (restored,) = await tags.pending()

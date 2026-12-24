@@ -127,7 +127,12 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
         await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"tag-query:{name}", 0))))
         return (
             await session.scalar(
-                select(TagDefinition.id).where(TagDefinition.query_name == name, TagDefinition.id != tag_id)
+                select(TagDefinition.id).where(
+                    TagDefinition.query_name == name,
+                    TagDefinition.id != tag_id,
+                    TagDefinition.moderation_status != TagModerationStatus.REJECTED,
+                    ~TagDefinition.withdrawn,
+                )
             )
             is None
         )

@@ -55,14 +55,13 @@ ALTER TABLE ONLY public.tag_definitions
     ADD CONSTRAINT tag_definitions_pkey PRIMARY KEY (id);
 
 ALTER TABLE ONLY public.tag_definitions
-    ADD CONSTRAINT tag_definitions_query_name_key UNIQUE (query_name);
-
-ALTER TABLE ONLY public.tag_definitions
     ADD CONSTRAINT tag_definitions_stable_key_key UNIQUE (stable_key);
 
 CREATE INDEX tag_definitions_created_by_idx ON public.tag_definitions USING btree (created_by_account_id);
 
 CREATE INDEX tag_definitions_lookup_idx ON public.tag_definitions USING btree (normalized_name, semantic_kind);
+
+CREATE UNIQUE INDEX tag_definitions_query_name_key ON public.tag_definitions USING btree (query_name) WHERE ((moderation_status <> 'rejected'::text) AND (NOT withdrawn));
 
 CREATE TRIGGER tag_definitions_enqueue_records AFTER INSERT OR DELETE OR UPDATE ON public.tag_definitions FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_tag_change();
 

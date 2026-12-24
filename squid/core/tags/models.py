@@ -103,7 +103,13 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
         Index("tag_definitions_created_by_idx", "created_by_account_id"),
         UniqueConstraint("id", "value_type", name="tag_definitions_id_value_type_key"),
         UniqueConstraint("stable_key", name="tag_definitions_stable_key_key"),
-        UniqueConstraint("query_name", name="tag_definitions_query_name_key"),
+        # Rejection is final and restoring a withdrawn proposal checks its name again, so neither keeps it.
+        Index(
+            "tag_definitions_query_name_key",
+            "query_name",
+            unique=True,
+            postgresql_where=text("moderation_status <> 'rejected' AND NOT withdrawn"),
+        ),
         CheckConstraint(
             "authority IN ('official', 'user')",
             name="tag_definitions_authority_check",

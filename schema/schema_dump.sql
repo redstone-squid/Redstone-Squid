@@ -10044,14 +10044,6 @@ ALTER TABLE ONLY public.tag_definitions
 
 
 --
--- Name: tag_definitions tag_definitions_query_name_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.tag_definitions
-    ADD CONSTRAINT tag_definitions_query_name_key UNIQUE (query_name);
-
-
---
 -- Name: tag_definitions tag_definitions_stable_key_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -11714,6 +11706,13 @@ CREATE INDEX tag_definitions_created_by_idx ON public.tag_definitions USING btre
 --
 
 CREATE INDEX tag_definitions_lookup_idx ON public.tag_definitions USING btree (normalized_name, semantic_kind);
+
+
+--
+-- Name: tag_definitions_query_name_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX tag_definitions_query_name_key ON public.tag_definitions USING btree (query_name) WHERE ((moderation_status <> 'rejected'::text) AND (NOT withdrawn));
 
 
 --
