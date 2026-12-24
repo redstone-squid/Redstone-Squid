@@ -61,6 +61,14 @@ class RangePublicationRepository(Protocol):
 
     async def get_snapshot(self, run_id: int) -> RangeSnapshotDocument | None: ...
 
+    async def failed_inputs(self, attempt: RangeAttempt) -> RangeSnapshotDocument | None:
+        """Return the snapshot of the attempt just before this one if it failed under the same rules."""
+        ...
+
+    async def discard(self, run_id: int) -> None:
+        """Remove an attempt that saved no snapshot, leaving the one before it as the latest."""
+        ...
+
     async def finish(self, run_id: int, result: DoorLineAnalysis) -> None:
         """Complete once, activating exact results only for the latest generation."""
         ...

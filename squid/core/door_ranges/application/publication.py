@@ -204,7 +204,11 @@ class RangePublicationService:
         return succeeded, failed
 
     async def publish(self, query: DoorRangeQuery) -> RangePublication:
-        """Capture and compute a fresh attempt, returning active and latest outcomes."""
+        """Capture and compute a fresh attempt, returning active and latest outcomes.
+
+        An attempt that fails on the same inputs as the failure before it is not kept, since
+        snapshots cannot be deleted and the queue retries a failing query every hour.
+        """
         async with self._publishing:
             async with self._uow_factory() as uow:
                 revision = await uow.record_settings.active_rules_revision_id()
@@ -216,6 +220,7 @@ class RangePublicationService:
                 )
                 attempt = await uow.door_ranges.begin(query_id, revision)
                 await uow.commit()
+            repeats_failure = False
             try:
                 if query.follow_current_version and version_id is None:
                     await self._fail(attempt.id, "current_version_unset")
@@ -244,22 +249,32 @@ class RangePublicationService:
                     resolved_version_id=version_id,
                 )
                 async with self._uow_factory() as uow:
-                    await uow.door_ranges.save_snapshot(attempt.id, snapshot)
-                    await uow.commit()
+                    saved = await uow.door_ranges.failed_inputs(attempt)
+                    repeats_failure = saved is not None and saved.semantic_digest() == snapshot.semantic_digest()
+                    if not repeats_failure:
+                        await uow.door_ranges.save_snapshot(attempt.id, snapshot)
+                        await uow.commit()
                 # Decode the saved document so arithmetic uses exactly the persisted
                 # representation, including its schema's date and numeric semantics.
-                async with self._uow_factory() as uow:
-                    saved = await uow.door_ranges.get_snapshot(attempt.id)
+                if not repeats_failure:
+                    async with self._uow_factory() as uow:
+                        saved = await uow.door_ranges.get_snapshot(attempt.id)
                 assert saved is not None
                 result = await self._analyzer.analyze(tuple(s.to_candidate() for s in saved.sources), saved.query)
                 async with self._uow_factory() as uow:
-                    await uow.door_ranges.finish(attempt.id, result)
+                    if not repeats_failure:
+                        await uow.door_ranges.finish(attempt.id, result)
+                    elif result.analysis.status is RegionAnalysisStatus.EXACT:
+                        await uow.door_ranges.save_snapshot(attempt.id, snapshot)
+                        await uow.door_ranges.finish(attempt.id, result)
+                    else:
+                        await uow.door_ranges.discard(attempt.id)
                     await uow.commit()
             except anyio.get_cancelled_exc_class():
-                await self._fail(attempt.id, "cancelled")
+                await self._fail(attempt.id, "cancelled", discard=repeats_failure)
                 raise
             except Exception as error:
-                await self._fail(attempt.id, type(error).__name__)
+                await self._fail(attempt.id, type(error).__name__, discard=repeats_failure)
                 raise
         return await self._published(query_id)
 
@@ -268,11 +283,14 @@ class RangePublicationService:
         assert publication is not None
         return publication
 
-    async def _fail(self, run_id: int, reason: str) -> None:
+    async def _fail(self, run_id: int, reason: str, *, discard: bool = False) -> None:
         # Preserve the original failure even if the database is unavailable.
         # A process kill can still leave an unfinished attempt; the queue lease
         # will expire and the next worker reserves a new generation.
         with anyio.move_on_after(5, shield=True), suppress(Exception):
             async with self._uow_factory() as uow:
-                await uow.door_ranges.fail(run_id, reason)
+                if discard:
+                    await uow.door_ranges.discard(run_id)
+                else:
+                    await uow.door_ranges.fail(run_id, reason)
                 await uow.commit()

@@ -7,7 +7,7 @@ from dataclasses import replace
 from typing import Any, cast
 
 from pydantic import TypeAdapter
-from sqlalchemy import Select, and_, func, or_, select, update
+from sqlalchemy import Select, and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -163,6 +163,37 @@ class PostgresRangePublicationRepository:
     async def get_snapshot(self, run_id: int) -> RangeSnapshotDocument | None:
         snapshot = await self._active_session().get(DoorRangeSnapshot, run_id)
         return None if snapshot is None else RangeSnapshotDocument.model_validate(snapshot.document)
+
+    async def failed_inputs(self, attempt: RangeAttempt) -> RangeSnapshotDocument | None:
+        row = (
+            await self._active_session().execute(
+                select(DoorRangeRun, DoorRangeSnapshot)
+                .join(DoorRangeSnapshot, DoorRangeSnapshot.run_id == DoorRangeRun.id)
+                .where(
+                    DoorRangeRun.query_id == attempt.query_id,
+                    DoorRangeRun.generation == attempt.generation - 1,
+                    DoorRangeRun.rules_revision_id == attempt.rules_revision_id,
+                    DoorRangeRun.completed_at.is_not(None),
+                )
+            )
+        ).one_or_none()
+        if row is None:
+            return None
+        run, snapshot = row
+        if run.result is not None and _RESULT.validate_python(run.result).analysis.status is RegionAnalysisStatus.EXACT:
+            return None
+        return RangeSnapshotDocument.model_validate(snapshot.document)
+
+    async def discard(self, run_id: int) -> None:
+        session = self._active_session()
+        run = await session.get_one(DoorRangeRun, run_id)
+        await session.execute(delete(DoorRangeRun).where(DoorRangeRun.id == run_id))
+        # A newer attempt keeps its own number; otherwise the previous attempt is the latest again.
+        await session.execute(
+            update(DoorRangeRegistration)
+            .where(DoorRangeRegistration.id == run.query_id, DoorRangeRegistration.generation == run.generation)
+            .values(generation=run.generation - 1)
+        )
 
     async def finish(self, run_id: int, result: DoorLineAnalysis) -> None:
         await self._complete(run_id, result)
