@@ -45,7 +45,7 @@ class CatalogueReportRepository(Protocol):
     ) -> Page[ReportGroup]: ...
     async def open_for_build(self, build_id: int) -> list[CatalogueReport]: ...
     async def resolve_build(
-        self, build_id: int, kind: ReportKind | None, status: ReportStatus, reviewer_id: int
+        self, build_id: int, kind: ReportKind, status: ReportStatus, reviewer_id: int
     ) -> Sequence[CatalogueReport]: ...
     async def resolve_record(
         self, record_id: int, status: ReportStatus, reviewer_id: int
@@ -241,9 +241,7 @@ class CatalogueReports:
             await uow.commit()
             return closed
 
-    async def take_down(
-        self, build_id: int, reasons: Sequence[ReasonChoice] = (), message: str | None = None
-    ) -> list[CatalogueReport]:
+    async def take_down(self, build_id: int, reasons: Sequence[ReasonChoice] = (), message: str | None = None) -> None:
         """Reject a published build and close every open report on it as actioned.
 
         The build leaves the catalogue, and its conversation tells its maintainers the reasons and
@@ -253,9 +251,7 @@ class CatalogueReports:
         Raises:
             BuildNotPublishedError: The build is not published, such as after another take-down.
         """
-        actor = self._actor
-        reviewer_id = actor.require_account_id()
-        await self.permissions.require(actor, REPORT_RESOLVE)
+        await self.permissions.require(self._actor, REPORT_RESOLVE)
         status = {
             "submission_status": BuildStatus.REJECTED.value,
             "take_down": True,
@@ -265,10 +261,6 @@ class CatalogueReports:
         await self._edits.execute(
             EditCommand(BUILD_STATUS_EDIT, (LatestRevision(build_target(build_id)),), EditValues.of(status))
         )
-        async with self._uow_factory() as uow:
-            closed = list(await uow.catalogue_reports.resolve_build(build_id, None, ReportStatus.ACTIONED, reviewer_id))
-            await uow.commit()
-            return closed
 
     async def _require_reporter(self, human_proof: str | None) -> int | None:
         """Return the reporter's account, or None for a signed-out visitor who passed the human check."""

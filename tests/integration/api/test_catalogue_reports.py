@@ -2,6 +2,7 @@ from functools import partial
 from unittest.mock import create_autospec
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
@@ -23,6 +24,7 @@ from squid.core.records.errors import RecordNotFoundError
 from squid.core.records.timeline_models import TimelineTitle
 from squid.core.reports.application import CatalogueReports, HumanCheck
 from squid.core.reports.domain import ReportKind, ReportStatus
+from squid.core.reports.models import CatalogueReport
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.database import TEST_WORKER, edit_executor
 from tests.support.record_categories import stored_category
@@ -176,13 +178,15 @@ async def test_taking_a_build_down_rejects_it_and_closes_its_reports(
     await reports(member_actor).submit(build.id, ReportKind.INVALID)
     await reports(member_actor).submit(build.id, ReportKind.INCORRECT_DATA, note="Not 2x2")
 
-    closed = await reports(UserActor(account_id=moderator.id, is_bot_owner=True)).take_down(
+    await reports(UserActor(account_id=moderator.id, is_bot_owner=True)).take_down(
         build.id, [ReasonChoice(code="not_a_build")], "A meme"
     )
 
-    assert {(r.kind, r.status) for r in closed} == {
-        (ReportKind.INVALID, ReportStatus.ACTIONED),
-        (ReportKind.INCORRECT_DATA, ReportStatus.ACTIONED),
+    async with migrated_session_factory() as session:
+        settled = (await session.scalars(select(CatalogueReport))).all()
+    assert {(r.kind, r.status, r.reviewer_id) for r in settled} == {
+        (ReportKind.INVALID, ReportStatus.ACTIONED, moderator.id),
+        (ReportKind.INCORRECT_DATA, ReportStatus.ACTIONED, moderator.id),
     }
     async with factory() as uow:
         stored = await uow.builds.get(build.id)
