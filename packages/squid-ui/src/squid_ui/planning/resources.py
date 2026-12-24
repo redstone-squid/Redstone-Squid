@@ -26,11 +26,13 @@ class ResourceCost:
     values: Mapping[Axis, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        negative = sorted(name for name, value in self.values.items() if value < 0)
-        if negative:
-            message = f"resource {negative[0]!r} cannot cost {self.values[negative[0]]}"
-            raise LayoutInvariantError(message)
-        values = dict(sorted((name, value) for name, value in self.values.items() if value))
+        values = {name: value for name, value in self.values.items() if value}
+        if len(values) > 1:
+            values = dict(sorted(values.items()))
+        for name, value in values.items():
+            if value < 0:
+                message = f"resource {name!r} cannot cost {value}"
+                raise LayoutInvariantError(message)
         object.__setattr__(self, "values", MappingProxyType(values))
 
     def get(self, name: Axis) -> int:
@@ -43,6 +45,10 @@ class ResourceCost:
     def __add__(self, other: ResourceCost) -> ResourceCost:
         if not isinstance(other, ResourceCost):
             return NotImplemented
+        if not other.values:
+            return self
+        if not self.values:
+            return other
         merged = dict(self.values)
         for name, value in other.values.items():
             merged[name] = merged.get(name, 0) + value

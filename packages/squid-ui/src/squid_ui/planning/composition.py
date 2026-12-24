@@ -404,7 +404,7 @@ class WorkBudget:
         if amount < 0:
             message = "planning operations cannot refund work"
             raise LayoutInvariantError(message)
-        if amount > self.remaining:
+        if self._spent + amount > self._limit:
             message = "shared composition work budget exhausted"
             raise LayoutSearchExhaustedError(message)
         self._spent += amount
