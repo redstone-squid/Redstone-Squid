@@ -381,6 +381,31 @@ class RegionPacker:
             raise OnlyShortPagesError
         return None
 
+    def split_evenly(self) -> tuple[Cuts, ...] | None:
+        """Return cuts that give each region an equal share of the space, or None if some region needs more.
+
+        This takes far less work than `pack`, but says nothing about whether better cuts exist.
+        """
+        self.allow_short_pages()
+        share = tuple(space // len(self.regions) for space in self.capacity)
+        cuts: dict[int, Cuts] = {}
+        for region in self.regions:
+            most = len(region.ends)
+            count = 1
+            while (filled := region.fill(share, count)) is None and count < most:
+                count = min(count * 2, most)
+            if filled is None:
+                return None
+            low = count // 2
+            while count - low > 1:
+                middle = (low + count) // 2
+                if (fewer := region.fill(share, middle)) is None:
+                    low = middle
+                else:
+                    count, filled = middle, fewer
+            cuts[region.index] = filled[0]
+        return tuple(cuts[index] for index in range(len(self.regions)))
+
     def allow_short_pages(self) -> None:
         """Use pages that have less on them than the author asked for, so that `pack` finds any layout that fits."""
         for region in self.regions:
