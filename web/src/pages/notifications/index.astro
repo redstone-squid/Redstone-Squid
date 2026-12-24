@@ -19,7 +19,8 @@ const page = await loadInbox(Astro);
 if (page instanceof Response) return page;
 if (page.failure) Astro.response.status = page.failure.status;
 const title = m.notificationsTitle();
-const newest = page.items[0]?.id;
+// Only the first page starts with the newest. From a later one, all means all.
+const newest = page.pagination.prevHref == null ? page.items[0]?.id : undefined;
 ---
 
 <CatalogueLayout {title} noindex>
