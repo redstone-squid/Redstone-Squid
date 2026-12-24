@@ -314,12 +314,10 @@ class CaseCog(Cog):
         settings = await self.bot.recent_runtime_settings()
         return channel.parent_id in settings.case_forum_channel_ids
 
-    async def _staff(self, application: BotApplication) -> tuple[int, frozenset[int]]:
-        """The permission epoch, and the Discord IDs of everyone who should hold the staff role:
-        accounts that may discuss cases everywhere, and the bot's owners."""
-        epoch, staff = await application.case_forum.staff()
+    async def _owners(self) -> set[int]:
+        """The Discord IDs of the bot's owners, who hold the staff role without a grant."""
         info = await self.bot.application_info()
-        return epoch, staff | ({member.id for member in info.team.members} if info.team else {info.owner.id})
+        return {member.id for member in info.team.members} if info.team else {info.owner.id}
 
     async def staff_outside(self) -> list[discord.User | int]:
         """Staff who cannot see the case forum because they are not in the owner guild, by
@@ -327,8 +325,8 @@ class CaseCog(Cog):
         guild = None if self.bot.owner_server_id is None else self.bot.get_guild(self.bot.owner_server_id)
         if guild is None:
             return []
-        _, staff = await self._staff(self.bot.open(ActingContext.worker("case-forum")))
-        return [self.bot.get_user(i) or i for i in sorted(staff) if guild.get_member(i) is None]
+        _, staff = await self.bot.open(ActingContext.worker("case-forum")).case_forum.staff()
+        return [self.bot.get_user(i) or i for i in sorted(staff | await self._owners()) if guild.get_member(i) is None]
 
     async def sync_staff_role(self, context: ActingContext) -> None:
         """Give the staff role to everyone who may discuss cases, and take it from everyone else."""
@@ -345,17 +343,22 @@ class CaseCog(Cog):
             return
         # A permission change moves the epoch; a grant that expires does not, so sweep anyway.
         now = Instant.now()
-        epoch, staff = await self._staff(application)
+        epoch, staff = await application.case_forum.staff()
         if self._synced is not None and self._synced[0] == epoch and now - self._synced[1] < _SWEEP:
             return
+        staff |= await self._owners()
         reason = _plain(tr(t"case-staff-role-reason = Follows who may discuss cases"))
-        for member in role.members:
-            if member.id not in staff and not member.bot:
-                await member.remove_roles(role, reason=reason)
-        for discord_id in staff:
-            member = guild.get_member(discord_id)
-            if member is not None and role not in member.roles:
-                await member.add_roles(role, reason=reason)
+        members = [guild.get_member(discord_id) for discord_id in staff]
+        changes = [
+            *(member.remove_roles for member in role.members if member.id not in staff and not member.bot),
+            *(member.add_roles for member in members if member is not None and role not in member.roles),
+        ]
+        for change in changes:
+            try:
+                await change(role, reason=reason)
+            except discord.HTTPException:
+                # Usually a member who left or outranks the bot, so leave it to the next sweep.
+                logger.warning("Could not change a member's case staff role", exc_info=True)
         self._synced = epoch, now
 
 
