@@ -350,6 +350,12 @@ class _TransactionEngine:
             raise ReactiveConflictError(detail, "incompatible inverse preconditions")
         self.preconditions[cell] = version
 
+    def rebase_checks(self, cell: _Cell[Any], before: int) -> None:
+        """Keep the transaction's own write to an object it created from failing its version checks."""
+        for checks in (self.strong, self.preconditions):
+            if checks.get(cell) == before:
+                checks[cell] = cell.version
+
     def stage[ValueT](
         self, owner: ReactiveStateOwner, name: str, cell: _Cell[ValueT], value: ValueT | _Missing
     ) -> None:
@@ -518,7 +524,10 @@ def _write[ValueT](owner: ReactiveStateOwner, name: str, cell: _Cell[ValueT], va
         current.reject_stale(f"{type(owner).__name__}.{name}")
     if current is None or current.created(owner):
         with _runtime.hold():
+            before = cell.version
             cell.write(value)
+            if current is not None:
+                current.rebase_checks(cell, before)
             # The value is already published, so a failing owner cannot fail the assignment,
             # just as it cannot fail a commit in `finalize_commit`.
             try:
