@@ -155,6 +155,8 @@ class PageFamily[RenderTargetT, PayloadT]:
                 *generated,
                 *(child for child in children if child.offer.occurrence.placement == Placement.FOOTER),
             )
+        elif all(child is original for child, original in zip(children, part.children, strict=True)):
+            return part
         return CandidateComposition(
             replace(part.offer, children=tuple(child.offer.occurrence for child in children)), children
         )
@@ -201,7 +203,9 @@ class PageFamily[RenderTargetT, PayloadT]:
                 children = tuple(child for _, child in path)
                 yield (
                     tuple(position for positions, _ in path for position in positions),
-                    CandidateComposition(
+                    part
+                    if all(child is original for child, original in zip(children, part.children, strict=True))
+                    else CandidateComposition(
                         replace(part.offer, children=tuple(child.offer.occurrence for child in children)), children
                     ),
                 )

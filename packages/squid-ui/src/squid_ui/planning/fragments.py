@@ -7,7 +7,7 @@ when a fragment is materialized.
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.errors import LayoutInvariantError
@@ -28,6 +28,10 @@ class FragmentTree[RenderTargetT, PayloadT]:
     units: tuple[frozenset[SemanticRef], ...]
     legal_ends: tuple[int, ...]
     keep_with_next: bool = False
+    slices: dict[tuple[int, int], CandidateComposition[RenderTargetT, PayloadT]] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+    """Fragments already built. Page searches cut the same subtree many times, mostly whole."""
 
     @property
     def extent(self) -> int:
@@ -114,6 +118,8 @@ def slice_fragment[RenderTargetT, PayloadT](
 ) -> CandidateComposition[RenderTargetT, PayloadT]:
     """Construct one legal fragment, with explicit placements and source coverage."""
     context.work.consume()
+    if (built := node.slices.get((start, end))) is not None:
+        return built
     if (
         not (0 <= start <= end <= len(node.units))
         or (start and start not in node.legal_ends)
@@ -133,12 +139,12 @@ def slice_fragment[RenderTargetT, PayloadT](
     interaction = offer.interaction
     repeated: frozenset[SemanticRef] = frozenset()
     if offer.fragments is not None:
-        fragment = offer.fragments.payload(start, end)
-        if isinstance(fragment, BoundFragment):
-            payload, binding = fragment.payload, fragment.binding
+        sliced = offer.fragments.payload(start, end)
+        if isinstance(sliced, BoundFragment):
+            payload, binding = sliced.payload, sliced.binding
             interaction = binding is not None
         else:
-            payload = fragment
+            payload = sliced
         repeated = offer.fragments.repeated
         if occurrence.origin is not None:
             repeated = frozenset(source for ref in repeated for source in occurrence.origin.references(ref))
@@ -169,7 +175,7 @@ def slice_fragment[RenderTargetT, PayloadT](
         identity=OccurrenceId((*occurrence.identity.path, *suffix)),
         fragment=FragmentCoverage(occurrence.identity, start, end, sources, repeated),
     )
-    return CandidateComposition(
+    fragment = node.slices[start, end] = CandidateComposition(
         replace(
             offer,
             occurrence=placed,
@@ -181,3 +187,4 @@ def slice_fragment[RenderTargetT, PayloadT](
         ),
         tuple(selected),
     )
+    return fragment
