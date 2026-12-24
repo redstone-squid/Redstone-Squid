@@ -428,7 +428,7 @@ fn run(cli: Cli, locale: Locale, output: &mut impl Write) -> Result<(), RunError
         Command::Settings { command } => {
             let store = ProfileStore::discover().map_err(|error| profile_failure(error, None))?;
             let mut session = ConnectedSession::open(locale, &store)?;
-            run_settings(command, cli.output, &mut session, output)
+            run_settings(command, cli.output, locale, &mut session, output)
         }
         Command::Auth { command } => {
             let store = ProfileStore::discover().map_err(|error| profile_failure(error, None))?;
@@ -1461,6 +1461,7 @@ fn attach_preserved_draft(error: RunError, draft_id: Uuid) -> RunError {
 fn run_settings(
     command: SettingsCommand,
     format: OutputFormat,
+    locale: Locale,
     session: &mut ConnectedSession,
     output: &mut impl Write,
 ) -> Result<(), RunError> {
@@ -1510,6 +1511,7 @@ fn run_settings(
             sanitize_terminal_text(&response.data.to_string())
         )?,
     }
+    write_credential_warning(format, locale, session.backend, output)?;
     Ok(())
 }
 
@@ -1520,7 +1522,7 @@ fn run_errors(
     session: &mut ConnectedSession,
     output: &mut impl Write,
 ) -> Result<(), RunError> {
-    match command {
+    let result = match command {
         ErrorsCommand::List { work_lost } => {
             let response = session.request(|client, token| {
                 DiagnosticsApi::new(client).list_errors(work_lost, token)
@@ -1538,7 +1540,10 @@ fn run_errors(
             })?;
             write_error_detail(format, locale, &response.data, response.request_id, output)
         }
-    }
+    };
+    result?;
+    write_credential_warning(format, locale, session.backend, output)?;
+    Ok(())
 }
 
 fn write_error_list(
