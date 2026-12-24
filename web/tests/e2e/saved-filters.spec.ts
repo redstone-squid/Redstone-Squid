@@ -1,6 +1,6 @@
 import * as m from "@/locales/messages.gen";
 import { signInAs } from "@tests/support/session";
-import { expect, test } from "@tests/support/test";
+import { expect, openNavigation, test } from "@tests/support/test";
 
 test("a default saved filter opens from the header and leaves the plain address alone", async ({
   page,
@@ -16,10 +16,11 @@ test("a default saved filter opens from the header and leaves the plain address 
   await page.getByRole("button", { name: m.savedFiltersSubmit("en"), exact: true }).click();
   await expect(page).toHaveURL("/builds?kind=door");
 
-  const header = page.getByRole("banner").getByRole("link", { name: m.navBuilds("en") });
   await page.goto("/builds");
   await expect(page).toHaveURL("/builds");
-  await expect(header).toHaveAttribute("href", "/builds?kind=door");
+  const navigation = await openNavigation(page, "en");
+  const builds = navigation.getByRole("link", { name: m.navBuilds("en") });
+  await expect(builds).toHaveAttribute("href", "/builds?kind=door");
 
   await page.goto("/me/filters");
   await expect(page).toPassAxe();
@@ -29,5 +30,6 @@ test("a default saved filter opens from the header and leaves the plain address 
   await page.goBack();
   await page.getByRole("button", { name: m.savedFiltersDelete("en") }).click();
   await expect(page.getByText(m.savedFiltersEmpty("en"))).toBeVisible();
-  await expect(header).toHaveAttribute("href", "/builds");
+  await openNavigation(page, "en");
+  await expect(builds).toHaveAttribute("href", "/builds");
 });

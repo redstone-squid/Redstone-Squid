@@ -35,7 +35,7 @@ test("keeps a door search and its filters together when selecting a release", as
   await expect(page.locator("astro-island[ssr]").filter({ has: picker })).toHaveCount(0);
   await picker.click();
   const panel = page.getByRole("dialog", { name: m.recordsScope("en") });
-  await panel.getByText(m.recordsEditionJava("en"), { exact: true }).click();
+  await panel.locator("label", { hasText: m.recordsEditionJava("en") }).click();
   await panel.getByRole("link", { name: "Java 1.21", exact: true }).click();
   await expect(page).toHaveURL(/version=1/);
   const params = new URL(page.url()).searchParams;

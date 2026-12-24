@@ -27,7 +27,8 @@ test("starts a door draft and saves answers as they are typed", async ({ page })
   expect((await saved).ok()).toBe(true);
 
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Copper Bolt");
+  const title = page.locator("header").getByRole("heading", { level: 1 });
+  await expect(title).toHaveText("Copper Bolt");
 
   await hydrated(page);
   // Wide enough, the build page sits beside the form.

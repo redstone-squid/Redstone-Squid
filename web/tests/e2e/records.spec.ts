@@ -23,7 +23,7 @@ test("opens the records section on Java and switches to Bedrock with the filters
   await picker.click();
   // Hydrated, the edition switches the list in place, so another edition is one load away.
   const panel = page.getByRole("dialog", { name: m.recordsScope("zh-CN") });
-  await panel.getByText(m.recordsEditionBedrock("zh-CN"), { exact: true }).click();
+  await panel.locator("label", { hasText: m.recordsEditionBedrock("zh-CN") }).click();
   await expect(panel.getByRole("radio", { name: m.recordsEditionBedrock("zh-CN") })).toBeChecked();
   await panel.getByRole("link", { name: versionScopeLabel("all_time", "zh-CN") }).click();
   await expect(page).toHaveURL("/zh-cn/records/bedrock?kind=extender");
