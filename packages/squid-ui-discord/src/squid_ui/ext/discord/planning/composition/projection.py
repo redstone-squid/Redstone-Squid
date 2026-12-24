@@ -6,6 +6,8 @@ import discord
 from squid_i18n import TextBackground, TextColor, tree
 from squid_i18n.text import unix_seconds
 from squid_ui.ext.discord import scene
+from squid_ui.ext.discord.conformance import trim
+from squid_ui.ext.discord.limits import ComponentLimits
 from squid_ui.planning import controls
 from squid_ui.planning.realizations import (
     ControlRealization,
@@ -119,14 +121,18 @@ def discord_time_prefix(payload: TimeRealization, escape: Callable[[str], str] |
 
 
 def resolve_select(
-    node: controls.Select | controls.EntitySelect,
+    node: controls.Select | controls.EntitySelect, limits: ComponentLimits
 ) -> scene.Select | scene.RoutedSelect | scene.EntitySelect:
-    """Draw a portable resolved choice using Discord's scene vocabulary."""
+    """Draw a portable resolved choice using Discord's scene vocabulary, cutting text a menu cannot hold.
+
+    Option values are identifiers, so an oversized one is left for the limit checks to reject.
+    """
+    placeholder = None if node.placeholder is None else trim(node.placeholder, limits.select_placeholder)
     if isinstance(node, controls.EntitySelect):
         return scene.EntitySelect(
             node.entity_type,
             node.action,
-            node.placeholder,
+            placeholder,
             node.default_values,
             node.conversation_types,
             node.min_values,
@@ -135,15 +141,20 @@ def resolve_select(
             node.mode,
         )
     options = tuple(
-        scene.Option(item.label, item.value, item.description, item.default, item.emoji) for item in node.options
+        scene.Option(
+            trim(item.label, limits.option_label),
+            item.value,
+            None if item.description is None else trim(item.description, limits.option_description),
+            item.default,
+            item.emoji,
+        )
+        for item in node.options
     )
     match node.destination:
         case controls.Route(route_id):
-            return scene.RoutedSelect(
-                options, route_id, node.placeholder, node.min_values, node.max_values, node.disabled
-            )
+            return scene.RoutedSelect(options, route_id, placeholder, node.min_values, node.max_values, node.disabled)
         case controls.Action(key, mode):
-            return scene.Select(options, key, node.placeholder, node.min_values, node.max_values, node.disabled, mode)
+            return scene.Select(options, key, placeholder, node.min_values, node.max_values, node.disabled, mode)
 
 
 def resolve_button(control: ControlRealization) -> scene.Button | scene.RoutedButton | scene.Link:
