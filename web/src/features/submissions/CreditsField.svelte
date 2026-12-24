@@ -5,7 +5,7 @@
   import Link from "@lucide/svelte/icons/link";
   import X from "@lucide/svelte/icons/x";
   import { isEqual } from "es-toolkit";
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import { unwrap } from "@/api-client/api-error";
   import { BrowserApi } from "@/api-client/mutation";
   import { suggestionsGet } from "@/generated/sdk.gen";
@@ -15,6 +15,7 @@
   import SelectField from "@/ui/forms/SelectField.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
+  import { focusAfterRemoval } from "@/ui/lib/focus";
   import Menu from "@/ui/overlays/Menu.svelte";
   import { creditRoles, readCredits, type Credit, type FieldValue } from "./draft-form";
 
@@ -42,6 +43,7 @@
     max,
     onedit,
   }: Props = $props();
+  const id = $props.id();
   const api = $derived(new BrowserApi(baseUrl));
   const roles = creditRoles();
   let nextId = 0;
@@ -95,6 +97,16 @@
     items.splice(from + by, 0, item);
     change();
   }
+  /** Focus the row that takes the removed one's place, since its menu button is gone. */
+  async function remove(index: number) {
+    items.splice(index, 1);
+    change();
+    await tick();
+    const names = document
+      .getElementById(id)
+      ?.querySelectorAll<HTMLElement>('[name="credit-name"]');
+    focusAfterRemoval([...(names ?? [])], index, null);
+  }
   function anonymous(item: Row, kind: "unknown" | "common") {
     item.credit = {
       name: kind === "unknown" ? m.recordsFilterUnknownCreator() : m.draftCreditCommon(),
@@ -105,7 +117,7 @@
   }
 </script>
 
-<FieldGroup {label} {requiredLabel} {detail} {hint} {error} {disabled} compound>
+<FieldGroup {id} {label} {requiredLabel} {detail} {hint} {error} {disabled} compound>
   {#each items as item, index (item.id)}
     {@const credit = item.credit}
     {@const named = credit.name.trim() !== ""}
@@ -217,10 +229,7 @@
                     label: m.draftCreditRemove({ row: person }),
                     icon: X,
                     danger: true,
-                    onSelect: () => {
-                      items.splice(index, 1);
-                      change();
-                    },
+                    onSelect: () => void remove(index),
                   },
                 ]
               : [

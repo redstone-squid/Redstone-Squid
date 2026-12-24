@@ -916,6 +916,46 @@ describe("DraftEditor states", () => {
     expect(comment()).toHaveValue("Fixed the timing");
   });
 
+  it("shares a draft by account, keeping focus in the dialog and the list after a refusal", async () => {
+    let editors = ["111"];
+    server.use(
+      http.get(`${drafts}/editors`, () => HttpResponse.json({ editors })),
+      http.post(`${drafts}/editors`, async ({ request }) => {
+        const { account_id } = (await request.json()) as { account_id: string };
+        if (account_id === "0")
+          return HttpResponse.json(
+            { title: "Not found", status: 404, code: "NOT_FOUND" },
+            { status: 404, headers: { "Content-Type": "application/problem+json" } },
+          );
+        editors = [...editors, account_id];
+        return HttpResponse.json({ editors });
+      }),
+      http.delete(`${drafts}/editors/:id`, ({ params }) => {
+        editors = editors.filter((id) => id !== params.id);
+        return HttpResponse.json({ editors });
+      }),
+    );
+    render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission });
+    await userEvent.click(screen.getByRole("button", { name: "Share draft" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Share draft" }));
+    const account = dialog.getByRole("textbox");
+    await dialog.findByText("111");
+
+    await userEvent.type(account, "0{Enter}");
+    expect(await dialog.findByRole("alert")).toBeVisible();
+    expect(account).toHaveValue("0");
+    expect(dialog.getByText("111")).toBeVisible();
+
+    await userEvent.clear(account);
+    await userEvent.type(account, "222{Enter}");
+    await dialog.findByText("222");
+    expect(account).toHaveValue("");
+
+    await userEvent.click(dialog.getByRole("button", { name: "Remove 111" }));
+    await waitFor(() => expect(dialog.queryByText("111")).toBeNull());
+    expect(account).toHaveFocus();
+  });
+
   it("discards the draft after confirming", async () => {
     let deleted = false;
     server.use(
@@ -1169,4 +1209,6 @@ it("names the linked earlier version, links another found by search, and unlinks
   expect(onedit).toHaveBeenLastCalledWith(null);
   await rerender({ value: null });
   expect(input).toHaveValue("");
+  // The pressed button is gone, so focus goes back to the search.
+  expect(input).toHaveFocus();
 });

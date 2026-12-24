@@ -21,6 +21,7 @@
     onedit: (id: number | null) => void;
   };
   let { label, hint, error, disabled = false, value, search, describe, onedit }: Props = $props();
+  const id = $props.id();
 
   let chosen = $state<ComboboxOption[]>([]);
   $effect(() => {
@@ -39,6 +40,7 @@
 
 <Layout pattern="stack" gap="sm">
   <Combobox
+    {id}
     name="earlier_version"
     {label}
     {hint}
@@ -61,6 +63,14 @@
     }}
   />
   {#if value !== null}
-    <Button size="sm" {disabled} onclick={() => onedit(null)}>{m.draftBuildNone()}</Button>
+    <Button
+      size="sm"
+      {disabled}
+      onclick={() => {
+        onedit(null);
+        // The button goes with the choice.
+        document.getElementById(id)?.focus();
+      }}>{m.draftBuildNone()}</Button
+    >
   {/if}
 </Layout>
