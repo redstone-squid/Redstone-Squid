@@ -146,13 +146,7 @@ VerificationUri = NamedDependency[SkipValidation[AnyHttpUrl]]
     opt=contract(
         cli=cli_command("auth.login", features=("cli-device-auth",), interaction="browser-continuation"),
     ),
-    dependencies={
-        "context": Provide(current_browser_context),
-        "_reservation": Provide(enforce_anonymous_cli_idempotency),
-        "cli": Provide(get_cli_authorization_service, sync_to_thread=False),
-        "verification_uri": Provide(get_cli_verification_uri, sync_to_thread=False),
-        "identity": Provide(current_cli_identity),
-    },
+    dependencies={"_reservation": Provide(enforce_anonymous_cli_idempotency)},
 )
 async def start_enrollment(
     data: JSONBody[CliEnrollmentCreateRequest],
@@ -175,13 +169,7 @@ async def start_enrollment(
     security=[ANONYMOUS],
     opt=contract(cli=transport_only()),
     status_code=200,
-    dependencies={
-        "context": Provide(current_browser_context),
-        "_reservation": Provide(enforce_anonymous_cli_idempotency),
-        "cli": Provide(get_cli_authorization_service, sync_to_thread=False),
-        "verification_uri": Provide(get_cli_verification_uri, sync_to_thread=False),
-        "identity": Provide(current_cli_identity),
-    },
+    dependencies={"_reservation": Provide(enforce_anonymous_cli_idempotency)},
 )
 async def exchange_enrollment(
     data: JSONBody[CliEnrollmentExchangeRequest],
@@ -201,12 +189,6 @@ async def exchange_enrollment(
     security=[WEB],
     opt=contract(cli=browser_only()),
     status_code=200,
-    dependencies={
-        "context": Provide(current_browser_context),
-        "cli": Provide(get_cli_authorization_service, sync_to_thread=False),
-        "verification_uri": Provide(get_cli_verification_uri, sync_to_thread=False),
-        "identity": Provide(current_cli_identity),
-    },
 )
 async def preview_enrollment(
     cli: CliAuthorization, context: BrowserContext, user_code: Annotated[UserCode, QueryParameter()]
@@ -223,13 +205,7 @@ async def preview_enrollment(
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),
     status_code=200,
-    dependencies={
-        "context": Provide(current_browser_context),
-        "_reservation": Provide(reserve_idempotent_request),
-        "cli": Provide(get_cli_authorization_service, sync_to_thread=False),
-        "verification_uri": Provide(get_cli_verification_uri, sync_to_thread=False),
-        "identity": Provide(current_cli_identity),
-    },
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
 )
 async def approve_enrollment(
     data: JSONBody[CliEnrollmentApprovalRequest],
@@ -250,13 +226,7 @@ async def approve_enrollment(
     operation_id="cli_session_challenge_start",
     security=[ANONYMOUS],
     opt=contract(cli=transport_only()),
-    dependencies={
-        "context": Provide(current_browser_context),
-        "_reservation": Provide(enforce_anonymous_cli_idempotency),
-        "cli": Provide(get_cli_authorization_service, sync_to_thread=False),
-        "verification_uri": Provide(get_cli_verification_uri, sync_to_thread=False),
-        "identity": Provide(current_cli_identity),
-    },
+    dependencies={"_reservation": Provide(enforce_anonymous_cli_idempotency)},
 )
 async def start_session_challenge(
     data: JSONBody[CliSessionChallengeRequest],
@@ -281,13 +251,7 @@ async def start_session_challenge(
     security=[ANONYMOUS],
     opt=contract(cli=transport_only()),
     status_code=200,
-    dependencies={
-        "context": Provide(current_browser_context),
-        "_reservation": Provide(enforce_anonymous_cli_idempotency),
-        "cli": Provide(get_cli_authorization_service, sync_to_thread=False),
-        "verification_uri": Provide(get_cli_verification_uri, sync_to_thread=False),
-        "identity": Provide(current_cli_identity),
-    },
+    dependencies={"_reservation": Provide(enforce_anonymous_cli_idempotency)},
 )
 async def exchange_session_challenge(
     data: JSONBody[CliSessionExchangeRequest],
@@ -309,12 +273,6 @@ async def exchange_session_challenge(
     security=[WEB],
     opt=contract(cli=browser_only()),
     status_code=200,
-    dependencies={
-        "context": Provide(current_browser_context),
-        "cli": Provide(get_cli_authorization_service, sync_to_thread=False),
-        "verification_uri": Provide(get_cli_verification_uri, sync_to_thread=False),
-        "identity": Provide(current_cli_identity),
-    },
 )
 async def list_devices(
     cli: CliAuthorization,
@@ -344,13 +302,7 @@ async def list_devices(
     operation_id="cli_device_revoke",
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),
-    dependencies={
-        "context": Provide(current_browser_context),
-        "_reservation": Provide(reserve_idempotent_request),
-        "cli": Provide(get_cli_authorization_service, sync_to_thread=False),
-        "verification_uri": Provide(get_cli_verification_uri, sync_to_thread=False),
-        "identity": Provide(current_cli_identity),
-    },
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
 )
 async def revoke_device(
     device_id: FromPath[UUID],
@@ -371,13 +323,7 @@ async def revoke_device(
     operation_id="cli_session_revoke",
     security=[DEVICE],
     opt=contract(cli=cli_command("auth.logout", features=("cli-device-auth",), interaction="direct")),
-    dependencies={
-        "context": Provide(current_browser_context),
-        "_reservation": Provide(reserve_idempotent_request),
-        "cli": Provide(get_cli_authorization_service, sync_to_thread=False),
-        "identity": Provide(current_cli_identity),
-        "verification_uri": Provide(get_cli_verification_uri, sync_to_thread=False),
-    },
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
 )
 async def revoke_current_session(
     cli: CliAuthorization,
@@ -393,6 +339,12 @@ async def revoke_current_session(
 
 router = Router(
     opt={"x-squid-private-response": True},
+    dependencies={
+        "context": Provide(current_browser_context),
+        "cli": Provide(get_cli_authorization_service, sync_to_thread=False),
+        "verification_uri": Provide(get_cli_verification_uri, sync_to_thread=False),
+        "identity": Provide(current_cli_identity),
+    },
     path="/cli/auth",
     tags=["cli-authentication"],
     route_handlers=[

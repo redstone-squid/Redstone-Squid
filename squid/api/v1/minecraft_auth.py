@@ -137,12 +137,7 @@ async def enforce_fabric_request_idempotency(
     operation_id="paper_installation_create",
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),
-    dependencies={
-        "context": Provide(current_browser_context),
-        "_reservation": Provide(reserve_idempotent_request),
-        "installation": Provide(authenticated_paper_installation),
-        "verification_uri": Provide(get_minecraft_verification_uri),
-    },
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
 )
 async def create_installation(
     data: JSONBody[InstallationCreateRequest],
@@ -167,11 +162,6 @@ async def create_installation(
     security=[WEB],
     opt=contract(cli=browser_only()),
     status_code=200,
-    dependencies={
-        "context": Provide(current_browser_context),
-        "installation": Provide(authenticated_paper_installation),
-        "verification_uri": Provide(get_minecraft_verification_uri),
-    },
 )
 async def list_installations(
     installations: MinecraftInstallations,
@@ -201,12 +191,7 @@ async def list_installations(
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),
     status_code=200,
-    dependencies={
-        "context": Provide(current_browser_context),
-        "_reservation": Provide(reserve_idempotent_request),
-        "installation": Provide(authenticated_paper_installation),
-        "verification_uri": Provide(get_minecraft_verification_uri),
-    },
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
 )
 async def rotate_installation(
     installation_id: FromPath[UUID],
@@ -227,12 +212,7 @@ async def rotate_installation(
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),
     status_code=200,
-    dependencies={
-        "context": Provide(current_browser_context),
-        "_reservation": Provide(reserve_idempotent_request),
-        "installation": Provide(authenticated_paper_installation),
-        "verification_uri": Provide(get_minecraft_verification_uri),
-    },
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
 )
 async def update_installation_profile(
     installation_id: FromPath[UUID],
@@ -254,12 +234,7 @@ async def update_installation_profile(
     operation_id="paper_installation_revoke",
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),
-    dependencies={
-        "context": Provide(current_browser_context),
-        "_reservation": Provide(reserve_idempotent_request),
-        "installation": Provide(authenticated_paper_installation),
-        "verification_uri": Provide(get_minecraft_verification_uri),
-    },
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
 )
 async def revoke_installation(
     installation_id: FromPath[UUID],
@@ -279,12 +254,7 @@ async def revoke_installation(
     operation_id="paper_challenge_start",
     security=[PAPER],
     opt=contract(cli=transport_only()),
-    dependencies={
-        "context": Provide(current_browser_context),
-        "_reservation": Provide(enforce_paper_request_idempotency),
-        "installation": Provide(authenticated_paper_installation),
-        "verification_uri": Provide(get_minecraft_verification_uri),
-    },
+    dependencies={"_reservation": Provide(enforce_paper_request_idempotency)},
 )
 async def start_paper_challenge(
     data: JSONBody[PaperChallengeCreateRequest],
@@ -306,12 +276,7 @@ async def start_paper_challenge(
     security=[PAPER],
     opt=contract(cli=transport_only()),
     status_code=200,
-    dependencies={
-        "context": Provide(current_browser_context),
-        "_reservation": Provide(enforce_paper_request_idempotency),
-        "installation": Provide(authenticated_paper_installation),
-        "verification_uri": Provide(get_minecraft_verification_uri),
-    },
+    dependencies={"_reservation": Provide(enforce_paper_request_idempotency)},
 )
 async def exchange_paper_challenge(
     data: JSONBody[PaperChallengeExchangeRequest],
@@ -332,12 +297,7 @@ async def exchange_paper_challenge(
     operation_id="fabric_challenge_start",
     security=[ANONYMOUS],
     opt=contract(cli=transport_only()),
-    dependencies={
-        "context": Provide(current_browser_context),
-        "_reservation": Provide(enforce_fabric_request_idempotency),
-        "verification_uri": Provide(get_minecraft_verification_uri),
-        "installation": Provide(authenticated_paper_installation),
-    },
+    dependencies={"_reservation": Provide(enforce_fabric_request_idempotency)},
 )
 async def start_fabric_challenge(
     data: JSONBody[FabricChallengeCreateRequest],
@@ -364,12 +324,7 @@ async def start_fabric_challenge(
     security=[ANONYMOUS],
     opt=contract(cli=transport_only()),
     status_code=200,
-    dependencies={
-        "context": Provide(current_browser_context),
-        "_reservation": Provide(enforce_fabric_request_idempotency),
-        "installation": Provide(authenticated_paper_installation),
-        "verification_uri": Provide(get_minecraft_verification_uri),
-    },
+    dependencies={"_reservation": Provide(enforce_fabric_request_idempotency)},
 )
 async def exchange_fabric_challenge(
     data: JSONBody[FabricChallengeExchangeRequest],
@@ -389,11 +344,6 @@ async def exchange_fabric_challenge(
     security=[WEB],
     opt=contract(cli=browser_only()),
     status_code=200,
-    dependencies={
-        "context": Provide(current_browser_context),
-        "installation": Provide(authenticated_paper_installation),
-        "verification_uri": Provide(get_minecraft_verification_uri),
-    },
 )
 async def preview_challenge(
     players: MinecraftPlayerAuthorization,
@@ -411,12 +361,7 @@ async def preview_challenge(
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),
     status_code=200,
-    dependencies={
-        "context": Provide(current_browser_context),
-        "_reservation": Provide(reserve_idempotent_request),
-        "installation": Provide(authenticated_paper_installation),
-        "verification_uri": Provide(get_minecraft_verification_uri),
-    },
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
 )
 async def approve_challenge(
     data: JSONBody[ChallengeApprovalRequest],
@@ -437,11 +382,6 @@ async def approve_challenge(
     security=[WEB],
     opt=contract(cli=browser_only()),
     status_code=200,
-    dependencies={
-        "context": Provide(current_browser_context),
-        "installation": Provide(authenticated_paper_installation),
-        "verification_uri": Provide(get_minecraft_verification_uri),
-    },
 )
 async def list_grants(
     players: MinecraftPlayerAuthorization,
@@ -471,12 +411,7 @@ async def list_grants(
     operation_id="minecraft_grant_revoke",
     security=[WEB_WRITE],
     opt=contract(cli=browser_only()),
-    dependencies={
-        "context": Provide(current_browser_context),
-        "_reservation": Provide(reserve_idempotent_request),
-        "installation": Provide(authenticated_paper_installation),
-        "verification_uri": Provide(get_minecraft_verification_uri),
-    },
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
 )
 async def revoke_grant(
     grant_id: FromPath[UUID],
@@ -494,6 +429,9 @@ async def revoke_grant(
 router = Router(
     opt={"x-squid-private-response": True},
     dependencies={
+        "context": Provide(current_browser_context),
+        "installation": Provide(authenticated_paper_installation),
+        "verification_uri": Provide(get_minecraft_verification_uri),
         "installations": Provide(get_minecraft_installations, sync_to_thread=False),
         "players": Provide(get_minecraft_player_authorization, sync_to_thread=False),
     },
