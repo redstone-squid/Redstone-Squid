@@ -89,20 +89,8 @@ def analyze(
 
 
 def completes_values(field: FieldDefinition) -> bool:
-    """Return whether the field supports fixed or indexed text completions.
-
-    Other types use `range_hint` to explain their accepted syntax.
-    """
+    """Return whether the field supports fixed or indexed text completions."""
     return field.value_type is FieldType.TEXT
-
-
-def range_hint(field: FieldDefinition) -> str | None:
-    """Suggest the comparison syntax a non-text field supports."""
-    if field.value_type is FieldType.BOOLEAN:
-        return "true or false"
-    if not field.supports_range:
-        return None
-    return "a value, or [low TO high]"
 
 
 def _token_start(query: str, position: int) -> int:
