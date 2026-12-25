@@ -507,7 +507,7 @@ async def test_a_web_ballot_selects_the_option_and_weighs_the_voters_current_rol
     initial = snapshot()
     repository = FakeVoteRepository(initial)
     repository.role_weights = {(OWNER_GUILD_ID, VoteKind.BUILD): [RoleWeight(OWNER_GUILD_ID, VoteKind.BUILD, 5, 3.0)]}
-    members = Mock(account_member=AsyncMock(return_value=GuildMember(70, frozenset({5}))))
+    members = Mock(voter_member=AsyncMock(return_value=GuildMember(70, frozenset({5}))))
     repository.mutation = StoredVoteMutation(initial, None, 1.0, just_closed=False)
     service = VoteService(
         build_owner_guild_id=OWNER_GUILD_ID,
@@ -520,7 +520,27 @@ async def test_a_web_ballot_selects_the_option_and_weighs_the_voters_current_rol
 
     assert result.accepted
     assert repository.cast_calls == [CastVoteCall(12, 7, None, "deny", None, 3.0)]
-    members.account_member.assert_awaited_once_with(OWNER_GUILD_ID, 7, fresh=True)
+    members.voter_member.assert_awaited_once_with(OWNER_GUILD_ID, Voter.account(7), fresh=True)
+
+
+@pytest.mark.parametrize("actor", [UserActor(account_id=7), UserActor(discord_user_id=70, guild_id=VOTING_GUILD_ID)])
+@pytest.mark.parametrize("ban", [VoteRejection.BANNED, None])
+async def test_someone_outside_the_owner_guild_votes_unless_it_bans_them(
+    actor: UserActor, ban: VoteRejection | None
+) -> None:
+    initial = shared_snapshot()
+    repository = FakeVoteRepository(initial)
+    repository.mutation = StoredVoteMutation(initial, None, 1.0, just_closed=False)
+    service = VoteService(
+        build_owner_guild_id=OWNER_GUILD_ID,
+        uow_factory=lambda: VoteUnitOfWork(repository),
+        members=Mock(voter_member=AsyncMock(return_value=ban)),
+        actor=actor,
+    )
+
+    assert (await service.cast_vote(12, "approve")).rejection is ban
+    assert await service.base_weight(12) == (ban or 1.0)
+    assert [call.desired_weight for call in repository.cast_calls] == ([] if ban else [1.0])
 
 
 @pytest.mark.parametrize(("guild_id", "voided"), [(OWNER_GUILD_ID, True), (VOTING_GUILD_ID, False)])

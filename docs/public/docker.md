@@ -7,7 +7,11 @@ in your Discord server if you want to contribute to that server's catalogue.
 
 Create a bot in the [Discord Developer Portal](https://discord.com/developers/applications).
 Enable the **Message Content Intent** on its **Bot** page. Install it in your Discord server with the `bot` and `applications.commands`
-scopes. Under **Installation**, keep **Guild Install** enabled and enable
+scopes. In the server that weighs build reviews (`owner_server_id` in
+`squid/config.py`), also give it the **Ban Members** permission. Without it, people
+banned there can still vote from the website and other servers.
+
+Under **Installation**, keep **Guild Install** enabled and enable
 **User Install** with only the `applications.commands` scope. Choose the Discord
 Provided Link and configure the guild scopes above as the default guild install.
 After startup, sync global commands with the owner

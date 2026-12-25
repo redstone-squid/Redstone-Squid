@@ -6386,6 +6386,8 @@ volume-rules = Exclude the frame and input. Omit door and surface blocks unless 
 
 volume-title = Measure cumulative volume
 
+vote-banned = You cannot vote on this because you are banned from the server that runs this vote.
+
 vote-card-anonymous-reactions = Votes are anonymous, so your reaction is removed once counted. Use My vote to check or withdraw it.
 
 vote-card-approved = Approved

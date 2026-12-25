@@ -123,8 +123,10 @@ async def get_vote_session(
     except DiscordMemberServiceUnavailableError:
         return detail
     match weight:
-        case VoteRejection.NOT_ELIGIBLE | VoteRejection.WRONG_GUILD | VoteRejection.OWN_REVIEW:
-            viewer = VoteViewer(eligible=False, weight=None)
+        case (
+            VoteRejection.NOT_ELIGIBLE | VoteRejection.BANNED | VoteRejection.WRONG_GUILD | VoteRejection.OWN_REVIEW
+        ) as refusal:
+            viewer = VoteViewer(eligible=False, weight=None, refusal=refusal)
         case float():
             viewer = VoteViewer(eligible=True, weight=weight)
         case _:
@@ -192,6 +194,9 @@ def _raise_vote_rejection(vote_session_id: int, result: CastVoteResult) -> None:
         case VoteRejection.INVALID_OPTION:
             msg = "The option is not one of this session's options."
             raise ValidationError(msg, resource="vote")
+        case VoteRejection.BANNED:
+            msg = "You are banned from the Discord server that runs this vote."
+            raise AuthorizationError(msg)
         case VoteRejection.OWN_REVIEW:
             msg = "You cannot vote on your own build or edit."
             raise AuthorizationError(msg)

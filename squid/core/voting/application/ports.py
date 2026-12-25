@@ -1,7 +1,7 @@
 """Voting application ports."""
 
 from collections.abc import Sequence
-from typing import Protocol
+from typing import Literal, Protocol
 
 from whenever import Instant
 
@@ -22,6 +22,7 @@ from squid.core.voting.domain import (
     VoteMenu,
     VoteOption,
     Voter,
+    VoteRejection,
     VoteSessionSnapshot,
     VoteStatus,
     VoteVisibility,
@@ -29,13 +30,16 @@ from squid.core.voting.domain import (
 from squid.core.voting.domain.models import VoteConfiguration
 
 
-class AccountGuildMembers(Protocol):
-    """Look up an account's Discord roles in a guild."""
+class VoterGuildMembers(Protocol):
+    """Look up what a guild says about a voter who is acting somewhere else."""
 
-    async def account_member(self, guild_id: int, account_id: int, *, fresh: bool = False) -> GuildMember | None:
-        """Return the account's member, or None when it has none there or the bot is not in the guild.
+    async def voter_member(
+        self, guild_id: int, voter: Voter, *, fresh: bool = False
+    ) -> GuildMember | Literal[VoteRejection.BANNED] | None:
+        """Return the voter's member, `BANNED` if the guild bans them, or None if they are neither.
 
-        `fresh` ignores a recent answer.
+        An account is banned when any of its Discord identities is. A guild whose members or
+        bans the bot may not read counts as neither. `fresh` ignores a recent answer.
 
         Raises:
             DiscordMemberServiceUnavailableError: If Discord cannot answer now.
