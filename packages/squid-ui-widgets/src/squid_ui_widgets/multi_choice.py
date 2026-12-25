@@ -162,28 +162,9 @@ class MultiChoice:
         if minimum > len(self._available):
             message = "MultiChoice.minimum exceeds the number of available options"
             raise ValueError(message)
-        if minimum > 1:
-            # A group cannot participate if excluding its rivals leaves too few picks.
-            spare = len(self._available) - minimum
-            unpaired = {
-                key: len(options.available)
-                for key, options in self._options.items()
-                if options.available
-                and sum(len(self._options[rival].available) for rival in self._rivals[key]) <= spare
-            }
-            # Each disjoint rival pair loses at least the smaller group's
-            # capacity. Count each group once to keep a safe upper bound.
-            capacity = sum(unpaired.values())
-            for group in self.groups:
-                if group.key not in unpaired:
-                    continue
-                for rival in group.exclusive_with:
-                    if rival in unpaired:
-                        capacity -= min(unpaired.pop(group.key), unpaired.pop(rival))
-                        break
-            if capacity < minimum:
-                message = "MultiChoice.minimum cannot be met with these exclusive groups"
-                raise ValueError(message)
+        if minimum > 1 and self._capacity_bound(minimum) < minimum:
+            message = "MultiChoice.minimum cannot be met with these exclusive groups"
+            raise ValueError(message)
         self.minimum = minimum
         self.maximum = len(self._choices) if maximum is None else maximum
         self._initial_state = self.initial_from(committed)
@@ -191,6 +172,38 @@ class MultiChoice:
         if unknown:
             message = f"MultiChoice committed values are unknown: {sorted(unknown)!r}"
             raise ValueError(message)
+
+    def _capacity_bound(self, minimum: int) -> int:
+        """Bound feasible picks without searching all compatible group subsets."""
+        # A group cannot participate if excluding its rivals leaves too few picks.
+        spare = len(self._available) - minimum
+        sizes = {
+            key: len(options.available)
+            for key, options in self._options.items()
+            if options.available and sum(len(self._options[rival].available) for rival in self._rivals[key]) <= spare
+        }
+        # Every rival pair loses at least the smaller group's choices. Count
+        # disjoint pairs once, and separately count all pairs for dense groups
+        # and odd cycles. Each lost choice pays for at most its group's degree.
+        paired: set[MachineKeySegment] = set()
+        disjoint_loss = total_loss = 0
+        max_degree = 1
+        for group in self.groups:
+            key = group.key
+            if key not in sizes:
+                continue
+            rivals = self._rivals[key] & sizes.keys()
+            max_degree = max(max_degree, len(rivals))
+            total_loss += sum(min(sizes[key], sizes[rival]) for rival in rivals if key < rival)
+            if key in paired:
+                continue
+            for rival in group.exclusive_with:
+                if rival in sizes and rival not in paired:
+                    disjoint_loss += min(sizes[key], sizes[rival])
+                    paired.update((key, rival))
+                    break
+        shared_loss = (total_loss + max_degree - 1) // max_degree
+        return sum(sizes.values()) - max(disjoint_loss, shared_loss)
 
     @property
     def initial_state(self) -> MultiChoiceState:
