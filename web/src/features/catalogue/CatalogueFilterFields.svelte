@@ -1,6 +1,6 @@
 <script lang="ts">
   import { partition } from "es-toolkit";
-  import type { Snippet } from "svelte";
+  import type { ComponentProps, Snippet } from "svelte";
   import { integer } from "@/navigation/query";
   import { appearanceRoute } from "@/navigation/site";
   import { defineRoute } from "@/navigation/route";
@@ -82,6 +82,14 @@
   const nav = $derived(defineRoute(url.pathname, { ...filterFields, page: integer }).at(url));
   const go = (changes: Parameters<typeof nav.update>[0]) => nav.update({ ...changes, page: null });
   const form = (fields: Parameters<typeof nav.form>[0]) => nav.form(fields, { page: null });
+  type Filter = Pick<
+    ComponentProps<typeof FilterButton>,
+    "label" | "value" | "active" | "muted" | "folded"
+  > & {
+    fields: Parameters<typeof form>[0];
+    /** The panel's heading, when it says more than the pill. */
+    title?: string;
+  };
   // Chosen tags by name; a tag no listed record carries keeps its slug.
   const names = $derived(
     new Map(
@@ -100,9 +108,11 @@
     many: (count: number) => string,
     { match = "all", name = (value) => names.get(value) ?? value }: NameOptions = {},
   ) =>
-    values.length > 2
-      ? many(values.length)
-      : (match === "any" ? formatAlternatives : formatList)(values.map(name));
+    values.length === 0
+      ? m.recordsFilterAny()
+      : values.length > 2
+        ? many(values.length)
+        : (match === "any" ? formatAlternatives : formatList)(values.map(name));
   // A chosen value missing from the list still gets a box, so applying the panel keeps it.
   const options = (
     list: RecordFilterOption[],
@@ -187,15 +197,23 @@
   };
 </script>
 
-{#snippet panel(fields: Parameters<typeof form>[0], title: string, children: Snippet)}
+<!-- One filter as a pill whose panel edits `fields`, the query fields that clearing it removes. -->
+{#snippet filter({ fields, label, title = label, ...pill }: Filter, children: Snippet)}
   {@const destination = form(fields)}
-  <FilterPanel
-    action={destination.action}
-    hidden={destination.hidden}
-    {title}
-    applyLabel={m.recordsFilterApply()}
-    {children}
-  />
+  <FilterButton
+    {label}
+    {...pill}
+    clearHref={go(Object.fromEntries(fields.map((field) => [field, null])))}
+    labels={{ clear: m.recordsFilterClear({ filter: label }) }}
+  >
+    <FilterPanel
+      action={destination.action}
+      hidden={destination.hidden}
+      {title}
+      applyLabel={m.recordsFilterApply()}
+      {children}
+    />
+  </FilterButton>
 {/snippet}
 
 {#snippet note(empty: boolean)}
@@ -341,136 +359,122 @@
     form={form(["opening"])}
     href={(opening) => go({ opening })}
   />
-  <FilterButton
-    label={m.recordsFilterDoorType()}
-    value={filters.doorType === null
-      ? m.recordsFilterAny()
-      : (doorOrientationLabel(filters.doorType) ?? filters.doorType)}
-    active={filters.doorType !== null}
-    muted={empty.doorType}
-    clearHref={go({ door_type: null })}
-    labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterDoorType() }) }}
-  >
-    {@render panel(["door_type"], m.recordsFilterDoorType(), doorTypeFields)}
-  </FilterButton>
+  {@render filter(
+    {
+      fields: ["door_type"],
+      label: m.recordsFilterDoorType(),
+      value:
+        filters.doorType === null
+          ? m.recordsFilterAny()
+          : (doorOrientationLabel(filters.doorType) ?? filters.doorType),
+      active: filters.doorType !== null,
+      muted: empty.doorType,
+    },
+    doorTypeFields,
+  )}
 {/if}
 {#if kind === "extender"}
-  <FilterButton
-    label={m.recordsFilterDirection()}
-    value={filters.direction === null
-      ? m.recordsFilterAny()
-      : (extenderDirectionLabel(filters.direction) ?? filters.direction)}
-    active={filters.direction !== null}
-    muted={empty.direction}
-    clearHref={go({ direction: null })}
-    labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterDirection() }) }}
-  >
-    {@render panel(["direction"], m.recordsFilterDirection(), directionFields)}
-  </FilterButton>
-{/if}
-<FilterButton
-  label={m.recordsFilterPattern()}
-  value={filters.patterns.length === 0
-    ? m.recordsFilterAny()
-    : named(filters.patterns, (count) => m.recordsFilterPatternCount({ count }), {
-        match: filters.patternMatch,
-      })}
-  active={filters.patterns.length > 0}
-  muted={empty.pattern}
-  clearHref={go({ pattern: null, pattern_match: null })}
-  labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterPattern() }) }}
->
-  {@render panel(["pattern", "pattern_match"], m.recordsFilterPattern(), patternFields)}
-</FilterButton>
-<FilterButton
-  label={m.recordsFilterRestrictions()}
-  value={filters.restrictions.length > 0
-    ? named(filters.restrictions, (count) => m.recordsFilterRestrictionCount({ count }), {
-        match: filters.restrictionMatch,
-      })
-    : filters.restrictionMatch === "exact"
-      ? m.recordsFilterUnrestricted()
-      : m.recordsFilterAny()}
-  active={filters.restrictions.length > 0 || filters.restrictionMatch === "exact"}
-  muted={empty.restrictions}
-  clearHref={go({ restriction: null, restriction_match: null })}
-  labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterRestrictions() }) }}
->
-  {@render panel(
-    ["restriction", "restriction_match"],
-    m.recordsFilterRestrictions(),
-    restrictionFields,
+  {@render filter(
+    {
+      fields: ["direction"],
+      label: m.recordsFilterDirection(),
+      value:
+        filters.direction === null
+          ? m.recordsFilterAny()
+          : (extenderDirectionLabel(filters.direction) ?? filters.direction),
+      active: filters.direction !== null,
+      muted: empty.direction,
+    },
+    directionFields,
   )}
-</FilterButton>
+{/if}
+{@render filter(
+  {
+    fields: ["pattern", "pattern_match"],
+    label: m.recordsFilterPattern(),
+    value: named(filters.patterns, (count) => m.recordsFilterPatternCount({ count }), {
+      match: filters.patternMatch,
+    }),
+    active: filters.patterns.length > 0,
+    muted: empty.pattern,
+  },
+  patternFields,
+)}
+{@render filter(
+  {
+    fields: ["restriction", "restriction_match"],
+    label: m.recordsFilterRestrictions(),
+    value:
+      filters.restrictions.length === 0 && filters.restrictionMatch === "exact"
+        ? m.recordsFilterUnrestricted()
+        : named(filters.restrictions, (count) => m.recordsFilterRestrictionCount({ count }), {
+            match: filters.restrictionMatch,
+          }),
+    active: filters.restrictions.length > 0 || filters.restrictionMatch === "exact",
+    muted: empty.restrictions,
+  },
+  restrictionFields,
+)}
 <!-- Most visits don't need creator, tags or measurements, so they fold away unless in use. -->
 {#if creatorFilter}
-  <FilterButton
-    folded
-    label={m.recordsFilterCreator()}
-    value={filters.creators.length === 0
-      ? m.recordsFilterAny()
-      : named(filters.creators, (count) => m.recordsFilterCreatorCount({ count }), {
-          match: filters.creatorMatch,
-          name: (value) => creatorNames.get(value) ?? unknownCreator,
-        })}
-    active={filters.creators.length > 0}
-    muted={empty.creator}
-    clearHref={go({ creator: null, creator_match: null })}
-    labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterCreator() }) }}
-  >
-    {@render panel(["creator", "creator_match"], m.recordsFilterCreator(), creatorFields)}
-  </FilterButton>
+  {@render filter(
+    {
+      fields: ["creator", "creator_match"],
+      folded: true,
+      label: m.recordsFilterCreator(),
+      value: named(filters.creators, (count) => m.recordsFilterCreatorCount({ count }), {
+        match: filters.creatorMatch,
+        name: (value) => creatorNames.get(value) ?? unknownCreator,
+      }),
+      active: filters.creators.length > 0,
+      muted: empty.creator,
+    },
+    creatorFields,
+  )}
 {/if}
-<FilterButton
-  folded
-  label={m.recordsTags()}
-  value={filters.tags.length === 0
-    ? m.recordsFilterAny()
-    : named(filters.tags, (count) => m.recordsFilterTagCount({ count }))}
-  active={filters.tags.length > 0}
-  muted={empty.tags}
-  clearHref={go({ tag: null })}
-  labels={{ clear: m.recordsFilterClear({ filter: m.recordsTags() }) }}
->
-  {@render panel(["tag"], builds ? m.buildsTags() : m.recordsTagsTitle(), tagFields)}
-</FilterButton>
+{@render filter(
+  {
+    fields: ["tag"],
+    folded: true,
+    label: m.recordsTags(),
+    title: builds ? m.buildsTags() : m.recordsTagsTitle(),
+    value: named(filters.tags, (count) => m.recordsFilterTagCount({ count })),
+    active: filters.tags.length > 0,
+    muted: empty.tags,
+  },
+  tagFields,
+)}
 {#each measureGroups.filter((group) => group.fields.length > 0) as group (group.title)}
   {@const bounds = boundsFor(group.fields)}
-  {@const destination = form(bounds)}
-  {@const inUse = bounds.some((key) => filters.measurements[key] !== undefined)}
-  <FilterButton
-    folded
-    label={group.title}
-    active={inUse}
-    clearHref={go(Object.fromEntries(bounds.map((key) => [key, null])))}
-    labels={{ clear: m.recordsFilterClear({ filter: group.title }) }}
-  >
-    <FilterPanel
-      action={destination.action}
-      hidden={destination.hidden}
-      title={group.title}
-      applyLabel={m.recordsFilterApply()}
-    >
-      {#each group.fields as field (field)}
-        {@const label =
-          searchFieldLabel(field === "length" ? "extender_length" : field) ?? metricLabel(field)}
-        <FieldGroup {label} layout="row" compound>
-          {#each ["min", "max"] as end (end)}
-            {@const key = `${field}_${end}` as Bound}
-            <TextField
-              name={key}
-              label={end === "min" ? m.recordsFilterMinimum() : m.recordsFilterMaximum()}
-              value={String(filters.measurements[key] ?? "")}
-              suffix={group.unit}
-              width="sm"
-              inputmode="numeric"
-              pattern="[0-9]+"
-            />
-          {/each}
-        </FieldGroup>
-      {/each}
-    </FilterPanel>
-  </FilterButton>
+  {#snippet boundFields()}
+    {#each group.fields as field (field)}
+      {@const label =
+        searchFieldLabel(field === "length" ? "extender_length" : field) ?? metricLabel(field)}
+      <FieldGroup {label} layout="row" compound>
+        {#each ["min", "max"] as end (end)}
+          {@const key = `${field}_${end}` as Bound}
+          <TextField
+            name={key}
+            label={end === "min" ? m.recordsFilterMinimum() : m.recordsFilterMaximum()}
+            value={String(filters.measurements[key] ?? "")}
+            suffix={group.unit}
+            width="sm"
+            inputmode="numeric"
+            pattern="[0-9]+"
+          />
+        {/each}
+      </FieldGroup>
+    {/each}
+  {/snippet}
+  {@render filter(
+    {
+      fields: bounds,
+      folded: true,
+      label: group.title,
+      active: bounds.some((key) => filters.measurements[key] !== undefined),
+    },
+    boundFields,
+  )}
 {/each}
 <FilterMore
   open={moreOpen}
