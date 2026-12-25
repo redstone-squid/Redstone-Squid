@@ -37,14 +37,14 @@ from squid.bot.ui import tr
 from squid.core.actors import Actor
 from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_values import BuildState
-from squid.core.builds.application.edits import BUILD_EDIT, build_target
+from squid.core.builds.application.edits import BUILD_EDIT
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.edit_policy import BuildEditDecision, decide_build_edit
 from squid.core.builds.errors import BuildEditValidationError, InvalidBuildError
 from squid.core.builds.form import ChoiceOption, FormField, FormManifest, SubmissionOrigin
 from squid.core.builds.models import Build
-from squid.core.edits.domain import EditValues, RevisionConflictError
+from squid.core.edits.domain import EditTarget, EditValues, RevisionConflictError
 from squid.core.errors import JSONValue
 from squid.core.records.application.preview import BuildProposal, RecordPreview
 from squid.core.records.domain.models import BuildKind
@@ -588,7 +588,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             changes["comment"] = self.comment
         await event.acknowledge()
         try:
-            result = await self.controller.bind(BUILD_EDIT, build_target(self._build_id), self._base_revision).save(
+            result = await self.controller.bind(BUILD_EDIT, EditTarget.build(self._build_id), self._base_revision).save(
                 EditValues.of(changes), tr(t"build-edit-history-save = Save build changes")
             )
         except RevisionConflictError:
@@ -630,7 +630,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         if not await self._may_event(event):
             return
         await event.acknowledge()
-        self.controller.forget({build_target(self._build_id).identity})
+        self.controller.forget({EditTarget.build(self._build_id).identity})
         await self.controller.refresh()
 
     async def _may_event(self, event: ui.interactions.ActionResponder) -> bool:

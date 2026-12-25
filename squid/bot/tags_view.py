@@ -21,6 +21,7 @@ from squid.core.builds.application.tag_review import UnofficialKind, UnofficialN
 from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.errors import AliasAlreadyAddedError
 from squid.core.concurrency import task_group
+from squid.core.edits.domain import EditTarget
 from squid.core.permissions.domain.catalogue import (
     RESTRICTION_ALIAS_CREATE,
     TAG_PROPOSAL_APPROVE,
@@ -37,7 +38,6 @@ from squid.core.tags.application.edits import (
     AliasValues,
     ModerationValues,
     ProposalValues,
-    tag_target,
 )
 from squid.core.tags.application.services import TagProposal
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
@@ -430,7 +430,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
     @requires_grant(RESTRICTION_ALIAS_CREATE)
     async def _add_alias[ContextT](self, tag: TagDefinition, event: ui.SubmitEvent[ContextT]) -> None:
         try:
-            await self.edits.bind(ALIAS_EDIT, tag_target(tag.id), tag.revision).save(
+            await self.edits.bind(ALIAS_EDIT, EditTarget.tag(tag.id), tag.revision).save(
                 AliasValues(alias=str(event.values["alias"])).edit_values(),
                 tr(t"tags-history-alias = Add restriction alias"),
             )
@@ -454,7 +454,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             return
         form = _ProposalForm.from_submission(event)
         tag_id = await (await self.edits.application()).tags.reserve_identity()
-        await self.edits.bind(PROPOSAL_EDIT, tag_target(tag_id), 0).save(
+        await self.edits.bind(PROPOSAL_EDIT, EditTarget.tag(tag_id), 0).save(
             ProposalValues.request(
                 form.name, form.value_type, edition=form.edition, query_name=form.query_name
             ).edit_values(),
@@ -498,7 +498,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             await (await self.edits.application()).tag_review.approve_proposal(tag.id, tag.revision)
             await self._refresh()
         else:
-            await self.edits.bind(MODERATION_EDIT, tag_target(tag.id), tag.revision).save(
+            await self.edits.bind(MODERATION_EDIT, EditTarget.tag(tag.id), tag.revision).save(
                 ModerationValues(status=status).edit_values(),
                 _action_label(action),
             )

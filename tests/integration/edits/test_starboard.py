@@ -9,7 +9,7 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
-from squid.core.edits.domain import EditCommand, EditResult, EditValues, Revision, RevisionConflictError
+from squid.core.edits.domain import EditCommand, EditResult, EditTarget, EditValues, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError, ConflictError
 from squid.core.messages.models import Message
 from squid.core.permissions.application.services import PermissionService
@@ -23,7 +23,6 @@ from squid.core.starboard.application.edits import (
     StarboardCreation,
     StarboardDeletion,
     StarboardEdit,
-    starboard_target,
 )
 from squid.core.starboard.application.services import StarboardService
 from squid.core.starboard.application.snapshots import StarboardSnapshot
@@ -42,7 +41,7 @@ async def test_configuration_children_share_revision_and_undo_checks_current_aut
     executor = edit_executor(factory, {STARBOARD_EDIT: StarboardEdit(PermissionService(uow_factory=factory))})
     row = await create_starboard(factory, 10, 20)
     [snapshot] = await service.snapshots(10)
-    expected = (Revision(starboard_target(row.id), snapshot.revision),)
+    expected = (Revision(EditTarget.starboard(row.id), snapshot.revision),)
     results: list[EditResult | RevisionConflictError] = []
 
     async def edit(values: BoardValues) -> None:
@@ -89,16 +88,16 @@ async def test_creation_retains_identity_and_revision_and_refuses_name_reuse(
     )
     values = BoardPresence(**BoardValues.capture(StarboardSnapshot.capture(config, {})).model_dump(), present=True)
     created = await executor(actor=ACTOR).execute(
-        EditCommand(STARBOARD_CREATE, (Revision(starboard_target(identity), 0),), values.values())
+        EditCommand(STARBOARD_CREATE, (Revision(EditTarget.starboard(identity), 0),), values.values())
     )
     assert created.receipt is not None
-    assert created.outcome.revisions == (Revision(starboard_target(identity), 1),)
+    assert created.outcome.revisions == (Revision(EditTarget.starboard(identity), 1),)
     undone = await executor(actor=ACTOR).execute(created.receipt.undo(created.outcome.revisions))
     assert undone.receipt is not None
     assert await service.get(10, "main") is None
     redone = await executor(actor=ACTOR).execute(created.receipt.redo(undone.outcome.revisions))
     assert redone.receipt is not None
-    assert redone.outcome.revisions == (Revision(starboard_target(identity), 3),)
+    assert redone.outcome.revisions == (Revision(EditTarget.starboard(identity), 3),)
     restored = await service.get(10, "main")
     assert restored is not None
     assert restored.id == identity
@@ -131,7 +130,7 @@ async def test_used_board_refuses_creation_undo_but_explicit_delete_is_final(
     )
     values = BoardPresence(**BoardValues.capture(StarboardSnapshot.capture(config, {})).model_dump(), present=True)
     created = await executor(actor=ACTOR).execute(
-        EditCommand(STARBOARD_CREATE, (Revision(starboard_target(identity), 0),), values.values())
+        EditCommand(STARBOARD_CREATE, (Revision(EditTarget.starboard(identity), 0),), values.values())
     )
     assert created.receipt is not None
     origin = OriginMessage(
@@ -170,7 +169,7 @@ async def test_first_vote_and_creation_undo_cannot_both_win(
     )
     values = BoardPresence(**BoardValues.capture(StarboardSnapshot.capture(config, {})).model_dump(), present=True)
     created = await executor(actor=ACTOR).execute(
-        EditCommand(STARBOARD_CREATE, (Revision(starboard_target(identity), 0),), values.values())
+        EditCommand(STARBOARD_CREATE, (Revision(EditTarget.starboard(identity), 0),), values.values())
     )
     assert created.receipt is not None
     inverse = created.receipt.undo(created.outcome.revisions)

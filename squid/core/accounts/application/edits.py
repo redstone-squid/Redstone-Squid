@@ -12,7 +12,7 @@ from squid.core.accounts.errors import AccountIdentityNotFoundError
 from squid.core.accounts.models import Account, AccountProfile
 from squid.core.actors import Actor
 from squid.core.edits.application import EditUnitOfWork
-from squid.core.edits.domain import EditCommand, EditTarget, EditValues, PreparedEdit, Revision
+from squid.core.edits.domain import EditCommand, EditValues, PreparedEdit, Revision
 from squid.core.edits.fields import Aggregate, FieldCommand
 from squid.core.errors import AccountRequiredError, OwnershipRequiredError, ValidationError
 from squid.core.permissions.application.services import PermissionService
@@ -23,10 +23,6 @@ PROFILE_CLEAR = "accounts.profile_clear"
 PROFILE_EDIT = "accounts.profile"
 VISIBILITY_EDIT = "accounts.visibility"
 UNLINK_EDIT = "accounts.unlink"
-
-
-def account_target(account_id: int) -> EditTarget:
-    return EditTarget("account", str(account_id))
 
 
 class ProfileValues(BaseModel):

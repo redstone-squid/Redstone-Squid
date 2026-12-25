@@ -8,14 +8,14 @@ from pydantic_core import PydanticCustomError
 
 from squid.core.builds.application.edit_schema import DoorChanges, ExtenderChanges
 from squid.core.builds.application.edit_values import BuildState
-from squid.core.builds.application.edits import PreparedBuildEdit, build_target
+from squid.core.builds.application.edits import PreparedBuildEdit
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.application.services import BuildService, category_issues
 from squid.core.builds.domain import BuildCategory, BuildSpec
 from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundError
 from squid.core.builds.models import Build
 from squid.core.edits.application import EditUnitOfWork
-from squid.core.edits.domain import EditCommand, EditValues, PreparedEdit, Revision, require_revision
+from squid.core.edits.domain import EditCommand, EditTarget, EditValues, PreparedEdit, Revision, require_revision
 from squid.core.errors import ValidationError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECLASSIFY
@@ -116,4 +116,4 @@ class BuildCategoryEdit:
             correlation_id=str(command.operation_id),
         ):
             await self._builds.write_edit(uow, prepared.build)
-        return (Revision(build_target(prepared.build.id), prepared.build.revision),)
+        return (Revision(EditTarget.build(prepared.build.id), prepared.build.revision),)

@@ -61,7 +61,7 @@ async def test_session_binding_revocation_and_transaction_audit(
                 edit_id,
                 effective.key,
                 bytes(32),
-                (Revision(EditTarget("account", str(account.id)), 1),),
+                (Revision(EditTarget.account(account.id), 1),),
                 changed=True,
                 final=True,
             )

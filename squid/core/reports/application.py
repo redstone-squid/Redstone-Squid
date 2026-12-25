@@ -8,13 +8,13 @@ from squid.core.accounts.application.ports import AccountRepository
 from squid.core.accounts.models import Account
 from squid.core.actors import Actor, AnonymousActor, WorkerActor
 from squid.core.builds.application import BuildQueryService
-from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
+from squid.core.builds.application.edits import BUILD_STATUS_EDIT
 from squid.core.builds.application.queries import private_build_submitter
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.models import Build
 from squid.core.conversations.reasons import ReasonChoice
 from squid.core.edits.application import EditRunner
-from squid.core.edits.domain import EditCommand, EditValues, LatestRevision
+from squid.core.edits.domain import EditCommand, EditTarget, EditValues, LatestRevision
 from squid.core.errors import AuthenticationError, NotFoundError, ValidationError
 from squid.core.i18n import tr
 from squid.core.pagination import Page, PageSelector
@@ -259,7 +259,7 @@ class CatalogueReports:
             "message": message,
         }
         await self._edits.execute(
-            EditCommand(BUILD_STATUS_EDIT, (LatestRevision(build_target(build_id)),), EditValues.of(status))
+            EditCommand(BUILD_STATUS_EDIT, (LatestRevision(EditTarget.build(build_id)),), EditValues.of(status))
         )
 
     async def _require_reporter(self, human_proof: str | None) -> int | None:

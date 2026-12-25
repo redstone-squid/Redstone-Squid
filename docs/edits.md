@@ -7,7 +7,7 @@ decide whether their edit still makes sense.
 
 ## Save what the user reviewed
 
-- **Discord** — call [`controller.bind(BUILD_EDIT, build_target(42), 7)`](../squid/bot/edit_controller.py)
+- **Discord** — call [`controller.bind(BUILD_EDIT, EditTarget.build(42), 7)`](../squid/bot/edit_controller.py)
   when opening the form. Keep the binding and call `await binding.save(values, label)`
   on submit. Use `bind_many` for several targets.
 - **HTTP** — send the [ETag](../squid/api/revisions.py) unchanged, for example

@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from squid.core.actors import Actor, UserActor
 from squid.core.edits.application import EditUnitOfWork
-from squid.core.edits.domain import EditCommand, EditTarget, EditValues, PreparedEdit, Revision, require_revision
+from squid.core.edits.domain import EditCommand, EditValues, PreparedEdit, Revision, require_revision
 from squid.core.edits.fields import Aggregate, FieldCommand
 from squid.core.errors import (
     ConflictError,
@@ -31,10 +31,6 @@ from squid.core.starboard.models import StarboardConfig, StarboardEmoji
 STARBOARD_EDIT = "starboard.configure"
 STARBOARD_CREATE = "starboard.create"
 STARBOARD_DELETE = "starboard.delete"
-
-
-def starboard_target(starboard_id: int) -> EditTarget:
-    return EditTarget("starboard", str(starboard_id))
 
 
 class StarboardEditUnitOfWork(StarboardUnitOfWork, EditUnitOfWork, Protocol):

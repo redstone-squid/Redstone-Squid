@@ -23,7 +23,7 @@ from squid.core.builds.domain.tags import UnresolvedTags
 from squid.core.builds.models import OtherBuild
 from squid.core.cache import TtlCache
 from squid.core.edits.application import EditExecutor
-from squid.core.edits.domain import EditCommand, Revision
+from squid.core.edits.domain import EditCommand, EditTarget, Revision
 from squid.core.pagination import PageSelector
 from squid.core.permissions.application.services import PermissionService
 from squid.core.review_queues import ReviewRecord
@@ -34,7 +34,6 @@ from squid.core.tags.application.edits import (
     ProposalValues,
     TagModerationEdit,
     TagProposalEdit,
-    tag_target,
 )
 from squid.core.tags.domain import TagSemanticKind, TagValueType
 from squid.core.versions.application import VersionService
@@ -139,7 +138,7 @@ async def test_review_approves_and_drops_names_through_build_edits(
     ]
     assert (await review.approve("glowing")).mapped == (build.id,)
     for spelling in ("Junk", "junk"):
-        proposed = Revision(tag_target(await tags.reserve_identity()), 0)
+        proposed = Revision(EditTarget.tag(await tags.reserve_identity()), 0)
         values = ProposalValues(display_name=spelling, value_type=TagValueType.NONE)
         await edits.execute(EditCommand(PROPOSAL_EDIT, (proposed,), values.edit_values()))
     assert (await review.drop("showcase", "JUNK")).mapped == (build.id,)

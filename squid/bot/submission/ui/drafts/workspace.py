@@ -25,12 +25,13 @@ from squid.core.builds.form import ChoiceOption, FormField, FormManifest, Submis
 from squid.core.builds.form.fields import is_empty
 from squid.core.builds.form.manifest import SCHEMATIC_RIGHTS_FIELDS
 from squid.core.concurrency import run_all, task_group
+from squid.core.edits.domain import EditTarget
 from squid.core.errors import JSONValue, SquidError
 from squid.core.i18n import tr
 from squid.core.submissions.application import FinalizationJobSnapshot, StoredDraft
 from squid.core.submissions.application.attachment_edits import DRAFT_ATTACHMENTS, AttachmentValues, FileMembership
 from squid.core.submissions.application.drafts import DraftRole, draft_actor_id
-from squid.core.submissions.application.edits import DRAFT_ANSWERS, answer_values, draft_target
+from squid.core.submissions.application.edits import DRAFT_ANSWERS, answer_values
 from squid.core.submissions.application.intake import SuppliedAttachment, classify_supplied_file
 from squid.core.submissions.application.schematics import DraftEvidence
 from squid.core.submissions.domain import DraftStatus
@@ -304,7 +305,7 @@ class DraftWorkspace(ui.Reactive):
         try:
             await self.edits.bind(
                 DRAFT_ANSWERS,
-                draft_target(self.draft_id),
+                EditTarget.draft(self.draft_id),
                 self.draft.snapshot.revision if base_revision is None else base_revision,
             ).save(answer_values(values), tr(t"draft-history-answers = Edit submission answers"))
         except SquidError as error:
@@ -323,7 +324,7 @@ class DraftWorkspace(ui.Reactive):
             return
         self.notice = ""
         self.hallway_report = None
-        self.edits.forget({draft_target(self.draft_id).identity})
+        self.edits.forget({EditTarget.draft(self.draft_id).identity})
         await self.reload()
         await self.load_options(self.fields)
 
@@ -334,7 +335,7 @@ class DraftWorkspace(ui.Reactive):
             self.notice = error.public_text()
         else:
             self.notice = ""
-            self.edits.forget({draft_target(self.draft_id).identity})
+            self.edits.forget({EditTarget.draft(self.draft_id).identity})
         await self.reload()
 
     async def add_editor(self, discord_user_id: int) -> None:
@@ -376,7 +377,7 @@ class DraftWorkspace(ui.Reactive):
 
     async def remove_file(self, file_id: UUID) -> None:
         self.hallway_report = None
-        await self.edits.bind(DRAFT_ATTACHMENTS, draft_target(self.draft_id), self.draft.snapshot.revision).save(
+        await self.edits.bind(DRAFT_ATTACHMENTS, EditTarget.draft(self.draft_id), self.draft.snapshot.revision).save(
             AttachmentValues(files=(FileMembership(source_id=file_id, present=False),)).edit_values(),
             tr(t"draft-history-remove-file = Remove submission file"),
         )
@@ -468,7 +469,7 @@ class DraftWorkspace(ui.Reactive):
 
     async def make_main_schematic(self, file_id: UUID) -> None:
         self.hallway_report = None
-        await self.edits.bind(DRAFT_ATTACHMENTS, draft_target(self.draft_id), self.draft.snapshot.revision).save(
+        await self.edits.bind(DRAFT_ATTACHMENTS, EditTarget.draft(self.draft_id), self.draft.snapshot.revision).save(
             AttachmentValues(primary=file_id, select_primary=True).edit_values(),
             tr(t"draft-history-primary = Choose primary schematic"),
         )

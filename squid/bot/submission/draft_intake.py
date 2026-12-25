@@ -19,9 +19,9 @@ import anyio
 import discord
 
 from squid.bot.edit_controller import EditController
+from squid.core.edits.domain import EditTarget
 from squid.core.errors import ValidationError
 from squid.core.submissions.application.attachment_edits import DRAFT_ATTACHMENTS, AttachmentValues, FileMembership
-from squid.core.submissions.application.edits import draft_target
 from squid.core.submissions.application.intake import classify_supplied_file
 from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
@@ -64,7 +64,7 @@ class DraftUploads:
                 logger.warning("Could not add uploaded file %s", item.source_id, exc_info=True)
                 await application.submission_intake.fail(self.draft_id, item.source_id)
                 failed += 1
-        await self.edits.bind(DRAFT_ATTACHMENTS, draft_target(self.draft_id), revision).save(
+        await self.edits.bind(DRAFT_ATTACHMENTS, EditTarget.draft(self.draft_id), revision).save(
             AttachmentValues(files=memberships).edit_values(), label
         )
         return failed

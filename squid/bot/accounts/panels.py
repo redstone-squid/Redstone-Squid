@@ -21,13 +21,7 @@ from squid.bot.accounts.profile_render import identity_label as _identity_label
 from squid.bot.accounts.profile_render import own_profile_avatar, own_profile_fields, provider_label
 from squid.bot.edit_controller import BoundEdit, EditController
 from squid.bot.ui import tr
-from squid.core.accounts.application.edits import (
-    PROFILE_EDIT,
-    UNLINK_EDIT,
-    VISIBILITY_EDIT,
-    ProfileValues,
-    account_target,
-)
+from squid.core.accounts.application.edits import PROFILE_EDIT, UNLINK_EDIT, VISIBILITY_EDIT, ProfileValues
 from squid.core.accounts.domain import (
     IdentityProvider,
     LinkPreview,
@@ -36,7 +30,7 @@ from squid.core.accounts.domain import (
 )
 from squid.core.accounts.models import AccountIdentity, AccountProfile
 from squid.core.actors import Actor
-from squid.core.edits.domain import EditValues
+from squid.core.edits.domain import EditTarget, EditValues
 from squid_i18n import md_tr, timestamp_text
 from squid_ui.ext.discord import ActionEvent, ChoiceEvent, PressEvent, Request, ToggleEvent
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -87,7 +81,7 @@ class AccountSnapshot(ui.Reactive):
 
     def bind(self, kind: str) -> BoundEdit:
         """Prepare an edit that expects the revision on screen."""
-        return self.edits.bind(kind, account_target(self.account_id), self.revision)
+        return self.edits.bind(kind, EditTarget.account(self.account_id), self.revision)
 
     async def save_profile(self, update: ProfileUpdate) -> None:
         await self.bind(PROFILE_EDIT).save(ProfileValues.patch(update), tr(t"account-history-profile = Edit profile"))

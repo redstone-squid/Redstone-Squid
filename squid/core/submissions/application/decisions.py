@@ -8,7 +8,7 @@ from whenever import Instant
 
 from squid.core.actors import Actor
 from squid.core.auth.application.viewer import ViewerQueries
-from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
+from squid.core.builds.application.edits import BUILD_STATUS_EDIT
 from squid.core.builds.application.ports import BuildRepository
 from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus
@@ -17,7 +17,7 @@ from squid.core.conversations.application import ConversationUnitOfWork, message
 from squid.core.conversations.domain import EntryKind, EventKind, NewEntry, Subject
 from squid.core.conversations.reasons import ReasonChoice, ReasonUse, check_reasons
 from squid.core.edits.application import EditRunner
-from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionConflictError
+from squid.core.edits.domain import EditCommand, EditTarget, EditValues, Revision, RevisionConflictError
 from squid.core.errors import NotFoundError, ValidationError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import (
@@ -118,7 +118,7 @@ class SubmissionReviews:
             await self._edits.execute(
                 EditCommand(
                     BUILD_STATUS_EDIT,
-                    (Revision(build_target(detail.submission.build_id), revision),),
+                    (Revision(EditTarget.build(detail.submission.build_id), revision),),
                     EditValues.of(
                         {
                             "submission_status": status.value,
@@ -142,7 +142,7 @@ class SubmissionReviews:
             if build is None:
                 raise NotFoundError
             if build.revision != revision:
-                raise RevisionConflictError(Revision(build_target(build_id), revision), build.revision)
+                raise RevisionConflictError(Revision(EditTarget.build(build_id), revision), build.revision)
             checked = check_reasons(reasons, ReasonUse.REQUEST_CHANGES, message, category=build.category)
             # The same order as withdrawal and vote closure: build, then vote, then submission.
             await uow.votes.decide_build_review(build_id, VoteSessionResult.CANCELLED)

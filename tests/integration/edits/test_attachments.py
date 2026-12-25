@@ -12,7 +12,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.form import CheckedInFormManifestRegistry
 from squid.core.edits.application import EditExecutor
-from squid.core.edits.domain import EditCommand, LatestRevision, Revision, RevisionConflictError
+from squid.core.edits.domain import EditCommand, EditTarget, LatestRevision, Revision, RevisionConflictError
 from squid.core.errors import ConflictError, NotFoundError
 from squid.core.media.application.jobs import MediaUploadMetadata
 from squid.core.media.domain import MediaKind, MediaLimits
@@ -27,7 +27,6 @@ from squid.core.submissions.application.attachment_edits import (
 )
 from squid.core.submissions.application.attachment_uploads import DraftAttachmentUploads
 from squid.core.submissions.application.drafts import SubmissionDraftService
-from squid.core.submissions.application.edits import draft_target
 from squid.core.submissions.application.intake import SuppliedAttachment
 from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.domain.intake import IntakeStatus
@@ -72,9 +71,9 @@ async def test_schematic_removal_restores_analysis_and_primary_until_the_draft_e
         EditCommand(
             DRAFT_ATTACHMENTS,
             (
-                LatestRevision(draft_target(draft.snapshot.id))
+                LatestRevision(EditTarget.draft(draft.snapshot.id))
                 if latest
-                else Revision(draft_target(draft.snapshot.id), draft.snapshot.revision),
+                else Revision(EditTarget.draft(draft.snapshot.id), draft.snapshot.revision),
             ),
             AttachmentValues(primary=first.id, select_primary=True).edit_values(),
         )
@@ -144,7 +143,7 @@ async def test_media_removal_preserves_job_and_hidden_intake_completion(
     removed = await executor.execute(
         EditCommand(
             DRAFT_ATTACHMENTS,
-            (Revision(draft_target(draft.snapshot.id), draft.snapshot.revision),),
+            (Revision(EditTarget.draft(draft.snapshot.id), draft.snapshot.revision),),
             AttachmentValues(files=(FileMembership(source_id=source, present=False),)).edit_values(),
         )
     )

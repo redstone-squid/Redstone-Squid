@@ -16,10 +16,6 @@ from squid.core.submissions.domain import DraftChange, DraftChangeKey, FieldOper
 DRAFT_ANSWERS = "draft.answers"
 
 
-def draft_target(draft_id: UUID) -> EditTarget:
-    return EditTarget("draft", str(draft_id))
-
-
 class AnswerPatch(BaseModel):
     """Explicit removals preserve the difference between an absent answer and JSON null."""
 
@@ -67,7 +63,7 @@ def change_command(draft_id: UUID, change: DraftChange) -> EditCommand:
     )
     return EditCommand(
         DRAFT_ANSWERS,
-        (Revision(draft_target(draft_id), change.base_revision),),
+        (Revision(EditTarget.draft(draft_id), change.base_revision),),
         patch.values(),
         operation_id=uuid5(draft_id, change.idempotency_key),
     )

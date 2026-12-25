@@ -37,14 +37,6 @@ SUBSCRIPTIONS_EDIT = "notifications.subscriptions"
 INBOX_EDIT = "notifications.read"
 
 
-def notification_target(account_id: int) -> EditTarget:
-    return EditTarget("notification-settings", str(account_id))
-
-
-def inbox_target(notification_id: int) -> EditTarget:
-    return EditTarget("inbox", str(notification_id))
-
-
 class NotificationEditRepository(NotificationRepository, Protocol):
     async def update_preferences(
         self, account_id: int, *, web_enabled: bool, dm_enabled: bool
@@ -312,7 +304,7 @@ class NotificationSubscriptionsEdit(NotificationSettingsEdit):
             if rows:
                 await uow.notifications.save_subscriptions(account_id, rows, enabled=enabled)
         revision = await uow.notifications.advance_settings(account_id)
-        return (Revision(notification_target(account_id), revision),)
+        return (Revision(EditTarget.notification_settings(account_id), revision),)
 
 
 class InboxReadEdit:
@@ -328,7 +320,7 @@ class InboxReadEdit:
         await uow.notifications.lock_settings(account_id)
         await authorize(uow, self._permissions, actor, account_id)
         values = StatesValues.model_validate(command.values.unpack())
-        if {inbox_target(key) for key in values.states} != {version.target for version in command.expected}:
+        if {EditTarget.inbox(key) for key in values.states} != {version.target for version in command.expected}:
             message = "Read-state edits must guard exactly the selected inbox items."
             raise ValidationError(message)
         visibility = InboxVisibility(
@@ -339,7 +331,7 @@ class InboxReadEdit:
             raise NotificationNotFoundError
         versions = {version.target: version for version in command.expected}
         for row in rows:
-            require_revision(versions[inbox_target(row.id)], row.revision)
+            require_revision(versions[EditTarget.inbox(row.id)], row.revision)
         return rows
 
     async def prepare(self, uow: NotificationEditUnitOfWork, command: EditCommand) -> PreparedEdit:
@@ -350,7 +342,7 @@ class InboxReadEdit:
         return PreparedEdit(
             EditValues.of(before.model_dump(mode="json")),
             EditValues.of(after.model_dump(mode="json")),
-            revisions=tuple(Revision(inbox_target(row.id), row.revision) for row in rows),
+            revisions=tuple(Revision(EditTarget.inbox(row.id), row.revision) for row in rows),
         )
 
     async def apply(
@@ -361,4 +353,4 @@ class InboxReadEdit:
         for row in rows:
             row.read_at = row.read_at or Instant.now() if states[row.id] else None
         await uow.notifications.flush_inbox()
-        return tuple(Revision(inbox_target(row.id), row.revision) for row in rows)
+        return tuple(Revision(EditTarget.inbox(row.id), row.revision) for row in rows)

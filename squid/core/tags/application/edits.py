@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from squid.core.actors import Actor
 from squid.core.builds.application.restrictions import RestrictionUnitOfWork
 from squid.core.edits.application import EditUnitOfWork
-from squid.core.edits.domain import EditCommand, EditTarget, EditValues, Revision
+from squid.core.edits.domain import EditCommand, EditValues, Revision
 from squid.core.edits.fields import Aggregate, FieldCommand, PreparedFields
 from squid.core.errors import ConflictError, NotFoundError, OwnershipRequiredError, ValidationError
 from squid.core.permissions.application.ports import PermissionUnitOfWork
@@ -59,10 +59,6 @@ class TagEditUnitOfWork(PermissionUnitOfWork, EditUnitOfWork, Protocol):
 
 
 ALIAS_EDIT = "tags.alias"
-
-
-def tag_target(tag_id: int) -> EditTarget:
-    return EditTarget("tag", str(tag_id))
 
 
 class AliasValues(BaseModel):

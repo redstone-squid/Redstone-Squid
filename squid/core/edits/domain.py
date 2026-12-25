@@ -19,6 +19,42 @@ class EditTarget:
     kind: str
     key: str
 
+    @classmethod
+    def account(cls, account_id: int) -> Self:
+        return cls("account", str(account_id))
+
+    @classmethod
+    def build(cls, build_id: int) -> Self:
+        return cls("build", str(build_id))
+
+    @classmethod
+    def collection(cls, collection_id: UUID) -> Self:
+        return cls("collection", str(collection_id))
+
+    @classmethod
+    def draft(cls, draft_id: UUID) -> Self:
+        return cls("draft", str(draft_id))
+
+    @classmethod
+    def guild_settings(cls, guild_id: int) -> Self:
+        return cls("guild-settings", str(guild_id))
+
+    @classmethod
+    def inbox(cls, notification_id: int) -> Self:
+        return cls("inbox", str(notification_id))
+
+    @classmethod
+    def notification_settings(cls, account_id: int) -> Self:
+        return cls("notification-settings", str(account_id))
+
+    @classmethod
+    def starboard(cls, starboard_id: int) -> Self:
+        return cls("starboard", str(starboard_id))
+
+    @classmethod
+    def tag(cls, tag_id: int) -> Self:
+        return cls("tag", str(tag_id))
+
     @property
     def identity(self) -> str:
         return f"{self.kind}:{self.key}"

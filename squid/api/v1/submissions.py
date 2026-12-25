@@ -88,7 +88,7 @@ from squid.core.builds.form import FormManifest, FormProgress, SubmissionOrigin
 from squid.core.conversations.domain import MESSAGE_LIMIT, ConversationTimeline, EntryKind
 from squid.core.conversations.reasons import ReasonChoice
 from squid.core.edits.application import EditRunner
-from squid.core.edits.domain import Revision
+from squid.core.edits.domain import EditTarget, Revision
 from squid.core.errors import AuthenticationError, AuthorizationError, NotFoundError, ValidationError
 from squid.core.observability import record_histogram
 from squid.core.pagination import FIRST_PAGE, ChronologicalSort, PageSelector
@@ -103,7 +103,7 @@ from squid.core.submissions.application import (
     SubmissionRequestResult,
 )
 from squid.core.submissions.application.decisions import Decision
-from squid.core.submissions.application.edits import change_command, draft_target
+from squid.core.submissions.application.edits import change_command
 from squid.core.submissions.application.finalization import DraftEditor
 from squid.core.submissions.application.intake import SubmissionAttachmentIntake
 from squid.core.submissions.application.reviews import (
@@ -522,7 +522,9 @@ async def create_draft(
         draft = await drafts.create(composed)
     content = StoredDraftResponse.from_domain(draft, await drafts.progress(draft), caller.require_account_id())
     return Response(
-        content, status_code=201, headers={"ETag": revision_etag(Revision(draft_target(content.id), content.revision))}
+        content,
+        status_code=201,
+        headers={"ETag": revision_etag(Revision(EditTarget.draft(content.id), content.revision))},
     )
 
 
@@ -632,7 +634,7 @@ async def get_draft(
     """Return a draft to its owner or an authorized correction editor."""
     response_headers: dict[str, str] = {}
     draft = await drafts.get_accessible(draft_id)
-    response_headers["ETag"] = revision_etag(Revision(draft_target(draft_id), draft.snapshot.revision))
+    response_headers["ETag"] = revision_etag(Revision(EditTarget.draft(draft_id), draft.snapshot.revision))
     content = StoredDraftResponse.from_domain(
         draft, await drafts.progress(draft), context.effective.require_account_id()
     )
@@ -677,11 +679,11 @@ async def change_draft(
     """Apply an owned draft change; an optional If-Match must agree with base_revision."""
     response_headers: dict[str, str] = {}
     command = change_command(draft_id, data.to_domain())
-    if if_match is not None and expected_revision(draft_target(draft_id), if_match) != command.expected[0]:
+    if if_match is not None and expected_revision(EditTarget.draft(draft_id), if_match) != command.expected[0]:
         raise InvalidRevisionError
     result = await edits.execute(command)
     draft = await drafts.get_accessible(draft_id)
-    response_headers["ETag"] = revision_etag(Revision(draft_target(draft_id), draft.snapshot.revision))
+    response_headers["ETag"] = revision_etag(Revision(EditTarget.draft(draft_id), draft.snapshot.revision))
     return Response(
         content=DraftChangeResponse(
             draft=StoredDraftResponse.from_domain(
@@ -732,7 +734,7 @@ async def change_draft_category(
     content = StoredDraftResponse.from_domain(
         draft, await drafts.progress(draft), context.effective.require_account_id()
     )
-    return Response(content, headers={"ETag": revision_etag(Revision(draft_target(content.id), content.revision))})
+    return Response(content, headers={"ETag": revision_etag(Revision(EditTarget.draft(content.id), content.revision))})
 
 
 @post(
@@ -772,7 +774,9 @@ async def duplicate_draft(
         draft, await drafts.progress(draft), context.effective.require_account_id()
     )
     return Response(
-        content, status_code=201, headers={"ETag": revision_etag(Revision(draft_target(content.id), content.revision))}
+        content,
+        status_code=201,
+        headers={"ETag": revision_etag(Revision(EditTarget.draft(content.id), content.revision))},
     )
 
 
@@ -813,7 +817,7 @@ async def rebase_draft(
     content = StoredDraftResponse.from_domain(
         draft, await drafts.progress(draft), context.effective.require_account_id()
     )
-    return Response(content, headers={"ETag": revision_etag(Revision(draft_target(content.id), content.revision))})
+    return Response(content, headers={"ETag": revision_etag(Revision(EditTarget.draft(content.id), content.revision))})
 
 
 @post(

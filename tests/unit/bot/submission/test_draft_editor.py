@@ -27,6 +27,7 @@ from squid.core.builds.form import (
     build_submission_manifest,
 )
 from squid.core.edits.domain import (
+    EditTarget,
     Revision,
     RevisionConflictError,
 )
@@ -39,7 +40,6 @@ from squid.core.submissions.application import (
     SubmissionFormService,
 )
 from squid.core.submissions.application.drafts import DraftAccess
-from squid.core.submissions.application.edits import draft_target
 from squid.core.submissions.application.finalization import SubmissionRequestResult
 from squid.core.submissions.application.intake import SubmissionAttachmentIntake, SuppliedAttachment
 from squid.core.submissions.domain import DraftChange, DraftSnapshot
@@ -278,7 +278,7 @@ async def test_stale_modal_does_not_overwrite_a_newer_edit() -> None:
     assert ws.draft.snapshot.answers["display_name"] == "Newer value"
     assert (
         source_text(ws.notice)
-        == RevisionConflictError(Revision(draft_target(drafts.current.snapshot.id), 0), 1).public_detail()
+        == RevisionConflictError(Revision(EditTarget.draft(drafts.current.snapshot.id), 0), 1).public_detail()
     )
 
 

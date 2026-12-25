@@ -10,12 +10,7 @@ from whenever import Instant
 from squid.core.actors import Actor
 from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_values import BuildState
-from squid.core.builds.application.edits import (
-    BUILD_EDIT,
-    BuildFieldsEdit,
-    BuildFieldsUnitOfWork,
-    build_target,
-)
+from squid.core.builds.application.edits import BUILD_EDIT, BuildFieldsEdit, BuildFieldsUnitOfWork
 from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
 from squid.core.builds.domain.credits import Credit, CreditedName, NoOne
@@ -24,7 +19,14 @@ from squid.core.builds.errors import BuildNotFoundError, BuildRevisionMismatchEr
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.form.manifest import LOCATION_FIELDS
 from squid.core.builds.models import Build
-from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionConflictError, require_revision
+from squid.core.edits.domain import (
+    EditCommand,
+    EditTarget,
+    EditValues,
+    Revision,
+    RevisionConflictError,
+    require_revision,
+)
 from squid.core.errors import AuthorizationError, JSONValue, ValidationError
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_CREATE
@@ -352,7 +354,7 @@ class BuildDraftEditor:
             build = await uow.builds.get_for_update(source.build_id)
             if build is None or build.submission_status is not BuildStatus.APPROVED:
                 raise BuildNotFoundError(source.build_id)
-            require_revision(Revision(build_target(build.id), source.revision), build.revision)
+            require_revision(Revision(EditTarget.build(build.id), source.revision), build.revision)
             newer = self._source_in(build, source, category)
             manifest = await self.forms.edit_manifest(locale=None)
             answers = source.rebase(current.snapshot.answers, newer)
@@ -410,7 +412,7 @@ class BuildDraftEditor:
             build = await uow.builds.get_for_update(source.build_id)
             if build is None or build.submission_status is not BuildStatus.APPROVED:
                 raise BuildNotFoundError(source.build_id)
-            expected = Revision(build_target(build.id), source.revision)
+            expected = Revision(EditTarget.build(build.id), source.revision)
             if build.revision != source.revision:
                 saved = self._source_in(build, source, current.snapshot.category)
                 changes = [

@@ -43,12 +43,12 @@ class CollectionEntryPosition(BaseModel):
 
 
 def collection_response[T: CollectionSummary](result: T, status_code: int = 200) -> Response[T]:
-    version = Revision(EditTarget("collection", str(result.id)), result.revision)
+    version = Revision(EditTarget.collection(result.id), result.revision)
     return Response(result, status_code=status_code, headers={"ETag": revision_etag(version)})
 
 
 def precondition(collection_id: UUID, if_match: str | None) -> int | None:
-    return expected_revision(EditTarget("collection", str(collection_id)), if_match).value
+    return expected_revision(EditTarget.collection(collection_id), if_match).value
 
 
 @get(

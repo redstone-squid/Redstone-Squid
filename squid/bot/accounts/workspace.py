@@ -28,11 +28,11 @@ from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.settings.personal import PersonalSettings
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import Grants, requires_grant
-from squid.core.accounts.application.edits import account_target
 from squid.core.accounts.domain import IdentityProvider, LinkPreview, PrivacyNoticeReceipt
 from squid.core.accounts.errors import AccountNotFoundError
 from squid.core.accounts.models import Account
 from squid.core.actors import Actor
+from squid.core.edits.domain import EditTarget
 from squid.core.permissions.domain.catalogue import (
     ACCOUNT_CLAIM_APPROVE,
     ACCOUNT_CLAIM_LIST,
@@ -183,7 +183,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         # ORM identity columns may still be None before flush.
         account_id = None if self._account is None else self._account.id
         if self._panels is not None and changed_account_id is not None:
-            self._panels[0].account.edits.forget({account_target(changed_account_id).identity})
+            self._panels[0].account.edits.forget({EditTarget.account(changed_account_id).identity})
         if self._account is None or account_id is None:  # pyright: ignore[reportUnnecessaryComparison]
             self._panels = self._tabs = None
             return

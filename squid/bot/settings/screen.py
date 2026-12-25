@@ -17,7 +17,7 @@ from squid.bot.settings.vote_emoji_editor import VoteEmojiEditor
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.actors import Actor
-from squid.core.edits.domain import EditValues
+from squid.core.edits.domain import EditTarget, EditValues
 from squid.core.i18n import SUPPORTED_LOCALES
 from squid.core.permissions.domain.catalogue import (
     SETTINGS_SERVER_EDIT,
@@ -25,7 +25,7 @@ from squid.core.permissions.domain.catalogue import (
     SETTINGS_VOTING_EDIT,
     STARBOARD_BOARD_VIEW,
 )
-from squid.core.settings.application.edits import GUILD_EDIT, guild_target
+from squid.core.settings.application.edits import GUILD_EDIT
 from squid.core.settings.domain import ScalarChannelSetting
 from squid.core.settings.domain.guild import CHANNEL_FIELDS, GuildSettings
 from squid.core.voting.domain import (
@@ -242,7 +242,7 @@ class SettingsEditor(ui.Reactive):
     async def save(self, values: EditValues, label: ui.TextLike) -> None:
         if self.snapshot is None:
             await self.refresh()
-        await self.edits.bind(GUILD_EDIT, guild_target(self._guild_id), self.revision).save(values, label)
+        await self.edits.bind(GUILD_EDIT, EditTarget.guild_settings(self._guild_id), self.revision).save(values, label)
 
 
 class ServerSettings(ui.Component[ComponentsV2Target, Request]):
@@ -504,7 +504,7 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
                 return
             after = replace(before, preset=EmojiPreset(self._guild.id, kind, result.value))
             values = snapshot.model_copy(update={"voting": snapshot.voting | {kind: after}})
-            await self._settings.edits.bind(GUILD_EDIT, guild_target(self._guild.id), revision).save(
+            await self._settings.edits.bind(GUILD_EDIT, EditTarget.guild_settings(self._guild.id), revision).save(
                 EditValues.of({"voting": values.model_dump(mode="json")["voting"]}), KIND_LABELS[kind]
             )
 

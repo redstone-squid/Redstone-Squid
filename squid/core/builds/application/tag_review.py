@@ -24,14 +24,14 @@ from uuid import UUID, uuid4
 
 from squid.core.actors import Actor
 from squid.core.builds.application.edit_values import BuildState
-from squid.core.builds.application.edits import BUILD_EDIT, build_target
+from squid.core.builds.application.edits import BUILD_EDIT
 from squid.core.builds.application.queries import BuildReader
 from squid.core.builds.domain import ShowcaseTag
 from squid.core.builds.domain.community import CommunityTag, TagUse
 from squid.core.builds.domain.tags import normalize_tag_name
 from squid.core.builds.errors import AliasAlreadyAddedError
 from squid.core.edits.application import EditRunner
-from squid.core.edits.domain import EditCommand, EditValues, Revision
+from squid.core.edits.domain import EditCommand, EditTarget, EditValues, Revision
 from squid.core.errors import ConflictError, ValidationError
 from squid.core.i18n import tr
 from squid.core.pagination import Page, PageSelector, offset_page
@@ -49,7 +49,6 @@ from squid.core.tags.application.edits import (
     AliasValues,
     ModerationValues,
     ProposalValues,
-    tag_target,
 )
 from squid.core.tags.application.services import TagProposal, TagService
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
@@ -241,7 +240,7 @@ class TagReview:
         identity = await self._tags.reserve_identity()
         values = ProposalValues(display_name=name, value_type=TagValueType.NONE)
         result = await self._edits.execute(
-            EditCommand(PROPOSAL_EDIT, (Revision(tag_target(identity), 0),), values.edit_values())
+            EditCommand(PROPOSAL_EDIT, (Revision(EditTarget.tag(identity), 0),), values.edit_values())
         )
         return await self.approve_proposal(identity, result.outcome.revisions[0].value)
 
@@ -249,7 +248,7 @@ class TagReview:
         """Approve a pending proposal and give it to every build holding its name."""
         command = EditCommand(
             MODERATION_EDIT,
-            (Revision(tag_target(tag_id), revision),),
+            (Revision(EditTarget.tag(tag_id), revision),),
             ModerationValues(status=TagModerationStatus.APPROVED).edit_values(),
             operation_id or uuid4(),
         )
@@ -290,7 +289,9 @@ class TagReview:
             alias = AliasValues(alias=name).edit_values()
             # The alias may already exist, or belong to another restriction; the builds still map.
             with suppress(AliasAlreadyAddedError, ValidationError):
-                await self._edits.execute(EditCommand(ALIAS_EDIT, (Revision(tag_target(tag.id), tag.revision),), alias))
+                await self._edits.execute(
+                    EditCommand(ALIAS_EDIT, (Revision(EditTarget.tag(tag.id), tag.revision),), alias)
+                )
         rejected = await self._reject_proposals(kind, name)
         return await self._edit_holders(
             kind,
@@ -324,7 +325,7 @@ class TagReview:
             if tag.value_type == TagValueType.NONE and normalize_tag_name(tag.display_name) == key:
                 values = ModerationValues(status=TagModerationStatus.REJECTED).edit_values()
                 await self._edits.execute(
-                    EditCommand(MODERATION_EDIT, (Revision(tag_target(tag.id), tag.revision),), values)
+                    EditCommand(MODERATION_EDIT, (Revision(EditTarget.tag(tag.id), tag.revision),), values)
                 )
                 rejected.append(tag.id)
         return rejected
@@ -367,7 +368,7 @@ class TagReview:
                     continue
                 changes["comment"] = comment
                 command = EditCommand(
-                    BUILD_EDIT, (Revision(build_target(build_id), build.revision),), EditValues.of(changes)
+                    BUILD_EDIT, (Revision(EditTarget.build(build_id), build.revision),), EditValues.of(changes)
                 )
                 await self._edits.execute(command)
             except ConflictError, ValidationError:

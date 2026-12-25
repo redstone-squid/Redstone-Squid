@@ -25,13 +25,7 @@ from squid.core.auth.infrastructure.viewer import PostgresViewerRepository
 from squid.core.builds.application import BuildService
 from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryEdit
 from squid.core.builds.application.edit_values import BuildState
-from squid.core.builds.application.edits import (
-    BUILD_EDIT,
-    BUILD_STATUS_EDIT,
-    BuildFieldsEdit,
-    BuildStatusEdit,
-    build_target,
-)
+from squid.core.builds.application.edits import BUILD_EDIT, BUILD_STATUS_EDIT, BuildFieldsEdit, BuildStatusEdit
 from squid.core.builds.application.locks import BuildLockService, BuildLockTracker
 from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.application.tag_service import BuildTagService
@@ -53,7 +47,15 @@ from squid.core.conversations.domain import (
 from squid.core.conversations.errors import AwaitingStaffError
 from squid.core.conversations.reasons import ReasonChoice
 from squid.core.edits.application import EditExecutor
-from squid.core.edits.domain import EditCommand, EditResult, EditValues, LatestRevision, Revision, RevisionConflictError
+from squid.core.edits.domain import (
+    EditCommand,
+    EditResult,
+    EditTarget,
+    EditValues,
+    LatestRevision,
+    Revision,
+    RevisionConflictError,
+)
 from squid.core.errors import AuthorizationError, NotFoundError, ValidationError
 from squid.core.events import DomainEvent
 from squid.core.media.application.build_media import PublishedBuildMedia
@@ -171,7 +173,7 @@ async def test_moderator_changes_category_in_place_and_archives_old_timings(
         await uow.builds.save(door)
         await uow.commit()
 
-    target = build_target(door.id)
+    target = EditTarget.build(door.id)
     request = EditValues.of({"category": "Extender", "extender": {"extension_length": 5}})
     command = EditCommand(BUILD_CATEGORY_EDIT, (Revision(target, door.revision),), request)
     with pytest.raises(AuthorizationError):
@@ -244,7 +246,7 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
     current = await service(actor=AnonymousActor()).get(build.id)
     assert current is not None
     assert current.is_maintainer(actor.account_id)
-    target = build_target(build.id)
+    target = EditTarget.build(build.id)
 
     with pytest.raises(AuthorizationError):
         await executor(context=ActingContext.direct(owner)).execute(
@@ -340,7 +342,11 @@ async def test_build_receipts_restore_children_and_unresolved_tags_in_one_audit_
     result = await executor(context=ActingContext.direct(actor)).execute(
         EditCommand(
             BUILD_EDIT,
-            (LatestRevision(build_target(build.id)) if latest else Revision(build_target(build.id), build.revision),),
+            (
+                LatestRevision(EditTarget.build(build.id))
+                if latest
+                else Revision(EditTarget.build(build.id), build.revision),
+            ),
             EditValues.of(
                 {
                     "comment": "Updated from the latest schematic",
@@ -381,7 +387,7 @@ async def test_competing_build_edits_and_unrelated_child_write_fence_undo(
     sessions = migrated_session_factory
     service, executor, actor, build = await setup(sessions)
     assert build.id is not None
-    expected = (Revision(build_target(build.id), build.revision),)
+    expected = (Revision(EditTarget.build(build.id), build.revision),)
     results: list[EditResult | RevisionConflictError] = []
 
     async def edit(changes: dict) -> None:
@@ -419,7 +425,7 @@ async def test_competing_build_edits_and_unrelated_child_write_fence_undo(
     assert await service(actor=outsider).get(build.id) is None
     with pytest.raises(BuildNotFoundError):
         await executor(context=ActingContext.direct(outsider)).execute(
-            saved.receipt.undo((Revision(build_target(build.id), current.revision),))
+            saved.receipt.undo((Revision(EditTarget.build(build.id), current.revision),))
         )
 
 
@@ -449,7 +455,7 @@ async def test_staff_decide_a_proposed_edit_without_waiting_for_its_vote(
     proposal = await executor(context=ActingContext.direct(UserActor(account_id=creator.id))).execute(
         EditCommand(
             BUILD_EDIT,
-            (Revision(build_target(build.id), current.revision),),
+            (Revision(EditTarget.build(build.id), current.revision),),
             EditValues.of({"dimensions": [1, 2, 3], "comment": "Remeasured"}),
         )
     )
@@ -503,7 +509,7 @@ async def test_staff_decide_a_proposed_edit_without_waiting_for_its_vote(
         revised = await executor(context=ActingContext.direct(UserActor(account_id=creator.id))).execute(
             EditCommand(
                 BUILD_EDIT,
-                (Revision(build_target(build.id), current.revision),),
+                (Revision(EditTarget.build(build.id), current.revision),),
                 EditValues.of({"dimensions": [1, 2, 4]}),
             )
         )
@@ -615,7 +621,9 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
 
     edited = await executor(context=ActingContext.direct(owner)).execute(
         EditCommand(
-            BUILD_EDIT, (Revision(build_target(build.id), build.revision),), EditValues.of({"description": "A door"})
+            BUILD_EDIT,
+            (Revision(EditTarget.build(build.id), build.revision),),
+            EditValues.of({"description": "A door"}),
         )
     )
     [revision] = edited.outcome.revisions
@@ -795,7 +803,7 @@ async def test_typed_credit_edit_undo_and_redo_preserve_identity_and_role(
     result = await executor(context=ActingContext.direct(actor)).execute(
         EditCommand(
             BUILD_EDIT,
-            (Revision(build_target(build.id), build.revision),),
+            (Revision(EditTarget.build(build.id), build.revision),),
             EditValues.of({"credits": [credit.to_json() for credit in credits]}),
         )
     )

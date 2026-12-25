@@ -6,9 +6,9 @@ import squid_ui as ui
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.routes import AppRequest
 from squid.bot.ui import tr
-from squid.core.edits.domain import EditCommand, EditValues, Revision
+from squid.core.edits.domain import EditCommand, EditTarget, EditValues, Revision
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
-from squid.core.notifications.edits import SUBSCRIPTIONS_EDIT, SubscriptionTargetValues, notification_target
+from squid.core.notifications.edits import SUBSCRIPTIONS_EDIT, SubscriptionTargetValues
 
 
 def follow_control(target: SubscriptionTarget) -> ui.semantic.Action[AppRequest]:
@@ -31,7 +31,7 @@ async def _follow(target: SubscriptionTarget, event: ui.PressEvent[AppRequest]) 
     await application.edits.execute(
         EditCommand(
             SUBSCRIPTIONS_EDIT,
-            (Revision(notification_target(account_id), revision),),
+            (Revision(EditTarget.notification_settings(account_id), revision),),
             EditValues.of({"create": SubscriptionTargetValues.of(target).model_dump(mode="json")}),
         )
     )

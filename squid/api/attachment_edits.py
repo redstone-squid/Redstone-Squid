@@ -10,9 +10,8 @@ from litestar.params import FromPath, HeaderParameter, SkipValidation
 from squid.api.revisions import expected_revision, revision_etag
 from squid.api.v1.submissions import SubmissionContext
 from squid.core.edits.application import EditRunner
-from squid.core.edits.domain import EditCommand, LatestRevision, Revision
+from squid.core.edits.domain import EditCommand, EditTarget, LatestRevision, Revision
 from squid.core.submissions.application.attachment_edits import DRAFT_ATTACHMENTS, AttachmentValues
-from squid.core.submissions.application.edits import draft_target
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,7 +35,7 @@ def attachment_edit_request(
     if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
 ) -> AttachmentEditRequest:
     del context  # Resolving it rejects callers who cannot edit submissions.
-    return AttachmentEditRequest(runner, expected_revision(draft_target(draft_id), if_match), operation_id)
+    return AttachmentEditRequest(runner, expected_revision(EditTarget.draft(draft_id), if_match), operation_id)
 
 
 AttachmentEdit = NamedDependency[SkipValidation[AttachmentEditRequest]]

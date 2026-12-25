@@ -8,7 +8,7 @@ import pytest
 from pydantic import JsonValue
 
 from squid.core.actors import ActingContext, UserActor, WorkerActor
-from squid.core.edits.domain import EditCommand, EditValues, Revision
+from squid.core.edits.domain import EditCommand, EditTarget, EditValues, Revision
 from squid.core.errors import OwnershipRequiredError
 from squid.core.notifications import NotificationPreferences, NotificationService
 from squid.core.notifications.application import NotificationRepository
@@ -18,7 +18,6 @@ from squid.core.notifications.edits import (
     NotificationEditUnitOfWork,
     NotificationPreferencesEdit,
     NotificationSubscriptionsEdit,
-    notification_target,
 )
 from squid.core.notifications.errors import NotificationSubscriptionNotFoundError
 from squid.core.pagination import Page
@@ -49,7 +48,7 @@ async def test_edits_require_ownership_before_target_lookup(kind: str) -> None:
     with pytest.raises(OwnershipRequiredError):
         await handler.prepare(
             uow,
-            EditCommand(kind, (Revision(notification_target(7), 1),), EditValues.of(values)),
+            EditCommand(kind, (Revision(EditTarget.notification_settings(7), 1),), EditValues.of(values)),
         )
     uow.notifications.subscription_target_exists.assert_not_called()
 
@@ -68,7 +67,7 @@ async def test_subscription_target_is_checked_before_persistence() -> None:
             uow,
             EditCommand(
                 SUBSCRIPTIONS_EDIT,
-                (Revision(notification_target(7), 1),),
+                (Revision(EditTarget.notification_settings(7), 1),),
                 EditValues.of({"create": {"kind": "record", "record_id": 11}}),
             ),
         )

@@ -28,19 +28,12 @@ from squid.api.v1.schemas.notifications import (
     NotificationSubscriptionCreate,
     NotificationSubscriptionDetail,
 )
-from squid.core.edits.domain import EditCommand, EditValues, LatestRevision, Revision
+from squid.core.edits.domain import EditCommand, EditTarget, EditValues, LatestRevision, Revision
 from squid.core.errors import AuthenticationError
 from squid.core.notifications import SubscriptionKind
 from squid.core.notifications.application import SubscriptionListFilters
 from squid.core.notifications.domain import InboxListFilters
-from squid.core.notifications.edits import (
-    INBOX_EDIT,
-    PREFERENCES_EDIT,
-    SUBSCRIPTIONS_EDIT,
-    SubscriptionTargetValues,
-    inbox_target,
-    notification_target,
-)
+from squid.core.notifications.edits import INBOX_EDIT, PREFERENCES_EDIT, SUBSCRIPTIONS_EDIT, SubscriptionTargetValues
 from squid.core.notifications.errors import NotificationSubscriptionNotFoundError
 from squid.core.pagination import ChronologicalSort
 from squid.core.permissions.domain.catalogue import ACCOUNT_SELF_READ
@@ -64,7 +57,7 @@ async def get_preferences(notifications: Notifications, caller: UserCaller) -> R
     _account_id(caller)
     preferences = await notifications.preferences()
     response_headers["ETag"] = revision_etag(
-        Revision(notification_target(preferences.account_id), preferences.revision)
+        Revision(EditTarget.notification_settings(preferences.account_id), preferences.revision)
     )
     return Response(
         content=NotificationPreferencesDetail.from_domain(preferences), headers=response_headers, status_code=200
@@ -100,7 +93,7 @@ async def update_preferences(
     await application.edits.execute(
         EditCommand(
             PREFERENCES_EDIT,
-            (expected_revision(notification_target(account_id), if_match),),
+            (expected_revision(EditTarget.notification_settings(account_id), if_match),),
             EditValues.of(data.model_dump(mode="json")),
             operation_id,
         )
@@ -150,7 +143,9 @@ async def list_subscriptions(
         ),
         headers={
             "ETag": revision_etag(
-                Revision(notification_target(snapshot.preferences.account_id), snapshot.preferences.revision)
+                Revision(
+                    EditTarget.notification_settings(snapshot.preferences.account_id), snapshot.preferences.revision
+                )
             )
         },
         status_code=200,
@@ -188,7 +183,7 @@ async def create_subscription(
     await application.edits.execute(
         EditCommand(
             SUBSCRIPTIONS_EDIT,
-            (expected_revision(notification_target(account_id), if_match),),
+            (expected_revision(EditTarget.notification_settings(account_id), if_match),),
             EditValues.of({"create": values}),
             operation_id,
         )
@@ -199,7 +194,7 @@ async def create_subscription(
         raise NotificationSubscriptionNotFoundError
     return Response(
         content=NotificationSubscriptionDetail.from_domain(follow),
-        headers={"ETag": revision_etag(Revision(notification_target(account_id), revision))},
+        headers={"ETag": revision_etag(Revision(EditTarget.notification_settings(account_id), revision))},
         status_code=status.HTTP_201_CREATED,
     )
 
@@ -231,7 +226,7 @@ async def delete_subscription(
     result = await application.edits.execute(
         EditCommand(
             SUBSCRIPTIONS_EDIT,
-            (expected_revision(notification_target(_account_id(caller)), if_match),),
+            (expected_revision(EditTarget.notification_settings(_account_id(caller)), if_match),),
             EditValues.of({"states": {str(subscription_id): False}}),
             operation_id,
         )
@@ -300,7 +295,7 @@ async def mark_all_read(
         await application.edits.execute(
             EditCommand(
                 INBOX_EDIT,
-                tuple(LatestRevision(inbox_target(notification_id)) for notification_id in unread),
+                tuple(LatestRevision(EditTarget.inbox(notification_id)) for notification_id in unread),
                 EditValues.of({"states": {str(notification_id): True for notification_id in unread}}),
                 operation_id,
             )
@@ -353,7 +348,7 @@ async def mark_read(
     result = await application.edits.execute(
         EditCommand(
             INBOX_EDIT,
-            (expected_revision(inbox_target(notification_id), if_match),),
+            (expected_revision(EditTarget.inbox(notification_id), if_match),),
             EditValues.of({"states": {str(notification_id): True}}),
             operation_id,
         )
@@ -393,7 +388,7 @@ async def mark_unread(
     result = await application.edits.execute(
         EditCommand(
             INBOX_EDIT,
-            (expected_revision(inbox_target(notification_id), if_match),),
+            (expected_revision(EditTarget.inbox(notification_id), if_match),),
             EditValues.of({"states": {str(notification_id): False}}),
             operation_id,
         )

@@ -3,15 +3,9 @@
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.edits.application import EditExecutor
-from squid.core.edits.domain import EditCommand, Revision
+from squid.core.edits.domain import EditCommand, EditTarget, Revision
 from squid.core.permissions.application.services import PermissionService
-from squid.core.starboard.application.edits import (
-    STARBOARD_CREATE,
-    BoardPresence,
-    BoardValues,
-    StarboardCreation,
-    starboard_target,
-)
+from squid.core.starboard.application.edits import STARBOARD_CREATE, BoardPresence, BoardValues, StarboardCreation
 from squid.core.starboard.application.services import StarboardService
 from squid.core.starboard.application.snapshots import StarboardSnapshot
 from squid.core.starboard.models import StarboardConfig, StarboardEmoji
@@ -41,7 +35,9 @@ async def create_starboard(
         acting_as(factory, ActingContext.direct(UserActor(discord_user_id=42, guild_id=guild_id, is_bot_owner=True))),
         {STARBOARD_CREATE: StarboardCreation(PermissionService(uow_factory=factory))},
     )
-    await executor.execute(EditCommand(STARBOARD_CREATE, (Revision(starboard_target(identity), 0),), values.values()))
+    await executor.execute(
+        EditCommand(STARBOARD_CREATE, (Revision(EditTarget.starboard(identity), 0),), values.values())
+    )
     stored = await service.get(guild_id, "main")
     assert stored is not None
     return stored

@@ -94,10 +94,6 @@ class RuntimeSettingsEdit(FieldCommand[SettingsEditUnitOfWork, RuntimeSetting, R
 GUILD_EDIT = "settings.guild"
 
 
-def guild_target(guild_id: int) -> EditTarget:
-    return EditTarget("guild-settings", str(guild_id))
-
-
 async def guild_snapshot(uow: GuildSettingsUnitOfWork, guild_id: int) -> tuple[GuildSettings, int]:
     """Read channels and child vote settings under their shared root lock."""
     row = await uow.settings.get_or_create_for_update(guild_id)

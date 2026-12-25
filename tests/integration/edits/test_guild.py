@@ -7,10 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import AnonymousActor, UserActor
-from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionConflictError
+from squid.core.edits.domain import EditCommand, EditTarget, EditValues, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError
 from squid.core.permissions.application.services import PermissionService
-from squid.core.settings.application.edits import GUILD_EDIT, GuildSettingsEdit, guild_target
+from squid.core.settings.application.edits import GUILD_EDIT, GuildSettingsEdit
 from squid.core.settings.application.services import SettingsService
 from squid.core.voting.domain import RoleWeight, VoteKind
 from squid.core.voting.domain.models import VoteConfiguration
@@ -32,7 +32,9 @@ async def test_guild_child_writes_advance_root_and_block_stale_undo(
     actor = UserActor(account_id=None, guild_id=GUILD, is_bot_owner=True, discord_user_id=17)
     _, revision = await settings.guild_snapshot(GUILD)
     saved = await executor(actor=actor).execute(
-        EditCommand(GUILD_EDIT, (Revision(guild_target(GUILD), revision),), EditValues.of({"locale": "zh-CN"}))
+        EditCommand(
+            GUILD_EDIT, (Revision(EditTarget.guild_settings(GUILD), revision),), EditValues.of({"locale": "zh-CN"})
+        )
     )
     assert saved.receipt is not None
     async with factory() as uow:
@@ -70,7 +72,7 @@ async def test_guild_voting_round_trip_and_current_authority(
     saved = await executor(actor=actor).execute(
         EditCommand(
             GUILD_EDIT,
-            (Revision(guild_target(GUILD), revision),),
+            (Revision(EditTarget.guild_settings(GUILD), revision),),
             EditValues.of({"voting": replacement.model_dump(mode="json")["voting"]}),
         )
     )

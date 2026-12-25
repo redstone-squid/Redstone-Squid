@@ -15,9 +15,8 @@ from squid.api.v1.submission_schematics import router as schematics_router
 from squid.api.v1.submission_schematics import schematic_service
 from squid.api.v1.submissions import authenticated_submission_context, get_submission_edits
 from squid.core.actors import ActingContext, UserActor
-from squid.core.edits.domain import LatestRevision, Revision
+from squid.core.edits.domain import EditTarget, LatestRevision, Revision
 from squid.core.submissions.application.attachment_edits import DRAFT_ATTACHMENTS, AttachmentValues
-from squid.core.submissions.application.edits import draft_target
 from tests.support.litestar import DependencyOverrides, route_app
 
 
@@ -28,7 +27,7 @@ def test_attachment_routes_accept_optional_revision_and_return_the_committed_eta
 ) -> None:
     overrides: DependencyOverrides = {}
     draft_id, source_id, operation_id = (uuid4(), uuid4(), uuid4())
-    target = draft_target(draft_id)
+    target = EditTarget.draft(draft_id)
     runner = SimpleNamespace(
         execute=AsyncMock(return_value=SimpleNamespace(outcome=SimpleNamespace(revisions=(Revision(target, 5),))))
     )
@@ -45,7 +44,8 @@ def test_attachment_routes_accept_optional_revision_and_return_the_committed_eta
     with TestClient(app) as client:
         method = client.post if primary else client.delete
         assert (
-            method(path, headers={"If-Match": revision_etag(Revision(draft_target(UUID(int=1)), 4))}).status_code == 412
+            method(path, headers={"If-Match": revision_etag(Revision(EditTarget.draft(UUID(int=1)), 4))}).status_code
+            == 412
         )
         runner.execute.assert_not_awaited()
         response = method(path, headers={"If-Match": revision_etag(Revision(target, 4))} if conditional else {})

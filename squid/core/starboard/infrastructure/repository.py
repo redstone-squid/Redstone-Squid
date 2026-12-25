@@ -270,7 +270,7 @@ class PostgresStarboardRepository:
             )
         ).all()
         for row in rows:
-            expected = Revision(EditTarget("starboard", str(row.id)), row.revision)
+            expected = Revision(EditTarget.starboard(row.id), row.revision)
             if row.guild_id == guild_id and row.channel_id in channel_ids:
                 row.enabled = False
             await session.execute(
@@ -399,7 +399,7 @@ class PostgresStarboardRepository:
         session = self._active_session()
         row = await session.get(StarboardConfig, starboard_id, with_for_update=True)
         assert row is not None
-        expected = Revision(EditTarget("starboard", str(starboard_id)), row.revision)
+        expected = Revision(EditTarget.starboard(starboard_id), row.revision)
         await self._replace_emojis(session, starboard_id, emojis)
         await flush_revision(session, row, expected)
 
@@ -407,7 +407,7 @@ class PostgresStarboardRepository:
         session = self._active_session()
         row = await session.get(StarboardConfig, starboard_id, with_for_update=True)
         assert row is not None
-        expected = Revision(EditTarget("starboard", str(starboard_id)), row.revision)
+        expected = Revision(EditTarget.starboard(starboard_id), row.revision)
         if multiplier is None:
             await session.execute(
                 delete(StarboardRoleMultiplier).where(

@@ -13,10 +13,10 @@ from squid.bot.routes import AppRequest
 from squid.bot.submission.ui import controls as build_controls
 from squid.bot.submission.ui.impact import RecordImpact
 from squid.bot.utils.permissions import Grants
-from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
+from squid.core.builds.application.edits import BUILD_STATUS_EDIT
 from squid.core.builds.domain import BuildStatus, EditAccess
 from squid.core.conversations.reasons import REASONS, ReasonChoice, ReasonUse, suggested_reasons
-from squid.core.edits.domain import EditValues
+from squid.core.edits.domain import EditTarget, EditValues
 from squid.core.i18n import tr
 from squid.core.permissions.domain import PermissionNode
 from squid.core.permissions.domain.catalogue import (
@@ -90,7 +90,7 @@ class BuildReview(ui.Reactive):
         confirm = widgets.DecisionOption(
             "confirm", tr(t"bot-submission-build-browse-approve = Approve"), ui.Tone.SUCCESS
         )
-        edit = self.edits.bind(BUILD_STATUS_EDIT, build_target(build_id), revision)
+        edit = self.edits.bind(BUILD_STATUS_EDIT, EditTarget.build(build_id), revision)
         self.decision = widgets.Decision[ComponentsV2Target, AppRequest](
             prompt,
             (confirm, widgets.DecisionOption("cancel", tr(t"bot-submission-build-browse-cancel = Cancel"))),
@@ -115,7 +115,7 @@ class BuildReview(ui.Reactive):
             "message": form.message or None,
         }
         await self._save(
-            event, self.edits.bind(BUILD_STATUS_EDIT, build_target(build_id), revision), EditValues.of(values)
+            event, self.edits.bind(BUILD_STATUS_EDIT, EditTarget.build(build_id), revision), EditValues.of(values)
         )
 
     async def _request_changes(self, build_id: int, revision: int, event: ui.SubmitEvent[AppRequest]) -> None:

@@ -10,7 +10,7 @@ from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.history import HistoryActor
 from squid.core.edits.application import EditExecutor
-from squid.core.edits.domain import EditCommand, Revision, RevisionConflictError
+from squid.core.edits.domain import EditCommand, EditTarget, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError, ConflictError, InvalidStateError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.tags.application import TagService
@@ -24,7 +24,6 @@ from squid.core.tags.application.edits import (
     TagAliasEdit,
     TagModerationEdit,
     TagProposalEdit,
-    tag_target,
 )
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAlias, TagDefinition
@@ -53,7 +52,7 @@ async def test_alias_history_fences_later_edits_and_current_permissions(
     actor = UserActor(discord_user_id=1, is_bot_owner=True)
     command = EditCommand(
         ALIAS_EDIT,
-        (Revision(tag_target(definition.id), definition.revision),),
+        (Revision(EditTarget.tag(definition.id), definition.revision),),
         AliasValues(alias="Alternate").edit_values(),
     )
     saved = await executor(actor=actor).execute(command)
@@ -109,7 +108,7 @@ async def test_proposals_keep_identity_through_undo_and_moderation_is_final(
     )
     actor = UserActor(account_id=account.id)
     values = ProposalValues(display_name=" Compact ", value_type=TagValueType.NONE, query_name="compact")
-    command = EditCommand(PROPOSAL_EDIT, (Revision(tag_target(identity), 0),), values.edit_values())
+    command = EditCommand(PROPOSAL_EDIT, (Revision(EditTarget.tag(identity), 0),), values.edit_values())
     created = await executor(actor=actor).execute(command)
     assert created.receipt is not None
     assert [row.id for row in await tags.pending()] == [identity]
@@ -118,7 +117,7 @@ async def test_proposals_keep_identity_through_undo_and_moderation_is_final(
         await executor(actor=actor).execute(
             EditCommand(
                 PROPOSAL_EDIT,
-                (Revision(tag_target(await tags.reserve_identity()), 0),),
+                (Revision(EditTarget.tag(await tags.reserve_identity()), 0),),
                 values.edit_values(),
             )
         )
@@ -181,7 +180,7 @@ async def test_proposal_undo_refuses_a_definition_already_in_use(
     result = await executor.execute(
         EditCommand(
             PROPOSAL_EDIT,
-            (Revision(tag_target(identity), 0),),
+            (Revision(EditTarget.tag(identity), 0),),
             ProposalValues(display_name="Used proposal", value_type=TagValueType.NONE).edit_values(),
         )
     )

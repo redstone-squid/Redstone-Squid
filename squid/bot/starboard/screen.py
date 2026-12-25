@@ -14,7 +14,7 @@ from squid.bot.frame import Confirmation, ScreenFrame
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.actors import Actor
-from squid.core.edits.domain import EditValues
+from squid.core.edits.domain import EditTarget, EditValues
 from squid.core.permissions.domain.catalogue import (
     STARBOARD_BOARD_CREATE,
     STARBOARD_BOARD_DELETE,
@@ -28,7 +28,6 @@ from squid.core.starboard.application.edits import (
     STARBOARD_EDIT,
     BoardPresence,
     BoardValues,
-    starboard_target,
 )
 from squid.core.starboard.application.snapshots import StarboardSnapshot
 from squid.core.starboard.domain import EDITABLE_SETTINGS, StarboardDirection
@@ -175,7 +174,7 @@ class StarboardScreen(Screen):
             ),
         )
         values = BoardPresence(**BoardValues.capture(StarboardSnapshot.capture(created, {})).model_dump(), present=True)
-        await self.edits.bind(STARBOARD_CREATE, starboard_target(identity), 0).save(
+        await self.edits.bind(STARBOARD_CREATE, EditTarget.starboard(identity), 0).save(
             values.values(), tr(t"starboard-history-create = Create starboard")
         )
         created_name = created.name
@@ -191,7 +190,7 @@ class StarboardScreen(Screen):
         await self._save(before, after)
 
     async def _save(self, before: StarboardSnapshot, after: StarboardSnapshot) -> None:
-        await self.edits.bind(STARBOARD_EDIT, starboard_target(before.id), before.revision).save(
+        await self.edits.bind(STARBOARD_EDIT, EditTarget.starboard(before.id), before.revision).save(
             BoardValues.capture(after).values(), tr(t"starboard-history-edit = Edit starboard")
         )
 
@@ -230,7 +229,7 @@ class StarboardScreen(Screen):
     @requires_grant(STARBOARD_BOARD_DELETE)
     async def _request_delete(self, snapshot: StarboardSnapshot, event: ui.ActionEvent[Any]) -> None:
         board_name = snapshot.config().name
-        delete = self.edits.bind(STARBOARD_DELETE, starboard_target(snapshot.id), snapshot.revision)
+        delete = self.edits.bind(STARBOARD_DELETE, EditTarget.starboard(snapshot.id), snapshot.revision)
         title = tr(t"bot-starboard-screen-delete-starboard = Delete starboard")
 
         async def confirmed(event: ui.ActionEvent[Any]) -> None:

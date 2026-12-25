@@ -28,7 +28,6 @@ from squid.core.conversations.reasons import ReasonChoice, ReasonUse, check_reas
 from squid.core.edits.application import EditUnitOfWork
 from squid.core.edits.domain import (
     EditCommand,
-    EditTarget,
     EditValues,
     LatestRevision,
     PreparedEdit,
@@ -55,10 +54,6 @@ from squid.core.voting.domain import BuildEditVoteTarget, Thresholds, VoteSessio
 BUILD_STATUS_EDIT = "build.status"
 
 BUILD_EDIT = "build.fields"
-
-
-def build_target(build_id: int) -> EditTarget:
-    return EditTarget("build", str(build_id))
 
 
 class BuildEditUnitOfWork(BuildUnitOfWork, EditUnitOfWork, PermissionUnitOfWork, Protocol):

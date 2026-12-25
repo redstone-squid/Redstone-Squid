@@ -73,7 +73,7 @@ from squid.core.builds.application import (
 )
 from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryChange
 from squid.core.builds.application.edit_answers import BuildAnswers
-from squid.core.builds.application.edits import BUILD_EDIT, build_target
+from squid.core.builds.application.edits import BUILD_EDIT
 from squid.core.builds.application.queries import BuildTagChoices
 from squid.core.builds.domain import (
     BuildCategory,
@@ -91,7 +91,7 @@ from squid.core.builds.errors import (
 from squid.core.builds.history import PublicBuildRevision
 from squid.core.builds.models import Build
 from squid.core.conversations.domain import TimelineEntry
-from squid.core.edits.domain import EditCommand, EditValues, Revision
+from squid.core.edits.domain import EditCommand, EditTarget, EditValues, Revision
 from squid.core.exports import ExportFormat
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.pagination import ChronologicalSort
@@ -159,7 +159,7 @@ async def edit_build(
 ) -> Response[BuildDetail]:
     """Apply a permitted build edit or submit it for review."""
     caller.require_account_id()
-    expected = expected_revision(build_target(build_id), if_match)
+    expected = expected_revision(EditTarget.build(build_id), if_match)
     if expected.value == 0:
         raise InvalidRevisionError
     result = await application.edits.execute(
@@ -210,7 +210,7 @@ async def change_build_category(
     caller.require_account_id()
     if if_match is None:
         raise RevisionRequiredError
-    expected = expected_revision(build_target(build_id), if_match)
+    expected = expected_revision(EditTarget.build(build_id), if_match)
     if expected.value == 0:
         raise InvalidRevisionError
     await application.edits.execute(
@@ -715,7 +715,7 @@ def build_etag(build: Build) -> str:
     if build.id is None:  # pyright: ignore[reportUnnecessaryComparison]
         msg = "Cannot create an ETag for an unpersisted build."
         raise ValueError(msg)
-    return revision_etag(Revision(build_target(build.id), build.revision))
+    return revision_etag(Revision(EditTarget.build(build.id), build.revision))
 
 
 @post(

@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.actors import UserActor
-from squid.core.edits.domain import EditCommand, EditResult, EditValues, Revision, RevisionConflictError
+from squid.core.edits.domain import EditCommand, EditResult, EditTarget, EditValues, Revision, RevisionConflictError
 from squid.core.events.models import DomainEvent
 from squid.core.notifications.application import NotificationService
 from squid.core.notifications.domain import (
@@ -28,8 +28,6 @@ from squid.core.notifications.edits import (
     NotificationPreferencesEdit,
     NotificationSubscriptionsEdit,
     SubscriptionsValues,
-    inbox_target,
-    notification_target,
 )
 from squid.core.notifications.errors import NotificationNotFoundError
 from squid.core.notifications.models import InboxNotification, NotificationSubscription
@@ -56,7 +54,7 @@ async def test_preferences_and_follows_compete_on_one_account_revision(
         account = await uow.accounts.create(consent=PrivacyNoticeReceipt.grant_current())
         await uow.commit()
     actor = UserActor(account_id=account.id)
-    expected = (Revision(notification_target(account.id), 0),)
+    expected = (Revision(EditTarget.notification_settings(account.id), 0),)
     results: list[EditResult | RevisionConflictError] = []
 
     async def edit(kind: str, values: EditValues) -> None:
@@ -107,7 +105,7 @@ async def test_follow_creation_undo_and_redo_keep_identity_and_monotonic_revisio
     created = await executor(actor=actor).execute(
         EditCommand(
             SUBSCRIPTIONS_EDIT,
-            (Revision(notification_target(account.id), 0),),
+            (Revision(EditTarget.notification_settings(account.id), 0),),
             EditValues.of({"create": {"kind": "record_filter", "record_filter": {"build_kinds": ["door"]}}}),
         )
     )
@@ -184,7 +182,7 @@ async def test_inbox_batch_conflict_is_atomic_and_arrivals_do_not_block_undo(
     await executor(actor=UserActor(account_id=account.id)).execute(
         EditCommand(
             INBOX_EDIT,
-            (Revision(inbox_target(second.id), second.revision),),
+            (Revision(EditTarget.inbox(second.id), second.revision),),
             EditValues.of({"states": {str(second.id): True}}),
         )
     )
@@ -192,7 +190,7 @@ async def test_inbox_batch_conflict_is_atomic_and_arrivals_do_not_block_undo(
         await executor(actor=actor).execute(
             EditCommand(
                 INBOX_EDIT,
-                (Revision(inbox_target(first.id), 1), Revision(inbox_target(second.id), 1)),
+                (Revision(EditTarget.inbox(first.id), 1), Revision(EditTarget.inbox(second.id), 1)),
                 EditValues.of({"states": {str(first.id): True, str(second.id): True}}),
             )
         )
@@ -202,7 +200,7 @@ async def test_inbox_batch_conflict_is_atomic_and_arrivals_do_not_block_undo(
         assert current.read_at is None
     saved = await executor(actor=actor).execute(
         EditCommand(
-            INBOX_EDIT, (Revision(inbox_target(first.id), 1),), EditValues.of({"states": {str(first.id): True}})
+            INBOX_EDIT, (Revision(EditTarget.inbox(first.id), 1),), EditValues.of({"states": {str(first.id): True}})
         )
     )
     assert saved.receipt is not None
@@ -213,12 +211,12 @@ async def test_inbox_batch_conflict_is_atomic_and_arrivals_do_not_block_undo(
     assert repeated.outcome.revisions == saved.outcome.revisions
     await arrive()
     undone = await executor(actor=actor).execute(saved.receipt.undo(saved.outcome.revisions))
-    assert undone.outcome.revisions == (Revision(inbox_target(first.id), 3),)
+    assert undone.outcome.revisions == (Revision(EditTarget.inbox(first.id), 3),)
 
     staff = await arrive(NotificationKind.STAFF_BUILD_SUBMITTED)
     staff_saved = await executor(actor=UserActor(account_id=account.id, is_bot_owner=True)).execute(
         EditCommand(
-            INBOX_EDIT, (Revision(inbox_target(staff.id), 1),), EditValues.of({"states": {str(staff.id): True}})
+            INBOX_EDIT, (Revision(EditTarget.inbox(staff.id), 1),), EditValues.of({"states": {str(staff.id): True}})
         )
     )
     assert staff_saved.receipt is not None

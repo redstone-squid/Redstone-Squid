@@ -12,11 +12,10 @@ from squid.bot.submission.ui.expandable_size import expansion_summary
 from squid.core.actors import Actor
 from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryChange
 from squid.core.builds.application.edit_schema import DoorChanges, ExtenderChanges
-from squid.core.builds.application.edits import build_target
 from squid.core.builds.domain import BuildCategory
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.models import Build, Door, Entrance, Extender
-from squid.core.edits.domain import EditValues, RevisionConflictError
+from squid.core.edits.domain import EditTarget, EditValues, RevisionConflictError
 from squid.core.i18n import tr
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECLASSIFY
 from squid_i18n import Text
@@ -266,7 +265,7 @@ class BuildCategoryEditor(Screen[int]):
         await event.acknowledge()
         build_id = self.build.id
         try:
-            await self.controller.bind(BUILD_CATEGORY_EDIT, build_target(build_id), self.build.revision).save(
+            await self.controller.bind(BUILD_CATEGORY_EDIT, EditTarget.build(build_id), self.build.revision).save(
                 EditValues.of(self.change.model_dump(mode="json", exclude_unset=True)),
                 tr(t"build-category-history = Change build kind"),
             )

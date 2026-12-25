@@ -21,7 +21,7 @@ from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.application.tag_review import MappingResult, ReviewedName, UnofficialKind
 from squid.core.builds.domain.community import CommunityTag, TagUse
 from squid.core.builds.history import HistoryActor
-from squid.core.edits.domain import EditCommand, Revision
+from squid.core.edits.domain import EditCommand, EditTarget, Revision
 from squid.core.pagination import ChronologicalSort
 from squid.core.permissions.domain.catalogue import (
     RESTRICTION_ALIAS_CREATE,
@@ -39,7 +39,6 @@ from squid.core.tags.application.edits import (
     AliasValues,
     ModerationValues,
     ProposalValues,
-    tag_target,
 )
 from squid.core.tags.domain import TagModerationStatus, TagValueType
 from squid.core.versions.domain import Edition
@@ -203,7 +202,7 @@ async def approve_name(
     Approves the pending proposal when one is sent, maps the builds when a tag of that name is
     already approved, and otherwise creates the tag."""
     caller.require_account_id()
-    proposal = None if data.proposal is None else Revision(tag_target(data.proposal.id), data.proposal.revision)
+    proposal = None if data.proposal is None else Revision(EditTarget.tag(data.proposal.id), data.proposal.revision)
     return MappingResponse.from_domain(await application.tag_review.approve(data.name, proposal))
 
 
@@ -280,7 +279,7 @@ async def create_proposal(
     )
     identity = await application.tags.reserve_identity()
     result = await application.edits.execute(
-        EditCommand(PROPOSAL_EDIT, (Revision(tag_target(identity), 0),), values.edit_values())
+        EditCommand(PROPOSAL_EDIT, (Revision(EditTarget.tag(identity), 0),), values.edit_values())
     )
     return TagEditResponse(id=identity, revision=result.outcome.revisions[0].value)
 
@@ -313,7 +312,7 @@ def moderation_route(action: str, status: TagModerationStatus, permission: Permi
         result = await application.edits.execute(
             EditCommand(
                 MODERATION_EDIT,
-                (Revision(tag_target(tag_id), data.revision),),
+                (Revision(EditTarget.tag(tag_id), data.revision),),
                 ModerationValues(status=status).edit_values(),
                 operation_id,
             )
@@ -373,7 +372,7 @@ async def add_alias(
     result = await application.edits.execute(
         EditCommand(
             ALIAS_EDIT,
-            (Revision(tag_target(tag_id), data.revision),),
+            (Revision(EditTarget.tag(tag_id), data.revision),),
             AliasValues(alias=data.alias).edit_values(),
             operation_id,
         )

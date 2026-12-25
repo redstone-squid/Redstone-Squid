@@ -18,7 +18,7 @@ from squid.bot.submission.ui.drafts.panel import DraftEditorScreen
 from squid.bot.ui import tr
 from squid.core.actors import Actor
 from squid.core.builds.domain.opening_filter import DoorOpeningFilter
-from squid.core.edits.domain import EditValues, Revision
+from squid.core.edits.domain import EditTarget, EditValues, Revision
 from squid.core.notifications.application import FollowedSubject, InboxEntry
 from squid.core.notifications.domain import (
     STAFF_KINDS,
@@ -29,14 +29,7 @@ from squid.core.notifications.domain import (
     SubscriptionTarget,
     TagPredicate,
 )
-from squid.core.notifications.edits import (
-    INBOX_EDIT,
-    PREFERENCES_EDIT,
-    SUBSCRIPTIONS_EDIT,
-    SubscriptionTargetValues,
-    inbox_target,
-    notification_target,
-)
+from squid.core.notifications.edits import INBOX_EDIT, PREFERENCES_EDIT, SUBSCRIPTIONS_EDIT, SubscriptionTargetValues
 from squid.core.pagination import Page, PageSelector
 from squid.core.suggestions.domain import Suggestion
 from squid.core.tags.domain import TagValueType
@@ -123,7 +116,7 @@ class NotificationSettings(ui.Reactive):
 
     async def save(self, kind: str, values: EditValues, label: ui.TextLike) -> None:
         revision = 0 if self.preferences is None else self.preferences.revision
-        await self._edits.bind(kind, notification_target(self._account_id), revision).save(values, label)
+        await self._edits.bind(kind, EditTarget.notification_settings(self._account_id), revision).save(values, label)
 
 
 class NotificationPreferencesControls(ui.Component[ComponentsV2Target, Request[Any, RedstoneSquid]]):
@@ -564,7 +557,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
         if not rows:
             return
         await self.edits.bind_many(
-            INBOX_EDIT, tuple(Revision(inbox_target(row.id), row.revision) for row in rows)
+            INBOX_EDIT, tuple(Revision(EditTarget.inbox(row.id), row.revision) for row in rows)
         ).save(
             EditValues.of({"states": {str(row.id): read for row in rows}}),
             tr(t"notification-history-read = Change read state"),

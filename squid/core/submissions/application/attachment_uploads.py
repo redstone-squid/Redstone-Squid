@@ -3,7 +3,7 @@
 from uuid import UUID
 
 from squid.core.actors import Actor
-from squid.core.edits.domain import EditCommand, Revision, RevisionConflictError
+from squid.core.edits.domain import EditCommand, EditTarget, Revision, RevisionConflictError
 from squid.core.errors import ConflictError, ValidationError
 from squid.core.submissions.application.attachment_edits import (
     DRAFT_ATTACHMENTS,
@@ -12,7 +12,6 @@ from squid.core.submissions.application.attachment_edits import (
     FileMembership,
 )
 from squid.core.submissions.application.drafts import SubmissionDraftService
-from squid.core.submissions.application.edits import draft_target
 from squid.core.submissions.application.intake import classify_supplied_file
 from squid.core.unit_of_work import UnitOfWorkFactory
 
@@ -40,7 +39,7 @@ class DraftAttachmentUploads:
         async with self._factory() as uow:
             draft = await self._drafts.get_accessible_in(uow, draft_id, actor)
             if draft.snapshot.revision != revision:
-                raise RevisionConflictError(Revision(draft_target(draft_id), revision), draft.snapshot.revision)
+                raise RevisionConflictError(Revision(EditTarget.draft(draft_id), revision), draft.snapshot.revision)
             await uow.attachment_edits.stage(draft, files)
             await uow.commit()
 
@@ -67,7 +66,7 @@ class DraftAttachmentUploads:
         async with self._factory() as uow:
             await uow.attachment_edits.lock(draft_id)
             draft = await self._drafts.get_accessible_in(uow, draft_id, self._actor)
-            expected = Revision(draft_target(draft_id), draft.snapshot.revision)
+            expected = Revision(EditTarget.draft(draft_id), draft.snapshot.revision)
             if revision is not None and revision != expected.value:
                 raise RevisionConflictError(Revision(expected.target, revision), expected.value)
             removed = FileMembership(source_id=original, present=False)

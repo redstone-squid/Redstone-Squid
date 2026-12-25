@@ -73,7 +73,6 @@ from squid.core.accounts.application.edits import (
     UNLINK_EDIT,
     VISIBILITY_EDIT,
     ProfileValues,
-    account_target,
 )
 from squid.core.accounts.domain import (
     AccountMerge,
@@ -89,7 +88,7 @@ from squid.core.builds.domain import BuildListFilters
 from squid.core.catalogue.application import CreatorStats
 from squid.core.collections.saved_filters import SavedFilterCreate, SavedFilterDetail, SavedFilterUpdate
 from squid.core.collections.service import CollectionSummary
-from squid.core.edits.domain import EditCommand, EditValues, Revision
+from squid.core.edits.domain import EditCommand, EditTarget, EditValues, Revision
 from squid.core.errors import AuthenticationError
 from squid.core.exports import ExportFormat
 from squid.core.pagination import ChronologicalSort
@@ -200,7 +199,7 @@ async def get_me(accounts: Accounts, caller: UserCaller) -> Response[AccountDeta
     snapshot = await accounts.editor_snapshot(caller.account_id)
     content = AccountDetail.from_domain(snapshot.account, snapshot.profile)
     return Response(
-        content, headers={"ETag": revision_etag(Revision(account_target(caller.account_id), content.revision))}
+        content, headers={"ETag": revision_etag(Revision(EditTarget.account(caller.account_id), content.revision))}
     )
 
 
@@ -319,13 +318,13 @@ async def update_profile(
     await application.edits.execute(
         EditCommand(
             PROFILE_EDIT,
-            (expected_revision(account_target(caller.account_id), if_match),),
+            (expected_revision(EditTarget.account(caller.account_id), if_match),),
             ProfileValues.patch(data.to_domain()),
             operation_id=operation_id,
         )
     )
     snapshot = await accounts.editor_snapshot(caller.account_id)
-    response_headers["ETag"] = revision_etag(Revision(account_target(caller.account_id), snapshot.account.revision))
+    response_headers["ETag"] = revision_etag(Revision(EditTarget.account(caller.account_id), snapshot.account.revision))
     return Response(
         content=ProfileEditorDetail.from_snapshot(snapshot),
         headers=response_headers,
@@ -367,7 +366,7 @@ async def list_identities(
     )
     return Response(
         Page[IdentityDetail].from_domain(page, lambda identity: IdentityDetail.from_domain(identity, snapshot.account)),
-        headers={"ETag": revision_etag(Revision(account_target(caller.account_id), snapshot.account.revision))},
+        headers={"ETag": revision_etag(Revision(EditTarget.account(caller.account_id), snapshot.account.revision))},
     )
 
 
@@ -403,13 +402,13 @@ async def set_identity_visibility(
     await application.edits.execute(
         EditCommand(
             VISIBILITY_EDIT,
-            (expected_revision(account_target(caller.account_id), if_match),),
+            (expected_revision(EditTarget.account(caller.account_id), if_match),),
             EditValues.of({"identity_id": identity_id, "is_public": data.public}),
             operation_id=operation_id,
         )
     )
     snapshot = await accounts.editor_snapshot(caller.account_id)
-    response_headers["ETag"] = revision_etag(Revision(account_target(caller.account_id), snapshot.account.revision))
+    response_headers["ETag"] = revision_etag(Revision(EditTarget.account(caller.account_id), snapshot.account.revision))
     identity = next((identity for identity in snapshot.account.identities if identity.id == identity_id), None)
     if identity is None:
         raise AccountIdentityNotFoundError(identity_id, account_id=caller.account_id)
@@ -449,7 +448,7 @@ async def unlink_identity(
     """
     if caller.account_id is None:
         raise AuthenticationError
-    expected = expected_revision(account_target(caller.account_id), if_match)
+    expected = expected_revision(EditTarget.account(caller.account_id), if_match)
     result = await application.edits.execute(
         EditCommand(UNLINK_EDIT, (expected,), EditValues.of({"identity_id": identity_id}), operation_id=operation_id)
     )
@@ -731,7 +730,7 @@ async def get_profile(
     """
     response_headers: dict[str, str] = {}
     snapshot = await accounts.editor_snapshot(target)
-    response_headers["ETag"] = revision_etag(Revision(account_target(target), snapshot.account.revision))
+    response_headers["ETag"] = revision_etag(Revision(EditTarget.account(target), snapshot.account.revision))
     return Response(
         content=ProfileEditorDetail.from_snapshot(snapshot),
         headers=response_headers,
@@ -770,13 +769,13 @@ async def clear_profile(
     await application.edits.execute(
         EditCommand(
             PROFILE_CLEAR,
-            (expected_revision(account_target(target), if_match),),
+            (expected_revision(EditTarget.account(target), if_match),),
             EditValues.of({}),
             operation_id=operation_id,
         )
     )
     snapshot = await accounts.editor_snapshot(target)
-    response_headers["ETag"] = revision_etag(Revision(account_target(target), snapshot.account.revision))
+    response_headers["ETag"] = revision_etag(Revision(EditTarget.account(target), snapshot.account.revision))
     return Response(
         content=ProfileEditorDetail.from_snapshot(snapshot),
         headers=response_headers,

@@ -19,13 +19,12 @@ from squid.core.accounts.application.edits import (
     AccountProfileEdit,
     AccountUnlinkEdit,
     AccountVisibilityEdit,
-    account_target,
 )
 from squid.core.accounts.domain import PrivacyNoticeReceipt, ProfileUpdate
 from squid.core.accounts.errors import LastIdentityError
 from squid.core.accounts.models import AccountIdentity, ProfileClearAudit
 from squid.core.actors import UserActor
-from squid.core.edits.domain import EditCommand, EditResult, EditValues, Revision, RevisionConflictError
+from squid.core.edits.domain import EditCommand, EditResult, EditTarget, EditValues, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError
 from squid.core.permissions.application.services import PermissionService
 from tests.support.database import TEST_WORKER, edit_executor
@@ -48,7 +47,7 @@ async def test_profile_and_identity_compete_on_one_revision_and_undo_checks_curr
         )
         await uow.commit()
     actor = UserActor(account_id=account.id)
-    expected = (Revision(account_target(account.id), account.revision),)
+    expected = (Revision(EditTarget.account(account.id), account.revision),)
     outcomes: list[EditResult | RevisionConflictError] = []
 
     async def run(kind: str, values: EditValues) -> None:
@@ -86,7 +85,7 @@ async def test_profile_and_identity_compete_on_one_revision_and_undo_checks_curr
     await executor(actor=actor).execute(
         EditCommand(
             PROFILE_EDIT,
-            (Revision(account_target(account.id), current.revision),),
+            (Revision(EditTarget.account(account.id), current.revision),),
             EditValues.of({"bio": "New"}),
         )
     )
@@ -117,7 +116,7 @@ async def test_final_unlink_retains_profile_and_last_identity_guard(
     result = await executor(actor=actor).execute(
         EditCommand(
             UNLINK_EDIT,
-            (Revision(account_target(account.id), account.revision),),
+            (Revision(EditTarget.account(account.id), account.revision),),
             EditValues.of({"identity_id": identity_id}),
         )
     )
@@ -152,7 +151,9 @@ async def test_staff_clear_is_final_revision_checked_and_permanently_attributed(
         )
         await uow.accounts.upsert_profile(account.id, ProfileUpdate(bio="remove me", hidden=True))
         await uow.commit()
-    command = EditCommand(PROFILE_CLEAR, (Revision(account_target(account.id), account.revision),), EditValues.of({}))
+    command = EditCommand(
+        PROFILE_CLEAR, (Revision(EditTarget.account(account.id), account.revision),), EditValues.of({})
+    )
     actor = UserActor(account_id=staff.id)
     result = await executor(actor=actor).execute(command)
     assert result.receipt is not None
