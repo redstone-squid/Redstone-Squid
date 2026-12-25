@@ -258,6 +258,19 @@ class PermissionSubjectFilters:
 ALL_SUBJECTS = PermissionSubjectFilters()
 
 
+@dataclass(frozen=True, slots=True)
+class AuditFilters:
+    """Select history entries matching every given field. A guild matches as home or as scope."""
+
+    guild_ids: tuple[int, ...] = ()
+    account_id: int | None = None
+    discord_role_id: int | None = None
+    role_id: int | None = None
+
+
+ALL_AUDIT = AuditFilters()
+
+
 # Annotations only: importing ORM models would load SQLAlchemy into every domain import.
 if TYPE_CHECKING:
     from squid.core.permissions.models import PermissionGrant, PermissionRole, PermissionRoleAssignment

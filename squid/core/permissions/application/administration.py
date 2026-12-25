@@ -14,9 +14,11 @@ Management rank does not affect permission resolution. Reordering roles therefor
 cannot silently change which permission rule wins.
 """
 
-from collections.abc import AsyncGenerator, Iterable, Sequence
+from collections import defaultdict
+from collections.abc import AsyncGenerator, Callable, Iterable, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
+from functools import partial
 from typing import Protocol
 
 from whenever import Instant
@@ -25,7 +27,14 @@ from squid.core.actors import Actor, UserActor
 from squid.core.errors import AuthorizationError, ConflictError, NotFoundError, ServiceUnavailableError, ValidationError
 from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
-from squid.core.permissions.application.ports import AuditEntry, PermissionAdminUnitOfWork
+from squid.core.permissions.application.changes import (
+    AccessEffect,
+    ChangePreview,
+    PermissionChange,
+    SubjectContext,
+    roles_reaching,
+)
+from squid.core.permissions.application.ports import AuditEntry, PermissionAdminUnitOfWork, PermissionSubject
 from squid.core.permissions.application.roles import PermissionRuleSnapshot
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain import (
@@ -49,9 +58,11 @@ from squid.core.permissions.domain.catalogue import (
     ROLE_DEFINITION_MANAGE_GUILD,
 )
 from squid.core.permissions.domain.models import (
+    ALL_AUDIT,
     ALL_GUILDS,
     AccountGrantSubject,
     AuditAction,
+    AuditFilters,
     AuditSubjectKind,
     ExternalRoleGrantSubject,
     GrantSubject,
@@ -92,6 +103,19 @@ class ProtectedRoleError(AuthorizationError):
     """A built-in role cannot be restructured by anyone but the owner."""
 
     default_title = tr(t"permissions-built-role = Built-in role")
+
+
+@dataclass(frozen=True, slots=True)
+class RoleAccess:
+    """A role with what it allows after composition, and what the caller may do with it."""
+
+    role: PermissionRole
+    includes: tuple[str, ...]
+    """Included patterns, those a built-in role gets from code first."""
+    excludes: tuple[str, ...]
+    permissions: tuple[str, ...]
+    can_manage: bool
+    can_assign: bool
 
 
 class GuildMembers(Protocol):
@@ -381,9 +405,13 @@ class PermissionAdministrationService:
         *,
         scope_guild_id: int | None,
     ) -> None:
+        leaves = self.resolved_leaves(role, await uow.permission_admin.list_roles())
+        self._require_assignable(actor, role, leaves, scope_guild_id)
+
+    def _require_assignable(
+        self, actor: UserActor, role: PermissionRole, leaves: Sequence[str], scope_guild_id: int | None
+    ) -> None:
         self._require_rank(actor, role)
-        roles = await uow.permission_admin.list_roles()
-        leaves = self.resolved_leaves(role, roles)
         self._require_assignment_scope(actor, leaves, scope_guild_id)
         self._require_authority(actor, leaves)
 
@@ -511,11 +539,13 @@ class PermissionAdministrationService:
         """The most recent permission mutations."""
         async with self._read() as uow:
             return (
-                await uow.permission_admin.list_audit(filters=GuildListFilters.for_guild(guild_id), page_size=limit)
+                await uow.permission_admin.list_audit(
+                    filters=AuditFilters(() if guild_id is None else (guild_id,)), page_size=limit
+                )
             ).items
 
     async def audit_page(
-        self, *, filters: GuildListFilters = ALL_GUILDS, selector: PageSelector = FIRST_PAGE, page_size: int = 20
+        self, *, filters: AuditFilters = ALL_AUDIT, selector: PageSelector = FIRST_PAGE, page_size: int = 20
     ) -> Page[PermissionAuditEntry]:
         """Page permission mutations newest first."""
         async with self._read() as uow:
@@ -588,7 +618,146 @@ class PermissionAdministrationService:
             target = member or UserActor(account_id=subject.account_id, guild_id=guild_id)
         return (await self._permissions.check(target, *visible)).decisions
 
+    async def holders(self, node: str) -> tuple[tuple[SubjectContext, Decision], ...]:
+        """Say who a stored rule or role allows or denies one permission, and where.
+
+        Accounts are checked outside any guild and in each guild one of their rules is limited
+        to. Members who hold it only through a Discord role are not listed; the role is.
+        """
+        await self._permissions.require(self._actor, PERM_SUBJECT_INSPECT)
+        if node not in self._catalogue:
+            msg = f"Unknown permission node {node!r}."
+            raise NotFoundError(msg, resource="permission_node")
+        async with self._read() as uow:
+            held: list[tuple[SubjectContext, Decision]] = []
+            for context in await self._stored_contexts(uow):
+                (decision,) = (await self._permissions.check(_actor_in(context), node, uow=uow)).decisions
+                if decision.decisive_rule is not None:
+                    held.append((context, decision))
+            return tuple(held)
+
+    # ---- Grouped changes -----------------------------------------------
+
+    async def apply(self, changes: Sequence[PermissionChange], *, revision: int) -> None:
+        """Save every change or none.
+
+        Raises ConflictError if permissions changed since `revision` was previewed.
+        """
+        async with self._write() as uow:
+            if await uow.permissions.epoch() != revision:
+                msg = tr(t"permissions-changed-since-preview = Permissions changed meanwhile. Review the change again.")
+                raise ConflictError(msg)
+            await self._apply(uow, changes)
+
+    async def preview(self, changes: Sequence[PermissionChange], *, guild_id: int | None = None) -> ChangePreview:
+        """Work out what `changes` would do, with every check `apply` makes, and save nothing.
+
+        An account is checked outside any guild and in each guild one of its rules is limited to.
+        With `guild_id`, a change to one account is also checked with its roles in that guild.
+        """
+        await self._permissions.require(self._actor, PERM_SUBJECT_INSPECT)
+        async with self._uow_factory() as uow:
+            revision = await uow.permission_admin.lock_graph()
+            subjects = await self._changed_subjects(uow, changes)
+            contexts = {
+                *await self._stored_contexts(uow, subjects),
+                *(
+                    SubjectContext(change.subject, change.scope_guild_id)
+                    for change in changes
+                    if isinstance(change.subject, AccountGrantSubject)
+                ),
+            }
+            actors = {context: _actor_in(context) for context in contexts}
+            memberships_known = True
+            if guild_id is not None and self._members is not None and len(subjects) == 1:
+                (subject,) = subjects
+                if isinstance(subject, AccountGrantSubject):
+                    try:
+                        member = await self._members.actor(subject.account_id, guild_id)
+                    except ServiceUnavailableError:
+                        memberships_known = False
+                    else:
+                        if member is not None:
+                            actors[SubjectContext(subject, guild_id)] = member
+
+            async def decide() -> dict[SubjectContext, tuple[Decision, ...]]:
+                return {
+                    context: (await self._permissions.check(actor, *self._catalogue, uow=uow)).decisions
+                    for context, actor in actors.items()
+                }
+
+            before = await decide()
+            await self._apply(uow, changes)
+            after = await decide()
+            # Leaving without a commit rolls every change back.
+        return ChangePreview(
+            revision,
+            tuple(
+                effect
+                for context in actors
+                if not (effect := AccessEffect.between(context, before[context], after[context])).is_empty
+            ),
+            subjects,
+            memberships_known,
+        )
+
+    async def _apply(self, uow: PermissionAdminUnitOfWork, changes: Sequence[PermissionChange]) -> None:
+        inner = self.in_transaction(uow)
+        for change in changes:
+            await change.apply(inner)
+
+    async def _changed_subjects(
+        self, uow: PermissionAdminUnitOfWork, changes: Sequence[PermissionChange]
+    ) -> frozenset[GrantSubject]:
+        named = {change.subject for change in changes if change.subject is not None}
+        edited = [change.role_id for change in changes if change.subject is None and change.role_id is not None]
+        if edited:
+            reaching = roles_reaching(edited, await uow.permission_admin.list_roles())
+            named.update(
+                subject_of(row) for row in await uow.permission_admin.list_assignments() if row.role_id in reaching
+            )
+        return frozenset(named)
+
+    async def _stored_contexts(
+        self, uow: PermissionAdminUnitOfWork, subjects: frozenset[GrantSubject] | None = None
+    ) -> tuple[SubjectContext, ...]:
+        """Return where to check each subject, or every subject with a stored rule or role."""
+        scopes: defaultdict[GrantSubject, set[int | None]] = defaultdict(set)
+        for row in (*await uow.permission_admin.list_rules(), *await uow.permission_admin.list_assignments()):
+            scopes[subject_of(row)].add(row.scope_guild_id)
+        contexts: list[SubjectContext] = []
+        for subject in scopes if subjects is None else subjects:
+            if isinstance(subject, ExternalRoleGrantSubject):
+                contexts.append(SubjectContext(subject, subject.guild_id))
+            else:
+                contexts.extend(SubjectContext(subject, guild) for guild in {None, *scopes[subject]})
+        return tuple(contexts)
+
     # ---- Permission roles ----------------------------------------------
+
+    async def role_access(self, *, filters: GuildListFilters = ALL_GUILDS) -> tuple[RoleAccess, ...]:
+        """Describe each role visible from the selected guilds, highest rank first."""
+        async with self._read() as uow:
+            actor = await self._resolve_actor(uow, self._actor)
+            roles = await uow.permission_admin.list_roles()
+        specs = PermissionRuleSnapshot.role_specs(roles)
+        found: list[RoleAccess] = []
+        for role in sorted(roles, key=lambda role: (-role.rank, role.slug)):
+            if filters.guild_ids and role.guild_id is not None and role.guild_id not in filters.guild_ids:
+                continue
+            permissions = self.resolved_leaves(role, roles)
+            spec = specs[str(role.id)]
+            found.append(
+                RoleAccess(
+                    role,
+                    tuple(str(pattern) for pattern in spec.includes),
+                    tuple(str(pattern) for pattern in spec.excludes),
+                    permissions,
+                    can_manage=_permitted(partial(self._require_role_management, actor, role)),
+                    can_assign=_permitted(partial(self._require_assignable, actor, role, permissions, None)),
+                )
+            )
+        return tuple(found)
 
     async def roles(self, *, filters: GuildListFilters = ALL_GUILDS) -> tuple[PermissionRole, ...]:
         """Every role visible from one guild, highest rank first."""
@@ -868,6 +1037,22 @@ def subject_of(row: PermissionGrant | PermissionRoleAssignment) -> GrantSubject:
         return AccountGrantSubject(row.subject_account_id)
     assert row.subject_guild_id is not None and row.subject_role_id is not None
     return ExternalRoleGrantSubject(guild_id=row.subject_guild_id, discord_role_id=row.subject_role_id)
+
+
+def _actor_in(context: SubjectContext) -> PermissionSubject:
+    """Return the subject with stored rules only, without looking up an account's Discord roles."""
+    subject = context.subject
+    if isinstance(subject, ExternalRoleGrantSubject):
+        return RolePermissionSubject(guild_id=subject.guild_id, discord_role_ids=frozenset({subject.discord_role_id}))
+    return UserActor(account_id=subject.account_id, guild_id=context.guild_id)
+
+
+def _permitted(require: Callable[[], None]) -> bool:
+    try:
+        require()
+    except AuthorizationError:
+        return False
+    return True
 
 
 def _is_live(expires_at: Instant | None, now: Instant) -> bool:

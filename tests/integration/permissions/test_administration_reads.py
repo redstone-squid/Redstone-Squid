@@ -8,14 +8,16 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
-from squid.core.errors import NotFoundError, ServiceUnavailableError
+from squid.core.errors import ConflictError, NotFoundError, ServiceUnavailableError
 from squid.core.pagination import FIRST_PAGE
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.administration import PermissionAdministrationService
+from squid.core.permissions.application.changes import AssignRole, RemoveGrant, SetGrant, SetRolePattern
 from squid.core.permissions.domain import Reason
 from squid.core.permissions.domain.models import (
     AccountGrantSubject,
     ExternalRoleGrantSubject,
+    PatternMode,
     PermissionSubjectFilters,
 )
 from tests.support.database import TEST_WORKER
@@ -105,3 +107,34 @@ async def test_audit_anchors_page_newest_first(migrated_session_factory: async_s
     assert first.next is not None
     rest = await admin(actor=OWNER.effective).audit_page(page_size=2, selector=first.next.selector())
     assert [entry.pattern for entry in rest.items] == ["build.**"]
+
+
+async def test_grouped_changes_save_exactly_what_was_previewed(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    admin = administration(migrated_session_factory)(actor=OWNER.effective)
+    subject = AccountGrantSubject(await account(migrated_session_factory))
+    role = await admin.create_role(slug="helper", name="Helper", rank=3)
+    await admin.grant(subject=subject, pattern=NODE)
+
+    # Building up the role first shows that later steps see earlier ones.
+    changes = (
+        SetRolePattern(role.id, "build.submission.*", PatternMode.INCLUDE),
+        AssignRole(subject, role.id),
+        RemoveGrant(subject, NODE),
+    )
+    preview = await admin.preview(changes)
+    (effect,) = preview.effects
+    assert "build.submission.reject" in effect.gained
+    assert effect.lost == ()
+    assert [decision.node for decision in effect.kept] == [NODE]
+    assert await admin.assignments_for(filters=PermissionSubjectFilters.for_subject(subject.account_id)) == ()
+
+    await admin.apply(changes, revision=preview.revision)
+    (held,) = await admin.holders(NODE)
+    assert held[0].subject == subject
+    assert held[1].decisive_rule is not None
+    assert held[1].decisive_rule.role_id == role.id
+
+    with pytest.raises(ConflictError):
+        await admin.apply((SetGrant(subject, "tag.**"),), revision=preview.revision)

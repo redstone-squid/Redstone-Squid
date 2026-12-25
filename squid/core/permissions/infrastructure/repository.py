@@ -14,8 +14,11 @@ from squid.core.actors import UserActor
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application.ports import AuditEntry, PermissionSubject, SubjectRecords
 from squid.core.permissions.domain.models import (
+    ALL_AUDIT,
     ALL_GUILDS,
     ALL_SUBJECTS,
+    AuditFilters,
+    AuditSubjectKind,
     GuildListFilters,
     PatternMode,
     PermissionSubjectFilters,
@@ -534,18 +537,31 @@ class PostgresPermissionAdminRepository:
         return removed
 
     async def list_audit(
-        self, *, filters: GuildListFilters = ALL_GUILDS, selector: PageSelector = FIRST_PAGE, page_size: int = 20
+        self, *, filters: AuditFilters = ALL_AUDIT, selector: PageSelector = FIRST_PAGE, page_size: int = 20
     ) -> Page[PermissionAuditEntry]:
         session = self._active_session()
         order = KeysetOrder("newest", PermissionAuditEntry.at, PermissionAuditEntry.id, descending=True)
-        total = await session.scalar(_audit_in(select(func.count()).select_from(PermissionAuditEntry), filters))
+        total = await session.scalar(_audit_matching(select(func.count()).select_from(PermissionAuditEntry), filters))
         return await order.page(
-            session, _audit_in(select(PermissionAuditEntry), filters), selector, page_size=page_size, total=total or 0
+            session,
+            _audit_matching(select(PermissionAuditEntry), filters),
+            selector,
+            page_size=page_size,
+            total=total or 0,
         )
 
 
-def _audit_in[S: Select[Any]](statement: S, filters: GuildListFilters) -> S:
-    """Keep entries about any selected guild."""
+def _audit_matching[S: Select[Any]](statement: S, filters: AuditFilters) -> S:
+    for kind, identity in (
+        (AuditSubjectKind.ACCOUNT, filters.account_id),
+        (AuditSubjectKind.DISCORD_ROLE, filters.discord_role_id),
+    ):
+        if identity is not None:
+            statement = statement.where(
+                PermissionAuditEntry.subject_kind == kind.value, PermissionAuditEntry.subject_id == identity
+            )
+    if filters.role_id is not None:
+        statement = statement.where(PermissionAuditEntry.role_id == filters.role_id)
     if filters.guild_ids:
         statement = statement.where(
             or_(

@@ -22,8 +22,10 @@ from squid.core.permissions.application.administration import (
 from squid.core.permissions.application.ports import AuditEntry, PermissionSubject, SubjectRecords
 from squid.core.permissions.domain import BUILTIN_ROLES_BY_KEY, Effect
 from squid.core.permissions.domain.models import (
+    ALL_AUDIT,
     ALL_GUILDS,
     AccountGrantSubject,
+    AuditFilters,
     GuildListFilters,
     PatternMode,
 )
@@ -229,7 +231,7 @@ class FakeStore:
         return True
 
     async def list_audit(
-        self, *, filters: GuildListFilters = ALL_GUILDS, selector: PageSelector = FIRST_PAGE, page_size: int = 20
+        self, *, filters: AuditFilters = ALL_AUDIT, selector: PageSelector = FIRST_PAGE, page_size: int = 20
     ) -> Page[PermissionAuditEntry]:
         return offset_page((), offset=selector.offset, page_size=page_size)
 

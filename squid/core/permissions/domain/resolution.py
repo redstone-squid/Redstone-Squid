@@ -137,6 +137,10 @@ class Rule:
     excluded: frozenset[str] = field(default_factory=frozenset)
     source: str = ""
     via: str | None = None
+    role_id: int | None = None
+    """The permission role that contributed the rule, if any."""
+    discord_role_id: int | None = None
+    """The Discord role the subject holds the rule through, if any."""
 
     def matches(self, node: PermissionNode) -> bool:
         """Match the pattern and exclusions; guild scope and expiry are checked by resolve."""
@@ -328,6 +332,8 @@ def rules_from_role(
     expires_at: Instant | None = None,
     source: str = "",
     via: str | None = None,
+    role_id: int | None = None,
+    discord_role_id: int | None = None,
 ) -> tuple[Rule, ...]:
     """Turn a role expansion into the allow rules it contributes."""
     return tuple(
@@ -341,6 +347,8 @@ def rules_from_role(
             excluded=expansion.excluded,
             source=source,
             via=via,
+            role_id=role_id,
+            discord_role_id=discord_role_id,
         )
         for pattern in sorted(expansion.includes, key=lambda pattern: pattern.raw)
     )

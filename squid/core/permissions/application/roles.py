@@ -53,6 +53,8 @@ class PermissionRuleSnapshot:
                     expires_at=assignment.expires_at,
                     source=f"role:{slugs.get(key, key)}",
                     via=None if by_account else f"discord-role:{assignment.subject_role_id}",
+                    role_id=assignment.role_id,
+                    discord_role_id=assignment.subject_role_id,
                 )
             )
         return rules
@@ -80,6 +82,7 @@ class PermissionRuleSnapshot:
                 origin=Origin.GUILD_ADMIN_BRIDGE,
                 scope_guild_id=subject.guild_id,
                 source="discord:manage-server",
+                role_id=int(key),
             )
         )
 
@@ -94,6 +97,7 @@ class PermissionRuleSnapshot:
             scope_guild_id=record.scope_guild_id,
             expires_at=record.expires_at,
             source=f"account:{record.subject_account_id}" if by_account else f"discord-role:{record.subject_role_id}",
+            discord_role_id=record.subject_role_id,
         )
 
     @staticmethod

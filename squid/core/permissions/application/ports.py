@@ -9,9 +9,11 @@ from squid.core.actors import Actor, UserActor
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.domain import PermissionCheck
 from squid.core.permissions.domain.models import (
+    ALL_AUDIT,
     ALL_GUILDS,
     ALL_SUBJECTS,
     AuditAction,
+    AuditFilters,
     AuditSubjectKind,
     GuildListFilters,
     PermissionSubjectFilters,
@@ -199,9 +201,9 @@ class PermissionAdminRepository(Protocol):
     ) -> bool: ...
 
     async def list_audit(
-        self, *, filters: GuildListFilters = ALL_GUILDS, selector: PageSelector = FIRST_PAGE, page_size: int = 20
+        self, *, filters: AuditFilters = ALL_AUDIT, selector: PageSelector = FIRST_PAGE, page_size: int = 20
     ) -> Page[PermissionAuditEntry]:
-        """Entries newest first, optionally only those about one guild."""
+        """Entries newest first."""
         ...
 
 
