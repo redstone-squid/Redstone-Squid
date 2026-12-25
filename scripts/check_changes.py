@@ -61,6 +61,12 @@ def checks(paths: set[str], base: str) -> Iterator[list[str]]:
         yield ["bun", "run", "--cwd", "web", "vitest", "run", "--changed", base, "--passWithNoTests"]
     if any(p.startswith("cli/") for p in paths):
         yield ["cargo", "test", "--manifest-path", "cli/Cargo.toml", "--locked", "--workspace"]
+    if any(p.startswith("native/schematic-video/") for p in paths):
+        manifest = ["--manifest-path", "native/schematic-video/Cargo.toml"]
+        cargo = ["cargo", "+1.100.0"]
+        yield [*cargo, "fmt", *manifest, "--check"]
+        yield [*cargo, "test", "--locked", *manifest]
+        yield [*cargo, "build", "--locked", *manifest]
     if any(p.startswith("minecraft/") for p in paths):
         yield ["minecraft/gradlew.bat" if os.name == "nt" else "minecraft/gradlew", "-p", "minecraft", "build"]
 
