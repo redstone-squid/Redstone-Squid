@@ -33,7 +33,7 @@ from squid.core.schematics.application.video import VideoRenderRequest
 from squid.core.schematics.domain.models import SchematicFormat
 from squid.core.schematics.errors import SchematicRenderRefusedError
 from squid.core.suggestions.domain import Suggestion
-from squid_i18n import md_tr
+from squid_i18n import Text, md_tr
 from squid_ui.ext.discord import ActionEvent, PressEvent, ResponseSpec, Screen, ScreenResultEvent
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -390,7 +390,8 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
     async def _convert_output(self, event: ui.PressEvent | ui.SubmitEvent, request: ConvertRequest) -> None:
         source = cast(AppRequest, event.context)
         source.client.command_limits.check(source.user.id, cost=4)
-        if await self._primary(event, BUILD_SCHEMATIC_DOWNLOAD_PRIVATE) is None:
+        stored = await self._primary(event, BUILD_SCHEMATIC_DOWNLOAD_PRIVATE)
+        if stored is None:
             return
         data, losses = await self._client.current_application().schematics.convert(self._build_id, request)
         file_format = request.target_format
@@ -399,6 +400,12 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
         self._schematic_result = md_tr(
             t"bot-submission-build-browse-conversion-report = Conversion report: {loss_summary}"
         )
+        if SchematicFormat.MCSTRUCTURE in {file_format, stored.analysis.metrics.source_format}:
+            warning = tr(
+                t"schematic-convert-bedrock = Converting to or from Bedrock can put some blocks in the wrong state. "
+                t"Check the levers, repeaters, pistons and chests."
+            )
+            self._schematic_result = Text.join("\n", (self._schematic_result, warning))
 
 
 class _ConvertForm(ui.forms.Form):

@@ -2787,6 +2787,8 @@ draft-editor-add-files = Add files
 
 draft-editor-add-hint = Use { $add } for { $names }.
 
+draft-editor-bedrock-file = Bedrock files may show some blocks in the wrong state. Upload a .litematic or .schem if you have one.
+
 draft-editor-build-size = Build dimensions
 
 draft-editor-category = Change build kind
@@ -5053,6 +5055,8 @@ schematic-build-measured-size =
 schematic-caption-size = { $size } blocks
 
 schematic-conversion-maintenance = Conversion maintenance
+
+schematic-convert-bedrock = Converting to or from Bedrock can put some blocks in the wrong state. Check the levers, repeaters, pistons and chests.
 
 schematic-convert-format-help = litematic for Litematica; schem for WorldEdit; mcstructure for Bedrock.
 
