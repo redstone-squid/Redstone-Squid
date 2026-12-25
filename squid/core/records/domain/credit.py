@@ -17,14 +17,12 @@ class BuildCredit:
         owners = self._owners
         holders = tuple(sorted({owners[id] for id in results.holder_ids}))
         gaps = dict.fromkeys(CandidateGap(owners[gap.build_id], gap.field) for gap in results.gaps)
-        ids = {*results.holder_ids, *results.tied_ids, *(gap.build_id for gap in results.gaps)}
-        if len({owners[id] for id in ids}) == len(ids):
-            return RecordResolution(holders, tuple(sorted(owners[id] for id in results.tied_ids)), tuple(gaps))
-        # A gap between alternatives of the sole holder cannot change the winning build.
+        # Missing values shared with another build can still change the winner.
+        # Ignore only gaps between configurations of the sole holder.
         if len(holders) == 1:
-            gaps = {gap: None for gap in gaps if gap.build_id != holders[0]}
-        excluded = {*holders, *(gap.build_id for gap in gaps)}
-        tied = tuple(sorted({owners[id] for id in results.tied_ids} - excluded))
+            other_fields = {gap.field for gap in gaps if gap.build_id != holders[0]}
+            gaps = {gap: None for gap in gaps if gap.field in other_fields}
+        tied = tuple(sorted({owners[id] for id in results.tied_ids}.difference(holders)))
         return RecordResolution(holders, tied, tuple(gaps))
 
     def frontier(self, results: FrontierResolution) -> FrontierResolution:
