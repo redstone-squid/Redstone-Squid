@@ -1,6 +1,6 @@
 """Declarative Screen policy presented only through owner-scoped facades."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any, cast, override
 
@@ -30,7 +30,7 @@ def _context(client: FakeClient) -> Any:
 
 
 @asynccontextmanager
-async def _ui() -> AsyncIterator[tuple[Scope[ScopeOwner], FakeClient]]:
+async def _ui() -> AsyncGenerator[tuple[Scope[ScopeOwner], FakeClient]]:
     client = FakeClient()
     runtime = sd.install(cast(discord.Client, client))
     async with runtime.running():

@@ -9,7 +9,7 @@ worker, so storage latency does not hold up the reactive action.
 import asyncio
 import logging
 from collections import OrderedDict
-from collections.abc import AsyncIterator, Callable, Hashable, Mapping
+from collections.abc import AsyncGenerator, Callable, Hashable, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from functools import partial
 from types import MappingProxyType
@@ -91,7 +91,7 @@ class PersistentStatePool[ScopeT: Hashable, SharedT: Reactive]:
             self._running = False
 
     @asynccontextmanager
-    async def _lock_scope(self, scope: ScopeT) -> AsyncIterator[None]:
+    async def _lock_scope(self, scope: ScopeT) -> AsyncGenerator[None]:
         # Only admission needs the global lock. The holder and its waiters keep
         # the scope lock alive until the last operation on that scope finishes.
         async with self._clear_lock:
