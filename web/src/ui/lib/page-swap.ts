@@ -33,13 +33,18 @@ export async function swapPage(url: URL, group?: symbol | "popstate"): Promise<v
   for (const region of regions) region.setAttribute("aria-busy", "true");
   try {
     const response = await fetch(url, { signal: request.signal });
+    if (!response.ok)
+      throw new Error(`Page request failed with status ${String(response.status)}.`);
     const next = new DOMParser().parseFromString(await response.text(), "text/html");
     if (request.signal.aborted) return;
     const swaps = marked.map((region) => ({
       region,
       replacement: next.querySelector(`[data-swap="${region.dataset.swap ?? ""}"]`),
     }));
-    if (swaps.some(({ replacement }) => replacement === null)) {
+    if (
+      (marked.length === 0 && (regions.length === 0 || !next.querySelector("#main-content"))) ||
+      swaps.some(({ replacement }) => replacement === null)
+    ) {
       throw new Error("The page has different regions.");
     }
     // A redirect, such as one dropping blank fields, lands on the page's canonical address.
