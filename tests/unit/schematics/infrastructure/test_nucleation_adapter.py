@@ -73,6 +73,7 @@ def test_required_metadata_failures_are_not_hidden(mocker: MockerFixture) -> Non
     schematic.entity_count.return_value = 0
     schematic.palette_json.return_value = '["minecraft:air","minecraft:stone"]'
     schematic.region_names_json.return_value = '["Main"]'
+    schematic.count_blocks_json.return_value = '{"minecraft:stone":1}'
     schematic.source_data_version.return_value = -1
     schematic.name.return_value = "demo"
     schematic.author.side_effect = RuntimeError("unexpected metadata failure")

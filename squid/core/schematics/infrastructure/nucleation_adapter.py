@@ -620,6 +620,10 @@ def _metrics(
             developer_action="Pass the format established by bounded content sniffing into analyze().",
         )
     tight = _dimensions(schematic.tight_dimensions())
+    block_counts = _engine_json(schematic.count_blocks_json(), _BLOCK_COUNTS_WIRE, "block counts")
+    if any("\0" in state for state in block_counts):
+        # No Minecraft block is named this way, and PostgreSQL could not store the analysis.
+        raise InvalidSchematicError(context={"reason": "NUL character in a block name"})
     return SchematicMetrics(
         source_format=resolved_format,
         byte_size=len(data),
@@ -633,12 +637,15 @@ def _metrics(
         bounding_volume=tight.volume,
         entity_count=schematic.entity_count(),
         palette_size=len(_json_array(schematic.palette_json(), "palette")),
-        region_names=tuple(_engine_json(schematic.region_names_json(), _REGION_NAMES_WIRE, "region names")),
+        region_names=tuple(
+            name.replace("\0", "")
+            for name in _engine_json(schematic.region_names_json(), _REGION_NAMES_WIRE, "region names")
+        ),
         source_data_version=_optional_data_version(schematic),
         declared_name=_non_empty(schematic.name()),
         declared_author=_non_empty(schematic.author()),
         signs=_signs(schematic),
-        block_counts=_engine_json(schematic.count_blocks_json(), _BLOCK_COUNTS_WIRE, "block counts"),
+        block_counts=block_counts,
     )
 
 
@@ -806,7 +813,8 @@ def _vector(value: object) -> Vector3 | None:
 
 
 def _non_empty(value: object) -> str | None:
-    text = str(value) if value is not None else ""
+    """Return usable text without the NUL characters PostgreSQL cannot store."""
+    text = str(value).replace("\0", "") if value is not None else ""
     return text or None
 
 
