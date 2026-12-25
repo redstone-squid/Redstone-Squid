@@ -6667,6 +6667,13 @@ export type VotePollSummary = {
 };
 
 /**
+ * VoteRejection
+ *
+ * Why a ballot or closure request was refused.
+ */
+export type VoteRejection = 'not_found' | 'closed' | 'not_eligible' | 'banned' | 'own_review' | 'invalid_option' | 'wrong_guild' | 'not_authorized';
+
+/**
  * VoteSessionDetail
  */
 export type VoteSessionDetail = {
@@ -6725,6 +6732,7 @@ export type VoteTallies = {
 export type VoteViewer = {
     eligible: boolean;
     weight: number | null;
+    refusal?: VoteRejection | null;
 };
 
 /**

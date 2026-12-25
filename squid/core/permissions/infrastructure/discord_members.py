@@ -1,13 +1,14 @@
-"""Read guild roles over Discord's REST API, which needs neither a gateway nor member events.
+"""Read guild roles and bans over Discord's REST API, which needs neither a gateway nor member events.
 
 Build votes and permission explanations use it for an account's roles, and worker recounts
 for the roles a reacting user voted with.
 """
 
 import enum
+import logging
 from collections.abc import Awaitable, Callable
 from time import monotonic
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 import aiohttp
 import discord
@@ -18,29 +19,34 @@ from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import UserActor
 from squid.core.permissions.errors import DiscordMemberServiceUnavailableError
 from squid.core.unit_of_work import UnitOfWorkFactory
-from squid.core.voting.domain import GuildMember
-from squid.discord_rest import UNKNOWN_MEMBER_ERROR_CODE, DiscordRestClosedError
+from squid.core.voting.domain import GuildMember, Voter, VoteRejection
+from squid.discord_rest import UNKNOWN_BAN_ERROR_CODE, UNKNOWN_MEMBER_ERROR_CODE, DiscordRestClosedError
+
+logger = logging.getLogger(__name__)
 
 
 class DiscordIdLookup(Protocol):
     """The account-to-snowflake read this adapter needs to reach Discord at all."""
 
-    async def discord_id_for(self, account_id: int) -> int | None: ...
+    async def discord_ids_for(self, account_id: int) -> tuple[int, ...]: ...
 
 
 class AccountDiscordIds:
-    """Find an account's Discord user ID."""
+    """Find an account's Discord user IDs, oldest link first."""
 
     def __init__(self, uow_factory: UnitOfWorkFactory[AccountUnitOfWork]) -> None:
         self._uow_factory = uow_factory
 
-    async def discord_id_for(self, account_id: int) -> int | None:
+    async def discord_ids_for(self, account_id: int) -> tuple[int, ...]:
         async with self._uow_factory() as uow:
             account = await uow.accounts.get(account_id)
         if account is None:
-            return None
-        identity = next(iter(account.identities_for(IdentityProvider.DISCORD)), None)
-        return None if identity is None else identity.discord_id
+            return ()
+        return tuple(
+            identity.discord_id
+            for identity in account.identities_for(IdentityProvider.DISCORD)
+            if identity.discord_id is not None
+        )
 
 
 class _NotAMember(enum.Enum):
@@ -79,6 +85,9 @@ class DiscordRestGuildMembers:
         self._cache: dict[tuple[int, int], tuple[float, _Membership]] = {}
         self._managers: dict[int, tuple[float, int, frozenset[int]]] = {}
         """Each guild's owner and the roles that grant Manage Server, with when they expire."""
+        self._bans: dict[tuple[int, int], tuple[float, bool]] = {}
+        self._unreadable_bans: dict[int, float] = {}
+        """Guilds that refuse to show the bot their bans, with when to ask again."""
 
     async def actor(self, account_id: int, guild_id: int) -> UserActor | None:
         """Return cached or fetched membership facts for an interactive request.
@@ -87,8 +96,9 @@ class DiscordRestGuildMembers:
         lookup failures raise `DiscordMemberServiceUnavailableError`. The actor never
         carries Manage Server, so the shortcut it grants is not applied here.
         """
-        member = await self.account_member(guild_id, account_id)
-        if member is None:
+        discord_ids = await self._account_discord_ids(account_id)
+        member = await self._membership(discord_ids[0], guild_id) if discord_ids else None
+        if not isinstance(member, GuildMember):
             return None
         return UserActor(
             account_id=account_id,
@@ -97,17 +107,30 @@ class DiscordRestGuildMembers:
             discord_role_ids=member.role_ids,
         )
 
-    async def account_member(self, guild_id: int, account_id: int, *, fresh: bool = False) -> GuildMember | None:
-        """Return the member an account's Discord identity is in a guild, asking Discord again if `fresh`.
+    async def voter_member(
+        self, guild_id: int, voter: Voter, *, fresh: bool = False
+    ) -> GuildMember | Literal[VoteRejection.BANNED] | None:
+        """Return a voter's member in a guild, or whether the guild bans them, asking Discord again if `fresh`.
 
-        Missing identities, absent members, and guilds the bot is not in return None. Other
-        lookup failures raise `DiscordMemberServiceUnavailableError`.
+        An account's first Discord identity supplies the member. Bans are looked up only when
+        that finds none, for every identity, so a second linked user does not get around one.
+        Missing identities, and guilds whose members or bans the bot may not read, return None.
+        Other lookup failures raise `DiscordMemberServiceUnavailableError`.
         """
-        discord_id = await self._discord_id(account_id)
-        if discord_id is None:
+        if voter.discord_user_id is not None:
+            discord_ids: tuple[int, ...] = (voter.discord_user_id,)
+        else:
+            assert voter.account_id is not None
+            discord_ids = await self._account_discord_ids(voter.account_id)
+        if not discord_ids:
             return None
-        membership = await self._membership(discord_id, guild_id, fresh=fresh)
-        return membership if isinstance(membership, GuildMember) else None
+        membership = await self._membership(discord_ids[0], guild_id, fresh=fresh)
+        if isinstance(membership, GuildMember):
+            return membership
+        for discord_id in discord_ids:
+            if await self._is_banned(discord_id, guild_id, fresh=fresh):
+                return VoteRejection.BANNED
+        return None
 
     async def member(self, guild_id: int, discord_user_id: int) -> GuildMember | None:
         """Return a Discord user's roles in a guild, or None when they are not a member.
@@ -120,10 +143,40 @@ class DiscordRestGuildMembers:
             raise DiscordMemberServiceUnavailableError(msg, context={"guild_id": guild_id})
         return membership if isinstance(membership, GuildMember) else None
 
-    async def _discord_id(self, account_id: int) -> int | None:
-        if self._discord_ids is None:
-            return None
-        return await self._discord_ids.discord_id_for(account_id)
+    async def _account_discord_ids(self, account_id: int) -> tuple[int, ...]:
+        return () if self._discord_ids is None else await self._discord_ids.discord_ids_for(account_id)
+
+    async def _is_banned(self, discord_id: int, guild_id: int, *, fresh: bool) -> bool:
+        """Return whether a guild bans a user, or False while the bot may not read its bans.
+
+        Refusing every non-member would be worse than missing a ban, so a refused lookup is
+        logged once, not for each vote, and the guild is not asked again until the cache
+        time has passed. That way a newly granted permission takes effect without a restart.
+        """
+        now = self._clock()
+        if self._unreadable_bans.get(guild_id, now) > now:
+            return False
+        cached = self._bans.get((guild_id, discord_id))
+        if not fresh and cached is not None and cached[0] > now:
+            return cached[1]
+        try:
+            await self._request(self._client.http.get_ban(discord_id, guild_id), guild_id)
+            banned = True
+        except (NotFound, Forbidden) as error:
+            if error.code != UNKNOWN_BAN_ERROR_CODE:
+                if guild_id not in self._unreadable_bans:
+                    logger.exception(
+                        "Cannot check bans in Discord server %s, so people banned there can still vote. "
+                        "Give the bot the Ban Members permission in that server.",
+                        guild_id,
+                        extra={"squid.discord.guild_id": guild_id},
+                    )
+                self._unreadable_bans[guild_id] = now + self._cache_ttl_seconds
+                return False
+            banned = False
+        self._unreadable_bans.pop(guild_id, None)
+        self._bans[guild_id, discord_id] = (now + self._cache_ttl_seconds, banned)
+        return banned
 
     async def _membership(self, discord_id: int, guild_id: int, *, fresh: bool = False) -> _Membership:
         """Return the cached lookup for this guild member, or fetch and cache a fresh one."""

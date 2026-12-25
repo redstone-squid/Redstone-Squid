@@ -23,6 +23,9 @@ REJECTION_MESSAGES = {
     VoteRejection.NOT_FOUND: tr(t"vote-message-not-open = That message is not an open vote."),
     VoteRejection.CLOSED: tr(t"bot-voting-actors-that-vote-is-already-closed = That vote is already closed."),
     VoteRejection.NOT_ELIGIBLE: tr(t"vote-not-eligible = You cannot vote on this."),
+    VoteRejection.BANNED: tr(
+        t"vote-banned = You cannot vote on this because you are banned from the server that runs this vote."
+    ),
     VoteRejection.OWN_REVIEW: tr(t"vote-own-review = You cannot vote on your own build or edit."),
     VoteRejection.INVALID_OPTION: tr(t"vote-option-unavailable = That option is not available on this vote."),
     VoteRejection.WRONG_GUILD: tr(t"vote-server-mismatch = That vote belongs to a different server."),

@@ -88863,6 +88863,21 @@
         ],
         "title": "VotePollSummary"
       },
+      "VoteRejection": {
+        "type": "string",
+        "enum": [
+          "not_found",
+          "closed",
+          "not_eligible",
+          "banned",
+          "own_review",
+          "invalid_option",
+          "wrong_guild",
+          "not_authorized"
+        ],
+        "title": "VoteRejection",
+        "description": "Why a ballot or closure request was refused."
+      },
       "VoteSessionDetail": {
         "properties": {
           "id": {
@@ -89092,6 +89107,16 @@
             "oneOf": [
               {
                 "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refusal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VoteRejection"
               },
               {
                 "type": "null"

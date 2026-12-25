@@ -23,7 +23,7 @@ class DesiredPost:
 
 @dataclass(frozen=True, slots=True)
 class KeptPost:
-    """A live post to leave as it is, because its content can no longer be rendered."""
+    """A live post to leave as it is, because its content cannot be rendered now."""
 
     channel_id: int
 

@@ -1,4 +1,4 @@
-"""Voting commands, and the listener that voids a banned member's ballots."""
+"""Voting commands, and the listener that voids a banned person's ballots."""
 
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
@@ -30,6 +30,7 @@ from squid.bot.voting.publisher import DiscordPollPublisher
 from squid.bot.voting.reactions import VoteReactionHandler
 from squid.bot.voting.sessions import start_delete_log_vote
 from squid.bot.voting.spec import VotingExports, extension
+from squid.core.accounts.domain import IdentityProvider
 from squid.core.i18n import tr
 from squid.core.permissions.domain.catalogue import (
     VOTE_NETWORK_CLOSE_ANY,
@@ -79,8 +80,11 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 
     @Cog.listener()
     async def on_member_ban(self, guild: discord.Guild, user: discord.User | discord.Member) -> None:
-        """Void the banned member's ballots in the sessions this guild weighs."""
-        account_id = await self.bot.account_ids.resolve(lambda: self.bot.current_application().accounts, user.id)
+        """Void the banned person's ballots in the sessions this guild weighs, even if they were not a member."""
+        # A cached answer could miss an account linked, and voted with, moments before the ban.
+        account_id = await self.bot.current_application().accounts.account_id_for_identity(
+            IdentityProvider.DISCORD, str(user.id)
+        )
         voters = [Voter.discord(user.id)] if account_id is None else [Voter.account(account_id), Voter.discord(user.id)]
         for voter in voters:
             for session in await self.bot.current_application().votes.void_ballots(voter, guild.id):

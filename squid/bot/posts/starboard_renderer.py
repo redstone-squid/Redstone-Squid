@@ -47,11 +47,11 @@ class StarboardEntryRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         ):
             return ()
 
-        # Without its source a mirror cannot be rendered again, only left alone.
+        # A source that is deleted or that the bot may no longer read cannot be rendered again. Its
+        # mirrors are left alone and no new one is posted.
         kept = [KeptPost(channel_id) for channel_id in live_channels]
         if not state.origin.present:
             return kept
-        message_destination = await self._channel(state.config.channel_id)
         lookup = await self.bot.lookup_message(state.origin.channel_id, state.origin.id)
         if lookup.gone:
             # Deleted while the bot was offline. Recording it queues the other boards' entries
@@ -59,7 +59,10 @@ class StarboardEntryRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             await application.starboards.mark_origin_deleted(state.origin.id)
             return () if state.config.link_deletes else kept
         origin = lookup.message
-        if message_destination is None or origin is None or _unsafe_nsfw(origin.channel, message_destination):
+        if origin is None:
+            return kept
+        message_destination = await self._channel(state.config.channel_id)
+        if message_destination is None or _unsafe_nsfw(origin.channel, message_destination):
             return ()
 
         mentions = (

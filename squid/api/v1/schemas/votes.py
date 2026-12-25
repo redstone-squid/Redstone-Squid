@@ -14,6 +14,7 @@ from squid.core.voting.domain import (
     PollScope,
     VoteKind,
     VoteOption,
+    VoteRejection,
     VoteSelection,
     VoteSessionResult,
     VoteSessionSnapshot,
@@ -92,6 +93,8 @@ class VoteViewer(BaseModel):
     eligible: bool
     weight: float | None
     """Weight before the chosen option's multiplier; null when not eligible."""
+    refusal: VoteRejection | None = None
+    """Why the caller may not vote; null when eligible."""
 
 
 class VoteVoter(BaseModel):

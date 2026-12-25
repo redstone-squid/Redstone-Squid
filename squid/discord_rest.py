@@ -14,6 +14,7 @@ from discord.http import HTTPClient, Route
 from discord.utils import MISSING
 
 UNKNOWN_MEMBER_ERROR_CODE = 10007
+UNKNOWN_BAN_ERROR_CODE = 10026
 DEFAULT_DISCORD_API_URL = Route.BASE
 MAX_RATE_LIMIT_WAIT_SECONDS = 60.0
 """Maximum rate-limit delay accepted by the HTTP client before it raises `RateLimited`."""

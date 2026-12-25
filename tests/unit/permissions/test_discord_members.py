@@ -19,7 +19,7 @@ from squid.core.permissions.errors import DiscordMemberServiceUnavailableError
 from squid.core.permissions.infrastructure.discord_members import (
     DiscordRestGuildMembers,
 )
-from squid.core.voting.domain import GuildMember
+from squid.core.voting.domain import GuildMember, Voter, VoteRejection
 from squid.discord_rest import RestOnlyClient, rest_client
 
 
@@ -41,11 +41,20 @@ class StubHTTPClient:
     def __init__(self, *results: Any) -> None:
         self._results = list(results)
         self.calls: list[tuple[int, int]] = []
+        self.bans: dict[int, Any] = {}
+        self.ban_calls: list[int] = []
         self.closes = 0
 
     async def get_member(self, guild_id: int, member_id: int) -> Any:
         self.calls.append((guild_id, member_id))
         result = self._results.pop(0) if len(self._results) > 1 else self._results[0]
+        if isinstance(result, BaseException):
+            raise result
+        return result
+
+    async def get_ban(self, user_id: int, guild_id: int) -> Any:
+        self.ban_calls.append(user_id)
+        result = self.bans.get(user_id, discord_error(NotFound, 404, code=10026))
         if isinstance(result, BaseException):
             raise result
         return result
@@ -67,8 +76,8 @@ class FakeDiscordIds:
     def __init__(self, *, known: bool = True) -> None:
         self._known = known
 
-    async def discord_id_for(self, account_id: int) -> int | None:
-        return account_id * 7 if self._known else None
+    async def discord_ids_for(self, account_id: int) -> tuple[int, ...]:
+        return (account_id * 7,) if self._known else ()
 
 
 def resolver_for(http: StubHTTPClient, **kwargs: Any) -> DiscordRestGuildMembers:
@@ -182,10 +191,42 @@ async def test_a_member_manages_the_guild_through_a_role_or_by_owning_it(
     assert member == GuildMember(user_id, frozenset({int(role)}), manages)
 
 
+async def test_only_people_who_are_not_members_are_checked_for_bans_on_every_identity() -> None:
+    http = StubHTTPClient({"roles": ["11"]}, discord_error(NotFound, 404, code=10007))
+    http.bans = {8: {"user": {"id": "8"}}}
+    identities = FakeDiscordIds()
+    identities.discord_ids_for = AsyncMock(return_value=(7, 8))
+    resolver = resolver_for(http, discord_ids=identities)
+
+    assert await resolver.voter_member(10, Voter.account(1), fresh=True) == GuildMember(7, frozenset({11}))
+    assert http.ban_calls == []
+    assert await resolver.voter_member(10, Voter.account(1), fresh=True) is VoteRejection.BANNED
+    assert http.ban_calls == [7, 8]
+    assert await resolver.voter_member(10, Voter.discord(7), fresh=True) is None
+
+
+async def test_unreadable_bans_let_people_vote_and_are_reported_once(caplog: pytest.LogCaptureFixture) -> None:
+    now = [0.0]
+    http = StubHTTPClient(discord_error(NotFound, 404, code=10007))
+    http.bans = {7: discord_error(Forbidden, 403, code=50013)}
+    resolver = resolver_for(http, clock=lambda: now[0])
+
+    for now[0] in (0.0, 1.0, 300.0):
+        assert await resolver.voter_member(10, Voter.discord(7), fresh=True) is None
+    assert len(http.ban_calls) == 2
+    assert [record.levelname for record in caplog.records] == ["ERROR"]
+
+    # An outage is not a missing permission, so the vote must fail and be retried.
+    now[0] = 600.0
+    http.bans = {7: discord_error(HTTPException, 503)}
+    with pytest.raises(DiscordMemberServiceUnavailableError):
+        await resolver.voter_member(10, Voter.discord(7), fresh=True)
+
+
 async def test_cached_membership_does_not_cache_the_account() -> None:
     http = StubHTTPClient({"roles": ["11"]})
     identities = FakeDiscordIds()
-    identities.discord_id_for = AsyncMock(return_value=7)
+    identities.discord_ids_for = AsyncMock(return_value=(7,))
     resolver = resolver_for(http, discord_ids=identities)
     first = await resolver.actor(1, 10)
     second = await resolver.actor(2, 10)

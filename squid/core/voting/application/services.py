@@ -25,7 +25,7 @@ from squid.core.permissions.domain.catalogue import (
     VOTE_POLL_RECOUNT,
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
-from squid.core.voting.application.ports import AccountGuildMembers, VoteUnitOfWork
+from squid.core.voting.application.ports import VoterGuildMembers, VoteUnitOfWork
 from squid.core.voting.domain import (
     DEFAULT_GENERIC_EMOJIS,
     DEFAULT_VOTE_MENU,
@@ -79,9 +79,10 @@ class VoteService:
     A ballot is weighed once, when it is cast. Discord-only sessions use the roles
     the voter reacts with; build reviews use the voter's roles in the network's owner
     guild, which `members` looks up for votes cast elsewhere, so every frontend
-    weighs them alike. Role changes afterwards do not move a ballot, so a result
-    can be explained from the ballots alone. The repository stores a ballot and any threshold closure
-    together; this service commits the transaction.
+    weighs them alike and refuses people that guild has banned. Role changes
+    afterwards do not move a ballot, so a result can be explained from the ballots
+    alone. The repository stores a ballot and any threshold closure together; this
+    service commits the transaction.
 
     Results describe the resulting voting session. Publishing its Discord messages
     and acting on an approved build or deletion vote happen outside this service.
@@ -92,7 +93,7 @@ class VoteService:
         *,
         uow_factory: UnitOfWorkFactory[VoteUnitOfWork],
         build_owner_guild_id: int | None = None,
-        members: AccountGuildMembers | None = None,
+        members: VoterGuildMembers | None = None,
         actor: Actor,
     ):
         self._actor = actor
@@ -115,21 +116,24 @@ class VoteService:
 
     async def _home_member(
         self, actor: UserActor, snapshot: VoteSessionSnapshot, *, fresh: bool = False
-    ) -> GuildMember | None:
+    ) -> GuildMember | VoteRejection | None:
         """Return the actor as a member of the guild that weighs the session, if they are one.
 
         Someone acting in that guild brings their current roles along. For a build review
-        opened anywhere else, Discord is asked about their account. Call this before opening
-        a unit of work, so that no transaction waits for Discord.
+        opened anywhere else, Discord is asked about them, and a ban there is returned as a
+        rejection. Call this before opening a unit of work, so that no transaction waits for
+        Discord.
         """
         guild_id = self._owner_guild_id(snapshot)
         if guild_id is None:
             return None
         if actor.guild_id == guild_id and actor.discord_user_id is not None:
             return GuildMember(actor.discord_user_id, actor.discord_role_ids, actor.discord_guild_admin)
-        if snapshot.home_guild_id is not None or actor.account_id is None or self._members is None:
+        if snapshot.home_guild_id is not None or self._members is None:
             return None
-        return await self._members.account_member(guild_id, actor.account_id, fresh=fresh)
+        member = await self._members.voter_member(guild_id, Voter.of(actor), fresh=fresh)
+        # Without an account, roles count only when the voter reacts in that guild.
+        return None if actor.account_id is None and isinstance(member, GuildMember) else member
 
     async def _voter(
         self, uow: VoteUnitOfWork, actor: UserActor, snapshot: VoteSessionSnapshot, member: GuildMember | None
@@ -138,9 +142,8 @@ class VoteService:
 
         A Discord-only session takes the roles the voter reacts with in its guild, so it
         refuses votes from anywhere else. A build review takes the voter's roles in the
-        network's owner guild; without an account they can only be known when the voter
-        reacts there. A network poll belongs to no guild
-        and takes the actor as they are.
+        network's owner guild; without an account they count only when the voter
+        reacts there. A network poll belongs to no guild and takes the actor as they are.
 
         The kind's cast permission is checked on that member, so a deny in the owner
         guild also keeps someone out of build reviews they open on the web.
@@ -152,7 +155,7 @@ class VoteService:
                 return VoteRejection.WRONG_GUILD
             voter = UserActor(
                 account_id=actor.account_id,
-                discord_user_id=None if member is None else member.discord_user_id,
+                discord_user_id=actor.discord_user_id if member is None else member.discord_user_id,
                 guild_id=owner_guild_id,
                 discord_role_ids=frozenset() if member is None else member.role_ids,
                 discord_guild_admin=member is not None and member.manage_server,
@@ -197,6 +200,8 @@ class VoteService:
             return VoteRejection.CLOSED
         actor = self._actor.require_user()
         member = await self._home_member(actor, snapshot)
+        if isinstance(member, VoteRejection):
+            return member
         async with self._uow_factory() as uow:
             return await self._weigh(uow, actor, snapshot, member)
 
@@ -421,6 +426,8 @@ class VoteService:
             return CastVoteResult(session=snapshot, rejection=VoteRejection.INVALID_OPTION)
 
         member = await self._home_member(actor, snapshot, fresh=True)
+        if isinstance(member, VoteRejection):
+            return CastVoteResult(snapshot, member)
         async with self._uow_factory() as uow:
             weight = await self._weigh(uow, actor, snapshot, member)
             if isinstance(weight, VoteRejection):
@@ -461,6 +468,8 @@ class VoteService:
         if actor.guild_id is not None and actor.guild_id not in {message.guild_id for message in snapshot.messages}:
             return CastVoteResult(session=snapshot, rejection=VoteRejection.WRONG_GUILD)
         member = await self._home_member(actor, snapshot, fresh=True)
+        if isinstance(member, VoteRejection):
+            return CastVoteResult(snapshot, member)
         async with self._uow_factory() as uow:
             if isinstance(rejection := await self._voter(uow, actor, snapshot, member), VoteRejection):
                 return CastVoteResult(snapshot, rejection)
@@ -480,6 +489,7 @@ class VoteService:
     async def void_ballots(self, voter: Voter, guild_id: int) -> tuple[VoteSessionSnapshot, ...]:
         """Void a voter's ballots in the open sessions `guild_id` weighs, after it bans them.
 
+        The voter need not have been a member: ballots from the web and other guilds count too.
         Ballots keep their weight when roles change, so a ban is the one membership
         change that removes them. Removing a ballot can still close a threshold vote.
         Returns the sessions that changed.
