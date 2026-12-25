@@ -254,7 +254,7 @@ class BrowseSession[ItemT](Reactive):
         if current is None:
             # Until the first batch arrives, the request owns the starting position or item.
             pending = self._request or _Request(None, "refresh")
-            request = replace(pending, movement="refresh", sequence=next(navigation_sequence))
+            request = replace(pending, sequence=next(navigation_sequence))
         else:
             target = current.anchor if self.displayed.sequence <= current.sequence else None
             target = current.focus or target or self._anchor()
