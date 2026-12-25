@@ -490,3 +490,7 @@ const ISSUES = {
   retry_exhausted: () => m.draftIssueRetryExhausted(),
   permission_revoked: () => m.draftIssuePermissionRevoked(),
 } satisfies Record<SubmissionAttentionReason, (constraints: Constraints) => string>;
+
+/** The address of a draft's or build's file, which the API may give relative to `baseUrl`. */
+export const mediaSource = (url: string, baseUrl: string): string =>
+  baseUrl === "" ? url : new URL(url, baseUrl).href;

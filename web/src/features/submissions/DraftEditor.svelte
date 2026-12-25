@@ -16,29 +16,13 @@
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import { ApiError } from "@/api-client/api-error";
   import { BrowserApi, errorMessage } from "@/api-client/mutation";
-  import { unwrap } from "@/api-client/api-error";
-  import {
-    buildsReviewDoorExpansion,
-    buildsList,
-    buildsGet,
-    submissionDraftDelete,
-    submissionDraftDuplicate,
-    submissionDraftRebase,
-    submissionFinalizationStart,
-  } from "@/generated/sdk.gen";
   import type {
     CommunityTag,
-    DoorParameterization,
-    DraftSubmitRequest,
-    PublicBuildSummary,
-    SubmissionSchematicLicense,
-    SubmissionSchematicVisibility,
     DraftMediaListResponse,
     DraftSchematicResponse,
     FormManifestResponse,
     SchematicFieldSuggestion,
     StoredDraftResponse,
-    SubmissionAttentionIssueResponse,
   } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
@@ -51,12 +35,8 @@
   import Notice from "@/ui/feedback/Notice.svelte";
   import SaveStatus from "@/ui/feedback/SaveStatus.svelte";
   import type { SaveState } from "@/ui/feedback/save-state";
-  import type { ComboboxOption } from "@/ui/forms/field";
-  import CheckField from "@/ui/forms/CheckField.svelte";
   import FieldTable from "@/ui/forms/FieldTable.svelte";
-  import SelectField from "@/ui/forms/SelectField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
-  import { swapRegion } from "@/ui/lib/page-swap";
   import ConfirmDialog from "@/ui/patterns/ConfirmDialog.svelte";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
@@ -64,13 +44,14 @@
   import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import DraftAttachments from "./DraftAttachments.svelte";
-  import SchematicSharingField from "./SchematicSharingField.svelte";
   import DraftEditChanges from "./DraftEditChanges.svelte";
-  import { KEEP, editFileSelection, type SharingPlan } from "./schematic-sharing";
+  import EditSchematics from "./EditSchematics.svelte";
   import DraftCategory from "./DraftCategory.svelte";
   import DraftField from "./DraftField.svelte";
   import DraftPreview from "./DraftPreview.svelte";
+  import DraftRecords from "./DraftRecords.svelte";
   import TagsField from "./TagsField.svelte";
+  import { DraftActions } from "./draft-actions.svelte";
   import { formCards } from "./draft-layout";
   import {
     DraftForm,
@@ -88,10 +69,11 @@
   } from "./draft-form";
   import DraftChecklist from "./DraftChecklist.svelte";
   import { compatibilityConflicts, validateDraft } from "./draft-validation";
+  import { EditChanges } from "./edit-changes.svelte";
   import type { EditTarget } from "./edit-target";
   import type { Opening } from "./expansion";
+  import { publicLookups } from "./public-lookups";
   import { asksAbout } from "./scaling";
-  import { finalizedPath } from "./finalization";
   import { DraftSync, draftTransport, type DraftSnapshot, type SyncStatus } from "./draft-sync";
 
   /**
@@ -102,16 +84,11 @@
    * button; what still blocks submitting is listed after the form. An edit draft (`edit` set)
    * shows its file and answer changes instead of records.
    *
-   * `records` and `preview` are server-rendered `data-swap` regions. `DraftPreview` refreshes
-   * the preview; the records are fetched again from `recordsUrl` after each save and also carry
-   * the title generated from the saved answers.
+   * `records` and `preview` are server-rendered `data-swap` regions, which `DraftRecords` and
+   * `DraftPreview` refresh as answers are saved.
    *
    * An `unsaved` edit draft exists only in this page until the first change, upload or submit
    * saves it; the address then becomes the draft's.
-   *
-   * Submitting saves pending edits first and checks the server's count of missing answers,
-   * then starts finalization and follows its result: to the submission or the build, or back
-   * to this page, which then shows the finalization progress.
    */
   type Props = {
     baseUrl: string;
@@ -185,19 +162,22 @@
 
   /** Parse and bound errors that keep a typed value out of the draft. */
   const local = new SvelteMap<string, string>();
-  let attempted = $state(false);
-  let attemptIssues = $state<SubmissionAttentionIssueResponse[]>([]);
-  let failure = $state<string | null>(null);
-  let stale = $state(false);
-  let submitting = $state(false);
-  let duplicating = $state(false);
-  let duplicateFailure = $state<string | null>(null);
-  let summaryKey = $state(0);
+  let view = $state<"edit" | "preview">("edit");
+  let attachments = $state<DraftAttachments>();
+  const changes = untrack(() => edit && new EditChanges(edit, baseUrl));
+  const draftActions = new DraftActions({
+    api,
+    sync,
+    changes,
+    attachments: () => attachments,
+    blocked: (): boolean => blockers.length > 0,
+    // What stopped the submission is explained beside the form, which the preview can hide.
+    onStopped: () => (view = "edit"),
+  });
 
   const owner = draft.viewer.role !== "editor";
-  const readonly = $derived(!draft.viewer.can_edit || submitting);
+  const readonly = $derived(!draft.viewer.can_edit || draftActions.submitting);
   const values = $derived(snapshot.values);
-  let attachments = $state<DraftAttachments>();
   const additions = $derived(attachments?.selection());
   // Only a draft with a schematic is asked how to share it.
   const sharesSchematic = $derived(
@@ -212,14 +192,15 @@
   );
   // Companions render inside their owner's control.
   const shownFields = $derived(visibleFields.filter((field) => !form.companion(field)));
-  /** The detail fields that are open; the others show as their toggle button alone. */
+  /**
+   * The detail fields that are open; the others show as their toggle button alone. One with a
+   * problem stays open.
+   */
   const openDetails = new SvelteSet<string>();
   const links = $derived(files ? shownFields.filter((field) => field.id === "links") : []);
   const publishing = $derived(
     files ? shownFields.filter((field) => SCHEMATIC_RIGHTS.has(field.id)) : [],
   );
-  // A detail field most submitters skip opens and closes with a button; one with a problem
-  // stays open.
   const cards = $derived(
     formCards(
       form,
@@ -265,8 +246,8 @@
       fields: shownFields,
       snapshot,
       local,
-      attempted,
-      attemptIssues,
+      attempted: draftActions.attempted,
+      attemptIssues: draftActions.issues,
       unresolved,
       compatibilityIssues,
     }),
@@ -282,7 +263,6 @@
       return typeof size === "number" && Number.isInteger(size) && size > 0 ? size : null;
     }) as Opening,
   );
-  // Without cookies: the review is anonymous, and a cookie would make it need a CSRF token.
   const restrictions = form.field("restrictions");
   const tags = $derived(readStrings(values.restrictions));
   /** The restrictions the expandable or tileable choice sets, which the picker leaves out. */
@@ -292,6 +272,7 @@
   function editRestrictions(field: Field, next: string[]) {
     editField(field, next.length > 0 ? next : null, "now");
   }
+  const lookups = untrack(() => publicLookups(api, draft.source_build_id));
   const expansion = {
     get measured() {
       return measured;
@@ -307,71 +288,12 @@
           ...next,
         ]);
     },
-    review: async (doc: DoorParameterization, opening: Opening) =>
-      unwrap(
-        await buildsReviewDoorExpansion({
-          client: api.client,
-          credentials: "omit",
-          body: { expansion: doc, opening },
-        }),
-      ),
+    review: lookups.reviewExpansion,
   };
-  // The catalogue is public, so searching it needs no cookie, as with the expansion review.
-  const buildChoice = (build: PublicBuildSummary): ComboboxOption => ({
-    value: String(build.id),
-    label: m.draftBuildChoice({
-      name: build.given_name ?? build.catalogue_name.inline,
-      id: build.id,
-    }),
-  });
-  const builds = {
-    search: async (query: string, signal: AbortSignal) =>
-      unwrap(
-        await buildsList({
-          client: api.client,
-          credentials: "omit",
-          signal,
-          query: { q: query, page_size: 10 },
-        }),
-      ).items.flatMap((build) => (build.id === draft.source_build_id ? [] : [buildChoice(build)])),
-    describe: async (id: number) =>
-      buildChoice(
-        unwrap(
-          await buildsGet({ client: api.client, credentials: "omit", path: { build_id: id } }),
-        ),
-      ),
-  };
-  /** Copy the draft with its latest answers and open the copy. */
-  async function duplicate(): Promise<void> {
-    duplicating = true;
-    duplicateFailure = null;
-    try {
-      await sync.flush();
-      if (snapshot.status !== "saved") {
-        duplicateFailure = m.draftCategoryUnsaved();
-        duplicating = false;
-        return;
-      }
-      const { data } = await api.mutate(
-        (headers) =>
-          submissionDraftDuplicate({
-            client: api.client,
-            headers,
-            path: { draft_id: draftId },
-            body: { client_capabilities: WEB_CAPABILITIES },
-          }),
-        { idempotencyKey: crypto.randomUUID() },
-      );
-      location.assign(draftRoute({ id: data.id }).href());
-    } catch (caught) {
-      duplicateFailure = errorMessage(ApiError.from(caught));
-      duplicating = false;
-    }
-  }
 
   function editField(field: Field, value: FieldValue | null, when: "idle" | "now"): void {
     touched = true;
-    attemptIssues = attemptIssues.filter((issue) => issue.field_id !== field.id);
+    draftActions.clearIssues(field.id);
     if (
       value == null &&
       field.approximate_field != null &&
@@ -486,6 +408,8 @@
     measurements.clear();
   }
 
+  /** The saved revision, or null while answers are unsent. */
+  const savedRevision = $derived(snapshot.status === "saved" ? sync.revision : null);
   const saveStates = {
     saved: "saved",
     pending: "dirty",
@@ -517,19 +441,12 @@
       : m.draftSubmit(),
   );
 
-  let view = $state<"edit" | "preview">("edit");
   /** The editor's width; wide enough, the preview sits beside the form instead of behind a toggle. */
   let width = $state(0);
   const wide = $derived(width >= WIDE_EDITOR);
   /** Changes to the draft's files, which the preview shows but its revision doesn't count. */
   let fileChanges = $state(0);
 
-  let comment = $state("");
-  let removedMedia = $state<string[]>([]);
-  const plans = $state<Record<number, SharingPlan>>({});
-  let sharing = $state<SubmissionSchematicVisibility>("reviewer_only");
-  let license = $state<SubmissionSchematicLicense | null>(null);
-  let attested = $state(false);
   /** Uploads change what the preview shows and which answers are required. */
   function filesChanged(): void {
     fileChanges += 1;
@@ -537,194 +454,16 @@
     void sync.refresh().catch(() => undefined);
   }
   const newSchematics = $derived((additions?.schematics.length ?? 0) > 0);
-  const visibilityField = $derived(
-    edit?.sharing?.find((field) => field.id === "schematic_visibility"),
-  );
-  const licenseField = $derived(edit?.sharing?.find((field) => field.id === "schematic_license"));
-  const rightsField = $derived(edit?.sharing?.find((field) => field.id === "rights_attestation"));
-  const publishedMedia = $derived(
-    (edit?.media ?? []).flatMap((item, index) =>
-      item.upload_id == null
-        ? []
-        : [
-            {
-              id: item.upload_id,
-              preview: {
-                kind: item.kind === "video" ? ("video" as const) : ("image" as const),
-                src: baseUrl !== "" ? new URL(item.url, baseUrl).href : item.url,
-              },
-              thumb:
-                item.thumbnail_url != null || item.kind === "image"
-                  ? {
-                      src:
-                        baseUrl !== ""
-                          ? new URL(item.thumbnail_url ?? item.url, baseUrl).href
-                          : (item.thumbnail_url ?? item.url),
-                    }
-                  : undefined,
-              status: removedMedia.includes(item.upload_id)
-                ? ("removed" as const)
-                : ("ready" as const),
-              removable: owner,
-              name:
-                item.alt ??
-                (item.kind === "video"
-                  ? m.draftVideoName({ n: index + 1 })
-                  : m.draftImageName({ n: index + 1 })),
-            },
-          ],
-    ),
-  );
   const megabytes = (bytes: number) => Math.floor(bytes / (1024 * 1024));
   function togglePublished(id: string) {
-    removedMedia = removedMedia.includes(id)
-      ? removedMedia.filter((item) => item !== id)
-      : [...removedMedia, id];
+    changes?.toggleMedia(id);
     if (!saved)
       void sync.save().catch((error: unknown) => {
-        failure = errorMessage(ApiError.from(error));
+        draftActions.failure = errorMessage(ApiError.from(error));
       });
   }
-  const planned = $derived(
-    (edit?.schematics ?? []).flatMap((item) => {
-      const plan = plans[item.id] ?? KEEP;
-      return plan.action === "keep" ? [] : [{ item, plan }];
-    }),
-  );
-
-  async function submit(): Promise<void> {
-    if (submitting) return;
-    submitting = true;
-    let leaving = false;
-    try {
-      attempted = true;
-      failure = null;
-      await sync.flush();
-      // A change to files alone is sent with the submission, so the draft may not exist yet.
-      await sync.save();
-      if (snapshot.status !== "saved") {
-        failure = m.draftSubmitUnsaved();
-        return;
-      }
-      // Without a removed file the draft may need other answers.
-      if ((await attachments?.finishRemovals()) === true) await sync.refresh();
-      if (blockers.length > 0) {
-        summaryKey += 1;
-        return;
-      }
-      // The server waits for a new build's files to process, but only knows the ones it has.
-      if ((edit ? additions?.unsettled : additions?.unsent) === true) {
-        failure = m.draftFilesPending();
-        return;
-      }
-
-      const body: DraftSubmitRequest = { base_revision: sync.revision };
-      if (edit) {
-        const selection = editFileSelection({
-          removedMedia,
-          planned,
-          publish: newSchematics && sharing === "public_download",
-          license,
-          attested,
-          licenseLabel: licenseField?.label,
-          rightsLabel: rightsField?.label,
-        });
-        if (typeof selection === "string") {
-          failure = selection;
-          return;
-        }
-        body.files = selection;
-        body.comment = present(comment) ?? null;
-      }
-      const { data } = await api.mutate(
-        (headers) =>
-          submissionFinalizationStart({
-            body,
-            client: api.client,
-            headers,
-            path: { draft_id: draftId },
-          }),
-        { idempotencyKey: crypto.randomUUID() },
-      );
-      const path = finalizedPath(data);
-      if (path !== null) {
-        location.assign(path);
-        leaving = true;
-        return;
-      }
-      if ("status" in data && (data.status === "needs_attention" || data.status === "dead")) {
-        attemptIssues = data.issues;
-        summaryKey += 1;
-      } else {
-        // Still running: this page shows the progress.
-        location.reload();
-        leaving = true;
-        return;
-      }
-    } catch (caught) {
-      const error = ApiError.from(caught);
-      if (edit && error.conflict && error.problem?.resource !== "submission_draft") stale = true;
-      else failure = errorMessage(error);
-    } finally {
-      if (!leaving) {
-        submitting = false;
-        // What stopped the submission is explained beside the form, which the preview can hide.
-        view = "edit";
-      }
-    }
-  }
-
-  async function rebase(): Promise<void> {
-    try {
-      await api.mutate(
-        (headers) =>
-          submissionDraftRebase({
-            client: api.client,
-            headers,
-            path: { draft_id: draftId },
-            body: { base_revision: sync.revision },
-          }),
-        { idempotencyKey: crypto.randomUUID() },
-      );
-      location.reload();
-    } catch (caught) {
-      failure = errorMessage(ApiError.from(caught));
-    }
-  }
-
-  let discardError = $state<string>();
-  async function discard(): Promise<void> {
-    try {
-      await api.mutate(
-        (headers) =>
-          submissionDraftDelete({ client: api.client, headers, path: { draft_id: draftId } }),
-        { idempotencyKey: crypto.randomUUID() },
-      );
-    } catch (caught) {
-      discardError = errorMessage(ApiError.from(caught));
-      throw caught;
-    }
-    location.assign(myBuildsRoute.href({ query: { done: "deleted" } }));
-  }
-
-  // The record preview, and with it the generated title, follows each saved revision.
   const present = (text: string | undefined) => (text?.trim() === "" ? undefined : text?.trim());
   let generated = $state(untrack(() => present(generatedTitle)));
-  let recordsRevision = untrack(() => draft.revision);
-  let recordsRequest: AbortController | undefined;
-  $effect(() => {
-    const url = recordsUrl;
-    if (url === undefined || snapshot.status !== "saved" || sync.revision === recordsRevision)
-      return;
-    recordsRevision = sync.revision;
-    recordsRequest?.abort();
-    const request = new AbortController();
-    recordsRequest = request;
-    void swapRegion(url, "records", request.signal).then((region) => {
-      if (region !== null) generated = present(region.dataset.title);
-    });
-  });
-
   const name = $derived(
     typeof values.display_name === "string" ? present(values.display_name) : undefined,
   );
@@ -789,8 +528,8 @@
             iconOnly
             label={m.draftDuplicate()}
             title={m.draftDuplicateHelp()}
-            pending={duplicating}
-            onclick={() => void duplicate()}
+            pending={draftActions.duplicating}
+            onclick={() => void draftActions.duplicate()}
           />
         {/if}
         {#if saved && draft.viewer.can_discard}
@@ -806,9 +545,9 @@
             cancelLabel={m.draftKeep()}
             closeLabel={m.draftClose()}
             pendingLabel={m.draftDiscarding()}
-            error={discardError}
+            error={draftActions.discardFailure}
             trigger={{ label: m.draftDelete(), icon: Trash, iconOnly: true, variant: "quiet" }}
-            onConfirm={discard}
+            onConfirm={() => draftActions.discard()}
           />
         {/if}
       {/snippet}
@@ -820,8 +559,8 @@
     {#if !draft.viewer.can_edit}
       <Notice>{m.draftReadOnly()}</Notice>
     {/if}
-    {#if duplicateFailure !== null}
-      <Notice tone="danger" role="alert">{duplicateFailure}</Notice>
+    {#if draftActions.duplicateFailure !== null}
+      <Notice tone="danger" role="alert">{draftActions.duplicateFailure}</Notice>
     {/if}
     {#if edit?.requested}
       <Notice tone="warning" title={m.draftChangesRequested()}>
@@ -920,7 +659,12 @@
           </Popover>
         {/if}
         {#if owner && draft.viewer.can_edit}
-          <Button variant="primary" size="sm" pending={submitting} onclick={() => void submit()}>
+          <Button
+            variant="primary"
+            size="sm"
+            pending={draftActions.submitting}
+            onclick={() => void draftActions.submit()}
+          >
             {submitLabel}
           </Button>
         {/if}
@@ -938,13 +682,20 @@
       {#snippet sidebar()}
         <!-- Beside the form, each answer's effect on the build page and its records stays in view. -->
         <Layout pattern="stack" gap="lg">
-          {#if !edit}{@render records?.()}{/if}
+          {#if !edit}
+            <DraftRecords
+              url={recordsUrl}
+              revision={savedRevision}
+              initialRevision={draft.revision}
+              ontitle={(next) => (generated = present(next))}>{@render records?.()}</DraftRecords
+            >
+          {/if}
           <DraftPreview
             {draftId}
             {saved}
             shown={wide || view === "preview"}
-            revision={snapshot.status === "saved" ? sync.revision : null}
-            removed={removedMedia}
+            revision={savedRevision}
+            removed={changes?.removedMedia ?? []}
             files={fileChanges}>{@render preview?.()}</DraftPreview
           >
         </Layout>
@@ -980,37 +731,12 @@
                 </span>
               </Popover>
             {/snippet}
-            {#each edit?.schematics ?? [] as item (item.id)}
-              <SchematicSharingField
-                schematic={item}
-                licenses={licenseField?.options ?? []}
-                rightsLabel={rightsField?.label ?? m.draftSchematic()}
-                disabled={readonly || !owner}
-                bind:plan={() => plans[item.id] ?? KEEP, (plan) => (plans[item.id] = plan)}
-              />
-            {/each}
-            {#if owner && newSchematics && visibilityField && licenseField && rightsField}
-              <SelectField
-                disabled={readonly}
-                label={visibilityField.label}
-                hint={visibilityField.help_text ?? undefined}
-                options={visibilityField.options}
-                bind:value={sharing}
-              />
-              {#if sharing === "public_download"}
-                <SelectField
-                  disabled={readonly}
-                  label={licenseField.label}
-                  options={licenseField.options}
-                  placeholder={licenseField.label}
-                  bind:value={license}
-                />
-                <CheckField disabled={readonly} label={rightsField.label} bind:checked={attested} />
-              {/if}
+            {#if changes}
+              <EditSchematics {changes} adding={newSchematics} {owner} disabled={readonly} />
             {/if}
             <DraftAttachments
               bind:this={attachments}
-              published={publishedMedia}
+              published={changes?.media.map((item) => ({ ...item, removable: owner }))}
               onpublished={togglePublished}
               {baseUrl}
               {draftId}
@@ -1058,16 +784,13 @@
           </Section>
         {/each}
 
-        {#if edit}
+        {#if edit && changes}
           <DraftEditChanges
             name={edit.name}
             category={edit.category}
             answers={form.changes(draft.source_answers ?? {}, values)}
-            removed={publishedMedia.filter((item) => removedMedia.includes(item.id))}
+            {changes}
             {additions}
-            {planned}
-            {licenseField}
-            bind:comment
             canComment={owner && draft.viewer.can_edit}
             {readonly}
           />
@@ -1076,11 +799,11 @@
           viewer={draft.viewer}
           mode={edit?.mode}
           {blockers}
-          {attempted}
-          {summaryKey}
-          {failure}
-          {stale}
-          {rebase}
+          attempted={draftActions.attempted}
+          summaryKey={draftActions.stops}
+          failure={draftActions.failure}
+          stale={draftActions.stale}
+          rebase={() => draftActions.rebase()}
         />
       </Layout>
     </SplitLayout>
@@ -1216,7 +939,7 @@
           approximate={approximate(field)}
           proposals={proposals(field)}
           {expansion}
-          {builds}
+          builds={lookups.builds}
         />
       {/if}
       {#each [field, ...form.companions(field)] as item (item.id)}

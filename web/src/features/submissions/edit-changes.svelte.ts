@@ -1,0 +1,162 @@
+import { SvelteMap } from "svelte/reactivity";
+import type {
+  EditFileSelection,
+  FormFieldResponse,
+  SchematicRightsPolicy,
+  SchematicSharingChange,
+  SchematicSharingSummary,
+  SubmissionSchematicLicense,
+  SubmissionSchematicVisibility,
+} from "@/generated/types.gen";
+import * as m from "@/locales/messages.gen";
+import { mediaSource } from "./draft-form";
+import type { EditTarget } from "./edit-target";
+
+/** What an edit does to a schematic the build already has. */
+export type SharingPlan = {
+  action: "keep" | "withdraw" | "publish" | "remove";
+  license: SubmissionSchematicLicense | null;
+  attested: boolean;
+};
+
+const KEEP: SharingPlan = { action: "keep", license: null, attested: false };
+
+const PRIVATE_POLICY: SchematicRightsPolicy = {
+  visibility: "reviewer_only",
+  license: null,
+  rights_attested: false,
+};
+
+/**
+ * What an edit changes besides the form's answers: the published build's files, how its new
+ * schematics are shared, and the comment for reviewers. It is sent with the submission, not
+ * autosaved.
+ */
+export class EditChanges {
+  comment = $state("");
+  /** Upload IDs of the published images and videos to remove. */
+  removedMedia = $state<string[]>([]);
+  /** How the schematics added by the edit are shared. */
+  visibility = $state<SubmissionSchematicVisibility>("reviewer_only");
+  license = $state<SubmissionSchematicLicense | null>(null);
+  attested = $state(false);
+
+  readonly schematics: SchematicSharingSummary[];
+  readonly visibilityField?: FormFieldResponse;
+  readonly licenseField?: FormFieldResponse;
+  readonly rightsField?: FormFieldResponse;
+  readonly #edit: EditTarget;
+  readonly #baseUrl: string;
+  readonly #plans = new SvelteMap<number, SharingPlan>();
+
+  constructor(edit: EditTarget, baseUrl: string) {
+    const field = (id: string) => edit.sharing?.find((item) => item.id === id);
+    this.#edit = edit;
+    this.#baseUrl = baseUrl;
+    this.schematics = edit.schematics ?? [];
+    this.visibilityField = field("schematic_visibility");
+    this.licenseField = field("schematic_license");
+    this.rightsField = field("rights_attestation");
+  }
+
+  /** The published schematics the edit changes. */
+  readonly planned = $derived.by(() =>
+    this.schematics.flatMap((item) => {
+      const plan = this.plan(item.id);
+      return plan.action === "keep" ? [] : [{ item, plan }];
+    }),
+  );
+
+  /** The build's published images and videos, with the ones to remove marked. */
+  readonly media = $derived.by(() =>
+    (this.#edit.media ?? []).flatMap((item, index) => {
+      if (item.upload_id == null) return [];
+      const video = item.kind === "video";
+      const thumbnail = item.thumbnail_url ?? (item.kind === "image" ? item.url : null);
+      return [
+        {
+          id: item.upload_id,
+          preview: {
+            kind: video ? ("video" as const) : ("image" as const),
+            src: mediaSource(item.url, this.#baseUrl),
+          },
+          thumb: thumbnail === null ? undefined : { src: mediaSource(thumbnail, this.#baseUrl) },
+          status: this.removedMedia.includes(item.upload_id)
+            ? ("removed" as const)
+            : ("ready" as const),
+          name:
+            item.alt ??
+            (video ? m.draftVideoName({ n: index + 1 }) : m.draftImageName({ n: index + 1 })),
+        },
+      ];
+    }),
+  );
+
+  plan(schematic: number): SharingPlan {
+    return this.#plans.get(schematic) ?? KEEP;
+  }
+
+  setPlan(schematic: number, plan: SharingPlan): void {
+    this.#plans.set(schematic, plan);
+  }
+
+  /** Mark a published image or video for removal, or keep it after all. */
+  toggleMedia(id: string): void {
+    this.removedMedia = this.removedMedia.includes(id)
+      ? this.removedMedia.filter((item) => item !== id)
+      : [...this.removedMedia, id];
+  }
+
+  /**
+   * The file changes to submit, or a message saying which publication right is missing.
+   * `adding` says whether the edit adds schematics, which the visibility choice applies to.
+   */
+  fileSelection(adding: boolean): EditFileSelection | string {
+    const remove: number[] = [];
+    const sharing: SchematicSharingChange[] = [];
+    for (const { item, plan } of this.planned) {
+      switch (plan.action) {
+        case "remove": {
+          remove.push(item.id);
+          break;
+        }
+        case "withdraw": {
+          sharing.push({ schematic_id: item.id, policy: PRIVATE_POLICY });
+          break;
+        }
+        case "publish": {
+          if (plan.license == null || !plan.attested)
+            return m.draftIssueSummary({
+              field: m.draftSchematicNumber({ id: item.id }),
+              message:
+                plan.license == null ? m.draftSchematicLicenseMissing() : m.draftIssueRequired(),
+            });
+          sharing.push({
+            schematic_id: item.id,
+            policy: { visibility: "public_download", license: plan.license, rights_attested: true },
+          });
+          break;
+        }
+        case "keep": {
+          break;
+        }
+      }
+    }
+    const publish = adding && this.visibility === "public_download";
+    if (publish && (this.license == null || !this.attested))
+      return m.draftIssueSummary({
+        field:
+          (this.license == null ? this.licenseField : this.rightsField)?.label ??
+          m.draftSchematic(),
+        message: m.draftIssueRequired(),
+      });
+    return {
+      remove_media: this.removedMedia,
+      remove_schematics: remove,
+      sharing,
+      schematic_policy: publish
+        ? { visibility: "public_download", license: this.license, rights_attested: true }
+        : PRIVATE_POLICY,
+    };
+  }
+}
