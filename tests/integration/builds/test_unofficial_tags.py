@@ -1,6 +1,7 @@
 """Reviewing unofficial tag names and the builds holding them, in PostgreSQL."""
 
 import math
+from collections.abc import Callable
 from functools import partial
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -22,11 +23,20 @@ from squid.core.builds.domain.tags import UnresolvedTags
 from squid.core.builds.models import OtherBuild
 from squid.core.cache import TtlCache
 from squid.core.edits.application import EditExecutor
+from squid.core.edits.domain import EditCommand, Revision
 from squid.core.pagination import PageSelector
 from squid.core.permissions.application.services import PermissionService
+from squid.core.review_queues import ReviewRecord
 from squid.core.tags.application import TagService
-from squid.core.tags.application.edits import MODERATION_EDIT, PROPOSAL_EDIT, TagModerationEdit, TagProposalEdit
-from squid.core.tags.domain import TagSemanticKind
+from squid.core.tags.application.edits import (
+    MODERATION_EDIT,
+    PROPOSAL_EDIT,
+    ProposalValues,
+    TagModerationEdit,
+    TagProposalEdit,
+    tag_target,
+)
+from squid.core.tags.domain import TagSemanticKind, TagValueType
 from squid.core.versions.application import VersionService
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
@@ -67,6 +77,25 @@ async def test_names_are_grouped_by_kind_and_normalized_spelling(
     assert holders == (ids[0], ids[1], ids[2])
 
 
+async def decisions(
+    factory: Callable[[], SqlAlchemyUnitOfWork], page_size: int = 1
+) -> list[tuple[str, str | None, tuple[int, ...]]]:
+    """Walk the tag history page by page, newest first, checking that every page counts them all."""
+    found: list[ReviewRecord] = []
+    selector = PageSelector()
+    while True:
+        async with factory() as uow:
+            page = await uow.review_archive.page(
+                "tags", selector, page_size, viewer=None, all_builds=True, waiting=False, item=None
+            )
+        found.extend(page.items)
+        if page.next is None:
+            break
+        selector = page.next.selector()
+    assert len(found) == page.total
+    return [(record.outcome, record.subject, record.accepted) for record in found]
+
+
 async def test_review_approves_and_drops_names_through_build_edits(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -92,7 +121,8 @@ async def test_review_approves_and_drops_names_through_build_edits(
             MODERATION_EDIT: TagModerationEdit(permissions),
         },
     )
-    review = TagReview(factory, TagService(uow_factory=factory), edits, permissions, actor=actor)
+    tags = TagService(uow_factory=factory)
+    review = TagReview(factory, tags, edits, permissions, actor=actor)
     build = OtherBuild(
         submission_status=BuildStatus.APPROVED,
         submitter_account_id=account_id,
@@ -108,7 +138,13 @@ async def test_review_approves_and_drops_names_through_build_edits(
         ("junk", 1, (build.id,)),
     ]
     assert (await review.approve("glowing")).mapped == (build.id,)
+    for spelling in ("Junk", "junk"):
+        proposed = Revision(tag_target(await tags.reserve_identity()), 0)
+        values = ProposalValues(display_name=spelling, value_type=TagValueType.NONE)
+        await edits.execute(EditCommand(PROPOSAL_EDIT, (proposed,), values.edit_values()))
     assert (await review.drop("showcase", "JUNK")).mapped == (build.id,)
+    # Dropping the name also rejected both proposals of it, which is still one decision.
+    assert await decisions(factory) == [("dropped", "Junk", (build.id,)), ("approved", "glowing", (build.id,))]
 
     async with factory() as uow:
         saved = await uow.builds.get(build.id)
@@ -170,3 +206,8 @@ async def test_publish_and_split_community_tags(migrated_session_factory: async_
     [cheap] = await service.public_definitions(kind=TagSemanticKind.SHOWCASE, q="Budget")
     assert cheap.build_count == 3
     assert {use.inherited_from for use in await review.community_uses(cheap.id)} == {None, source.id, budget.id}
+    assert await decisions(factory) == [
+        ("merged", "Budget", (builds[3].id,)),
+        ("reassigned", "Survival friendly", (builds[1].id,)),
+        ("reassigned", "Survival friendly", (builds[0].id,)),
+    ]

@@ -13,6 +13,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.application.tag_review import TagReview
+from squid.core.pagination import PageSelector
 from squid.core.permissions.application.services import PermissionService
 from squid.core.tags.application import TagService
 from squid.core.tags.application.edits import (
@@ -110,6 +111,15 @@ async def test_tag_review_and_restriction_alias(
         assert published["items"][0]["query_name"] == "first"
         assert (await client.post(f"{base}/archive", json={"revision": approved.json()["revision"]})).status_code == 200
         assert (await client.get("/tags", params={"q": "First"})).json()["total"] == 0
+        async with factory() as uow:
+            history = await uow.review_archive.page(
+                "tags", PageSelector(), 20, viewer=None, all_builds=True, waiting=False, item=None
+            )
+        assert [(record.outcome, record.subject) for record in history.items] == [
+            ("archived", "First"),
+            ("rejected", "Second"),
+            ("approved", "First"),
+        ]
         alias = await client.post(
             f"/tags/{restriction.id}/aliases", json={"revision": restriction.revision, "alias": "Alternate"}
         )

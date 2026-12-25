@@ -34,13 +34,15 @@ use their workflow queries. The other views read [retained records](../../squid/
 | Corrections | Unapplied, unexpired proposals | Applied and expired proposals with field comparisons. |
 | Reports | Open reports grouped by subject and kind | Individual actioned or dismissed reports. A resolution ID connects reports handled together, including takedowns across kinds. |
 | Versions | Pending results grouped by build and release | Settled results with their shared decision and settlement ID. |
-| Tags | Unresolved names and pending proposals | Recent approvals, mappings and drops with per-build results. Separate filters show proposals by current moderation status. |
+| Tags | Unresolved names and pending proposals | Every decision on a name, proposal or community tag, with per-build results. Separate filters show proposals by current moderation status. |
 | Claims | Pending claims | Approved and rejected claims with the original selection and granted subset. Linked identities stay in the pending review form. |
 
 ## Older records
 
 Where a decision date is missing, the UI labels the filing date. Earlier report
-batches and tag operation results cannot be reconstructed reliably. Older
+batches and tag operation results cannot be reconstructed reliably. Rejections,
+archives, merges, splits and measurement approvals were recorded only from
+2026-12-25; the status filters still list the earlier ones. Older
 version results appear only when a reviewer is recorded because some results
 were confirmed immediately. New claim notifications follow delivery preferences.
 Members can still read decisions after dismissing or opting out of notifications.

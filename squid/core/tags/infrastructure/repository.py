@@ -40,14 +40,33 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
 
-    def record_review(
-        self, reviewer: int, kind: str, name: str, action: str, target: str | None, mapped: list[int], failed: list[int]
-    ) -> None:
-        self._active_session().add(
-            TagReviewAction(
-                reviewer_id=reviewer, kind=kind, name=name, action=action, target=target, mapped=mapped, failed=failed
+    def record_review(self, review: TagReviewAction) -> None:
+        self._active_session().add(review)
+
+    async def begin_name_review(self, review: TagReviewAction, proposals: Sequence[int]) -> int:
+        session = self._active_session()
+        first, *others = (
+            await session.scalars(
+                select(TagReviewAction)
+                .where(TagReviewAction.tag_id.in_(proposals), TagReviewAction.action.in_(("approved", "rejected")))
+                .order_by(TagReviewAction.id)
+                .with_for_update()
             )
-        )
+        ).all() or (review,)
+        for other in others:
+            await session.delete(other)
+        if first is review:
+            session.add(review)
+        else:
+            first.action, first.target = review.action, review.target
+        await session.flush()
+        return first.id
+
+    async def finish_name_review(self, review_id: int, mapped: Sequence[int], failed: Sequence[int]) -> None:
+        review = await self._active_session().get_one(TagReviewAction, review_id, with_for_update=True)
+        # A repeated approval finds only the builds the first one did not change.
+        review.mapped = list(dict.fromkeys((*review.mapped, *mapped)))
+        review.failed = list(failed)
 
     @override
     async def proposals(self, status: TagModerationStatus) -> Sequence[TagProposal]:
@@ -274,7 +293,7 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
 
     async def reassign_community(
         self, source: TagDefinition, actor: int, *, merge_into: int | None, choices: dict[int, list[int]]
-    ) -> int:
+    ) -> None:
         """Freeze the source. A split consumes only the rows the reviewer decided."""
         session = self._active_session()
         targets = {merge_into} if merge_into is not None else {key for keys in choices.values() for key in keys}
@@ -310,7 +329,8 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
                     destination.aliases.append(TagAlias(alias=name, normalized_alias=key))
                     known.add(key)
             destination.updated_at = Instant.now()
-        if source.moderation_status == TagModerationStatus.APPROVED:
+        archives = source.moderation_status == TagModerationStatus.APPROVED
+        if archives:
             source.moderation_status = TagModerationStatus.ARCHIVED
             source.archived_at = source.updated_at = Instant.now()
         await session.flush()
@@ -340,4 +360,15 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
                         .on_conflict_do_nothing(index_elements=["build_id", "tag_id"])
                     )
                 await session.delete(old)
-        return len(rows)
+        if archives or choices:
+            self.record_review(
+                TagReviewAction(
+                    reviewer_id=actor,
+                    kind=source.semantic_kind.value,
+                    name=source.display_name,
+                    action="merged" if merge_into is not None else "reassigned" if choices else "archived",
+                    tag_id=source.id,
+                    target=None if merge_into is None else destinations[merge_into].display_name,
+                    mapped=[row.build_id for row in rows],
+                )
+            )

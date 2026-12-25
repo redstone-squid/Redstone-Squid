@@ -32,7 +32,7 @@ from squid.core.tags.domain import (
     TagSemanticKind,
     TagValueType,
 )
-from squid.core.tags.models import TagDefinition
+from squid.core.tags.models import TagDefinition, TagReviewAction
 from squid.core.versions.domain import Edition
 from squid_i18n import md_tr
 
@@ -49,6 +49,8 @@ class TagEditRepository(TagDefinitionRepository, Protocol):
     async def get_for_update(self, tag_id: int) -> TagDefinition | None: ...
 
     async def flush_definition_revision(self, definition: TagDefinition, expected: Revision) -> Revision: ...
+
+    def record_review(self, review: TagReviewAction) -> None: ...
 
 
 class TagEditUnitOfWork(PermissionUnitOfWork, EditUnitOfWork, Protocol):
@@ -328,3 +330,12 @@ class TagModerationEdit(FieldCommand[TagEditUnitOfWork, TagDefinition, Moderatio
         self, uow: TagEditUnitOfWork, root: TagDefinition, before: ModerationValues, after: ModerationValues
     ) -> None:
         await uow.tags.set_status(root.id, after.status)
+        uow.tags.record_review(
+            TagReviewAction(
+                reviewer_id=uow.context.effective.linked_account_id,
+                kind=root.semantic_kind.value,
+                name=root.display_name,
+                action=after.status.value,
+                tag_id=root.id,
+            )
+        )

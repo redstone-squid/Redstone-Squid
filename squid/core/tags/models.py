@@ -87,16 +87,23 @@ class TagSlug(Base, kw_only=True):
 
 
 class TagReviewAction(CreatedAtMixin, Base, kw_only=True):
+    """One staff decision about a tag or an unmatched tag name, and the builds it changed."""
+
     __tablename__ = "tag_review_actions"
+    __table_args__ = (Index("tag_review_actions_tag_id_idx", "tag_id"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     reviewer_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("accounts.id", ondelete="SET NULL"))
     kind: Mapped[str] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)
     action: Mapped[str] = mapped_column(Text)
-    target: Mapped[str | None] = mapped_column(Text)
-    mapped: Mapped[list[int]] = mapped_column(ARRAY(BigInteger))
-    failed: Mapped[list[int]] = mapped_column(ARRAY(BigInteger))
+    tag_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("tag_definitions.id", ondelete="SET NULL"), default=None
+    )
+    """The proposal or tag decided on, or None for a name no one had proposed."""
+    target: Mapped[str | None] = mapped_column(Text, default=None)
+    mapped: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), default_factory=list)
+    failed: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), default_factory=list)
 
 
 class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=True):

@@ -7794,8 +7794,23 @@ CREATE TABLE public.tag_review_actions (
     action text NOT NULL,
     target text,
     mapped bigint[] NOT NULL,
-    failed bigint[] NOT NULL
+    failed bigint[] NOT NULL,
+    tag_id bigint
 );
+
+
+--
+-- Name: TABLE tag_review_actions; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.tag_review_actions IS 'One staff decision about a tag or an unmatched tag name, and the builds it changed.';
+
+
+--
+-- Name: COLUMN tag_review_actions.tag_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.tag_review_actions.tag_id IS 'The proposal or tag decided on, or None for a name no one had proposed.';
 
 
 --
@@ -11759,6 +11774,13 @@ CREATE INDEX tag_relations_target_idx ON public.tag_relations USING btree (targe
 
 
 --
+-- Name: tag_review_actions_tag_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX tag_review_actions_tag_id_idx ON public.tag_review_actions USING btree (tag_id);
+
+
+--
 -- Name: tag_slugs_tag_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -14325,6 +14347,14 @@ ALTER TABLE ONLY public.tag_relations
 
 ALTER TABLE ONLY public.tag_review_actions
     ADD CONSTRAINT tag_review_actions_reviewer_id_fkey FOREIGN KEY (reviewer_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
+
+
+--
+-- Name: tag_review_actions tag_review_actions_tag_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tag_review_actions
+    ADD CONSTRAINT tag_review_actions_tag_id_fkey FOREIGN KEY (tag_id) REFERENCES public.tag_definitions(id) ON DELETE SET NULL;
 
 
 --

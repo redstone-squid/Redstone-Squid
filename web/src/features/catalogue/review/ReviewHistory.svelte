@@ -25,6 +25,8 @@
     ["mapped", m.reviewMapped],
     ["dropped", m.reviewDropped],
     ["archived", m.reviewArchived],
+    ["merged", m.reviewMerged],
+    ["reassigned", m.reviewReassigned],
     ["resolve", m.reviewResolved],
     ["exclude", m.reviewExcluded],
     ["assign", m.reviewAssigned],
@@ -102,7 +104,9 @@
       {#if item.target}<Text
           >{tab === "versions"
             ? m.reviewSettlement({ result: kinds.get(item.target)?.() ?? item.target })
-            : m.reviewTagMappedNamed({ tag: item.target })}</Text
+            : item.outcome === "merged"
+              ? m.reviewTagMergedInto({ tag: item.target })
+              : m.reviewTagMappedNamed({ tag: item.target })}</Text
         >{/if}
       {#if item.note}<Text>{item.note}</Text>{/if}
       {#if item.build_id != null && item.submission_id == null}<Link href={buildHref(item.build_id)}
@@ -110,7 +114,11 @@
         >{/if}
       {@render builds(
         item.accepted ?? [],
-        tab === "tags" ? m.reviewMapped() : m.creatorClaimApproved(),
+        tab !== "tags"
+          ? m.creatorClaimApproved()
+          : item.outcome === "approved"
+            ? m.reviewMapped()
+            : outcome,
       )}
       {@render builds(
         item.declined ?? [],
