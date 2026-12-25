@@ -70,6 +70,9 @@ _MENU_OPTIONS = 25
 _VALUE_PREVIEW_LENGTH = 100
 """Longer answers, such as descriptions, are shortened in the summary rows."""
 
+_LINKS_PREVIEW_LENGTH = 800
+"""A longer list of links shows only its first one, since Discord's own image links take 250 characters each."""
+
 
 @dataclass(frozen=True, slots=True)
 class DimensionGroup:
@@ -678,7 +681,12 @@ def _value_text(ws: AnswerWorkspace, field: FormField, value: JSONValue) -> Text
     if field.value_kind is ValueKind.COMMUNITY_TAG_LIST:
         return md(t"{', '.join(tag.name for tag in CommunityTag.read(value))}")
     if field.value_kind is ValueKind.LINK_LIST:
-        return md(t"{', '.join(link.url for link in _links(value))}")
+        urls = [link.url for link in _links(value)]
+        joined = ", ".join(urls)
+        if (count := len(urls)) > 1 and len(joined) > _LINKS_PREVIEW_LENGTH:
+            first = urls[0]
+            return tr(t"build-card-links-first = {count} links — first: {first}")
+        return md(t"{joined}")
     if isinstance(value, list):
         joined = ", ".join(labels.get(str(item), str(item)) for item in value)
         return md(t"{joined}")

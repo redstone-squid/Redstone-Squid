@@ -136,7 +136,8 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                 ).unbreakable()
             )
         if rows:
-            nodes.append(ui.paginated(*rows, key="credits", title="", page_size=5))
+            # Three fit beside the rest of the section. Asking for more makes a long list search every division.
+            nodes.append(ui.paginated(*rows, key="credits", title="", page_size=3))
         nodes.append(
             ui.actions(
                 ui.form_trigger(
