@@ -117,12 +117,12 @@ class SubjectRuleCache:
             self._entries.popitem(last=False)
 
     def observe_epoch(self, epoch: int) -> bool:
-        """Adopt an epoch seen elsewhere, clearing everything if it moved.
+        """Adopt newer epochs, ignoring polling and notification reads that arrive late.
 
         Epoch `0` means "not yet known", so the watcher's first successful read
         adopts silently rather than reporting an invalidation nobody caused.
         """
-        if epoch == self._epoch:
+        if epoch <= self._epoch:
             return False
         first_reading = self._epoch == 0
         self._epoch = epoch
