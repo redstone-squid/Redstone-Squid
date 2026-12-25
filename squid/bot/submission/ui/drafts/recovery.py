@@ -123,7 +123,7 @@ class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
 
         name = draft_name(self.draft) if self.draft is not None else str(self.draft_id)
         drafts = ui.routed_action(
-            tr(t"draft-recovery-list = My drafts"), SavedDraftsScreen.open_drafts.custom_id(), key="drafts"
+            tr(t"draft-recovery-list = My drafts"), SavedDraftsScreen.open_drafts.takeover_id(), key="drafts"
         )
         if self.mode == "done":
             return ScreenFrame(body=ui.status(tr(t"draft-recovery-deleted = Draft deleted.")), actions=(drafts,))
@@ -138,7 +138,7 @@ class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
             actions=(
                 ui.routed_action(
                     tr(t"draft-recovery-retry = Try again"),
-                    DraftEditorScreen.open_draft.custom_id(draft_id=self.draft_id),
+                    DraftEditorScreen.open_draft.takeover_id(draft_id=self.draft_id),
                     key="retry",
                 ),
                 ui.action(tr(t"draft-recovery-help = Get help"), self._help, key="help"),

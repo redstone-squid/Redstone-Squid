@@ -89,6 +89,11 @@ A button on a private prompt outside a screen, such as the **Close poll** questi
 Show its outcome with `request.replace(...)`, or call `request.dismiss()` when the reader can
 already see the result elsewhere. `request.respond` would leave the old prompt and its buttons behind.
 
+A routed button opens its screen in a new message. When the reader is moving on rather than opening
+something to use alongside, such as **Account** in personal settings or **Reopen draft** on a closed
+panel, build its ID with `takeover_id(...)` instead of `custom_id(...)`. The new screen then replaces the
+private message the button was on. The old screen's unsaved state is lost, so keep `custom_id` while there is any.
+
 ## Rows of controls
 
 Each select menu takes a row. Use `action_row()` for up to five visible buttons

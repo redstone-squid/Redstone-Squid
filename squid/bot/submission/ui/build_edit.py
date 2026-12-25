@@ -437,7 +437,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             ui.actions(
                 ui.routed_action(
                     tr(t"build-editor-open-new-editor = Open new editor"),
-                    build_controls.recover_build_editor.custom_id(build_id=self._build_id, session=self.session_id),
+                    build_controls.recover_build_editor.takeover_id(build_id=self._build_id, session=self.session_id),
                     key="restart",
                 ),
                 key="build-edit-recovery",

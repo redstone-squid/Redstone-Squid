@@ -793,6 +793,17 @@ class MessageRoot[
         if wait:
             await self.wait()
 
+    async def _hand_over(self, message_id: int, write: Callable[[], Awaitable[None]]) -> None:
+        """Let `write` show another screen in one of this root's messages, then close.
+
+        Holding the render lock keeps this root from drawing over its successor. Its other
+        messages are deleted. If the write fails, the root stays as it was.
+        """
+        async with self._presenter.lock:
+            await write()
+            self._presenter.publication.release(message_id)
+            self._accept_finish_locked(delete=True, reason=CloseReason.REPLACED)
+
     def _accept_finish_locked(
         self,
         *,

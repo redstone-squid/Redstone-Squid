@@ -579,6 +579,13 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         self._at(index).take(result)
         return True
 
+    def release(self, message_id: int) -> None:
+        """Forget a message another root now shows, so closing this one leaves it alone."""
+        for index, message in enumerate(self.messages):
+            if message.message_id == message_id:
+                message.close()
+                self.messages[index] = _Message()
+
     async def trim(self, count: int) -> None:
         """Delete the messages after the first `count`, forgetting any that cannot be deleted.
 

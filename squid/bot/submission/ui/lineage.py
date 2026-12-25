@@ -122,7 +122,7 @@ class LineageScreen(Screen[None, Any, RedstoneSquid]):
                     ),
                     ui.routed_action(
                         tr(t"lineage-explore = Explore lineage"),
-                        self.open_detail.custom_id(build_id=relative.id),
+                        self.open_detail.takeover_id(build_id=relative.id),
                         key=f"lineage-{relative.id}",
                     ),
                 ),

@@ -9,6 +9,10 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.routing.address import AddressParts, AddressRoute, InvalidAddress
 from squid_ui.routing.pattern import RouteTable
 
+CONTROL_PREFIX = "ui:"
+TAKEOVER_PREFIX = "ui>"
+"""Marks a control whose screen replaces the private message it was pressed on."""
+
 type Proceed = Callable[[], Awaitable[Any]]
 type Middleware[Context, Meta] = Callable[[Context, RouteMatch[Context, Meta], Proceed], Awaitable[Any]]
 
@@ -68,7 +72,19 @@ class Endpoint[Context, Meta, **P]:
 
     def custom_id(self, /, *args: P.args, **kwargs: P.kwargs) -> str:
         """Encode the canonical address for a persistent control."""
-        custom_id = "ui:" + self.address(*args, **kwargs)
+        return self._control(CONTROL_PREFIX, self.address(*args, **kwargs))
+
+    def takeover_id(self, /, *args: P.args, **kwargs: P.kwargs) -> str:
+        """Like `custom_id`, but the opened screen replaces the private message holding the control.
+
+        On a message others can see it opens separately, as `custom_id` does. The replaced
+        screen loses unsaved state.
+        """
+        return self._control(TAKEOVER_PREFIX, self.address(*args, **kwargs))
+
+    @staticmethod
+    def _control(prefix: str, address: str) -> str:
+        custom_id = prefix + address
         if len(custom_id) > 100:
             message = "Persistent control address exceeds the 100-character custom ID limit"
             raise LayoutInvariantError(message)

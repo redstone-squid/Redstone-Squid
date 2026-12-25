@@ -9,8 +9,9 @@ import pytest
 
 import squid.bot.routes
 import squid_ui.ext.discord as sd
-from squid.bot.routes import AppRequest, deliver
-from squid_ui.ext.discord import Response, ResponseSpec, Screen
+from squid.bot.routes import AppRequest, ScreenUnavailable, deliver
+from squid_ui import LayoutNode, heading
+from squid_ui.ext.discord import Presented, Response, ResponseSpec, Screen
 from squid_ui.ext.discord.testing import InteractionHarness
 from squid_ui.routing import MountedRouter, Router
 from tests.support.discord import make_layout_bot
@@ -114,3 +115,50 @@ async def test_domain_errors_are_not_wrapped_by_acknowledgement_task_group() -> 
     clicked = InteractionHarness(user_id=77, client=make_layout_bot())
     with pytest.raises(ValueError, match="failed operation"):
         await failed(cast(AppRequest, await sd.request(clicked.source)))
+
+
+@pytest.mark.parametrize("slow", [False, True])
+async def test_a_takeover_button_replaces_the_live_private_screen(slow: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    router = Router[AppRequest, ResponseSpec]()
+    router.add_middleware(deliver)
+
+    class Page(Screen):
+        policy = ResponseSpec(audience="personal")
+
+        @override
+        def render(self) -> LayoutNode:
+            return heading("Page")
+
+        @router.route("/page")
+        @classmethod
+        async def open(cls, request: AppRequest, missing: bool = False) -> Self:
+            while slow and not pressed.response.is_done():
+                await anyio.lowlevel.checkpoint()
+            if missing:
+                raise ScreenUnavailable("Gone")
+            return cls()
+
+    routes = MountedRouter[AppRequest, ResponseSpec]()
+    bot = make_layout_bot(routes=routes, add_dynamic_items=MagicMock(), remove_dynamic_items=MagicMock())
+    routes.mount("pages", Page.open)
+    dispatch_type = bot.add_dynamic_items.call_args.args[0]
+    # Live screens are found by message ID across the process, so other tests must not share it.
+    message_id = 7701 + slow
+    opened = InteractionHarness(
+        user_id=77, message_id=message_id, client=bot, interaction_type=discord.InteractionType.application_command
+    )
+    first = await (await sd.request(opened.source)).respond(Page())
+    assert isinstance(first, Presented)
+    if slow:
+        monkeypatch.setattr(squid.bot.routes, "ACKNOWLEDGEMENT_DELAY_SECONDS", 0)
+
+    pressed = InteractionHarness(user_id=77, message_id=message_id, client=bot, ephemeral=True)
+    await dispatch_type(discord.ui.Button(custom_id=Page.open.takeover_id(missing=True))).callback(pressed.source)
+    assert (len(pressed.edits), len(pressed.sends), first.root.finished) == (0, 1, False)
+
+    pressed = InteractionHarness(user_id=77, message_id=message_id, client=bot, ephemeral=True)
+    await dispatch_type(discord.ui.Button(custom_id=Page.open.takeover_id())).callback(pressed.source)
+    await first.root.wait()
+    assert (len(pressed.edits), len(pressed.sends), len(pressed.deletions)) == (1, 0, 0)
+    assert (opened.edits, opened.deletions) == ([], [])
+    await bot.ui.close()

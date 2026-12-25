@@ -13,6 +13,8 @@ from squid_ui.routing.controls import Route as Route
 from squid_ui.routing.pattern import Converter as Converter
 from squid_ui.routing.pattern import RoutePattern as RoutePattern
 from squid_ui.routing.pattern import RouteTable as RouteTable
+from squid_ui.routing.router import CONTROL_PREFIX as CONTROL_PREFIX
+from squid_ui.routing.router import TAKEOVER_PREFIX as TAKEOVER_PREFIX
 from squid_ui.routing.router import Endpoint as Endpoint
 from squid_ui.routing.router import Middleware as Middleware
 from squid_ui.routing.router import MountedRouter as MountedRouter

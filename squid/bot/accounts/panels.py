@@ -158,6 +158,10 @@ class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
         joined = timestamp_text(self.account.joined.to_stdlib(), style="D")
         return ui.note(md_tr(t"account-joined = Joined {joined}"))
 
+    @property
+    def editing(self) -> bool:
+        return self._profile_editor is not None
+
     async def _toggle_hidden(self, event: ToggleEvent) -> None:
         await self.account.save_profile(ProfileUpdate(hidden=not event.value))
 

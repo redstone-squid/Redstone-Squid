@@ -213,6 +213,8 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
                 destination=destination,
                 policy=policy,
                 localization=localization,
+                # An edit cannot carry the extra files.
+                screen_destination=None if files else request._takeover(destination),
                 parent=parent,
                 session_key=session_key,
             )
@@ -299,10 +301,13 @@ class _Opening[ClientT: discord.Client]:
         destination: MessageDestination,
         policy: ResolvedResponse,
         localization: Localization,
+        screen_destination: MessageDestination | None = None,
         parent: MessageRoot | None = None,
         session_key: Hashable | None = None,
     ) -> ResponseResult:
+        """Present the content. Live content goes to `screen_destination` when there is one."""
         scope, content = self.scope, self.content
+        screen_destination = screen_destination or destination
         source = None if self.request is None else self.request.source
         actor_id = None if self.request is None else self.request.user.id
         if self.screen is not None and session_key is None:
@@ -343,7 +348,7 @@ class _Opening[ClientT: discord.Client]:
         if isinstance(content, Screen):
             content._screen_bind(root)
         if session_spec is None:
-            result = await root.send(destination)
+            result = await root.send(screen_destination)
             if isinstance(result, Abandoned):
                 return result
             self.commit()
@@ -351,7 +356,7 @@ class _Opening[ClientT: discord.Client]:
         if parent is None:
             result = await scope.runtime.sessions.open(
                 root,
-                destination,
+                screen_destination,
                 key=session_key,
                 admission=session_spec.admission,
                 transaction=None if self.request is None else self.request._transaction,
@@ -362,7 +367,7 @@ class _Opening[ClientT: discord.Client]:
             )
         else:
             assert parent_session is not None
-            result = await parent_session.attach(root, destination, actor_id=actor_id, parent=parent)
+            result = await parent_session.attach(root, screen_destination, actor_id=actor_id, parent=parent)
         if isinstance(result, SessionRejected):
             notice = None
             if result.notice is not None:

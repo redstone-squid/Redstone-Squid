@@ -44,7 +44,7 @@ from squid_ui.ext.discord.sessions import SessionManager
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.factories import paragraph
 from squid_ui.profiling import NoOpProfiler, OperationKind, TraceResult, TraceStatus
-from squid_ui.routing import InvalidAddress, MountedRouter
+from squid_ui.routing import CONTROL_PREFIX, TAKEOVER_PREFIX, InvalidAddress, MountedRouter
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.services import UIExecutionHost
 
@@ -155,7 +155,11 @@ class DiscordUIRuntime[ClientT: discord.Client]:
         if interaction.message is None or discord_py_finds(interaction.message, component_type, custom_id):
             return
         runtime = Lifetime.installations.get(interaction.client)
-        if runtime is not None and runtime.routes is not None and custom_id.startswith("ui:"):
+        if (
+            runtime is not None
+            and runtime.routes is not None
+            and custom_id.startswith((CONTROL_PREFIX, TAKEOVER_PREFIX))
+        ):
             await AddressControl(discord.ui.Button(custom_id=custom_id)).callback(interaction)
             return
         select = component_type == discord.ComponentType.select.value
@@ -368,7 +372,7 @@ def install[ClientT: discord.Client](
 _NOOP_PROFILER = NoOpProfiler()
 
 
-class AddressControl(discord.ui.DynamicItem[discord.ui.Item[Any]], template=r"ui:.*"):
+class AddressControl(discord.ui.DynamicItem[discord.ui.Item[Any]], template=r"ui[:>].*"):
     @classmethod
     @override
     async def from_custom_id(
@@ -382,8 +386,10 @@ class AddressControl(discord.ui.DynamicItem[discord.ui.Item[Any]], template=r"ui
         runtime = context.runtime
         router = runtime.routes
         assert router is not None
+        if self.custom_id.startswith(TAKEOVER_PREFIX):
+            context._take_over_pressed()
         try:
-            match = router.resolve(self.custom_id.removeprefix("ui:"))
+            match = router.resolve(self.custom_id.removeprefix(CONTROL_PREFIX).removeprefix(TAKEOVER_PREFIX))
         except InvalidAddress:
             await context.respond(paragraph(plain("This control is no longer available.")), audience="personal")
             return

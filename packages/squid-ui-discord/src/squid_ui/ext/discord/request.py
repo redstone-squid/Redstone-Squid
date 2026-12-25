@@ -14,6 +14,7 @@ import weakref
 from collections.abc import Awaitable, Callable, Hashable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import TYPE_CHECKING, Any, Generic, Literal, TypeVar, Unpack, cast, overload
 
 import discord
@@ -24,6 +25,7 @@ from squid_reactivity.transactions import Transaction
 from squid_ui import paragraph
 from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import Localization, localization_scope
+from squid_ui.ext.discord import live
 from squid_ui.ext.discord.acknowledgement import defer_once, watch_acknowledgement
 from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.command_tree import CommandTree
@@ -36,6 +38,7 @@ from squid_ui.ext.discord.delivery import (
     MessageDeletedError,
     MessageDestination,
     Replyable,
+    StaleHandleError,
     _InteractionDestination,
     handle_for,
     handle_from,
@@ -152,6 +155,8 @@ class _ResponseLedger:
     deferred: Deferral | None = None
     form_opened: bool = False
     audience: Visibility | None = None
+    takes_over: bool = False
+    """The first screen presented replaces the private message that was pressed."""
 
 
 @dataclass(slots=True)
@@ -529,18 +534,50 @@ class Request(Generic[OwnerT, ClientT]):
                 raise RuntimeError(message)
         return overrides
 
-    def _pressed_reply(self) -> EditHandle | None:
-        """The private message holding the pressed control, unless a mounted screen owns it."""
+    def _take_over_pressed(self) -> None:
+        """Let the screen this request opens replace the pressed message, if it is private."""
         interaction = self.interaction
-        if interaction is None or self.root is not None:
+        if interaction is None or interaction.message is None or not interaction.message.flags.ephemeral:
+            return
+        self._ledger.takes_over = True
+        # Errors and other text still arrive as separate private replies.
+        self._ledger.deferred = "private"
+
+    def _takeover(self, beside: MessageDestination) -> MessageDestination:
+        """Deliver a screen into the pressed message, or through `beside` when it cannot be used."""
+        interaction = self.interaction
+        if interaction is None or not self._ledger.takes_over:
+            return beside
+
+        async def deliver(payload: MessagePayload) -> DeliveryResult:
+            async with self._ledger.lock:
+                message, handle = interaction.message, handle_from(interaction)
+                if not self.responded and message is not None and handle is not None:
+                    write = partial(handle.write, payload)
+                    shown = live.find_message(message.id)
+                    try:
+                        await (write() if shown is None else shown._hand_over(message.id, write))
+                    except StaleHandleError:
+                        pass  # The reader dismissed the message first.
+                    else:
+                        self._ledger.audience = "personal"
+                        follow_up = respond_to(interaction, ephemeral=True, wait=True)
+                        return DeliveryResult(message, handle, follow_up=follow_up)
+            return await beside(payload)
+
+        return _InteractionDestination(deliver, self.defer)
+
+    def _pressed_reply(self) -> EditHandle | None:
+        """The private message holding the pressed control, unless a live screen owns it."""
+        interaction = self.interaction
+        if interaction is None or (message := interaction.message) is None or not message.flags.ephemeral:
             return None
-        message = interaction.message
-        return handle_from(interaction) if message is not None and message.flags.ephemeral else None
+        return handle_from(interaction) if live.find_message(message.id) is None else None
 
     async def replace(self, content: FacadeContent[ClientT]) -> None:
         """Show static content in place of the private message whose button was pressed.
 
-        Use it for the outcome of a prompt. Presses on public messages or mounted screens, and
+        Use it for the outcome of a prompt. Presses on public messages or live screens, and
         requests that did not come from a button, get a new private reply instead.
         """
         async with self._ledger.lock:
@@ -577,9 +614,13 @@ class Request(Generic[OwnerT, ClientT]):
 
         Non-interaction sources are unchanged. Repeating a managed defer keeps its original
         policy. After the watchdog has acknowledged a slow press, this only fixes the audience.
+        A press whose screen will replace its message is acknowledged without a placeholder.
         Any other response made outside this request cannot be deferred here.
         """
         interaction = self.interaction
+        if interaction is not None and self._ledger.takes_over:
+            await defer_once(interaction)
+            return
         if interaction is None or self.deferred is not None:
             return
         async with self._ledger.lock:
