@@ -259,7 +259,7 @@ class BrowseSession[ItemT](Reactive):
             target = current.anchor if self.displayed.sequence <= current.sequence else None
             target = current.focus or target or self._anchor()
             request = _Request(current, "refresh", target=target)
-        self._start(request)
+        self._start(request, force=True)
 
     def go_to_page(self, page: int, *, size: int | None = None) -> None:
         """Request a one-based page, optionally changing the group size in the same fetch."""
@@ -385,14 +385,14 @@ class BrowseSession[ItemT](Reactive):
     def _loader(self, size: int | None = None) -> BatchLoader[ItemT]:
         return BatchLoader(self.source, size or self.page_size, self.identity, numbered=self.numbered)
 
-    def _start(self, request: _Request[ItemT]) -> None:
+    def _start(self, request: _Request[ItemT], *, force: bool = False) -> None:
         # A local collection already has all its rows. Scheduling an operation
         # would deliver a loading screen and immediately replace it with the list.
         if request.base is None and request.movement == "refresh" and isinstance(self.source, ListSource):
             batch = self.source.window(request.position or ORIGIN, self.page_size, numbered=self.numbered)
             self.replace(batch)
             return
-        if request.movement in ("previous", "next", "seek") and self.busy and self._request == request:
+        if not force and request.movement in ("previous", "next", "seek") and self.busy and self._request == request:
             return
         with transaction() as tx:
             loader = self._loader(request.size)
