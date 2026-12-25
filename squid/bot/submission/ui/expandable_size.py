@@ -125,7 +125,7 @@ class ExpansionScreen(Screen[None]):
             Text(t"{_AXIS_LABELS[axis]}: {_axis_text(read_axis(expansion, axis), editing=True)}")
             for axis in OPENING_AXES
         ]
-        children.append(ui.paragraph(Text.join("\n", axes)))
+        children.append(ui.paragraph(Text.join("\n", axes)).truncate())
         if expansion is not None and (lines := review_lines(ws, expansion)):
             children.append(ui.paragraph(Text.join("\n", lines)))
         children.append(
@@ -182,7 +182,7 @@ class ExpansionScreen(Screen[None]):
                 ).windowed(initial=str(index))
             )
         branch = branches[index] if branches else ExpansionBranch()
-        nodes.append(ui.paragraph(_branch_text(branch, index, several=len(branches) > 1)))
+        nodes.append(ui.paragraph(_branch_text(branch, index, several=len(branches) > 1)).truncate())
         nodes.append(
             ui.action_row(
                 ui.action(tr(t"expansion-formulas = Formulas"), partial(self._edit_formulas, index), key="formulas"),
@@ -209,7 +209,9 @@ class ExpansionScreen(Screen[None]):
         nodes: list[Any] = []
         if others:
             lines = [md(t"`{parameter.name}` {_parameter_text(parameter)}") for parameter in others]
-            nodes.append(ui.paragraph(Text.join("\n", (tr(t"expansion-other-parameters = Other parameters"), *lines))))
+            nodes.append(
+                ui.paragraph(Text.join("\n", (tr(t"expansion-other-parameters = Other parameters"), *lines))).truncate()
+            )
             nodes.append(
                 ui.choices(
                     *(ui.choice(parameter.name, key=parameter.name) for parameter in others),
