@@ -106,15 +106,22 @@ class SemanticUnit[RenderTargetT, ContextT]:
     placement: Placement | None = None
 
     @property
+    def choice_handler(self) -> ChooseChoice[ContextT] | None:
+        """Return the generated handler that ties a button to its owning choice group."""
+        if isinstance(self.value, sem.Action) and isinstance(self.value.destination, sem.Press):
+            handler = self.value.destination.handler
+            if isinstance(handler, ChooseChoice):
+                return handler
+        return None
+
+    @property
     def control_name(self) -> str | None:
         """The short action name, including any owner or generated suffix."""
         value = self.value
         if isinstance(value, sem.Action):
-            match value.destination:
-                case sem.Press(handler=ChooseChoice(owner=owner, key=key)):
-                    return f"{owner[-1]}.{key}"
-                case _:
-                    return value.key
+            if choice := self.choice_handler:
+                return f"{choice.owner[-1]}.{choice.key}"
+            return value.key
         if isinstance(value, DisclosureToggle):
             return f"{value.details.key}.toggle"
         if isinstance(value, NavigationChoice):

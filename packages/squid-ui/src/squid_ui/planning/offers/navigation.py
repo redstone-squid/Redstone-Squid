@@ -31,7 +31,6 @@ from squid_ui.planning.composition import (
 )
 from squid_ui.planning.composition_input import RootRegion
 from squid_ui.planning.control_bindings import action_binding, form_binding
-from squid_ui.planning.interaction_handlers import ChooseChoice
 from squid_ui.planning.offers.choices import choice_select
 from squid_ui.planning.pagination.navigation import NavFactory, default_nav
 from squid_ui.planning.realizations import (
@@ -271,13 +270,9 @@ def control_key[RenderTargetT](
         name = unit.control_name
         if name is not None and not name.startswith(("@", "composition.")) and occurrence.graph.name_counts[name] == 1:
             return name
-        value = unit.value
-        match value:
-            case sem.Action(destination=sem.Press(handler=ChooseChoice(owner=owner, key=key))):
-                # Rows describe layout. Moving a choice keeps its owner and option key.
-                return _control_id([(*owner, "@choice", key)])
-            case _:
-                pass
+        if choice := unit.choice_handler:
+            # Rows describe layout. Moving a choice keeps its owner and option key.
+            return _control_id([(*choice.owner, "@choice", choice.key)])
         return _control_id([source.keys])
     return grouped_control_key(occurrence)
 
