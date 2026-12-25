@@ -414,6 +414,8 @@ account-search-credit-names = Search credited names
 
 account-submit-claim = Submit claim
 
+account-unlink-stale = Nothing was unlinked, because your account or selection changed before you confirmed. Please try again.
+
 account-view-account-option = { $provider } — { $name }
 
 account-view-bio = Bio
@@ -6077,6 +6079,8 @@ video-coordinates-required = Enter all three coordinates, or leave all three bla
 video-detected-inputs = Detected input positions
 
 video-editor-title = Video recipe
+
+video-no-automatic-activation = Every activation already has a position. Add one with blank coordinates, then choose this input again.
 
 video-no-candidates = No detected input positions are available.
 

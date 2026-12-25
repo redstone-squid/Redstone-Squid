@@ -160,7 +160,15 @@ class VideoEditor(Screen[VideoRenderRequest]):
             overflow="menu",
         )
 
-    async def _use_input(self, position: VideoPosition, _event: PressEvent) -> None:
+    async def _use_input(self, position: VideoPosition, event: PressEvent) -> None:
+        if all(item.position is not None for item in self.interactions):
+            await event.notice(
+                tr(
+                    t"video-no-automatic-activation = Every activation already has a position. Add one with blank "
+                    t"coordinates, then choose this input again."
+                )
+            )
+            return
         self.interactions = tuple(
             item.model_copy(update={"position": position}) if item.position is None else item
             for item in self.interactions

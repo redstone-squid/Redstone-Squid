@@ -3186,3 +3186,5 @@ notifications-record-held-by = 由 { $holder } 保持
 notifications-view-on-site = 在网站上查看
 moderation-notes = 推断备注
 moderation-web = 在网站审核
+video-no-automatic-activation = 每次激活都已指定位置。请先添加一个坐标留空的激活，再选择此输入。
+account-unlink-stale = 未取消关联任何账户：在你确认之前，你的账户或所选项已发生变化。请重试。

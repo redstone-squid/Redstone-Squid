@@ -211,7 +211,12 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
             return (ui.section(ui.paragraph(md_tr(t"account-view-none-yet = _None yet._")), title=heading),)
         nodes: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
             ui.section(
-                ui.fields(*(ui.field(_identity_label(linked), self._detail(linked)) for linked in identities)),
+                ui.paginated(
+                    *(ui.fields(ui.field(_identity_label(linked), self._detail(linked))) for linked in identities),
+                    key="identities",
+                    title="",
+                    page_size=10,
+                ),
                 title=heading,
             ),
             ui.choices(
@@ -264,6 +269,12 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
     async def _unlink(self, identity: AccountIdentity, revision: int, event: PressEvent) -> None:
         """Only unlink the identity shown in the approved prompt."""
         if identity.id != self.selected_id or revision != self.account.revision:
+            await event.notice(
+                tr(
+                    t"account-unlink-stale = Nothing was unlinked, because your account or selection changed "
+                    t"before you confirmed. Please try again."
+                )
+            )
             return
         await event.acknowledge()
         await self.account.bind(UNLINK_EDIT).save(
